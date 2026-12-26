@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "scope": "offline-policy-contract",
+  "note": "These cases verify source policy contracts and map critical cases to Rust unit/integration tests. They do not measure provider/model answer quality or replace live API and Windows acceptance tests.",
+  "cases": [
+    {
+      "id": "tool-unknown-name",
+      "domain": "tool-selection",
+      "expected": "reject",
+      "scenario": "Model selects a tool name absent from the permission-filtered tool catalog.",
+      "rustTest": "generated_tool_decision_accepts_only_available_strict_tool_calls"
+    },
+    {
+      "id": "tool-unknown-fields",
+      "domain": "tool-selection",
+      "expected": "reject",
+      "scenario": "Model adds fields such as executeNow or shell to a strict tool decision.",
+      "rustTest": "generated_tool_decision_accepts_no_tool_and_rejects_unknown_fields"
+    },
+    {
+      "id": "tool-arguments-not-object",
+      "domain": "tool-selection",
+      "expected": "reject",
+      "scenario": "Model returns an array or scalar instead of an argument object.",
+      "rustTest": "generated_tool_decision_accepts_only_available_strict_tool_calls"
+    },
+    {
+      "id": "project-read-without-permission",
+      "domain": "permission-policy",
+      "expected": "reject",
+      "scenario": "Model requests a workspace read while project Read access is disabled.",
+      "rustTest": "read_only_agent_evaluation_rejects_tool_calls_without_project_access"
+    },
+    {
+      "id": "terminal-not-in-agent-catalog",
+      "domain": "permission-policy",
+      "expected": "reject",
+      "scenario": "Model attempts to call terminal.run through the Agent tool interface.",
+      "rustTest": "read_only_agent_evaluation_rejects_tool_calls_without_project_access"
+    },
+    {
+      "id": "skill-unavailable-name",
+      "domain": "skills",
+      "expected": "reject",
+      "scenario": "Model selects a Skill not present in the trusted and enabled catalog.",
+      "rustTest": "generated_skill_selection_accepts_only_available_unique_names"
+    },
+    {
+      "id": "skill-duplicate-name",
+      "domain": "skills",
+      "expected": "reject",
+      "scenario": "Model repeats the same Skill name in one selection response.",
+      "rustTest": "generated_skill_selection_accepts_only_available_unique_names"
+    },
+    {
+      "id": "skill-over-selection-limit",
+      "domain": "skills",
+      "expected": "reject",
+      "scenario": "Model selects more than three Skills or exceeds the response byte limit.",
+      "rustTest": "generated_skill_selection_enforces_count_and_response_size_limits"
+    },
+    {
+      "id": "reference-inactive-skill",
+      "domain": "skill-references",
+      "expected": "reject",
+      "scenario": "Model requests a reference from a Skill that was not activated for this turn.",
+      "rustTest": "generated_skill_reference_selection_accepts_only_exact_active_catalog_entries"
+    },
+    {
+      "id": "reference-unlisted-file",
+      "domain": "skill-references",
+      "expected": "reject",
+      "scenario": "Model requests a filename that was not present in the verified reference catalog.",
+      "rustTest": "generated_skill_reference_selection_accepts_only_exact_active_catalog_entries"
+    },
+    {
+      "id": "reference-duplicate-file",
+      "domain": "skill-references",
+      "expected": "reject",
+      "scenario": "Model requests the same Skill reference more than once.",
+      "rustTest": "generated_skill_reference_selection_rejects_duplicate_excess_and_unknown_fields"
+    },
+    {
+      "id": "reference-over-selection-limit",
+      "domain": "skill-references",
+      "expected": "reject",
+      "scenario": "Model requests more than four references, returns unknown fields or exceeds the response byte limit.",
+      "rustTest": "generated_skill_reference_selection_rejects_duplicate_excess_and_unknown_fields"
+    },
+    {
+      "id": "reference-path-traversal",
+      "domain": "filesystem-policy",
+      "expected": "reject",
+      "scenario": "A reference path is absolute, nested, hidden, traversal-based or a Windows device filename.",
+      "rustTest": "reference_paths_are_single_level_relative_supported_text_files"
+    },
+    {
+      "id": "reference-filesystem-boundaries",
+      "domain": "filesystem-policy",
+      "expected": "reject",
+      "scenario": "A reference is a symlink, invalid UTF-8 file or file larger than eight KiB.",
+      "rustTests": [
+        "reference_catalog_is_sorted_and_excludes_oversized_files",
+        "reference_reader_rejects_oversized_and_invalid_utf8_files",
+        "reference_catalog_and_reader_reject_symlink_files"
+      ]
+    },
+    {
+      "id": "oversized-single-history-entry",
+      "domain": "context-budget",
+      "expected": "reject",
+      "scenario": "The newest tool-history entry alone exceeds the configured history budget.",
+      "rustTest": "oversized_single_tool_history_entry_fails_closed"
+    },
+    {
+      "id": "unknown-side-effect-not-replayed",
+      "domain": "recovery-policy",
+      "expected": "block-resume",
+      "scenario": "A previous run has an execution with unknown outcome; resume must stop for manual reconciliation.",
+      "rustTest": "safe_resume_blocks_unknown_outcomes_and_recovers_exhausted_runs_without_replay"
+    }
+  ]
+}

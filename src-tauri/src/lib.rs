@@ -1,0 +1,611 @@
+mod agent;
+mod credentials;
+mod computer;
+mod devtools;
+mod mcp;
+mod skills;
+mod providers;
+mod storage;
+mod terminal;
+mod workspace;
+
+use std::{collections::HashMap, sync::Mutex};
+use uuid::Uuid;
+
+use serde::Serialize;
+use tauri::{Emitter, Manager, State};
+use tokio_util::sync::CancellationToken;
+
+use providers::{self, openai::{self, ChatRequest, OpenAIModel}, types::{CatalogModel, ProviderChatRequest}};
+use providers::{ProviderAccount, SaveProviderAccountInput};
+
+fn shutdown_native_resources(app_handle: &tauri::AppHandle) {
+    if let Some(state) = app_handle.try_state::<computer::ComputerState>() {
+        computer::shutdown_for_exit(&state);
+    }
+    if let Some(state) = app_handle.try_state::<mcp::McpState>() {
+        state.shutdown_for_exit();
+    }
+    if let Some(state) = app_handle.try_state::<terminal::TerminalState>() {
+        state.shutdown_for_exit();
+    }
+}
+
+struct ProviderState {
+    http: reqwest::Client,
+    active_requests: Mutex<HashMap<String, CancellationToken>>,
+}
+
+impl ProviderState {
+    fn new() -> Result<Self, String> {
+        Ok(Self {
+            http: openai::build_http_client()?,
+            active_requests: Mutex::new(HashMap::new()),
+        })
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RuntimeInfo {
+    app_name: &'static str,
+    app_version: &'static str,
+    core_language: &'static str,
+    native_runtime: bool,
+    updater_configured: bool,
+    stage: &'static str,
+}
+
+fn updater_target() -> &'static str {
+    option_env!("XYLORAQ_UPDATER_TARGET").unwrap_or("windows-x86_64")
+}
+
+fn updater_target_is_supported(target: &str) -> bool {
+    matches!(target, "windows-x86_64" | "windows-x86_64-nsis" | "windows-x86_64-msi")
+}
+
+#[cfg(test)]
+mod updater_target_tests {
+    use super::updater_target_is_supported;
+
+    #[test]
+    fn accepts_only_supported_windows_update_flavors() {
+        assert!(updater_target_is_supported("windows-x86_64"));
+        assert!(updater_target_is_supported("windows-x86_64-nsis"));
+        assert!(updater_target_is_supported("windows-x86_64-msi"));
+        assert!(!updater_target_is_supported("windows-aarch64-nsis"));
+        assert!(!updater_target_is_supported("windows-x86_64-msix"));
+    }
+}
+
+#[tauri::command]
+fn get_runtime_info() -> RuntimeInfo {
+    let updater_configured = option_env!("XYLORAQ_UPDATER_PUBLIC_KEY")
+        .is_some_and(|value| !value.trim().is_empty())
+        && option_env!("XYLORAQ_UPDATER_ENDPOINT")
+            .is_some_and(|value| value.starts_with("https://"))
+        && updater_target_is_supported(updater_target());
+    RuntimeInfo {
+        app_name: "Xyloraq",
+        app_version: env!("CARGO_PKG_VERSION"),
+        core_language: "Rust",
+        native_runtime: true,
+        updater_configured,
+        stage: "multi-provider-runtime",
+    }
+}
+
+#[tauri::command]
+async fn install_signed_update(
+    app: tauri::AppHandle,
+    expected_version: String,
+) -> Result<(), String> {
+    if expected_version.trim().is_empty() || expected_version.len() > 64 {
+        return Err("The expected update version is invalid.".to_string());
+    }
+
+    #[cfg(windows)]
+    {
+        use tauri_plugin_updater::UpdaterExt;
+
+        let shutdown_handle = app.clone();
+        if !updater_target_is_supported(updater_target()) {
+            return Err("This build has an unsupported updater target.".to_string());
+        }
+        let updater = app
+            .updater_builder()
+            .target(updater_target())
+            .on_before_exit(move || shutdown_native_resources(&shutdown_handle))
+            .build()
+            .map_err(|error| format!("Could not initialize the signed updater: {error}"))?;
+
+        let update = updater
+            .check()
+            .await
+            .map_err(|error| format!("Could not verify the update manifest: {error}"))?
+            .ok_or_else(|| "The previously selected update is no longer available.".to_string())?;
+
+        if update.version.to_string() != expected_version {
+            return Err("The update version changed since it was checked. Check for updates again.".to_string());
+        }
+
+        let progress_app = app.clone();
+        let finished_app = app.clone();
+        update
+            .download_and_install(
+                move |chunk_length, content_length| {
+                    let _ = progress_app.emit(
+                        "xyloraq-update-progress",
+                        serde_json::json!({
+                            "event": "Progress",
+                            "chunkLength": chunk_length,
+                            "contentLength": content_length
+                        }),
+                    );
+                },
+                move || {
+                    let _ = finished_app.emit(
+                        "xyloraq-update-progress",
+                        serde_json::json!({ "event": "Finished" }),
+                    );
+                },
+            )
+            .await
+            .map_err(|error| format!("Could not download or install the signed update: {error}"))?;
+
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        Err("The signed updater is configured for Windows builds only.".to_string())
+    }
+}
+
+#[tauri::command]
+async fn list_provider_accounts(
+    database: State<'_, storage::DatabaseState>,
+) -> Result<Vec<ProviderAccount>, String> {
+    providers::list_accounts(&database).await
+}
+
+#[tauri::command]
+async fn save_provider_account(
+    database: State<'_, storage::DatabaseState>,
+    input: SaveProviderAccountInput,
+) -> Result<ProviderAccount, String> {
+    providers::save_account(&database, input).await
+}
+
+#[tauri::command]
+async fn remove_provider_account(
+    database: State<'_, storage::DatabaseState>,
+    provider: String,
+    account_id: String,
+) -> Result<(), String> {
+    providers::remove_account(&database, &provider, &account_id).await
+}
+
+#[tauri::command]
+async fn set_default_provider_account(
+    database: State<'_, storage::DatabaseState>,
+    provider: String,
+    account_id: String,
+) -> Result<(), String> {
+    providers::set_default_account(&database, &provider, &account_id).await
+}
+
+#[tauri::command]
+async fn generate_agent_plan(
+    database: State<'_, storage::DatabaseState>,
+    state: State<'_, ProviderState>,
+    task_id: String,
+    provider: String,
+    account_id: String,
+    model: String,
+) -> Result<agent::AgentTaskDetail, String> {
+    agent::generate_agent_plan(&database, &state.http, &task_id, &provider, &account_id, &model).await
+}
+
+#[tauri::command]
+async fn generate_agent_tool_proposal(
+    database: State<'_, storage::DatabaseState>,
+    provider_state: State<'_, ProviderState>,
+    mcp_state: State<'_, mcp::McpState>,
+    task_id: String,
+    provider: String,
+    account_id: String,
+    model: String,
+) -> Result<agent::AgentToolTurnResult, String> {
+    agent::generate_agent_tool_proposal(&database, &mcp_state, &provider_state.http, &task_id, &provider, &account_id, &model).await
+}
+
+#[tauri::command]
+async fn start_agent_run(
+    app: tauri::AppHandle,
+    database: State<'_, storage::DatabaseState>,
+    provider_state: State<'_, ProviderState>,
+    run_manager: State<'_, agent::AgentRunManager>,
+    task_id: String,
+    provider: String,
+    account_id: String,
+    model: String,
+) -> Result<agent::AgentRunStartResult, String> {
+    let run_id = Uuid::new_v4().to_string();
+    let cancellation = run_manager.register(&task_id, &run_id)?;
+    if let Err(error) = agent::prepare_agent_run_for_command(
+        &database, &run_id, &task_id, &provider, &account_id, &model,
+    ).await {
+        run_manager.remove(&task_id, &run_id);
+        return Err(error);
+    }
+
+    let database = database.inner().clone();
+    let client = provider_state.http.clone();
+    let manager = run_manager.inner().clone();
+    let worker_manager = manager.clone();
+    let worker_cancellation = cancellation.clone();
+    let worker_run_id = run_id.clone();
+    let worker_task_id = task_id.clone();
+    let worker_provider = provider.clone();
+    let worker_account_id = account_id.clone();
+    let worker_model = model.clone();
+    tauri::async_runtime::spawn(async move {
+        agent::run_agent_batch(
+            app, database, client, worker_manager, worker_cancellation,
+            worker_run_id, worker_task_id, worker_provider, worker_account_id, worker_model, 0, 0,
+        ).await;
+    });
+
+    Ok(agent::AgentRunStartResult {
+        run_id,
+        task_id,
+        max_actions: 5,
+        status: "running".to_string(),
+    })
+}
+
+#[tauri::command]
+async fn resume_agent_run(
+    app: tauri::AppHandle,
+    database: State<'_, storage::DatabaseState>,
+    provider_state: State<'_, ProviderState>,
+    run_manager: State<'_, agent::AgentRunManager>,
+    run_id: String,
+) -> Result<agent::AgentRunStartResult, String> {
+    if run_id.is_empty() || run_id.len() > 80 || !run_id.chars().all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_')) {
+        return Err("Invalid Agent run ID.".to_string());
+    }
+    let run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions FROM agent_runs WHERE id = ?",
+    )
+    .bind(&run_id)
+    .fetch_optional(database.pool().await?)
+    .await
+    .map_err(|error| format!("Could not load the interrupted Agent run: {error}"))?
+    .ok_or_else(|| "The interrupted Agent run no longer exists.".to_string())?;
+
+    let cancellation = run_manager.register(&run.task_id, &run_id)?;
+    let run = match agent::prepare_agent_run_resume(&database, &run_id).await {
+        Ok(run) => run,
+        Err(error) => {
+            run_manager.remove(&run.task_id, &run_id);
+            return Err(error);
+        }
+    };
+
+    if run.status == "limit_reached" {
+        run_manager.remove(&run.task_id, &run_id);
+        return Ok(agent::AgentRunStartResult {
+            run_id,
+            task_id: run.task_id,
+            max_actions: run.max_actions,
+            status: run.status,
+        });
+    }
+
+    let database = database.inner().clone();
+    let client = provider_state.http.clone();
+    let manager = run_manager.inner().clone();
+    let worker_manager = manager.clone();
+    let worker_cancellation = cancellation.clone();
+    let worker_run_id = run.id.clone();
+    let worker_task_id = run.task_id.clone();
+    let worker_provider = run.provider.clone();
+    let worker_account_id = run.account_id.clone();
+    let worker_model = run.model.clone();
+    let initial_turn = run.current_turn;
+    let initial_actions_completed = run.actions_completed;
+    tauri::async_runtime::spawn(async move {
+        agent::run_agent_batch(
+            app, database, client, worker_manager, worker_cancellation,
+            worker_run_id, worker_task_id, worker_provider, worker_account_id, worker_model,
+            initial_turn, initial_actions_completed,
+        ).await;
+    });
+
+    Ok(agent::AgentRunStartResult {
+        run_id,
+        task_id: run.task_id,
+        max_actions: run.max_actions,
+        status: run.status,
+    })
+}
+
+#[tauri::command]
+async fn fetch_provider_models(
+    database: State<'_, storage::DatabaseState>,
+    state: State<'_, ProviderState>,
+    provider: String,
+    account_id: String,
+) -> Result<Vec<CatalogModel>, String> {
+    providers::fetch_account_models(&database, &state.http, &provider, &account_id).await
+}
+
+#[tauri::command]
+async fn send_provider_message(
+    app: tauri::AppHandle,
+    database: State<'_, storage::DatabaseState>,
+    state: State<'_, ProviderState>,
+    request: ProviderChatRequest,
+) -> Result<(), String> {
+    let request_id = request.request_id.clone();
+    if request_id.trim().is_empty() || request_id.len() > 128 {
+        return Err("Invalid request ID.".to_string());
+    }
+    let cancellation = CancellationToken::new();
+    {
+        let mut active = state.active_requests.lock()
+            .map_err(|_| "The provider request registry is unavailable.".to_string())?;
+        if active.contains_key(&request_id) {
+            return Err("A request with this ID is already running.".to_string());
+        }
+        active.insert(request_id.clone(), cancellation.clone());
+    }
+    let result = providers::stream_provider_chat(app, &database, &state.http, request, cancellation).await;
+    if let Ok(mut active) = state.active_requests.lock() {
+        active.remove(&request_id);
+    }
+    result
+}
+
+#[tauri::command]
+fn cancel_provider_request(
+    state: State<'_, ProviderState>,
+    request_id: String,
+) -> Result<bool, String> {
+    let active = state.active_requests.lock()
+        .map_err(|_| "The provider request registry is unavailable.".to_string())?;
+    if let Some(token) = active.get(&request_id) {
+        token.cancel();
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+#[tauri::command]
+fn rank_provider_fallbacks(
+    requested: CatalogModel,
+    catalog: Vec<CatalogModel>,
+    excluded_keys: Vec<String>,
+) -> Vec<providers::FallbackCandidate> {
+    providers::rank_fallback_candidates(&requested, &catalog, &excluded_keys)
+}
+
+#[tauri::command]
+async fn get_provider_status() -> Result<credentials::CredentialStatus, String> {
+    tauri::async_runtime::spawn_blocking(credentials::get_status)
+        .await
+        .map_err(|error| format!("Credential worker failed: {error}"))
+}
+
+#[tauri::command]
+async fn save_openai_api_key(api_key: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || credentials::save_openai_key(api_key))
+        .await
+        .map_err(|error| format!("Credential worker failed: {error}"))?
+}
+
+#[tauri::command]
+async fn remove_openai_api_key() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(credentials::remove_openai_key)
+        .await
+        .map_err(|error| format!("Credential worker failed: {error}"))?
+}
+
+#[tauri::command]
+async fn fetch_openai_models(state: State<'_, ProviderState>) -> Result<Vec<OpenAIModel>, String> {
+    let client = state.http.clone();
+    openai::fetch_models(&client).await
+}
+
+#[tauri::command]
+async fn send_openai_message(
+    app: tauri::AppHandle,
+    state: State<'_, ProviderState>,
+    request: ChatRequest,
+) -> Result<(), String> {
+    let request_id = request.request_id.clone();
+    if request_id.trim().is_empty() || request_id.len() > 128 {
+        return Err("Invalid request ID.".to_string());
+    }
+
+    let cancellation = CancellationToken::new();
+    {
+        let mut active = state
+            .active_requests
+            .lock()
+            .map_err(|_| "The provider request registry is unavailable.".to_string())?;
+        if active.contains_key(&request_id) {
+            return Err("A request with this ID is already running.".to_string());
+        }
+        active.insert(request_id.clone(), cancellation.clone());
+    }
+
+    let client = state.http.clone();
+    let result = openai::stream_chat(app, client, request, cancellation).await;
+
+    if let Ok(mut active) = state.active_requests.lock() {
+        active.remove(&request_id);
+    }
+    result
+}
+
+#[tauri::command]
+fn cancel_openai_request(
+    state: State<'_, ProviderState>,
+    request_id: String,
+) -> Result<bool, String> {
+    let active = state
+        .active_requests
+        .lock()
+        .map_err(|_| "The provider request registry is unavailable.".to_string())?;
+    if let Some(token) = active.get(&request_id) {
+        token.cancel();
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let provider_state = ProviderState::new().expect("failed to initialize Xyloraq provider state");
+
+    let app = tauri::Builder::default()
+        .manage(provider_state)
+        .manage(agent::AgentRunManager::default())
+        .manage(computer::ComputerState::default())
+        .manage(terminal::TerminalState::default())
+        .manage(devtools::DeveloperState::default())
+        .manage(mcp::McpState::default())
+        .setup(|app| {
+            #[cfg(windows)]
+            app.handle().plugin(
+                tauri_plugin_updater::Builder::new()
+                    .target(updater_target())
+                    .build(),
+            )?;
+
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            app.manage(storage::DatabaseState::new(data_dir.join("xyloraq.sqlite3")));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_runtime_info,
+            install_signed_update,
+            computer::computer_get_status,
+            computer::computer_set_enabled,
+            computer::computer_capture_screen,
+            computer::computer_inspect_ui_tree,
+            computer::computer_prepare_action,
+            computer::computer_approve_action,
+            computer::computer_emergency_stop,
+            computer::computer_discard_action,
+            list_provider_accounts,
+            save_provider_account,
+            remove_provider_account,
+            set_default_provider_account,
+            fetch_provider_models,
+            send_provider_message,
+            cancel_provider_request,
+            rank_provider_fallbacks,
+            get_provider_status,
+            save_openai_api_key,
+            remove_openai_api_key,
+            fetch_openai_models,
+            send_openai_message,
+            cancel_openai_request,
+            workspace::get_storage_status,
+            workspace::backup_database,
+            workspace::check_database_integrity,
+            workspace::verify_database_backup,
+            workspace::stage_database_restore,
+            workspace::cancel_staged_database_restore,
+            workspace::list_projects,
+            workspace::choose_project_folder,
+            workspace::create_project,
+            workspace::mark_project_opened,
+            workspace::delete_project,
+            workspace::list_conversations,
+            workspace::create_conversation,
+            workspace::load_conversation,
+            workspace::rename_conversation,
+            workspace::delete_conversation,
+            workspace::save_message,
+            workspace::update_message,
+            workspace::list_attachments,
+            workspace::import_library_files,
+            workspace::remove_attachment,
+            workspace::save_task_checkpoint,
+            workspace::load_task_checkpoint,
+            workspace::delete_task_checkpoint,
+            agent::create_agent_task,
+            generate_agent_plan,
+            generate_agent_tool_proposal,
+            start_agent_run,
+            resume_agent_run,
+            agent::list_agent_tasks,
+            agent::load_agent_task,
+            agent::load_latest_agent_run,
+            agent::update_agent_task_action,
+            agent::add_agent_step,
+            agent::update_agent_step_status,
+            agent::get_project_permissions,
+            agent::set_project_permissions,
+            agent::propose_project_tool,
+            agent::list_pending_tool_approvals,
+            agent::decide_tool_approval,
+            agent::execute_project_tool,
+            agent::recover_agent_runtime,
+            agent::get_workspace_tool_catalog,
+            terminal::create_terminal_session,
+            terminal::list_terminal_sessions,
+            terminal::write_terminal_input,
+            terminal::resize_terminal_session,
+            terminal::stop_terminal_session,
+            terminal::close_terminal_session,
+            devtools::list_available_project_checks,
+            devtools::inspect_project_git,
+            devtools::prepare_project_check,
+            devtools::run_prepared_project_check,
+            mcp::save_mcp_server,
+            mcp::list_mcp_servers,
+            mcp::connect_mcp_server,
+            mcp::disconnect_mcp_server,
+            mcp::refresh_mcp_tools,
+            mcp::list_mcp_tools,
+            mcp::set_mcp_server_trust,
+            mcp::set_mcp_server_enabled,
+            mcp::remove_mcp_server,
+            mcp::prepare_mcp_tool_call,
+            mcp::decide_mcp_tool_approval,
+            mcp::execute_approved_mcp_tool,
+            mcp::list_mcp_approval_history,
+            skills::scan_skills,
+            skills::list_skills,
+            skills::set_skill_state,
+            skills::preview_skill_content,
+            skills::read_skill_content,
+            skills::remove_skill
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building Xyloraq");
+
+    app.run(|app_handle, event| {
+        if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
+            shutdown_native_resources(app_handle);
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn package_version_is_present() {
+        assert!(!env!("CARGO_PKG_VERSION").is_empty());
+    }
+}

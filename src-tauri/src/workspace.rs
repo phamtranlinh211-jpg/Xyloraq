@@ -1,0 +1,1028 @@
+use std::{
+    fs::{self, File, OpenOptions},
+    io::Write,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use serde::{Deserialize, Serialize};
+use sqlx::FromRow;
+use tauri::State;
+use uuid::Uuid;
+
+use crate::storage::DatabaseState;
+
+const MAX_TITLE_CHARS: usize = 200;
+const MAX_PROJECT_NAME_CHARS: usize = 120;
+const MAX_INSTRUCTIONS_CHARS: usize = 20_000;
+const MAX_CHECKPOINT_BYTES: usize = 1_048_576;
+const MAX_IMPORT_FILES: usize = 50;
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(i64::MAX as u128) as i64
+}
+
+fn db_error(error: sqlx::Error) -> String {
+    format!("Local database operation failed: {error}")
+}
+
+fn create_backup_temp_dir(parent: &Path) -> Result<PathBuf, String> {
+    for _ in 0..8 {
+        let directory = parent.join(format!(".xyloraq-backup-{}", Uuid::new_v4()));
+        match fs::create_dir(&directory) {
+            Ok(()) => return Ok(directory),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(format!("Could not create a temporary backup folder: {error}"));
+            }
+        }
+    }
+    Err("Could not allocate a unique temporary backup folder.".to_string())
+}
+
+fn publish_backup_without_overwrite(source: &Path, destination: &Path) -> Result<(), String> {
+    match fs::hard_link(source, destination) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Err(
+            "The backup destination was created by another process. Xyloraq left it unchanged; choose a different file name.".to_string(),
+        ),
+        Err(_) => {
+            let mut input = File::open(source)
+                .map_err(|error| format!("Could not reopen the verified temporary backup: {error}"))?;
+            let mut output = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(destination)
+                .map_err(|error| {
+                    if error.kind() == std::io::ErrorKind::AlreadyExists {
+                        "The backup destination was created by another process. Xyloraq left it unchanged; choose a different file name.".to_string()
+                    } else {
+                        format!("Could not create the backup destination without overwriting an existing file: {error}")
+                    }
+                })?;
+
+            if let Err(error) = std::io::copy(&mut input, &mut output) {
+                drop(output);
+                return Err(format!(
+                    "Could not finish publishing the backup. The destination may contain an incomplete file; do not restore from it until verified. Path: {}. Details: {error}",
+                    destination.display()
+                ));
+            }
+            if let Err(error) = output.flush().and_then(|_| output.sync_all()) {
+                drop(output);
+                return Err(format!(
+                    "Could not flush the published backup. Do not restore from it until verified. Path: {}. Details: {error}",
+                    destination.display()
+                ));
+            }
+            Ok(())
+        }
+    }
+}
+
+fn validate_id(value: &str, label: &str) -> Result<(), String> {
+    let valid = !value.is_empty()
+        && value.len() <= 80
+        && value
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'));
+    if valid {
+        Ok(())
+    } else {
+        Err(format!("Invalid {label}."))
+    }
+}
+
+fn validate_text(value: &str, label: &str, max_chars: usize) -> Result<String, String> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Err(format!("{label} cannot be empty."));
+    }
+    if value.chars().count() > max_chars {
+        return Err(format!("{label} is longer than the supported limit ({max_chars} characters)."));
+    }
+    Ok(value.to_string())
+}
+
+fn validate_instructions(value: &str) -> Result<String, String> {
+    let value = value.trim();
+    if value.chars().count() > MAX_INSTRUCTIONS_CHARS {
+        return Err(format!("Project instructions exceed the {MAX_INSTRUCTIONS_CHARS} character limit."));
+    }
+    Ok(value.to_string())
+}
+
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectRecord {
+    pub id: String,
+    pub name: String,
+    pub root_path: String,
+    pub instructions: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub last_opened_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct ConversationSummary {
+    pub id: String,
+    pub project_id: Option<String>,
+    pub title: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub message_count: i64,
+    pub preview: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageRecord {
+    pub id: String,
+    pub conversation_id: String,
+    pub role: String,
+    pub content: String,
+    pub status: String,
+    pub model: Option<String>,
+    pub error_message: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConversationData {
+    pub conversation: ConversationSummary,
+    pub messages: Vec<MessageRecord>,
+}
+
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentRecord {
+    pub id: String,
+    pub project_id: Option<String>,
+    pub conversation_id: Option<String>,
+    pub display_name: String,
+    pub file_path: String,
+    pub extension: Option<String>,
+    pub size_bytes: i64,
+    pub mime_type: Option<String>,
+    pub added_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceFolder {
+    pub path: String,
+    pub folder_name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageStatus {
+    pub ready: bool,
+    pub database_path: String,
+    pub schema_version: i64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveMessageInput {
+    pub id: String,
+    pub conversation_id: String,
+    pub role: String,
+    pub content: String,
+    pub status: String,
+    pub model: Option<String>,
+    pub created_at: i64,
+}
+
+#[tauri::command]
+pub async fn get_storage_status(db: State<'_, DatabaseState>) -> Result<StorageStatus, String> {
+    let pool = db.pool().await?;
+    let schema_version: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(MAX(version), 0) FROM _sqlx_migrations WHERE success = 1",
+    )
+    .fetch_one(pool)
+    .await
+    .map_err(db_error)?;
+
+    Ok(StorageStatus {
+        ready: true,
+        database_path: db.database_path().to_string_lossy().into_owned(),
+        schema_version,
+    })
+}
+
+#[tauri::command]
+pub async fn backup_database(db: State<'_, DatabaseState>) -> Result<String, String> {
+    let selected = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Save Xyloraq database backup")
+            .add_filter("SQLite database", &["sqlite3", "db"])
+            .set_file_name("xyloraq-backup.sqlite3")
+            .save_file()
+    })
+    .await
+    .map_err(|error| format!("Backup file picker failed: {error}"))?;
+    let Some(selected) = selected else {
+        return Ok("Database backup cancelled.".to_string());
+    };
+
+    let file_name = selected.file_name()
+        .ok_or_else(|| "The selected backup path has no file name.".to_string())?;
+    let parent = selected.parent()
+        .ok_or_else(|| "The selected backup path has no parent directory.".to_string())?
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve the backup destination folder: {error}"))?;
+    let destination = parent.join(file_name);
+    if destination.exists() {
+        return Err("The backup file already exists. Choose a new file name; Xyloraq never overwrites a backup.".to_string());
+    }
+    if let Ok(active) = db.database_path().canonicalize() {
+        if active == destination {
+            return Err("The active database cannot be overwritten by its own backup.".to_string());
+        }
+    }
+
+    let temporary_directory = create_backup_temp_dir(&parent)?;
+    let temporary_backup = temporary_directory.join("snapshot.sqlite3");
+    let pool = match db.pool().await {
+        Ok(pool) => pool,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&temporary_directory);
+            return Err(error);
+        }
+    };
+    let mut connection = match pool.acquire().await {
+        Ok(connection) => connection,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&temporary_directory);
+            return Err(db_error(error));
+        }
+    };
+    let target = temporary_backup.to_string_lossy().into_owned();
+    let result = sqlx::query("VACUUM INTO ?")
+        .bind(target)
+        .execute(&mut *connection)
+        .await;
+    drop(connection);
+    if let Err(error) = result {
+        let _ = fs::remove_dir_all(&temporary_directory);
+        return Err(format!("Could not create a consistent SQLite backup. Another database write may be active; try again when Xyloraq is idle. Details: {error}"));
+    }
+
+    let file = match OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&temporary_backup)
+    {
+        Ok(file) => file,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&temporary_directory);
+            return Err(format!("Could not reopen the completed temporary backup: {error}"));
+        }
+    };
+    if let Err(error) = file.sync_all() {
+        drop(file);
+        let _ = fs::remove_dir_all(&temporary_directory);
+        return Err(format!("Could not flush the completed temporary backup: {error}"));
+    }
+    drop(file);
+
+    let report = match crate::storage::inspect_database_file(&temporary_backup).await {
+        Ok(report) if report.ok => report,
+        Ok(report) => {
+            let _ = fs::remove_dir_all(&temporary_directory);
+            return Err(format!("The backup snapshot failed integrity checks and was not published. Foreign-key violations: {}.", report.foreign_key_violations));
+        }
+        Err(error) => {
+            let _ = fs::remove_dir_all(&temporary_directory);
+            return Err(format!("The backup snapshot could not be verified and was not published: {error}"));
+        }
+    };
+    let backup_size = match fs::metadata(&temporary_backup) {
+        Ok(metadata) => metadata.len(),
+        Err(error) => {
+            let _ = fs::remove_dir_all(&temporary_directory);
+            return Err(format!("Could not inspect the completed backup size: {error}"));
+        }
+    };
+
+    if let Err(error) = publish_backup_without_overwrite(&temporary_backup, &destination) {
+        let _ = fs::remove_dir_all(&temporary_directory);
+        return Err(error);
+    }
+    let _ = fs::remove_dir_all(&temporary_directory);
+
+    Ok(format!(
+        "Database backup created and verified. Schema v{}, {} bytes. File: {}",
+        report.schema_version,
+        backup_size,
+        destination.display()
+    ))
+}
+
+#[tauri::command]
+pub async fn check_database_integrity(db: State<'_, DatabaseState>) -> Result<String, String> {
+    db.pool().await?;
+    let report = crate::storage::inspect_database_file(db.database_path()).await?;
+    if report.ok {
+        Ok(format!(
+            "Database integrity check passed. Schema v{}; no SQLite corruption or foreign-key violations found.",
+            report.schema_version
+        ))
+    } else {
+        Err(format!(
+            "Database integrity check found problems. SQLite: {}; foreign-key violations: {}. Create a backup before attempting recovery.",
+            report.integrity_messages.join("; "),
+            report.foreign_key_violations
+        ))
+    }
+}
+
+#[tauri::command]
+pub async fn verify_database_backup() -> Result<String, String> {
+    let selected = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Verify a Xyloraq database backup")
+            .add_filter("SQLite database", &["sqlite3", "db"])
+            .pick_file()
+    })
+    .await
+    .map_err(|error| format!("Backup file picker failed: {error}"))?;
+    let Some(path) = selected else {
+        return Ok("Backup verification cancelled.".to_string());
+    };
+    let canonical = crate::storage::resolve_standalone_backup_file(&path)?;
+    let report = crate::storage::inspect_database_file(&canonical).await?;
+    if report.ok {
+        Ok(format!("Backup verification passed. Xyloraq schema v{}; SQLite integrity and foreign-key checks are clean.", report.schema_version))
+    } else {
+        Err(format!("Backup verification failed: SQLite reported {}; foreign-key violations: {}.", report.integrity_messages.join("; "), report.foreign_key_violations))
+    }
+}
+
+#[tauri::command]
+pub async fn stage_database_restore(db: State<'_, DatabaseState>) -> Result<String, String> {
+    let selected = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Choose a verified Xyloraq database backup")
+            .add_filter("SQLite database", &["sqlite3", "db"])
+            .pick_file()
+    })
+    .await
+    .map_err(|error| format!("Restore file picker failed: {error}"))?;
+    let Some(path) = selected else {
+        return Ok("Database restore cancelled.".to_string());
+    };
+
+    let schema_version = crate::storage::stage_database_restore(db.database_path(), &path).await?;
+    Ok(format!(
+        "Restore staged successfully from schema v{}. Close and reopen Xyloraq to apply it. Changes made after the selected backup will be replaced by the snapshot; a pre-restore safety copy of the current database will be retained.",
+        schema_version
+    ))
+}
+
+#[tauri::command]
+pub async fn cancel_staged_database_restore(db: State<'_, DatabaseState>) -> Result<String, String> {
+    let changed = crate::storage::cancel_staged_database_restore(db.database_path()).await?;
+    if changed {
+        Ok("The staged database restore was cancelled or its interrupted transition was rolled back. The active database was not overwritten.".to_string())
+    } else {
+        Ok("There is no staged database restore to cancel.".to_string())
+    }
+}
+
+#[tauri::command]
+pub async fn list_projects(db: State<'_, DatabaseState>) -> Result<Vec<ProjectRecord>, String> {
+    sqlx::query_as::<_, ProjectRecord>(
+        "SELECT id, name, root_path, instructions, created_at, updated_at, last_opened_at FROM projects ORDER BY updated_at DESC",
+    )
+    .fetch_all(db.pool().await?)
+    .await
+    .map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn choose_project_folder() -> Result<Option<WorkspaceFolder>, String> {
+    let selected = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Choose a project folder")
+            .pick_folder()
+    })
+    .await
+    .map_err(|error| format!("Folder picker failed: {error}"))?;
+
+    selected
+        .map(|path| workspace_folder(&path))
+        .transpose()
+}
+
+fn workspace_folder(path: &Path) -> Result<WorkspaceFolder, String> {
+    let canonical = path
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve the selected folder: {error}"))?;
+    if !canonical.is_dir() {
+        return Err("The selected workspace is not a directory.".to_string());
+    }
+    let folder_name = canonical
+        .file_name()
+        .and_then(|value| value.to_str())
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or("Workspace")
+        .to_string();
+
+    Ok(WorkspaceFolder {
+        path: canonical.to_string_lossy().into_owned(),
+        folder_name,
+    })
+}
+
+#[tauri::command]
+pub async fn create_project(
+    db: State<'_, DatabaseState>,
+    name: String,
+    root_path: String,
+    instructions: Option<String>,
+) -> Result<ProjectRecord, String> {
+    let name = validate_text(&name, "Project name", MAX_PROJECT_NAME_CHARS)?;
+    let instructions = validate_instructions(instructions.as_deref().unwrap_or_default())?;
+
+    let selected_path = PathBuf::from(root_path.trim());
+    let canonical_path = selected_path
+        .canonicalize()
+        .map_err(|error| format!("The selected workspace folder is no longer available: {error}"))?;
+    if !canonical_path.is_dir() {
+        return Err("The selected workspace path is not a directory.".to_string());
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let now = now_ms();
+    let root_path = canonical_path.to_string_lossy().into_owned();
+    let pool = db.pool().await?;
+
+    sqlx::query(
+        "INSERT INTO projects (id, name, root_path, instructions, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    )
+    .bind(&id)
+    .bind(&name)
+    .bind(&root_path)
+    .bind(&instructions)
+    .bind(now)
+    .bind(now)
+    .execute(pool)
+    .await
+    .map_err(|error| {
+        if let sqlx::Error::Database(database_error) = &error {
+            if database_error.is_unique_violation() {
+                return "This folder is already registered as a project.".to_string();
+            }
+        }
+        db_error(error)
+    })?;
+
+    sqlx::query_as::<_, ProjectRecord>(
+        "SELECT id, name, root_path, instructions, created_at, updated_at, last_opened_at FROM projects WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn mark_project_opened(
+    db: State<'_, DatabaseState>,
+    project_id: String,
+) -> Result<(), String> {
+    validate_id(&project_id, "project ID")?;
+    let now = now_ms();
+    let result = sqlx::query("UPDATE projects SET last_opened_at = ?, updated_at = ? WHERE id = ?")
+        .bind(now)
+        .bind(now)
+        .bind(project_id)
+        .execute(db.pool().await?)
+        .await
+        .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Project not found.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn delete_project(
+    db: State<'_, DatabaseState>,
+    project_id: String,
+) -> Result<(), String> {
+    validate_id(&project_id, "project ID")?;
+    let pool = db.pool().await?;
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+    sqlx::query("UPDATE conversations SET project_id = NULL WHERE project_id = ?")
+        .bind(&project_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+    sqlx::query("UPDATE attachments SET project_id = NULL WHERE project_id = ?")
+        .bind(&project_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+    let result = sqlx::query("DELETE FROM projects WHERE id = ?")
+        .bind(project_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Project not found.".to_string());
+    }
+    transaction.commit().await.map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn list_conversations(
+    db: State<'_, DatabaseState>,
+    project_id: Option<String>,
+) -> Result<Vec<ConversationSummary>, String> {
+    let pool = db.pool().await?;
+    let sql = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c";
+
+    if let Some(project_id) = project_id {
+        validate_id(&project_id, "project ID")?;
+        sqlx::query_as::<_, ConversationSummary>(&format!("{sql} WHERE c.project_id = ? ORDER BY c.updated_at DESC LIMIT 200"))
+            .bind(project_id)
+            .fetch_all(pool)
+            .await
+            .map_err(db_error)
+    } else {
+        sqlx::query_as::<_, ConversationSummary>(&format!("{sql} ORDER BY c.updated_at DESC LIMIT 200"))
+            .fetch_all(pool)
+            .await
+            .map_err(db_error)
+    }
+}
+
+#[tauri::command]
+pub async fn create_conversation(
+    db: State<'_, DatabaseState>,
+    project_id: Option<String>,
+) -> Result<ConversationSummary, String> {
+    let pool = db.pool().await?;
+    if let Some(project_id) = project_id.as_deref() {
+        validate_id(project_id, "project ID")?;
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM projects WHERE id = ?")
+            .bind(project_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+        if exists == 0 {
+            return Err("The selected project no longer exists.".to_string());
+        }
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let now = now_ms();
+    sqlx::query("INSERT INTO conversations (id, project_id, title, created_at, updated_at) VALUES (?, ?, 'New conversation', ?, ?)")
+        .bind(&id)
+        .bind(project_id)
+        .bind(now)
+        .bind(now)
+        .execute(pool)
+        .await
+        .map_err(db_error)?;
+
+    fetch_conversation_summary(pool, &id).await
+}
+
+async fn fetch_conversation_summary(
+    pool: &sqlx::SqlitePool,
+    conversation_id: &str,
+) -> Result<ConversationSummary, String> {
+    sqlx::query_as::<_, ConversationSummary>(
+        "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.id = ?",
+    )
+    .bind(conversation_id)
+    .fetch_one(pool)
+    .await
+    .map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn load_conversation(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+) -> Result<ConversationData, String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let pool = db.pool().await?;
+    let conversation = fetch_conversation_summary(pool, &conversation_id).await?;
+    let messages = sqlx::query_as::<_, MessageRecord>(
+        "SELECT id, conversation_id, role, content, status, model, error_message, created_at, updated_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, id ASC",
+    )
+    .bind(&conversation_id)
+    .fetch_all(pool)
+    .await
+    .map_err(db_error)?;
+
+    Ok(ConversationData { conversation, messages })
+}
+
+#[tauri::command]
+pub async fn rename_conversation(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+    title: String,
+) -> Result<(), String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let title = validate_text(&title, "Conversation title", MAX_TITLE_CHARS)?;
+    let result = sqlx::query("UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?")
+        .bind(title)
+        .bind(now_ms())
+        .bind(conversation_id)
+        .execute(db.pool().await?)
+        .await
+        .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Conversation not found.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn delete_conversation(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+) -> Result<(), String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let result = sqlx::query("DELETE FROM conversations WHERE id = ?")
+        .bind(conversation_id)
+        .execute(db.pool().await?)
+        .await
+        .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Conversation not found.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn save_message(
+    db: State<'_, DatabaseState>,
+    input: SaveMessageInput,
+) -> Result<(), String> {
+    validate_id(&input.id, "message ID")?;
+    validate_id(&input.conversation_id, "conversation ID")?;
+    if !matches!(input.role.as_str(), "user" | "assistant") {
+        return Err("Unsupported message role.".to_string());
+    }
+    if !matches!(input.status.as_str(), "streaming" | "complete" | "error" | "cancelled") {
+        return Err("Unsupported message status.".to_string());
+    }
+    if input.content.len() > 2_000_000 {
+        return Err("Message content exceeds the 2 MB storage limit.".to_string());
+    }
+    let now = now_ms();
+    let pool = db.pool().await?;
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+
+    let result = sqlx::query(
+        "INSERT INTO messages (id, conversation_id, role, content, status, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET content = excluded.content, status = excluded.status, model = excluded.model, updated_at = excluded.updated_at WHERE messages.conversation_id = excluded.conversation_id",
+    )
+    .bind(&input.id)
+    .bind(&input.conversation_id)
+    .bind(&input.role)
+    .bind(&input.content)
+    .bind(&input.status)
+    .bind(&input.model)
+    .bind(input.created_at)
+    .bind(now)
+    .execute(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+
+    if result.rows_affected() == 0 {
+        return Err("Message ID already belongs to another conversation.".to_string());
+    }
+
+    let title_seed = input.content.trim();
+    sqlx::query(
+        "UPDATE conversations SET updated_at = ?, title = CASE WHEN title = 'New conversation' AND ? = 'user' AND length(trim(?)) > 0 THEN substr(trim(?), 1, 64) ELSE title END WHERE id = ?",
+    )
+    .bind(now)
+    .bind(&input.role)
+    .bind(title_seed)
+    .bind(title_seed)
+    .bind(&input.conversation_id)
+    .execute(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+
+    transaction.commit().await.map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn update_message(
+    db: State<'_, DatabaseState>,
+    message_id: String,
+    content: String,
+    status: String,
+    error_message: Option<String>,
+) -> Result<(), String> {
+    validate_id(&message_id, "message ID")?;
+    if !matches!(status.as_str(), "streaming" | "complete" | "error" | "cancelled") {
+        return Err("Unsupported message status.".to_string());
+    }
+    if content.len() > 2_000_000 {
+        return Err("Message content exceeds the 2 MB storage limit.".to_string());
+    }
+    let error_message = error_message.map(|value| value.chars().take(2000).collect::<String>());
+    let result = sqlx::query("UPDATE messages SET content = ?, status = ?, error_message = ?, updated_at = ? WHERE id = ?")
+        .bind(content)
+        .bind(status)
+        .bind(error_message)
+        .bind(now_ms())
+        .bind(message_id)
+        .execute(db.pool().await?)
+        .await
+        .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Message not found.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn list_attachments(db: State<'_, DatabaseState>) -> Result<Vec<AttachmentRecord>, String> {
+    sqlx::query_as::<_, AttachmentRecord>(
+        "SELECT id, project_id, conversation_id, display_name, file_path, extension, size_bytes, mime_type, added_at FROM attachments ORDER BY added_at DESC LIMIT 500",
+    )
+    .fetch_all(db.pool().await?)
+    .await
+    .map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn import_library_files(
+    db: State<'_, DatabaseState>,
+    project_id: Option<String>,
+) -> Result<Vec<AttachmentRecord>, String> {
+    if let Some(project_id) = project_id.as_deref() {
+        validate_id(project_id, "project ID")?;
+    }
+    let selected = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Add files to Xyloraq Library")
+            .pick_files()
+    })
+    .await
+    .map_err(|error| format!("File picker failed: {error}"))?;
+
+    let Some(paths) = selected else {
+        return Ok(Vec::new());
+    };
+    if paths.len() > MAX_IMPORT_FILES {
+        return Err(format!("Select no more than {MAX_IMPORT_FILES} files at a time."));
+    }
+
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+    let mut imported_ids = Vec::with_capacity(paths.len());
+
+    for path in paths {
+        let canonical = path
+            .canonicalize()
+            .map_err(|error| format!("Could not resolve a selected file: {error}"))?;
+        let metadata = fs::metadata(&canonical)
+            .map_err(|error| format!("Could not inspect a selected file: {error}"))?;
+        if !metadata.is_file() {
+            continue;
+        }
+        let display_name = canonical
+            .file_name()
+            .and_then(|value| value.to_str())
+            .ok_or_else(|| "A selected file has an invalid file name.".to_string())?;
+        let extension = canonical.extension().and_then(|value| value.to_str()).map(str::to_ascii_lowercase);
+        let mime_type = mime_for_extension(extension.as_deref());
+        let id = Uuid::new_v4().to_string();
+        sqlx::query(
+            "INSERT INTO attachments (id, project_id, display_name, file_path, extension, size_bytes, mime_type, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&id)
+        .bind(project_id.as_deref())
+        .bind(display_name)
+        .bind(canonical.to_string_lossy().into_owned())
+        .bind(extension)
+        .bind(metadata.len().min(i64::MAX as u64) as i64)
+        .bind(mime_type)
+        .bind(now)
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+        imported_ids.push(id);
+    }
+
+    transaction.commit().await.map_err(db_error)?;
+    let mut imported = Vec::with_capacity(imported_ids.len());
+    for id in imported_ids {
+        let attachment = sqlx::query_as::<_, AttachmentRecord>(
+            "SELECT id, project_id, conversation_id, display_name, file_path, extension, size_bytes, mime_type, added_at FROM attachments WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .map_err(db_error)?;
+        imported.push(attachment);
+    }
+    Ok(imported)
+}
+
+fn mime_for_extension(extension: Option<&str>) -> Option<&'static str> {
+    match extension.unwrap_or_default() {
+        "txt" | "md" | "rs" | "py" | "js" | "ts" | "tsx" | "jsx" | "json" | "toml" | "yaml" | "yml" | "log" => Some("text/plain"),
+        "pdf" => Some("application/pdf"),
+        "png" => Some("image/png"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "webp" => Some("image/webp"),
+        "gif" => Some("image/gif"),
+        "svg" => Some("image/svg+xml"),
+        "csv" => Some("text/csv"),
+        "html" | "htm" => Some("text/html"),
+        "css" => Some("text/css"),
+        "docx" => Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        "xlsx" => Some("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        "pptx" => Some("application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+        _ => None,
+    }
+}
+
+#[tauri::command]
+pub async fn remove_attachment(
+    db: State<'_, DatabaseState>,
+    attachment_id: String,
+) -> Result<(), String> {
+    validate_id(&attachment_id, "attachment ID")?;
+    let result = sqlx::query("DELETE FROM attachments WHERE id = ?")
+        .bind(attachment_id)
+        .execute(db.pool().await?)
+        .await
+        .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Library item not found.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn save_task_checkpoint(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+    conversation_id: Option<String>,
+    status: String,
+    state_json: String,
+) -> Result<(), String> {
+    validate_id(&task_id, "task ID")?;
+    if let Some(conversation_id) = conversation_id.as_deref() {
+        validate_id(conversation_id, "conversation ID")?;
+    }
+    if !matches!(status.as_str(), "running" | "paused" | "completed" | "failed") {
+        return Err("Unsupported checkpoint status.".to_string());
+    }
+    if state_json.len() > MAX_CHECKPOINT_BYTES {
+        return Err("Checkpoint data exceeds the 1 MB limit.".to_string());
+    }
+    let _: serde_json::Value = serde_json::from_str(&state_json)
+        .map_err(|error| format!("Checkpoint must contain valid JSON: {error}"))?;
+    let now = now_ms();
+    sqlx::query(
+        "INSERT INTO task_checkpoints (task_id, conversation_id, status, state_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(task_id) DO UPDATE SET conversation_id = excluded.conversation_id, status = excluded.status, state_json = excluded.state_json, updated_at = excluded.updated_at",
+    )
+    .bind(task_id)
+    .bind(conversation_id)
+    .bind(status)
+    .bind(state_json)
+    .bind(now)
+    .bind(now)
+    .execute(db.pool().await?)
+    .await
+    .map_err(db_error)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn load_task_checkpoint(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+) -> Result<Option<String>, String> {
+    validate_id(&task_id, "task ID")?;
+    sqlx::query_scalar("SELECT state_json FROM task_checkpoints WHERE task_id = ?")
+        .bind(task_id)
+        .fetch_optional(db.pool().await?)
+        .await
+        .map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn delete_task_checkpoint(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+) -> Result<(), String> {
+    validate_id(&task_id, "task ID")?;
+    sqlx::query("DELETE FROM task_checkpoints WHERE task_id = ?")
+        .bind(task_id)
+        .execute(db.pool().await?)
+        .await
+        .map_err(db_error)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::DatabaseState;
+    use std::env;
+
+    fn test_state() -> DatabaseState {
+        let file = format!("xyloraq-test-{}.sqlite3", Uuid::new_v4());
+        DatabaseState::new(env::temp_dir().join(file))
+    }
+
+    #[test]
+    fn backup_publish_never_overwrites_a_destination_created_by_another_process() {
+        let root = env::temp_dir().join(format!("xyloraq-backup-publish-{}", Uuid::new_v4()));
+        fs::create_dir_all(&root).expect("test directory should be created");
+        let source = root.join("verified.sqlite3");
+        let destination = root.join("user-file.sqlite3");
+        fs::write(&source, b"verified snapshot").expect("source file should be created");
+        fs::write(&destination, b"user-owned data").expect("destination should be created first");
+
+        let result = publish_backup_without_overwrite(&source, &destination);
+        assert!(result.is_err(), "publishing over an existing file must fail");
+        assert_eq!(fs::read(&destination).expect("destination should remain"), b"user-owned data");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn backup_publish_creates_a_new_destination_without_replacing_the_snapshot() {
+        let root = env::temp_dir().join(format!("xyloraq-backup-publish-new-{}", Uuid::new_v4()));
+        fs::create_dir_all(&root).expect("test directory should be created");
+        let source = root.join("verified.sqlite3");
+        let destination = root.join("published.sqlite3");
+        fs::write(&source, b"verified snapshot").expect("source file should be created");
+
+        publish_backup_without_overwrite(&source, &destination)
+            .expect("new backup destination should be published");
+        assert_eq!(fs::read(&destination).expect("destination should exist"), b"verified snapshot");
+        assert_eq!(fs::read(&source).expect("temporary source should remain"), b"verified snapshot");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn validate_id_rejects_path_separators() {
+        assert!(validate_id("safe-id_123", "test ID").is_ok());
+        assert!(validate_id("../escape", "test ID").is_err());
+    }
+
+    #[test]
+    fn validates_project_name_and_instructions_limits() {
+        assert!(validate_text("My project", "Project name", MAX_PROJECT_NAME_CHARS).is_ok());
+        assert!(validate_text("  ", "Project name", MAX_PROJECT_NAME_CHARS).is_err());
+        assert!(validate_instructions("  Keep changes minimal.  ").is_ok());
+        let too_many_instructions = "x".repeat(MAX_INSTRUCTIONS_CHARS + 1);
+        assert!(validate_instructions(&too_many_instructions).is_err());
+    }
+
+    #[tokio::test]
+    async fn conversation_and_message_round_trip() {
+        let state = test_state();
+        let pool = state.pool().await.expect("database should migrate");
+        let id = Uuid::new_v4().to_string();
+        let now = now_ms();
+        sqlx::query("INSERT INTO conversations (id, title, created_at, updated_at) VALUES (?, 'New conversation', ?, ?)")
+            .bind(&id)
+            .bind(now)
+            .bind(now)
+            .execute(pool)
+            .await
+            .expect("conversation should insert");
+        sqlx::query("INSERT INTO messages (id, conversation_id, role, content, status, created_at, updated_at) VALUES ('message-1', ?, 'user', 'Hello', 'complete', ?, ?)")
+            .bind(&id)
+            .bind(now)
+            .bind(now)
+            .execute(pool)
+            .await
+            .expect("message should insert");
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM messages WHERE conversation_id = ?")
+            .bind(id)
+            .fetch_one(pool)
+            .await
+            .expect("message count should be readable");
+        assert_eq!(count, 1);
+        pool.close().await;
+    }
+}

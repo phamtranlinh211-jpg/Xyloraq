@@ -1,0 +1,1618 @@
+# Xyloraq — Task Tracker
+
+## Final source audit and user-test handoff — 2026-12-26
+
+- [x] Rebase the handoff source on `Xyloraq-v1.0.0-skills-reference-context-hardening.zip` and preserve the Agent Policy Evaluation Harness and Skills filesystem regression additions.
+- [x] Fix Chat Work mode navigation: Plan and Agent now open the implemented Tasks workflow; Goal remains explicitly unavailable. Add regression cases for stale copy and missing navigation.
+- [x] Correct current backup-schema documentation from v1-v5/v1-v8 to v1-v9, matching `LATEST_SCHEMA_VERSION = 9` and migrations 0001-0009.
+- [x] Run 27/28 npm check/test commands (the lockfile check correctly blocks on missing reviewed lockfiles); parse all 18 Node scripts, 18 TypeScript/TSX files, relative imports, 5 JSON, 2 TOML, 5 YAML, CSS and all 9 SQLite migrations (integrity `ok`, zero foreign-key violations).
+- [!] Complete `npm run build` after dependency installation, Cargo tests/Clippy, PowerShell checks, Windows runtime/Computer Control tests, live provider/MCP tests, installer/signing and updater recovery after the user runs practical tests or provides the required Windows/toolchain environment.
+
+**Handoff boundary:** this is the most complete source candidate that can be validated in the current environment, not a claim that all native/runtime behavior is defect-free or that Stable Release acceptance has passed.
+
+### Practical acceptance checklist for the user
+
+- [ ] First launch, database initialization, migration to schema v9, clean shutdown and relaunch.
+- [ ] Create/open project; verify Read and Write permissions default to denied and are enforced independently.
+- [ ] Configure each intended provider, save/replace/remove credentials, refresh models, send streaming chat, stop requests and inspect persisted history.
+- [ ] Generate AI plan; test malformed JSON, oversized response, provider timeout and Pause/Cancel races.
+- [ ] Run Agent read/list/search actions; verify five-turn bound, exact run attribution, write approval, denial, pause/cancel and no duplicate side effects after restart.
+- [ ] Configure an MCP stdio server; inspect command and schemas, trust/enable, approve/deny each tool, disconnect/kill the server during calls, and confirm uncertain outcomes are not replayed.
+- [ ] Scan Skills, preview, trust and enable; verify model selection, direct references, edited-hash invalidation, path traversal/symlink rejection and prompt-injection resistance.
+- [ ] Test Terminal sessions, process cleanup and current-user privilege boundary.
+- [ ] Test Computer Control on Windows: screen capture/UIA, foreground ownership, prepared action expiry, approval, Stop, DPI/multi-monitor and app shutdown.
+- [ ] Create/verify/restore a backup; test corrupted/older/newer schema backups, interrupted restore and pre-restore rollback.
+- [ ] Test Windows installer (NSIS/MSI), Authenticode signatures, both updater channels, interrupted install and recovery on clean VMs.
+
+
+## Offline Agent Policy Evaluation Harness — source milestone (2026-12-26)
+
+- [x] Add `tests/agent-evaluation-cases.json` with 16 policy-contract scenarios covering strict tool parsing, project permission filtering, Skill selection, reference membership/limits, filesystem path/read boundaries, context budget and unknown-outcome recovery.
+- [x] Add Rust tests for Skill selection count/response size, exact active Skill reference membership, duplicate/excess/unknown reference fields, no-project-access tool rejection and oversized single history entry.
+- [x] Carry forward filesystem regression tests for sorted reference discovery, oversized and invalid UTF-8 rejection, plus Unix symlink rejection.
+- [x] Add `scripts/check-agent-evaluations.mjs` and 17 unsafe source mutation fixtures; wire source/self-tests into npm scripts, quality CI, Windows CI and `verify:v1-source`.
+- [x] Update README, plan, task, SECURITY and ketluan with the exact scope and verification limitations.
+- [!] Run the Rust tests with pinned Rust 1.94.0 and inspect Windows reparse-point/race behavior — not available in this environment.
+- [ ] Add fake provider/MCP transports, fault injection, golden task evaluations and run-level tracing; this source-policy harness is not a model-quality benchmark.
+
+**Boundary:** the 16 cases are offline source-policy contracts. The Node checker verifies source invariants and Rust test mapping; its 17 negative fixtures verify that unsafe source mutations are caught. It does not execute Rust, contact providers or verify Windows runtime behavior.
+
+> `plan.md` owns architecture and product decisions. This file owns task status, acceptance criteria and validation evidence. Keep milestone documentation consolidated in `README.md`, `plan.md`, `task.md` and `SECURITY.md`; do not create separate update/notes files for each milestone.
+
+
+## Skills Reference Loader and Agent Context Management — implemented in source
+
+- [x] Add an on-demand, post-activation selection step for files in selected Skills' `references/` folders.
+- [x] Limit reference selection to four exact filenames across activated Skills; reject duplicates, inactive Skills and unlisted files.
+- [x] Accept only direct-child UTF-8 `.md`, `.txt` and `.json` files; reject traversal, absolute/nested/hidden paths, symlinks, canonical path escape, Windows device names and trailing-dot names.
+- [x] Cap each reference at 8 KiB with a bounded read, scan at most 256 directory entries, expose at most 12 sorted filenames and cap combined selected Skill instructions/references at 16 KiB per turn.
+- [x] Add migration 0009 to audit loaded reference path/hash/size without storing content.
+- [x] Bound recent execution history to 8 KiB (drop oldest first), tool schemas to 16 KiB, project instructions to 4,000 bytes and the complete Agent decision prompt to 48 KiB.
+- [x] Add standalone safety checker and 20 unsafe source fixtures; wire checks into quality CI, Windows CI and the aggregate source verifier.
+- [x] Add Rust filesystem regression-test source for deterministic reference discovery, oversized/invalid UTF-8 rejection and symlink rejection.
+- [!] Execute the Rust filesystem tests, full unit/integration suite and live provider tests — requires Rust/Cargo and an API-enabled environment.
+- [!] Validate path race behavior and desktop UX on Windows — requires native Windows acceptance.
+
+**Boundary:** the loader reads only explicitly selected reference files. It does not load `assets/`, execute `scripts/`, or treat Skill metadata as permission. The 48 KiB cap is a byte budget, not a tokenizer-aware guarantee of a provider's context window. Reference discovery scans at most 256 directory entries and exposes at most 12 sorted valid filenames; file reads stop at 8 KiB + 1 byte. Local filesystem race validation still requires native review.
+
+## Status legend
+
+- `[x]` Implemented in source and reviewed.
+- `[~]` Implemented in source but still awaiting native build, Windows or live-service verification.
+- `[ ]` Not implemented.
+- `[!]` Blocked or requires a decision.
+
+## Current milestone: v1.0.0 — Stable Release Candidate source snapshot
+
+**Objective:** consolidate the 0.9.x security/reliability work into one versioned 1.0.0 source tree, provide one aggregate source-verification command, and retain a strict signed-release gate. This archive is not a published Stable Release: reviewed lockfiles, 0.8.x Computer Control Windows acceptance, owner-provisioned signing configuration, signed NSIS/MSI execution and clean-VM updater tests remain open. Do not push `v1.0.0` or publish installers until `npm run verify:v1-source -- --strict` succeeds on the protected Windows release runner.
+
+## Skills Runtime — progressive discovery and activation (2026-12-26)
+
+**Scope:** connect the existing trusted Skills catalog to Agent model decisions without granting capabilities or executing bundled code, using progressive disclosure (metadata first, full instructions only after activation).
+
+- [x] Add metadata-only catalog loading limited to trusted/enabled user, application and current-project skills; cap discovery at 40 entries with bounded descriptions.
+- [x] Add a first model selection call that can choose zero to three exact skill names; reject unknown, duplicate, extra-field and over-limit responses.
+- [x] Recheck trust, enablement, project scope, canonical discovery root and scanned SHA-256 before reading each selected `SKILL.md` body.
+- [x] Bound combined activated instructions and selected references to 16 KiB per turn and include them in the subsequent tool-decision prompt as untrusted context.
+- [x] Explicitly prevent Skill instructions from changing tool allowlists, backend permissions, credentials, MCP approval or other security policy.
+- [x] Add migration `0008_agent_skill_activations.sql` to retain task/run/name/path/content-hash activation audit records without storing the full instruction body. The audit transaction rechecks that the task is still planning, the run is still active (when run-linked), and every Skill remains trusted/enabled with the same path/hash.
+- [x] Make discovery and tool-decision provider calls respect the Rust Agent cancellation token; on failure, reset the task claim conditionally.
+- [x] Add `scripts/check-skill-runtime.mjs` and 15 unsafe regression fixtures; include source and self-tests in npm scripts, CI and the aggregate verifier.
+- [x] Update `README.md`, `plan.md`, `task.md`, `SECURITY.md` and `ketluan.md` with the actual Skill activation behavior and its limits.
+- [ ] Run Rust tests/Clippy and a live provider test with a trusted user Skill and a project Skill on Windows.
+- [x] Add controlled one-level `references/` loading with path/symlink/file-type/size checks and reference-load audit; scripts/assets remain out of scope until a separate execution policy exists.
+
+**Boundary:** this stage loads the selected `SKILL.md` body and only explicitly selected direct-child files from `references/`. It does not execute `scripts/`, load `assets/`, or implement the experimental `allowed-tools` permission field. Skill content is untrusted guidance and cannot add tools or permissions. The model performs an extra metadata-selection completion when at least one eligible Skill is present; without eligible Skills, the existing one-call tool decision path is retained.
+
+## Agent Runtime implementation — Rust-owned Agent run controller (2026-12-26)
+
+**Scope:** move bounded Agent orchestration out of the React page into a Rust-owned worker; persist run progress, emit events, cancel pending model requests and support explicitly requested resume after safe startup recovery.
+
+- [x] Add migration `0006_agent_run_controller.sql` with `agent_runs` records, bounded 1–5 action count, progress counters, status and timestamps.
+- [x] Add migration `0007_agent_run_execution_links.sql` to store `agent_run_id` on each Agent-created tool execution and index run-linked outcomes.
+- [x] Add a Rust `AgentRunManager` with one active run per task and a `CancellationToken` registry.
+- [x] Add `start_agent_run` Tauri command to validate task/provider selection, persist run state and spawn a Rust async worker independent of the current React component.
+- [x] Move the five-turn loop into `run_agent_batch`; it reuses existing provider adapters, typed workspace tool validation and one-use execution records.
+- [x] Emit `xyloraq-agent-run` progress and terminal events; expose the latest persisted run snapshot when a task is opened again.
+- [x] Wire Pause/Cancel to update persisted task state first and signal the active Rust worker after the transition succeeds.
+- [x] Wrap the model decision request in `tokio::select!` with the run cancellation token. A cancelled request future is dropped and cannot commit a stale proposal.
+- [x] Allow an already-claimed workspace action to finish; keep Pause/Cancel blocked while such an action is running rather than pretending it can be interrupted safely.
+- [x] Close the run record when the model asks for write approval; after approval/denial, a later user-started run is required to continue.
+- [x] Extend startup recovery to mark active `agent_runs` as `interrupted`, without retrying or replaying any workspace side effect.
+- [x] Replace the React-owned execution loop with `start_agent_run` plus event observation; navigating away from Tasks no longer stops the Rust worker.
+- [x] Add a source verifier and unsafe-fixture tests for run ownership, max-action bounds, cancellation, approval, persistence, event wiring and restart recovery.
+- [ ] Add Rust integration tests for a live worker, cancellation before provider response, pause/cancel races and action-in-flight state transitions.
+- [x] Add explicit same-run resume after startup recovery, only when the backend finds no unresolved/pending/unknown execution; continue from persisted turn count and reconcile successful action count from executions linked to the exact `agent_run_id`.
+- [x] Recover the edge case where the last turn was persisted before shutdown: if the journal is safe and the five-turn cap was already reached, close the old run as `limit_reached` and return the task to `ready` without starting another worker.
+- [x] Add Rust integration-test source for run-scoped reconciliation, unknown-outcome blocking and exhausted-run recovery; add regression fixtures against timestamp-based attribution.
+- [ ] Run `cargo fmt`, `cargo test`, Clippy, full Tauri build and Windows lifecycle tests with the pinned toolchain.
+
+**Boundary:** this is a background-within-process Rust worker with explicit safe resume, not a durable process-independent service. Application shutdown interrupts the run; startup recovery never auto-replays. The user must explicitly request Resume safely; Rust blocks it if any execution is unresolved or uncertain. Workspace tools and trusted/enabled/live MCP tools are now in the Agent catalog; every MCP call requires its own explicit approval. Skills may contribute bounded untrusted `SKILL.md` guidance but do not add tools or permissions; Terminal and Computer Control remain outside this loop.
+
+## MCP tools in Agent Runtime — Unified Tool Gateway (2026-12-26)
+
+**Scope:** add trusted MCP tools to the existing Rust-owned Agent catalog without adding a second execution policy or allowing model-provided permissions.
+
+- [x] Add a live Agent MCP tool catalog that exposes only tools from trusted, enabled servers with non-retired, connected stdio sessions. Revalidate stored schemas and tool arguments before proposal persistence.
+- [x] Add `mcp.<tool-id>` aliases to the model's exact allowlisted decision schema. The Agent prompt treats MCP descriptions, schemas and results as untrusted external data.
+- [x] Prevent the public generic workspace proposal Tauri command from injecting arbitrary `mcp.*` aliases; MCP proposals must originate from the runtime's live filtered catalog.
+- [x] Persist the generic Agent execution/approval and MCP approval/history row in one SQLite transaction with a shared execution ID and exact MCP arguments.
+- [x] Synchronize allow/deny decisions across both journals in one SQLite transaction. Every MCP action, including tools that claim to be read-only, requires an explicit Agent approval.
+- [x] Route Agent MCP execution through the existing MCP stdio session mutex, current-schema/argument revalidation, trust/enabled check, 90-second timeout, bounded result storage and uncertain-session quarantine.
+- [x] Atomically claim the generic Agent execution and MCP approval from `approved` to `running` in one SQLite transaction before RPC dispatch; roll back both when either claim precondition fails.
+- [x] Reconcile pre-dispatch MCP failure and task-paused cancellation across generic execution, MCP approval, linked approval, step and task in transactional helpers.
+- [x] Return MCP results and terminal outcomes through the generic Agent execution journal and linked step; uncertain transport/RPC/timeout/task/elicitation outcomes remain `unknown` and are never replayed.
+- [x] Synchronize cancellation when the MCP server is disconnected, disabled, has trust revoked, its catalog is refreshed or MCP startup recovery runs. Pending/approved MCP rows and linked Agent approvals/executions are cancelled transactionally; waiting runs close, steps return to pending and tasks pause for review. Running calls are not rewritten as clean cancellations.
+- [x] Add a Rust integration-test source that creates two independent server/task journals, invalidates one server and verifies only its linked Agent/MCP rows are cancelled while the other server remains pending.
+- [x] Add a Rust integration-test source for paired claim success, rollback when the MCP server is disabled, pre-dispatch failure reconciliation and cancellation when the task is paused.
+- [x] Add `scripts/check-tool-gateway.mjs` with unsafe fixtures for trust/session/schema checks, approval linkage, paired atomic claim call-site, shared execution, unknown outcomes, cancellation synchronization and public-command injection; include it in npm scripts, CI and the aggregate source verifier.
+- [x] Update `README.md`, `plan.md`, `task.md`, `SECURITY.md` and `ketluan.md` with current MCP Agent behavior, paired-claim race guarantees and verification limits.
+- [ ] Run the new Rust integration test and full Rust unit/integration suite with the pinned Cargo toolchain.
+- [ ] Verify the flow against live MCP stdio servers on Windows, including disconnect/revoke/catalog-refresh races and an externally visible tool result.
+
+**Current boundary:** MCP aliases are visible to Agent Tasks only while trusted, enabled and connected. A tool proposal pauses the run for an explicit approval, the backend then calls the common MCP executor, and the user must start a new Agent run to continue. MCP servers are child processes with the current user's privileges and are not sandboxed by Xyloraq. This does not add shell, process execution, Terminal or Computer Control to Agent Tasks, and does not make MCP external side effects exactly-once.
+
+## Agent Runtime implementation — AI plan generation (2026-12-26)
+
+**Scope:** implement the first model-driven capability without bypassing existing permissions: AI-assisted plan generation only. This does not claim that the autonomous tool loop, MCP auto-routing, Skills activation or terminal/computer execution has been implemented.
+
+- [x] Add bounded non-streaming text completion adapters for OpenAI Responses, Anthropic Messages, Gemini GenerateContent and OpenAI-compatible providers (Groq, OpenRouter and Custom).
+- [x] Route planning through the provider account and model explicitly selected by the user; no implicit fallback or provider switching.
+- [x] Add Rust-owned task claim (`queued/ready` → `planning`) before the network request to prevent duplicate concurrent plan generation.
+- [x] Send only task title, goal and project instructions to the selected provider; do not read/upload project files for planning.
+- [x] Require a strict JSON plan payload, reject unknown fields, empty plans, more than 20 steps, oversized response text, overlong titles/descriptions and partial provider output.
+- [x] Store all generated steps in one SQLite transaction and transition `planning` → `ready`; discard the response if the task was paused/cancelled while planning.
+- [x] Harden concurrency and recovery: block manual step insertion while a plan is being generated, re-check empty task state in the final transaction, and roll back/reset a failed persistence attempt without overwriting a newer paused/cancelled state.
+- [x] Extract and unit-test provider response text parsing; reject OpenAI incomplete responses and avoid concatenating alternate Gemini candidates.
+- [x] Add **Generate AI plan** to the Agent Tasks detail UI and make the provider-data transfer visible to the user.
+- [x] Update README, plan and ketluan documentation with exact feature boundaries.
+- [x] Add Rust unit-test source for JSON parsing, response bounds and prompt requirements.
+- [ ] Run `cargo fmt --check`, `cargo test`, Clippy and Windows provider integration tests with the pinned Rust toolchain.
+- [ ] Test real provider requests across OpenAI, Anthropic, Gemini, Groq, OpenRouter and one Custom compatible endpoint.
+- [ ] Add provider-request cancellation/progress events for long-running plan generation. Pause/Cancel are available while a plan request is in flight and prevent persistence if their state transition wins; the HTTP request itself is not actively aborted and may continue until its 120-second timeout.
+
+**Validation evidence (2026-12-26):** `check-agent-planner.mjs` and its 8 unsafe-fixture self-tests pass; all existing UI consistency, provider credential-flow, CSP, updater wiring, release workflow, GitHub Action pinning and release-artifact verifiers pass. Aggregate `verify-v1-source.mjs` reports valid source configuration but `blocked` release state with 12 blockers. TypeScript/TSX/Vite transpile-only syntax check: 17 files, zero syntax diagnostics. JSON/TOML/YAML parse: 4/2/5 files valid. `npm run build` and `tsc --noEmit` are blocked by missing `@types/node` and `vite/client`; `check-lockfiles.mjs` is blocked because `package-lock.json` and `Cargo.lock` are absent. `rustc`, Cargo, rustfmt, PowerShell 7 and a Windows host are unavailable, so Rust tests, Clippy, native provider tests and Windows acceptance are not claimed.
+
+**Current state:** implementation source is present; Rust tests and live provider requests have not been executed in this environment. This feature does not convert Xyloraq into an autonomous Agent yet.
+
+## Agent Runtime implementation — bounded workspace and trusted MCP tool calling (2026-12-26)
+
+**Scope:** extend the plan-only Agent with a user-started, five-turn-bounded continuation loop over the Rust workspace tool layer and trusted/enabled/live MCP tools. The loop is owned by a Rust worker, persists run status and continues while the Xyloraq process remains open; it is not a process-independent durable job and does not add Terminal or Computer Control routing.
+
+- [x] Add a strict model decision contract with `tool_call` and `no_tool` outcomes, a 64 KiB response cap, unknown-field rejection, object-only arguments and exact allowlisting.
+- [x] Send the task, current pending/running step, project instructions, permission-filtered tool schemas and compact recent tool history through the explicitly selected provider/account/model.
+- [x] Filter the workspace catalog to `workspace.list_directory`, `workspace.read_file`, `workspace.search_text` under Read access and `workspace.create_file` only under Write access; add MCP aliases only from trusted, enabled servers with a live validated stdio session.
+- [x] Reuse Rust-side typed argument validation, project-relative path checks, sensitive-path checks, cap-std directory access and create-new-only file writing. MCP schemas and arguments are revalidated at proposal and pre-dispatch; every MCP call requires explicit approval. No shell/process command, Terminal or Computer Control is exposed, and no permission can be self-granted.
+- [x] Persist model proposals, linked steps, one-use execution records and approval rows transactionally. A create-file action and every MCP action require explicit user approval; read workspace actions execute only under the user's already-granted project Read access.
+- [x] Add **Run Agent (up to 5 actions)** to Agent Tasks. Execute successful read actions into a bounded result loop; stop for exact-argument write approval, errors, uncertain outcomes and task state changes.
+- [x] Return compact recent tool outcomes to a later model turn. The user must request the next action again; step completion remains a separate user action.
+- [x] Bound recent history content and JSON shape so a large prior create-file payload or directory result cannot unboundedly expand the next model prompt.
+- [x] Finalize the tool journal and linked step in one SQLite transaction. Unknown outcomes now mark the related step/task interrupted; cancelled unstarted approvals restore the step for review.
+- [x] Prevent manual step completion/skip while its related tool execution is pending, approved, running or uncertain.
+- [x] Add Rust unit-test source for strict decisions, permission-filtered tools, prompt injection boundaries, context compaction and the success/unknown/cancel state transitions.
+- [x] Add JavaScript source verifier and unsafe-fixture tests; integrate into npm scripts, CI and aggregate v1 verifier.
+- [x] Update README, plan, task, SECURITY and ketluan documentation with exact data-transfer, approval and feature boundaries.
+- [ ] Run `cargo fmt --check`, `cargo test`, Clippy and full Rust compile with Rust 1.94.0; Rust/Cargo are not installed in the current environment.
+- [ ] Run native Tauri UI and real provider tests on Windows for OpenAI, Gemini, Anthropic, Groq, OpenRouter and Custom endpoints.
+- [x] Move the UI-managed five-action loop into a Rust-owned worker with persisted progress, progress events and cancellation of pending provider requests.
+- [x] Add safe same-run resume after restart. Never replay a tool execution whose external effect is unresolved; require journal reconciliation before continuing.
+- [x] Add model-driven Skills metadata discovery, verified `SKILL.md` activation and bounded untrusted context injection. Controlled reference loading is implemented with strict path, symlink and context limits; asset loading remains future work. MCP tool routing is implemented at source level, but live MCP and Windows integration acceptance remain outstanding.
+
+**Implementation protocol:** tool decisions use strict JSON-over-text through the existing non-streaming provider completion contract, not provider-native function calling. A user-started Rust worker performs at most five model decisions/actions across the logical run, including after a safe resume. Rust validates and persists every proposal. Read/list/search workspace actions execute only under project Read permission. Create-file pauses for exact-argument approval. MCP proposals come only from the trusted/enabled/live catalog; generic Agent execution and MCP approval are claimed together in one transaction immediately before RPC; every MCP call pauses for explicit user approval. After any write or MCP action, the user starts another batch. Results are compacted and fed into the next model turn. The worker runs independently of the React page, but remains inside the Xyloraq process. It stops if the application closes; startup recovery marks the run interrupted and never auto-replays it.
+
+**Privacy boundary:** each Agent tool turn sends task details, current step, project instructions, tool schemas and compact recent tool arguments/results to the selected provider. A prior `workspace.read_file` result can contain project file text. The UI warns before the request; the backend applies size limits and sensitive-path rules but is not a general secret scanner.
+
+**Validation evidence:** `check:agent-planner` and its 9 unsafe fixtures pass; `check:agent-tool-calling` and its 30 unsafe fixtures pass; `check:tool-gateway` and its 17 unsafe fixtures pass. UI consistency (5 fixtures), provider credential flow (4 fixtures), release workflow (9 fixtures), GitHub Actions pinning (7 fixtures), release artifacts and aggregate source verifier pass in this environment. Rust tests are authored but not claimed as executed until Cargo is available. Paired MCP claim/rollback/fail/cancel SQL transitions were simulated through all eight migrations; SQLite integrity and foreign-key checks passed. `npm run build`, native Windows execution and real provider integration remain unverified because frontend type packages, Rust/Cargo and Windows runtime dependencies are not provisioned here.
+
+## Full source review — 2026-12-26
+
+- [x] Reviewed the extracted v1.0.0 source tree, current app labels/version fallbacks, release configuration, four GitHub Actions workflows, npm scripts, Tauri command registration, Rust module boundaries, five SQLite migrations, and consolidated project/security documentation.
+- [x] Aligned the visible app-version fallback with `1.0.0`; renamed the current provider page to **Accounts** and removed the obsolete `Provider Hub · 0.7.0` sub-version.
+- [x] Removed the misleading notification-unread dot and changed the notification action to state clearly that notifications are not available in this release.
+- [x] Hardened provider-account removal: keep the previous OS credential for compensating rollback if SQLite metadata deletion/commit fails, fail closed when checking fallback credentials, and verify the expected account row was deleted before committing.
+- [x] Updated the README, plan and credential error text to use the same **Accounts** name; corrected the roadmap row so v1.0.0 is not described as an authorized Stable Release. Clarified `.env.example` that provider secrets belong in the OS credential store, not Vite environment files.
+- [x] Added automated UI/source consistency and provider credential rollback checks with regression fixtures to prevent stale labels, version drift and credential/metadata inconsistency from returning.
+- [x] Parsed all project JSON/TOML/YAML configuration files; verified 24 local frontend imports, all configured Tauri icon paths, and 5/5 SQLite migrations (`integrity_check=ok`, no foreign-key violations). Transpiled all 17 TypeScript/TSX/Vite files with zero syntax diagnostics.
+- [x] Packaged the reviewed 88-file source tree, verified ZIP CRC and sidecar SHA-256, extracted it, and reran the source verifiers on the extracted copy; all 13 runnable aggregate checks passed while release readiness remained blocked.
+- [~] Source scripts and workflow/policy checks run in this environment. `npm run build` was attempted but stops because `@types/node` and `vite/client` are not installed. Rust compile/test/Clippy, PowerShell execution and Windows-native acceptance could not run because their toolchains/host are unavailable.
+- [!] Reviewed `package-lock.json` and `src-tauri/Cargo.lock` are still absent; signed NSIS/MSI execution, protected signing configuration and clean-VM updater/rollback tests remain release blockers.
+
+### 0.9-F. SQLite backup, integrity and staged restore
+- [x] Add a consistent SQLite snapshot command using `VACUUM INTO`; stage it privately and publish with no-clobber semantics so a concurrently created destination is preserved.
+- [x] Add active-database integrity checking with `PRAGMA integrity_check` and `PRAGMA foreign_key_check`.
+- [x] Add backup verification for SQLite integrity, foreign-key consistency, migration history, embedded migration descriptions/checksums and required tables for schema versions 1-5; cap selected backup size at 8 GiB.
+- [x] Add staged restore that validates the source, copies to a temporary file, syncs and validates the staged copy, then asks the user to restart before applying it.
+- [x] Apply staged restore before opening the SQLx pool and only after acquiring the existing exclusive database process lock.
+- [x] Create and verify a pre-restore snapshot, checkpoint the old WAL, use a rollback slot during file replacement, and validate the installed database before migrations/recovery.
+- [x] Reconcile interrupted restore transitions on startup; quarantine invalid candidates and restore the prior database where available.
+- [x] Add Settings actions for create backup, check integrity, verify backup, stage restore and cancel staged restore.
+- [x] Add Rust regression test source for restore-on-restart, pre-restore snapshot retention, cancel-before-restart, non-SQLite rejection and no-overwrite backup publication.
+- [~] Execute Rust unit tests and native Windows rename/WAL/sidecar tests — blocked by missing Rust/Cargo and Windows runtime in this environment.
+- [ ] Test forced termination at every restore file-swap boundary on Windows 10/11 and profile backups near the 8 GiB limit.
+
+Acceptance:
+- Backup is a consistent standalone SQLite snapshot and is never overwritten silently.
+- Integrity verification checks both SQLite structure and referential integrity before a backup is eligible for restore.
+- Staging a restore never mutates the live database; apply occurs only before pool initialization after restart and exclusive process-lock acquisition.
+- A pre-restore snapshot is retained; an invalid or interrupted restore cannot silently replace a previously valid database.
+- Agent recovery runs after restore/migrations and never replays external side effects.
+
+
+### 0.9-G. Restore migration compatibility hardening
+
+- [x] Compare every stored SQLx migration version with the embedded migration source used by this Xyloraq build.
+- [x] Reject backups whose migration descriptions differ from the embedded source.
+- [x] Reject backups whose SHA-384 migration checksums differ from the embedded source, before staging or installing the backup.
+- [x] Publish verified snapshots with no-clobber semantics; preserve any destination that appears after the file-picker preflight check.
+- [x] Add Rust regression test source for checksum mismatch, description mismatch, successful publication and existing-destination preservation.
+- [~] Execute migration metadata regression tests with the pinned Rust/SQLx toolchain; Cargo is unavailable in the source-preparation environment.
+
+Acceptance:
+- A structurally valid SQLite file is not accepted as a Xyloraq backup if its migration history would be rejected by the current SQLx Migrator.
+- A mismatch is detected during backup verification/staging, before active database replacement.
+- Shipped migration files remain immutable; schema changes are introduced through new forward migrations.
+
+
+### 0.9-H. Restore source and rollback path hardening
+
+- [x] Reject an active database path that is a symlink or non-regular file after acquiring the process lock and repeat the check after restore reconciliation.
+- [x] Reject a user-selected symbolic link with `symlink_metadata` before canonicalizing the backup path.
+- [x] Reuse the guarded regular-file resolver for both Verify backup and Restore backup.
+- [x] Validate the previous-database rollback slot as a non-symlink regular Xyloraq database, reject non-empty/symlink WAL and rollback-journal sidecars, and verify it before any code path installs it.
+- [x] During cancellation, validate a needed rollback file before deleting the pending candidate or moving the active database.
+- [x] Add regression test source for active-database symlink rejection, selected-backup symlink rejection, symlink rollback refusal and preservation of a pending candidate when the rollback file is corrupt; gate Unix symlink tests with `cfg(unix)` so Windows builds do not compile Unix-only APIs.
+- [~] Execute Rust tests and Windows reparse-point/restore tests with the pinned toolchain; not available in this environment.
+
+Acceptance:
+- Canonicalization must never erase the fact that a user selected a symlink.
+- No rollback file is installed unless it is a verified regular Xyloraq database.
+- If rollback verification fails, preserve recovery artifacts and do not modify the active database path.
+
+### 0.9-A. Atomic Agent approval transitions
+
+- [x] Move approval and denial state changes into a single backend transaction covering `tool_approvals`, `tool_executions` and the parent `agent_tasks` row.
+- [x] Require the execution row to remain `awaiting_approval` and match both execution ID and parent task ID before committing a decision.
+- [x] Require the parent task to transition from `awaiting_approval` in the same transaction; roll back all prior row updates if that transition affects no row.
+- [x] Reject approval and denial when the parent task is already stale before the decision begins.
+- [~] Add migration-backed Rust regression test source for approved, denied and stale-parent rollback paths; execution remains pending Rust/Cargo.
+- [ ] Run approval concurrency and state-consistency tests under Windows CI.
+
+Acceptance:
+- A successful approval changes approval, execution and parent task together.
+- A successful denial changes approval, execution and parent task together.
+- A stale task or execution commits none of the decision changes.
+
+### 0.9-B. Reproducible dependencies and builds
+
+- [x] Pin Node.js to `22.16.0` through `.nvmrc`, declare npm `10.9.2` through `packageManager`, and pin Rust to `1.94.0` through `rust-toolchain.toml`; align CI to these toolchains for the Tauri updater plugin.
+- [~] Generate and review `package-lock.json` with the pinned Node/npm toolchain; bootstrap tooling is implemented, but registry access prevented generating the actual file in this environment.
+- [~] Generate and review `Cargo.lock` with the pinned Rust toolchain; bootstrap tooling is implemented, but Cargo is unavailable in this environment.
+- [x] Add lockfile validation for npm 10.9.2, npm lockfile v3, root manifest parity, HTTPS artifact URLs/integrity hashes and Cargo `--locked` metadata.
+- [x] Add a PowerShell helper to generate, validate and fetch both lockfiles without running npm lifecycle scripts during lock generation.
+- [x] Add a manual GitHub Actions workflow that generates both lockfiles and publishes a reviewable artifact with checksums and advisory reports.
+- [ ] Switch regular CI installs to `npm ci` and locked Cargo commands only after reviewed lockfiles are committed.
+- [x] Add Dependabot update configuration for npm, Cargo and GitHub Actions.
+- [~] Review selected direct dependency advisories; full transitive audit remains blocked until lockfiles and registry access are available.
+
+### 0.9-C. Tauri security configuration
+
+- [x] Move Vite loopback HTTP/WebSocket origins out of production CSP into Tauri `devCsp`.
+- [x] Add a Node built-in regression script that validates production CSP, dev CSP and local-main-window assumptions.
+- [x] Run the CSP regression check in both frontend quality and Windows build workflows.
+- [~] Verify packaged WebView CSP behavior on Windows and confirm all required Tauri IPC and dev-mode operations still work.
+
+### 0.9-D. Carry-forward native acceptance gates
+
+- [ ] Run the 0.8.x Computer Control test matrix on Windows 10/11: UI Automation, input dispatch, password focus, secure desktop/elevation boundaries, DPI and multi-monitor.
+- [ ] Run forced termination/restart tests and verify startup recovery plus exclusive database ownership.
+- [ ] Run full `cargo fmt --check`, `cargo test`, Clippy, frontend typecheck/build and Tauri installer build on the pinned toolchains.
+- [ ] Record actual CI/test evidence; do not mark source-only test cases as executed.
+
+### 0.9-E. Release preparation
+
+- [ ] Security review and threat-model refresh.
+- [~] Migration/backup/restore source tests and SQLite simulations are implemented; Rust and Windows-native execution remain pending.
+- [ ] Performance and memory profiling.
+- [~] Signed installer/updater source pipeline exists in v0.9.7 and has least-privilege release-job isolation in v0.9.8; Windows build, signature verification and clean-VM update tests remain pending.
+
+### 0.9-K. Signed release pipeline isolation — v0.9.8
+
+- [x] Split signed release into a Windows build/sign job with `contents: read` and a separate dependent draft-publishing job with `contents: write`.
+- [x] Scope updater private key, updater passphrase, Authenticode PFX and its password to the single signing/build step rather than the whole job.
+- [x] Transfer release artifacts through a short-lived workflow artifact; do not expose signing secrets to checkout, toolchain setup or GitHub Release upload actions.
+- [x] Remove all newly imported certificates returned by the PFX import from the CurrentUser certificate store after signing; preserve certificates already present before the build.
+- [x] Add `scripts/check-updater-wiring.mjs` to validate disabled-by-default base config, NSIS/MSI target parity across plugin/Rust/manifest, exact selected-version recheck, native shutdown callback, protected environment and release-job permission split.
+- [x] Run updater-wiring checks in frontend quality CI, Windows CI and the signed release script.
+- [~] Static release-artifact fixture tests and updater-wiring regression checker pass on Node 22.16.0.
+- [~] PowerShell release-script execution, imported-certificate cleanup, signed NSIS/MSI builds, updater install and Windows lifecycle behavior remain unverified because this environment has no PowerShell, Rust/Cargo, Windows runner or owner-provisioned signing material.
+
+Acceptance:
+- Build/sign job receives only `contents: read`; only the dependent publish job receives `contents: write`.
+- Signing secrets are available only to the script step that needs them.
+- NSIS and MSI clients can only receive their matching updater payload.
+- No newly imported signing certificate remains in the ephemeral runner store after the script exits.
+- Release remains a draft until a human reviews the assets and publishes it.
+
+## Validation record — v0.9.0 initial source milestone — 2026-12-25
+
+- [x] Recovered v0.8.12 from the active workspace and verified its SHA-256 checksum and ZIP CRC before editing.
+- [x] Found a partial-state hazard in approval decisions: the approval and execution updates were transactional, but the parent task update's affected-row count was not checked before commit.
+- [x] Extracted the approval transition into a helper that updates all three records atomically and explicitly rolls back when the approval, execution or parent-task precondition fails.
+- [x] Added Rust test source covering successful approval, successful denial and rollback when the parent task is no longer awaiting approval.
+- [x] Simulated the exact transaction sequence against SQLite after applying all four project migrations; approved, denied and stale-parent rollback outcomes matched expected rows.
+- [x] Aligned npm, Cargo and Tauri versions to `0.9.0` and updated `README.md`, `plan.md`, `task.md` and `SECURITY.md` only.
+- [!] Rust/Cargo are unavailable here; Rust formatting, compilation, unit tests and Clippy were not executed.
+- [!] Frontend dependencies are unavailable; no production build or full TypeScript typecheck is claimed.
+- [!] 0.8.x Windows-native acceptance remains open and is a release blocker, not a reason to suppress ongoing 0.9.0 source hardening.
+
+
+## Validation record — v0.9.1 CSP and toolchain hardening — 2026-12-25
+
+- [x] Recovered v0.9.0 from the active workspace and verified the recorded SHA-256 and ZIP CRC before editing.
+- [x] Moved `http://127.0.0.1:1420` and `ws://127.0.0.1:1420` from production `csp` to `devCsp`; production `connect-src` now permits only Tauri IPC origins.
+- [x] Added `scripts/check-security-config.mjs` and npm script `check:security-config`; ran it successfully with Node 22.16.0.
+- [x] Added the CSP regression command to frontend and Windows CI workflows.
+- [x] Pinned Node 22.16.0 via `.nvmrc` and Rust 1.92.0 via `rust-toolchain.toml`; aligned CI setup actions to those pins.
+- [x] Added Dependabot weekly update configuration for npm, Cargo and GitHub Actions.
+- [x] Reviewed selected direct dependency advisories: Tauri 2.13.1 is beyond the patched minimums for GHSA-w28w-mhc8-qvjv and GHSA-7gmj-67g7-phm9; Vite 8.4.6 is beyond the fixed threshold listed for CVE-2026-140097. This is not a full dependency-graph audit.
+- [x] Aligned package, Cargo and Tauri versions to `0.9.1`; updated only `README.md`, `plan.md`, `task.md` and `SECURITY.md`.
+- [!] `npm install --package-lock-only` timed out and registry DNS was unavailable; no incomplete `package-lock.json` was fabricated.
+- [!] Cargo/Rust are not installed; `Cargo.lock`, Rust tests, formatting and Clippy remain pending.
+- [!] Frontend dependency packages are absent; production TypeScript/Vite build remains unverified.
+- [!] Windows native CSP, Computer Control, process lock, recovery and installer checks remain open.
+
+
+
+## Validation record — v0.9.4 restore migration validation — 2026-12-25
+
+- [x] Found that database backup inspection checked migration version and required tables but did not compare stored descriptions/checksums against the migration source embedded in this build.
+- [x] Compare each stored migration version, description and SHA-384 checksum with `MIGRATOR.iter()` before accepting a database file.
+- [x] Added Rust regression test source for modified migration checksum and description.
+- [x] Reworked backup publication to create/verify the snapshot in a unique temporary subdirectory, then publish without overwriting a file created after the preflight check. Unsupported hard-link filesystems use an exclusive create-new copy fallback.
+- [x] Added Rust regression tests for preserving an existing destination and publishing a new backup.
+- [x] Updated `README.md`, `plan.md`, `task.md` and `SECURITY.md`; no additional milestone documents created.
+- [~] Execute Rust migration metadata tests, formatter, Clippy and Windows restore tests — requires Rust/Cargo and Windows CI; not run in this environment.
+
+## Validation record — v0.9.3 recovery and database integrity — 2026-12-25
+
+- [x] Recovered v0.9.2 from the active workspace and checked the archive before editing.
+- [x] Added `VACUUM INTO` backup creation, no-overwrite destination handling and post-creation integrity verification.
+- [x] Added active DB integrity checks and a backup verifier covering SQLite integrity, foreign keys, SQLx migration history, required tables and supported schema versions v1-v4.
+- [x] Added restart-staged restore. The selected backup is validated, copied to an internal pending file, flushed and validated again; the live database is not modified by staging.
+- [x] Startup applies a pending restore only after the process-level database lock is held and before the SQLx pool opens. A consistent pre-restore snapshot is retained, the old WAL is checkpointed, and rollback/quarantine logic handles interrupted or invalid swaps.
+- [x] Added a Cancel staged restore command and Settings controls for backup, integrity, verify, restore and cancellation.
+- [x] Added Rust test source for restore on next startup, pre-restore snapshot retention, cancellation and non-SQLite rejection.
+- [x] Updated `README.md`, `plan.md`, `task.md`, `SECURITY.md`; no additional milestone documents were created.
+- [!] Rust/Cargo are unavailable; Rust compilation, formatting, unit tests and Clippy were not executed.
+- [!] Frontend dependencies are unavailable; full TypeScript typecheck/Vite production build were not produced.
+- [!] Windows file replacement, WAL sidecar handling, forced termination and file-picker behavior require Windows CI/manual verification.
+- [!] Backup files are not encrypted; documentation warns that they contain sensitive local SQLite data but not secrets in the OS credential store.
+
+## Validation record — v0.9.2 dependency lockfile bootstrap — 2026-12-25
+
+- [x] Recovered v0.9.1 from the active workspace and verified its recorded SHA-256 and ZIP CRC before editing.
+- [x] Added `scripts/check-lockfiles.mjs` to enforce npm lockfile v3, package root name/version/dependency parity, HTTPS resolved URLs and integrity hashes, and Cargo metadata in `--locked` mode.
+- [x] Added `scripts/prepare-lockfiles.ps1` for pinned-toolchain lockfile generation, validation and Cargo fetch; npm lock generation runs with lifecycle scripts disabled and checks Node 22.16.0, npm 10.9.2 and Rust 1.92.0.
+- [x] Added manual-only `.github/workflows/dependency-bootstrap.yml`; it generates both lockfiles, performs clean npm install, fetches Cargo dependencies, runs `npm audit` and pinned `cargo-audit` 0.23.0, and uploads lockfiles/checksums/JSON reports without committing them.
+- [x] Aligned package, Cargo and Tauri versions to `0.9.2`; updated only `README.md`, `plan.md`, `task.md` and `SECURITY.md`.
+- [!] Rust/Cargo are not installed; no `Cargo.lock` or Cargo audit result was fabricated.
+- [x] Parsed all workflow YAML, JSON and TOML configuration files after adding the bootstrap workflow.
+- [x] Tested the lockfile validator against a synthetic valid npm v3/Cargo metadata fixture and confirmed it rejects a dependency-specifier mismatch. The fixture was temporary and no synthetic lockfile was added to the source.
+- [x] Transpiled all 16 TypeScript/TSX files with zero syntax diagnostics and reran the production/development CSP check successfully.
+- [!] `npm install --package-lock-only` failed with registry DNS `EAI_AGAIN`; no partial `package-lock.json` was fabricated.
+- [!] `npm run build` was attempted and stopped at TypeScript configuration because `@types/node` and `vite/client` are not installed; no Vite production bundle was produced.
+- [!] Cargo, rustc and PowerShell are not installed here; `Cargo.lock`, PowerShell execution, Cargo metadata/fetch, Rust tests/format/Clippy and cargo-audit were not executed.
+- [!] Regular CI remains non-frozen until both lockfiles are generated, reviewed and committed.
+- [!] Full transitive npm/RustSec audit and 0.8.x Windows-native acceptance remain unverified.
+
+## Previous milestone: 0.8.0 — Computer Control Foundation (source revision: 0.8.12; Windows acceptance still open)
+
+**Objective:** introduce a visible, user-operated Windows desktop control surface. Computer Control starts disabled, exposes manual observation, and requires a separate one-use approval for every input action. It does not create an autonomous model-driven computer-use loop.
+
+### 0.8-A. Windows computer backend and policy
+
+- [~] Add the Windows-only `computer` module with an explicit enabled/stopped state, disabled by default.
+- [~] Add manual virtual-desktop screenshot capture through the Windows capture API, including negative multi-monitor origins and a 10-million-pixel/40-MiB BMP limit.
+- [~] Keep captures in memory and return a BMP data URL to the frontend; do not save screenshots or UI snapshots to disk/SQLite or send them to a provider.
+- [~] Add bounded read-only UI Automation inspection (depth 4, maximum 180 elements) with names, control types, class names, automation IDs, rectangles, enabled/offscreen flags and password classification; do not request ValuePattern/current text contents; additionally mask names for common edit/document/combo value-bearing controls.
+- [~] Hide names when password classification cannot be read; block text/key input if the focused element is password-protected or classification fails, provide a 2.5-second focus handoff, and reject typing while Xyloraq owns the foreground window.
+- [~] Add click, literal text, allowlisted single-key and wheel-scroll proposals with strict size, key, coordinate and delta validation; reject irrelevant payload fields for each action type.
+- [~] Bind each proposal to a one-use in-memory ID, 60-second expiry and an eight-item cap; consume before dispatch to prevent replay.
+- [~] Clear pending proposals on disable/emergency stop or explicit discard; re-check coordinate bounds at execution time.
+- [~] Add F12 emergency stop while the Xyloraq window is focused and a visible Stop now button; no global hotkey service or auto-elevation.
+- [ ] Validate Windows UI Automation COM apartment behavior, mouse/key dispatch, multi-monitor coordinates, DPI scaling, secure desktop and elevated-window behavior on Windows 10/11.
+
+Acceptance:
+- Computer Control is off after every application start and cannot dispatch input until explicitly enabled.
+- Every input action has a fresh, visible and one-time approval; no prepared action is automatically replayed.
+- Screen capture and UI inspection are user-requested only and are not persisted or sent to an AI provider by this feature.
+- Password typing/key input fails closed, and emergency stop clears all unclaimed actions.
+- The app never claims application-level success from an input API return alone.
+
+### 0.8-B. Computer Control UI
+
+- [~] Add a dedicated Computer Control navigation page and panel.
+- [~] Add explicit enable/disable state, manual capture, preview metadata and multi-monitor virtual-origin display.
+- [~] Add a visual pointer marker for the last dispatched pointer position on the captured preview.
+- [~] Add read-only UI tree display with password field redaction.
+- [~] Add action builder and exact-action approval card for click, literal text, allowlisted key and scroll; the full text payload is visible and form edits are locked while a proposal is pending.
+- [~] Add post-dispatch status that reports input-API dispatch, treats pointer readback as best-effort and never claims the target application completed the requested outcome.
+- [~] Add focused-window F12 stop notification and synchronize the visible Computer Control state after the hotkey fires.
+- [ ] Run full React/TypeScript production build and keyboard/accessibility/theme review when dependencies can be installed.
+
+### 0.8-C. Validation and release boundary
+
+- [x] Update only the consolidated root docs (`README.md`, `plan.md`, `task.md`, `SECURITY.md`); no separate milestone update file.
+- [x] Align npm, Cargo and Tauri source versions to the `0.8.0` foundation version.
+- [x] Parse all 16 TypeScript/TSX source files with the available TypeScript transpiler; no syntax diagnostics were reported. This is syntax validation, not a full typecheck or production build.
+- [x] Parse `package.json`, `tauri.conf.json` and `Cargo.toml` as valid JSON/TOML.
+- [~] Add Rust source tests for the key allowlist, text/scroll bounds, one-use approval consumption/expiry, emergency-stop state, complete text preview, action-specific field validation and UI value redaction; execution requires Rust/Cargo.
+- [!] `npm install` did not complete in the current environment; React/Tauri dependencies are not installed, so the production frontend build is not yet verified.
+- [!] Cargo/rustc are not installed in the current environment; Rust compilation, formatting and test execution remain blocked.
+- [ ] Run `npm ci`, `npm run build`, `cargo fmt --check`, `cargo test`, `cargo clippy` and `npm run tauri:build` on Windows after lockfiles are generated and reviewed.
+- [ ] Exercise manual screenshot capture, UI inspection, every input type, password blocking, approval expiry, emergency stop, monitor layout/DPI and restart-disabled behavior on Windows.
+
+
+### 0.8-D. Privacy and approval hardening — patch 0.8.1
+
+- [x] Return the complete, exact text payload with a prepared action so the approval card can show every character, not only a shortened summary.
+- [x] Lock the action form while a prepared action is awaiting approval or discard, preventing the visible form from diverging from the server-side proposal.
+- [x] Mask UI Automation names for common edit, document and combo controls in addition to password controls; continue to avoid requesting ValuePattern/current text contents.
+- [x] Reject payload fields that do not belong to the selected action type.
+- [~] Add focused Rust tests for full-preview preservation, action-specific field validation and UI value redaction; test execution remains blocked until Rust/Cargo are available.
+
+### 0.8-E. Stop, targeting and concurrency hardening — patch 0.8.2
+
+- [x] Add a generation token to each prepared proposal; disable/emergency-stop increments it so queued or in-flight work cannot resume after a quick re-enable.
+- [x] Serialize native computer actions through one executor lock to prevent concurrent mouse/keyboard operations from interleaving.
+- [x] Reject pointer actions when the target window under the approved coordinates belongs to Xyloraq; resolve the target again after moving the pointer.
+- [x] Bind multi-batch text entry to the same foreground window and re-check stop/generation state between short batches.
+- [x] Apply the 2.5-second focus handoff to wheel scrolling and require the point under the cursor to belong to the active external application, because Windows routes `WM_MOUSEWHEEL` to the focus window.
+- [x] Preflight virtual-desktop pixel dimensions before allocating a desktop screenshot; retain post-capture dimension/byte checks.
+- [x] Preserve fail-closed UI Automation name masking when password classification cannot be read while reporting the password flag accurately. Restrict visible Name properties to a small allowlist of action-like roles; hide text, list, document and unknown roles.
+- [~] Add regression tests for generation-latched stop and re-enable behavior; test execution remains blocked until Rust/Cargo are available.
+
+### 0.8-F. Dispatch barrier and observation lifecycle — patch 0.8.3
+
+- [x] Add a read/write dispatch gate around native input injection; Stop/disable invalidates the generation and waits for the active injection guard before returning.
+- [x] Release the dispatch guard between 32-character text batches so Stop can block subsequent batches while allowing an already-running native call to finish.
+- [x] Re-read the focused UI Automation element and password classification immediately before every text batch and key dispatch; a failed UIA read blocks input.
+- [x] Reject screenshot and UI-tree results when the Computer Control generation changes while their worker is running.
+- [x] Clear in-memory screenshot, UI-tree and last-action previews on disable/emergency stop, and ignore stale UI responses after the observation epoch changes.
+- [x] Add unit coverage for password-focus policy and a dispatch-gate stop synchronization scenario.
+- [~] Execute Rust tests and verify the dispatch gate against real Windows SendInput/UIA behavior; native toolchain remains unavailable in this environment.
+
+## Patch validation record — v0.8.3 — 2026-12-25
+
+- [x] Reopened the v0.8.2 source ZIP from Library and verified the archive before patching.
+- [x] Added the native input dispatch barrier, per-batch focused-password rechecks, and generation-checked observation results.
+- [x] Added UI clearing and stale-result suppression for screenshot/UI-tree previews on stop/disable.
+- [x] Added regression tests for fail-closed password focus and Stop waiting for an active dispatch guard.
+- [x] Parsed all TypeScript/TSX files with the installed global TypeScript transpiler; syntax diagnostics are recorded separately from full typecheck/build.
+- [x] Parsed package/Tauri JSON and Cargo TOML; all three source versions match at 0.8.3.
+- [!] Rust/Cargo are unavailable here; Rust formatting, compilation, unit tests and Windows-native input tests were not run.
+- [!] React/Tauri dependencies are not installed; full frontend typecheck and production build remain unverified.
+
+### 0.8-G. Async UI state and validation pipeline — patch 0.8.4
+
+- [x] Add a control-session epoch so late prepare/approve responses from an earlier enable/disable/Stop state cannot restore a stale approval or action result in the UI.
+- [x] Add request ordering for status reads and mutations so an older `computer_get_status` response cannot overwrite a newer state transition.
+- [x] Ignore stale screenshot/UI inspection errors as well as stale successful responses after the observation epoch is invalidated.
+- [x] Guard discard/replace approval status updates with both the control epoch and latest status request.
+- [x] Add Windows CI steps for `cargo test --all-targets` and `cargo clippy --all-targets` before installer packaging.
+- [x] Align npm, Cargo and Tauri source versions to `0.8.4`.
+- [~] Validate frontend source syntax and parse package/Tauri/Cargo configuration locally; full typecheck/build requires installed npm dependencies.
+- [!] Rust tests/Clippy and Windows installer build are not run in this environment; they are now scheduled in the Windows CI workflow and require a successful CI run for verification.
+
+### 0.8-H. Backend control-transition ordering — patch 0.8.5
+
+- [x] Add a backend transition mutex to serialize Enable, Disable and Emergency Stop state changes.
+- [x] Include the current backend generation in every Computer Control status snapshot.
+- [x] Require Enable/Disable commands to provide the generation from the status snapshot; reject a stale command after a later transition has advanced the generation.
+- [x] Read enabled/stopped/generation under the same transition lock so a status response cannot combine values from different transitions.
+- [x] Add Rust regression tests proving a stale Enable and stale Disable cannot change state after Emergency Stop, and that generation advances on each control transition.
+- [x] Re-check foreground-window identity after the UI Automation password query and immediately before text/key dispatch.
+- [x] Add `cargo fmt --check` to the Windows build workflow before Rust tests and Clippy.
+- [x] Align npm, Cargo and Tauri versions to `0.8.5`.
+- [~] Validate frontend syntax/configuration locally; full typecheck/build requires installed pinned packages.
+- [!] Rust tests, Clippy, Windows CI and native UI/input tests remain unexecuted in this environment; a successful Windows CI run is required before these are verified.
+
+
+### 0.8-I. Native observation lifecycle and CI toolchain — patch 0.8.6
+
+- [x] Extend the shared native-operation read/write gate to manual screenshot capture and UI Automation inspection, not only input dispatch.
+- [x] Make Stop/Disable wait for an already-running capture or inspection to leave the gate; generation checks discard its result if a transition started during the operation.
+- [x] Reject capture/inspection workers that acquire the gate after a Stop/Disable generation change.
+- [x] Reuse the production one-time approval-consumption helper in the approval command and validate the stored generation in the same helper.
+- [x] Add regression tests for stale-generation approval consumption and rejection of new native operations after Stop.
+- [x] Explicitly install both `rustfmt` and `clippy` in the Windows Rust toolchain action so `cargo fmt --check` is available.
+- [x] Align npm, Cargo and Tauri versions to `0.8.6`.
+- [~] Validate frontend syntax/configuration and archive integrity locally; full build and Rust execution remain unavailable without dependencies/toolchain.
+- [!] Rust tests, Clippy and Windows native behavior still require a successful Windows CI run.
+
+### 0.8-J. Request-generation and approval-insertion hardening — patch 0.8.7
+
+- [x] Require the current UI generation on manual screenshot capture and UI-tree inspection requests; reject stale requests before scheduling native workers.
+- [x] Require the current UI generation on action preparation; reject requests that originated before a later Stop/Disable/re-enable transition.
+- [x] Serialize the active-state/generation check and insertion of a pending approval under the backend control-transition lock, preventing a late preparation request from inserting a new pending approval after Stop cleared the registry.
+- [x] Add regression tests for stale preparation after Stop/re-enable, preparation racing an in-progress Stop, and stale observation generation after re-enable.
+- [x] Pass the status snapshot generation from the Computer Control page for prepare, capture and UI inspection commands.
+- [x] Align npm, Cargo and Tauri source versions to `0.8.7`.
+- [~] Validate TypeScript/TSX syntax, JSON/TOML and ZIP structure locally; full frontend typecheck/build still requires installed dependencies.
+- [!] Rust tests/Clippy and Windows native behavior are not run in this environment; require a successful Windows CI run and Windows desktop verification.
+
+### 0.8-K. Graceful-exit and restart safety — patch 0.8.8
+
+- [x] Add a monotonic process-lifetime shutdown latch to Computer Control; once set, new enable, prepare, observation and dispatch paths fail closed.
+- [x] Hook Tauri `RunEvent::ExitRequested` and `RunEvent::Exit` to invalidate Computer Control before the application exits.
+- [x] Invalidate the generation, report disabled/stopped state and attempt a non-blocking clear of pending approvals; if the proposal mutex is contended, the shutdown latch rejects use and process teardown discards the remaining volatile state.
+- [x] Ensure status remains visibly disabled/stopped if an already-started state transition races with the exit callback.
+- [x] Add regression tests for disabled startup state, graceful-exit invalidation while a native gate is held, and rejection of re-enable after shutdown.
+- [x] Align npm, Cargo and Tauri source versions to `0.8.8`.
+- [~] Parse frontend/configuration/workflow source and verify archive integrity; full compilation and Windows lifecycle behavior remain unverified.
+- [!] Rust tests, Clippy, Tauri event-loop behavior and native exit behavior require a successful Windows CI run.
+- [ ] Test graceful window close, programmatic exit, restart, forced termination and application relaunch on Windows 10/11; confirm no pending approval or enabled state is restored.
+
+### 0.8-L. Graceful-exit transition race closure — patch 0.8.9
+
+- [x] Re-check the process-lifetime shutdown latch after Enable's potentially blocking pending-registry operation.
+- [x] If shutdown begins during that wait, restore the terminal disabled/stopped state and reject the Enable command instead of leaving contradictory internal flags.
+- [x] Add a deterministic concurrency regression test that holds the pending registry while Enable reaches its registry wait, triggers exit cleanup, then verifies Enable cannot restore an active state.
+- [x] Add a non-blocking shutdown regression test with the pending registry deliberately contended; shutdown must set the latch/state and return without waiting for that lock.
+- [x] Align npm, Cargo and Tauri source versions to `0.8.9`.
+- [~] Parse all 16 TypeScript/TSX files and validate package/Tauri/Cargo/workflow manifests; Rust source compilation, test execution and Windows event-loop behavior remain unverified.
+- [!] Rust/Cargo are not installed in this environment. Run `cargo fmt --check`, `cargo test --all-targets`, `cargo clippy --all-targets` and the Windows lifecycle test matrix in CI/native Windows before treating this patch as verified.
+
+### 0.8-M. Agent restart-recovery approval cleanup — patch 0.8.10
+
+- [x] Cancel pending approval rows during startup recovery and persist a decision timestamp so stale approvals are no longer returned by the pending-approval query.
+- [x] Cancel unclaimed `proposed`, `awaiting_approval` and `approved` tool executions; preserve `running` executions as `unknown` because their real-world outcome is uncertain.
+- [x] Mark `awaiting_approval` steps and tasks as `interrupted`, alongside already-running/planning records; set `finished_at` for interrupted tasks.
+- [x] Keep paused, ready and terminal task records unchanged during recovery.
+- [x] Refactor recovery SQL into a pool-level function so it can be covered by a real SQLite migration-backed test.
+- [x] Add test source covering all recovery states, pending approval cleanup, preserved terminal/paused tasks and idempotent second invocation.
+- [x] Extend the startup recovery report and notification to include cancelled unclaimed actions and pending approvals.
+- [x] Align npm, Cargo and Tauri versions to `0.8.10`.
+- [~] Validate SQL statements against the repository migrations using the available SQLite runtime; Rust test execution still requires Cargo.
+- [!] `npm run build` was attempted but TypeScript setup stops because `@types/node` and `vite/client` are not installed; the separate TypeScript syntax transpile passed.
+- [!] Rust compilation, `cargo fmt`, unit tests and Windows CI remain unverified because Rust/Cargo are not installed; run the native CI/test matrix before closing 0.8.x.
+
+### 0.8-N. Startup recovery gate and execution claim hardening — patch 0.8.11
+
+- [x] Run Agent recovery from `DatabaseState::pool()` after migrations and before the first SQLite pool is returned to any Tauri command; remove dependence on the frontend startup hook for safety ordering.
+- [x] Retain the startup recovery report in `DatabaseState` and let the frontend consume it once for its startup notification.
+- [x] Extract the execution claim into one conditional SQL update that verifies `approved` status, running parent task and current project permission; same-ID concurrent callers have one winner.
+- [x] Mark a tool execution `unknown` immediately if its blocking worker terminates unexpectedly after claim, rather than leaving it shown as `running` until the next restart.
+- [x] Classify partial create-new file writes as `unknown` because a partial file can remain; condition success/failure finalization on the journal still being `running` so a stale caller cannot report success after another process changed the record.
+- [x] Treat `interrupted` tasks as terminal in the task toolbar; do not offer a misleading Cancel action for records that require manual recovery.
+- [x] Show an uncertainty-specific notification when a tool result is `unknown`; instruct the user to verify side effects before proposing another action.
+- [x] Add Rust test source for reopen-time startup recovery/report consumption, concurrent claim arbitration and idempotent `running` → `unknown` transition.
+- [x] Align npm, Cargo and Tauri versions to `0.8.11`.
+- [~] Validate TypeScript/TSX syntax and manifests locally; Rust formatting, compilation and execution of the new SQLite-backed Rust tests still require Rust/Cargo.
+- [!] No exact-once external side-effect guarantee is claimed. Crash-after-effect-before-commit remains `unknown` and requires manual inspection.
+
+### 0.8-O. Single-process database ownership guard — patch 0.8.12
+
+- [x] Acquire an exclusive OS file lock before opening the SQLite pool, applying migrations or running startup recovery.
+- [x] Retain the lock handle in shared process state so cloned `DatabaseState` values do not acquire/release independent locks.
+- [x] Reject a second process attempting to own the same local database with a clear initialization error.
+- [x] Keep the empty lock file in place after exit; document why unlinking it could create split-lock races.
+- [x] Add regression test source for second-owner rejection, lock retention across state clones and lock release after the final owner is dropped.
+- [x] Use Rust standard-library file locking (stable since Rust 1.89) without adding another crate; repository MSRV baseline is Rust 1.92.
+- [x] Align npm, Cargo and Tauri source versions to `0.8.12`.
+- [!] Rust test execution and Windows lock behavior remain pending native CI verification.
+
+## Patch validation record — v0.8.12 — 2026-12-25
+
+- [x] Recovered v0.8.11 from the active workspace and verified archive SHA-256 and ZIP integrity before editing.
+- [x] Identified that automatic startup recovery could misclassify a different live Xyloraq process's `running` executions as crash remnants because multiple processes could open the same SQLite path.
+- [x] Added process-lifetime exclusive file locking before SQLite pool creation, migration and recovery.
+- [x] Added regression test source for exclusive ownership and lock retention across `DatabaseState` clones.
+- [x] Updated `README.md`, `plan.md`, `task.md` and `SECURITY.md`; no per-patch update document was added.
+- [x] Aligned npm, Cargo and Tauri versions to `0.8.12`.
+- [!] `cargo fmt --check`, `cargo test`, Clippy and Windows native tests — not run because Rust/Cargo are unavailable in the source-preparation environment.
+- [!] Frontend production build — remains blocked by missing local frontend type dependencies in this environment.
+
+## Patch validation record — v0.8.11 — 2026-12-25
+
+- [x] Recovered the v0.8.10 ZIP from the active workspace and verified its SHA-256 and ZIP CRC before editing.
+- [x] Found that recovery was triggered by a frontend startup invoke, leaving a window for other database-backed UI commands to access stale approvals first.
+- [x] Moved recovery into the lazy SQLite pool initialization path after migrations and before the pool is exposed to commands; retained the first recovery report for one-time frontend notification.
+- [x] Extracted the conditional execution claim into a shared helper and added concurrent same-ID claim test source.
+- [x] Added immediate `unknown` journaling when a blocking execution worker terminates unexpectedly.
+- [x] Treat partial create-new file writes as uncertain outcomes and verify that completion/failure state updates are accepted only while the execution remains `running`.
+- [x] Added test source for opening an existing database in a new `DatabaseState`, verifying automatic recovery, report counts and one-time report consumption.
+- [x] Updated task UI handling for `interrupted` and `unknown` statuses.
+- [x] Updated `README.md`, `plan.md`, `task.md` and `SECURITY.md`; no extra milestone documents were created.
+- [x] Aligned npm, Cargo and Tauri versions to `0.8.11`.
+- [!] Rust/Cargo are not installed; new Rust test source, formatting, compilation and Clippy have not been executed. Frontend dependencies are absent, so production build/typecheck is not claimed.
+- [ ] Require successful Windows CI and manual crash/restart testing before closing 0.8.x.
+
+## Patch validation record — v0.8.10 — 2026-12-25
+
+- [x] Recovered and verified the v0.8.9 ZIP before continuing; archive CRC and SHA-256 matched.
+- [x] Found that startup recovery previously left `awaiting_approval` tasks, `awaiting_approval` tool executions and `pending` approval rows actionable after restart.
+- [x] Updated recovery as one transaction: running executions become `unknown`; all unclaimed proposal/approval executions become `cancelled`; pending approval rows become `cancelled`; approval-waiting tasks/steps become `interrupted`.
+- [x] Added a migration-backed Rust test source with assertions for state transitions and idempotency.
+- [x] Updated `README.md`, `plan.md`, `task.md` and `SECURITY.md`; no extra milestone documents were created.
+- [x] Updated the frontend recovery notification with the newly reported cancellation counts.
+- [x] Aligned npm, Cargo and Tauri versions to `0.8.10`.
+- [!] Cargo/Rust are unavailable here; Rust test source is added but not executed. Frontend package dependencies are not installed, so no full typecheck or production build is claimed.
+- [ ] Require successful Windows CI and manual restart/forced-termination testing before the 0.8.x milestone can close.
+
+## Patch validation record — v0.8.9 — 2026-12-25
+
+- [x] Recovered the v0.8.8 archive directly from Library; its SHA-256 matched the saved checksum and ZIP CRC validation passed.
+- [x] Found a state-consistency race: an Enable request could pass the shutdown check, wait on the pending registry, then write `enabled=true` after graceful exit had set the shutdown latch.
+- [x] Added the post-registry shutdown-latch re-check and fail-closed rollback to disabled/stopped.
+- [x] Added regression test source for the Enable/exit race and shutdown while the pending registry is contended.
+- [x] Updated `README.md`, `plan.md`, `task.md` and `SECURITY.md`; no separate milestone notes were created.
+- [x] Aligned npm, Cargo and Tauri versions to `0.8.9`.
+- [!] Rust/Cargo are unavailable in this environment; Rust formatting, compilation, unit tests and Clippy were not run.
+- [!] Frontend dependencies are not installed; no full TypeScript typecheck or production build is claimed.
+- [ ] Require successful Windows CI and native tests for graceful window close, programmatic exit, restart and forced termination before closing the 0.8.x milestone.
+
+## Patch validation record — v0.8.8 — 2026-12-25
+
+- [x] Reopened and verified the v0.8.7 archive SHA-256 and ZIP integrity before patching.
+- [x] Added a monotonic shutdown latch and a non-blocking exit cleanup function.
+- [x] Connected the idempotent cleanup function to Tauri `RunEvent::ExitRequested` and `RunEvent::Exit`; the handler deliberately avoids waiting on native-operation locks.
+- [x] Added tests for default-disabled startup, exit invalidation while a native read guard is held, and rejection of re-enable after exit begins.
+- [x] Added explicit documentation that abrupt process termination cannot run a cleanup callback, but enabled state and prepared approvals are never persisted or replayed.
+- [x] Aligned npm, Cargo and Tauri source versions to `0.8.8`.
+- [x] Parsed all 16 TypeScript/TSX source files with the installed TypeScript transpiler; zero syntax diagnostics. This is syntax-only validation.
+- [x] Parsed package/Tauri JSON, Cargo TOML and both workflow YAML files.
+- [x] Verified the shutdown latch is passed to all native dispatch/observation guard paths and verified ZIP CRC integrity.
+- [!] `npm run build` was attempted but could not pass TypeScript setup because `@types/node` and `vite/client` are not installed.
+- [!] `cargo test --all-targets` could not run because Cargo/Rust are not installed in this environment; formatting, compilation and tests remain unverified.
+- [ ] Run `cargo fmt --check`, `cargo test --all-targets`, `cargo clippy --all-targets`, full frontend typecheck/build and Windows integration tests on a Windows runner.
+
+## Patch validation record — v0.8.7 — 2026-12-25
+
+- [x] Reopened the saved v0.8.6 source ZIP and checked archive integrity before patching.
+- [x] Found and closed the stale-request window in action preparation: pending approvals are now inserted under the same transition lock used by Stop/Disable and must match the caller's generation.
+- [x] Bound screenshot and UI-tree requests to the generation held by the UI when the user initiated the observation.
+- [x] Added regression tests covering stale preparation after Stop/re-enable, preparation racing Stop, and stale observation generation.
+- [x] Aligned npm, Cargo and Tauri source versions to `0.8.7`.
+- [~] Static TypeScript/TSX syntax validation, JSON/TOML validation and ZIP integrity checks are performed locally; this is not a full frontend typecheck or native build.
+- [!] Rust/Cargo are unavailable in this environment; `cargo fmt`, `cargo test`, `cargo clippy` and Windows-native integration tests were not run.
+- [!] `npm install`/production build cannot be confirmed here without the pinned dependency tree; no production build is claimed.
+- [ ] Run Windows CI successfully and verify stale requests, Stop race, password focus, DPI and multi-monitor behavior on Windows 10/11.
+
+## Patch validation record — v0.8.6 — 2026-12-25
+
+- [x] Reopened the v0.8.5 source ZIP from Library and verified archive integrity before editing.
+- [x] Extended Stop synchronization to screenshot and UI Automation operations using the shared native-operation gate.
+- [x] Refactored one-time approval consumption so production and tests use the same expiry/generation checks.
+- [x] Added tests for stale approval generation and prevention of new native operations after Stop.
+- [x] Updated Windows CI to explicitly install `rustfmt` as well as Clippy.
+- [x] Transpiled all 17 TypeScript/TSX source files with TypeScript 5.8.3; zero syntax diagnostics were reported. This is syntax validation only, not a full typecheck/build.
+- [x] Parsed package/Tauri/capability JSON, Cargo TOML and both workflow YAML files; npm, Cargo and Tauri source versions match at `0.8.6`.
+- [x] Attempted `npm run build`; it stopped at TypeScript setup because `@types/node` and `vite/client` are not installed. No production build is claimed.
+- [!] `rustc`/`cargo` are unavailable in this environment; Rust formatting, compilation, tests and Clippy were not run.
+- [ ] Run `cargo fmt --check`, `cargo test`, `cargo clippy`, full frontend build and Windows Tauri installer on a Windows CI runner.
+- [ ] Verify Stop latency while a screenshot/UI inspection is in progress, and repeat multi-monitor/DPI/focus tests on Windows 10/11.
+
+## Patch validation record — v0.8.5 — 2026-12-25
+
+- [x] Reopened the v0.8.4 source ZIP from Library and verified ZIP integrity before editing.
+- [x] Added serialized backend control transitions and generation compare-and-set protection for Enable/Disable.
+- [x] Added generation to Computer Control status snapshots and synchronized snapshot reads.
+- [x] Added regression tests for stale Enable/Disable requests after Emergency Stop and control-generation changes.
+- [x] Rechecked foreground-window identity after UI Automation password classification before sending text/key input.
+- [x] Added Rust formatting check to the Windows CI workflow.
+- [!] `npm install` timed out in this environment; dependencies remain unavailable, so the full frontend typecheck and production build are unverified.
+- [ ] Run `cargo fmt --check`, `cargo test`, `cargo clippy` and `npm run tauri:build` on Windows.
+- [ ] Test concurrent Enable/Disable/Stop transitions, focus changes, password controls, DPI and multi-monitor behavior on Windows 10/11.
+
+## Patch validation record — v0.8.4 — 2026-12-25
+
+- [x] Reopened the v0.8.3 source ZIP from Library and verified archive integrity before editing.
+- [x] Added control/status epochs in the Computer Control panel to ignore stale async responses after a later control transition.
+- [x] Added CI coverage for Rust unit tests and Clippy on the Windows runner.
+- [x] Parsed all 16 TypeScript/TSX files with TypeScript 5.8.3; zero syntax diagnostics were reported. This is not a full typecheck/build.
+- [x] Parsed package/Tauri JSON and Cargo TOML; all three source versions match at 0.8.4.
+- [!] React/Tauri packages are not installed locally; no complete frontend typecheck or Vite build is claimed.
+- [!] Rust/Cargo are not installed locally; Rust tests/Clippy and Windows-native behavior are not claimed as run. The CI workflow must complete successfully before this is verified.
+
+## Patch validation record — v0.8.2 — 2026-12-25
+
+- [x] Reopened the latest v0.8.1 ZIP from Library and verified archive integrity before applying changes.
+- [x] Added an in-flight action generation check so a stopped action remains invalid even if the user re-enables control before that worker resumes.
+- [x] Added serialized execution and external-window target checks for coordinate-based pointer actions.
+- [x] Split long text input into short batches with stop/generation and foreground-window identity checks between batches.
+- [x] Added pre-allocation virtual-desktop screenshot size validation.
+- [x] Updated README, plan, task and SECURITY only; no new auxiliary documentation files were created.
+- [x] Parsed all TypeScript/TSX files with the globally available TypeScript transpiler; no syntax diagnostics were reported.
+- [x] Parsed package/Tauri JSON and Cargo TOML; npm, Cargo and Tauri versions match at 0.8.2.
+- [!] Cargo/rustc are unavailable here; Rust formatting, compilation, unit tests and Windows-native UI/input tests were not run.
+- [!] React/Tauri dependencies are not installed; no full frontend typecheck or production build is claimed.
+
+## Patch validation record — v0.8.1 — 2026-12-25
+
+- [x] Reopened the saved v0.8.0 ZIP from Library and verified archive integrity (`ZipFile.testzip()` returned no corrupt member).
+- [x] Recomputed SHA-256 for the v0.8.0 input archive and confirmed it matched the saved checksum: `0e717f3422c26fcf1a1e25e39c4acfa0b830cfa8262f4ce7ebc078236287a3fd`.
+- [x] Transpiled all 16 TypeScript/TSX source files with TypeScript 5.8.3; no syntax diagnostics were reported. This is not a full typecheck or Vite production build.
+- [x] Parsed package/Tauri JSON and Cargo TOML after synchronizing the `0.8.1` patch version.
+- [!] `npm install --package-lock-only` timed out while accessing the package registry; no package lockfile was fabricated.
+- [!] Rust/Cargo are unavailable in this environment; `cargo fmt`, `cargo test`, `cargo clippy` and Windows-native runtime tests were not run.
+
+## Previous milestone: 0.7.0 — MCP, Skills & Plugin Foundation
+
+**Objective:** add a safe, user-operated extensibility layer on top of the existing Tool Registry. This milestone supports local MCP stdio servers and an Agent Skills catalog/preview workflow. It deliberately does not add remote MCP, automatic model tool routing, automatic approval or arbitrary in-process plugin code execution.
+
+### 0.7-A. Persistence and shared extension contracts
+
+- [x] Add ordered SQLite migration `0004_extensions.sql` for MCP server configurations, discovered tools, tool approval history and Skills metadata.
+- [x] Store MCP command/argument JSON, working directory, environment variable names, enabled/trusted flags and timestamps; keep environment values out of SQLite.
+- [x] Store tool name/title/description/input schema/annotations and discovered timestamp with a unique `(server_id, tool_name)` constraint.
+- [x] Add explicit approval statuses: `pending`, `approved`, `denied`, `running`, `succeeded`, `failed`, `unknown`, `cancelled`.
+- [x] Add Skills fields for scope/project, source path/root, compatibility, SHA-256 content hash, trust and enable states.
+- [x] Enforce `enabled = 0 OR trusted = 1` at the database level for Skills.
+- [x] Preserve tool result/approval history in SQLite and cascade it only when the MCP server configuration is deliberately removed.
+- [ ] Add Rust SQLx migration tests for fresh install, upgrade from v0.6.0 DB and rollback/failure cases; source schema was checked with SQLite in this work session, but Cargo tests were not run.
+
+Acceptance:
+- A v0.6.0 database migrates to v0.7.0 without losing provider, project, conversation or agent data.
+- MCP tool approvals are auditable and distinguish failed from uncertain/unknown outcomes.
+- Skill trust state is bound to the source file hash and root path.
+
+### 0.7-B. MCP stdio process and session manager
+
+- [x] Add RMCP 3.17.0 client support with the `transport-child-process` feature.
+- [x] Support local stdio servers only; explicitly reject non-stdio transport values.
+- [x] Save command, arguments, optional working directory and environment variable names without starting a process during configuration.
+- [x] Start the process only after a separate Connect & inspect user action; use `tokio::process::Command` with an argument vector and no shell concatenation.
+- [x] Clear inherited environment and reconstruct a bounded allowlist of Windows runtime variables plus user-configured environment values.
+- [x] Store configured environment values in the OS credential store using a server/variable namespace; never put the values in SQLite or return them to the frontend.
+- [x] Reject attempts to override PATH, PATHEXT, SYSTEMROOT, WINDIR, COMSPEC, TEMP, TMP, USERPROFILE, APPDATA, LOCALAPPDATA and PROGRAMDATA.
+- [x] Limit configuration to 64 arguments, 4 KiB per argument, 32 environment entries, 512-character command paths, 30-second connection initialization and 90-second tool calls.
+- [x] Track process-local MCP sessions and close the RMCP client when disconnecting.
+- [x] Serialize connect/enable/refresh/disconnect/remove with a per-server lifecycle lock; unrelated server sessions do not share a long-lived lifecycle lock.
+- [x] Acquire the same session lock for tool preparation, catalog refresh and execution so a changed tool schema cannot race between approval validation and the RPC.
+- [x] Load the saved server configuration only after acquiring its lifecycle lock, preventing a concurrent remove from starting a stale configuration.
+- [x] Do not auto-start persisted MCP servers after application restart.
+- [ ] Verify RMCP child-process shutdown, stdout/stderr handling, Unicode command arguments, process exit, timeout and Windows process-tree cleanup on Windows.
+- [ ] Test a reference stdio server and at least one official/reference MCP server against the exact pinned RMCP version.
+
+Acceptance:
+- Saving a server cannot run it.
+- Starting a server requires an explicit user action and a visible warning that it runs with current-user privileges.
+- MCP server secrets are absent from SQLite, UI payloads, logs and command arguments.
+- An absent/dead session is never presented as connected or enabled.
+
+### 0.7-C. MCP tool discovery and schema validation
+
+- [x] Discover tools through RMCP pagination with a 20-page maximum.
+- [x] Limit the local catalog to 300 tools and reject invalid tool names.
+- [x] Validate the tool input schema has an object root, bounded properties and a valid required list; limit schemas to 128 KiB.
+- [x] Normalize and persist tool title, description, schema and optional annotations.
+- [x] Bound user-supplied argument JSON to 256 KiB and preflight-check required keys, allowed extra keys where `additionalProperties: false`, and declared primitive JSON types.
+- [x] Refresh the tool catalog transactionally; invalidate pending/approved tool calls created against the previous catalog before replacing tool definitions.
+- [x] Re-load the latest schema and revalidate the persisted arguments immediately before claiming an approved call.
+- [ ] Add conformance tests for MCP tool pagination, malformed schemas, duplicate names, oversized server responses and server-initiated protocol requests.
+
+Acceptance:
+- Tool discovery does not invoke tools.
+- A changed tool catalog invalidates old unclaimed approvals.
+- The local schema check is documented as preflight, not a complete JSON Schema validator.
+
+### 0.7-D. MCP trust, per-call approval and recovery
+
+- [x] Separate server trust from tool enablement; require a connected session before enabling a trusted server.
+- [x] Prepare a pending tool-call record with exact JSON arguments before approval.
+- [x] Require an explicit approve/deny decision for every tool call; approval is one-use and tied to one server/tool/arguments record.
+- [x] Claim execution using a conditional SQLite update that requires `approved`, `enabled` and `trusted` at the moment of execution.
+- [x] Persist `running` before sending the MCP request and store result/error/finished state after receiving the response.
+- [x] Mark timeout, RPC/transport error, asynchronous task and unsupported response outcomes as `unknown` when external side effects may have occurred; never auto-replay them.
+- [x] Treat explicit tool-level `isError` as failed and retain the bounded result for inspection.
+- [x] Cancel unclaimed pending/approved calls transactionally on catalog refresh, disable, trust revocation and disconnect.
+- [x] Block disable, trust revocation and disconnect while a tool call is actively running, with the condition enforced in SQL rather than a UI-only check.
+- [x] On application recovery, cancel old pending/approved calls, mark prior `running` calls as `unknown`, set finish timestamps and disable all saved servers.
+- [x] Correct the returned approval timestamp to preserve the original created time.
+- [x] Store a maximum of 512 KiB of serialized MCP result display/history data; note that this is a storage bound, not a transport-level response memory cap.
+- [~] Exercise the conditional SQL guards for claim vs disable/revoke/disconnect with the system SQLite engine; Tokio/SQLx concurrency tests remain pending.
+- [ ] Test concurrent tool claim vs disable/revoke/disconnect and catalog-refresh vs execute in Rust with a temporary SQLite database and Tokio multi-thread runtime.
+- [ ] Verify that the MCP process is terminated or closed cleanly after a forced app exit on Windows.
+
+Acceptance:
+- No tool can execute without a current, one-use approval and an active trusted/enabled server.
+- A stale approval cannot run after catalog refresh, server disable, trust revocation or disconnect.
+- An uncertain call is never replayed automatically.
+
+### 0.7-E. Agent Skills scanner, content pin and permissions
+
+- [x] Scan user `~/.agents/skills/`, app-data `skills/` and selected-project `.agents/skills/` locations only when requested by the user.
+- [x] Parse `SKILL.md` YAML frontmatter with required `name` and `description`, optional `compatibility`, and forward-compatible unknown fields.
+- [x] Require 1–64 lowercase ASCII letters/digits/single hyphens for the skill name and require a folder-name match.
+- [x] Enforce 1,024-character description, 500-character compatibility and 128 KiB `SKILL.md` limits.
+- [x] Enforce 500 folders per root and 1,500 skill records overall.
+- [x] Store the canonical discovery root and SHA-256 hash of exact SKILL.md bytes.
+- [x] Reject symlink skill files and enforce canonical root boundaries for user/app/project roots; reject roots resolving outside the owning home/app/project boundary.
+- [x] Start all newly discovered skills untrusted and disabled.
+- [x] Provide an untrusted Preview command that only returns content for display and does not activate it.
+- [x] Require separate trust and enable actions; verify the stored file hash/root again before trusting/enabling or loading content.
+- [x] Revoke trust/enablement when a file changes, becomes missing/invalid or a complete scan no longer finds it.
+- [x] Do not revoke entries when a scan is incomplete (unreadable root, enumeration errors or scan limit reached).
+- [x] Reconcile stale records and upsert new metadata in one SQLite transaction.
+- [ ] Implement dynamic loading of references/assets or resource files only after adding bounded file access, path policy and a review UI.
+- [ ] Implement script execution only through a future isolated, permissioned runtime; never by trusting skill frontmatter alone.
+- [ ] Connect enabled skill text to the Agent context only after prompt-injection boundaries, context budgeting and audit logging are designed.
+
+Acceptance:
+- A skill cannot trust/enable itself through its own text or metadata.
+- Editing SKILL.md invalidates its previous trust pin.
+- An incomplete scan does not silently disable skills due to partial discovery.
+- Skills do not execute code or automatically change the model prompt in v0.7.0.
+
+### 0.7-F. Plugins UI and Tauri integration
+
+- [x] Add MCP Servers and Agent Skills tabs to the existing Plugins page.
+- [x] Add configuration form for command/args/working directory/environment entries; clear secret inputs after save.
+- [x] Display command, arguments, working directory and environment variable names before launch; do not reveal values.
+- [x] Display discovered tool catalog and allow filtering.
+- [x] Display exact arguments in the human approval card and provide one-time Allow & run / Deny actions.
+- [x] Display approval history and bounded result previews.
+- [x] Add explicit skill scan, warnings, search, untrusted preview, trust/revoke, enable/disable and remove-from-catalog actions.
+- [x] Register MCP and Skills Tauri commands in the application invoke handler.
+- [x] Fix selected-server details loading so stale async responses from a previously selected server cannot overwrite the current panel.
+- [x] Clear stale pending approval UI after server disconnect, disable, trust revoke or catalog refresh.
+- [ ] Verify all UI states at native Windows display scaling and both Light/Dark themes.
+- [ ] Add accessibility checks for approval dialogs, tool list, scan warnings and keyboard navigation.
+
+Acceptance:
+- A user can configure, connect, inspect, trust and enable a local stdio MCP server without executing any tool.
+- Each tool call presents the exact JSON arguments before execution.
+- Skills can be previewed before trust/enablement.
+- The UI never claims that an MCP server, plugin code or skill script is sandboxed.
+
+### 0.7-G. Security, docs and release integration
+
+- [x] Apply the Windows Credential Manager generic credential value bound of 2,400 UTF-16 bytes to provider keys and MCP environment values.
+- [x] Correct legacy OpenAI key retrieval to return a `Zeroizing<String>` rather than an ordinary String.
+- [x] Bound MCP environment variable names, values, argument count/size, tool catalog, schema size, arguments and stored results.
+- [x] Treat RMCP `CallToolResponse::Complete`, `InputRequired` and `Task` as distinct states; mark `Task`/transport errors uncertain where side effects may have occurred.
+- [x] Revalidate a tool's latest schema immediately before execution.
+- [x] Invalidate unclaimed approvals after server trust/enable state changes and tool catalog refresh.
+- [x] Avoid revoking Skills entries when a scan is incomplete; reconcile missing/invalid entries only on a complete scan.
+- [x] Add an explicit project/home/app boundary for Skills roots so a linked directory outside that boundary is rejected.
+- [x] Update only the consolidated root docs (`README.md`, `plan.md`, `task.md`, `SECURITY.md`); no update/changelog file added.
+- [ ] Generate/review/commit `package-lock.json` and `Cargo.lock` after toolchains and package registry are available.
+- [ ] Run `npm run build`, `cargo fmt --check`, `cargo test`, `cargo clippy` and `npm run tauri:build` on Windows.
+- [ ] Run actual Windows Credential Manager save/read/delete tests at the maximum supported UTF-16 byte length.
+- [ ] Perform live MCP stdio interop and Windows process lifecycle tests before a public release.
+
+Acceptance:
+- The source and docs accurately describe what is implemented and what is still manual-only/deferred.
+- No real API key or MCP secret is committed or displayed.
+- A native Windows build and integration test report exist before claiming a tested release.
+
+## Validation record for v0.7.0 work session — 2026-12-25
+
+- [x] Continued the existing v0.6.0 source tree; no parallel project was created.
+- [x] Added the MCP/Skills migration and registered their Rust commands with Tauri.
+- [x] Added local RMCP stdio process management, tool discovery, catalog persistence and a manual-only approval workflow.
+- [x] Added restart recovery, no-auto-start behavior, stale approval cancellation and unknown side-effect handling.
+- [x] Added Agent Skills discovery, YAML frontmatter parsing, content SHA-256 pinning, preview and separate trust/enable states.
+- [x] Added scope-bound scanning and complete-scan-only stale record reconciliation.
+- [x] Added Plugins UI tabs for MCP servers and Skills, including exact-arguments approval and result history previews.
+- [x] Added Windows Credential Manager value-size enforcement at 2,400 UTF-16 bytes and zeroizing retrieval for the legacy OpenAI key.
+- [x] Added source tests for frontmatter parsing (LF and CRLF), skill naming/hash, MCP environment validation and MCP arguments; Rust test source is present but was not executed because Cargo/Rust is unavailable.
+- [~] All four SQLite migrations applied in the system SQLite engine and produced 15 application tables; behavioral SQL checks passed for pending/approved cancellation, running-call guards, trust revocation and Skills scope reconciliation. Native SQLx migration tests remain pending.
+- [x] TypeScript/TSX syntax parsed for 15 source files with zero syntax diagnostics; duplicate function declarations checked; CSS parsed; package/Tauri JSON and Cargo TOML parsed.
+- [x] Frontend invoke scan found 61 unique command names and no missing Tauri handlers; backend handler list contains 77 registered command names (including provider, workspace, agent, terminal, developer, MCP and Skills handlers).
+- [x] Re-reviewed MCP session lifecycle and closed races between connect/remove, enable/disconnect, catalog refresh and approved tool execution using per-server lifecycle locks and a shared per-session lock.
+- [x] Updated MCP server-list status checks to snapshot session references without holding the global map lock across awaits; stale cleanup now rechecks exact session identity under the per-server lifecycle lock before removal, so one slow server does not block unrelated servers and cleanup cannot remove a replacement session.
+- [ ] Rust compilation, Cargo tests, Clippy and native Windows installer/build.
+- [ ] Live MCP stdio interoperability, credential storage, process shutdown, crash recovery and native UI tests on Windows.
+
+## Previous milestone: 0.6.0 — Multi-provider & Smart Routing Foundation
+
+**Objective:** extend the existing Provider Hub from OpenAI-only to multiple provider APIs without coupling provider-specific payloads to the chat UI or Agent Runtime. Add normalized catalog/error contracts and a conservative fallback-candidate ranker. Automatic retry and automatic provider switching remain disabled until checkpoint-safe orchestration exists.
+
+### 0.6-A. Shared provider contracts and transport
+
+- [x] Add a normalized provider ID enum for OpenAI, Gemini, Anthropic, Groq, OpenRouter and Custom.
+- [x] Add account-scoped model identity (`provider:account_id:model_id`) so identical model IDs in separate accounts do not collide.
+- [x] Add normalized model metadata: ownership, context length, input/output modalities, price metadata, deprecation state and nullable capability flags.
+- [x] Keep unsupported/unpublished model capabilities `unknown`; do not infer vision, audio, tool calling or streaming from a display name.
+- [x] Add normalized error kinds for authentication, permission, rate limit, quota/billing, model unavailable, invalid request, context length, overload, provider/network unavailable, timeout, cancellation and unknown errors.
+- [x] Classify quota/billing before generic HTTP 429 and recognize provider error-code strings such as rate-limit, auth, permission and overload categories.
+- [x] Add a shared bounded SSE consumer with cancellation, 2 MiB event/buffer limits and explicit completion semantics.
+- [x] Bound HTTP error-body reading to 64 KiB in the shared provider path.
+- [x] Bound successful catalog JSON bodies (OpenAI 2 MiB/page, Gemini/Anthropic 4 MiB/page, compatible endpoints 8 MiB/response) and disable automatic provider HTTP redirects.
+- [x] Fail visibly when Gemini/Anthropic page limits or the 2,500-record compatible catalog limit are exceeded instead of returning a silently incomplete catalog.
+- [x] Disable retry eligibility after text has already been emitted for Gemini, Anthropic and compatible-provider streams; the legacy OpenAI string-error path fails closed and marks errors non-retryable.
+- [ ] Add shared mock HTTP conformance tests covering pagination, SSE chunk boundaries, CRLF, cancellation, mid-stream errors and oversized payloads.
+- [ ] Run `cargo fmt --check`, `cargo test` and `cargo clippy` after a Rust toolchain is available.
+
+Acceptance:
+- Provider-specific JSON and authentication details remain inside the relevant adapter.
+- Model identity is unique across provider accounts.
+- Unknown capability values remain nullable and are not treated as true.
+- A partial response cannot be automatically replayed as if no output had been emitted.
+
+### 0.6-B. Account-scoped credential management
+
+- [x] Keep provider account metadata in SQLite and secrets in the OS credential store through `keyring`.
+- [x] Add account-scoped secret names for each supported provider while retaining the existing OpenAI default credential identifier.
+- [x] Wrap submitted keys in `Zeroizing<String>` before validation/database work and zeroize retrieved values when dropped.
+- [x] Validate provider IDs, account IDs, labels and Custom base URLs in Rust.
+- [x] Preserve or explicitly clear a default flag consistently when editing an existing account.
+- [x] Perform metadata changes inside a SQLite transaction and attempt to restore the previous credential if metadata commit fails after a key replacement.
+- [x] Show a trust warning for Custom endpoints because keys and prompts are sent to the configured host.
+- [ ] Test Windows Credential Manager store availability, create/replace/remove, restart persistence, invalid secrets and failure rollback on Windows.
+- [ ] Review credential rollback behavior for process termination between keyring write and SQLite commit.
+
+Acceptance:
+- Raw API keys are never returned to the frontend or stored in SQLite/localStorage.
+- Each provider account uses an independent credential entry.
+- If saving a key fails, account metadata changes are rolled back by the SQLite transaction.
+- If SQLite commit fails after a credential replacement, the previous credential is restored when the OS store remains available; any rollback failure must be surfaced.
+
+### 0.6-C. Native provider adapters
+
+- [x] Keep OpenAI Responses API and cursor-paginated Models API under the shared Provider Hub.
+- [x] Add Gemini model listing with bounded page tokens and `generateContent` model filtering.
+- [x] Add Gemini text `streamGenerateContent` using the existing text-only conversation history contract; treat `MAX_TOKENS` and non-`STOP` finishes as incomplete.
+- [x] Validate Gemini model IDs before inserting them into request URL paths.
+- [x] Add Anthropic Models API listing with bounded cursor pagination and version header.
+- [x] Add Anthropic Messages API text streaming and explicit message-stop/error parsing; treat `max_tokens` as incomplete.
+- [x] Add Groq OpenAI-compatible model catalog and Chat Completions streaming; surface `length` and `content_filter` finish reasons as incomplete.
+- [x] Add OpenRouter model catalog filtering and Chat Completions streaming.
+- [x] Add Custom OpenAI-compatible catalog and Chat Completions streaming.
+- [x] Restrict Custom endpoints to HTTPS, except loopback HTTP; reject embedded user-info, query and fragment components.
+- [x] Bound model catalog work: OpenAI ≤ 50×100 records, Gemini/Anthropic ≤ 20×100 and compatible catalogs ≤ 2,500 records; exceeded limits fail closed.
+- [ ] Verify real API key authentication, live model catalog results, streaming, cancellation and error payloads with one test account per provider.
+- [ ] Verify provider model retirement/permissions, context-limit errors, SSE errors after partial output and `Retry-After` behavior.
+- [ ] Decide and implement native Gemini Interactions support only after Xyloraq can persist/replay the required native intermediate interaction steps.
+
+Acceptance:
+- Each provider returns the same normalized model type and normalized stream events.
+- Catalog pagination is bounded and repeated cursors/tokens are rejected.
+- No API key is embedded in URLs or returned in model metadata.
+- Gemini uses text GenerateContent until native Interactions state can be preserved without loss.
+- Provider compatibility does not imply that multimodal input or tool calling is already normalized.
+
+### 0.6-D. Provider Hub UI and chat integration
+
+- [x] Replace the OpenAI-only account screen with a generic provider/account management panel.
+- [x] Support add, replace key, refresh/test catalog, choose default and remove account workflows.
+- [x] Show per-account loading, catalog errors, credential status and loaded model counts.
+- [x] Fetch model catalogs for configured accounts during native startup and ignore stale responses after account removal/refresh.
+- [x] Use provider/account/model stable keys in the model selector.
+- [x] Route chat requests through `send_provider_message` using the selected account and adapter.
+- [x] Keep Auto disabled and require explicit model selection.
+- [x] Correct UI copy so it does not claim candidate ranking is already shown in the Provider Hub.
+- [ ] Add capability detail popovers and provider-specific rate/usage metadata only when the source data is verified.
+- [ ] Add accessibility and Windows UI tests for multiple accounts, long catalogs, error states and key replacement.
+
+Acceptance:
+- The user can select a specific model from any connected account.
+- Refresh/removal races cannot repopulate a removed account's catalog.
+- Saving a credential does not pretend the provider granted access to all catalog models.
+- Auto mode is visibly unavailable rather than silently routing without consent.
+
+### 0.6-E. Conservative fallback ranking foundation
+
+- [x] Add a backend command that ranks only explicit compatible text input/output/streaming candidates.
+- [x] Exclude the requested model, caller-excluded keys and deprecated models.
+- [x] Prefer the same provider/account, then another account for the same provider, then cross-provider candidates.
+- [x] Correct account-priority comparison so matching account IDs across different providers do not count as the same account.
+- [x] Avoid invented cost, quality, token balance or latency scores.
+- [x] Add source-level tests for same-provider and same-account priority, duplicate account IDs across providers, deprecated candidates, caller exclusions and unknown/non-streaming capability exclusion.
+- [ ] Add user-configurable fallback policy, budget and account priority in a future milestone.
+- [ ] Add checkpoint-safe switching and bounded retry only after Agent orchestration can prove no side effect is repeated.
+
+Acceptance:
+- Candidate ranking is deterministic and capability-gated.
+- No automatic fallback or retry occurs in v0.6.0.
+- A partial stream or uncertain tool outcome is never automatically replayed.
+
+### 0.6-F. Release integration, documentation and verification
+
+- [x] Align `package.json`, Cargo and Tauri app versions to `0.6.0`.
+- [x] Register and retain shared provider commands in the Tauri command handler.
+- [x] Update `README.md`, `plan.md`, `task.md` and `SECURITY.md`; no per-milestone update document was added.
+- [x] Document native API differences, Gemini GenerateContent decision, Custom endpoint trust and the disabled automatic routing boundary.
+- [x] Update provider error handling to mark mid-stream failures non-retryable once output has started.
+- [x] Improve OpenAI model catalog request bounds and bound its streaming event buffer.
+- [x] Make provider account save transactional across SQLite metadata and OS credential replacement, with a credential restoration attempt on commit failure.
+- [ ] Run `npm install`, `npm run build`, `cargo fmt --check`, `cargo test`, `cargo clippy` and `npm run tauri:build` using the pinned versions.
+- [!] Generate and commit `package-lock.json` and `Cargo.lock` once package registry and Rust tooling are available; direct dependency versions are pinned, but transitive resolution is not locked yet.
+- [ ] Complete live provider tests and Windows Credential Manager tests.
+- [ ] Verify that a user can add one account for each provider, refresh catalogs, send a text prompt, cancel and remove each account on Windows.
+
+## Validation record for v0.6.0 work session — 2026-12-25
+
+- [x] Continued the existing v0.5.0 source tree; no parallel project was created.
+- [x] Added shared provider types, normalized error categories, model metadata and bounded SSE/error-body transport.
+- [x] Added Gemini, Anthropic, Groq, OpenRouter and Custom adapters while preserving the OpenAI Responses API adapter.
+- [x] Connected generic provider account/model commands and the Provider Hub UI; chat calls the selected provider/account/model.
+- [x] Added conservative fallback candidate ranking in Rust, but did not enable Auto dispatch or automatic retry.
+- [x] Added account-specific credential identifiers using the OS credential store and improved metadata/key rollback behavior.
+- [x] Added 29 provider unit tests in source for model metadata mapping, unknown capabilities, quota/rate-limit classification, provider key identity, fallback candidate filtering and response-size policy; tests have not been executed because Cargo is unavailable.
+- [x] Updated the composer label to state accurately that automatic routing is not enabled.
+- [x] Added a warning that Custom endpoint credentials and prompts are sent to the user-configured server.
+- [x] Bound successful provider catalog JSON bodies before deserialization and disabled provider HTTP redirects.
+- [x] Fail closed when provider catalog page/record bounds are exceeded; do not silently return an incomplete catalog.
+- [x] Treat Gemini/Anthropic/compatible output-limit and content-filter finish reasons as incomplete while preserving partial text.
+- [x] Updated provider catalog limits and OpenAI streaming buffer bounds.
+- [x] Updated README, architecture plan, this tracker and security policy; maintained the five-file documentation set.
+- [x] Removed stale OpenAI-only UI wording and removed the unimplemented Ollama provider from the provider catalog list.
+- [x] Static checks: 15 TypeScript/TSX files transpile without syntax diagnostics; 4 JSON and 2 TOML files parse; 3 SQLite migrations apply and create 11 tables; all 58 Tauri commands are registered; all 43 frontend invoke names map to handlers; 29 provider unit tests are present in source; CSS parses without errors; no obvious live OpenAI key pattern is present.
+- [!] Rust compilation/tests/clippy, frontend semantic/production build and native Windows tests remain blocked in this environment (Cargo/Rust is not installed and npm dependencies are unavailable).
+- [ ] Live API integration for OpenAI, Gemini, Anthropic, Groq, OpenRouter and Custom endpoint.
+- [ ] Windows Credential Manager create/replace/remove and native Tauri/React UI verification.
+
+
+## Previous milestone: 0.5.0 — Developer Runtime
+
+**Objective:** add a user-operated Windows developer terminal and bounded project diagnostics without connecting an AI model to arbitrary shell execution. The shell runs with the current Windows user's privileges and is explicitly not a sandbox.
+
+### 0.5-A. Native terminal session foundation
+
+- [x] Pin `portable-pty` 0.9.0 for the cross-platform PTY interface; Windows selects its native ConPTY backend.
+- [x] Add bounded terminal session state and typed create/list/write/resize/stop/close commands.
+- [x] Support PowerShell 7 when installed, Windows PowerShell fallback and Command Prompt.
+- [x] Restrict shell selection to the two supported executables; accept only a registered project ID and a relative working subfolder.
+- [x] Validate terminal dimensions, input size and requested lifetime in Rust.
+- [x] Clear inherited environment then re-add a small Windows variable allowlist and terminal color variables; document that this is not a security boundary.
+- [x] Bound active sessions to 3, retained session records to 12, output to 32 MiB per session and lifetime to 4 hours.
+- [x] On Windows, attach the shell process to a Job Object configured with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`; attempt emergency cleanup if Job Object setup fails.
+- [x] Make Stop request flow through the process monitor to avoid issuing concurrent duplicate Job Object termination calls.
+- [x] Serialize Job Object termination and make it idempotent so monitor cleanup and explicit tab close cannot issue duplicate native termination calls.
+- [x] Keep natural-exit cleanup Windows-specific; the non-Windows development fallback does not try to signal an already-exited PTY child.
+- [ ] Compile the native Windows code and verify Job Object assignment under normal and nested-job launch environments, including the short post-spawn assignment window.
+- [ ] Test ConPTY startup/exit behavior with PowerShell, Windows PowerShell, CMD, Unicode input/output, resize, Ctrl+C, long-running commands and child processes.
+
+Acceptance:
+- A session can only start for an existing registered project and a valid relative working directory.
+- No frontend command can supply arbitrary executable paths or launch arguments.
+- Stop and application shutdown terminate the PTY process tree through the Job Object cleanup path.
+- Session/input/output/lifetime limits are enforced in Rust, not only in the UI.
+
+### 0.5-B. Terminal UI and event transport
+
+- [x] Add xterm.js 6.0.0 and FitAddon 0.11.0 with pinned package versions.
+- [x] Stream PTY output as base64 byte chunks through Tauri `terminal-event` events to preserve chunk boundaries and arbitrary UTF-8 sequences.
+- [x] Forward user-entered data through the Rust terminal input command; serialize writes in the frontend.
+- [x] Resize the PTY when the xterm viewport changes.
+- [x] Keep the terminal component mounted while switching other application pages so its process session, scrollback and event listener are not recreated.
+- [x] Buffer early output events during session startup until the backend returns its session ID.
+- [x] Display a clear warning that the interactive shell is not sandboxed and that the AI agent cannot access it in this milestone.
+- [ ] Verify terminal copy/paste, keyboard navigation, focus, scrollback, theme changes and resizing on Windows at different DPI scales.
+- [ ] Verify event ordering and terminal shutdown while the user navigates or closes the application.
+
+Acceptance:
+- Terminal output remains visible when navigating away and back within the same app process.
+- Input, output and resize are session-scoped and cannot be sent to another session.
+- The UI never describes project working-directory selection as a filesystem sandbox.
+
+### 0.5-C. Git diagnostics and project checks
+
+- [x] Add fixed-argument Git `status`, `diff` and `log` diagnostics with output/time bounds.
+- [x] Disable external diff and textconv for `git diff`.
+- [x] Detect supported test/build actions from project configuration files.
+- [x] Expose only fixed project-check actions: `cargo test`, `npm test`, `npm run build` and `python -m pytest`.
+- [x] Require a one-use, 90-second approval proposal before executing project test/build code.
+- [x] Prevent concurrent project checks for the same registered project.
+- [x] Apply a 10-minute timeout and a 1.5 MB output cap per captured stream.
+- [x] Clear inherited environment for project checks and add a limited Windows variable allowlist; document that project scripts remain untrusted code running as the current user.
+- [x] Attach approved project-check processes to a Windows Job Object with kill-on-close and close the job before joining captured output readers, preventing descendants from indefinitely holding inherited stdout/stderr pipes.
+- [x] Keep a taskkill/direct-child fallback when project-check Job Object setup or timeout termination fails; surface cleanup warnings in the result.
+- [x] Add a Windows-only unit test for Job Object close terminating a long-running project-check child; execution of the test still requires Windows CI.
+- [ ] Test Git diagnostics and fixed project checks on Windows repositories with spaces/Unicode paths and missing executables.
+- [ ] Test timeout cleanup when a build/test script spawns child processes, including descendants that inherit stdout/stderr, and verify no orphan process or blocked output reader remains.
+
+Acceptance:
+- Git operations are read-oriented and user-supplied Git arguments are not accepted.
+- Project test/build code cannot execute until the user reviews and approves the exact action.
+- A proposal expires and cannot be reused after one execution attempt.
+- Timeouts and output limits are enforced by backend code.
+
+### 0.5-D. Integration, security and release boundary
+
+- [x] Register all terminal and developer command handlers in the Tauri invoke handler.
+- [x] Add Terminal to navigation and keep its workspace mounted while hidden.
+- [x] Align `package.json`, Cargo and Tauri versions to `0.5.0`.
+- [x] Update the consolidated README, architecture plan, task tracker and existing security policy; add no per-release update document.
+- [x] Review source-level process cleanup paths for Job Object setup failure and avoid duplicate termination races.
+- [x] Add explicit notes that terminal sessions/scrollback are in-memory only and not restored after application restart.
+- [x] Document Job Object assignment timing and residual Windows verification requirements; do not describe Job Objects as sandboxing.
+- [ ] Run `npm install`, `npm run build`, `cargo fmt --check`, `cargo test` and `cargo clippy` with the pinned toolchains.
+- [ ] Perform native Windows end-to-end testing, including process tree cleanup, app shutdown, Job Object nesting, terminal output/input and project check timeout.
+
+**Not included in 0.5.0:** AI-driven terminal input/output, arbitrary model-proposed shell execution, shell sandboxing, Git write operations, browser automation, MCP, skills, plugins, computer control, provider fallback or automatic task execution.
+
+## Validation record for v0.5.0 work session — 2026-12-25
+
+- [x] Continued the existing v0.4.0 repository; no parallel project was created.
+- [x] Aligned package, Cargo and Tauri versions to `0.5.0`.
+- [x] Added the pinned PTY and xterm dependencies and reviewed their documented interfaces.
+- [x] Added the PTY session module with six registered terminal commands, output streaming, input, resize, stop, close and bounded history.
+- [x] Added Windows Job Object process-tree cleanup with `KILL_ON_JOB_CLOSE` for PTY sessions and project diagnostics, including emergency cleanup paths if setup fails.
+- [x] Closed project-check Job Objects before joining output readers to prevent orphan descendants from holding stdout/stderr pipes open indefinitely after the primary command exits.
+- [x] Made terminal Job Object termination serialized/idempotent and documented in-memory-only terminal/scrollback lifecycle.
+- [x] Connected Terminal to navigation and kept its xterm instance mounted across page navigation.
+- [x] Added fixed Git diagnostics and four fixed project test/build actions with approval proposals, expiry, timeouts and bounded output.
+- [x] Added a Windows Job Object for approved project checks, closes it before output-reader joins, and fails closed when process containment setup fails.
+- [x] Add a Windows-only source test that verifies closing a project-check Job Object terminates a long-running child process; the test itself remains unexecuted here.
+- [x] Verified all Rust Tauri commands are registered and every frontend `invoke` name resolves to a registered Rust handler.
+- [x] Reviewed and documented that interactive shells and project test/build scripts run with current-user privileges and are not sandboxed.
+- [x] Ran TypeScript/TSX syntax transpilation for 13 frontend files with zero diagnostics.
+- [x] Ran a strict local TypeScript component-contract check for `TerminalWorkspace.tsx` using temporary type stubs; this is not a substitute for the real React/Tauri dependency types.
+- [x] Parsed the stylesheet (547 CSS rules), three JSON configuration files and `Cargo.toml`; aligned package/Cargo/Tauri versions to `0.5.0` and confirmed pinned PTY/Windows API versions.
+- [x] Confirmed 50 Rust command functions are registered and all 41 frontend invoke command names map to a registered handler.
+- [x] Checked that no committed `.env` file or obvious live OpenAI API-key pattern is present; `.env.example` remains a placeholder template.
+- [!] Native Rust compilation, `cargo test`, `cargo clippy`, frontend dependency installation/build and Windows runtime checks remain blocked by the current environment (no Cargo/Rust toolchain; npm registry connectivity unavailable during prior attempts).
+- [ ] Windows-specific verification: ConPTY process creation, Job Object assignment/cleanup, `taskkill` emergency path, PowerShell/CMD behavior, resize, Unicode and child-process termination.
+- [ ] Generate and commit `package-lock.json` and `src-tauri/Cargo.lock` after dependency resolution succeeds; then run clean reproducible installs and the production Tauri build.
+
+## Previous milestone: 0.4.0 — Agent Runtime & Safe Tools
+
+**Objective:** provide persistent task/step lifecycle, a Rust-owned tool registry, project-scoped file permissions, approval-required creation of new files and non-replaying recovery. This is an agent foundation, not yet an autonomous model-driven agent.
+
+### 0.4-A. Database and task lifecycle
+
+- [x] Add `0002_agent_runtime.sql` with project permission, task, step, tool execution and approval tables.
+- [x] Constrain task, step, tool and approval statuses with SQLite CHECK constraints.
+- [x] Add task creation scoped to an existing project; optional conversation IDs must belong to that project.
+- [x] Add task list/detail queries with project name, step counts, pending approvals and execution history.
+- [x] Add ordered plan steps with a maximum of 100 per task.
+- [x] Implement pause, resume-to-ready, cancel and manual completion transitions.
+- [x] Make Pause and Cancel conditional SQL transitions that refuse to change task state while a tool is running; this is serialized against the conditional tool claim.
+- [x] Require at least one fully resolved plan and no pending/uncertain tools before manual completion.
+- [x] Reject step edits for cancelled/completed/interrupted tasks.
+- [ ] Run SQLx migration and Rust transition tests with `cargo test` on Windows.
+
+Acceptance:
+- No task can exist without a project.
+- Step order is unique per task and positions are bounded.
+- Task completion is refused while steps are unresolved or a tool action is pending/unknown.
+- Pause/cancel state prevents a later approved action from starting.
+
+### 0.4-B. Project-scoped safe workspace tools
+
+- [x] Add per-project read/write permission records; both default to denied and write implies read.
+- [x] Make permission revocation conditional on there being no active tool that currently depends on that permission.
+- [x] Add a typed workspace tool catalog for directory listing, text read, text search and create-new-file.
+- [x] Validate identifiers, JSON argument size, strict argument fields, text length and relative paths in Rust.
+- [x] Use `cap-std` directory handles rooted at the registered project folder.
+- [x] Reject absolute paths, parent traversal, backslash paths, drive prefixes and alternate data stream syntax.
+- [x] Walk parent directories without following symlink components; skip symlink entries during search.
+- [x] Block common credential paths/files from directory listing, content reads, search and new-file creation by default; allow `.env.example` as a documented exception.
+- [x] Bound directory entries, file size, search depth, number of files, per-file bytes and result count.
+- [x] Make create-file use create-new semantics; existing files are never overwritten.
+- [x] Require pre-existing parent directories; report a possible partial file on write/flush failure instead of path-based cleanup that could race with a concurrent replacement.
+- [ ] Add Windows-specific tests for junctions/reparse points, Unicode paths, ACL failures, long paths and removable drives.
+- [ ] Verify that project-root identity remains stable when directories are renamed, replaced or remounted.
+- [ ] Run `cargo clippy` and review the filesystem race model on Windows.
+
+Acceptance:
+- A project must have explicit read permission before a read tool can run.
+- A project must have explicit write permission and a separate approval before a new file can be created.
+- No tool can traverse outside the project root through a user-supplied path.
+- The current tool catalog exposes no overwrite, edit, delete, shell or process tool.
+- Sensitive-path filtering is treated as defense-in-depth, not as a complete secret scanner.
+
+### 0.4-C. Approval and execution journal
+
+- [x] Persist each tool proposal and its arguments before execution.
+- [x] Persist an idempotency identifier and constrained execution status.
+- [x] Create a separate approval record for create-file and bind it to one execution.
+- [x] Show the exact stored arguments in the approval UI.
+- [x] Require explicit approval before execution; approval decision and execution are separate backend commands.
+- [x] Re-check project permission and parent task status immediately before claiming execution, including both conditions in the conditional SQL claim to close the preflight race.
+- [x] Claim an execution with a conditional status update so it cannot be run twice.
+- [x] Persist success/failure results and surface an already-claimed execution as non-repeatable.
+- [x] Cancel pending/approved operations when their parent task is cancelled.
+- [ ] Add race/concurrency tests for double approval, concurrent execute, pause/cancel during approval and permission revocation.
+- [ ] Exercise the close-after-approval/before-claim recovery case with a real SQLite + Rust runtime.
+- [ ] Review the SQLite journal contents and add optional redaction for potentially sensitive tool arguments before public release.
+
+Acceptance:
+- No tool runs merely because it was proposed.
+- Approval is explicit, scoped to one execution and displays what is about to happen.
+- A tool action cannot start after its parent task is paused/cancelled.
+- Repeated execution requests cannot claim the same execution a second time.
+
+### 0.4-D. Recovery and frontend integration
+
+- [x] Add Tasks navigation and a task list/detail screen.
+- [x] Add manual task creation, plan-step creation and step completion/skip controls.
+- [x] Add pending approval review and execution journal display.
+- [x] Add per-project read/create-file permission controls to Project cards.
+- [x] Register all Agent Tauri commands in the invoke handler.
+- [x] Remove the Tasks page refresh dependency loop.
+- [x] Recover in-flight executions to `unknown`, approved-but-unclaimed actions to `cancelled`, running steps to `interrupted` and active tasks to `interrupted` on startup.
+- [x] Display uncertain action outcomes and do not provide automatic retry/resume for interrupted tasks.
+- [x] Keep Chat Plan/Agent/Goal modes disabled until the model-driven loop exists.
+- [ ] Verify the UI on Windows with a real project folder and native dialogs.
+- [ ] Add tests for approval detail rendering, accessibility, keyboard operation and theme states.
+
+Acceptance:
+- Tasks and approvals survive application restart.
+- A recovered unknown tool is clearly identified and is never replayed automatically.
+- The UI does not claim model-driven autonomous execution is active.
+- All Tauri commands called by the frontend are registered by the native backend.
+
+### 0.4-E. Validation and release boundary
+
+- [x] Keep documentation consolidated in `README.md`, `plan.md`, `task.md` and the existing `SECURITY.md`/`CONTRIBUTING.md`.
+- [x] Update package, Cargo and Tauri versions to `0.4.0`.
+- [x] Add Rust unit tests for relative-path validation and sensitive-path filtering in source.
+- [x] Transition a queued task to `ready` atomically when its first plan step is added.
+- [x] Prevent a paused task from starting a new running step.
+- [x] Cancel an approved-but-unclaimed tool if its permission or parent-task precondition is lost; pause the task for review.
+- [x] Make Pause/Cancel and tool-claim preconditions atomic at the SQLite statement level so an in-flight tool cannot be hidden by a later task-state update.
+- [x] Prevent read/write permission revocation while a running tool depends on that permission.
+- [x] Refresh task and approval details after an approval/execution error so the UI does not retain stale state.
+- [x] Validate migration SQL, schema constraints and lifecycle/permission SQL using SQLite-compatible checks.
+- [x] Check frontend syntax and component contracts using local TypeScript tooling/stubs.
+- [x] Confirm every Agent Tauri command is registered and every frontend invoke has a native handler.
+- [x] Parse the stylesheet and validate package/Cargo/Tauri configuration versions.
+- [ ] Run `npm install`, `npm run build`, `cargo fmt --check`, `cargo test` and `cargo clippy` with the pinned toolchains.
+- [ ] Perform a full Windows Tauri run and verify the OS credential store, native path access, file approvals and task recovery.
+
+**Not included in 0.4.0:** model-driven planning/tool calling, automatic agent loop, file overwrite/edit/delete, terminal/shell, Git, browser, MCP, plugins, computer control, automatic task resume or cross-provider fallback.
+
+## Validation record for v0.4.0 work session — 2026-12-25
+
+- [x] Confirmed the existing v0.3.0 project tree was continued; no parallel repository was created.
+- [x] Aligned `package.json`, Cargo and Tauri bundle versions to `0.4.0`.
+- [x] Confirmed all 14 Agent Tauri commands are registered in `generate_handler!`.
+- [x] Matched all 32 frontend `invoke` command names to Rust command handlers.
+- [x] Applied both SQLite migrations with foreign keys enabled and confirmed the expected 10 application tables.
+- [x] Prepared 44 static SQL statements extracted from `agent.rs` using SQLite `EXPLAIN`.
+- [x] Exercised SQLite invariants for default-deny permissions, write-implies-read, first-step `queued` → `ready`, conditional tool claim, duplicate claim rejection and permission revocation.
+- [x] Exercised both serialized orderings for tool claim versus Pause: Pause-first blocks the claim; claim-first makes Pause fail while the tool is running. Cancel also refuses while a tool is running; Cancel-first likewise prevents the later execution claim.
+- [x] Prepared and exercised the permission upsert condition: revoking read access during a read action and write access during a create-file action is rejected; unrelated permission changes remain possible.
+- [x] Ran TypeScript/TSX syntax validation for 12 source files with zero diagnostics.
+- [x] Ran a strict local TypeScript component-contract check using temporary declaration stubs with `noUnusedLocals` and `noUnusedParameters`. This is not a substitute for the actual React/Tauri package type definitions.
+- [x] Parsed the project CSS and validated JSON/TOML configuration files.
+- [x] Reviewed the capability-filesystem API and pinned `cap-std` 4.0.3; versions through 4.0.2 are affected by a critical symlink-following advisory.
+- [!] Run `npm install` and the real `npm run build` — blocked because the environment cannot currently resolve the npm registry; dependencies are not installed.
+- [!] Run `cargo fmt --check`, `cargo test` and `cargo clippy` — blocked because Cargo/Rust are not installed in this execution environment.
+- [!] Run the Tauri app and execute filesystem, native-dialog, Credential Manager, junction/reparse-point and recovery tests on Windows — requires a Windows machine with the pinned toolchains.
+- [ ] Add concurrent-runtime integration tests for Pause/Cancel/approval/permission changes around real tool execution; current checks validate the SQL transition ordering, not multi-threaded end-to-end behavior.
+
+## Previous milestone: 0.3.0 — Persistence & Workspace
+
+**Objective:** keep conversations and workspace metadata locally across restarts, associate conversations with projects, and create a safe foundation for later agent recovery without granting filesystem access to the model.
+
+### 0.3-A. SQLite and migration foundation
+
+- [x] Add SQLx 0.8.6 with SQLite, migrations, derive macros and Tokio runtime support.
+- [x] Keep the Rust baseline at 1.92 and select SQLx 0.8.6 to avoid the higher MSRV of SQLx 0.9.x.
+- [x] Initialize the database under Tauri's per-user application data directory.
+- [x] Add `0001_initial.sql` with projects, conversations, messages, attachments and task checkpoint tables.
+- [x] Enable SQLite foreign keys, WAL mode, normal synchronous mode and a bounded busy timeout.
+- [x] Apply migrations lazily before the first storage command.
+- [x] Expose database path and successful migration version to the Settings screen.
+- [x] Bound message content, project instructions, IDs and checkpoint JSON.
+- [~] Exercise the migration using SQLite-compatible validation; SQLx runtime migration test still requires `cargo test`.
+- [ ] Run `cargo fmt --check`, `cargo clippy` and `cargo test` on Windows with the pinned toolchain.
+- [ ] Test opening an existing database after a future schema migration and test recovery from a locked/corrupt database.
+
+Acceptance:
+- A fresh native app creates the database and applies migrations once.
+- Foreign-key constraints prevent orphan messages and invalid project associations.
+- Reopening the app uses the same per-user database.
+- A database initialization error is visible and does not silently switch to volatile storage.
+
+### 0.3-B. Conversation and message persistence
+
+- [x] Create conversations locally, with an optional project association.
+- [x] Persist user messages before sending an API request.
+- [x] Persist the assistant placeholder and model identifier.
+- [x] Save partial streaming content on a 450 ms throttled checkpoint; serialize writes per assistant message so a late streaming write cannot overwrite the final state.
+- [x] Persist error and cancelled states while retaining partial output.
+- [x] Restore the latest conversation on native app startup.
+- [x] Load a selected conversation from the sidebar and restore its messages.
+- [x] Detect a message left in `streaming` state after restart and mark it interrupted/error while keeping saved content.
+- [x] Provide Rust commands for rename and delete conversation operations.
+- [ ] Add rename and delete controls to the conversation UI with appropriate confirmation.
+- [x] Add a project-selection action; New Chat creates a conversation in that selected project and the chat header shows its context.
+- [ ] Add export/backup and retention controls only when a concrete user requirement is defined.
+- [ ] Test rapid new-chat/navigation actions while a response is streaming.
+
+Acceptance:
+- A normal conversation survives closing and reopening the desktop app.
+- The message order and partial response content are preserved.
+- A stopped or interrupted response is never displayed as completed.
+- No API key or raw credential is stored in conversation rows or message metadata.
+
+### 0.3-C. Project and workspace foundation
+
+- [x] Add a native folder picker using `rfd` without increasing the Tauri dialog plugin's MSRV requirement.
+- [x] Canonicalize the selected directory in Rust and reject non-directory/missing paths.
+- [x] Prevent registering the same canonical root path more than once.
+- [x] Store project name, canonical path, optional notes and timestamps.
+- [x] Add a project creation form and a list of registered projects.
+- [x] Add a project selection action in the sidebar and Projects page.
+- [x] Associate new chats with the currently selected project.
+- [x] Restore the project association when opening a conversation.
+- [x] Add a return-to-personal-workspace action.
+- [x] Save project last-opened timestamp.
+- [ ] Add project rename/edit/remove controls; removing a project must detach, not delete, its conversations and never delete its folder.
+- [ ] Decide whether project notes should be included in model context; if enabled later, show the exact content sent to the provider.
+- [ ] Test paths with Unicode, spaces, symlinks, removable drives and directories that disappear after registration.
+
+Acceptance:
+- A project is only a local reference to an existing folder.
+- Creating/opening a project does not read or modify files.
+- A conversation created in a project retains its association after restart.
+- The user can leave project context and create a personal conversation.
+
+### 0.3-D. Library file references
+
+- [x] Add a native multi-file picker with a 50-file per-import limit.
+- [x] Canonicalize selected file paths and record name, extension, size and best-effort MIME type.
+- [x] List imported references in Library and remove a reference.
+- [x] Ensure removing a Library row never deletes the original file.
+- [x] State clearly in the UI that file contents are not copied, read, indexed or uploaded.
+- [ ] Attach references to a conversation and build a bounded file-reading pipeline in a later milestone, behind explicit user/provider data-transfer rules.
+- [ ] Surface missing/unavailable original files in Library.
+- [ ] Add tests for large files, duplicate selection and paths on removable drives.
+
+Acceptance:
+- Library import stores metadata and a path only.
+- No file content is sent to a provider in this milestone.
+- Removing an item affects only the Library record.
+
+### 0.3-E. Checkpoint storage primitives
+
+- [x] Add a checkpoint table with task ID, optional conversation ID, status and JSON state.
+- [x] Validate checkpoint JSON and cap it at 1 MiB.
+- [x] Add save/load/delete Tauri commands.
+- [ ] Integrate checkpoints with a real agent state machine and append-only tool execution journal in milestone 0.4.
+- [ ] Add crash recovery rules that inspect real side effects before resuming.
+
+Acceptance:
+- Invalid JSON, unsupported statuses and oversized payloads are rejected.
+- Checkpoint storage is not presented as an active agent/recovery feature until the agent runtime exists.
+
+### 0.3-F. Frontend and documentation
+
+- [x] Connect Projects, Library, Recents and Settings to SQLite-backed data.
+- [x] Show current project context in the chat header.
+- [x] Add Project Notes field with an explicit note that it is not yet included in model context.
+- [x] Keep chat's plus action honest: it opens Library; selected file references are not attached to the current prompt yet.
+- [x] Consolidate current feature status into `README.md`.
+- [x] Update the technical persistence design and roadmap in `plan.md`.
+- [x] Update this tracker with granular statuses and acceptance criteria.
+- [x] Update `SECURITY.md` to reflect what local metadata is stored and what the app cannot yet do.
+- [ ] Verify all UI flows on Windows, including keyboard-only navigation and light/dark mode.
+
+## Validation record for v0.3.0 work session
+
+- [x] Confirmed and continued the existing Xyloraq source tree rather than creating a parallel project.
+- [x] Aligned `package.json`, Cargo package and Tauri bundle versions to `0.3.0`.
+- [x] Added SQLx 0.8.6, SQLite migration and a lazily initialized database pool.
+- [x] Added project, conversation, message, Library reference and checkpoint commands.
+- [x] Connected persistence to the frontend chat, Recents, Projects, Library and Settings screens.
+- [x] Added project-scoped conversation creation/opening and a return-to-personal-workspace action.
+- [x] Added project notes with a clear notice that they are not yet sent to the AI.
+- [x] Updated `README.md`, `plan.md`, `task.md` and `SECURITY.md`; no extra per-release documentation files were added.
+- [x] Applied `0001_initial.sql` with SQLite 3.46 and exercised project/conversation/message/attachment/checkpoint inserts, preview query, unique/FK constraints, project detachment and message cascade behavior.
+- [x] Ran TypeScript/TSX transpile syntax validation for 9 source files with zero diagnostics.
+- [x] Ran a temporary-stub TypeScript component-contract check with `noUnusedLocals` and `noUnusedParameters`; this checks local component prop wiring but is not a substitute for real React/Tauri package type definitions.
+- [x] Validated package/Tauri/Cargo JSON/TOML configuration and aligned all app versions to `0.3.0`.
+- [!] Run `npm install` and `npm run build` — blocked because `registry.npmjs.org` returned DNS `EAI_AGAIN`; no frontend production build was produced.
+- [!] Run `cargo fmt --check`, `cargo test` and `cargo clippy` — blocked because Cargo/Rust are not installed in this execution environment.
+- [!] Run `npm run tauri:dev` on Windows and verify database path, migrations and restart restoration — requires the native build toolchain and a Windows test machine.
+- [ ] Verify Windows folder/file dialogs and path canonicalization on Windows 10/11.
+- [ ] Test a real conversation restart/recovery with an OpenAI account.
+
+## Previous milestone record: 0.2.0 — Provider Foundation
+
+- [x] Added the OS credential-store boundary and OpenAI Responses API adapter in source.
+- [x] Added model catalog pagination, streaming, cancellation and provider error classification in source.
+- [x] Connected Accounts and model selection UI.
+- [~] Windows Credential Manager, live API calls, Rust compilation and frontend production build still require native verification.
+
+## Long-term stable-release checklist — v1.0.0
+
+- [ ] Feature freeze after all 0.9.0 exit conditions are met.
+- [ ] Authenticode signing and updater signing process.
+- [ ] Stable/Beta release channels.
+- [ ] Final user guide and support/reporting workflow.
+
+
+## 0.9-I. SQLite query performance and MCP lifecycle safety
+- [x] Add migration `0005_runtime_query_indexes.sql` for task ordering, task-scoped approval counts/history and MCP server-scoped history/status checks.
+- [x] Add a partial index for MCP `status = 'running'` lookups used by disconnect/revoke guards.
+- [x] Add Rust regression test source that verifies the new indexes exist and confirms key query plans with `EXPLAIN QUERY PLAN`.
+- [x] Retire an MCP session after an uncertain tool outcome while still holding the session mutex, preventing queued calls from reusing an uncertain protocol stream.
+- [x] Disable a retired MCP server and cancel its other unclaimed approvals transactionally; preserve the current call's `unknown` result.
+- [x] Require one affected row when finalizing an MCP tool call from `running`; report uncertainty rather than returning a success record if the journal transition did not occur.
+- [x] Run local SQLite query-plan and median-latency benchmark on project migration schema with 1,500 Agent tasks, 45,000 approvals and 100,000 MCP history rows.
+- [~] Execute SQLx/Rust unit tests, rustfmt and Clippy — Rust/Cargo are not installed in this environment.
+- [~] Validate MCP stdio process shutdown/kill-on-drop and queued-call behavior on Windows with a real test server.
+
+## Validation record — v0.9.5 restore input and rollback hardening — 2026-12-25
+
+- [x] Recovered v0.9.4 from the active workspace and verified the archive SHA-256 and ZIP CRC before editing.
+- [x] Found that Verify/Restore canonicalized the selected path before symlink inspection, allowing a selected symlink to lose its symlink identity.
+- [x] Added an active-database path guard after process-lock acquisition and after restore reconciliation so SQLite is not opened through a symlink or non-regular path.
+- [x] Added one resolver that rejects symlinks/directories before canonicalization and checks standalone SQLite sidecars after resolution; used it for both Verify and Restore.
+- [x] Added rollback-file validation before startup recovery or cancellation can install `.restore-previous.sqlite3`; rollback files must be regular non-symlink Xyloraq databases without non-empty/symlink WAL or journal sidecars and must pass integrity, foreign-key and embedded migration checks.
+- [x] Changed cancellation ordering so a failed rollback check does not delete the pending restore candidate or alter the active database path.
+- [x] Added Rust regression test source for active-database symlink rejection, selected-backup symlink rejection, symlink rollback refusal and preservation of a pending candidate when the rollback file is corrupt. Unix symlink tests use `cfg(unix)` to avoid compiling Unix-only APIs on Windows.
+- [x] Applied all four real project migrations to a Python SQLite test database, inserted 12,000 messages (~49.9 MB snapshot) and completed `VACUUM INTO` in 0.108 seconds in this environment; `integrity_check` returned `ok`, `foreign_key_check` returned zero rows and all 12,000 messages were present in the standalone snapshot. This is a local SQLite simulation, not a Rust/SQLx or Windows application benchmark.
+- [x] Ran a concurrent WAL writer stress simulation during `VACUUM INTO`: all 2,000 writer rows committed, the backup contained a consistent committed prefix (6 rows at snapshot time), integrity passed and no foreign-key violations or writer errors occurred.
+- [x] Ran `scripts/check-security-config.mjs` successfully; Node syntax checks passed for both security and lockfile validation scripts.
+- [x] Transpiled all 16 TypeScript/TSX files with the pinned global TypeScript compiler: zero syntax diagnostics. JSON, TOML and all YAML files parsed; npm/Cargo/Tauri versions are synchronized to `0.9.5`.
+- [x] ZIP CRC/integrity and SHA-256 verified after packaging.
+- [!] `npm run build` was attempted and stopped at TypeScript configuration because `@types/node` and `vite/client` are not installed. `package-lock.json` and `Cargo.lock` remain absent; lockfile checker correctly reports the npm lockfile missing.
+- [!] Rust/Cargo/rustfmt are not installed; Rust compile/tests/fmt/Clippy were not executed. Windows reparse-point, rename, WAL sidecar, forced-termination and native restore behavior remain unverified.
+- [!] 0.8.x Computer Control native acceptance remains a release blocker. No stable-release or native-verification claim is made.
+
+
+## Validation record — v0.9.6 SQLite query and MCP lifecycle hardening — 2026-12-25
+
+- [x] Recovered and unpacked the v0.9.5 source archive from the active workspace, then verified the extracted source tree before editing.
+- [x] Added migration 0005 with six indexes for global task ordering, task-scoped approval counts/history and MCP server-scoped history/status/running-call checks.
+- [x] Added a SQLx test source that applies all migrations and checks index presence plus selected `EXPLAIN QUERY PLAN` output.
+- [x] Updated backup schema validation to accept sequential schema versions 1-5 with the same required core tables for v4/v5.
+- [x] Changed MCP uncertain outcomes to close the client while holding its mutex, retire the exact session under the per-server lifecycle lock, disable the server and cancel queued pending/approved calls.
+- [x] Made MCP result finalization require exactly one row still in `running`; journal divergence is returned as an uncertain outcome requiring side-effect inspection.
+- [x] Applied migrations 0001-0005 to a local SQLite fixture and benchmarked 1,500 Agent tasks, 45,000 Agent approvals and 100,000 MCP history rows. Verified the five core query plans selected the intended indexes; six migration indexes are present.
+- [x] Local median timings: MCP history 31.91 ms -> 0.039 ms; pending approvals 1.70 ms -> 0.0039 ms; Agent approval history 2.95 ms -> 0.019 ms; global task list 0.333 ms -> 0.093 ms. MCP running-call check used the new partial index. Timings are local Python/SQLite only.
+- [x] Updated README.md, plan.md, task.md and SECURITY.md; npm/Cargo/Tauri versions are synchronized to 0.9.6.
+- [!] Rust/Cargo/rustfmt are not installed; Rust tests, formatting, Clippy and native process lifecycle tests were not executed.
+- [!] `npm run build` remains blocked by missing `@types/node` and `vite/client`; no production frontend build is claimed.
+- [!] Windows UI Automation, input dispatch, DPI/multi-monitor, OS file-lock and MCP child-process shutdown remain unverified.
+
+
+## 0.9-J. Signed Windows installers and updater foundation — v0.9.7
+
+- [x] Add the pinned Tauri updater Rust and frontend plugin dependencies; compile updater configuration only when the release overlay supplies a public key and HTTPS endpoint.
+- [x] Add a Settings update flow with availability check, explicit install confirmation, progress and version revalidation in the Rust command before signed download/install.
+- [x] Use distinct updater targets for NSIS and MSI (`windows-x86_64-nsis`, `windows-x86_64-msi`) in both the Rust plugin builder and custom install command.
+- [x] Add an `on_before_exit` cleanup hook to retire MCP operations, stop Computer Control and terminate terminal process trees before the Windows updater installer runs.
+- [x] Add a Windows updater-key generation helper that stores the private key outside the repository and points to the separate public-key file.
+- [x] Add release artifact verification for both installer flavors, requiring exact `.sig` sidecar content in `latest.json`, HTTPS-only URLs and regular non-empty files.
+- [x] Add artifact verifier tests for valid NSIS/MSI pairs, signature mismatch for each flavor, HTTP, path traversal and missing signature cases.
+- [x] Add a release helper that requires reviewed npm/Cargo lockfiles, pinned toolchains, npm and Rust checks/audits, Code Signing EKU certificate validation, Authenticode thumbprint verification, separate NSIS/MSI builds and staged output publication.
+- [x] Add a tag-triggered Windows release workflow using the protected `signed-release` GitHub Environment and draft release publication.
+- [x] Update README.md, plan.md, task.md and SECURITY.md; no per-release notes or duplicate documentation files.
+- [ ] Generate and review `package-lock.json` and `src-tauri/Cargo.lock`, then switch release/regular CI fully to locked install modes.
+- [ ] Configure the GitHub `signed-release` environment, updater key, Authenticode PFX, protected tag rules and required reviewers.
+- [ ] Execute the PowerShell release script on Windows, produce both signed installer/updater artifact pairs, verify the certificate chain and publish a draft release.
+- [ ] Install both NSIS and MSI variants on clean Windows VMs; confirm each polls the correct custom updater target and only downloads its own installer format.
+- [ ] Test update download/install, Windows `on_before_exit` cleanup, failure before install, interruption and rollback on Windows.
+
+## Validation record — v0.9.7 signed installer/updater foundation — 2026-12-26
+
+- [x] Recovered the v0.9.7 source tree from the active workspace and continued in place.
+- [x] Confirmed Tauri emits distinct `.nsis.zip` and `.msi.zip` updater bundles and that static manifests require the generated `.sig` contents. Implemented separate custom platform targets so MSI installs cannot receive an NSIS update package.
+- [x] Added custom target selection to both `tauri_plugin_updater::Builder` and `app.updater_builder()` and tracked compile-time updater environment variables in `build.rs`.
+- [x] Added an MCP shutdown latch set before best-effort session-map retirement; commands that were already queued recheck shutdown after acquiring their session lock. MCP child processes use Tokio `kill_on_drop(true)`.
+- [x] Added release artifact tests for both format targets, both signature mismatches, HTTP rejection, decoded path traversal and missing MSI signature.
+- [x] Updated the release pipeline to build NSIS and MSI separately, require a valid Code Signing EKU certificate, verify Authenticode thumbprints, write the manifest for both targets and stage artifacts before replacing the publish directory.
+- [x] Updated release workflow to use a protected `signed-release` environment, reject tags not reachable from `main` and create a draft release.
+- [x] Updated `README.md`, `plan.md`, `task.md` and `SECURITY.md`; source versions are synchronized to 0.9.7.
+- [ ] Rust tests, rustfmt, Clippy and Tauri compilation — Rust/Cargo are not installed in this environment.
+- [ ] PowerShell release helper and Windows Authenticode/updater signing — PowerShell/Windows, reviewed lockfiles, signing secrets and certificate are not available here. No signed executable or MSI is claimed.
+- [ ] Frontend production typecheck/build — npm dependencies are unavailable in this environment; only source transpile/syntax checks can run.
+- [ ] Windows installer/update and 0.8.x Computer Control acceptance tests remain release blockers.
+
+
+## Validation record — v0.9.8 signed release pipeline isolation — 2026-12-26
+
+- [x] Recovered the v0.9.7 source from the active workspace and continued in place.
+- [x] Replaced the single high-privilege release job with a Windows `contents: read` build/sign job and a separate `contents: write` draft-publishing job.
+- [x] Moved private updater key, passphrase, PFX and PFX password from job-level environment to the single signing/build step.
+- [x] Updated certificate-store cleanup to remove all newly imported certificate thumbprints returned by the PFX import, preserving pre-existing thumbprints.
+- [x] Added `scripts/check-updater-wiring.mjs` and wired it into quality CI, Windows CI and the signed release script.
+- [x] Ran updater wiring checker, release artifact fixture tests, CSP checker and Node syntax validation successfully.
+- [x] Aligned package, Cargo and Tauri versions to `0.9.8`; updated only the four consolidated root documents.
+- [!] PowerShell is unavailable, so the release script and certificate cleanup were not executed here.
+- [!] Rust/Cargo, reviewed lockfiles, signing keys and a Windows runner are unavailable; no signed installer or updater was produced.
+- [!] 0.8.x Computer Control Windows acceptance remains open.
+
+
+### 0.9-L. Final release readiness and artifact validation — v0.9.9
+
+- [x] Require the release verifier to receive the expected HTTPS asset base URL and match the exact `v{package.version}` tag and origin for both updater assets.
+- [x] Require one path-segment filename after the exact release base and enforce the expected versioned Xyloraq NSIS/MSI archive and installer names.
+- [x] Validate RFC 3339 `pub_date` with timezone, bounded release notes, exactly the NSIS/MSI target allowlist, a regular non-symlink `latest.json`, regular installer/archive/signature files and exact signature-sidecar equality.
+- [x] Verify `SHA256SUMS.txt` after staging copy, requiring exact artifact coverage and stream-computed SHA-256 equality for every listed file.
+- [x] Extend artifact fixtures for wrong host, wrong tag, wrong artifact name, invalid timestamp, unexpected platform, signature mismatch, HTTP, traversal and missing sidecar cases.
+- [x] Copy the verified release set to same-volume staging and verify it again before publication; preserve an existing `.previous` directory and recover it only when the final output directory is absent. Never delete an existing recovery directory to make a release publish proceed.
+- [x] Compare the certificate store before and after PFX import during `finally` cleanup, including partial import failure; preserve certificates present before the signing step.
+- [x] Add `scripts/check-release-readiness.mjs` to report source consistency and blockers, and run it in quality and Windows CI.
+- [x] Keep pre-release status reporting non-fatal; require strict readiness only for the `v1.0.0` release path. All signed builds continue to require both reviewed lockfiles, full frontend/Rust checks and audits.
+- [x] Update `README.md`, `plan.md`, `task.md` and `SECURITY.md`; keep milestone documentation consolidated.
+- [~] Run the PowerShell build/recovery path on Windows, including partial PFX import cleanup and failure-injected same-volume directory publication. PowerShell/Windows are unavailable here.
+- [~] Execute the NSIS/MSI manifest verifier against real signed payloads and confirm Authenticode/updater signatures on Windows. Test fixtures use fake payloads and do not prove cryptographic signatures.
+- [ ] Generate, review and commit `package-lock.json` and `src-tauri/Cargo.lock`, then switch standard CI to frozen npm/Cargo modes.
+- [ ] Run Windows 10/11 Computer Control acceptance: UI Automation, password focus, input dispatch, DPI, multi-monitor, secure-desktop/elevation behavior, emergency stop, forced termination and database lock/recovery.
+- [ ] Configure the protected `signed-release` GitHub environment and owner-held updater/AuthentiCode signing material; execute a tag-triggered signed release and review the draft.
+- [ ] Install NSIS and MSI builds on clean Windows VMs, verify each update channel, test before-install failure and installer interruption, and document actual rollback/recovery behavior.
+- [ ] Complete Rust fmt/tests/Clippy, frontend production build, dependency audits and performance/memory profiling on pinned toolchains.
+
+Acceptance:
+- The manifest cannot point outside the exact HTTPS release URL/tag supplied by the release job or substitute a different version/flavor artifact.
+- A failed artifact publication never destroys the previous local release output; an interrupted directory swap is recoverable without deleting unknown files.
+- Temporary signing certificates imported by a partial or complete PFX import are cleaned up without removing pre-existing certificates.
+- Readiness reporting exposes all known blockers; a `v1.0.0` signed release cannot proceed while blockers remain.
+- No claim of automatic updater rollback or Windows verification is made before clean-VM evidence exists.
+
+## Validation record — v0.9.9 final release readiness source — 2026-12-26
+
+- [x] Recovered v0.9.8 from the active workspace and verified its SHA-256 before editing.
+- [x] Strengthened `scripts/verify-release-artifacts.mjs` to bind both updater URLs to the exact expected HTTPS origin and versioned release path and to enforce exact Xyloraq artifact names.
+- [x] Added strict RFC 3339 timestamp validation, release-note length limits, exact NSIS/MSI allowlist validation and non-symlink checks for the manifest and artifacts.
+- [x] Expanded release-artifact negative fixtures; all fixtures passed, including wrong host/tag/name, invalid timestamp, extra platform, tampered signatures, HTTP, nested path, traversal, symlinks, missing signature and tampered SHA256SUMS.
+- [x] Hardened release publication to copy and re-verify artifacts beside the final output, preserve an existing `.previous` recovery directory and restore it when an earlier swap was interrupted.
+- [x] Hardened certificate cleanup to compare the CurrentUser\My store against the pre-import thumbprint set during `finally`, covering partial PFX import failure.
+- [x] Added a release-readiness report and integrated it into quality and Windows workflows; strict mode is reserved for `v1.0.0`.
+- [x] Aligned package/Cargo/Tauri versions to `0.9.9`; ran updater wiring, artifact fixtures, readiness report/self-tests, CSP checks, Node script syntax validation, JSON/TOML/YAML parsing and TypeScript/TSX syntax transpilation (16 files, zero syntax diagnostics using the environment's global TypeScript 5.8.3).
+- [!] `package-lock.json` and `Cargo.lock` remain absent; no dependency graph is represented as fully locked. The lockfile checker reports the missing files and the readiness report remains blocked with seven release prerequisites.
+- [!] `npm run build` was attempted but TypeScript stopped because `@types/node` and `vite/client` are not installed. Rust/Cargo/rustfmt and PowerShell/Windows were unavailable; no Rust compilation, PowerShell execution, Authenticode signature, NSIS/MSI output or live updater test is claimed.
+- [!] 0.8.x Computer Control Windows acceptance remains open and is a v1.0.0 release blocker.
+
+
+### 0.9-M. Stable release tag gate hardening — v0.9.10
+
+- [x] Restrict the signed release workflow to the exact `v1.0.0` tag; remove wildcard and alternate manual triggers.
+- [x] Require both signing and draft-publishing jobs to independently gate on `refs/tags/v1.0.0`.
+- [x] Set workflow-level token permissions to none; preserve `contents: read` for signing and `contents: write` only for dependent draft publication.
+- [x] Add a non-cancelling concurrency group for stable release attempts.
+- [x] Add `scripts/check-release-workflow.mjs` with negative fixtures for wildcard/manual triggers, broad job conditions, widened permissions, cancellable releases and job-level signing secrets.
+- [x] Run the release workflow policy check in quality CI, Windows CI and the signed release helper.
+- [x] Update `README.md`, `plan.md`, `task.md` and `SECURITY.md` without creating separate milestone notes.
+- [~] Execute a protected tag-triggered `v1.0.0` workflow on GitHub after the signed-release environment and credentials are configured.
+
+Acceptance:
+- No `v0.9.x` or arbitrary `v*` tag can enter the signed release workflow.
+- No alternate manual trigger can bypass the stable tag gate.
+- Signing secrets are only exposed to the signing step; the publishing job receives no signing secrets.
+- A failed or superseded workflow cannot cancel an active release attempt through concurrency cancellation.
+- This does not mark v1.0.0 ready; all existing lockfile, Windows acceptance, signing and clean-VM blockers remain.
+
+## Validation record — v0.9.10 stable release tag gate — 2026-12-26
+
+- [x] Recovered and SHA-256-verified the v0.9.9 archive; confirmed the active source tree matched all archive files before editing.
+- [x] Restricted `.github/workflows/release-windows.yml` to `v1.0.0` only and removed `workflow_dispatch`.
+- [x] Added exact stable-tag conditions to both jobs, workflow-level `permissions: {}`, least-privilege job permissions and non-cancelling concurrency.
+- [x] Added the release workflow policy checker and nine negative fixtures (wildcard/manual/schedule triggers, broad job gates, widened permissions, cancellable runs and signing-secret leakage).
+- [x] Added the policy check to quality CI, Windows CI, the signed release workflow and the PowerShell release helper.
+- [x] Aligned npm, Cargo and Tauri versions to `0.9.10`; updated the four consolidated documentation files.
+- [!] `npm run build` was attempted but TypeScript stopped because `@types/node` and `vite/client` are absent; `npm install --package-lock-only` timed out and did not create a lockfile. Cargo/Rust, PowerShell and Windows are unavailable, so Rust tests/Clippy and release-script execution remain pending.
+- [ ] Signed NSIS/MSI, protected GitHub Environment, clean-VM updater tests and v0.8.x Windows Computer Control acceptance remain release blockers.
+
+
+### 0.9-N. Immutable GitHub Actions pinning — v0.9.11
+
+- [x] Pin `actions/checkout`, `actions/setup-node`, `actions/upload-artifact`, `actions/download-artifact` and `softprops/action-gh-release` to reviewed full commit SHAs with matching upstream version comments.
+- [x] Pin `dtolnay/rust-toolchain` to a full commit in its master history and pass Rust 1.94.0 through the documented `toolchain` input.
+- [x] Add `scripts/check-github-actions-pinning.mjs` to validate every workflow action reference against the approved repository/SHA/version map.
+- [x] Add negative fixtures for floating tags, abbreviated SHAs, unknown actions, mismatched SHAs and missing/mismatched comments.
+- [x] Run action pin policy checks in quality CI, Windows CI, dependency bootstrap and signed release CI, and from `scripts/build-release.ps1`.
+- [x] Update the action policy checker references in the updater and stable-release workflow checkers.
+- [x] Synchronize package.json, Cargo.toml and tauri.conf.json to `0.9.11`; update README, plan and security policy.
+- [ ] Execute workflows on GitHub-hosted runners and confirm Node 24 compatibility plus Rust 1.94 installation.
+- [ ] Generate and review `package-lock.json` and `src-tauri/Cargo.lock`; keep frozen install modes blocked until both exist and are reviewed.
+
+## Validation record — v0.9.11 immutable GitHub Actions pinning — 2026-12-26
+
+- [x] Recovered the v0.9.10 source archive, verified its ZIP CRC and SHA-256, and extracted it before editing.
+- [x] Replaced floating third-party action refs across all four workflows with full 40-character commit SHAs and version comments.
+- [x] Updated the action majors to the currently reviewed releases: checkout v6.0.2, setup-node v7.2.0, upload-artifact v7.0.2, download-artifact v8.0.2 and action-gh-release v3.1.1.
+- [x] Switched the Rust toolchain action to a commit pinned from its master history and set `toolchain: 1.94.0` explicitly.
+- [x] Added action pin checker and unsafe-reference fixtures; connected checks to every workflow and the local release helper.
+- [x] Verified workflow YAML, package/Cargo/Tauri version synchronization, script syntax, policy checker and all existing release/security regression checks.
+- [!] Rust/Cargo, PowerShell and Windows are unavailable in this source-preparation environment; no Rust test, installer, updater, certificate or native Windows result is claimed.
+- [!] `package-lock.json` and `Cargo.lock` remain absent; registry/Cargo lockfile bootstrap is still an open release blocker.
+- [!] 0.8.x Computer Control Windows acceptance, signed NSIS/MSI execution and clean-VM updater verification remain open.
+
+
+## Final source milestone — v1.0.0 Stable Release Candidate snapshot — 2026-12-26
+
+- [x] Synchronize `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` to `1.0.0`.
+- [x] Preserve the exact `v1.0.0` tag-only signed release workflow, protected `signed-release` environment, read-only build/sign job, separate draft publisher, and immutable GitHub Actions pins.
+- [x] Add `scripts/verify-v1-source.mjs` as an aggregate source verification entry point and add self-tests for version/config drift and unsafe release wiring.
+- [x] Run the aggregate source verifier, CSP/updater/release artifact/release workflow/action pinning/readiness checks and their regression fixtures; verify that generated-but-untracked lockfiles are still release blockers.
+- [x] Update only `README.md`, `plan.md`, `task.md`, and `SECURITY.md`; no duplicate milestone notes or changelog files.
+- [!] `package-lock.json` and `src-tauri/Cargo.lock` are still absent. The npm registry DNS lookup failed and Cargo is not installed; no lockfiles were fabricated.
+- [!] `npm run build` cannot complete because frontend type dependencies are not installed (`@types/node` and `vite/client`); `npm install` cannot resolve `registry.npmjs.org` in this environment.
+- [!] Rust compilation, `cargo fmt`, `cargo test`, Clippy, Cargo audit and native Windows build were not run because Rust/Cargo/PowerShell are unavailable.
+- [ ] Generate, review and commit `package-lock.json` and `src-tauri/Cargo.lock`, then switch CI to `npm ci` and Cargo `--locked`.
+- [ ] Run Windows 10/11 Computer Control acceptance: UI Automation, password focus, input dispatch, DPI, multi-monitor, secure-desktop/elevation behavior, Emergency Stop, forced termination and database lock/recovery.
+- [ ] Configure and verify the protected GitHub `signed-release` environment, owner-held updater key and Authenticode PFX; Execute the PowerShell release script on Windows and produce both signed NSIS/MSI installer/updater pairs.
+- [ ] Install both NSIS and MSI variants on clean Windows VMs and verify the matching updater channel.
+- [ ] Test update download/install, Windows `on_before_exit` cleanup, failure before install, interruption and rollback on Windows.
+- [!] The source verifier reports repository and live-environment blockers; strict mode remains intentionally non-zero. Current environment blockers include missing Rust/Cargo/PowerShell, non-Windows host and absent frontend type dependencies. Do not push the `v1.0.0` tag or publish this as Stable until every blocker is closed.
+
+### v1.0.0 source-preparation validation record
+
+- [x] Verified Node.js 22.16.0 and npm 10.9.2; synchronized all three application manifests to 1.0.0.
+- [x] Parsed package JSON, Cargo TOML, Tauri JSON and all workflow YAML files.
+- [x] Ran Node-based CSP, updater wiring, release-workflow, artifact, release-readiness and GitHub Actions pinning checks plus negative fixtures.
+- [x] Transpiled all 16 TypeScript/TSX files with the available global TypeScript compiler without syntax diagnostics. This is not a full type-check or production build.
+- [x] Verified the final ZIP CRC and SHA-256 after extracting and rechecking the source.
+- [!] Registry DNS, missing Cargo/Rust and missing Windows/PowerShell prevent lockfile generation, complete build, native tests and signed packaging.

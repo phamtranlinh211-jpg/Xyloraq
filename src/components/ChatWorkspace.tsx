@@ -1,0 +1,301 @@
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  ArrowUp,
+  Bot,
+  LoaderCircle,
+  Square,
+  ChevronDown,
+  Code2,
+  Layers,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Workflow,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import { starterPrompts } from "../lib/data";
+import type { AiModel, ChatMessage, Page, WorkMode } from "../lib/types";
+
+interface ChatWorkspaceProps {
+  messages: ChatMessage[];
+  conversationTitle: string;
+  projectName: string | null;
+  mode: WorkMode;
+  onModeChange: (mode: WorkMode) => void;
+  onSend: (message: string, model: string) => void;
+  onAttach: () => void;
+  onNavigate: (page: Page) => void;
+  onToast: (message: string) => void;
+  runtimeReady: boolean;
+  models: AiModel[];
+  selectedModel: string;
+  onModelChange: (model: string) => void;
+  isStreaming: boolean;
+  onStop: () => void;
+}
+
+const promptIcons: Record<string, LucideIcon> = {
+  code: Code2,
+  terminal: Terminal,
+  layers: Layers,
+  workflow: Workflow,
+};
+
+const modes: { name: WorkMode; description: string; available: boolean; actionPage?: Page }[] = [
+  { name: "Ask", description: "Send a normal model conversation", available: true },
+  { name: "Plan", description: "Create a persistent task and generate a reviewable plan in Tasks", available: false, actionPage: "tasks" },
+  { name: "Agent", description: "Run a bounded, approval-gated Agent task in Tasks", available: false, actionPage: "tasks" },
+  { name: "Goal", description: "Goal orchestration is not available in this release", available: false },
+];
+
+export default function ChatWorkspace({
+  messages,
+  conversationTitle,
+  projectName,
+  mode,
+  onModeChange,
+  onSend,
+  onAttach,
+  onNavigate,
+  onToast,
+  runtimeReady,
+  models,
+  selectedModel,
+  onModelChange,
+  isStreaming,
+  onStop,
+}: ChatWorkspaceProps) {
+  const [draft, setDraft] = useState("");
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [modelSearch, setModelSearch] = useState("");
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const messageEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const hasMessages = messages.length > 0;
+  const filteredModels = models.filter((model) =>
+    [model.id, model.name, model.providerName, model.accountLabel].some((value) => value.toLowerCase().includes(modelSearch.toLowerCase())),
+  );
+  const selectedModelInfo = models.find((model) => model.key === selectedModel) ?? null;
+
+  useEffect(() => {
+    messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages]);
+
+  function submit(event?: FormEvent) {
+    event?.preventDefault();
+    const value = draft.trim();
+    if (!value || isStreaming) return;
+    if (!selectedModel) {
+      onToast("Choose an available model first. Connect a provider account or refresh its catalog in Accounts.");
+      return;
+    }
+    onSend(value, selectedModel);
+    setDraft("");
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      submit();
+    }
+  }
+
+  function choosePrompt(prompt: string) {
+    setDraft(prompt);
+    textareaRef.current?.focus();
+  }
+
+  return (
+    <div className="chat-workspace">
+      <div className="chat-context-bar">
+        <div className="context-left">
+          <span className="context-icon"><Sparkles size={14} /></span>
+          <span className="context-title">{conversationTitle}</span>
+          <span className="context-divider">/</span>
+          <span className="context-muted">{projectName ? `Project · ${projectName}` : "Personal workspace"}</span>
+        </div>
+        <div className="context-right">
+          <span className={`local-status ${runtimeReady ? "runtime-ready" : ""}`} title={runtimeReady ? "Rust desktop runtime connected" : "Browser preview or native runtime not detected"}><span /> {runtimeReady ? "Desktop runtime" : "Local preview"}</span>
+        </div>
+      </div>
+
+      <div className={`chat-scroll ${hasMessages ? "chat-scroll-with-messages" : ""}`}>
+        {!hasMessages ? (
+          <div className="welcome-state">
+            <div className="welcome-emblem">
+              <div className="welcome-emblem-inner"><Sparkles size={27} strokeWidth={1.55} /></div>
+              <span className="emblem-orbit orbit-one" />
+              <span className="emblem-orbit orbit-two" />
+            </div>
+            <div className="welcome-copy">
+              <span className="eyebrow">YOUR AI WORKSPACE</span>
+              <h1>What are we working on?</h1>
+              <p>Bring an idea, a question, or a project. Xyloraq gives you one workspace to think and build.</p>
+            </div>
+
+            <div className="starter-grid">
+              {starterPrompts.map((item) => {
+                const Icon = promptIcons[item.icon];
+                return (
+                  <button key={item.title} className="starter-card" type="button" onClick={() => choosePrompt(item.prompt)}>
+                    <span className="starter-card-icon"><Icon size={17} /></span>
+                    <span className="starter-card-copy">
+                      <strong>{item.title}</strong>
+                      <small>{item.description}</small>
+                    </span>
+                    <span className="starter-arrow">↗</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="connection-notice">
+              <span className="notice-icon"><ShieldCheck size={16} /></span>
+              <span>
+                <strong>Local-first by design.</strong>{" "}
+                {models.length > 0
+                  ? `${models.length.toLocaleString()} models across connected providers are available. Select one below to start a real AI session.`
+                  : "No provider is connected yet. Add an API account to start a real AI session."}
+              </span>
+              <button type="button" onClick={() => onNavigate("accounts")}>{models.length > 0 ? "Manage accounts" : "Set up"} <span>→</span></button>
+            </div>
+          </div>
+        ) : (
+          <div className="message-list">
+            {messages.map((message) => (
+              <article key={message.id} className={`message-row ${message.role}`}>
+                <div className={`message-avatar ${message.role}`}>
+                  {message.role === "user" ? "B" : <Sparkles size={15} />}
+                </div>
+                <div className="message-body">
+                  <div className="message-author">{message.role === "user" ? "You" : "Xyloraq"}{message.status === "streaming" && <span className="message-streaming-label"><LoaderCircle size={11} /> Generating</span>}</div>
+                  <div className={`message-text ${message.status === "error" ? "message-error" : ""}`}>{message.content || (message.status === "streaming" ? "Thinking..." : "")}</div>
+                  {message.status === "cancelled" && <div className="message-status-note">Response stopped by you. Partial output is preserved.</div>}
+                  {message.status === "error" && <div className="message-status-note error">{message.errorMessage || "The response did not complete successfully."}</div>}
+                </div>
+              </article>
+            ))}
+            <div ref={messageEndRef} />
+          </div>
+        )}
+      </div>
+
+      <div className="composer-zone">
+        <form className="composer" onSubmit={submit}>
+          <textarea
+            ref={textareaRef}
+            value={draft}
+            rows={1}
+            placeholder="Message Xyloraq..."
+            aria-label="Message Xyloraq"
+            onChange={(event) => {
+              setDraft(event.target.value);
+            }}
+            onKeyDown={handleKeyDown}
+          />
+          <div className="composer-toolbar">
+            <div className="composer-tools-left">
+              <button
+                type="button"
+                className="composer-icon-button"
+                aria-label="Open Library and add files"
+                title="Open Library and manage local file references; files are not attached to this chat"
+                onClick={onAttach}
+              >
+                <Plus size={18} />
+              </button>
+              <span className="toolbar-divider" />
+
+              <div className="popover-anchor">
+                <button type="button" className={`selector-button ${modelMenuOpen ? "selector-open" : ""}`} onClick={() => { setModelMenuOpen(!modelMenuOpen); setModelSearch(""); setModeMenuOpen(false); }}>
+                  <span className="model-symbol"><Sparkles size={13} /></span>
+                  <span>{selectedModelInfo?.name ?? "Select model"}</span>
+                  <ChevronDown size={13} />
+                </button>
+                {modelMenuOpen && (
+                  <div className="popover-menu model-menu">
+                    <div className="popover-heading">Choose a model</div>
+                    <button type="button" className="popover-option disabled-option" disabled>
+                      <span className="option-icon auto-icon"><Sparkles size={15} /></span>
+                      <span><strong>Auto</strong><small>Automatic model routing is not enabled yet. Choose a specific connected model for this request.</small></span>
+                      <span className="planned-tag">Preview only</span>
+                    </button>
+                    <div className="model-list-heading">CONNECTED MODELS · {models.length.toLocaleString()}</div>
+                    {models.length > 0 && <input className="model-search-input" value={modelSearch} onChange={(event) => setModelSearch(event.target.value)} placeholder="Filter model, provider or account..." aria-label="Filter connected models" />}
+                    <div className="model-list-scroll">
+                      {filteredModels.length ? filteredModels.slice(0, 250).map((model) => (
+                        <button key={model.key} type="button" className={`popover-option model-option ${selectedModel === model.key ? "selected" : ""}`} onClick={() => { onModelChange(model.key); setModelMenuOpen(false); }}>
+                          <span className={`option-icon provider-model-mark provider-${model.provider}`}><Bot size={15} /></span>
+                          <span><strong>{model.name || model.id}</strong><small>{model.providerName} · {model.accountLabel}{model.contextLength ? ` · ${model.contextLength.toLocaleString()} context` : ""}</small></span>
+                          {selectedModel === model.key && <span className="option-check">✓</span>}
+                        </button>
+                      )) : (
+                        <div className="popover-empty">
+                          <Bot size={18} />
+                          <span>{models.length ? "No matching models." : "No models loaded yet."}</span>
+                          <small>{models.length ? "Try another search term." : "Connect an account and refresh its model catalog in Accounts."}</small>
+                        </div>
+                      )}
+                    </div>
+                    <button type="button" className="popover-footer-action" onClick={() => { setModelMenuOpen(false); onNavigate("accounts"); }}>Manage providers <span>→</span></button>
+                  </div>
+                )}
+              </div>
+
+              <div className="popover-anchor">
+                <button type="button" className={`selector-button mode-selector ${modeMenuOpen ? "selector-open" : ""}`} onClick={() => { setModeMenuOpen(!modeMenuOpen); setModelMenuOpen(false); }}>
+                  <span className="mode-indicator" />
+                  <span>{mode}</span>
+                  <ChevronDown size={13} />
+                </button>
+                {modeMenuOpen && (
+                  <div className="popover-menu mode-menu">
+                    <div className="popover-heading">Work mode</div>
+                    {modes.map((item) => (
+                      <button
+                        key={item.name}
+                        type="button"
+                        disabled={!item.available && !item.actionPage}
+                        className={`popover-option ${mode === item.name ? "selected" : ""} ${!item.available && !item.actionPage ? "disabled-option" : ""} ${item.actionPage ? "navigation-option" : ""}`}
+                        onClick={() => {
+                          if (item.actionPage) {
+                            onNavigate(item.actionPage);
+                            setModeMenuOpen(false);
+                            return;
+                          }
+                          if (item.available) onModeChange(item.name);
+                          setModeMenuOpen(false);
+                        }}
+                      >
+                        <span className="mode-option-icon">{item.name === "Ask" ? <Bot size={15} /> : item.name === "Plan" ? <Layers size={15} /> : item.name === "Agent" ? <Zap size={15} /> : <Workflow size={15} />}</span>
+                        <span><strong>{item.name}</strong><small>{item.description}</small></span>
+                        {item.available ? mode === item.name && <span className="option-check">✓</span> : item.actionPage ? <span className="planned-tag">Open Tasks</span> : <span className="planned-tag">Planned</span>}
+                      </button>
+                    ))}
+                    <div className="mode-safety-note"><ShieldCheck size={14} /> Modes do not grant extra system permissions.</div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="composer-tools-right">
+              <span className="composer-hint">Enter to send · Shift + Enter for new line</span>
+              {isStreaming ? (
+                <button type="button" className="send-button stop-send-button" onClick={onStop} aria-label="Stop response" title="Stop response">
+                  <Square size={13} fill="currentColor" />
+                </button>
+              ) : (
+                <button type="submit" className="send-button" disabled={!draft.trim() || !selectedModel} aria-label="Send message" title={selectedModel ? "Send message" : "Select a model first"}>
+                  <ArrowUp size={18} strokeWidth={2.3} />
+                </button>
+              )}
+            </div>
+          </div>
+        </form>
+        <div className="composer-disclaimer">AI responses may be inaccurate. Review important actions before applying them.</div>
+      </div>
+    </div>
+  );
+}

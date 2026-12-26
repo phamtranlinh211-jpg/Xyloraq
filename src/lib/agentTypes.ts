@@ -1,0 +1,122 @@
+export interface AgentTaskSummary {
+  id: string;
+  projectId: string;
+  projectName: string;
+  title: string;
+  goal: string;
+  mode: "plan" | "agent" | "goal";
+  status: string;
+  stepCount: number;
+  completedSteps: number;
+  pendingApprovals: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AgentTaskRecord {
+  id: string;
+  projectId: string;
+  conversationId: string | null;
+  title: string;
+  goal: string;
+  mode: "plan" | "agent" | "goal";
+  status: string;
+  createdAt: number;
+  updatedAt: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+}
+
+export interface AgentStepRecord {
+  id: string;
+  taskId: string;
+  position: number;
+  title: string;
+  description: string;
+  status: string;
+  resultSummary: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ToolExecutionRecord {
+  id: string;
+  taskId: string;
+  stepId: string | null;
+  toolName: string;
+  status: string;
+  resultJson: string | null;
+  errorMessage: string | null;
+  createdAt: number;
+  updatedAt: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+}
+
+export interface ToolApprovalRecord {
+  id: string;
+  taskId: string;
+  toolExecutionId: string;
+  toolName: string;
+  summary: string;
+  status: string;
+  createdAt: number;
+  decidedAt: number | null;
+  argumentsJson: string;
+}
+
+export interface AgentTaskDetail {
+  task: AgentTaskRecord;
+  steps: AgentStepRecord[];
+  toolExecutions: ToolExecutionRecord[];
+  approvals: ToolApprovalRecord[];
+}
+
+export interface ToolProposalResult {
+  executionId: string;
+  toolName: string;
+  status: string;
+  requiresApproval: boolean;
+  approvalId: string | null;
+}
+
+export interface AgentToolTurnResult {
+  outcome: "no_tool" | "tool_proposed" | "awaiting_approval" | string;
+  message: string;
+  proposal: ToolProposalResult | null;
+}
+
+export interface ToolExecutionResult {
+  executionId: string;
+  status: string;
+  result: unknown | null;
+  errorMessage: string | null;
+}
+
+export interface ProjectPermissions {
+  projectId: string;
+  readAccess: boolean;
+  writeAccess: boolean;
+  updatedAt: number | null;
+}
+
+export interface AgentRunEvent {
+  runId: string;
+  taskId: string;
+  status: string;
+  turn: number;
+  actionsCompleted: number;
+  maxActions: number;
+  message: string;
+}
+
+export interface AgentRunSnapshot {
+  id: string;
+  taskId: string;
+  status: string;
+  currentTurn: number;
+  actionsCompleted: number;
+  maxActions: number;
+  message: string;
+  updatedAt: number;
+}

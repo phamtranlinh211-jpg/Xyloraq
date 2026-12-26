@@ -1,0 +1,502 @@
+## Cập nhật triển khai — Agent Policy Evaluation Harness (26/12/2026)
+
+Đã bổ sung một bộ kiểm thử policy offline cho các ranh giới quan trọng của Agent, dựa trên source `Xyloraq-v1.0.0-skills-reference-context-hardening.zip` làm baseline. Không đổi version ứng dụng và không đưa provider/framework ngoài vào runtime.
+
+- Thêm `tests/agent-evaluation-cases.json` gồm 16 tình huống: tool name không nằm trong allowlist, response có field thừa/arguments sai kiểu, thiếu project Read access, Terminal ngoài catalog, Skill không khả dụng/trùng/quá giới hạn, reference từ Skill chưa kích hoạt/filename không được liệt kê/trùng/quá giới hạn, path traversal, symlink/file quá cỡ/UTF-8 không hợp lệ, một history entry vượt budget và execution `unknown` phải block resume.
+- Thêm Rust test source cho giới hạn Skill selection/response bytes, reference selection theo đúng activated catalog, duplicate/excess/unknown fields, tool call khi không có project Read access và history entry quá lớn. Đã mang theo filesystem tests trước đó cho sorted discovery, oversized/invalid UTF-8 và symlink rejection trên Unix.
+- Thêm `scripts/check-agent-evaluations.mjs`; checker xác thực manifest, ánh xạ tên test Rust và các invariant của tool parser, Skill/reference parser, project tool catalog, MCP trusted/connected catalog, context budgets và safe resume.
+- `npm run check:agent-evaluations` đạt; `npm run test:agent-evaluations` đạt với 17/17 unsafe source mutations bị phát hiện. Đã nối cả hai lệnh vào npm scripts, quality CI, Windows CI và aggregate verifier.
+
+**Giới hạn:** đây là source-policy harness offline. Nó không thực thi Rust tests, không gọi provider/MCP server thật, không đo chất lượng câu trả lời model và không thay thế Windows acceptance. Rust/Cargo không có trong môi trường hiện tại. Bước tiếp theo còn cần fake provider/MCP transports, fault injection, golden tasks, run tracing và kiểm thử native.
+
+## Cập nhật triển khai — Skills Reference Filesystem Regression Tests (26/12/2026)
+
+Đã bổ sung Rust test source để kiểm tra danh mục reference có thứ tự xác định, bỏ qua file lớn khỏi catalog, từ chối file reference quá 8 KiB, từ chối UTF-8 không hợp lệ và từ chối symlink trên Unix. Checker Reference Runtime yêu cầu các test này hiện diện và mở rộng thành 20 unsafe fixtures. Đây vẫn là test source; chưa chạy bằng Cargo và chưa thay thế kiểm thử Windows reparse-point/TOCTOU.
+
+## Cập nhật triển khai — Skills Reference filesystem regression coverage (26/12/2026)
+
+Đã bổ sung kiểm thử Rust trực tiếp cho các hành vi filesystem của Reference Loader, thay vì chỉ dựa vào source checker.
+
+- Test catalog sắp xếp filename ổn định và loại file vượt 8 KiB.
+- Test reader từ chối file vượt giới hạn và nội dung không phải UTF-8 hợp lệ.
+- Test Unix tạo symlink tới file bên ngoài Skill và xác nhận catalog không liệt kê, reader không tải file đó.
+- Mở rộng `check-skill-reference-runtime.mjs` từ 19 lên 20 unsafe fixtures; checker hiện bắt cả trường hợp xóa các Rust filesystem regression tests.
+
+**Giới hạn:** mới bổ sung test source; chưa thực thi bằng Cargo do môi trường không có Rust/Cargo. Symlink test được bật trên Unix; Windows reparse-point/race acceptance vẫn phải chạy trên Windows 10/11. Không tuyên bố đã khắc phục hoặc loại bỏ mọi TOCTOU race.
+
+## Cập nhật triển khai — Skills Reference Loader và Agent Context Management (26/12/2026)
+
+Đã bổ sung đọc tài liệu tham chiếu theo nhu cầu cho Skills và giới hạn context theo từng phần. Đây là trạng thái source đã tích hợp; chưa phải bằng chứng chạy Rust/native trên Windows.
+
+- Sau khi model chọn tối đa ba Skills và Rust xác minh trust/scope/hash, model có thêm một bước chọn tối đa bốn tên file trực tiếp trong `references/` của các Skill đã kích hoạt. Không nạp toàn bộ thư mục.
+- Rust chỉ chấp nhận file UTF-8 `.md`, `.txt`, `.json`, trực tiếp bên trong `references/`; từ chối absolute/nested/traversal/hidden paths, symlinks, thư mục không thường, path escape, tên thiết bị Windows, tên có dấu chấm cuối và file lớn hơn 8 KiB. Đọc file được giới hạn ở 8 KiB + 1 byte; discovery quét tối đa 256 entry và đưa ra tối đa 12 filename hợp lệ đã sắp xếp. Trước khi đọc lại reference, backend recheck trust/enablement, project scope và hash của `SKILL.md`.
+- Tổng nội dung Skill instructions + references không quá 16 KiB/lượt; tối đa 4 reference files. Nội dung instructions/reference chỉ được gửi tới provider như untrusted context; không lưu nội dung trong audit DB. Migration `0009_agent_skill_reference_loads.sql` lưu run/task/skill/path/hash/size/timestamp.
+- Agent Context Management: history tối đa 8 KiB (bỏ các entry cũ nhất trước), tool catalog tối đa 16 KiB, project instructions tối đa 4.000 byte theo ranh giới UTF-8, toàn prompt quyết định tool tối đa 48 KiB. Đây là giới hạn byte, không phải tokenizer-aware estimate hoặc bảo đảm vừa mọi provider context window.
+- Thêm `check-skill-reference-runtime.mjs` với 19 unsafe fixtures và tích hợp vào quality CI, Windows CI, aggregate verifier.
+
+**Giới hạn còn lại:** chưa load `assets/`, không chạy `scripts/`, không có subdirectory refs; Rust tests, live provider interoperability và Windows acceptance chưa chạy do môi trường hiện tại thiếu Cargo/Windows.
+
+## Cập nhật triển khai — Skills Runtime progressive discovery/activation (26/12/2026)
+
+Đã nối Agent Skills vào Agent Runtime theo cơ chế progressive disclosure, dựa trên Agent Skills specification: metadata trước, nội dung hướng dẫn sau khi model chọn. Đây là tích hợp source và kiểm tra hồi quy, chưa phải nghiệm thu live trên Windows.
+
+- Agent chỉ nhìn thấy metadata của Skills `trusted` và `enabled` ở phạm vi user/app/current project. Catalog discovery giới hạn 40 mục và cắt ngắn description để giữ prompt nhỏ.
+- Khi có ít nhất một Skill phù hợp trong catalog, model chạy một lượt discovery riêng và chọn tối đa ba `skillNames` chính xác; có thể trả danh sách rỗng. Parser từ chối tên không có trong catalog, tên lặp, field lạ, danh sách quá giới hạn hoặc response quá lớn.
+- Rust tải `SKILL.md` của các skill được chọn, kiểm tra lại trust/enablement, project scope, discovery root canonical, symlink/path boundary và SHA-256 so với lần scan. Nếu nội dung hoặc đường dẫn thay đổi, Skill bị thu hồi trust/enablement và lượt Agent bị chặn để yêu cầu scan/review.
+- Tổng instruction body được giới hạn 16 KiB mỗi lượt, sau đó đưa vào prompt quyết định tool như **untrusted guidance**. Skill không thể thêm tool, quyền đọc/ghi, quyền MCP, shell, credential, approval exemption hoặc thay đổi policy của Rust.
+- Migration `0008_agent_skill_activations.sql` lưu task/run, skill name, source path, content hash và timestamp. Migration 0009 bổ sung audit cho reference loads, chỉ lưu relative path/hash/size, không lưu nội dung.
+- Cả model discovery call lẫn tool-decision call đều dùng cancellation token của Rust Agent Run. Nếu parse/activation/provider request gặp lỗi, task state được reset có điều kiện và không tạo proposal.
+- `scripts/check-skill-runtime.mjs` có 15 unsafe fixtures kiểm tra catalog, scope, hash, context cap, unknown Skill, duplicate, prompt boundary, audit, script execution và cancellation.
+
+**Giới hạn còn lại:** hiện chỉ load `SKILL.md` và các file trực tiếp được chọn từ `references/`. Không load `assets/`, không execute `scripts/`, và không dùng `allowed-tools` làm permission policy. Khi chưa có eligible Skill, runtime giữ nguyên một model call cho tool decision; khi có catalog, mỗi lượt thêm một model call discovery. Rust tests, live provider test và Windows UI acceptance chưa được chạy trong môi trường hiện tại vì không có Cargo/Windows.
+
+## Cập nhật triển khai — Unified Tool Gateway và MCP Agent routing (26/12/2026)
+
+Đã tích hợp MCP tools vào catalog và executor của Agent Tasks thay vì giữ một đường gọi riêng không liên quan tới Agent. Đây là phần tích hợp source, chưa phải bằng chứng đã chạy live trên Windows.
+
+- Agent tool catalog hợp nhất workspace tools đã lọc theo project permissions với MCP alias `mcp.<tool-id>`. MCP alias chỉ xuất hiện khi server trusted, enabled và có session stdio đang kết nối, chưa retired.
+- Trước khi lưu proposal, Rust kiểm tra lại trạng thái trust/enablement, live session và JSON arguments theo schema mới nhất. Generic Tauri command `propose_project_tool` không chấp nhận MCP alias trực tiếp; alias chỉ được sinh từ catalog live của Agent Runtime.
+- Mọi MCP call đều cần user approval — kể cả tool có tên/description giống thao tác đọc. Approval tổng của Agent, execution journal và MCP history dùng chung một execution ID; proposal và approve/deny được lưu trong SQLite transaction.
+- Sau approval, Agent executor chuyển sang MCP stdio executor. Executor re-check approval, current schema, server trusted/enabled và live session dưới session lock; ngay trước RPC, paired atomic claim đưa cả generic `tool_executions` và `mcp_tool_approvals` sang `running` trong một transaction. RPC có timeout 90 giây, giới hạn result lưu 512 KiB và session retirement cho outcome `unknown`. Kết quả MCP được ghi lại cả generic execution journal lẫn MCP history và step liên quan.
+- Run dừng ở `awaiting_approval`; sau khi người dùng duyệt và thao tác được thực thi, người dùng phải chủ động khởi động Agent run tiếp theo. MCP không tự động tiếp tục batch. Không có shell, terminal, arbitrary process hay Computer Control tool trong Agent catalog.
+- Khi disconnect, trust revoke, disable, catalog refresh hoặc startup MCP recovery xảy ra trước khi tool claim, helper đồng bộ hủy generic Agent approval/execution và MCP approval trong cùng transaction, đóng run đang đợi, đưa step về `pending` và pause task. Một execution đang chạy không bị đổi thành clean cancellation; timeout/transport error/unsupported task/elicitation hoặc kết quả không chắc chắn vẫn là `unknown`, không tự replay.
+- Đã thêm Rust integration-test source kiểm tra hai server độc lập: hủy một server chỉ hủy đúng các journal liên kết, giữ nguyên approval của server còn lại. Đã thêm Tool Gateway checker và unsafe fixtures cho trust/session/schema, approval link, shared executor, unknown outcome, cancellation consistency và direct-command injection.
+- Rà soát race condition tại thời điểm bắt đầu RPC cho thấy việc claim generic Agent execution rồi claim MCP approval ở hai thao tác DB riêng có thể để lại trạng thái không đồng nhất nếu disconnect/disable/trust revoke chen vào giữa. Đã thay bằng một SQLite transaction claim cả hai journal trước dispatch; nếu một claim không đạt, cả hai đều rollback. Pre-dispatch fail/cancel cũng đồng bộ generic execution, MCP approval, Agent approval, step và task.
+- Đã thêm Rust integration-test source cho paired claim thành công, rollback khi MCP server disabled, pre-dispatch failure và cancellation khi task đã pause. Mô phỏng SQL qua bảy migration bằng SQLite Python: paired claim, rollback, fail/cancel đều đạt; `integrity_check = ok`, `foreign_key_check` không có vi phạm. Đây là kiểm tra SQL mô phỏng, không phải kết quả chạy Rust integration test.
+
+**Phân loại bằng chứng:** code và test source đã được cập nhật. SQLite migration suite và các câu SQL cancellation được mô phỏng trên SQLite có bật foreign keys; integrity trả `ok` và foreign-key check không có vi phạm. JavaScript source checkers có thể được thực thi trong môi trường hiện tại. Rust integration test chưa chạy vì Cargo/Rust toolchain không được cài trong môi trường; live MCP server interoperability, UI flow, Windows behavior và full Tauri build vẫn cần nghiệm thu.
+
+**Giới hạn bảo mật:** MCP server là child process chạy với quyền của user Windows và không bị sandbox bởi Xyloraq. Explicit approval là ranh giới xác nhận từng tool call, không thay thế OS sandbox hoặc bảo đảm exactly-once external side effects. Nếu một call có thể đã gây tác động bên ngoài nhưng kết quả không chắc chắn, trạng thái là `unknown` và cần kiểm tra hệ thống đích trước khi thử lại.
+
+---
+
+# Kết luận rà soát và nghiên cứu kỹ thuật Xyloraq
+
+## Cập nhật triển khai — AI Plan Generation (26/12/2026)
+
+Sau báo cáo rà soát ban đầu, Xyloraq đã bắt đầu tích hợp kỹ thuật theo lộ trình Agent Runtime. Phần đầu tiên được triển khai là **tạo kế hoạch bằng model trong Agent Tasks**:
+
+- Task có thể gửi tiêu đề, mục tiêu và project instructions tới provider/model người dùng đã chọn.
+- Đã thêm adapter non-streaming có giới hạn cho OpenAI Responses, Anthropic Messages, Gemini GenerateContent và nhóm OpenAI-compatible (Groq, OpenRouter, Custom).
+- Rust backend claim task (`queued/ready` → `planning`), kiểm tra JSON nghiêm ngặt (1–20 steps), giới hạn kích thước và lưu toàn bộ steps trong một SQLite transaction trước khi đưa task về `ready`.
+- Đã khóa race condition khi người dùng thêm step trong lúc AI đang tạo plan; transaction cuối kiểm tra task vẫn trống trước khi lưu. Lỗi persistence có rollback và conditional reset, không ghi đè trạng thái pause/cancel mới hơn.
+- Response parser được tách riêng theo từng provider và có unit-test source; OpenAI incomplete response bị từ chối, Gemini chỉ lấy candidate đầu tiên để không ghép lẫn nhiều phương án thành JSON sai.
+- Có nút **Generate AI plan** trong trang chi tiết task; UI thông báo dữ liệu nào được gửi tới provider.
+- Pause/Cancel vẫn dùng được trong khi chờ provider; nếu trạng thái task đổi trước transaction lưu plan, response bị discard. Request HTTP hiện chưa có cancellation token nên có thể còn chạy đến khi provider trả lời hoặc timeout 120 giây.
+- Chức năng này chỉ tạo kế hoạch. Nó không tự đọc file dự án, sửa file, gọi terminal/MCP/Computer Control hoặc thực thi tool.
+
+**Phân loại bằng chứng:** implementation, Rust unit-test source và JavaScript static/regression checker đã được thêm. Agent planner checker cùng 9 unsafe fixtures, các verifier UI/credential/CSP/updater/release workflows và artifact verifier đều pass. TypeScript transpile-only syntax check đạt 17/17 file; JSON/TOML/YAML parse đạt 4/2/5 file. Aggregate source verifier xác nhận cấu hình source hợp lệ nhưng release vẫn blocked. `npm run build`/`tsc --noEmit` chưa chạy qua vì thiếu `@types/node` và `vite/client`; `cargo test`, Clippy, build native và live provider integration chưa chạy vì không có Rust/Cargo và cấu hình API credential thực. Vì vậy không được coi phần này là đã kiểm thử chạy thật.
+
+## Cập nhật triển khai — Bounded Workspace Tool Calling (26/12/2026)
+
+Sau AI Plan Generation, Xyloraq có bounded Agent loop do người dùng khởi động, giới hạn năm model/tool turns. Model chỉ được chọn một tool trong allowlist: `workspace.list_directory`, `workspace.read_file`, `workspace.search_text` hoặc `workspace.create_file`. Read tools yêu cầu Read permission; create-file yêu cầu Write permission và approval riêng trên đúng arguments đã lưu. Rust lưu proposal, execution journal, idempotency key và step reference; tool results được ghi cùng trạng thái step trong transaction. Tool history được compact trước khi gửi lại cho model. Không có shell, terminal, MCP, Computer Control hoặc quyền tự cấp.
+
+## Cập nhật triển khai — Rust-owned Agent Run Controller (26/12/2026)
+
+Phần bounded loop đã được chuyển khỏi React page sang một worker do Rust runtime quản lý:
+
+- `start_agent_run` ghi run record trong SQLite (`agent_runs`) rồi khởi chạy worker bất đồng bộ. Worker tiếp tục khi người dùng rời khỏi trang Tasks; UI nhận progress và kết quả cuối qua event `xyloraq-agent-run`.
+- SQLite lưu run ID, provider/account/model được chọn, action limit, turn hiện tại, số action thành công, trạng thái và thông báo gần nhất. Mỗi tool execution của Agent mang `agent_run_id` để phục hồi chính xác theo run. UI có thể nạp snapshot mới nhất khi mở task trở lại.
+- Rust `AgentRunManager` giới hạn một run đang hoạt động cho mỗi task. Mỗi run giới hạn tối đa năm model/tool turns; backend vẫn xác thực tool, arguments, project permission và trạng thái execution ở mỗi lượt.
+- Pause/Cancel chuyển trạng thái task trước rồi gửi `CancellationToken`. Nếu model request đang chờ, future HTTP bị drop và proposal stale không được commit. Một workspace action đã claim để thực thi không bị ngắt giữa chừng; Pause/Cancel bị từ chối cho tới khi action đó trả kết quả.
+- Khi model đề xuất create-file, worker ghi run status `awaiting_approval` và dừng. Sau khi người dùng duyệt hoặc từ chối, run record đóng; muốn tiếp tục phải khởi động một run mới.
+- Migration 0006 bổ sung `agent_runs`; migration 0007 gắn từng execution do Agent tạo với `agent_run_id` riêng. Startup recovery đánh dấu các run còn `running`/`awaiting_approval` thành `interrupted`, không tự chạy lại tool nào. Người dùng có thể chọn **Resume safely** chỉ khi backend xác nhận không còn execution/approval đang chờ và không có outcome `unknown`; bộ đếm chỉ đếm execution `succeeded` thuộc đúng run, không suy luận từ timestamp. Run đã dùng hết năm lượt được đóng là `limit_reached` và task trở lại `ready` mà không spawn worker mới.
+
+**Giới hạn còn lại:** worker tồn tại trong lifetime của process Xyloraq, không phải dịch vụ độc lập. Đóng/crash app sẽ ngắt run; startup recovery không tự resume và không replay tool. Resume cùng logical run chỉ được phép qua thao tác người dùng và khi không còn pending/unknown execution hay approval; nếu còn action không rõ side effect, backend chặn resume để người dùng kiểm tra thủ công. Decision vẫn là JSON-over-text chứ chưa phải native function calling. MCP, Skills, Terminal và Computer Control chưa được đưa vào loop. Rust compile/tests, live provider cancellation và Windows integration chưa được chạy trong môi trường hiện tại do thiếu Rust/Cargo và Windows host.
+
+**Kết luận cập nhật:** Xyloraq đã chuyển sang Rust-owned bounded run controller, có tiến độ SQLite, event UI, cancellation token, startup interruption recovery và explicit safe resume dựa trên liên kết execution/run chính xác. Vẫn chưa có worker process độc lập, native Windows acceptance hoặc sandbox isolation; Skills activation, bounded reference loading và MCP routing đã được tích hợp ở mức source. Vì vậy chưa thể gọi Agent Runtime production-ready hoặc Stable Release.
+
+---
+
+
+**Ngày rà soát:** 26/12/2026  
+**Phiên bản source:** 1.0.0 — Stable Release Candidate (RC)  
+**Phạm vi:** source archive Xyloraq v1.0.0, cấu trúc React/Tauri/Rust, provider adapters, SQLite migrations, Agent Tasks, MCP, Agent Skills, Computer Control, terminal/developer tools, cấu hình Tauri và pipeline phát hành; đối chiếu một tập nguồn mã nguồn mở và tài liệu kỹ thuật liên quan.
+
+> **Giới hạn phạm vi nghiên cứu:** “khắp toàn mạng” không thể được chứng minh là đã kiểm tra mọi repository, mọi nhánh và mọi tài liệu trên Internet. Báo cáo này thực hiện rà soát source Xyloraq có sẵn và khảo sát có chọn lọc các dự án/nguồn gốc chính thức, có liên quan trực tiếp đến AI Agent desktop, Agent Runtime, MCP, Skills, sandboxing, human approval, workflow recovery và Windows. Đây là nghiên cứu kỹ thuật định hướng, không phải chứng nhận bảo mật hay kiểm toán toàn diện.
+
+---
+
+## 1. Kết luận điều hành
+
+Xyloraq v1.0.0 hiện nên được xem là **local-first AI desktop workspace có nền tảng Agent và công cụ hệ thống**, chưa phải một AI Agent tự chủ hoàn chỉnh.
+
+Điểm mạnh của source hiện tại là phần nền tảng đã được xây dựng theo hướng thận trọng: Tauri 2/Rust làm ranh giới thực thi, provider adapters tách biệt, SQLite giữ lịch sử và trạng thái, API keys/MCP environment values nằm trong OS credential store, file tools giới hạn theo project, thao tác ghi file yêu cầu phê duyệt, MCP server/tool có bước trust/enable riêng, thao tác desktop yêu cầu one-time approval, và các trường hợp side effect không xác định được đánh dấu `unknown` thay vì tự chạy lại.
+
+**Khoảng trống trung tâm:** đường chat chính hiện vẫn là gửi nội dung hội thoại tới provider và stream văn bản về. `ProviderChatRequest` chỉ có request ID, provider, account, model và danh sách message; chưa có payload/tool-call contract dùng chung. Trong khi đó Agent Tasks, workspace tools, MCP tools và Skills đang nằm ở các phần UI/backend riêng, chưa ghép thành một vòng Agent có khả năng:
+
+1. hiểu mục tiêu;
+2. lập kế hoạch bằng model;
+3. chọn một workspace tool từ schema/permission-filtered catalog cho mỗi lần người dùng yêu cầu;
+4. kiểm tra quyền và xin phê duyệt;
+5. thực thi tool;
+6. trả kết quả về model;
+7. tiếp tục hoặc điều chỉnh kế hoạch;
+8. checkpoint và khôi phục sau lỗi/đóng ứng dụng;
+9. xác minh kết quả trước khi kết thúc.
+
+Vì vậy, hướng đầu tư nên là **Agent Runtime + Tool Gateway + durable checkpoint/resume + Skills activation + observability**, không phải thêm thật nhiều provider, model hay menu giao diện.
+
+**Trạng thái phát hành:** source đã được đặt phiên bản 1.0.0 nhưng chưa đủ bằng chứng để gọi là Stable Release đã kiểm chứng hoặc đã phát hành. Thiếu lockfiles đã review/commit, native Windows acceptance, Rust compile/test/Clippy và quy trình signed NSIS/MSI thực tế. Các kết quả kiểm tra source/configuration không thay thế được kiểm thử chạy app native.
+
+## 2. Phạm vi và cách đánh giá source
+
+Bản source được rà soát là `Xyloraq-v1.0.0-reviewed-source.zip` trong Library. Source đã được giải nén vào môi trường làm việc và kiểm tra trực tiếp các file chính, bao gồm:
+
+- `README.md`, `plan.md`, `task.md`, `SECURITY.md`;
+- `src/components/ChatWorkspace.tsx`, `AgentTasksPage.tsx`, `ComputerControlPanel.tsx`, `PluginsPanel.tsx`;
+- `src-tauri/src/lib.rs`, `agent.rs`, `providers/*`, `mcp.rs`, `skills.rs`, `computer.rs`, `workspace.rs`, `terminal.rs`, `devtools.rs`, `storage/*`;
+- `src-tauri/migrations/0001_initial.sql` đến `0005_runtime_query_indexes.sql`;
+- `src-tauri/capabilities/default.json`, `tauri.conf.json`, `Cargo.toml`, `package.json` và các workflow/scripts phát hành.
+
+Báo cáo phân biệt ba mức:
+
+- **Có trong source:** có code/luồng xử lý tương ứng, nhưng không mặc nhiên chứng minh chạy được ngoài môi trường kiểm thử.
+- **Chưa được nối vào luồng Agent:** có UI hoặc backend foundation nhưng model chưa điều khiển tự động.
+- **Chưa nghiệm thu thực tế:** cần chạy ứng dụng native, môi trường Windows, provider thật, MCP thật hoặc signing thật.
+
+## 3. Xyloraq hiện đang hoạt động như thế nào?
+
+### 3.1 Luồng chat chính
+
+Luồng hiện tại về cơ bản là:
+
+`ChatWorkspace` → Tauri command `send_provider_message` → `providers::stream_provider_chat` → provider adapter → stream delta/event về giao diện → lưu kết quả hội thoại.
+
+`ProviderChatRequest` trong `src-tauri/src/providers/types.rs` chỉ chứa `request_id`, `provider`, `account_id`, `model` và `messages`. `ProviderMessage` chỉ có `role` và `content`. Các adapter OpenAI, Anthropic, Gemini và OpenAI-compatible hiện gửi yêu cầu chat/stream theo nội dung message; chưa thấy hợp đồng function/tool call dùng chung được nối vào ChatWorkspace.
+
+`ChatWorkspace.tsx` vẫn chỉ bật mode **Ask**; các mode **Plan**, **Agent**, **Goal** trong composer chưa được nối vào workflow. Tạo plan bằng AI hiện được khởi chạy riêng từ trang Tasks. Nút đính kèm mở Library/reference nhưng thông báo rõ rằng file chưa được đính kèm vào chat. Tự động chọn model cũng chưa bật.
+
+### 3.2 Agent Tasks và workspace tools
+
+`AgentTasksPage.tsx` tạo task record và hiện có nút tạo kế hoạch bằng model đã chọn. Rust gửi task title/goal/project instructions tới provider, xác thực JSON và lưu steps có transaction. Đây là model-assisted planning, chưa phải autonomous model-driven execution; các bước chưa tự gọi tool.
+
+Phía Rust đã có nền tảng có giá trị:
+
+- lưu task/step và trạng thái;
+- project permission read/write;
+- tool catalog cho `workspace.list_directory`, `workspace.read_file`, `workspace.search_text`, `workspace.create_file`;
+- giới hạn đường dẫn tương đối trong project, chặn đường dẫn nhạy cảm và symlink theo chính sách hiện tại;
+- đọc file có giới hạn dung lượng; tìm kiếm có giới hạn số file/kết quả;
+- `create_file` theo hướng create-new, không ghi đè và yêu cầu approval;
+- approval, execution journal và parent task state được phối hợp trong transaction;
+- claim theo execution ID để ngăn hai luồng cùng nhận một execution;
+- nếu kết quả side effect không chắc chắn sau crash, trạng thái được giữ là `unknown`, không tự động replay.
+
+Các cơ chế này nên được giữ làm nền cho Agent Runtime mới, không viết lại thành một hệ thống song song.
+
+### 3.3 MCP
+
+MCP hiện là local **stdio**. Xyloraq lưu cấu hình server, khởi chạy process khi người dùng chủ động connect, khám phá tool/schema, và yêu cầu trust server, enable tool, chuẩn bị arguments, approval rồi mới cho phép chạy một lần.
+
+MCP tool calls chưa được đưa vào model tool loop. Server không tự khởi động sau khi app restart; approval pending/approved cũ bị hủy khi recovery; tool đang chạy lúc app đóng được đánh dấu `unknown`. Các giới hạn hiện có gồm timeout khởi tạo/kết nối, tool timeout, giới hạn số tool, kích thước schema/arguments/result.
+
+Transport HTTP/remote MCP, OAuth, elicitation, sampling và các asynchronous MCP task responses chưa được hỗ trợ trong luồng hiện tại. `rmcp` được pin chính xác ở `3.17.0`; không được suy luận rằng tính năng mới nhất trên nhánh `main` của RMCP chắc chắn có trong phiên bản pin này.
+
+
+### Claim and cancellation race hardening — paired SQLite claim
+
+The Agent MCP dispatch path now claims `tool_executions` and `mcp_tool_approvals` together in one SQLite transaction, immediately before the RPC. If either conditional update fails, both are rolled back. Agent-side execution does not perform a separate generic claim first; direct MCP UI approval continues to use its MCP-only lifecycle. Pre-dispatch failure and task-paused cancellation reconcile the generic execution, MCP approval, Agent approval, step and task transactionally. This closes the gap where one journal could become `running` while disconnect/disable/revoke cancelled the other.
+
+A Rust integration-test source covers paired claim success, rollback when the MCP server is disabled, pre-dispatch failure and cancellation. A Python SQLite simulation using all eight migrations exercised the SQL transitions and reported `integrity_check=ok` with no foreign-key violations. These are source/test-fixture and SQL-simulation results, not proof that the Rust integration test or live RMCP process flow has executed; Cargo and Windows/live MCP verification remain pending.
+
+### 3.4 Agent Skills
+
+Skills scanner hiện hỗ trợ thư mục user, project và app-data; yêu cầu `SKILL.md` với YAML frontmatter; kiểm tra file thường, giới hạn dung lượng, canonical path, folder name và metadata; skill mới mặc định untrusted/disabled. Người dùng phải preview, trust rồi enable. SHA-256 của `SKILL.md` được dùng để làm mất trust khi nội dung file đó thay đổi.
+
+Điểm chưa hoàn thiện:
+
+- Skill chưa được tự động discovery/activation theo mô tả task trong runtime.
+- Nội dung `SKILL.md` chưa tự động được nạp vào prompt.
+- `references/`, `assets/`, `scripts/` chưa được load/execution on demand.
+- Hash hiện tập trung vào `SKILL.md`, chưa phải manifest hash cho toàn bộ skill bundle/subresources.
+- `allowed-tools` không được xem là quyền thực thi; đây là cách đúng về ranh giới quyền.
+
+### 3.5 Computer Control, Terminal và Developer Tools
+
+Computer Control đã có nền tảng thao tác thủ công: screenshot virtual desktop, UI Automation tree read-only, thao tác click/text/key/wheel được giới hạn, one-time approval, serialized input và Emergency Stop/generation checks. Đây chưa phải computer-use loop do model điều khiển tự chủ và chưa có native Windows acceptance đầy đủ.
+
+Terminal là phiên PowerShell/CMD do người dùng sử dụng trực tiếp, chạy với quyền Windows user hiện tại và **không phải sandbox**. Developer project checks sử dụng các hành động/command được định nghĩa trước, có approval và giới hạn thời gian/output; không nên thay thế chúng bằng một API shell tùy ý cho model.
+
+### 3.6 Bảo mật và lưu trữ
+
+Các nguyên tắc đáng giữ:
+
+- Rust backend sở hữu provider request, credentials, persistence và các hoạt động native;
+- API keys/MCP environment values đi qua OS credential store;
+- Tauri capability hiện tại giới hạn frontend permission ở mức cần thiết;
+- project permission mặc định deny;
+- tool instructions, MCP descriptions/results, skills và model output đều là untrusted input;
+- không tự replay action có side effect không rõ kết quả;
+- SQLite local chưa được Xyloraq mã hóa cấp ứng dụng; backup có thể chứa hội thoại, project metadata và execution history.
+
+Cần tiếp tục làm rõ trong UI/documentation sự khác biệt giữa “terminal user-operated”, “project-scoped file tool” và “sandbox execution”. Không được gọi terminal hiện tại là sandbox.
+
+## 4. So sánh nguồn mã nguồn mở và kỹ thuật có thể áp dụng
+
+Nghiên cứu tập trung vào các nguồn gốc có liên quan tới cấu trúc hiện tại của Xyloraq. Những repository này là tài liệu tham khảo kỹ thuật; không có mã nguồn bên ngoài nào được sao chép vào dự án trong đợt nghiên cứu này.
+
+| Nguồn | Kỹ thuật/cách tổ chức đáng học | Mức phù hợp với Xyloraq | Không nên sao chép nguyên trạng |
+|---|---|---|---|
+| [OpenAI Agents SDK JS/TS](https://github.com/openai/openai-agents-js) | Tool schema, guardrails, human approval, sessions, tracing, handoffs | Cao ở mức pattern/API contract | Không thay thế toàn bộ Rust runtime hoặc ép Xyloraq thành một-provider SDK |
+| [LangGraph](https://github.com/langchain-ai/langgraph) | Stateful graph, checkpoint, interrupt/resume, durable execution, memory | Rất cao ở mức workflow design | Không cần nhúng toàn bộ Python/JS framework vào Tauri/Rust; tự xây state machine nhỏ trước |
+| [MCP Rust SDK (RMCP)](https://github.com/modelcontextprotocol/rust-sdk) | Official Rust MCP client, lifecycle, task/progress/cancel concepts | Cao, vì source đã dùng RMCP | Không upgrade phiên bản pin hoặc bật protocol mới mà chưa đọc changelog và compile test |
+| [Agent Skills format](https://github.com/Open-Dot-Agents/SKILL.md) và [specification](https://agentskills.io/specification) | Progressive disclosure: discover metadata → load SKILL.md khi phù hợp → load references/scripts khi cần | Rất cao, vì Xyloraq đã có scanner/trust/enable | Không cho nội dung Skill hoặc `allowed-tools` tự cấp quyền; không tự chạy script không approval |
+| [Anthropic skills](https://github.com/anthropics/skills) | Mẫu skill chuyên biệt, tài liệu, quy trình lặp lại, document workflow | Cao cho thư viện mẫu tùy chọn | Không import hàng loạt skills mà không kiểm tra license, nội dung, dependency và quyền |
+| [Superpowers](https://github.com/obra/superpowers) | Brainstorm → plan → worktree → TDD → systematic debugging → code review → verify before completion | Cao cho developer mode và coding skill samples | Không bắt mọi tác vụ người dùng đi qua quy trình coding; không để subagents chạy tự do trước khi core loop ổn định |
+| [Cline](https://github.com/cline/cline) | Plan/Act, diff review, checkpoints/rollback, approvals, skills/MCP, multi-agent | Rất cao về trải nghiệm desktop coding agent | Không copy UI/engine nguyên khối hoặc mở terminal auto-approve mặc định |
+| [OpenAI Codex](https://github.com/openai/codex) | Execution broker riêng, sandbox backend, filesystem/process policy, granular approval | Cao về ranh giới thực thi và thiết kế sandbox | Không giả định các backend sandbox của Codex dùng được nguyên trạng cho Xyloraq/Windows |
+| [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) | Middleware, workflow orchestration, checkpoint, streaming, OpenTelemetry, governance | Cao ở mức kiến trúc/quan sát | Không thêm framework .NET/Python nặng vào core Rust chỉ để lấy pattern |
+| [MCP reference servers](https://github.com/modelcontextprotocol/servers) | File tools, Git tools, tool schema, giới hạn thư mục, read-only directories | Cao để đối chiếu security của tool | README dự án xác định đây là reference implementations; không coi mọi server là production-safe |
+
+### 4.1 Stateful workflow, checkpoint và resume — ưu tiên cao nhất
+
+LangGraph minh họa cách workflow có thể lưu trạng thái tại điểm interrupt, chờ người dùng, rồi resume từ chính điểm đã dừng. OpenAI Agents SDK cũng mô tả approval làm run tạm dừng và trả về state để tiếp tục sau khi người dùng approve/reject. Đây là pattern phù hợp với task/approval/execution journal của Xyloraq.
+
+Đề xuất: giữ Rust + SQLx, triển khai một state machine/graph nhỏ trong backend. Mỗi lần gọi model, tool proposal, approval, tool execution, tool result và finalization phải là event/step có trạng thái rõ ràng và có thể phục hồi. Không cần đưa cả LangGraph vào binary.
+
+### 4.2 Tool registry/gateway chung — ưu tiên cao nhất
+
+Tạo một registry thống nhất cho:
+
+- built-in workspace tools;
+- MCP tools đã được trust và enable;
+- các developer tools có allowlist;
+- Computer Control tools trong giai đoạn sau.
+
+Mỗi tool cần định danh ổn định, mô tả, JSON Schema, nguồn gốc, scope, risk tier, timeout, giới hạn input/output, yêu cầu approval, điều kiện capability và version/hash của schema. Model chỉ nhìn thấy các tool đã được phép trong ngữ cảnh hiện tại; Rust phải xác thực lại mọi argument và quyền khi thực thi, không tin kết quả validation ở frontend/model.
+
+Cơ chế approval nên ràng buộc với **chính xác** tool/server identity, arguments hash, schema version/hash, project identity, permission version và thời hạn. Khi người dùng Allow, backend tiêu thụ approval theo kiểu atomic/one-use; không nhận một approval cũ cho arguments khác hoặc server schema đã thay đổi.
+
+### 4.3 Skills progressive disclosure — ưu tiên cao
+
+Áp dụng 3 cấp:
+
+1. Discovery: chỉ nạp tên + description + compatibility để tiết kiệm context.
+2. Activation: khi task phù hợp, đọc `SKILL.md` của skill đã trust và enable.
+3. Resource loading: chỉ đọc reference/template cần thiết; scripts là hành động riêng biệt, mặc định không chạy.
+
+Nên tính một manifest hash bao gồm `SKILL.md` và các resource được phép dùng, đồng thời kiểm tra lại đường dẫn, size, symlink và hash khi đọc. Skill instructions là dữ liệu không đáng tin cậy, không được phép sửa policy, tự bật tools hoặc tự approve. `allowed-tools` (nếu có) chỉ có thể được hiểu như gợi ý/giới hạn mô tả; quyền thật do Rust permission engine quyết định.
+
+Nên có một vài skill mặc định hữu ích và ngắn, ví dụ `project-inspection`, `debugging`, `test-driven-development`, `code-review`, `release-check`. Skill mẫu chỉ được đưa vào bundled pack sau khi kiểm tra license và nội dung.
+
+### 4.4 Agent loop multi-provider — ưu tiên cao
+
+Đây là phần chức năng cốt lõi còn thiếu. Đề xuất tạo provider-neutral contract cho:
+
+- assistant text stream;
+- tool/function call (id, name, JSON args);
+- tool-call completion/result;
+- stop reason (`final`, `tool_calls`, `length`, `refusal`, error);
+- usage/token count và model capability metadata;
+- cancellation và partial-output state.
+
+Mỗi adapter ánh xạ định dạng riêng của OpenAI, Anthropic, Gemini và OpenAI-compatible về contract chung. Chỉ bật tool calling khi capability được xác minh bằng provider/model metadata hoặc contract đã test; không suy luận từ tên model. Provider không hỗ trợ tools vẫn hoạt động ở Ask mode. Model fallback không được chạy sau khi đã có output/side effect có thể thay đổi trạng thái, trừ khi execution state chứng minh có thể retry an toàn.
+
+Agent loop phải có giới hạn turn, tool calls, tổng thời gian, token budget, response size và số lần cùng một tool; phát hiện lặp arguments/tool call; cancellation từ UI; kết thúc an toàn khi model trả final hoặc giới hạn đạt. Không để model tự cấp thêm quyền.
+
+### 4.5 Observability, tracing và đánh giá — ưu tiên cao
+
+Học cách tracing của OpenAI Agents SDK và OpenTelemetry trong Microsoft Agent Framework, nhưng giữ dữ liệu nhạy cảm local-first và opt-in.
+
+Mỗi run nên có `run_id`, `task_id`, `step_id`, `provider_request_id`, `tool_call_id`, model/provider, thời điểm, độ trễ, usage, trạng thái approval, policy decision, error class và correlation IDs. Mặc định redact API keys, auth headers, secrets, `.env`, dữ liệu nhạy cảm từ UI tree và nội dung tool output không cần thiết. Cho phép người dùng xóa/export lịch sử theo policy.
+
+Tạo deterministic fake provider và fake MCP server để test các kịch bản: tool success/error/timeout, approval reject/expire, crash trước và sau side effect, duplicate event, server schema đổi, model lặp tool, cancellation trong khi streaming, khôi phục sau restart. Thêm golden tasks và regression evaluation để so sánh chất lượng output/tool trajectory.
+
+### 4.6 Filesystem safety và Windows process launch — ưu tiên cao
+
+MCP filesystem reference server có các pattern đáng học: tập trung `validatePath`, per-directory read-only policy, canonical path, chống symlink và TOCTOU khi đường dẫn bị thay giữa validate và open. Xyloraq đã dùng capability-relative directory APIs/cap-std cho project tools; nên giữ cách này và tăng race tests, không quay về kiểm tra chuỗi path rồi `std::fs::read/write` tùy tiện.
+
+Với process launch, `src-tauri/src/mcp.rs` dùng `Command::new(&row.command)` và `devtools.rs` chạy chương trình theo action đã định. Tài liệu Rust hiện tại cho biết Windows resolve executable trước `CreateProcessW`; khi tên chương trình không phải absolute path, thứ tự tra cứu gồm child PATH, directory của executable hiện tại, system directory, Windows directory và parent PATH. Do đó không nên kết luận vấn đề CWD executable search từng gặp trong Cline/libuv áp dụng y nguyên cho Rust. Tuy nhiên, command do người dùng cấu hình vẫn là code chạy với quyền user; với MCP server nên ưu tiên absolute executable path, hiển thị executable đã resolve, review args/env/working directory, PATH allowlist, và kiểm tra file target trước khi khởi chạy. Với command do model đề xuất trong tương lai, không được cho gọi `Command::new` tùy ý.
+
+Job Objects giúp quản lý/kết thúc process tree và tài nguyên, nhưng tự nó không phải filesystem/network sandbox. Trước khi cho model chạy shell/code tự động, cần execution broker/process tách biệt và isolation thực sự (restricted token/AppContainer hoặc sandbox có kiểm soát, giới hạn folder/network/process/environment), có threat-model và Windows acceptance. Giai đoạn đầu hãy giữ fixed allowlisted actions và terminal user-operated.
+
+### 4.7 Computer Control theo UI semantics — ưu tiên trung hạn
+
+Windows UI Automation tree nên được dùng để chọn element theo role/control pattern/name/automation ID khi có thể, thay vì chỉ dựa trên tọa độ màn hình. Trước khi dispatch action, kiểm tra lại window/process foreground, generation token, element còn tồn tại và state không thay đổi. Coordinate click chỉ nên là fallback có preview và approval. Emergency Stop cần luôn có quyền ưu tiên cao nhất; sau Stop không có action cũ nào được tiếp tục.
+
+### 4.8 Multi-agent, RAG và remote MCP — để sau
+
+Subagents, parallel execution, long-term vector memory/RAG và remote MCP có giá trị nhưng làm tăng đáng kể chi phí điều phối, lỗi, quyền và dữ liệu ra ngoài. Chỉ xem xét khi single-agent loop ổn định, có checkpoint/resume, eval suite, tool policy thống nhất và Windows isolation phù hợp. Remote MCP cần threat model, authentication/authorization/OAuth cho transport phù hợp, server identity, certificate/endpoint policy và consent rõ ràng; không mở rộng từ stdio bằng cách chỉ thêm một URL input.
+
+## 5. Kiến trúc mục tiêu đề xuất
+
+```text
+React UI
+  ├─ Ask / Plan / Agent modes
+  ├─ Task timeline + approval inbox
+  ├─ Tool result / diff / checkpoint viewer
+  └─ Skills + MCP + project context controls
+          │ typed Tauri commands/events
+          ▼
+Rust Application Core
+  ├─ Agent Orchestrator (bounded state machine)
+  ├─ Provider Adapter Interface
+  │    ├─ OpenAI
+  │    ├─ Anthropic
+  │    ├─ Gemini
+  │    └─ OpenAI-compatible
+  ├─ Context Builder
+  │    ├─ conversation history
+  │    ├─ project notes/files (explicit scope)
+  │    └─ activated Skills (progressive disclosure)
+  ├─ Tool Registry / Policy Gateway
+  │    ├─ workspace tools
+  │    ├─ approved MCP tools
+  │    ├─ fixed developer actions
+  │    └─ Computer Control (later)
+  ├─ Approval Service (exact args + one-use token)
+  ├─ Recovery / Idempotency / Checkpoint manager
+  ├─ Windows Execution Broker (later, isolated)
+  └─ Observability / Redaction
+          │
+          ▼
+SQLite + OS Credential Store + scoped project handles
+```
+
+Một lần chạy Agent mẫu:
+
+1. Người dùng chọn project và Agent mode, nhập mục tiêu.
+2. Rust tạo `run_id` và checkpoint ban đầu, lấy project context được cho phép.
+3. Context Builder discovery các Skill metadata; nạp `SKILL.md` khi phù hợp.
+4. Provider adapter gửi tool schemas của các tool được phép.
+5. Model trả text hoặc tool call; Rust parse/validate JSON Schema và policy.
+6. Tool an toàn/read-only được thực thi theo project scope; side effect cần approval thì run chuyển `waiting_approval` và checkpoint.
+7. Người dùng approve/reject đúng đề xuất; backend tiêu thụ approval một lần.
+8. Tool result được giới hạn/redact và đưa về model trong cùng run.
+9. Agent tiếp tục đến final, stop hoặc giới hạn; lưu result, usage, trace và checkpoint cuối.
+10. Nếu đóng app/crash: action chưa chạy có thể được khôi phục theo trạng thái; action đang chạy/uncertain thành `unknown`, không replay tự động.
+
+## 6. Lộ trình ưu tiên đề xuất
+
+### P0 — Hoàn thiện một Agent loop an toàn
+
+- [ ] Định nghĩa provider-neutral assistant/tool-call/result/finish contract.
+- [ ] Thêm tool/function calling cho từng provider adapter với tests fixture riêng.
+- [ ] Xây Agent Orchestrator bounded trong Rust, dùng SQLite task/step/execution journal hiện có.
+- [ ] Hợp nhất workspace tools + MCP tools thành Tool Registry; không mở quyền tự động.
+- [ ] Ràng buộc approval với tool/server/schema/arguments/project/permission version và one-use atomic consume.
+- [ ] Checkpoint sau model response, tool proposal, approval, tool execution và tool result; resume chính xác khi người dùng quyết định.
+- [ ] Giữ `unknown` cho side effect không thể xác nhận; không retry/fallback sau partial output hoặc uncertain side effect.
+- [ ] Đưa Agent mode từ disabled/planned sang hoạt động chỉ sau integration tests.
+
+### P1 — Skills, context, kiểm thử và quan sát
+
+- [ ] Progressive disclosure cho Skills: metadata → full instructions → optional references.
+- [ ] Hash/manifest cho cả các resource được nạp; revalidate path/hash trước khi đọc.
+- [ ] Scripts trong Skills luôn là execution action riêng, không chạy do Skill được enable.
+- [ ] Project context: project notes và Library files được đọc theo yêu cầu, có scope, size cap, loại file và approval phù hợp; không tự upload cả project.
+- [ ] Tool result redaction/size policy và citations/source path trong UI.
+- [ ] Run timeline/tracing local; correlation IDs, latency, usage, policy decisions, errors.
+- [ ] Fake providers/MCP servers, golden tasks, fault injection, restart/approval/replay regression tests.
+- [ ] Windows native acceptance cho credential store, process spawn, ConPTY, UIA, multi-monitor, focus, forced termination và database restore.
+
+### P2 — Chỉ mở rộng khi P0/P1 đạt
+
+- [ ] UIA semantic selection và computer-use loop có approval cho từng action nhạy cảm.
+- [ ] Isolated execution broker/sandbox cho các tác vụ code hoặc shell do Agent khởi tạo.
+- [ ] MCP progress/cancellation/long-running tasks sau khi xác nhận tương thích RMCP version và policy.
+- [ ] Remote MCP/OAuth sau threat-model và kiểm thử mạng.
+- [ ] Parallel tool calls/subagents và workflow nhiều Agent.
+- [ ] Retrieval/vector memory khi context/file grounding hiện tại đã có đánh giá chất lượng.
+- [ ] Auto model routing/fallback dựa trên capability, latency/cost và chỉ khi retry an toàn.
+
+## 7. Bộ tiêu chí nghiệm thu tối thiểu
+
+| Nhóm | Kiểm thử bắt buộc trước khi tuyên bố hoạt động |
+|---|---|
+| Chat/provider | Mỗi adapter gửi prompt, stream, lỗi auth/rate-limit/context, cancel và partial response đúng trạng thái |
+| Tool calling | Parse tool call, schema invalid, unknown tool, tool loop limit, tool result và final response |
+| Approval | Approve/reject/expire, arguments bị sửa sau approval, schema/server thay đổi, duplicate approval, replay |
+| Recovery | Kill app ở từng trạng thái; pending chưa chạy, đang chạy và side effect đã xong nhưng chưa commit phải được phân biệt |
+| Workspace | `../`, absolute path, UNC, ADS, Windows device path, symlink/junction, TOCTOU, file lớn, read-only root |
+| MCP | Executable missing, malicious args/env, server timeout/crash, schema đổi, tool output lớn, process cleanup, reconnect |
+| Skills | YAML độc hại/không hợp lệ, symlink, path escape, hash đổi, reference escape, script không được chạy nếu không approval |
+| Computer Control | stale generation, foreground window đổi, target bị đóng, Stop đang dispatch, DPI/multi-monitor, password/secret UI |
+| Windows runtime | Credential Manager, ConPTY, Job Object, process search path, MSI/NSIS install/uninstall, updater interruption/rollback |
+| Release | reviewed lockfiles, reproducible install, Node/Rust tests, audit, signed installers, clean VM, updater channel, checksum/signature |
+
+## 8. Rủi ro và nguyên tắc không được phá vỡ
+
+1. Không đưa arbitrary shell/tool execution vào model trước khi có permission gateway và execution isolation.
+2. Không xem Skill/MCP description/model output là trusted instructions.
+3. Không cho model, plugin, Skill hoặc MCP server tự grant permissions hay approve hành động của chính nó.
+4. Không tự chạy lại side effect có kết quả `unknown`.
+5. Không cho phép project path kiểm soát working directory/command theo cách có thể thoát khỏi scope mà không có kiểm tra native.
+6. Không lưu API keys hoặc secret values vào SQLite, frontend bundle, logs, command arguments hoặc source control.
+7. Không đưa MCP/Skill/Computer Control vào Agent loop chỉ vì UI đã có; phải có integration tests, policy checks và recovery tests.
+8. Không nâng RMCP/framework theo nhánh main mà không đối chiếu đúng version pin, changelog, MSRV, license, API changes và test Windows.
+9. Không gọi terminal user-operated hiện tại là sandbox.
+10. Không phát hành Stable Release chỉ dựa trên ZIP CRC, static checks hoặc source verifier.
+
+## 9. Kết luận cuối cùng
+
+**Ghi chú về thời điểm:** đoạn đánh giá dưới đây là phán quyết của lần rà soát ban đầu trước khi Unified Tool Gateway được tích hợp. Các câu nhận định lịch sử nói MCP chưa được route vào Agent đã được thay thế bởi cập nhật triển khai ở đầu tài liệu; các giới hạn kiểm thử/Windows/sandbox vẫn còn hiệu lực.
+
+Xyloraq có một nền tảng kỹ thuật hợp lý để phát triển tiếp: local-first, Tauri/Rust boundary, provider adapters, SQLite persistence, workspace-scoped file tools, approval records, MCP stdio foundation, Skills scanner/trust flow, Computer Control thủ công và quy trình kiểm tra release có nhiều rào chắn.
+
+Sau các milestone mới, bounded Agent loop đã được chuyển sang Rust worker, có persisted run state, cancellation token, UI progress events và explicit same-run resume sau restart. Resume chỉ được cho phép khi execution journal không còn pending/unknown action hoặc approval; tool side effect có kết quả không xác định tiếp tục chặn resume và không bị tự replay. Tuy nhiên, mục tiêu “AI Agent desktop có thể nhận việc và tự thực hiện công việc trên máy tính” vẫn chưa đạt cấp độ production: Rust integration tests và Windows acceptance chưa thực hiện, Computer Control chưa route vào Agent Runtime hoặc nghiệm thu, và sandbox isolation chưa được cung cấp. Skills activation/reference loading đã được route vào Agent Runtime ở mức source. MCP hiện đã được route vào Unified Tool Gateway ở mức source, với paired atomic claim và đồng bộ hủy/fail giữa hai journal; live MCP interoperability và Rust integration tests vẫn chưa nghiệm thu. Subagents/remote MCP/RAG/auto-routing là các bước sau, không phải ưu tiên hiện tại.
+
+**Phán quyết:** giữ nền tảng hiện tại, không viết lại toàn bộ; hoàn thiện Agent Runtime theo từng lớp, tái sử dụng những thành phần persistence/permission/recovery đã có, và đo bằng integration/Windows tests. Xyloraq v1.0.0 vẫn là Stable Release Candidate cho đến khi native Windows build, chạy thực tế, signing, updater và clean-VM acceptance đều có bằng chứng.
+
+---
+
+## 10. Nguồn tham khảo
+
+Nguồn được kiểm tra ngày 26/12/2026; khi triển khai cần đối chiếu lại tag/release/version đang pin và license của từng thành phần.
+
+### GitHub repositories
+
+- OpenAI Agents SDK JS/TS: https://github.com/openai/openai-agents-js
+- LangGraph: https://github.com/langchain-ai/langgraph
+- Official MCP Rust SDK (RMCP): https://github.com/modelcontextprotocol/rust-sdk
+- Agent Skills format: https://github.com/Open-Dot-Agents/SKILL.md
+- Agent Skills specification: https://agentskills.io/specification
+- Anthropic example skills: https://github.com/anthropics/skills
+- Superpowers development skills: https://github.com/obra/superpowers
+- Cline desktop/agent: https://github.com/cline/cline
+- OpenAI Codex: https://github.com/openai/codex
+- Microsoft Agent Framework: https://github.com/microsoft/agent-framework
+- MCP reference servers: https://github.com/modelcontextprotocol/servers
+- MCP filesystem reference implementation: https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
+
+### Official documentation / technical references
+
+- OpenAI Agents SDK — human-in-the-loop: https://openai.github.io/openai-agents-js/guides/human-in-the-loop/
+- OpenAI Agents SDK — sessions: https://openai.github.io/openai-agents-js/guides/sessions/
+- OpenAI Agents SDK — tracing: https://openai.github.io/openai-agents-js/guides/tracing/
+- LangGraph — interrupts/checkpointing: https://docs.langchain.com/oss/python/langgraph/interrupts
+- LangGraph — durable execution: https://docs.langchain.com/oss/python/langgraph/durable-execution
+- MCP current specification: https://modelcontextprotocol.io/specification/2026-07-28
+- Tauri v2 permissions: https://v2.tauri.app/security/permissions/
+- Tauri v2 capabilities: https://v2.tauri.app/security/capabilities/
+- Rust `std::process::Command` executable lookup behavior: https://doc.rust-lang.org/std/process/struct.Command.html
+- Microsoft UI Automation overview: https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/ui-automation-overview
+
+### License and reuse note
+
+Báo cáo chỉ lấy ý tưởng, mô hình kiến trúc và kỹ thuật tham khảo; không chép mã nguồn từ các repository ngoài vào Xyloraq. Trước khi mang bất kỳ code, script, skill, template hoặc dependency nào vào dự án, phải đọc `LICENSE` của repository và thư mục con liên quan, kiểm tra license của dependency bắc cầu, giữ copyright/notice bắt buộc, kiểm tra security và pin version/commit. Việc một repository công khai trên GitHub không đồng nghĩa với việc có thể tùy ý sao chép hoặc phát hành mã nguồn của nó.
+
+
+## Đợt rà soát cuối và bàn giao kiểm thử thực tế (26/12/2026)
+
+Lấy `Xyloraq-v1.0.0-skills-reference-context-hardening.zip` (SHA-256 baseline `019da8d290003c5f4067fa951861315ee8ac18a94ccc9708121369fea34710de`) làm mốc. Phần bổ sung Agent Policy Evaluation Harness và Skills filesystem regression tests đã được giữ lại trong nhánh source kế tiếp.
+
+- Sửa menu Work mode trong Chat: Plan và Agent hiện là lối tắt mở trang Tasks đã có chức năng tương ứng; Goal tiếp tục được ghi rõ là chưa khả dụng. Không thay đổi permission hoặc phạm vi tool của Agent.
+- Sửa nội dung README/SECURITY bị lỗi thời về backup schema. Mã hiện tại `LATEST_SCHEMA_VERSION = 9` và có 9 migration; tài liệu hiện thống nhất hỗ trợ sequential migration history v1-v9.
+- Đã bổ sung regression assertions cho điều hướng Plan/Agent và stale capability copy.
+- Đã chạy source checks, test fixtures, Node script syntax, TypeScript/TSX transpile-only syntax, import resolution, config parsing và kiểm tra SQLite migrations trong môi trường sẵn có.
+
+**Giới hạn xác minh:** npm install bị timeout do không tải được dependencies; không tạo package-lock giả. `npm run build` vẫn bị chặn bởi thiếu `@types/node` và `vite/client`. Không có Rust/Cargo/rustfmt/PowerShell 7 và host không phải Windows, do đó chưa chạy Cargo tests/Clippy, Tauri build, native UI, Computer Control, Credential Manager, installer, signing hoặc updater recovery. Live API/provider/MCP interoperability cũng chưa được xác nhận. Những phần này được bàn giao để người dùng kiểm thử thực tế; không được tính là passed.
+
+**Kết quả kiểm tra cụ thể:**
+- npm check/test matrix: 27/28 lệnh pass; `check:lockfiles` là mục duy nhất bị block có chủ đích vì thiếu `package-lock.json` (và Cargo.lock chưa có). Không tạo lockfile giả.
+- Node script syntax: 18/18 pass.
+- TypeScript/TSX transpile-only syntax: 18 file, 0 syntax diagnostics; không thay thế full type-check.
+- Relative import resolution: tất cả import nội bộ tìm được đích.
+- Cấu hình: 5 JSON, 2 TOML, 5 YAML parse hợp lệ; stylesheet parse thành công với 747 top-level CSS nodes.
+- SQLite: áp dụng tuần tự 9/9 migration; `PRAGMA integrity_check = ok`, `foreign_key_check` có 0 vi phạm và đủ các bảng schema v9.
+- `npm run build` đã thử lại nhưng dừng ở `TS2688` do thiếu `@types/node` và `vite/client`. `npm install` timeout khi tải dependencies; không có package cache khả dụng.
+- Aggregate verifier vẫn báo 12 blockers: hai lockfiles; Computer Control Windows acceptance; signed NSIS/MSI workflow; protected signing environment; clean-VM install/update-channel test; updater interruption/recovery; Rust 1.94.0; Cargo; PowerShell 7; Windows host; frontend type dependencies.
+
+**Trạng thái bàn giao:** source v1.0.0 RC đã được rà soát và đóng gói cho practical testing. Đây không phải Stable Release đã build/ký/kiểm chứng trên Windows. Các blocker và lệnh kiểm tra còn lại nằm trong README, plan và task.

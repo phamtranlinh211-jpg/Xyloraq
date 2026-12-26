@@ -1,0 +1,154 @@
+export type Page =
+  | "chat"
+  | "projects"
+  | "library"
+  | "plugins"
+  | "accounts"
+  | "settings"
+  | "tasks"
+  | "computer"
+  | "terminal";
+
+export type WorkMode = "Ask" | "Plan" | "Agent" | "Goal";
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: number;
+  status?: "streaming" | "complete" | "error" | "cancelled";
+  errorMessage?: string;
+}
+
+export interface ProviderInfo {
+  id: string;
+  name: string;
+  description: string;
+  mark: string;
+  status: "not-connected";
+}
+
+export interface NativeRuntimeInfo {
+  appName: string;
+  appVersion: string;
+  coreLanguage: string;
+  nativeRuntime: boolean;
+  updaterConfigured: boolean;
+  stage: string;
+}
+
+export interface ProviderStatus {
+  credentialStoreAvailable: boolean;
+  openaiConfigured: boolean;
+  credentialError: string | null;
+}
+
+export interface AiModel {
+  key: string;
+  id: string;
+  name: string;
+  provider: string;
+  providerName: string;
+  accountId: string;
+  accountLabel: string;
+  ownedBy: string | null;
+  contextLength: number | null;
+  inputModalities: string[];
+  outputModalities: string[];
+  capabilities: {
+    textInput: boolean | null;
+    textOutput: boolean | null;
+    streaming: boolean | null;
+    tools: boolean | null;
+    vision: boolean | null;
+    audioInput: boolean | null;
+    audioOutput: boolean | null;
+  };
+  promptPrice: string | null;
+  completionPrice: string | null;
+  deprecated: boolean | null;
+}
+
+export interface ProviderAccount {
+  id: string;
+  provider: string;
+  label: string;
+  baseUrl: string;
+  isDefault: boolean;
+  credentialConfigured: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface SaveProviderAccountInput {
+  id?: string | null;
+  provider: string;
+  label: string;
+  apiKey: string;
+  baseUrl?: string | null;
+  isDefault?: boolean;
+}
+
+export interface StreamDeltaEvent {
+  requestId: string;
+  delta: string;
+}
+
+export interface StreamCompleteEvent {
+  requestId: string;
+  responseId: string | null;
+}
+
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  rootPath: string;
+  instructions: string;
+  createdAt: number;
+  updatedAt: number;
+  lastOpenedAt: number | null;
+}
+
+export interface ConversationSummary {
+  id: string;
+  projectId: string | null;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  messageCount: number;
+  preview: string | null;
+}
+
+export interface PersistedMessage extends ChatMessage {
+  conversationId: string;
+  model: string | null;
+  updatedAt: number;
+}
+
+export interface ConversationData {
+  conversation: ConversationSummary;
+  messages: PersistedMessage[];
+}
+
+export interface AttachmentRecord {
+  id: string;
+  projectId: string | null;
+  conversationId: string | null;
+  displayName: string;
+  filePath: string;
+  extension: string | null;
+  sizeBytes: number;
+  mimeType: string | null;
+  addedAt: number;
+}
+
+export interface WorkspaceFolder {
+  path: string;
+  folderName: string;
+}
+
+export interface StorageStatus {
+  ready: boolean;
+  databasePath: string;
+  schemaVersion: number;
+}

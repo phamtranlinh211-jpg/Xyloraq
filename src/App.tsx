@@ -1,0 +1,886 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Search, X } from "lucide-react";
+import ChatWorkspace from "./components/ChatWorkspace";
+import ComputerControlPanel from "./components/ComputerControlPanel";
+import AgentTasksPage from "./components/AgentTasksPage";
+import SecondaryPage from "./components/SecondaryPage";
+import Sidebar from "./components/Sidebar";
+import TitleBar from "./components/TitleBar";
+import TerminalWorkspace from "./components/TerminalWorkspace";
+import type {
+  AiModel,
+  AttachmentRecord,
+  ChatMessage,
+  ConversationData,
+  ConversationSummary,
+  NativeRuntimeInfo,
+  Page,
+  ProjectRecord,
+  ProviderStatus,
+  ProviderAccount,
+  SaveProviderAccountInput,
+  StorageStatus,
+  StreamCompleteEvent,
+  StreamDeltaEvent,
+  WorkMode,
+  WorkspaceFolder,
+} from "./lib/types";
+
+interface ToastMessage {
+  id: number;
+  text: string;
+}
+
+const pageLabels: Record<Page, string> = {
+  chat: "New conversation",
+  projects: "Projects",
+  library: "Library",
+  plugins: "Plugins",
+  accounts: "Accounts",
+  settings: "Settings",
+  tasks: "Tasks",
+  computer: "Computer Control",
+  terminal: "Terminal",
+};
+
+function errorText(error: unknown): string {
+  if (typeof error === "string") return error;
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+function mapPersistedMessages(data: ConversationData): ChatMessage[] {
+  return data.messages.map((message) => ({
+    id: message.id,
+    role: message.role,
+    content: message.content,
+    createdAt: message.createdAt,
+    status: message.status === "streaming" ? "error" : message.status,
+    errorMessage: message.status === "streaming"
+      ? "Xyloraq was closed before this response finished. The saved partial output is preserved."
+      : message.errorMessage ?? undefined,
+  }));
+}
+
+export default function App() {
+  const [activePage, setActivePage] = useState<Page>("chat");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [dark, setDark] = useState(false);
+  const [mode, setMode] = useState<WorkMode>("Ask");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [runtimeInfo, setRuntimeInfo] = useState<NativeRuntimeInfo | null>(null);
+  const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
+  const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([]);
+  const [models, setModels] = useState<AiModel[]>([]);
+  const [modelsLoadingByAccount, setModelsLoadingByAccount] = useState<Record<string, boolean>>({});
+  const [modelErrorsByAccount, setModelErrorsByAccount] = useState<Record<string, string>>({});
+  const [selectedModel, setSelectedModel] = useState("");
+  const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
+  const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [attachments, setAttachments] = useState<AttachmentRecord[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const streamContentRef = useRef<Map<string, string>>(new Map());
+  const persistTimersRef = useRef<Map<string, number>>(new Map());
+  const persistWritesRef = useRef<Map<string, Promise<void>>>(new Map());
+  const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map());
+
+  const showToast = useCallback((text: string) => {
+    setToast({ id: Date.now(), text });
+  }, []);
+
+  const nextProviderCatalogGeneration = useCallback((accountId: string) => {
+    const next = (providerCatalogGenerationRef.current.get(accountId) ?? 0) + 1;
+    providerCatalogGenerationRef.current.set(accountId, next);
+    return next;
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [dark]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
+
+  const refreshConversations = useCallback(async () => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) return [] as ConversationSummary[];
+    const list = await invoke<ConversationSummary[]>("list_conversations", { projectId: null });
+    setConversations(list);
+    return list;
+  }, []);
+
+  const refreshProjects = useCallback(async () => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) return [] as ProjectRecord[];
+    const list = await invoke<ProjectRecord[]>("list_projects");
+    setProjects(list);
+    return list;
+  }, []);
+
+  const refreshAttachments = useCallback(async () => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) return [] as AttachmentRecord[];
+    const list = await invoke<AttachmentRecord[]>("list_attachments");
+    setAttachments(list);
+    return list;
+  }, []);
+
+  const invokeDatabaseAction = useCallback(async (command: string): Promise<string> => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) throw new Error("Database backup and recovery require the native Xyloraq desktop app.");
+    return invoke<string>(command);
+  }, []);
+
+  const backupDatabase = useCallback(() => invokeDatabaseAction("backup_database"), [invokeDatabaseAction]);
+  const checkDatabaseIntegrity = useCallback(() => invokeDatabaseAction("check_database_integrity"), [invokeDatabaseAction]);
+  const verifyDatabaseBackup = useCallback(() => invokeDatabaseAction("verify_database_backup"), [invokeDatabaseAction]);
+  const stageDatabaseRestore = useCallback(() => invokeDatabaseAction("stage_database_restore"), [invokeDatabaseAction]);
+  const cancelDatabaseRestore = useCallback(() => invokeDatabaseAction("cancel_staged_database_restore"), [invokeDatabaseAction]);
+
+  const refreshProviderModels = useCallback(async (account: ProviderAccount): Promise<number> => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) throw new Error("Provider model refresh requires the native Xyloraq desktop app.");
+    const generation = nextProviderCatalogGeneration(account.id);
+    setModelsLoadingByAccount((current) => ({ ...current, [account.id]: true }));
+    setModelErrorsByAccount((current) => ({ ...current, [account.id]: "" }));
+    try {
+      const catalog = await invoke<AiModel[]>("fetch_provider_models", {
+        provider: account.provider,
+        accountId: account.id,
+      });
+      if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;
+      setModels((current) => [
+        ...current.filter((model) => model.accountId !== account.id),
+        ...catalog,
+      ]);
+      setModelErrorsByAccount((current) => {
+        const next = { ...current };
+        delete next[account.id];
+        return next;
+      });
+      return catalog.length;
+    } catch (error) {
+      const message = errorText(error);
+      if (providerCatalogGenerationRef.current.get(account.id) === generation) {
+        setModelErrorsByAccount((current) => ({ ...current, [account.id]: message }));
+      }
+      throw error;
+    } finally {
+      if (providerCatalogGenerationRef.current.get(account.id) === generation) {
+        setModelsLoadingByAccount((current) => ({ ...current, [account.id]: false }));
+      }
+    }
+  }, [nextProviderCatalogGeneration]);
+
+  const refreshProviderAccounts = useCallback(async () => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) return [] as ProviderAccount[];
+    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    setProviderAccounts(accounts);
+
+    // Invalidate older refreshes so a late response cannot repopulate a removed account.
+    for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId);
+    const configured = accounts.filter((account) => account.credentialConfigured);
+    const configuredIds = new Set(configured.map((account) => account.id));
+    const generations = new Map(configured.map((account) => [account.id, nextProviderCatalogGeneration(account.id)]));
+    setModels((current) => current.filter((model) => configuredIds.has(model.accountId)));
+    setModelsLoadingByAccount((current) => {
+      const next = { ...current };
+      for (const account of configured) next[account.id] = true;
+      return next;
+    });
+    setModelErrorsByAccount((current) => {
+      const next = { ...current };
+      for (const account of configured) delete next[account.id];
+      return next;
+    });
+    const results = await Promise.all(configured.map(async (account) => {
+      try {
+        const catalog = await invoke<AiModel[]>("fetch_provider_models", {
+          provider: account.provider,
+          accountId: account.id,
+        });
+        return { accountId: account.id, generation: generations.get(account.id), catalog, error: null as string | null };
+      } catch (error) {
+        return { accountId: account.id, generation: generations.get(account.id), catalog: [] as AiModel[], error: errorText(error) };
+      }
+    }));
+    for (const result of results) {
+      if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue;
+      if (result.error) {
+        setModelErrorsByAccount((current) => ({ ...current, [result.accountId]: result.error as string }));
+      } else {
+        setModels((current) => [
+          ...current.filter((model) => model.accountId !== result.accountId),
+          ...result.catalog,
+        ]);
+      }
+      setModelsLoadingByAccount((current) => ({ ...current, [result.accountId]: false }));
+    }
+    return accounts;
+  }, [nextProviderCatalogGeneration]);
+
+  const saveProviderAccount = useCallback(async (input: SaveProviderAccountInput): Promise<ProviderAccount> => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) throw new Error("Provider credentials can only be managed inside the native desktop app.");
+    const saved = await invoke<ProviderAccount>("save_provider_account", { input });
+    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    setProviderAccounts(accounts);
+    try {
+      await refreshProviderModels(saved);
+    } catch (error) {
+      showToast(`${saved.label} was saved, but its model catalog could not be loaded: ${errorText(error)}`);
+    }
+    return saved;
+  }, [refreshProviderModels, showToast]);
+
+  const removeProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    nextProviderCatalogGeneration(account.id);
+    await invoke<void>("remove_provider_account", { provider: account.provider, accountId: account.id });
+    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    setProviderAccounts(accounts);
+    setModels((current) => current.filter((model) => model.accountId !== account.id));
+    setModelErrorsByAccount((current) => {
+      const next = { ...current };
+      delete next[account.id];
+      return next;
+    });
+    setModelsLoadingByAccount((current) => {
+      const next = { ...current };
+      delete next[account.id];
+      return next;
+    });
+    if (selectedModel.startsWith(`${account.provider}:${account.id}:`)) setSelectedModel("");
+  }, [nextProviderCatalogGeneration, selectedModel]);
+
+  const setDefaultProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke<void>("set_default_provider_account", { provider: account.provider, accountId: account.id });
+    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    setProviderAccounts(accounts);
+  }, []);
+
+  const openConversation = useCallback(async (conversationId: string) => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) return;
+    if (activeRequestId) {
+      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+    }
+    const data = await invoke<ConversationData>("load_conversation", { conversationId });
+    const loadedMessages = mapPersistedMessages(data);
+    const interrupted = data.messages.filter((message) => message.status === "streaming");
+    for (const message of interrupted) {
+      await invoke<void>("update_message", {
+        messageId: message.id,
+        content: message.content,
+        status: "error",
+        errorMessage: "Xyloraq was closed before this response finished. The saved partial output is preserved.",
+      }).catch(() => undefined);
+    }
+    setActiveConversationId(data.conversation.id);
+    setActiveProjectId(data.conversation.projectId);
+    setMessages(loadedMessages);
+    setActivePage("chat");
+    setActiveRequestId(null);
+    setMode("Ask");
+    setSearchOpen(false);
+  }, [activeRequestId]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function initializeNativeRuntime() {
+      let invoke: typeof import("@tauri-apps/api/core").invoke;
+      try {
+        const core = await import("@tauri-apps/api/core");
+        if (!core.isTauri()) return;
+        invoke = core.invoke;
+        const info = await invoke<NativeRuntimeInfo>("get_runtime_info");
+        if (!active) return;
+        setRuntimeInfo(info);
+      } catch {
+        if (active) setRuntimeInfo(null);
+        return;
+      }
+
+      try {
+        const status = await invoke<StorageStatus>("get_storage_status");
+        if (!active) return;
+        setStorageStatus(status);
+        const recovery = await invoke<{ interruptedTasks: number; interruptedSteps: number; unknownToolOutcomes: number; unstartedActionsCancelled: number; pendingApprovalsCancelled: number }>("recover_agent_runtime");
+        if (recovery.interruptedTasks > 0 || recovery.interruptedSteps > 0 || recovery.unknownToolOutcomes > 0 || recovery.unstartedActionsCancelled > 0 || recovery.pendingApprovalsCancelled > 0) {
+          showToast(`Agent recovery: ${recovery.interruptedTasks} interrupted tasks, ${recovery.unknownToolOutcomes} uncertain outcomes, ${recovery.unstartedActionsCancelled} unclaimed actions cancelled, ${recovery.pendingApprovalsCancelled} pending approvals cancelled. Review before continuing.`);
+        }
+        const [projectList, conversationList, attachmentList] = await Promise.all([
+          invoke<ProjectRecord[]>("list_projects"),
+          invoke<ConversationSummary[]>("list_conversations", { projectId: null }),
+          invoke<AttachmentRecord[]>("list_attachments"),
+        ]);
+        if (!active) return;
+        setProjects(projectList);
+        setConversations(conversationList);
+        setAttachments(attachmentList);
+
+        const latest = conversationList[0];
+        if (latest) {
+          const conversation = await invoke<ConversationData>("load_conversation", { conversationId: latest.id });
+          if (!active) return;
+          const restored = mapPersistedMessages(conversation);
+          setActiveConversationId(conversation.conversation.id);
+          setActiveProjectId(conversation.conversation.projectId);
+          setMessages(restored);
+          const interrupted = conversation.messages.filter((message) => message.status === "streaming");
+          for (const message of interrupted) {
+            await invoke<void>("update_message", {
+              messageId: message.id,
+              content: message.content,
+              status: "error",
+              errorMessage: "Xyloraq was closed before this response finished. The saved partial output is preserved.",
+            }).catch(() => undefined);
+          }
+        }
+      } catch (error) {
+        if (active) {
+          setStorageStatus(null);
+          setToast({ id: Date.now(), text: `Local storage could not be initialized: ${errorText(error)}` });
+        }
+      }
+
+      try {
+        const status = await invoke<ProviderStatus>("get_provider_status");
+        if (!active) return;
+        setProviderStatus(status);
+      } catch (error) {
+        if (active) {
+          setProviderStatus({
+            credentialStoreAvailable: false,
+            openaiConfigured: false,
+            credentialError: errorText(error),
+          });
+        }
+      }
+
+      try {
+        await refreshProviderAccounts();
+      } catch (error) {
+        if (active) showToast(`Provider accounts could not be loaded: ${errorText(error)}`);
+      }
+    }
+
+    void initializeNativeRuntime();
+    return () => { active = false; };
+  }, [refreshProviderAccounts, showToast]);
+
+  const startNewChat = useCallback(async () => {
+    if (activeRequestId) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+    }
+
+    try {
+      const { invoke, isTauri } = await import("@tauri-apps/api/core");
+      if (isTauri() && storageStatus?.ready) {
+        const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId });
+        setActiveConversationId(conversation.id);
+        await refreshConversations();
+      } else {
+        setActiveConversationId(null);
+      }
+    } catch (error) {
+      showToast(`Could not create a conversation: ${errorText(error)}`);
+      return;
+    }
+
+    setMessages([]);
+    setMode("Ask");
+    setActivePage("chat");
+    setSearchOpen(false);
+    setActiveRequestId(null);
+  }, [activeProjectId, activeRequestId, refreshConversations, showToast, storageStatus]);
+
+  const openSearch = useCallback(() => {
+    setSearchOpen(true);
+    setSearchQuery("");
+  }, []);
+
+  const navigate = useCallback((page: Page) => {
+    setActivePage(page);
+    setSearchOpen(false);
+  }, []);
+
+  const returnToPersonalWorkspace = useCallback(() => {
+    setActiveProjectId(null);
+    setActiveConversationId(null);
+    setMessages([]);
+    setActivePage("chat");
+    setSearchOpen(false);
+  }, []);
+
+  const chooseProjectFolder = useCallback(async (): Promise<WorkspaceFolder | null> => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) throw new Error("Folder selection requires the native desktop app.");
+    return invoke<WorkspaceFolder | null>("choose_project_folder");
+  }, []);
+
+  const createProject = useCallback(async (name: string, rootPath: string, instructions: string): Promise<ProjectRecord> => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) throw new Error("Project creation requires the native desktop app.");
+    const project = await invoke<ProjectRecord>("create_project", { name, rootPath, instructions });
+    await refreshProjects();
+    showToast(`Project “${name}” was added. Project files remain in their original folder.`);
+    return project;
+  }, [refreshProjects, showToast]);
+
+  const openProject = useCallback(async (projectId: string) => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) throw new Error("Opening a project requires the native desktop app.");
+    if (activeRequestId) {
+      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+      setActiveRequestId(null);
+    }
+
+    await invoke<void>("mark_project_opened", { projectId });
+    setActiveProjectId(projectId);
+    const projectConversations = await invoke<ConversationSummary[]>("list_conversations", { projectId });
+    await refreshProjects();
+
+    if (projectConversations.length) {
+      await openConversation(projectConversations[0].id);
+    } else {
+      const conversation = await invoke<ConversationSummary>("create_conversation", { projectId });
+      setActiveConversationId(conversation.id);
+      setMessages([]);
+      await refreshConversations();
+      setActivePage("chat");
+      setSearchOpen(false);
+    }
+  }, [activeRequestId, openConversation, refreshConversations, refreshProjects]);
+
+  const importLibraryFiles = useCallback(async () => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) throw new Error("Library import requires the native desktop app.");
+    const imported = await invoke<AttachmentRecord[]>("import_library_files", { projectId: null });
+    await refreshAttachments();
+    if (imported.length) showToast(`${imported.length} file reference${imported.length === 1 ? "" : "s"} added to Library. File contents were not copied or uploaded.`);
+  }, [refreshAttachments, showToast]);
+
+  const removeLibraryAttachment = useCallback(async (attachmentId: string) => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke<void>("remove_attachment", { attachmentId });
+    await refreshAttachments();
+  }, [refreshAttachments]);
+
+  const sendMessage = useCallback(async (content: string, modelKey: string) => {
+    const selected = models.find((item) => item.key === modelKey);
+    if (!runtimeInfo?.nativeRuntime || !storageStatus?.ready) {
+      showToast("The native desktop runtime and local storage must be ready before sending a real request.");
+      return;
+    }
+    if (!selected) {
+      showToast("The selected model is no longer in the catalog. Refresh its provider account and choose a model again.");
+      return;
+    }
+    const account = providerAccounts.find((item) => item.id === selected.accountId && item.provider === selected.provider);
+    if (!account?.credentialConfigured) {
+      showToast("The selected provider account has no saved API key. Open Accounts to reconnect it.");
+      return;
+    }
+
+    const requestId = globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const userId = `user-${requestId}`;
+    const assistantId = `assistant-${requestId}`;
+    const now = Date.now();
+    const userMessage: ChatMessage = {
+      id: userId,
+      role: "user",
+      content,
+      createdAt: now,
+      status: "complete",
+    };
+    const assistantMessage: ChatMessage = {
+      id: assistantId,
+      role: "assistant",
+      content: "",
+      createdAt: now + 1,
+      status: "streaming",
+    };
+
+    let conversationId = activeConversationId;
+    let invoke: typeof import("@tauri-apps/api/core").invoke;
+    try {
+      const core = await import("@tauri-apps/api/core");
+      invoke = core.invoke;
+      if (!conversationId) {
+        const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId });
+        conversationId = conversation.id;
+        setActiveConversationId(conversationId);
+      }
+
+      await invoke<void>("save_message", {
+        input: {
+          id: userId,
+          conversationId,
+          role: "user",
+          content,
+          status: "complete",
+          model: modelKey,
+          createdAt: now,
+        },
+      });
+      await invoke<void>("save_message", {
+        input: {
+          id: assistantId,
+          conversationId,
+          role: "assistant",
+          content: "",
+          status: "streaming",
+          model: modelKey,
+          createdAt: now + 1,
+        },
+      });
+    } catch (error) {
+      showToast(`Could not save this message locally: ${errorText(error)}`);
+      return;
+    }
+
+    const history = [
+      ...messages
+        .filter((message) => message.content.trim() && message.status !== "error" && message.status !== "cancelled")
+        .slice(-48)
+        .map((message) => ({ role: message.role, content: message.content })),
+      { role: "user", content },
+    ];
+
+    setMessages((current) => [...current, userMessage, assistantMessage]);
+    setActiveRequestId(requestId);
+    streamContentRef.current.set(assistantId, "");
+
+    const queueAssistantUpdate = (
+      nextContent: string,
+      status: "streaming" | "complete" | "error" | "cancelled",
+      errorMessage: string | null,
+    ): Promise<void> => {
+      const previousWrite = persistWritesRef.current.get(assistantId) ?? Promise.resolve();
+      const nextWrite = previousWrite
+        .catch(() => undefined)
+        .then(() => invoke<void>("update_message", {
+          messageId: assistantId,
+          content: nextContent,
+          status,
+          errorMessage,
+        }));
+
+      persistWritesRef.current.set(assistantId, nextWrite);
+      void nextWrite
+        .catch((error) => console.error("Could not persist the assistant message:", error))
+        .finally(() => {
+          if (persistWritesRef.current.get(assistantId) === nextWrite) {
+            persistWritesRef.current.delete(assistantId);
+          }
+        });
+      return nextWrite;
+    };
+
+    let unlistenDelta: (() => void) | undefined;
+    let unlistenComplete: (() => void) | undefined;
+    try {
+      const eventApi = await import("@tauri-apps/api/event");
+
+      unlistenDelta = await eventApi.listen<StreamDeltaEvent>("assistant-stream-delta", (event) => {
+        if (event.payload.requestId !== requestId) return;
+        const nextContent = (streamContentRef.current.get(assistantId) ?? "") + event.payload.delta;
+        streamContentRef.current.set(assistantId, nextContent);
+        setMessages((current) => current.map((message) => message.id === assistantId
+          ? { ...message, content: nextContent }
+          : message));
+
+        if (!persistTimersRef.current.has(assistantId)) {
+          const timer = window.setTimeout(() => {
+            persistTimersRef.current.delete(assistantId);
+            const latestContent = streamContentRef.current.get(assistantId) ?? "";
+            void queueAssistantUpdate(latestContent, "streaming", null).catch(() => undefined);
+          }, 450);
+          persistTimersRef.current.set(assistantId, timer);
+        }
+      });
+
+      unlistenComplete = await eventApi.listen<StreamCompleteEvent>("assistant-stream-complete", (event) => {
+        if (event.payload.requestId !== requestId) return;
+      });
+
+      await invoke<void>("send_provider_message", {
+        request: {
+          requestId,
+          provider: selected.provider,
+          accountId: selected.accountId,
+          model: selected.id,
+          messages: history,
+        },
+      });
+
+      const finalContent = streamContentRef.current.get(assistantId) ?? "";
+      const timer = persistTimersRef.current.get(assistantId);
+      if (timer) window.clearTimeout(timer);
+      persistTimersRef.current.delete(assistantId);
+      await queueAssistantUpdate(finalContent, "complete", null);
+      setMessages((current) => current.map((message) => message.id === assistantId
+        ? { ...message, status: "complete" }
+        : message));
+    } catch (error) {
+      const message = errorText(error);
+      const cancelled = message.toLowerCase().includes("cancelled by the user");
+      const finalContent = streamContentRef.current.get(assistantId) ?? "";
+      const timer = persistTimersRef.current.get(assistantId);
+      if (timer) window.clearTimeout(timer);
+      persistTimersRef.current.delete(assistantId);
+      await queueAssistantUpdate(
+        finalContent,
+        cancelled ? "cancelled" : "error",
+        cancelled ? null : message,
+      ).catch((persistError: unknown) => console.error("Could not persist the failed response:", persistError));
+      setMessages((current) => current.map((item) => item.id === assistantId
+        ? {
+            ...item,
+            content: finalContent,
+            errorMessage: cancelled ? undefined : message,
+            status: cancelled ? "cancelled" : "error",
+          }
+        : item));
+    } finally {
+      unlistenDelta?.();
+      unlistenComplete?.();
+      persistTimersRef.current.delete(assistantId);
+      streamContentRef.current.delete(assistantId);
+      setActiveRequestId((current) => current === requestId ? null : current);
+      void refreshConversations().catch((error) => console.error("Could not refresh recent conversations:", error));
+    }
+  }, [activeConversationId, activeProjectId, messages, models, providerAccounts, refreshConversations, runtimeInfo, showToast, storageStatus]);
+
+  const stopMessage = useCallback(async () => {
+    if (!activeRequestId) return;
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId });
+    } catch (error) {
+      showToast(`Could not stop the response: ${errorText(error)}`);
+    }
+  }, [activeRequestId, showToast]);
+
+  async function handleWindowAction(action: "minimize" | "maximize" | "close") {
+    try {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      const appWindow = getCurrentWindow();
+      if (action === "minimize") await appWindow.minimize();
+      if (action === "maximize") await appWindow.toggleMaximize();
+      if (action === "close") await appWindow.close();
+    } catch {
+      showToast("Window controls are available when Xyloraq runs as a native Tauri desktop app.");
+    }
+  }
+
+  useEffect(() => {
+    function handleShortcuts(event: KeyboardEvent) {
+      const isMac = navigator.platform.toLowerCase().includes("mac");
+      const modifier = isMac ? event.metaKey : event.ctrlKey;
+      if (modifier && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        openSearch();
+      }
+      if (modifier && event.shiftKey && event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        void startNewChat();
+      }
+      if (event.key === "Escape") setSearchOpen(false);
+      if (event.key === "F12" && !event.repeat && runtimeInfo?.nativeRuntime === true) {
+        event.preventDefault();
+        void (async () => {
+          try {
+            const { invoke, isTauri } = await import("@tauri-apps/api/core");
+            if (isTauri()) {
+              await invoke("computer_emergency_stop");
+              window.dispatchEvent(new Event("xyloraq-computer-stop"));
+              showToast("Emergency stop active. Pending computer actions were discarded.");
+            }
+          } catch (error) {
+            showToast(`Emergency stop failed: ${errorText(error)}`);
+          }
+        })();
+      }
+    }
+    window.addEventListener("keydown", handleShortcuts);
+    return () => window.removeEventListener("keydown", handleShortcuts);
+  }, [openSearch, startNewChat, showToast, runtimeInfo?.nativeRuntime]);
+
+  const filteredSearchPages = (Object.entries(pageLabels) as [Page, string][]).filter(([, label]) =>
+    label.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
+  const activeConversationTitle = conversations.find((item) => item.id === activeConversationId)?.title ?? "New conversation";
+  const activeProjectName = projects.find((item) => item.id === activeProjectId)?.name ?? null;
+
+  return (
+    <div className="app-shell">
+      <TitleBar
+        sidebarCollapsed={sidebarCollapsed}
+        versionLabel={runtimeInfo?.appVersion ?? "1.0.0"}
+        onToggleSidebar={() => setSidebarCollapsed((value) => !value)}
+        onSearch={openSearch}
+        onNotify={() => showToast("Notifications are not available in this release.")}
+        onWindowAction={handleWindowAction}
+      />
+
+      <div className="app-body">
+        <Sidebar
+          activePage={activePage}
+          collapsed={sidebarCollapsed}
+          onNavigate={navigate}
+          onNewChat={() => void startNewChat()}
+          onSelectConversation={(conversationId) => void openConversation(conversationId).catch((error) => showToast(`Could not open conversation: ${errorText(error)}`))}
+          onSelectProject={(projectId) => void openProject(projectId).catch((error) => showToast(`Could not open project: ${errorText(error)}`))}
+          onClearProject={returnToPersonalWorkspace}
+          activeConversationId={activeConversationId}
+          activeProjectId={activeProjectId}
+          conversations={conversations}
+          projects={projects}
+        />
+
+        <main className="main-panel">
+          <div
+            className="main-page-layer"
+            style={{ display: activePage === "terminal" ? "none" : "flex" }}
+          >
+            {activePage === "chat" ? (
+              <ChatWorkspace
+                messages={messages}
+                conversationTitle={activeConversationTitle}
+                projectName={activeProjectName}
+                mode={mode}
+                onModeChange={setMode}
+                onSend={sendMessage}
+                onAttach={() => {
+                  navigate("library");
+                  void importLibraryFiles().catch((error) => showToast(errorText(error)));
+                }}
+                onNavigate={navigate}
+                onToast={showToast}
+                runtimeReady={runtimeInfo?.nativeRuntime === true}
+                models={models}
+                selectedModel={selectedModel}
+                onModelChange={setSelectedModel}
+                isStreaming={activeRequestId !== null}
+                onStop={stopMessage}
+              />
+            ) : activePage === "computer" ? (
+              <ComputerControlPanel
+                runtimeReady={runtimeInfo?.nativeRuntime === true}
+                onToast={showToast}
+              />
+            ) : activePage === "tasks" ? (
+              <AgentTasksPage
+                projects={projects}
+                models={models}
+                selectedModel={selectedModel}
+                runtimeReady={runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true}
+                onToast={showToast}
+              />
+            ) : activePage !== "terminal" ? (
+              <SecondaryPage
+                page={activePage}
+                dark={dark}
+                runtimeReady={runtimeInfo?.nativeRuntime === true}
+                updaterConfigured={runtimeInfo?.updaterConfigured === true}
+                appVersion={runtimeInfo?.appVersion ?? "1.0.0"}
+                activeProjectId={activeProjectId}
+                onToggleTheme={() => setDark((value) => !value)}
+                onToast={showToast}
+                providerStatus={providerStatus}
+                providerAccounts={providerAccounts}
+                models={models}
+                providerModelsLoading={modelsLoadingByAccount}
+                providerCatalogErrors={modelErrorsByAccount}
+                onSaveProviderAccount={saveProviderAccount}
+                onRefreshProviderAccount={refreshProviderModels}
+                onRemoveProviderAccount={removeProviderAccount}
+                onSetDefaultProviderAccount={setDefaultProviderAccount}
+                projects={projects}
+                attachments={attachments}
+                storageStatus={storageStatus}
+                onChooseProjectFolder={chooseProjectFolder}
+                onCreateProject={createProject}
+                onSelectProject={openProject}
+                onImportFiles={importLibraryFiles}
+                onRemoveAttachment={removeLibraryAttachment}
+                onBackupDatabase={backupDatabase}
+                onCheckDatabaseIntegrity={checkDatabaseIntegrity}
+                onVerifyDatabaseBackup={verifyDatabaseBackup}
+                onStageDatabaseRestore={stageDatabaseRestore}
+                onCancelDatabaseRestore={cancelDatabaseRestore}
+              />
+            ) : null}
+          </div>
+          <div
+            className="terminal-page-layer"
+            style={{ display: activePage === "terminal" ? "flex" : "none" }}
+          >
+            <TerminalWorkspace
+              projects={projects}
+              activeProjectId={activeProjectId}
+              onSelectProject={async (projectId) => {
+                await openProject(projectId);
+                setActivePage("terminal");
+              }}
+              dark={dark}
+              visible={activePage === "terminal"}
+              runtimeReady={runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true}
+              onToast={showToast}
+            />
+          </div>
+        </main>
+      </div>
+
+      {searchOpen && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
+          <section className="search-modal" role="dialog" aria-modal="true" aria-label="Search Xyloraq">
+            <div className="search-modal-input-wrap">
+              <Search size={18} />
+              <input
+                autoFocus
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search Xyloraq pages..."
+                aria-label="Search pages and workspace"
+              />
+              <button type="button" className="search-close" onClick={() => setSearchOpen(false)} aria-label="Close search"><X size={17} /></button>
+            </div>
+            <div className="search-modal-label">NAVIGATION</div>
+            <div className="search-results">
+              {filteredSearchPages.length ? filteredSearchPages.map(([page, label]) => (
+                <button type="button" key={page} onClick={() => navigate(page)}>
+                  <span>{label}</span><span>Open ↵</span>
+                </button>
+              )) : <div className="search-no-results">No matching pages.</div>}
+            </div>
+            <div className="search-modal-footer"><span>ESC to close</span><span>Navigation search · local only</span></div>
+          </section>
+        </div>
+      )}
+
+      {toast && (
+        <div className="toast-message" role="status" key={toast.id}>
+          <span className="toast-mark">i</span>
+          <span>{toast.text}</span>
+          <button type="button" onClick={() => setToast(null)} aria-label="Dismiss notification"><X size={15} /></button>
+        </div>
+      )}
+    </div>
+  );
+}
