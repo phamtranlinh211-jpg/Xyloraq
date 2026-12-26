@@ -1,0 +1,54 @@
+name: Quality checks
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Verify immutable GitHub Action pins
+        run: npm run check:github-actions
+      - name: Test GitHub Action pin policy
+        run: npm run test:github-actions
+      - name: Verify pinned npm version
+        run: test "$(npm --version)" = "10.9.2"
+      - run: npm install --no-audit --no-fund
+      - run: npm run check:security-config
+      - run: npm run check:ui-consistency
+      - run: npm run test:ui-consistency
+      - run: npm run check:provider-credential-flow
+      - run: npm run test:provider-credential-flow
+      - run: npm run check:agent-planner
+      - run: npm run test:agent-planner
+      - run: npm run check:agent-tool-calling
+      - run: npm run test:agent-tool-calling
+      - run: npm run check:tool-gateway
+      - run: npm run test:tool-gateway
+      - run: npm run check:skill-runtime
+      - run: npm run test:skill-runtime
+      - run: npm run check:skill-reference-runtime
+      - run: npm run test:skill-reference-runtime
+      - run: npm run check:agent-evaluations
+      - run: npm run test:agent-evaluations
+      - run: npm run check:updater-wiring
+      - run: npm run check:release-workflow
+      - run: npm run test:release-workflow
+      - run: npm run check:release-readiness
+      - run: npm run test:release-readiness
+      - run: npm run test:release-artifacts
+      - run: npm run test:v1-source
+      - run: npm run verify:v1-source
+      - run: npm run build

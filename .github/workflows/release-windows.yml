@@ -1,0 +1,97 @@
+name: Draft signed Windows v1.0.0 release
+
+on:
+  push:
+    tags: ["v1.0.0"]
+
+# No token permissions are granted by default. Each job opts into only what it needs.
+permissions: {}
+
+# Do not allow two release attempts to mutate the same stable release concurrently.
+concurrency:
+  group: xyloraq-stable-release
+  cancel-in-progress: false
+
+jobs:
+  build-signed-artifacts:
+    if: github.ref == 'refs/tags/v1.0.0'
+    environment:
+      name: signed-release
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Require release tag to point to main history
+        shell: pwsh
+        run: |
+          git fetch origin main --quiet
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) { throw "Signed releases must be tagged from a commit already reachable from main." }
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Verify immutable GitHub Action pins
+        run: npm run check:github-actions
+      - name: Test GitHub Action pin policy
+        run: npm run test:github-actions
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.94.0
+          targets: x86_64-pc-windows-msvc
+          components: clippy, rustfmt
+
+      - name: Verify stable release workflow policy
+        run: node scripts/check-release-workflow.mjs
+
+      - name: Build, sign and verify release artifacts
+        shell: pwsh
+        env:
+          XYLORAQ_UPDATER_PUBLIC_KEY: ${{ vars.XYLORAQ_UPDATER_PUBLIC_KEY }}
+          XYLORAQ_UPDATER_ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+          XYLORAQ_RELEASE_ASSET_BASE_URL: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          WINDOWS_CERTIFICATE_PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
+        run: ./scripts/build-release.ps1
+
+      - name: Upload signed release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xyloraq-signed-release-artifacts
+          path: release-artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-draft-release:
+    if: github.ref == 'refs/tags/v1.0.0'
+    needs: build-signed-artifacts
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download signed release artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xyloraq-signed-release-artifacts
+          path: release-artifacts
+
+      - name: Create draft GitHub Release
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          draft: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: release-artifacts/*

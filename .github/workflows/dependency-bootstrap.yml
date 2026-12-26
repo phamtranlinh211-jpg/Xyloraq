@@ -1,0 +1,95 @@
+name: Dependency lockfile bootstrap
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+
+jobs:
+  generate-lockfiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Verify immutable GitHub Action pins
+        run: npm run check:github-actions
+      - name: Test GitHub Action pin policy
+        run: npm run test:github-actions
+      - name: Verify pinned npm version
+        run: test "$(npm --version)" = "10.9.2"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.94.0
+          components: clippy, rustfmt
+          targets: x86_64-pc-windows-msvc
+
+      - name: Generate npm lockfile without lifecycle scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Generate Cargo lockfile
+        run: cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+
+      - name: Validate lockfiles
+        run: node scripts/check-lockfiles.mjs
+
+      - name: Verify clean npm installation
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Fetch exact Cargo dependencies
+        run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Verify v1.0.0 source gates
+        run: npm run verify:v1-source
+      - name: Test v1.0.0 source verifier
+        run: npm run test:v1-source
+
+      - name: Audit npm and Rust dependency graphs
+        shell: bash
+        run: |
+          set +e
+          npm audit --audit-level=high --json > npm-audit.json
+          npm_status=$?
+
+          cargo install cargo-audit --version 0.23.0 --locked
+          install_status=$?
+          if [ "$install_status" -eq 0 ]; then
+            cargo audit --json > cargo-audit.json
+            cargo_status=$?
+          else
+            cargo_status=$install_status
+            printf '{"error":"cargo-audit installation failed","exitCode":%s}\n' "$install_status" > cargo-audit.json
+          fi
+
+          printf 'npm audit exit code: %s\nCargo audit exit code: %s\n' "$npm_status" "$cargo_status"
+          if [ "$npm_status" -ne 0 ] || [ "$cargo_status" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Create lockfile checksums
+        if: always()
+        run: |
+          test ! -f package-lock.json || sha256sum package-lock.json >> lockfile-checksums.txt
+          test ! -f src-tauri/Cargo.lock || sha256sum src-tauri/Cargo.lock >> lockfile-checksums.txt
+
+      - name: Upload lockfile artifacts for review and commit
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xyloraq-v1.0.0-lockfile-bootstrap
+          path: |
+            package-lock.json
+            src-tauri/Cargo.lock
+            lockfile-checksums.txt
+            npm-audit.json
+            cargo-audit.json
+          if-no-files-found: warn
+          retention-days: 14
