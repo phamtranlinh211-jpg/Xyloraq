@@ -9,14 +9,14 @@ use tokio_util::sync::CancellationToken;
 
 use super::types::{classify_status, ProviderError, ProviderId};
 
-#[derive(serde::Serialize)]
+#[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StreamDelta<'a> {
     request_id: &'a str,
     delta: &'a str,
 }
 
-#[derive(serde::Serialize)]
+#[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StreamComplete<'a> {
     request_id: &'a str,
