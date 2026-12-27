@@ -7,9 +7,9 @@
 - [x] Complete lockfile validation, clean `npm ci`, Cargo dependency fetch and dependency-bootstrap audit. Bootstrap run #14 completed successfully, including npm audit and the active Windows x86_64 Cargo audit.
 - [x] Replace the dynamic `format!` SQL passed to SQLx `query_as` in `src-tauri/src/workspace.rs` with two compile-time SQL query constants; this resolves the SQLx 0.9.1 `SqlSafeStr` compile error from the earlier Windows run.
 - [x] Verify GitHub Actions `Format Rust sources #61` and `Quality checks #98` completed successfully.
-- [x] On Windows build run #101, pass source gates, Rust formatting, `cargo test --locked --all-targets`, `cargo clippy --locked --all-targets`, `npm ci` and `npm run build`.
-- [~] Windows build #101 reached `npm run tauri:build`; installer compilation was still in progress at the last status check.
-- [ ] Verify the packaged NSIS/MSI preview folder and successful upload of `Xyloraq-v1.0.0-Windows-Installers` before claiming that an installer artifact exists.
+- [x] On Windows build run #101, pass source gates, Rust formatting, `cargo test --locked --all-targets`, `cargo clippy --locked --all-targets`, `npm ci`, `npm run build`, `tauri build`, installer packaging and artifact upload.
+- [x] Windows build #101 completed Tauri build, packaged NSIS/MSI installers and uploaded the `Xyloraq-v1.0.0-Windows-Installers` artifact.
+- [x] Download and inspect the Windows build #101 artifact: confirmed NSIS `.exe`, MSI, `START-HERE.txt`, `SHA256SUMS.txt`, unsigned signature status, and verified all three SHA-256 entries.
 - [!] Stable release remains blocked by 0.8.x Computer Control acceptance, protected signing setup, signed NSIS/MSI execution, clean-VM installation and updater interruption/recovery tests.
 ## Final source audit and user-test handoff — 2026-12-26
 

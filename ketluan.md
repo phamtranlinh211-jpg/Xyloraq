@@ -609,7 +609,7 @@ Log `verify:v1-source` trên Windows cho thấy ba checker Agent/Skills từ ch�
 
 ### Trạng thái đang chờ xác minh
 
-Ở lần kiểm tra cuối, Windows build #101 đang chạy `npm run tauri:build`; bước package NSIS/MSI preview và upload artifact chưa hoàn thành. Vì thế chưa tuyên bố đã tạo ra file cài đặt hoặc có artifact để tải. Push cập nhật workflow quality sẽ tạo một run mới; cần kiểm tra run đó có thành công với `npm ci` trước khi đóng mục kiểm chứng workflow.
+Windows build #101 đã hoàn tất thành công. Tauri build, đóng gói NSIS/MSI và upload artifact đều pass. Đã tải artifact về workspace, kiểm tra danh sách file và xác minh toàn bộ SHA-256 trong `SHA256SUMS.txt`; cả hai installer đều được ghi rõ `NotSigned`. Vì vậy đã có bộ cài preview thực tế để kiểm thử, nhưng chưa phải bản ký số hay Stable Release. Quality checks #99 và Format Rust sources #62 trên commit `b575f3e` cũng đã thành công; Windows build #102 đang chạy tại thời điểm cập nhật.
 
 ### Cổng phát hành vẫn còn mở
 
@@ -619,3 +619,11 @@ Log `verify:v1-source` trên Windows cho thấy ba checker Agent/Skills từ ch�
 - Cài cả hai định dạng trên Windows VM sạch; thử đúng updater channel, lỗi trước khi cài, interruption và recovery.
 
 **Kết luận hiện tại:** dependency-lock/CI quality baseline đã tiến triển và các bước Rust/frontend đã có bằng chứng chạy trên Windows-hosted runner. Xyloraq vẫn là **1.0.0 Stable Release Candidate**, chưa phải Stable Release; không push tag `v1.0.0` hoặc quảng bá installer là bản phát hành chính thức trước khi các acceptance gate còn lại đóng.
+
+### Artifact Windows preview #101 đã tải và kiểm tra
+
+- ZIP: `Xyloraq-v1.0.0-Windows-Installers-run-101.zip` — 18,101,710 bytes; SHA-256 `8b95dd3944d02b6d964bdb18f80362fc5ccf8d217a70e40daeae7721bcb6df81`.
+- NSIS recommended installer: `Xyloraq_1.0.0_x64-setup.exe` — 7,455,570 bytes; SHA-256 `868d00fa809fe15279130772be0b402435fdc924e43705d750e545549b019c63`.
+- MSI alternative: `Xyloraq_1.0.0_x64_en-US.msi` — 10,891,264 bytes; SHA-256 `a4d37c5e5bec487df8bc1b2a5db93e092bfc3c9d56efe88d88e0ebab00fa003f`.
+- `START-HERE.txt` and `SHA256SUMS.txt` included. `sha256sum -c SHA256SUMS.txt` returned OK for all three entries.
+- Both installer signature statuses are `NotSigned`. Use only as an unsigned test preview; the recommended choice for an individual Windows user is the NSIS `-setup.exe`.
