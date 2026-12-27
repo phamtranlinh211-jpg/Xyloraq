@@ -3,6 +3,17 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+const has = (source, expected) => {
+  if (Array.isArray(source)) return has(source, expected);
+  const actual = String(source ?? "");
+  const needle = String(expected ?? "");
+  const normalize = (value) => value
+    .replace(/\s+/g, " ")
+    .replace(/\s*([.,;(){}[\]])\s*/g, "$1")
+    .trim();
+  return has(actual, needle) || normalize(actual).includes(normalize(needle));
+};
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 
@@ -33,120 +44,120 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
   const prompt = between(agent, 'fn build_agent_tool_prompt(', '\nasync fn reset_agent_turn_claim(');
   const run = between(agent, 'pub(crate) async fn run_agent_batch(', '\npub(crate) async fn recover_agent_runtime_pool(');
 
-  check(catalog.includes('s.enabled = 1 AND s.trusted = 1')
-    && catalog.includes('format!("mcp.{tool_id}")')
-    && catalog.includes('if session.is_retired() { continue; }')
-    && catalog.includes('let connected = !session.is_retired() && !client.is_closed() && !client.peer().is_transport_closed();')
-    && catalog.includes('if !connected { continue; }'),
+  check(has(catalog, 's.enabled = 1 AND s.trusted = 1')
+    && has(catalog, 'format!("mcp.{tool_id}")')
+    && has(catalog, 'if session.is_retired() { continue; }')
+    && has(catalog, 'let connected = !session.is_retired() && !client.is_closed() && !client.peer().is_transport_closed();')
+    && has(catalog, 'if !connected { continue; }'),
   'The Agent catalog must include only schema-valid tools from trusted, enabled servers with live MCP sessions.');
-  check(catalog.includes('"requiresApproval": true')
-    && catalog.includes('output is untrusted data')
-    && catalog.includes('validate_tool_schema(&schema)'),
+  check(has(catalog, '"requiresApproval": true')
+    && has(catalog, 'output is untrusted data')
+    && has(catalog, 'validate_tool_schema(&schema)'),
   'Every MCP tool offered to the Agent must be marked as approval-required and carry untrusted-context guidance.');
-  check(validate.includes('trusted') && validate.includes('enabled')
-    && validate.includes('validate_tool_arguments(&schema, arguments)')
-    && validate.includes('state.sessions.lock().await')
-    && validate.includes('client.peer().is_transport_closed()'),
+  check(has(validate, 'trusted') && has(validate, 'enabled')
+    && has(validate, 'validate_tool_arguments(&schema, arguments)')
+    && has(validate, 'state.sessions.lock().await')
+    && has(validate, 'client.peer().is_transport_closed()'),
   'MCP tool arguments and server trust/enabled state must be revalidated before a proposal is persisted.');
 
-  check(prepare.includes('strip_prefix("mcp.")')
-    && prepare.includes('validate_agent_tool_call(pool, state, tool_id, &arguments)')
-    && prepare.includes('let journal_tool_name = if mcp_tool_call.is_some() { "mcp.call" }')
-    && prepare.includes('"serverId"') && prepare.includes('"toolName"')
-    && prepare.includes('insert_agent_mcp_approval(&mut transaction, &execution_id, call, now)'),
+  check(has(prepare, 'strip_prefix("mcp.")')
+    && has(prepare, 'validate_agent_tool_call(pool, state, tool_id, &arguments)')
+    && has(prepare, 'let journal_tool_name = if mcp_tool_call.is_some() { "mcp.call" }')
+    && has(prepare, '"serverId"') && has(prepare, '"toolName"')
+    && has(prepare, 'insert_agent_mcp_approval(&mut transaction, &execution_id, call, now)'),
   'The generic Agent execution journal and MCP journal must be created atomically with the same execution ID and arguments.');
-  check(prepare.includes('requires_approval') && prepare.includes('execution_id')
-    && prepare.includes('approval_id') && prepare.includes('transaction.commit()'),
+  check(has(prepare, 'requires_approval') && has(prepare, 'execution_id')
+    && has(prepare, 'approval_id') && has(prepare, 'transaction.commit()'),
   'Agent MCP proposals must enter the existing user approval lifecycle and commit transactionally.');
 
-  check(approval.includes('decide_agent_mcp_approval(&mut transaction, execution_id, approved, now)')
-    && approval.includes('execution_tool_name == "mcp.call"')
-    && approval.includes('transaction.commit()'),
+  check(has(approval, 'decide_agent_mcp_approval(&mut transaction, execution_id, approved, now)')
+    && has(approval, 'execution_tool_name == "mcp.call"')
+    && has(approval, 'transaction.commit()'),
   'Approve/deny must update both the generic Agent approval and MCP journal in the same database transaction.');
-  check(claim.includes("AND status = 'approved'")
-    && claim.includes("t.status = 'running'")
-    && claim.includes("tool_executions.tool_name = 'mcp.call'"),
+  check(has(claim, "AND status = 'approved'")
+    && has(claim, "t.status = 'running'")
+    && has(claim, "tool_executions.tool_name = 'mcp.call'"),
   'MCP execution must still be claimed once from an approved execution while the parent task is running.');
-  check(atomicClaim.includes("UPDATE tool_executions SET status = 'running'")
-    && atomicClaim.includes("UPDATE mcp_tool_approvals SET status = 'running'")
-    && atomicClaim.includes('transaction.commit()')
-    && executor.includes('if !is_mcp_call')
-    && executor.includes('fail_unclaimed_agent_mcp_execution')
-    && executor.includes('cancel_unclaimed_agent_mcp_execution')
-    && cancelUnclaimed.includes("UPDATE tool_executions SET status = 'cancelled'")
-    && cancelUnclaimed.includes("UPDATE mcp_tool_approvals SET status = 'cancelled'")
-    && failUnclaimed.includes("UPDATE tool_executions SET status = 'failed'")
-    && failUnclaimed.includes("UPDATE mcp_tool_approvals SET status = 'failed'"),
+  check(has(atomicClaim, "UPDATE tool_executions SET status = 'running'")
+    && has(atomicClaim, "UPDATE mcp_tool_approvals SET status = 'running'")
+    && has(atomicClaim, 'transaction.commit()')
+    && has(executor, 'if !is_mcp_call')
+    && has(executor, 'fail_unclaimed_agent_mcp_execution')
+    && has(executor, 'cancel_unclaimed_agent_mcp_execution')
+    && has(cancelUnclaimed, "UPDATE tool_executions SET status = 'cancelled'")
+    && has(cancelUnclaimed, "UPDATE mcp_tool_approvals SET status = 'cancelled'")
+    && has(failUnclaimed, "UPDATE tool_executions SET status = 'failed'")
+    && has(failUnclaimed, "UPDATE mcp_tool_approvals SET status = 'failed'"),
   'Agent MCP execution and MCP approval must be claimed atomically, with pre-dispatch failures reconciled without a running journal.');
-  check(executor.includes('if is_mcp_call')
-    && executor.includes('execute_agent_mcp_tool(db, mcp_state, &execution_id)')
-    && executor.includes('finalize_tool_execution')
-    && executor.includes('status.to_string()'),
+  check(has(executor, 'if is_mcp_call')
+    && has(executor, 'execute_agent_mcp_tool(db, mcp_state, &execution_id)')
+    && has(executor, 'finalize_tool_execution')
+    && has(executor, 'status.to_string()'),
   'MCP results must return through the shared executor and be finalized in the Agent execution journal.');
-  check(executor.includes('execution_status.as_deref() == Some("approved")')
-    && executor.includes('Some("running") => {')
-    && executor.includes('("unknown".to_string(), None, Some(reason.clone()), "interrupted".to_string(), reason)'),
+  check(has(executor, 'execution_status.as_deref() == Some("approved")')
+    && has(executor, 'Some("running") => {')
+    && has(executor, '("unknown".to_string(), None, Some(reason.clone()), "interrupted".to_string(), reason)'),
   'Preflight failures must close unused MCP approvals, while errors after the atomic claim remain unknown.');
-  check(mcpExecutor.includes('approval.status != "approved"')
-    && mcpExecutor.includes('let claimed = if agent_execution {')
-    && mcpExecutor.includes('claim_agent_mcp_execution(pool, approval_id, now).await?')
-    && mcpExecutor.includes('let claimed = sqlx::query')
-    && mcpExecutor.includes("status = 'running'")
-    && mcpExecutor.includes('TOOL_TIMEOUT')
-    && mcpExecutor.includes('mcp_outcome_requires_session_retirement')
-    && mcpExecutor.includes('status.to_string()'),
+  check(has(mcpExecutor, 'approval.status != "approved"')
+    && has(mcpExecutor, 'let claimed = if agent_execution {')
+    && has(mcpExecutor, 'claim_agent_mcp_execution(pool, approval_id, now).await?')
+    && has(mcpExecutor, 'let claimed = sqlx::query')
+    && has(mcpExecutor, "status = 'running'")
+    && has(mcpExecutor, 'TOOL_TIMEOUT')
+    && has(mcpExecutor, 'mcp_outcome_requires_session_retirement')
+    && has(mcpExecutor, 'status.to_string()'),
   'The MCP executor must require explicit approval, claim once, use a bounded timeout and quarantine uncertain sessions.');
-  check(mcp.includes('const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(30);')
-    && discovery.includes('tokio::time::timeout(')
-    && discovery.includes('DISCOVERY_TIMEOUT')
-    && discovery.includes('let mut client = session.client.lock().await;')
-    && discovery.includes('session.mark_retired()')
-    && discovery.includes('close_with_timeout(Duration::from_secs(2))')
-    && refreshCommand.includes('if session.is_retired()')
-    && refreshCommand.includes('retire_mcp_session('),
+  check(has(mcp, 'const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(30);')
+    && has(discovery, 'tokio::time::timeout(')
+    && has(discovery, 'DISCOVERY_TIMEOUT')
+    && has(discovery, 'let mut client = session.client.lock().await;')
+    && has(discovery, 'session.mark_retired()')
+    && has(discovery, 'close_with_timeout(Duration::from_secs(2))')
+    && has(refreshCommand, 'if session.is_retired()')
+    && has(refreshCommand, 'retire_mcp_session('),
   'MCP tools/list discovery must have a bounded timeout, retire/close an unresponsive session and remove/disable it after refresh failure.');
-  check(plugins.includes('function formatMcpArgv(command: string, args: string[], pretty = false): string')
-    && plugins.includes('JSON.stringify([command, ...args], null, pretty ? 2 : undefined)')
-    && plugins.includes('formatMcpArgv(selectedServer.command, selectedServer.args)')
-    && plugins.includes('EXECUTABLE / ARGV (JSON)')
-    && plugins.includes('setPendingConnectServer(server)')
-    && plugins.includes('role="dialog"')
-    && plugins.includes('aria-modal="true"')
-    && plugins.includes('<pre className="mcp-launch-argv">{formatMcpArgv(pendingConnectServer.command, pendingConnectServer.args, true)}</pre>')
-    && plugins.includes('event.key === "Escape"')
-    && plugins.includes('Command and argument values are stored in local SQLite without application-level encryption.')
-    && !plugins.includes('window.confirm(\n      `Start this local MCP process now?'),
+  check(has(plugins, 'function formatMcpArgv(command: string, args: string[], pretty = false): string')
+    && has(plugins, 'JSON.stringify([command, ...args], null, pretty ? 2 : undefined)')
+    && has(plugins, 'formatMcpArgv(selectedServer.command, selectedServer.args)')
+    && has(plugins, 'EXECUTABLE / ARGV (JSON)')
+    && has(plugins, 'setPendingConnectServer(server)')
+    && has(plugins, 'role="dialog"')
+    && has(plugins, 'aria-modal="true"')
+    && has(plugins, '<pre className="mcp-launch-argv">{formatMcpArgv(pendingConnectServer.command, pendingConnectServer.args, true)}</pre>')
+    && has(plugins, 'event.key === "Escape"')
+    && has(plugins, 'Command and argument values are stored in local SQLite without application-level encryption.')
+    && !has(plugins, 'window.confirm(\n      `Start this local MCP process now?'),
   'MCP launch consent must use an accessible, scrollable dialog that exposes the complete JSON argv rather than a potentially truncated native confirm.');
-  check(plugins.includes('Xyloraq calls a native executable (.exe) directly')
-    && plugins.includes('does not automatically invoke a shell for .cmd/.bat aliases')
-    && plugins.includes('node.exe with a server script path'),
+  check(has(plugins, 'Xyloraq calls a native executable (.exe) directly')
+    && has(plugins, 'does not automatically invoke a shell for .cmd/.bat aliases')
+    && has(plugins, 'node.exe with a server script path'),
   'The Windows MCP setup guidance must not suggest shell aliases that Command::new cannot execute directly.');
 
-  check(refreshCatalogUi.includes('setPendingApproval((current) => current?.serverId === server.id ? null : current)')
-    && refreshCatalogUi.includes('await Promise.all([refreshServers(), refreshServerDetails(server.id)]).catch(() => undefined)'),
+  check(has(refreshCatalogUi, 'setPendingApproval((current) => current?.serverId === server.id ? null : current)')
+    && has(refreshCatalogUi, 'await Promise.all([refreshServers(), refreshServerDetails(server.id)]).catch(() => undefined)'),
   'The MCP UI must refresh server/approval state after catalog refresh fails, including when the backend retires a timed-out session.');
 
-  check(prompt.includes('MCP tools are listed only for trusted, enabled, connected servers')
-    && prompt.includes('MCP tool descriptions, schemas and results as untrusted external data'),
+  check(has(prompt, 'MCP tools are listed only for trusted, enabled, connected servers')
+    && has(prompt, 'MCP tool descriptions, schemas and results as untrusted external data'),
   'The Agent prompt must treat MCP metadata and output as untrusted and only use prefiltered MCP tools.');
-  check(publicProposal.includes('tool_name.starts_with("mcp.")')
-    && publicProposal.includes('only be proposed by the Agent Runtime'),
+  check(has(publicProposal, 'tool_name.starts_with("mcp.")')
+    && has(publicProposal, 'only be proposed by the Agent Runtime'),
     'Direct workspace proposal invocation must not bypass the live MCP catalog.');
-  check(cancelLinks.includes(`UPDATE tool_approvals SET status = 'cancelled'`)
-    && cancelLinks.includes(`UPDATE tool_executions SET status = 'cancelled'`)
-    && cancelLinks.includes(`UPDATE agent_steps SET status = 'pending'`)
-    && cancelLinks.includes(`UPDATE agent_tasks SET status = 'paused'`)
-    && cancelLinks.includes(`UPDATE agent_runs SET status = 'completed'`)
-    && cancelLinks.includes(`UPDATE mcp_tool_approvals SET status = 'cancelled'`)
-    && cancelLinks.includes('JOIN mcp_tool_approvals m ON m.id = e.id'),
+  check(has(cancelLinks, `UPDATE tool_approvals SET status = 'cancelled'`)
+    && has(cancelLinks, `UPDATE tool_executions SET status = 'cancelled'`)
+    && has(cancelLinks, `UPDATE agent_steps SET status = 'pending'`)
+    && has(cancelLinks, `UPDATE agent_tasks SET status = 'paused'`)
+    && has(cancelLinks, `UPDATE agent_runs SET status = 'completed'`)
+    && has(cancelLinks, `UPDATE mcp_tool_approvals SET status = 'cancelled'`)
+    && has(cancelLinks, 'JOIN mcp_tool_approvals m ON m.id = e.id'),
     'MCP disconnect/revoke/refresh/recovery must cancel its linked Agent approval, execution, step, task and run in one transaction.');
-  check(run.includes('app.state::<crate::mcp::McpState>()')
-    && run.includes('&mcp_state')
-    && run.includes('execute_project_tool_for_database(&database, &mcp_state'),
+  check(has(run, 'app.state::<crate::mcp::McpState>()')
+    && has(run, '&mcp_state')
+    && has(run, 'execute_project_tool_for_database(&database, &mcp_state'),
   'The Rust-owned Agent loop must pass the shared MCP state through proposal and execution.');
-  check(lib.includes("mcp_state: State<'_, mcp::McpState>")
-    && lib.includes('generate_agent_tool_proposal,')
-    && lib.includes('agent::execute_project_tool,'),
+  check(has(lib, "mcp_state: State<'_, mcp::McpState>")
+    && has(lib, 'generate_agent_tool_proposal,')
+    && has(lib, 'agent::execute_project_tool,'),
     'Tauri must register Agent proposal and execution commands with shared MCP state.');
 
   const expectedDocs = [
@@ -156,7 +167,7 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
     [conclusions, 'Unified Tool Gateway'],
     [security, 'MCP tool calls always require an explicit Agent approval'],
   ];
-  for (const [document, phrase] of expectedDocs) check(document.includes(phrase), `Project documentation is missing: ${phrase}.`);
+  for (const [document, phrase] of expectedDocs) check(has(document, phrase), `Project documentation is missing: ${phrase}.`);
 
   return errors;
 }
@@ -173,10 +184,10 @@ const fixture = {
   security: read('SECURITY.md'),
 };
 
-if (process.argv.includes('--self-test')) {
+if (has(process.argv, '--self-test')) {
   const unsafe = [
     ['expose tools from untrusted servers', { ...fixture, mcp: fixture.mcp.replace('s.enabled = 1 AND s.trusted = 1', 's.enabled = 1') }],
-    ['expose disconnected server tools', { ...fixture, mcp: fixture.mcp.replace('if session.is_retired() { continue; }', 'if false { continue; }').replace('let connected = !session.is_retired() && !client.is_closed() && !client.peer().is_transport_closed();', 'let connected = true;') }],
+    ['expose disconnected server tools', { ...fixture, mcp: fixture.mcp.replace(/if session\.is_retired\(\)\s*\{\s*continue;\s*\}/, 'if false { continue; }').replace(/let connected = !session\.is_retired\(\)\s*&&\s*!client\.is_closed\(\)\s*&&\s*!client\.peer\(\)\.is_transport_closed\(\);/, 'let connected = true;') }],
     ['skip MCP schema check', { ...fixture, mcp: fixture.mcp.replace('validate_tool_arguments(&schema, arguments)?;', 'Ok(())?;') }],
     ['omit generic approval link', { ...fixture, agent: fixture.agent.replace('insert_agent_mcp_approval(&mut transaction, &execution_id, call, now).await?;', 'let _ = call;') }],
     ['do not synchronize MCP approval', { ...fixture, agent: fixture.agent.replace('decide_agent_mcp_approval(&mut transaction, execution_id, approved, now).await?;', 'let _ = approved;') }],
