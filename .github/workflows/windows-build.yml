@@ -115,18 +115,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Rust formatting check failed." }
 
       - name: Run Rust unit and integration tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --all-targets
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
 
       - name: Run Rust Clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets
+        run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets
 
       - name: Install frontend dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Type-check and build frontend
         run: npm run build
 
       - name: Build Windows installers
+        env:
+          CARGO_NET_OFFLINE: "true"
         run: npm run tauri:build
 
       - name: Package end-user Windows installers

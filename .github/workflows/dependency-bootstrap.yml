@@ -1,7 +1,7 @@
 name: Dependency lockfile bootstrap
 
 permissions:
-  contents: read
+  contents: write
 
 on:
   workflow_dispatch:
@@ -17,11 +17,14 @@ on:
 
 jobs:
   generate-lockfiles:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip-bootstrap]'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: true
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -66,6 +69,20 @@ jobs:
         run: npm run verify:v1-source
       - name: Test v1.0.0 source verifier
         run: npm run test:v1-source
+
+      - name: Commit validated lockfiles to main
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          git add -- package-lock.json src-tauri/Cargo.lock
+          git diff --cached --check
+          if git diff --cached --quiet; then
+            echo "Validated lockfiles are already committed."
+            exit 0
+          fi
+
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "build: commit validated dependency lockfiles [skip-bootstrap]"
+          git push origin HEAD:main
 
       - name: Audit npm and Rust dependency graphs
         shell: bash
