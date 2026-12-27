@@ -627,3 +627,82 @@ Windows build #101 đã hoàn tất thành công. Tauri build, đóng gói NSIS/
 - MSI alternative: `Xyloraq_1.0.0_x64_en-US.msi` — 10,891,264 bytes; SHA-256 `a4d37c5e5bec487df8bc1b2a5db93e092bfc3c9d56efe88d88e0ebab00fa003f`.
 - `START-HERE.txt` and `SHA256SUMS.txt` included. `sha256sum -c SHA256SUMS.txt` returned OK for all three entries.
 - Both installer signature statuses are `NotSigned`. Use only as an unsigned test preview; the recommended choice for an individual Windows user is the NSIS `-setup.exe`.
+
+
+## Nghiên cứu lập roadmap cải thiện trải nghiệm Xyloraq — 27/12/2026
+
+### Phạm vi và cách dùng nguồn
+
+Đã đối chiếu source hiện tại của repository với tài liệu chính thức, repository mẫu Tauri/React, design system và thảo luận cộng đồng. Đây là nghiên cứu có chọn lọc, không thể khẳng định đã rà soát mọi website/social post trên Internet. Nguồn ngoài chỉ được dùng để rút ra pattern; không chép code. Mọi đoạn code hoặc dependency lấy vào sau này vẫn phải được kiểm tra license, phiên bản, bảo mật và tương thích.
+
+### Kết quả source audit liên quan trực tiếp tới roadmap
+
+- UI đang dùng Segoe UI Variable, palette xanh và light/dark variables; đây là nền phù hợp để phát triển tiếp, không cần thay font hoặc đổi hẳn framework.
+- src/styles/index.css: khoảng 1.117 dòng / 95 KB; có năm keyframe nhưng chưa có prefers-reduced-motion. Nhiều label/metadata dùng cỡ 9–12 px; cần audit khả năng đọc và tương phản trước khi tăng decoration.
+- src/App.tsx: khoảng 887 dòng, import tĩnh tất cả workspace lớn và sở hữu nhiều state cross-page. Cần tách dần theo feature và đo bundle/startup trước khi lazy load; không đưa Redux/Zustand vào chỉ vì file lớn.
+- Tauri window: 1440×920, min 980×660; các breakpoint dưới 760 px không giải quyết đủ trường hợp desktop nhỏ 980–1280 px.
+- package.json có source guard/self-test nhưng chưa có framework test component React hoặc Tauri E2E chuyên dụng.
+- Đã có Windows build #101 thành công, NSIS/MSI preview đã tải và xác minh checksum. Việc tiếp theo tập trung vào consistency, UX, accessibility, performance và release operations.
+
+### Hướng thiết kế được chọn
+
+**Fluent 2-inspired Windows shell + Linear-like visual hierarchy + Raycast-like keyboard workflow**, giữ nhận diện xanh/Segoe và chất riêng Xyloraq. Cụ thể: semantic design tokens; khoảng cách/typography đồng bộ; shell desktop rõ ràng; command palette; status và approval states phân biệt; animation ngắn, hữu ích và có reduced-motion. Không copy nguyên giao diện Linear/Raycast, không phủ blur/glass lên mọi panel, không làm particle/ambient animation chạy nền.
+
+### Bài học từ cộng đồng và mã nguồn
+
+- Tauri Showcase cho ví dụ Windows-first: Mica/light-dark, window controls, menu, tray và native integration; dùng để tham khảo hành vi native chứ không mang toàn bộ demo vào sản phẩm.
+- Tauri Desktop Template gợi ý shell nhiều panel, CSS grid collapse và lưu trạng thái tab/panel; chỉ áp dụng phần phù hợp với Chat/Tasks/Terminal.
+- Tauri Desktop Software Template nêu các pattern đáng khảo sát: typed IPC, command palette, resizable panels, consent-based crash reporting, redaction và E2E test coverage. Đây là một codebase tham khảo, không phải bảo đảm chất lượng chỉ vì README nêu số lượng tests.
+- Raycast có ví dụ tốt về command/action bar và hiển thị shortcut ngay trong ngữ cảnh. Linear nhấn mạnh phần mềm purpose-built và giữ nhịp làm việc ổn định thay vì chỉ tối ưu báo cáo.
+- Các bài đăng Reddit về Tauri có nhận xét trái chiều về WebView2 memory/bundle/performance; số RAM do người đăng báo không phải benchmark có thể tái sử dụng. Bài học hợp lý là đo cả process group WebView2 trên máy sạch, tách idle/active và không đánh giá qua riêng tiến trình chính.
+- Với Tauri, tài liệu chính thức ưu tiên async commands cho tác vụ nặng và cung cấp WebdriverIO @wdio/tauri-service cho E2E. Điều này phù hợp hơn việc chỉ dựa trên source regex và Rust unit tests.
+
+### Quyết định công nghệ sơ bộ
+
+1. Giữ React 19 + Vite + Tauri 2 + CSS + Lucide. Chưa đổi sang Tailwind/shadcn/Fluent UI toàn bộ.
+2. Dùng CSS tokens và CSS transitions trước. Chỉ xem xét Motion khi cần shared-layout/gesture phức tạp; bắt buộc có reduced-motion.
+3. Dùng WebdriverIO Tauri service cho luồng E2E native; thêm component testing và visual screenshot checks.
+4. Tối ưu React theo Profiler; chỉ lazy-load/virtualize khi số liệu chứng minh lợi ích.
+5. Tổ chức log cục bộ có correlation ID, redaction và diagnostics export có preview/consent; không tự động gửi telemetry.
+6. Tăng độ tin cậy release bằng ký số, clean-VM tests, SBOM và artifact provenance attestation nếu repository plan/visibility hỗ trợ; attestation không thay thế security audit.
+
+### Nguồn tham khảo
+
+**Official design/accessibility**
+- Fluent 2 design tokens: https://fluent2.microsoft.design/design-tokens
+- Fluent 2 layout: https://fluent2.microsoft.design/layout
+- Fluent 2 typography: https://fluent2.microsoft.design/typography/
+- Fluent 2 motion/accessibility: https://fluent2.microsoft.design/motion
+- Windows motion: https://learn.microsoft.com/en-us/windows/apps/design/motion/
+- WCAG 2.2: https://www.w3.org/TR/WCAG22/
+- High-performance CSS animations: https://web.dev/articles/animations-guide
+
+**React/Tauri/runtime/testing**
+- Motion for React: https://motion.dev/docs/react
+- Motion accessibility / reduced motion: https://motion.dev/docs/react-accessibility
+- React memoization guidance: https://react.dev/reference/react/memo
+- Tauri architecture: https://v2.tauri.app/concept/architecture/
+- Tauri async commands: https://v2.tauri.app/develop/calling-rust/
+- Tauri tests: https://v2.tauri.app/develop/tests/
+- Tauri WebDriver: https://v2.tauri.app/develop/tests/webdriver/
+- TanStack Virtual: https://tanstack.com/virtual/latest/docs/introduction
+
+**Open-source implementations**
+- Tauri Showcase: https://github.com/top2topii/tauri-showcase
+- Tauri Desktop Template: https://github.com/mihasm/tauri-desktop-template
+- Tauri App Template: https://github.com/kitlib/tauri-app-template
+- Tauri Desktop Software Template: https://github.com/zlh12331/Tauri-Desktop-Software-Template
+
+**Product interaction and community**
+- Raycast keyboard shortcuts: https://manual.raycast.com/keyboard-shortcuts
+- Raycast interface/action bar evolution: https://www.raycast.com/blog/a-fresh-look-and-feel
+- Linear principles & practices: https://linear.app/method/introduction
+- Tauri 6-month production impressions (community post): https://www.reddit.com/r/rust/comments/1nvvoee
+- Tauri/WebView2 memory discussion (community thread): https://www.reddit.com/r/tauri/comments/1q9rpnx
+- Local-first Tauri architecture discussion: https://www.reddit.com/r/tauri/comments/1pykzt6
+
+**Release supply chain**
+- GitHub artifact attestations: https://docs.github.com/en/actions/concepts/security/artifact-attestations
+- Generate and verify build provenance: https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations
+
+**Ghi chú:** các số liệu hiệu năng trong social post chỉ là trải nghiệm cá nhân, không dùng làm target. Target cho Xyloraq phải được đặt sau khi đo trên Windows 10/11 và cấu hình phần cứng đã xác định.

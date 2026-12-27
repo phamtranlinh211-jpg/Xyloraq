@@ -672,3 +672,118 @@ Release acceptance remains blocked by: 0.8.x Computer Control native Windows acc
 - The NSIS installer remains current-user scoped. WebView2 uses the silent download bootstrapper fallback; offline installation is not promised.
 - The manual Windows CI workflow stages both installers in one artifact folder, includes `START-HERE.txt` and `SHA256SUMS.txt`, and uploads a 14-day GitHub Actions artifact that GitHub offers as one ZIP download.
 - Preview installers are unsigned unless Authenticode signing is separately configured. This pipeline does not publish a stable release or enable the updater.
+
+
+## 15. Product experience, visual system and operations roadmap — 2026-12-27
+
+### Product direction
+
+**Goal:** make Xyloraq feel like a focused Windows developer workspace: calm, legible, keyboard-first, fast under real workloads, and trustworthy when an operation can affect files or the desktop.
+
+Use a blended reference direction, not a clone:
+- **Fluent 2 / Windows:** semantic color, typography, spacing, light/dark/high-contrast behavior, and restrained native desktop surfaces.
+- **Linear:** strong hierarchy, low-noise work views, concise status and predictable interaction patterns.
+- **Raycast:** command/search as a first-class navigation and action surface; make shortcuts discoverable in context.
+- **Xyloraq identity:** retain Segoe UI Variable, the blue accent family and the custom title bar; refine consistency rather than replacing the app's visual identity.
+
+Do not migrate wholesale to Fluent UI, shadcn/ui or Tailwind just to obtain a new look. The existing app is React 19 + CSS + Lucide; introduce a small, reusable design system on top of it. Do not add an animation framework until a real interaction requires one.
+
+### Source baseline — findings from the current repository
+
+- src/styles/index.css is one stylesheet of about 1,117 lines / 95 KB. It already has light/dark color variables and a Segoe UI Variable stack, but the token layer does not yet cover typography, spacing, elevation, motion, focus and semantic status colors consistently.
+- The stylesheet has five keyframe definitions and several small animation rules, but no prefers-reduced-motion handling. Some content labels and metadata use 9–12 px text, so the next pass should prioritize readability and hierarchy rather than adding decoration.
+- src/App.tsx is about 887 lines and statically imports Chat, Tasks, Terminal, Computer Control and Secondary pages. It owns many cross-page states. There is an opportunity to split orchestration from feature state and lazy-load infrequently used workspaces, subject to bundle/startup profiling.
+- The native window starts at 1440×920 and has a 980×660 minimum. Several responsive CSS rules target widths below 760 px; native desktop layout therefore needs deliberate behavior in the real 980–1280 px range, not only mobile breakpoints.
+- package.json has source-policy checks and custom Node self-tests, but does not currently declare a dedicated React component-test or Tauri end-to-end test framework.
+- Windows build #101 already proves a Rust/frontend/NSIS/MSI preview build path. The next work is product-quality validation and release operations, not another visual rewrite that destabilizes the working build.
+
+These are static source observations, not a complete usability, accessibility or performance audit. Capture runtime measurements before deciding which optimization is worthwhile.
+
+### Ordered workstreams
+
+#### P0 — Measure and establish the visual baseline
+
+1. Capture reference screenshots of Chat, Projects, Library, Tasks, Terminal, Computer Control, Plugins and Settings in light and dark themes.
+2. Test at 980×660, 1280×800, 1440×920 and 1920×1080, with Windows display scaling at 100%, 125% and 150%.
+3. Record startup-to-interactive, page-switch latency, chat streaming responsiveness, idle CPU, active CPU, memory for the complete WebView2 process group, and performance with long conversations/logs.
+4. Create a small issue inventory for truncation, overflow, clipped dialogs, focus visibility, inconsistent spacing, loading/error/empty states and keyboard navigation.
+
+**Exit:** the screenshots and metrics exist, and every later visual/performance change can be compared with the same baseline. Do not set a memory target from Reddit anecdotes or compare only the main Xyloraq process while ignoring WebView2 child processes.
+
+#### P1 — Build the Xyloraq design system
+
+1. Expand CSS custom properties into semantic token groups: color/surface, text, border, focus, status, spacing, typography, radius, elevation and motion. Provide light, dark, system and Windows high-contrast-compatible mappings.
+2. Keep Segoe UI Variable. Establish a readable type ramp: body text around 14–15 px, controls and labels around 12–14 px, metadata generally 11–12 px, and clear 20–28 px page titles. Reserve smaller type for genuinely secondary metadata.
+3. Standardize a 4/8-based spacing scale, control heights, card padding, sidebar width, content gutters, border radii and shadows. Remove repeated one-off pixel/color values from feature styles as those styles are touched.
+4. Create shared primitives and variants for primary/secondary/danger buttons, icon buttons, fields, selects, tabs, status badges, tooltips, menus, dialogs, toast/notification, empty states, skeletons and inline warnings.
+5. Keep Lucide icon semantics consistent: one visual weight/size per control class, meaningful accessible names for icon-only controls, and no icon-only action whose purpose is discoverable only by hover.
+
+**Exit:** the same control looks and behaves the same on every page; switching theme does not expose unreadable hard-coded colors; text and controls pass the agreed contrast/focus/target-size checks.
+
+#### P2 — Refine the desktop shell and core workflows
+
+1. Keep the custom title bar and left navigation, but define a consistent shell grid: title bar, navigation, page header/context, primary work area and optional inspector/detail panel.
+2. Make the sidebar width/collapsed state and optional panels predictable and persist user layout preferences. Preserve the current 980 px minimum until every page passes the minimum-width test.
+3. Design breakpoints for actual desktop widths (980–1120, 1120–1280, 1280+) and verify the chat composer, task detail, terminal toolbar and Computer Control cards do not collide.
+4. Standardize page headers, breadcrumbs/project context, section toolbars, button placement, modal widths, confirmation patterns and page-level loading/error/empty states.
+5. Make the existing search surface evolve into a command palette: open with Ctrl+K, search pages/projects/conversations/actions, show contextual actions and their shortcuts, support arrow-key selection and Escape, and keep normal navigation visible for discoverability.
+6. Improve Chat around the composer, model/account identity, streaming state, stop/retry/copy, attachment state and scroll behavior. Streaming must not yank the reader to the bottom after they scroll away.
+7. Improve Tasks around a readable run timeline, step status, pending approvals, exact action arguments, cancellation, and a visually distinct unknown outcome with manual recovery guidance.
+8. Improve Terminal around session/project identity, visible running/stopped/error state, clear separation between terminal output and Git/project diagnostics, and resizable panels.
+9. Keep Computer Control deliberately utilitarian: disabled-by-default state, clear Stop control, screen-capture status, exact prepared action, approval and result. Never delay or decorate Emergency Stop with animation.
+10. Keep MCP server state visibly separate: configured, connected, trusted, enabled and tool-approved are different facts and must not collapse into one green “connected” badge.
+
+**Exit:** every page shares the same shell and component language; a user can reach primary actions with mouse or keyboard; the 980 px minimum window has no clipped or overlapping controls.
+
+#### P3 — Add a motion system, not decorative motion everywhere
+
+1. Define motion tokens for duration, easing and distance. Use short feedback transitions for hover/pressed/focus, slightly longer transitions for menus/dialogs, and consistent panel/page transitions.
+2. Prefer CSS for simple states. Use transform and opacity for composited transitions; avoid animating layout/paint-heavy properties unless profiling supports it.
+3. Add subtle entrance/exit transitions for menus, dialogs, toasts, sidebars, tabs, status changes and task progress. Use shared-layout animation only where it helps users understand that an item moved to another context.
+4. Add a global reduced-motion policy: respect Windows/browser prefers-reduced-motion, expose an in-app “Follow system / Reduced / Full” setting, and replace large movement with short opacity changes or no motion.
+5. Avoid perpetual particles, cursor trails, parallax, pulsing cards, animated gradients and broad blur effects. The app is a workbench; motion should explain state, not compete with code or text.
+6. Coalesce streamed-message visual updates; do not animate every token or force a render for every transport event.
+
+**Exit:** motion has a written token set, is consistent, does not regress frame time, and every workflow remains fully usable with reduced motion enabled.
+
+#### P4 — Improve frontend architecture and measured performance
+
+1. Split App.tsx into a shell/page registry plus focused domain hooks or feature controllers for chat, providers, projects, preferences and notifications. Keep state close to the feature that owns it; avoid a new global state library unless the measured problem requires it.
+2. Split the large CSS file into a few consolidated layers (tokens/base, shell/layout, shared components, feature styles). Avoid creating a separate stylesheet for every tiny component.
+3. Introduce route-level lazy loading for Terminal, Computer Control and other less-used feature areas if bundle analysis and cold-start measurement show a benefit. Retain fast initial rendering for Chat.
+4. Standardize Tauri IPC wrappers, typed command arguments/results and normalized error types. Evaluate generated bindings (for example tauri-specta) as a small proof of concept before adopting it across the backend.
+5. Keep heavy commands asynchronous; use bounded background work for CPU/blocking operations, progress events for long jobs, cancellation tokens/request IDs to reject stale responses, and explicit event-listener cleanup.
+6. Never hold a shared mutex/database lock across a long await unless the synchronization contract explicitly requires it. Preserve the existing Agent/MCP atomic approval and uncertain-outcome invariants.
+7. Profile React renders before adding memo/memoization. Virtualize only long conversation, task, MCP history or log lists after a threshold is demonstrated by measurements; keep keyboard and accessibility semantics intact.
+8. Profile WebView2 memory/CPU and animation paint costs on a clean Windows machine. Do not add will-change globally or disable GPU features as a blanket optimization.
+
+**Exit:** each optimization has before/after measurements, no lost state or duplicated side effects, and no security boundary has been weakened to gain speed.
+
+#### P5 — Establish UI, accessibility and native integration tests
+
+1. Add a frontend test runner and component tests for navigation, theme, forms, empty/loading/error states, modal focus/keyboard behavior, search/command palette and approvals.
+2. Add Tauri end-to-end tests with WebdriverIO and @wdio/tauri-service for first launch, window sizing, navigation, chat, provider errors, project permissions, Agent approval/recovery, MCP consent, Terminal lifecycle, Computer Control Stop and backup/restore.
+3. Add visual-regression screenshots for the supported size/theme/display-scaling matrix. Keep screenshots as review artifacts, not a replacement for functional tests.
+4. Add automated accessibility checks and manual keyboard/screen-reader review. Verify visible focus, labelled controls, dialog focus trap/restore, Escape behavior, live status announcements, 4.5:1 normal-text contrast, and 24×24 CSS-pixel minimum pointer targets where WCAG exceptions do not apply.
+5. Run tests on Windows 10/11 with the supported WebView2 runtime, including high contrast, system dark/light, reduced motion, 100/125/150% scaling and clean-user-profile install/uninstall.
+6. Keep source safety tests, Rust unit/integration tests, Clippy and the current Windows package workflow in the required CI gate.
+
+**Exit:** the core journeys have automated coverage and every release candidate has passed a repeatable Windows acceptance matrix.
+
+#### P6 — Improve operations, diagnostics and release trust
+
+1. Use structured local logs with operation/request IDs across React events, Tauri commands, Agent runs, MCP calls and provider requests. Redact API keys, tokens, environment values, user prompts, file contents and terminal output by default.
+2. Provide an explicit Export diagnostics flow that previews the files/fields being exported and requires user confirmation. Keep automatic telemetry/crash upload off by default; offer opt-in only after documenting exactly what is sent.
+3. Add support-oriented diagnostics for database integrity/migrations, provider connectivity, MCP server state, app/runtime version, WebView2 version and updater channel, without exposing credentials.
+4. Keep Preview and Stable release channels separate. Preview installers remain clearly unsigned; Stable requires Authenticode signing, updater signatures, protected GitHub Environment and clean-VM install/update/recovery tests.
+5. Add an SBOM and GitHub artifact provenance attestation to actual release binaries when repository visibility/plan and workflow permissions support it. Verify attestations; do not treat an attestation as a security audit.
+6. Add a release checklist for version/tag, lockfiles, npm/Cargo audit, Rust/frontend tests, installer hashes, signatures, SBOM/provenance, backup compatibility, updater manifest and rollback/recovery.
+7. Preserve local-first defaults and the current no-auto-replay policy for uncertain Agent/MCP side effects. Any future telemetry, updater or remote capability must have explicit disclosure and consent.
+
+**Exit:** a user can identify what build they installed, verify its origin/checksums/signature, export a safe diagnostic bundle, and recover from interrupted updates without replaying uncertain actions.
+
+### Recommended implementation order and guardrails
+
+Order: P0 baseline → P1 design tokens/shared controls → P2 shell/core workflows → P3 motion → P4 measured architecture/performance → P5 automated/native QA → P6 release/operations. Do not start by swapping the whole UI framework or adding many animations. Ship each page incrementally and compare screenshots at the same sizes.
+
+Do not weaken any existing boundary while polishing the UI: provider secrets remain in the OS credential store; project permissions remain backend-enforced; MCP starts only after user consent; every MCP call keeps its own approval; Agent runs remain bounded; Computer Control remains disabled by default and user-operated; unknown side effects are never replayed automatically.

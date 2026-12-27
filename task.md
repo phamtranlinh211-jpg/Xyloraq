@@ -1,5 +1,63 @@
 # Xyloraq — Task Tracker
 
+
+## Product experience improvement roadmap — research-backed (2026-12-27)
+
+### P0 — Baseline (do before redesign)
+- [ ] Capture light/dark screenshots for Chat, Projects, Library, Tasks, Terminal, Computer Control, Plugins and Settings.
+- [ ] Record layouts at 980×660, 1280×800, 1440×920 and 1920×1080; test Windows scaling at 100%, 125% and 150%.
+- [ ] Measure cold start, page navigation, chat streaming, idle/active CPU, WebView2 process-group memory and long-list rendering.
+- [ ] Record overflow, clipping, small text, contrast, focus order, keyboard and incomplete loading/error/empty states.
+
+### P1 — Design tokens and shared controls
+- [ ] Create semantic CSS tokens for light/dark/system/high-contrast themes, typography, spacing, borders, focus, elevation, status and motion.
+- [ ] Establish the Segoe UI Variable type ramp; increase low-priority labels/metadata that currently fall below comfortable readability.
+- [ ] Standardize button, icon-button, input, select, tab, badge, menu, dialog, tooltip, toast, empty-state and skeleton variants.
+- [ ] Replace repeated hard-coded colors, spacing and radii with tokens as each feature is migrated.
+- [ ] Audit contrast, pointer target size, focus visibility, icon accessible names and high-contrast behavior.
+
+### P2 — Desktop shell and workflows
+- [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
+- [ ] Persist theme, sidebar state/width, panel layout and last workspace safely in user preferences.
+- [ ] Evolve the existing search into Ctrl+K command palette with keyboard selection, Escape, contextual actions and shortcut discoverability.
+- [ ] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states.
+- [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
+- [ ] Ensure MCP UI never merges configured/connected/trusted/enabled/approved states.
+
+### P3 — Motion system
+- [ ] Define duration/easing/distance tokens and use CSS first for simple hover, focus, pressed, menu, toast and panel transitions.
+- [ ] Add subtle purposeful transitions for navigation, dialog, sidebar, task progress and status changes; keep Emergency Stop immediate.
+- [ ] Add prefers-reduced-motion support and a user setting for Follow system / Reduced / Full motion.
+- [ ] Profile animated properties; prefer transform/opacity, avoid permanent particles/parallax/blur and avoid per-token chat animation.
+- [ ] Only evaluate Motion for React if shared-layout/gesture cases cannot be handled cleanly with CSS.
+
+### P4 — Architecture and performance
+- [ ] Split App orchestration from chat/provider/project/preference/notification domain state.
+- [ ] Split the large stylesheet into a few consolidated layers without creating dozens of tiny CSS files.
+- [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
+- [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
+- [ ] Audit async commands, background/blocking work, progress events, cancellation/request IDs, event cleanup and lock scope.
+- [ ] Profile before adding React memoization; virtualize long histories/logs only when measured.
+- [ ] Benchmark WebView2 CPU/memory and UI latency on clean Windows 10/11 machines.
+
+### P5 — Automated tests and accessibility
+- [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.
+- [ ] Add Tauri E2E coverage with WebdriverIO @wdio/tauri-service for core native workflows.
+- [ ] Add visual regression screenshots for theme/window-size/display-scale combinations.
+- [ ] Add automated accessibility checks plus manual keyboard and Windows Narrator review.
+- [ ] Verify first-launch, provider, Agent, MCP, Terminal, Computer Control, backup/restore and updater recovery flows on Windows.
+- [ ] Keep Rust tests, Clippy, source security checks and installer build in required CI.
+
+### P6 — Operations and release confidence
+- [ ] Add structured local logs with operation IDs and default secret/content redaction.
+- [ ] Add a preview-and-confirm diagnostics export; no background telemetry/crash upload by default.
+- [ ] Expose safe runtime diagnostics: app/WebView2 version, storage/migration integrity, provider/MCP status and updater channel.
+- [ ] Separate unsigned Preview from signed Stable distribution; verify Authenticode/updater signatures and clean-VM installation/update/recovery.
+- [ ] Add SBOM and GitHub provenance attestation to release binaries where repository visibility/plan permits; verify them in release acceptance.
+- [ ] Preserve local-first, explicit consent, backend permission enforcement, bounded Agent, disabled-by-default Computer Control and no replay of unknown side effects.
+
+**Roadmap rule:** finish P0 before visual changes. Implement one shared foundation, then migrate one page at a time. Do not replace the UI stack or add decoration before measuring the current experience.
+
 ## GitHub Actions, lockfiles and Windows CI verification — 2026-12-27
 
 - [x] Keep `actions/setup-node` automatic npm caching explicitly disabled by repository policy; update checker wording so it no longer incorrectly depends on lockfiles being absent.
