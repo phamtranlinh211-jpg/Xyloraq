@@ -571,24 +571,22 @@ pub async fn list_conversations(
     project_id: Option<String>,
 ) -> Result<Vec<ConversationSummary>, String> {
     let pool = db.pool().await?;
-    let sql = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c";
+
+    const PROJECT_CONVERSATIONS_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.project_id = ? ORDER BY c.updated_at DESC LIMIT 200";
+    const ALL_CONVERSATIONS_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c ORDER BY c.updated_at DESC LIMIT 200";
 
     if let Some(project_id) = project_id {
         validate_id(&project_id, "project ID")?;
-        sqlx::query_as::<_, ConversationSummary>(&format!(
-            "{sql} WHERE c.project_id = ? ORDER BY c.updated_at DESC LIMIT 200"
-        ))
-        .bind(project_id)
-        .fetch_all(pool)
-        .await
-        .map_err(db_error)
+        sqlx::query_as::<_, ConversationSummary>(PROJECT_CONVERSATIONS_QUERY)
+            .bind(project_id)
+            .fetch_all(pool)
+            .await
+            .map_err(db_error)
     } else {
-        sqlx::query_as::<_, ConversationSummary>(&format!(
-            "{sql} ORDER BY c.updated_at DESC LIMIT 200"
-        ))
-        .fetch_all(pool)
-        .await
-        .map_err(db_error)
+        sqlx::query_as::<_, ConversationSummary>(ALL_CONVERSATIONS_QUERY)
+            .fetch_all(pool)
+            .await
+            .map_err(db_error)
     }
 }
 
