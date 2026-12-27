@@ -255,7 +255,7 @@ if (has(process.argv, '--self-test')) {
   const resumeStart = fixture.agent.indexOf('pub(crate) async fn prepare_agent_run_resume(');
   const resumeWithoutUnknownGuard = fixture.agent.slice(0, resumeStart) + fixture.agent.slice(resumeStart).replace("status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')", "status IN ('proposed', 'awaiting_approval', 'approved', 'running')");
   const unsafe = [
-    ['allow unlisted tool names', { ...fixture, agent: fixture.agent.replace(/allowed_tools\s*\.iter\(\)\s*\.find\(\|tool\|\s*tool\.get\("name"\)\.and_then\(Value::as_str\)\s*==\s*Some\(tool_name\)\)/, 'allowed_tools.iter().find(|_| false)') }],
+    ['allow unlisted tool names', { ...fixture, agent: fixture.agent.replace('Some(tool_name)', 'Some("unlisted")') }],
     ['accept unknown JSON properties', { ...fixture, agent: fixture.agent.replace('#[serde(rename_all = "camelCase", deny_unknown_fields)]\nstruct GeneratedToolDecision', '#[serde(rename_all = "camelCase")]\nstruct GeneratedToolDecision') }],
     ['allow unknown nested tool arguments', { ...fixture, agent: fixture.agent.replace('if schema.get("additionalProperties") == Some(&Value::Bool(false)) {', 'if false {') }],
     ['expose a shell tool', { ...fixture, agent: fixture.agent.replace('"name": "workspace.create_file"', '"name": "terminal.run"') }],
