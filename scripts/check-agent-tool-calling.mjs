@@ -274,7 +274,7 @@ if (has(process.argv, '--self-test')) {
     ['remove Skill reference-load audit migration', { ...fixture, skillReferenceMigration: '' }],
     ['remove Tauri start command registration', { ...fixture, lib: fixture.lib.replace('            start_agent_run,', '            generate_agent_plan,') }],
     ['expose MCP tools from untrusted servers', { ...fixture, mcp: fixture.mcp.replaceAll('s.enabled = 1 AND s.trusted = 1', 's.enabled = 1') }],
-    ['expose MCP tools without a live connection', { ...fixture, mcp: fixture.mcp.replace(/let connected = !session\.is_retired\(\)\s*&&\s*!client\.is_closed\(\)\s*&&\s*!client\.peer\(\)\.is_transport_closed\(\);/, 'let connected = true;') }],
+    ['expose MCP tools without a live connection', { ...fixture, mcp: fixture.mcp.replace(/let connected\s*=\s*!session\.is_retired\(\)\s*&&\s*!client\.is_closed\(\)\s*&&\s*!client\.peer\(\)\.is_transport_closed\(\);/, 'let connected = true;') }],
     ['skip MCP schema validation', { ...fixture, mcp: fixture.mcp.replace('validate_tool_arguments(&schema, arguments)?;', 'Ok(())?;') }],
     ['skip MCP generic approval synchronization', { ...fixture, agent: fixture.agent.replace('decide_agent_mcp_approval(&mut transaction, execution_id, approved, now).await?;', 'let _ = approved;') }],
     ['execute MCP before explicit approval', { ...fixture, mcp: fixture.mcp.replace('if approval.status != "approved" { return Err("MCP tool call must be explicitly approved before execution.".to_string()); }', 'if false { return Err("blocked".to_string()); }') }],
