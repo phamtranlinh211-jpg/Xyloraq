@@ -84,7 +84,7 @@ pub async fn fetch_models(
                 audio_input: None,
                 audio_output: None,
             };
-            model.deprecated = row.get("retired_at").is_some_and(|value| !value.is_null());
+            model.deprecated = Some(row.get("retired_at").is_some_and(|value| !value.is_null()));
             models.push(model);
         }
         if !page.has_more {
