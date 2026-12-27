@@ -17,7 +17,6 @@ use tauri::{Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
 
 use providers::{
-    self,
     openai::{self, ChatRequest, OpenAIModel},
     types::{CatalogModel, ProviderChatRequest},
 };
