@@ -8,8 +8,8 @@ const has = (source, expected) => {
   const actual = String(source ?? "");
   const needle = String(expected ?? "");
   const normalize = (value) => value
-    .replace(/\\s+/g, " ")
-    .replace(/\\s*([.,;(){}[\\]])\\s*/g, "$1")
+    .replace(/\s+/g, " ")
+    .replace(/\s*([.,;(){}[\]])\s*/g, "$1")
     .trim();
   return String.prototype.includes.call(actual, needle)
     || String.prototype.includes.call(normalize(actual), normalize(needle));
