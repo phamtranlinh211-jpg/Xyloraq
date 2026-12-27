@@ -664,7 +664,7 @@ Release acceptance remains blocked by: 0.8.x Computer Control native Windows acc
 - The dependency-bootstrap workflow remains responsible for regenerating, validating and reviewing lockfile changes; automatic setup-node caching does not substitute for dependency verification.
 - `check-github-actions-pinning.mjs` enforces immutable external action references and the explicit setup-node cache policy. Re-enable automatic caching only in a separate reviewed change that updates its test fixtures.
 - The Windows build workflow runs `verify:v1-source` before native build steps and then consumes the committed lockfiles with `cargo test --locked`, `cargo clippy --locked` and `npm ci`.
-- The latest Windows build run passed Rust formatting, Rust unit/integration tests, Clippy, `npm ci` and the frontend production build before reaching the Tauri installer build; this is not evidence of successful packaging or signed release.
+- Windows build #101 completed successfully on 2026-12-27: Rust formatting/tests/Clippy, `npm ci`, frontend production build, Tauri NSIS/MSI build, packaging and artifact upload all passed. The downloaded unsigned preview artifact and all three SHA-256 entries were verified locally. This does not close Computer Control acceptance, code signing, clean-VM install or updater recovery.
 
 ## End-user Windows installer packaging
 
