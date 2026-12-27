@@ -97,7 +97,7 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
   'MCP results must return through the shared executor and be finalized in the Agent execution journal.');
   check(has(executor, 'execution_status.as_deref() == Some("approved")')
     && has(executor, 'Some("running") => {')
-    && has(executor, '("unknown".to_string(), None, Some(reason.clone()), "interrupted".to_string(), reason)'),
+    && /Some\("running"\)\s*=>\s*\{[\s\S]*?\(\s*"unknown"\.to_string\(\)\s*,\s*None\s*,\s*Some\(reason\.clone\(\)\)\s*,\s*"interrupted"\.to_string\(\)\s*,\s*reason\s*,?\s*\)/.test(executor),
   'Preflight failures must close unused MCP approvals, while errors after the atomic claim remain unknown.');
   check(has(mcpExecutor, 'approval.status != "approved"')
     && has(mcpExecutor, 'let claimed = if agent_execution {')
@@ -191,7 +191,7 @@ if (has(process.argv, '--self-test')) {
     ['expose disconnected server tools', { ...fixture, mcp: fixture.mcp.replace(/if session\.is_retired\(\)\s*\{\s*continue;\s*\}/, 'if false { continue; }').replace(/let connected\s*=\s*!session\.is_retired\(\)\s*&&\s*!client\.is_closed\(\)\s*&&\s*!client\.peer\(\)\.is_transport_closed\(\);/, 'let connected = true;') }],
     ['skip MCP schema check', { ...fixture, mcp: fixture.mcp.replace('validate_tool_arguments(&schema, arguments)?;', 'Ok(())?;') }],
     ['omit generic approval link', { ...fixture, agent: fixture.agent.replace('insert_agent_mcp_approval(&mut transaction, &execution_id, call, now).await?;', 'let _ = call;') }],
-    ['do not synchronize MCP approval', { ...fixture, agent: fixture.agent.replace('decide_agent_mcp_approval(&mut transaction, execution_id, approved, now).await?;', 'let _ = approved;') }],
+    ['do not synchronize MCP approval', { ...fixture, agent: fixture.agent.replace(/decide_agent_mcp_approval\s*\(\s*&mut transaction,\s*execution_id,\s*approved,\s*now\s*\)\s*\.await\?;/, 'let _ = approved;') }],
     ['claim MCP without approved status', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
     ['split generic and MCP execution claims', { ...fixture, mcp: fixture.mcp.replace("UPDATE mcp_tool_approvals SET status = 'running'", "UPDATE mcp_tool_approvals SET status = 'approved'") }],
     ['Agent executor bypasses paired atomic claim', { ...fixture, mcp: fixture.mcp.replace('claim_agent_mcp_execution(pool, approval_id, now).await?', 'false') }],
@@ -199,7 +199,7 @@ if (has(process.argv, '--self-test')) {
     ['remove uncertain-session quarantine', { ...fixture, mcp: fixture.mcp.replace('let retire_session = mcp_outcome_requires_session_retirement(status);', 'let retire_session = false;') }],
     ['remove Agent MCP state wiring', { ...fixture, agent: fixture.agent.replace('app.state::<crate::mcp::McpState>()', 'unavailable_mcp_state()') }],
     ['route MCP results outside shared journal', { ...fixture, agent: fixture.agent.replace('execute_agent_mcp_tool(db, mcp_state, &execution_id)', 'execute_approved_mcp_tool(db, mcp_state, &execution_id)') }],
-    ['remove unknown result state', { ...fixture, agent: fixture.agent.replace('("unknown".to_string(), None, Some(reason.clone()), "interrupted".to_string(), reason)', '("failed".to_string(), None, Some(reason.clone()), "failed".to_string(), reason)') }],
+    ['remove unknown result state', { ...fixture, agent: fixture.agent.replace(/\(\s*"unknown"\.to_string\(\)\s*,\s*None\s*,\s*Some\(reason\.clone\(\)\)\s*,\s*"interrupted"\.to_string\(\)\s*,\s*reason\s*,?\s*\)/, '("failed".to_string(), None, Some(reason.clone()), "failed".to_string(), reason)') }],
     ['leave Agent approvals orphaned after MCP invalidation', { ...fixture, mcp: fixture.mcp.replace("UPDATE tool_approvals SET status = 'cancelled'", "UPDATE tool_approvals SET status = 'pending'") }],
     ['leave Agent execution approved after MCP preflight failure', { ...fixture, mcp: fixture.mcp.replace("UPDATE tool_executions SET status = 'failed'", "UPDATE tool_executions SET status = 'approved'") }],
     ['allow direct Tauri MCP proposal injection', { ...fixture, agent: fixture.agent.replace('if tool_name.starts_with("mcp.") {', 'if false {') }],
