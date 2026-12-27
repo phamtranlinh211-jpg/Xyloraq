@@ -342,6 +342,50 @@ fn parse_generated_plan(raw: &str) -> Result<Vec<GeneratedPlanStep>, String> {
     Ok(parsed.steps)
 }
 
+fn validate_generated_tool_arguments_schema(
+    arguments: &Value,
+    schema: &Value,
+) -> Result<(), String> {
+    let arguments = arguments
+        .as_object()
+        .ok_or_else(|| "The model's tool arguments must be a JSON object.".to_string())?;
+    let schema = schema
+        .as_object()
+        .ok_or_else(|| "The selected tool has an invalid input schema.".to_string())?;
+
+    if schema.get("type").and_then(Value::as_str) != Some("object") {
+        return Err("The selected tool input schema must describe an object.".to_string());
+    }
+
+    if let Some(required) = schema.get("required").and_then(Value::as_array) {
+        for field in required {
+            let field = field.as_str().ok_or_else(|| {
+                "The selected tool schema contains an invalid required field.".to_string()
+            })?;
+            if !arguments.contains_key(field) {
+                return Err(format!("The model omitted required tool argument '{field}'."));
+            }
+        }
+    }
+
+    if schema.get("additionalProperties") == Some(&Value::Bool(false)) {
+        let properties = schema
+            .get("properties")
+            .and_then(Value::as_object)
+            .ok_or_else(|| {
+                "The selected tool schema disallows additional properties but has no properties map."
+                    .to_string()
+            })?;
+        if let Some(field) = arguments.keys().find(|field| !properties.contains_key(*field)) {
+            return Err(format!(
+                "The model supplied an unsupported tool argument '{field}'."
+            ));
+        }
+    }
+
+    Ok(())
+}
+
 fn parse_generated_tool_decision(
     raw: &str,
     allowed_tools: &[Value],
@@ -394,15 +438,18 @@ fn parse_generated_tool_decision(
                 .as_deref()
                 .filter(|value| !value.trim().is_empty())
                 .ok_or_else(|| "The model's tool call did not include a tool name.".to_string())?;
-            if !allowed_tools
+            let allowed_tool = allowed_tools
                 .iter()
-                .any(|tool| tool.get("name").and_then(Value::as_str) == Some(tool_name))
-            {
-                return Err("The model selected a tool that is not available under the current project permissions.".to_string());
-            }
-            if !parsed.arguments.as_ref().is_some_and(Value::is_object) {
-                return Err("The model's tool arguments must be a JSON object.".to_string());
-            }
+                .find(|tool| tool.get("name").and_then(Value::as_str) == Some(tool_name))
+                .ok_or_else(|| "The model selected a tool that is not available under the current project permissions.".to_string())?;
+            let arguments = parsed
+                .arguments
+                .as_ref()
+                .ok_or_else(|| "The model's tool arguments must be a JSON object.".to_string())?;
+            let schema = allowed_tool
+                .get("inputSchema")
+                .ok_or_else(|| "The selected tool did not provide an input schema.".to_string())?;
+            validate_generated_tool_arguments_schema(arguments, schema)?;
             if parsed
                 .reason
                 .as_deref()
