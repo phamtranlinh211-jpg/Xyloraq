@@ -107,7 +107,7 @@ jobs:
             # Cargo.lock contains SQLx's optional MySQL packages even though this
             # Windows application enables only SQLite. Never ignore RSA if it is
             # actually present in the activated Windows dependency graph.
-            cargo tree --locked --target x86_64-pc-windows-msvc -e features > windows-dependency-tree.txt
+            cargo tree --manifest-path src-tauri/Cargo.toml --locked --target x86_64-pc-windows-msvc -e features > windows-dependency-tree.txt
             tree_status=$?
             if [ "$tree_status" -ne 0 ]; then
               cargo_status=$tree_status
