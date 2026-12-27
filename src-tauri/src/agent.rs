@@ -363,7 +363,9 @@ fn validate_generated_tool_arguments_schema(
                 "The selected tool schema contains an invalid required field.".to_string()
             })?;
             if !arguments.contains_key(field) {
-                return Err(format!("The model omitted required tool argument '{field}'."));
+                return Err(format!(
+                    "The model omitted required tool argument '{field}'."
+                ));
             }
         }
     }
@@ -376,7 +378,10 @@ fn validate_generated_tool_arguments_schema(
                 "The selected tool schema disallows additional properties but has no properties map."
                     .to_string()
             })?;
-        if let Some(field) = arguments.keys().find(|field| !properties.contains_key(*field)) {
+        if let Some(field) = arguments
+            .keys()
+            .find(|field| !properties.contains_key(*field))
+        {
             return Err(format!(
                 "The model supplied an unsupported tool argument '{field}'."
             ));
