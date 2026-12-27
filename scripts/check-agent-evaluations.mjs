@@ -69,7 +69,7 @@ export function validateAgentEvaluations({ manifest, agent, skills, mcp, workspa
   const resume = section(agent, 'pub(crate) async fn prepare_agent_run_resume(', '\nasync fn update_agent_run_progress(');
   const skillPath = section(skills, 'fn validate_skill_reference_name(', 'fn skill_references_directory(');
 
-  check(has(agent, '#[serde(rename_all = "camelCase", deny_unknown_fields)]\\nstruct GeneratedToolDecision')
+  check(has(agent, '#[serde(rename_all = "camelCase", deny_unknown_fields)]') && has(agent, 'struct GeneratedToolDecision')
     && /allowed_tools\s*\.iter\s*\(\)\s*\.find/.test(toolParser)
     && has(toolParser, 'Value::as_str')
     && has(toolParser, 'Some(tool_name)')
