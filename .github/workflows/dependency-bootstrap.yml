@@ -116,19 +116,31 @@ jobs:
             # Cargo.lock contains SQLx's optional MySQL packages even though this
             # Windows application enables only SQLite. Never ignore RSA if it is
             # actually present in the activated Windows dependency graph.
-            cargo tree --locked --target x86_64-pc-windows-msvc -e features > windows-dependency-tree.txt
+            cargo tree --manifest-path src-tauri/Cargo.toml --locked --target x86_64-pc-windows-msvc -e features > windows-dependency-tree.txt
             tree_status=$?
             if [ "$tree_status" -ne 0 ]; then
               cargo_status=$tree_status
               printf '{"error":"could not inspect the active Windows dependency graph","exitCode":%s}\n' "$tree_status" > cargo-audit.json
-            elif grep -Eq '(^|[[:space:]])rsa v' windows-dependency-tree.txt; then
-              (cd src-tauri && cargo audit --target-os windows --target-arch x86_64 --json) > cargo-audit.json
-              cargo_status=$?
             else
-              # RUSTSEC-2023-0071 is lockfile-only through SQLx's disabled MySQL
-              # feature. RUSTSEC-2026-0724 is Linux D-Bus-only and excluded by
-              # the explicit Windows target filter above.
-              (cd src-tauri && cargo audit --target-os windows --target-arch x86_64 --ignore RUSTSEC-2023-0071 --json) > cargo-audit.json
+              audit_ignores=()
+
+              # SQLx retains optional MySQL/RSA packages in some lockfiles even
+              # when the Windows application does not activate the MySQL feature.
+              # Ignore the RSA advisory only while RSA is absent from the active graph.
+              if ! grep -Eq '(^|[[:space:]])rsa v' windows-dependency-tree.txt; then
+                audit_ignores+=(--ignore RUSTSEC-2023-0071)
+                echo "RSA is absent from the active Windows dependency graph; ignoring its lockfile-only advisory."
+              fi
+
+              # The zbus advisory has no affected-OS metadata, so cargo-audit's
+              # Windows target filter cannot exclude it by platform alone.
+              # Ignore it only while zbus is absent from the active Windows graph.
+              if ! grep -Eq '(^|[[:space:]])zbus v' windows-dependency-tree.txt; then
+                audit_ignores+=(--ignore RUSTSEC-2026-0724)
+                echo "zbus is absent from the active Windows dependency graph; ignoring its non-Windows backend advisory."
+              fi
+
+              (cd src-tauri && cargo audit --target-os windows --target-arch x86_64 "${audit_ignores[@]}" --json) > cargo-audit.json
               cargo_status=$?
             fi
           else
