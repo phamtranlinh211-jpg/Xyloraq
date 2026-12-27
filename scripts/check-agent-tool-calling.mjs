@@ -55,6 +55,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     'Generated tool decisions must use camelCase and reject unknown fields.');
   requireCheck(/allowed_tools\s*\.iter\s*\(\)\s*\.find/.test(parser)
     && has(parser, 'Value::as_str')
+    && has(parser, 'Some(tool_name)')
     && has(parser, 'validate_generated_tool_arguments_schema(arguments, schema)?')
     && has(parser, 'arguments.as_object()')
     && has(parser, 'arguments.contains_key(field)')
