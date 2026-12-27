@@ -188,7 +188,7 @@ const fixture = {
 if (has(process.argv, '--self-test')) {
   const unsafe = [
     ['expose tools from untrusted servers', { ...fixture, mcp: fixture.mcp.replace('s.enabled = 1 AND s.trusted = 1', 's.enabled = 1') }],
-    ['expose disconnected server tools', { ...fixture, mcp: fixture.mcp.replace(/if session\.is_retired\(\)\s*\{\s*continue;\s*\}/, 'if false { continue; }').replace(/let connected = !session\.is_retired\(\)\s*&&\s*!client\.is_closed\(\)\s*&&\s*!client\.peer\(\)\.is_transport_closed\(\);/, 'let connected = true;') }],
+    ['expose disconnected server tools', { ...fixture, mcp: fixture.mcp.replace(/if session\.is_retired\(\)\s*\{\s*continue;\s*\}/, 'if false { continue; }').replace(/let connected\s*=\s*!session\.is_retired\(\)\s*&&\s*!client\.is_closed\(\)\s*&&\s*!client\.peer\(\)\.is_transport_closed\(\);/, 'let connected = true;') }],
     ['skip MCP schema check', { ...fixture, mcp: fixture.mcp.replace('validate_tool_arguments(&schema, arguments)?;', 'Ok(())?;') }],
     ['omit generic approval link', { ...fixture, agent: fixture.agent.replace('insert_agent_mcp_approval(&mut transaction, &execution_id, call, now).await?;', 'let _ = call;') }],
     ['do not synchronize MCP approval', { ...fixture, agent: fixture.agent.replace('decide_agent_mcp_approval(&mut transaction, execution_id, approved, now).await?;', 'let _ = approved;') }],
