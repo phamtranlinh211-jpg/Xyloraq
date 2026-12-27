@@ -63,7 +63,7 @@ jobs:
           cargo install cargo-audit --version 0.23.0 --locked
           install_status=$?
           if [ "$install_status" -eq 0 ]; then
-            cargo audit --json > cargo-audit.json
+            (cd src-tauri && cargo audit --json) > cargo-audit.json
             cargo_status=$?
           else
             cargo_status=$install_status
