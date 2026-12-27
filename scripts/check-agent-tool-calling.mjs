@@ -53,7 +53,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     'Tool decision parsing must enforce a 64 KiB response cap.');
   requireCheck(has(agent, '#[serde(rename_all = "camelCase", deny_unknown_fields)]\nstruct GeneratedToolDecision'),
     'Generated tool decisions must use camelCase and reject unknown fields.');
-  requireCheck(/allowed_tools\\s*\\.iter\\s*\\(\\)\\s*\\.find/.test(parser)
+  requireCheck(/allowed_tools\s*\.iter\s*\(\)\s*\.find/.test(parser)
     && has(parser, 'Value::as_str')
     && has(parser, 'validate_generated_tool_arguments_schema(arguments, schema)?')
     && has(parser, 'arguments.as_object()')
