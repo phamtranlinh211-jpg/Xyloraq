@@ -203,7 +203,7 @@ if (has(process.argv, '--self-test')) {
     ['leave Agent approvals orphaned after MCP invalidation', { ...fixture, mcp: fixture.mcp.replace("UPDATE tool_approvals SET status = 'cancelled'", "UPDATE tool_approvals SET status = 'pending'") }],
     ['leave Agent execution approved after MCP preflight failure', { ...fixture, mcp: fixture.mcp.replace("UPDATE tool_executions SET status = 'failed'", "UPDATE tool_executions SET status = 'approved'") }],
     ['allow direct Tauri MCP proposal injection', { ...fixture, agent: fixture.agent.replace('if tool_name.starts_with("mcp.") {', 'if false {') }],
-    ['skip live MCP session check during validation', { ...fixture, mcp: fixture.mcp.replace('    let session = state.sessions.lock().await.get(&server_id).cloned()\n        .ok_or_else(|| \"The MCP server is no longer connected; refresh the Agent tool catalog.\".to_string())?;', '    let session = None;') }],
+    ['skip live MCP session check during validation', { ...fixture, mcp: fixture.mcp.replace(/let session = state\s*\.sessions\s*\.lock\(\)\s*\.await\s*\.get\(&server_id\)\s*\.cloned\(\)\s*\.ok_or_else\(\|\|\s*\{[\s\S]*?\}\s*\)\?;/, 'let session = None;') }],
     ['allow unbounded MCP tools/list discovery', { ...fixture, mcp: fixture.mcp.replace('DISCOVERY_TIMEOUT,', 'TOOL_TIMEOUT,') }],
     ['leave timed-out MCP session enabled in the session map', { ...fixture, mcp: fixture.mcp.replace('if session.is_retired() {\n        retire_mcp_session(', 'if false {\n        retire_mcp_session(') }],
     ['show ambiguous joined MCP command line', { ...fixture, plugins: fixture.plugins.replace('return JSON.stringify([command, ...args], null, pretty ? 2 : undefined);', 'return [command, ...args].join(" ");') }],
