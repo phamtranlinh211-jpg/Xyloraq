@@ -148,7 +148,7 @@ if (has(process.argv, '--self-test')) {
     ['remove Skill selection maximum', { ...fixture, agent: fixture.agent.replace('parsed.skill_names.len() > crate::skills::MAX_AGENT_SKILLS_PER_TURN', 'false') }],
     ['allow an unknown Skill', { ...fixture, agent: fixture.agent.replace('available_skills.iter().any(|skill| skill.name == name)', 'true') }],
     ['allow a reference from inactive Skill', { ...fixture, agent: fixture.agent.replace(/activated_skills\s*\.iter\(\)\s*\.find\(\|skill\|\s*skill\.name == request\.skill_name\)/, 'activated_skills.iter().find(|skill| false)') }],
-    ['allow an unlisted reference filename', { ...fixture, agent: fixture.agent.replace('available_references.iter().any(|path| path == &request.path)', 'true') }],
+    ['allow an unlisted reference filename', { ...fixture, agent: fixture.agent.replace(/available_references\s*\.iter\(\)\s*\.any\(\|path\|\s*path == &request\.path\)/, 'true') }],
     ['remove duplicate reference check', { ...fixture, agent: fixture.agent.replace('selected.iter().any(|(name, path)', 'false') }],
     ['allow path traversal', { ...fixture, skills: fixture.skills.replace('components.len() != 1', 'false') }],
     ['allow symlink references', { ...fixture, skills: fixture.skills.replaceAll('metadata.file_type().is_symlink()', 'false') }],
