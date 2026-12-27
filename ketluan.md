@@ -1,3 +1,30 @@
+## Cập nhật triển khai — CI, lockfiles và SQLx security (27/12/2026)
+
+Đã khôi phục luồng CI trực tiếp trên `main`, sửa TypeScript/source guards và chuyển SQLite dependency sang nhánh SQLx mới hơn để xử lý advisory của SQLite bundled.
+
+- `SecondaryPage.tsx`: loại `computer` khỏi kiểu page metadata vì `App.tsx` đã route Computer Control qua component riêng.
+- `format-rust.yml`: format workspace bằng đúng `rustfmt.toml` (đường dẫn tuyệt đối), kiểm tra lại, commit/push khi có thay đổi; Windows build dùng cùng cấu hình. Đã format 17 file Rust. Source guards được làm chịu line-wrap của rustfmt; các unsafe fixtures được cập nhật thay vì xóa policy checks.
+- Lockfiles đã được tạo, validate và commit lên `main`: `package-lock.json` và `src-tauri/Cargo.lock`. Cargo resolver dùng `.cargo/config.toml` với `incompatible-rust-versions = "fallback"`; lockfile chọn `cargo-platform 0.3.3`, tương thích Rust 1.94. Windows build dùng `npm ci`, `cargo test --locked` và `cargo clippy --locked`.
+- SQLx nâng từ `=0.8.6` lên `=0.9.1`; lockfile mới chọn `libsqlite3-sys 0.40.0`, thay dependency bundled SQLite cũ bị advisory. Các truy vấn conversation động trong `workspace.rs` được thay bằng hai SQL literal tĩnh, giữ `project_id` trong bind parameter để đáp ứng API `SqlSafeStr` của SQLx 0.9 mà không dùng `AssertSqlSafe`.
+- Agent tool-decision parser hiện kiểm tra arguments theo input schema: object type, required fields và từ chối key lạ khi `additionalProperties: false`.
+- Dependency bootstrap commit lockfiles và dispatch tường minh Quality/Windows sau commit, tránh phụ thuộc push event do `GITHUB_TOKEN` tạo.
+
+### Kết quả đã xác nhận
+
+- Quality checks đạt **38/38** trên commit `acdc4e5`: [run](https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52127040378).
+- Format Rust thành công trên các commit trước; các lượt format tiếp theo không báo khác biệt source.
+- Audit artifact sau SQLx 0.9.1: npm audit có **0 vulnerabilities**; Cargo Audit không còn báo advisory SQLite/RSA. Windows-target audit còn `RUSTSEC-2026-0724` (`zbus`) do lockfile vẫn chứa backend Linux của keyring. Workflow mới kiểm tra `cargo tree --target x86_64-pc-windows-msvc` và chỉ ignore advisory nếu `zbus` thật sự vắng khỏi dependency graph Windows; nếu có, audit vẫn fail. **Kết quả của audit workflow mới chưa hoàn tất tại thời điểm ghi chú.**
+- Windows build với SQLx 0.8.6 trước đây đã qua Rust tests, Clippy, `npm ci` và TypeScript production build, đang tới đóng gói installer; đây không thay thế build SQLx 0.9.1.
+- Windows build SQLx 0.9.1 từng lộ lỗi API `SqlSafeStr` do `format!` query; đã sửa bằng SQL literal tĩnh. Lượt Windows build trên commit `00fe1e7` đang chạy Rust tests tại thời điểm ghi chú; lượt mới nhất trên `acdc4e5` mới đang qua source gates. Chưa có bằng chứng build installer SQLx 0.9.1 thành công.
+
+### Trạng thái còn mở
+
+- Cần Windows build trên commit mới hoàn tất: Cargo tests, Clippy, npm/TypeScript build, Tauri build, packaging và artifact upload.
+- Cần xác nhận Cargo Windows-target audit mới pass dựa trên dependency tree thực tế; không suppress advisory khi crate còn active.
+- Các nghiệm thu Computer Control Windows, clean-VM installer/update, signing environment, signed release workflow và updater interruption/recovery vẫn là release blockers. Xyloraq tiếp tục là **Stable Release Candidate**, chưa phải Stable Release đã được build/ký/kiểm chứng đầy đủ.
+
+---
+
 ## Cập nhật triển khai — GitHub Actions setup-node cache failure (27/12/2026)
 
 Đã xác định nguyên nhân lỗi workflow thực tế `Windows build` run #14: `actions/setup-node` tự bật npm cache do `package.json` khai báo `packageManager: npm@10.9.2`, nhưng repository chưa có `package-lock.json`, dẫn đến lỗi `Dependencies lock file is not found` ngay tại bước cài Node. Node.js `22.16.0` và npm `10.9.2` đã được cài đúng; đây không phải lỗi phiên bản runtime.
