@@ -104,7 +104,15 @@ jobs:
         run: npm run test:release-artifacts
 
       - name: Check Rust formatting
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --config-path rustfmt.toml --check
+        shell: pwsh
+        run: |
+          $config = Join-Path $env:GITHUB_WORKSPACE "rustfmt.toml"
+          if (-not (Test-Path -LiteralPath $config -PathType Leaf)) {
+            throw "Repository rustfmt.toml was not found."
+          }
+
+          cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --config-path "$config" --check
+          if ($LASTEXITCODE -ne 0) { throw "Rust formatting check failed." }
 
       - name: Run Rust unit and integration tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --all-targets
