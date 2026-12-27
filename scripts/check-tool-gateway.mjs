@@ -195,7 +195,7 @@ if (has(process.argv, '--self-test')) {
     ['claim MCP without approved status', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
     ['split generic and MCP execution claims', { ...fixture, mcp: fixture.mcp.replace("UPDATE mcp_tool_approvals SET status = 'running'", "UPDATE mcp_tool_approvals SET status = 'approved'") }],
     ['Agent executor bypasses paired atomic claim', { ...fixture, mcp: fixture.mcp.replace('claim_agent_mcp_execution(pool, approval_id, now).await?', 'false') }],
-    ['bypass MCP execute approval gate', { ...fixture, mcp: fixture.mcp.replace('if approval.status != "approved" { return Err("MCP tool call must be explicitly approved before execution.".to_string()); }', 'if false { return Err("blocked".to_string()); }') }],
+    ['bypass MCP execute approval gate', { ...fixture, mcp: fixture.mcp.replace(/if approval\.status != "approved"\s*\{\s*return Err\("MCP tool call must be explicitly approved before execution\."\.to_string\(\)\);\s*\}/, 'if false { return Err("blocked".to_string()); }') }],
     ['remove uncertain-session quarantine', { ...fixture, mcp: fixture.mcp.replace('let retire_session = mcp_outcome_requires_session_retirement(status);', 'let retire_session = false;') }],
     ['remove Agent MCP state wiring', { ...fixture, agent: fixture.agent.replace('app.state::<crate::mcp::McpState>()', 'unavailable_mcp_state()') }],
     ['route MCP results outside shared journal', { ...fixture, agent: fixture.agent.replace('execute_agent_mcp_tool(db, mcp_state, &execution_id)', 'execute_approved_mcp_tool(db, mcp_state, &execution_id)') }],
