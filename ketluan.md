@@ -535,3 +535,12 @@ Máy người dùng cuối không cần Rust/Cargo/Node/npm/Visual Studio; đó 
 GitHub Actions báo `cargo fmt --check` không parse được `src-tauri/src/agent.rs` tại `build_agent_skill_reference_selection_prompt`: chuỗi format thông thường chứa JSON mẫu với dấu ngoặc kép không escape, khiến Rust diễn giải `name`/`md` thành literal suffix. Đã đổi prompt sang raw string literal `r#"..."#`, vẫn giữ các cặp ngoặc nhọn `{{`/`}}` để `format!` xuất JSON đúng. Mở rộng `check-skill-reference-runtime.mjs` để bắt hồi quy này; self-test hiện từ chối 21 biến thể không an toàn.
 
 **Giới hạn kiểm chứng:** đã chạy Skills Reference checker và self-test trong Node thành công. Môi trường làm việc không có `rustfmt`/Cargo nên chưa thể xác nhận `cargo fmt --check` hoặc Rust compile sau sửa; cần chạy lại Windows GitHub Actions để xác nhận native parser/formatter.
+
+
+## Cập nhật — Rust formatting trong GitHub Actions (27/12/2026)
+
+Log mới của GitHub Actions cho thấy `cargo fmt --check` đã đọc và phân tích được `src-tauri/src/agent.rs`: lỗi parser/raw-string trước đó không còn xuất hiện trong lần chạy này. Job dừng vì `rustfmt` phát hiện nhiều vị trí trong file chưa theo chuẩn định dạng (ngắt dòng import, chữ ký hàm, chuỗi method chain, lời gọi hàm và struct literal).
+
+Đã chuẩn hóa `src-tauri/src/agent.rs` theo các khác biệt formatting đầy đủ trong log; phần cuối log được cung cấp bị cắt nên các thay đổi chỉ được áp dụng ở những đoạn có thể đối chiếu chắc chắn. Đây là chỉnh sửa định dạng, không chủ ý thay đổi logic. Khi kiểm tra source sau format, phát hiện checker đang dùng chuỗi neo quá cụ thể (`let has_references = activated_skills.iter()`); đã đổi neo sang phần khai báo ổn định `let has_references = activated_skills` để checker không phụ thuộc cách rustfmt ngắt dòng.
+
+**Trạng thái kiểm chứng:** môi trường chuẩn bị source hiện không có `rustfmt`/Cargo nên chưa thể tự chạy lại `cargo fmt --check` để xác nhận pass. Cần chạy lại đúng lệnh trên GitHub Actions sau khi thay file. Nếu còn diff, lấy toàn bộ phần output còn lại để xử lý chính xác; chưa đánh dấu formatting check là passed và chưa suy ra rằng Rust compile/test đã thành công.

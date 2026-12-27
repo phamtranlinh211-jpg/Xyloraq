@@ -23,7 +23,7 @@ export function validateSkillReferences({ skills, agent, migration, storage, doc
   const selection = between(agent, 'fn parse_generated_skill_reference_selection(', 'fn build_agent_skill_reference_selection_prompt(');
   const referencePrompt = between(agent, 'fn build_agent_skill_reference_selection_prompt(', '#[derive(Debug, Clone, Serialize)]');
   const injection = between(agent, 'let skills_json = match serde_json::to_string(', 'let prompt = build_agent_tool_prompt(');
-  const flow = between(agent, 'let has_references = activated_skills.iter()', 'let skills_json = match serde_json::to_string(');
+  const flow = between(agent, 'let has_references = activated_skills', 'let skills_json = match serde_json::to_string(');
   const context = between(agent, 'const MAX_AGENT_CONTEXT_BYTES:', 'fn build_agent_tool_prompt(');
 
   check(pathValidation.includes("relative_path.contains('\\\\')") && pathValidation.includes("relative_path.starts_with('/')")
