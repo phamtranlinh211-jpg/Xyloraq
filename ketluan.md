@@ -1,3 +1,22 @@
+## Cập nhật triển khai — GitHub Actions setup-node cache failure (27/12/2026)
+
+Đã xác định nguyên nhân lỗi workflow thực tế `Windows build` run #14: `actions/setup-node` tự bật npm cache do `package.json` khai báo `packageManager: npm@10.9.2`, nhưng repository chưa có `package-lock.json`, dẫn đến lỗi `Dependencies lock file is not found` ngay tại bước cài Node. Node.js `22.16.0` và npm `10.9.2` đã được cài đúng; đây không phải lỗi phiên bản runtime.
+
+- Đã đặt `package-manager-cache: false` trong cả bốn workflow có `actions/setup-node`: `quality.yml`, `windows-build.yml`, `dependency-bootstrap.yml`, `release-windows.yml`.
+- Đã mở rộng `scripts/check-github-actions-pinning.mjs`: ngoài kiểm tra full SHA allowlist, checker bắt buộc mỗi setup-node step vô hiệu hóa automatic npm cache trong giai đoạn chưa có lockfile đã review.
+- Self-test bổ sung một fixture cố ý bỏ `package-manager-cache: false` và phải bị từ chối.
+- Node/npm pin, action SHA, quá trình tạo lockfile và `npm install` không bị thay đổi. Không tạo lockfile giả.
+
+**Kết quả local:** action pinning/cache checker và self-test chạy thành công trên bốn workflow. **Chưa xác nhận GitHub Actions:** cần commit/push source đã sửa và chạy lại workflow. Việc build Windows installer chưa được chứng minh bởi log lỗi cũ vì run #14 dừng trước cả bước cài Rust.
+
+Rà soát thêm thứ tự Windows CI cho thấy aggregate verifier cần chạy trước `cargo fmt/test/clippy` và `npm install`: các lệnh này có thể tự sinh lockfile chưa được Git track, trong khi readiness checker cố ý từ chối lockfile chưa review/commit. Đã chuyển `verify:v1-source` và self-test lên trước các lệnh đó, đồng thời thêm regression guard để thứ tự này không bị đảo lại. Các kiểm tra native và installer vẫn chạy sau khi toolchain/dependency đã sẵn sàng.
+
+**Kiểm tra source sau sửa:** 27/27 npm-run checks/self-tests trả mã 0; 19/19 file Node script qua `node --check`; 17/17 TS/TSX qua TypeScript transpile-only (0 syntax diagnostics, không thay thế type-check); 4/4 JSON, 2/2 TOML và 5/5 YAML hợp lệ; 9/9 SQLite migrations áp dụng được trên SQLite in-memory, `integrity_check=ok`, 0 foreign-key violations. Không thấy file API key, database cá nhân hoặc signing key trong archive; `.gitignore` đã bổ sung `apikey.txt`, database và key/certificate patterns.
+
+**Build limitation:** đã thử cài frontend dependencies bằng npm nhưng lệnh cài đặt bị timeout; `node_modules` và lockfile không được tạo. Môi trường hiện tại là Linux, không có Rust/Cargo hoặc PowerShell 7, nên không thể thực hiện TypeScript full type-check/build, Cargo tests/Clippy hoặc tạo NSIS/MSI Windows installer ở đây. Windows build cần được chạy lại trên GitHub Actions sau khi người dùng commit/push bản source này.
+
+---
+
 ## Cập nhật triển khai — Agent Policy Evaluation Harness (26/12/2026)
 
 Đã bổ sung một bộ kiểm thử policy offline cho các ranh giới quan trọng của Agent, dựa trên source `Xyloraq-v1.0.0-skills-reference-context-hardening.zip` làm baseline. Không đổi version ứng dụng và không đưa provider/framework ngoài vào runtime.
@@ -500,3 +519,12 @@ Lấy `Xyloraq-v1.0.0-skills-reference-context-hardening.zip` (SHA-256 baseline 
 - Aggregate verifier vẫn báo 12 blockers: hai lockfiles; Computer Control Windows acceptance; signed NSIS/MSI workflow; protected signing environment; clean-VM install/update-channel test; updater interruption/recovery; Rust 1.94.0; Cargo; PowerShell 7; Windows host; frontend type dependencies.
 
 **Trạng thái bàn giao:** source v1.0.0 RC đã được rà soát và đóng gói cho practical testing. Đây không phải Stable Release đã build/ký/kiểm chứng trên Windows. Các blocker và lệnh kiểm tra còn lại nằm trong README, plan và task.
+
+
+## Cập nhật — Đóng gói Windows cho người dùng cuối (26/12/2026)
+
+Đã bổ sung `scripts/package-windows-installers.ps1` để chuẩn bị thư mục artifact gồm NSIS `-setup.exe` và MSI sau khi Tauri build, kèm `START-HERE.txt`, trạng thái chữ ký và `SHA256SUMS.txt`; GitHub Actions cung cấp artifact để tải dưới dạng một ZIP. `.github/workflows/windows-build.yml` có `workflow_dispatch`, chạy build trên Windows runner, tạo artifact tên `Xyloraq-v1.0.0-Windows-Installers` (GitHub cho tải dưới dạng một ZIP) và lưu 14 ngày. Thêm checker `check-windows-installer.mjs` vào quality CI, Windows CI và verifier tổng.
+
+Máy người dùng cuối không cần Rust/Cargo/Node/npm/Visual Studio; đó chỉ là công cụ trên máy/runner biên dịch source. NSIS được cấu hình current-user. WebView2 giữ chế độ `downloadBootstrapper` silent; Windows 10/11 được hỗ trợ thường đã có runtime, nếu thiếu cần Internet để bootstrapper tải runtime. Không chuyển sang offlineInstaller vì sẽ tăng khoảng 127 MB và không cần thiết cho nhóm Windows mục tiêu.
+
+**Chưa có installer binary được tạo trong workspace:** host hiện là Linux, không có Rust/Cargo, MinGW, NSIS hay WiX và không có DNS tới registry/GitHub. Chưa có repository Xyloraq trong các repository GitHub được kết nối (repo hiện có là dự án khác); workflow cần chạy trong một repository Xyloraq trên Windows GitHub Actions để sinh artifact. Chỉ có source workflow và script được xác minh; chưa tuyên bố build/launch native đã đạt. Bản build preview không ký số và không phải Stable Release.

@@ -1,5 +1,20 @@
 # Xyloraq — Task Tracker
 
+## GitHub Actions setup-node cache failure — fixed in source (2026-12-27)
+
+- [x] Disable `actions/setup-node` automatic npm caching in `quality.yml`, `windows-build.yml`, `dependency-bootstrap.yml` and `release-windows.yml` until a reviewed `package-lock.json` is committed.
+- [x] Extend `check-github-actions-pinning.mjs` to require `package-manager-cache: false` for every setup-node step and reject a missing setting in a negative fixture.
+- [x] Run the Windows aggregate source verifier before Cargo/npm can create untracked lockfiles, so normal installer CI does not confuse generated build files with reviewed repository lockfiles.
+- [x] Add a negative fixture that rejects moving the Windows aggregate verifier after Cargo/npm dependency operations.
+- [x] Keep Node.js `22.16.0`, npm `10.9.2`, all approved immutable action SHAs and the existing npm install / lockfile bootstrap behavior unchanged.
+- [x] Run the action-pin/cache checker locally against all four workflows and its unsafe fixtures.
+- [!] A new GitHub Actions run is still required to verify the fix on GitHub-hosted runners.
+- [x] Re-run all 27 npm-run source checks/self-tests; all returned exit code 0.
+- [x] Validate 19 Node scripts, 17 TS/TSX syntax transpilations, 4 JSON, 2 TOML, 5 YAML and all 9 SQLite migrations; integrity check `ok`, zero foreign-key violations.
+- [!] Full frontend dependency installation/type-check and Windows installer build are still unverified: npm install timed out here and this environment has no Windows, Rust/Cargo or PowerShell 7.
+- [!] Native Rust tests, frontend build and Windows installer creation remain dependent on the Windows workflow succeeding.
+
+
 ## Final source audit and user-test handoff — 2026-12-26
 
 - [x] Rebase the handoff source on `Xyloraq-v1.0.0-skills-reference-context-hardening.zip` and preserve the Agent Policy Evaluation Harness and Skills filesystem regression additions.
@@ -1616,3 +1631,16 @@ Acceptance:
 - [x] Transpiled all 16 TypeScript/TSX files with the available global TypeScript compiler without syntax diagnostics. This is not a full type-check or production build.
 - [x] Verified the final ZIP CRC and SHA-256 after extracting and rechecking the source.
 - [!] Registry DNS, missing Cargo/Rust and missing Windows/PowerShell prevent lockfile generation, complete build, native tests and signed packaging.
+
+
+## End-user Windows installer packaging — source implemented
+
+- [x] Keep NSIS and MSI bundle targets; NSIS is configured for current-user installation.
+- [x] Add a Windows package staging script that checks one NSIS setup and one MSI, includes a user-facing first-run note and SHA-256 checksums, and prepares one installer folder; GitHub Actions offers the uploaded artifact as one ZIP.
+- [x] Wire the package script into the manual Windows CI workflow and upload a named artifact ZIP containing `SHA256SUMS.txt`.
+- [x] Add source-policy regression checks for installer target, current-user mode, WebView2 fallback, preview updater-disabled state and package contents.
+- [!] Run the Windows workflow in a Xyloraq GitHub repository and download the generated installer artifact.
+- [!] Install and launch on a clean Windows 10/11 VM; test WebView2 bootstrapper fallback and confirm no developer toolchain is needed.
+- [!] Configure Authenticode signing before public distribution.
+
+**Boundary:** the package workflow is source code only until it runs on a Windows GitHub Actions runner. No `.exe`/`.msi` is claimed to have been built by this workspace.

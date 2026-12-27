@@ -646,3 +646,19 @@ A feature is not done merely because the UI exists. Every feature must have:
 - This is a versioned source snapshot, not a claim that a Stable Release has been produced. Do not create or push tag `v1.0.0`, publish an installer or describe Xyloraq as Windows-verified until the strict readiness report is clear and the Windows acceptance matrix below has passed.
 
 Release acceptance remains blocked by: reviewed `package-lock.json`; reviewed `src-tauri/Cargo.lock`; 0.8.x Computer Control native Windows acceptance; successful protected signed NSIS/MSI pipeline; verified GitHub `signed-release` environment and owner-held signing material; clean-VM installation and installer-specific updater channels; updater interruption/recovery tests.
+
+
+## GitHub Actions setup-node cache and lockfile sequencing
+
+- Until the reviewed npm lockfile is committed, all `actions/setup-node` steps explicitly set `package-manager-cache: false`. This prevents setup-node's automatic package-manager detection from failing before workflow steps run when `packageManager` is declared but the lockfile is not yet present.
+- The dependency-bootstrap workflow remains responsible for generating and validating lockfiles as reviewable artifacts. It must not use automatic setup-node caching as a substitute for that process.
+- `check-github-actions-pinning.mjs` enforces both immutable external action references and the setup-node cache setting. Once the npm lockfile is committed and the checker is deliberately revised, automatic caching can be restored with the lockfile as its cache key input.
+- The Windows build workflow runs `verify:v1-source` before Cargo/npm dependency commands can generate ephemeral untracked lockfiles. The later native tests and installer build still run after the required toolchain and dependencies are installed.
+- This source fix only removes the current workflow startup failure; it does not prove Cargo compilation, frontend type-checking, Windows native integration or installer production.
+
+## End-user Windows installer packaging
+
+- User machines receive a prebuilt NSIS `-setup.exe` (recommended) or MSI and do not require Rust, Cargo, Node.js, npm or Visual Studio.
+- The NSIS installer remains current-user scoped. WebView2 uses the silent download bootstrapper fallback; offline installation is not promised.
+- The manual Windows CI workflow stages both installers in one artifact folder, includes `START-HERE.txt` and `SHA256SUMS.txt`, and uploads a 14-day GitHub Actions artifact that GitHub offers as one ZIP download.
+- Preview installers are unsigned unless Authenticode signing is separately configured. This pipeline does not publish a stable release or enable the updater.

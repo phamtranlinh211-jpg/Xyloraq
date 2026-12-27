@@ -201,6 +201,16 @@ Open **Settings → Privacy & security → Backup & recovery** in the native des
 
 Only backups with a valid sequential Xyloraq migration history from schema v1 through v9 are accepted; older supported schemas are migrated forward on startup. The current implementation limits a backup file to 8 GiB. Backups are not encrypted and should be protected like the original local database. Restoring application history does not restore provider credentials from the operating-system credential store, and Agent recovery still marks uncertain executions `unknown` rather than replaying them.
 
+## Use a prebuilt Windows installer (end users)
+
+An already-built Xyloraq installer is a normal Windows application package. The target computer does **not** need Rust, Cargo, Node.js, npm, Visual Studio or developer build tools. Those are needed only by the machine/CI runner that compiles the source.
+
+For an individual Windows user, use the NSIS file ending in `-setup.exe`; it is configured for the current Windows user and normally does not require administrator rights. The `.msi` is provided as an alternative for managed installation. Run the installer, then launch Xyloraq from the Start Menu.
+
+Xyloraq's Windows build statically links the Visual C++ runtime. It also uses WebView2. Windows 11 and supported Windows 10 releases normally include WebView2. If it is missing, the installer uses Tauri's silent `downloadBootstrapper` mode, which requires internet access to download Microsoft's bootstrapper. This is not an offline WebView2 bundle.
+
+To obtain the testing installer, the source must first be present in a GitHub repository you control. Open **Actions → Windows build → Run workflow** and start the run on the `main` branch. When it finishes successfully, download the artifact named `Xyloraq-v1.0.0-Windows-Installers`; GitHub provides it as one ZIP containing both installers, `START-HERE.txt` and `SHA256SUMS.txt`. This preview build is unsigned unless a separate Authenticode signing setup is configured; it is not the official signed release.
+
 ## 9. Build and release Windows installers
 
 ### Local development build
@@ -252,6 +262,13 @@ ketluan.md              Source review, open-source research and technical recomm
 SECURITY.md             Security reporting and capability boundaries
 CONTRIBUTING.md         Contribution workflow
 ```
+
+## GitHub Actions dependency cache behavior
+
+- All `actions/setup-node` steps currently set `package-manager-cache: false`. This is intentional while `package-lock.json` is not yet reviewed and committed: setup-node otherwise auto-detects `packageManager: npm@10.9.2`, enables npm caching, and fails before later steps when no supported lockfile exists.
+- Keep this setting until `package-lock.json` is committed and verified. After that, npm caching may be re-enabled deliberately with the lockfile present; do not generate or commit a fabricated lockfile just to satisfy caching.
+- Windows build CI runs the aggregate source verifier before Cargo/npm can create temporary untracked lockfiles, while the individual native/build checks run after toolchain/dependency setup. This keeps the source gate meaningful without making a CI-generated lockfile look like a reviewed repository lockfile.
+- `npm run check:github-actions` validates immutable action pins and verifies that automatic setup-node caching remains disabled while the lockfile is absent. Its self-test rejects a setup-node step that omits this setting.
 
 ## 11. Development rules
 

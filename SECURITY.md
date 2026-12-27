@@ -231,3 +231,8 @@ This source includes the opt-in MCP stdio and Agent Skills foundations, 0.8.x Co
 - No `package-lock.json` or `src-tauri/Cargo.lock` is included because the package registry could not be resolved and Cargo was unavailable during source preparation. No fabricated lockfile is accepted.
 - No Rust compilation, Clippy, PowerShell release execution, Authenticode signing, NSIS/MSI packaging, Windows UI Automation/input test, clean-VM install, or live updater rollback test is claimed. These require a real Windows runner/VM and owner-provisioned credentials.
 - Do not push the `v1.0.0` tag until strict readiness is clear, all dependency locks are reviewed, and the protected Windows release workflow plus clean-VM acceptance tests have passed.
+
+
+## Windows installer preview boundary
+
+The manual Windows build workflow can package an unsigned NSIS setup executable and MSI for user testing. The installer artifact ZIP includes SHA-256 checksums and a warning that the preview is unsigned. Do not treat an unsigned preview as an official trusted release; verify its origin and checksums. Target PCs do not need the source-build toolchain. WebView2 installation uses Tauri's silent download-bootstrapper fallback and may require Internet access if the runtime is absent.

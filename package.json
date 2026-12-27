@@ -37,7 +37,9 @@
     "test:tool-gateway": "node scripts/check-tool-gateway.mjs --self-test",
     "test:ui-consistency": "node scripts/check-ui-consistency.mjs --self-test",
     "test:v1-source": "node scripts/verify-v1-source.mjs --self-test",
-    "verify:v1-source": "node scripts/verify-v1-source.mjs"
+    "verify:v1-source": "node scripts/verify-v1-source.mjs",
+    "check:windows-installer": "node scripts/check-windows-installer.mjs",
+    "test:windows-installer": "node scripts/check-windows-installer.mjs --self-test"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
