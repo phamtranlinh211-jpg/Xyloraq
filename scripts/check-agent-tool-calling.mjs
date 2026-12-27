@@ -277,7 +277,7 @@ if (has(process.argv, '--self-test')) {
     ['expose MCP tools without a live connection', { ...fixture, mcp: fixture.mcp.replace(/let connected\s*=\s*!session\.is_retired\(\)\s*&&\s*!client\.is_closed\(\)\s*&&\s*!client\.peer\(\)\.is_transport_closed\(\);/, 'let connected = true;') }],
     ['skip MCP schema validation', { ...fixture, mcp: fixture.mcp.replace('validate_tool_arguments(&schema, arguments)?;', 'Ok(())?;') }],
     ['skip MCP generic approval synchronization', { ...fixture, agent: fixture.agent.replace(/decide_agent_mcp_approval\s*\(\s*&mut transaction,\s*execution_id,\s*approved,\s*now\s*\)\s*\.await\?;/, 'let _ = approved;') }],
-    ['execute MCP before explicit approval', { ...fixture, mcp: fixture.mcp.replace('if approval.status != "approved" { return Err("MCP tool call must be explicitly approved before execution.".to_string()); }', 'if false { return Err("blocked".to_string()); }') }],
+    ['execute MCP before explicit approval', { ...fixture, mcp: fixture.mcp.replace(/if approval\.status != "approved"\s*\{\s*return Err\("MCP tool call must be explicitly approved before execution\."\.to_string\(\)\);\s*\}/, 'if false { return Err("blocked".to_string()); }') }],
     ['allow replay after unknown MCP outcome', { ...fixture, mcp: fixture.mcp.replace('fn mcp_outcome_requires_session_retirement(status: &str) -> bool {\n    status == "unknown"', 'fn mcp_outcome_requires_session_retirement(status: &str) -> bool {\n    false') }],
   ];
   const baselineErrors = validateAgentToolCalling(fixture);
