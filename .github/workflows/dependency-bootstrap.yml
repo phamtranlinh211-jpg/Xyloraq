@@ -14,12 +14,21 @@ on:
       - "package-lock.json"
       - "src-tauri/Cargo.toml"
       - "src-tauri/Cargo.lock"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".cargo/config.toml"
+      - ".github/workflows/dependency-bootstrap.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "src-tauri/Cargo.toml"
+      - "src-tauri/Cargo.lock"
 
 jobs:
   generate-lockfiles:
     if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip-bootstrap]'))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -65,6 +74,8 @@ jobs:
       - name: Fetch exact Cargo dependencies
         run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
 
+      - name: Verify v1.0.0 source gates
+        run: npm run verify:v1-source
       - name: Test v1.0.0 source verifier
         run: npm run test:v1-source
 
