@@ -15,6 +15,14 @@ src-tauri/gen/
 release-artifacts/
 *.pfx
 *.p12
+*.pem
+*.key
+
+# Local API keys and personal application data
+apikey.txt
+*.db
+*.db-shm
+*.db-wal
 
 # Temporary same-volume release publication staging
 .xyloraq-release-publish-*/
