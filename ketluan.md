@@ -13,7 +13,7 @@
 
 - Quality checks đạt **38/38** trên commit `acdc4e5`: [run](https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52127040378).
 - Format Rust thành công trên các commit trước; các lượt format tiếp theo không báo khác biệt source.
-- Audit artifact sau SQLx 0.9.1: npm audit có **0 vulnerabilities**; Cargo Audit không còn báo advisory SQLite/RSA. Windows-target audit còn `RUSTSEC-2026-0724` (`zbus`) do lockfile vẫn chứa backend Linux của keyring. Workflow mới kiểm tra `cargo tree --target x86_64-pc-windows-msvc` và chỉ ignore advisory nếu `zbus` thật sự vắng khỏi dependency graph Windows; nếu có, audit vẫn fail. **Kết quả của audit workflow mới chưa hoàn tất tại thời điểm ghi chú.**
+- Audit artifact sau SQLx 0.9.1: npm audit có **0 vulnerabilities**; Cargo Audit có **0 vulnerabilities**. `windows-dependency-tree.txt` xác nhận Windows target không chứa `rsa`, `zbus`, `zbus_names` hoặc `zvariant`; workflow chỉ ignore RSA/zbus advisories khi các crate tương ứng vắng khỏi dependency tree Windows. Cargo Audit vẫn ghi nhận các crate *unmaintained* (`unsafe-libyaml`, `zbus_names`, `zvariant`, `zvariant_derive`) dưới dạng warning; đây không phải mục vulnerabilities và cần được theo dõi/nâng cấp riêng.
 - Windows build với SQLx 0.8.6 trước đây đã qua Rust tests, Clippy, `npm ci` và TypeScript production build, đang tới đóng gói installer; đây không thay thế build SQLx 0.9.1.
 - Windows build SQLx 0.9.1 từng lộ lỗi API `SqlSafeStr` do `format!` query; đã sửa bằng SQL literal tĩnh. Lượt Windows build trên commit `00fe1e7` đang chạy Rust tests tại thời điểm ghi chú; lượt mới nhất trên `acdc4e5` mới đang qua source gates. Chưa có bằng chứng build installer SQLx 0.9.1 thành công.
 
