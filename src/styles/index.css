@@ -1097,3 +1097,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .update-progress-row { display: flex; align-items: center; gap: 12px; padding: 8px 0 10px; color: var(--text-muted); font-size: 9px; }
 .update-progress-row progress { width: min(240px, 42%); height: 7px; accent-color: var(--accent); }
 .settings-inline-note { margin: 2px 0 10px; color: var(--text-faint); font-size: 9px; line-height: 1.6; }
+
+/* Full, scrollable consent surface for local MCP process execution. */
+.mcp-launch-backdrop { position: fixed; z-index: 90; inset: 0; display: flex; align-items: center; justify-content: center; padding: 22px; background: rgba(12, 18, 29, .62); backdrop-filter: blur(4px); }
+.mcp-launch-dialog { display: flex; flex-direction: column; gap: 12px; width: min(720px, calc(100vw - 32px)); max-height: min(88vh, 820px); overflow-y: auto; padding: 17px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text); box-shadow: 0 22px 70px rgba(0,0,0,.32); animation: pop-in .14s ease-out; }
+.mcp-launch-dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mcp-launch-dialog-heading > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: 13px; }
+.mcp-launch-dialog-heading small { color: var(--text-muted); font-size: 9px; overflow-wrap: anywhere; }
+.mcp-launch-dialog-label { margin: 0; color: var(--text-muted); font-size: 9px; font-weight: 800; letter-spacing: .45px; }
+.mcp-launch-argv { min-height: 76px; max-height: 34vh; overflow: auto; margin: 0; padding: 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-soft); color: var(--text); font: 10px/1.6 'Cascadia Code', 'Consolas', monospace; white-space: pre; overflow-wrap: normal; user-select: text; }
+.mcp-launch-metadata { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.mcp-launch-metadata strong { color: var(--text-strong); font-size: 8px; text-transform: uppercase; letter-spacing: .45px; }
+.mcp-launch-warning { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px; border: 1px solid rgba(193,140,78,.32); border-radius: 8px; background: rgba(193,140,78,.09); color: var(--text-muted); font-size: 9px; line-height: 1.6; }
+.mcp-launch-warning > svg { flex: 0 0 auto; color: #bd8a45; margin-top: 1px; }
+.mcp-launch-dialog .extension-form-actions { justify-content: flex-end; }
+@media (max-width: 600px) { .mcp-launch-backdrop { padding: 10px; } .mcp-launch-dialog { width: 100%; padding: 13px; } .mcp-launch-metadata { grid-template-columns: 1fr; } .mcp-launch-argv { max-height: 30vh; } }

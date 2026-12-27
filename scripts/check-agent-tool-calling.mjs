@@ -15,7 +15,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     return start >= 0 && end > start ? source.slice(start, end) : '';
   };
 
-  const parser = section(agent, 'fn parse_generated_tool_decision(', '\nfn build_agent_tool_prompt(');
+  const parser = section(agent, 'fn parse_generated_tool_decision(', '\nfn build_agent_tool_prompt(').replace(/\s+/g, ' ');
   const prompt = section(agent, 'fn build_agent_tool_prompt(', '\nasync fn reset_agent_turn_claim(');
   const proposeTurn = section(agent, 'pub async fn generate_agent_tool_proposal(', '\nfn build_agent_plan_prompt(');
   const complete = section(agent, 'async fn complete_agent_prompt(', '\nfn build_agent_tool_prompt(');
@@ -41,7 +41,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     'Tool decision parsing must enforce a 64 KiB response cap.');
   requireCheck(agent.includes('#[serde(rename_all = "camelCase", deny_unknown_fields)]\nstruct GeneratedToolDecision'),
     'Generated tool decisions must use camelCase and reject unknown fields.');
-  requireCheck(parser.includes('allowed_tools.iter().any') && parser.includes('Value::as_str')
+  requireCheck(/allowed_tools\s*\.iter\s*\(\)\s*\.any/.test(parser) && parser.includes('Value::as_str')
     && parser.includes('parsed.arguments.as_ref().is_some_and(Value::is_object)')
     && parser.includes('parsed.reason'),
   'The parser must enforce exact tool allowlisting, object arguments and a bounded reason.');
@@ -236,7 +236,7 @@ if (process.argv.includes('--self-test')) {
   const resumeStart = fixture.agent.indexOf('pub(crate) async fn prepare_agent_run_resume(');
   const resumeWithoutUnknownGuard = fixture.agent.slice(0, resumeStart) + fixture.agent.slice(resumeStart).replace("status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')", "status IN ('proposed', 'awaiting_approval', 'approved', 'running')");
   const unsafe = [
-    ['allow unlisted tool names', { ...fixture, agent: fixture.agent.replace('allowed_tools.iter().any', 'allowed_tools.iter().all') }],
+    ['allow unlisted tool names', { ...fixture, agent: fixture.agent.replace(/allowed_tools\s*\.iter\(\)\s*\.any/, 'allowed_tools.iter().all') }],
     ['accept unknown JSON properties', { ...fixture, agent: fixture.agent.replace('#[serde(rename_all = "camelCase", deny_unknown_fields)]\nstruct GeneratedToolDecision', '#[serde(rename_all = "camelCase")]\nstruct GeneratedToolDecision') }],
     ['expose a shell tool', { ...fixture, agent: fixture.agent.replace('"name": "workspace.create_file"', '"name": "terminal.run"') }],
     ['skip explicit approval for writes', { ...fixture, agent: fixture.agent.replace('"requiresApproval": true', '"requiresApproval": false') }],

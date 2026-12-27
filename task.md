@@ -147,6 +147,13 @@
 
 **Current boundary:** MCP aliases are visible to Agent Tasks only while trusted, enabled and connected. A tool proposal pauses the run for an explicit approval, the backend then calls the common MCP executor, and the user must start a new Agent run to continue. MCP servers are child processes with the current user's privileges and are not sandboxed by Xyloraq. This does not add shell, process execution, Terminal or Computer Control to Agent Tasks, and does not make MCP external side effects exactly-once.
 
+## MCP discovery timeout and launch-consent clarity — 2026-12-27
+
+- [x] Bound MCP `tools/list` discovery to 30 seconds after process initialization; retire and best-effort close a session when discovery times out.
+- [x] Show executable and argument vector as exact JSON in the Connect & inspect confirmation instead of joining them into an ambiguous shell-like string.
+- [x] Add Tool Gateway regression fixtures for unbounded discovery and ambiguous command previews.
+- [ ] Verify timeout behavior and child-process termination with deliberately stalled MCP stdio servers on Windows.
+
 ## Agent Runtime implementation — AI plan generation (2026-12-26)
 
 **Scope:** implement the first model-driven capability without bypassing existing permissions: AI-assisted plan generation only. This does not claim that the autonomous tool loop, MCP auto-routing, Skills activation or terminal/computer execution has been implemented.
@@ -1651,3 +1658,13 @@ Acceptance:
 - [x] Replace the ordinary quoted Rust format string with a raw string literal in `build_agent_skill_reference_selection_prompt`; preserve the escaped JSON braces required by `format!`.
 - [x] Extend `check-skill-reference-runtime.mjs` to reject regressions that put embedded JSON quotes back into an ordinary Rust string (21 unsafe fixtures).
 - [!] Run `cargo fmt --check`, `cargo test` and the Windows build on the GitHub runner; these must still be confirmed by CI.
+
+
+### MCP launch consent and Tauri command-surface follow-up — 2026-12-27
+
+- [x] Replace local MCP launch `window.confirm` with a dedicated accessible dialog that presents the complete JSON argv in a scrollable region.
+- [x] Explain that the Windows stdio launcher starts executables directly and `.cmd`/`.bat` wrappers are not launched through a shell; adjust the Node example to `node.exe` plus the server entrypoint.
+- [x] Bound MCP `tools/list` discovery to 30 seconds and quarantine the exact retired session, disabling it and cancelling linked unclaimed approvals.
+- [x] Add Tool Gateway regression fixtures for timeout, retirement cleanup, argv clarity and full consent display.
+- [ ] Before adding another Tauri window/webview, introduce `AppManifest::commands` with explicit capability grants for the commands each window requires; the current app has only the `main` window.
+- [!] Run Windows native MCP consent/timeout tests and Rust compilation with the pinned toolchain; the current Linux workspace cannot confirm these platform behaviors.

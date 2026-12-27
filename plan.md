@@ -565,6 +565,15 @@ The 0.9.0 development source milestone may begin while 0.8.x Windows-only accept
 - Keep known complete tool-level errors as `failed` and completed responses as `succeeded`; only uncertain/incomplete outcomes trigger session retirement. This is not exactly-once execution for external systems.
 - Benchmark against a local SQLite fixture built from the project migrations with 1,500 Agent tasks, 45,000 Agent approvals and 100,000 MCP history rows. Query plans selected the intended indexes; median MCP history lookup moved from ~31.9 ms to ~0.039 ms, pending-approval count from ~1.70 ms to ~0.0039 ms, task approval history from ~2.95 ms to ~0.019 ms, and global task listing from ~0.33 ms to ~0.093 ms. These are local Python/SQLite figures, not Rust/SQLx or Windows production guarantees.
 
+### MCP discovery and process-consent hardening — v1.0.0 RC (2026-12-27)
+
+- Bound post-connect MCP `tools/list` pagination to 30 seconds in addition to the 30-second protocol initialization limit. A discovery timeout marks the session retired before a best-effort bounded close, preventing an unresponsive server from holding the session mutex indefinitely.
+- Render the local process executable and `argv` as a complete JSON array in a dedicated, scrollable Connect & inspect consent dialog. Do not rely on a native `window.confirm` message for potentially long command text.
+- Clarify Windows direct-process launch: use an executable `.exe` (or `node.exe` with a server script argument); `.cmd` and `.bat` aliases are not invoked through a shell.
+- Extend the Tool Gateway regression checker with unsafe fixtures for unbounded discovery, stale retired sessions, joined/ambiguous command previews and a truncated/native launch confirmation.
+- The source checker and JavaScript fixtures pass in the current environment; Rust compilation and live MCP behavior still require the pinned Windows toolchain and an actual test server.
+- Tauri's default application-command surface is documented for future work: before adding a second window/webview, generate per-command permissions with `AppManifest::commands` and apply least-privilege capability grants. The current build contains only the `main` window.
+
 ### Rust-owned Agent Run Controller — source milestone (2026-12-26)
 
 - The UI starts a Rust worker via `start_agent_run`; progress and terminal status are emitted through `xyloraq-agent-run` and persisted in `agent_runs`.

@@ -105,6 +105,10 @@ function formatJsonPreview(raw: string): string {
   }
 }
 
+function formatMcpArgv(command: string, args: string[], pretty = false): string {
+  return JSON.stringify([command, ...args], null, pretty ? 2 : undefined);
+}
+
 function parseArgumentList(raw: string): string[] {
   const parsed: unknown = JSON.parse(raw || "[]");
   if (!Array.isArray(parsed) || parsed.length > 64 || parsed.some((item) => typeof item !== "string" || item.length > 4096)) {
@@ -143,6 +147,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   const [selectedToolId, setSelectedToolId] = useState("");
   const [toolQuery, setToolQuery] = useState("");
   const [showServerForm, setShowServerForm] = useState(false);
+  const [pendingConnectServer, setPendingConnectServer] = useState<McpServerRecord | null>(null);
   const [serverName, setServerName] = useState("");
   const [serverCommand, setServerCommand] = useState("");
   const [serverArgs, setServerArgs] = useState("[]");
@@ -158,6 +163,15 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
 
   const selectedServer = servers.find((server) => server.id === selectedServerId) ?? null;
   const selectedTool = tools.find((tool) => tool.id === selectedToolId) ?? null;
+
+  useEffect(() => {
+    if (!pendingConnectServer || busy) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPendingConnectServer(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [pendingConnectServer, busy]);
 
   const refreshServers = useCallback(async () => {
     const next = await invoke<McpServerRecord[]>("list_mcp_servers");
@@ -262,12 +276,12 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
     }
   }
 
-  async function connectServer(server: McpServerRecord) {
-    const commandPreview = [server.command, ...server.args].join(" ");
-    const accepted = window.confirm(
-      `Start this local MCP process now?\n\nName: ${server.name}\nCommand: ${commandPreview}\nWorking directory: ${server.workingDirectory || "Inherited app working directory"}\nEnvironment variable names: ${server.envKeys.length ? server.envKeys.join(", ") : "None"}\n\nSaved environment values are not displayed. The process can execute code with your Windows user permissions. Review the command and only connect servers you trust.`,
-    );
-    if (!accepted) return;
+  function connectServer(server: McpServerRecord) {
+    setPendingConnectServer(server);
+  }
+
+  async function startMcpServer(server: McpServerRecord) {
+    setPendingConnectServer(null);
     setBusy(true);
     try {
       const discovered = await invoke<McpToolRecord[]>("connect_mcp_server", { serverId: server.id });
@@ -278,6 +292,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       onToast(`Connected to ${server.name}. Review its ${discovered.length} discovered tool(s) before trusting or enabling it.`);
     } catch (error) {
       onToast(`Could not connect MCP server: ${errorText(error)}`);
+      await refreshServers().catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -345,6 +360,8 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       onToast("MCP tool catalog refreshed.");
     } catch (error) {
       onToast(`Could not refresh MCP tools: ${errorText(error)}`);
+      setPendingApproval((current) => current?.serverId === server.id ? null : current);
+      await Promise.all([refreshServers(), refreshServerDetails(server.id)]).catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -478,12 +495,12 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
 
           {showServerForm && (
             <form className="extension-form-card" onSubmit={(event) => void createServer(event)}>
-              <div className="extension-form-title"><TerminalSquare size={16} /><div><strong>New local MCP server</strong><small>Stdio only in this release. The command is started directly without a shell.</small></div></div>
+              <div className="extension-form-title"><TerminalSquare size={16} /><div><strong>New local MCP server</strong><small>Stdio only in this release. Xyloraq calls a native executable (.exe) directly, such as node.exe with a server script path; it does not automatically invoke a shell for .cmd/.bat aliases.</small></div></div>
               <div className="extension-form-grid">
                 <label>Display name<input value={serverName} onChange={(event) => setServerName(event.target.value)} maxLength={80} placeholder="Filesystem tools" required /></label>
-                <label>Executable / command<input value={serverCommand} onChange={(event) => setServerCommand(event.target.value)} maxLength={512} placeholder="npx or C:\\Tools\\server.exe" required /></label>
+                <label>Executable / command<input value={serverCommand} onChange={(event) => setServerCommand(event.target.value)} maxLength={512} placeholder="C:\\Program Files\\nodejs\\node.exe or C:\\Tools\\server.exe" required /></label>
               </div>
-              <label>Arguments as JSON array<textarea rows={3} value={serverArgs} onChange={(event) => setServerArgs(event.target.value)} spellCheck={false} placeholder='["-y", "@modelcontextprotocol/server-filesystem", "C:\\\\Projects"]' /></label>
+              <label>Arguments as JSON array<textarea rows={3} value={serverArgs} onChange={(event) => setServerArgs(event.target.value)} spellCheck={false} placeholder='["C:\\\\Path\\\\to\\\\server\\\\dist\\\\index.js"]' /></label>
               <label>Working directory <span className="field-optional">(optional)</span><input value={serverWorkingDirectory} onChange={(event) => setServerWorkingDirectory(event.target.value)} placeholder="C:\\Projects" /></label>
               <label>Environment variables <span className="field-optional">(optional; one KEY=value per line)</span><textarea rows={3} value={serverEnvironment} onChange={(event) => setServerEnvironment(event.target.value)} spellCheck={false} placeholder="GITHUB_TOKEN=your-token&#10;SERVICE_URL=https://example.invalid" /></label>
               <div className="extension-form-footnote"><ShieldCheck size={14} /> Environment values are stored in the Windows credential store. Only variable names are saved in SQLite.</div>
@@ -509,7 +526,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
               {selectedServer ? (
                 <div className="mcp-server-detail">
                   <div className="mcp-detail-title"><div><h3>{selectedServer.name}</h3><small>{selectedServer.transport.toUpperCase()} · Added {formatDate(selectedServer.createdAt)}</small></div><button type="button" className="icon-danger-button" onClick={() => void removeServer(selectedServer)} aria-label="Remove MCP server" title="Remove server"><Trash2 size={15} /></button></div>
-                  <div className="mcp-command-preview"><span>COMMAND</span><code>{[selectedServer.command, ...selectedServer.args].join(" ")}</code>{selectedServer.workingDirectory && <small>Working directory: {selectedServer.workingDirectory}</small>}{selectedServer.envKeys.length > 0 && <small>Credential variables: {selectedServer.envKeys.join(", ")}</small>}</div>
+                  <div className="mcp-command-preview"><span>EXECUTABLE / ARGV (JSON)</span><code>{formatMcpArgv(selectedServer.command, selectedServer.args)}</code>{selectedServer.workingDirectory && <small>Working directory: {selectedServer.workingDirectory}</small>}{selectedServer.envKeys.length > 0 && <small>Credential variables: {selectedServer.envKeys.join(", ")}</small>}</div>
                   <div className="mcp-status-actions">
                     {!selectedServer.connected ? <button type="button" className="secondary-button" onClick={() => void connectServer(selectedServer)} disabled={busy}><Plug size={14} /> Connect & inspect</button> : <button type="button" className="secondary-button" onClick={() => void disconnectServer(selectedServer)}><Power size={14} /> Disconnect</button>}
                     <button type="button" className="secondary-button" onClick={() => void refreshCatalog(selectedServer)} disabled={!selectedServer.connected || busy}><RefreshCw size={14} /> Refresh tools</button>
@@ -571,6 +588,48 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
           </article>)}</div> : <div className="extension-empty-state compact"><Sparkles size={23} /><h3>No skills discovered</h3><p>Place a folder containing a valid SKILL.md in one of the supported locations, then scan again.</p><button type="button" className="secondary-button" onClick={() => void scanSkills()} disabled={busy}><RefreshCw size={14} /> Scan skill folders</button></div>}
           {skillPreview && <div className="skill-preview-card"><div className="skill-preview-header"><div><strong>{skillPreview.skill.name}</strong><small>{skillPreview.skill.trusted ? "Trusted skill" : "Untrusted preview · instructions are not activated"}</small></div><button type="button" className="icon-button" onClick={() => setSkillPreview(null)} aria-label="Close skill preview"><X size={15} /></button></div><pre>{skillPreview.content}</pre></div>}
         </section>
+      )}
+
+      {pendingConnectServer && (
+        <div className="mcp-launch-backdrop">
+          <section
+            className="mcp-launch-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mcp-launch-dialog-title"
+            aria-describedby="mcp-launch-dialog-warning"
+            onKeyDown={(event) => {
+              if (event.key !== "Tab") return;
+              const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not([disabled])");
+              const first = buttons.item(0);
+              const last = buttons.item(buttons.length - 1);
+              if (!first || !last) return;
+              if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+              } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+              }
+            }}
+          >
+            <div className="mcp-launch-dialog-heading">
+              <div><strong id="mcp-launch-dialog-title">Review local MCP process launch</strong><small>{pendingConnectServer.name} · This starts code on your computer</small></div>
+              <button type="button" className="icon-button" onClick={() => setPendingConnectServer(null)} aria-label="Cancel MCP launch"><X size={15} /></button>
+            </div>
+            <p className="mcp-launch-dialog-label">Exact executable and argv · JSON array</p>
+            <pre className="mcp-launch-argv">{formatMcpArgv(pendingConnectServer.command, pendingConnectServer.args, true)}</pre>
+            <div className="mcp-launch-metadata">
+              <span><strong>Working directory</strong>{pendingConnectServer.workingDirectory || "Inherited app working directory"}</span>
+              <span><strong>Configured environment names</strong>{pendingConnectServer.envKeys.length ? pendingConnectServer.envKeys.join(", ") : "None"}</span>
+            </div>
+            <p className="mcp-launch-warning" id="mcp-launch-dialog-warning"><AlertTriangle size={16} /> The process runs with your Windows user permissions and is not sandboxed. Command and argument values are stored in local SQLite without application-level encryption. Do not put secrets there; use credential-backed environment fields. Environment values are not displayed. Review the entire scrollable JSON array before continuing.</p>
+            <div className="extension-form-actions">
+              <button type="button" className="secondary-button" onClick={() => setPendingConnectServer(null)} autoFocus>Cancel</button>
+              <button type="button" className="primary-button" onClick={() => void startMcpServer(pendingConnectServer)} disabled={busy}><Plug size={14} /> Start this process</button>
+            </div>
+          </section>
+        </div>
       )}
 
       <div className="extension-footer-note"><CircleHelp size={14} /><span>MCP stdio only in this milestone. Streamable HTTP, automatic agent tool routing, plugin code execution and skill resource loading are deferred. No extension is run automatically at startup.</span></div>

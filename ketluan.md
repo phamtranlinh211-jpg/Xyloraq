@@ -537,10 +537,31 @@ GitHub Actions báo `cargo fmt --check` không parse được `src-tauri/src/age
 **Giới hạn kiểm chứng:** đã chạy Skills Reference checker và self-test trong Node thành công. Môi trường làm việc không có `rustfmt`/Cargo nên chưa thể xác nhận `cargo fmt --check` hoặc Rust compile sau sửa; cần chạy lại Windows GitHub Actions để xác nhận native parser/formatter.
 
 
-## Cập nhật — Rust formatting trong GitHub Actions (27/12/2026)
+## Sửa regression checker sau rustfmt (27/12/2026)
 
-Log mới của GitHub Actions cho thấy `cargo fmt --check` đã đọc và phân tích được `src-tauri/src/agent.rs`: lỗi parser/raw-string trước đó không còn xuất hiện trong lần chạy này. Job dừng vì `rustfmt` phát hiện nhiều vị trí trong file chưa theo chuẩn định dạng (ngắt dòng import, chữ ký hàm, chuỗi method chain, lời gọi hàm và struct literal).
+Log `verify:v1-source` trên Windows cho thấy ba checker Agent/Skills từ chối source sau khi `rustfmt` ngắt dòng biểu thức Rust: `check-agent-tool-calling.mjs`, `check-skill-runtime.mjs` và `check-agent-evaluations.mjs`. Đây là lỗi nhận diện source của checker, không phải bằng chứng parser/runtime Rust sai. Đã chuẩn hóa whitespace trong vùng kiểm tra và chuyển các assertion quan trọng sang regex chịu được line-wrap; đồng thời cập nhật mutation fixtures để chúng vẫn thực sự thay đổi code sau format. `check-skill-reference-runtime.mjs` cũng được sửa điểm bắt đầu flow để nhận dạng `let has_references = activated_skills` kể cả khi `.iter()` bị rustfmt tách dòng. Không nới lỏng các yêu cầu bảo mật hoặc xóa assertion.
 
-Đã chuẩn hóa `src-tauri/src/agent.rs` theo các khác biệt formatting đầy đủ trong log; phần cuối log được cung cấp bị cắt nên các thay đổi chỉ được áp dụng ở những đoạn có thể đối chiếu chắc chắn. Đây là chỉnh sửa định dạng, không chủ ý thay đổi logic. Khi kiểm tra source sau format, phát hiện checker đang dùng chuỗi neo quá cụ thể (`let has_references = activated_skills.iter()`); đã đổi neo sang phần khai báo ổn định `let has_references = activated_skills` để checker không phụ thuộc cách rustfmt ngắt dòng.
+**Kiểm chứng trên source đã rustfmt:** ba checker và self-test tương ứng đều pass: Agent tool-calling 31 unsafe fixtures rejected; Skills Runtime 16 unsafe fixtures rejected; Agent evaluations 17 unsafe fixtures rejected; Skill Reference Runtime 21 unsafe fixtures rejected. `node scripts/verify-v1-source.mjs` kết thúc exit code 0 với `status: blocked`; mục duy nhất trong checks không pass là `check-lockfiles.mjs` được skip có chủ đích vì `package-lock.json` và `src-tauri/Cargo.lock` chưa có. Release-readiness vẫn bị chặn bởi các mục được liệt kê trong report, không được coi là release-ready.
 
-**Trạng thái kiểm chứng:** môi trường chuẩn bị source hiện không có `rustfmt`/Cargo nên chưa thể tự chạy lại `cargo fmt --check` để xác nhận pass. Cần chạy lại đúng lệnh trên GitHub Actions sau khi thay file. Nếu còn diff, lấy toàn bộ phần output còn lại để xử lý chính xác; chưa đánh dấu formatting check là passed và chưa suy ra rằng Rust compile/test đã thành công.
+**Giới hạn:** chưa chạy `cargo fmt --check`, `cargo test`, Clippy hoặc build native trong môi trường hiện tại. Người dùng cần chạy lại `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` trên Windows; source verifier đã xác nhận các checker Node không còn lỗi false-negative do line-wrap.
+
+
+## Rà soát bổ sung — MCP availability, consent và Windows argv (27/12/2026)
+
+Đối chiếu source hiện giữ với các snapshot Xyloraq 1.0.0 đã lưu trong Library, repository GitHub và tài liệu MCP/Tauri/Rust cho thấy các điểm cần gia cố:
+
+- `refresh_tools_for_session` trước đây gọi `list_all_tools_with_max_pages(20)` nhưng thiếu timeout ở tầng ứng dụng. Page cap giới hạn số trang chứ không giới hạn thời gian chờ. Đã thêm `DISCOVERY_TIMEOUT` 30 giây; khi timeout, session được đánh dấu retired trước khi đóng best-effort trong tối đa 2 giây. `refresh_mcp_tools` sau đó gỡ đúng session đó, disable server và hủy linked unclaimed Agent approvals trong transaction.
+- Command preview trước đây ghép executable và arguments bằng dấu cách; sau đó đã chuyển sang JSON array nhưng còn nằm trong `window.confirm`. Đã thay bằng dialog riêng accessible, scrollable, giữ toàn bộ JSON argv, hỗ trợ Escape và focus trap để tránh người dùng chỉ xem được một phần nội dung. UI cũng đồng bộ server/approval state sau lỗi discovery.
+- Windows launcher sử dụng `Command::new` để gọi executable trực tiếp. Đã sửa hướng dẫn, bỏ ví dụ `npx`/`.cmd` dễ gây hiểu nhầm; với Node server, dùng `node.exe` cùng entrypoint JS làm argument. Command/args lưu ở SQLite không được application-level encryption; không đặt secret ở đó.
+- Tauri v2 mặc định cho phép các command được đăng ký bằng `invoke_handler` cho mọi window/webview. Source hiện chỉ có window `main`, nên đây là yêu cầu hardening trước khi thêm cửa sổ thứ hai, không phải một lỗi đang gây lộ command sang window khác ở bản hiện tại. Đã ghi task cần dùng `AppManifest::commands` và capability grants theo từng window; chưa áp dụng native ACL change khi chưa thể build/kiểm tra generator bằng Tauri 2.8.1 trong môi trường hiện tại.
+
+### Kiểm chứng
+
+- `node scripts/check-tool-gateway.mjs`: PASS.
+- `node scripts/check-tool-gateway.mjs --self-test`: PASS, 22 unsafe fixtures rejected.
+- Aggregate `npm run verify:v1-source`: source checks PASS; release status vẫn `blocked` do lockfiles và acceptance gates chưa hoàn thành.
+- Tham khảo MCP explicit-consent/local server guidance, Tauri capability/AppManifest docs, và Rust `std::process::Command` Windows path resolution. Discovery timeout là biện pháp availability, không phải sandbox.
+
+### Tổng kết rà soát các snapshot trước
+
+Đã lấy các archive full-source 1.0.0 gần nhất đã lưu (source verifier, practical-testing RC, installer pipeline, Agent policy evaluations và Skills reference tests), kiểm tra CRC và so sánh cấu trúc/nội dung với source đang giữ. Những bản này tạo thành lịch sử thay đổi gần nhất có thể truy xuất trong Library; các fix checker/rustfmt của lượt gần nhất được giữ trong source hiện hành. Không coi việc checker pass là bằng chứng build native đã chạy.

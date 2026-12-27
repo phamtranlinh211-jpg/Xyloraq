@@ -25,6 +25,19 @@ This source includes the opt-in MCP stdio and Agent Skills foundations, 0.8.x Co
 - This is a manifest-level review of selected direct packages and specific advisories, **not** a full dependency-graph audit. `package-lock.json` and `Cargo.lock` are not yet present, and registry access was unavailable during this work. Transitive dependency advisories remain unverified until lockfiles are generated and `npm audit`/`cargo audit` or an equivalent scanner runs against them. Dependabot is configured for npm, Cargo and GitHub Actions updates.
 - Node.js and Rust toolchains used by CI are pinned through `.nvmrc` and `rust-toolchain.toml` (Node 22.16.0, Rust 1.94.0); npm is declared as `npm@10.9.2` in `package.json`. Pinning toolchains does not replace dependency lockfiles.
 
+### MCP process launch consent and discovery availability — v1.0.0 RC hardening
+
+- The Connect & inspect action opens an application-owned, scrollable consent dialog that displays the complete executable and argument vector as a JSON array. It does not rely on a native `window.confirm` message that may clip long command text. This makes argv boundaries visible when an argument contains spaces, quotes or an empty string; it does not independently validate that a configured executable is trustworthy.
+- This Windows stdio launcher starts the configured executable directly and does not automatically invoke a shell. Use a native `.exe` path (or `node.exe` with the server script as an argument); `.cmd`/`.bat` wrappers are not executable files for this launch path. The UI and README say so explicitly.
+- MCP `tools/list` discovery is bounded to 30 seconds after initialization. If discovery times out, the session is marked retired before a best-effort two-second protocol close; the exact retired session is removed, the stored server is disabled and linked unclaimed Agent approvals are cancelled transactionally. Callers must reconnect after reviewing the server. Agent catalogs and tool execution continue to reject retired sessions.
+- The timeout is an availability bound, not a sandbox. Local MCP processes still run with the current user's permissions; configure only servers and executable paths that you trust.
+
+
+### Tauri application-command ACL boundary — future multi-window hardening
+
+- `src-tauri/build.rs` currently uses the default `tauri_build::build()` path and does not generate per-command application permissions through `AppManifest::commands`. Tauri v2 documents that, by default, commands registered with `invoke_handler` are available to all application windows/webviews; the current `tauri.conf.json` defines only one bundled window, `main`, so there is no second in-app webview to isolate today. This is a future multi-window hardening gap, not evidence that the current main window should be unable to call the commands it needs.
+- Before adding any additional window or webview, generate app-command permissions for the registered commands with the version-pinned Tauri Build API, grant only the necessary permissions to each capability, and add a regression check that no new window receives the main window's native command surface by default. A capability file that lists only core/plugin permissions must not be described as restricting these custom app commands until that manifest is in place.
+
 ### Dependency supply-chain workflow — v0.9.2
 
 - `scripts/check-lockfiles.mjs` validates npm lockfile root metadata/specifiers, HTTPS package artifact URLs and integrity hashes, then asks Cargo to resolve the project with `--locked`.

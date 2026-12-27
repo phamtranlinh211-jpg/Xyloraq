@@ -32,6 +32,7 @@ const MAX_SCHEMA_BYTES: usize = 128 * 1024;
 const MAX_ARGUMENT_BYTES: usize = 256 * 1024;
 const MAX_RESULT_BYTES: usize = 512 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(30);
 const TOOL_TIMEOUT: Duration = Duration::from_secs(90);
 const MAX_MCP_ENV_VALUE_UTF16_BYTES: usize = 2400;
 
@@ -593,13 +594,28 @@ async fn start_stdio_client(row: &McpServerRow) -> Result<McpClient, String> {
 
 async fn refresh_tools_for_session(database: &DatabaseState, state: &McpState, server_id: &str, session: &SharedMcpClient) -> Result<Vec<McpToolRecord>, String> {
     state.ensure_active()?;
-    let client = session.client.lock().await;
+    let mut client = session.client.lock().await;
     state.ensure_active()?;
     if session.is_retired() || client.is_closed() || client.peer().is_transport_closed() {
         return Err("MCP server session is closed and must be reconnected.".to_string());
     }
-    let tools = client.peer().list_all_tools_with_max_pages(20).await
-        .map_err(|error| format!("Could not discover MCP tools: {error}"))?;
+    let discovery = tokio::time::timeout(
+        DISCOVERY_TIMEOUT,
+        client.peer().list_all_tools_with_max_pages(20),
+    )
+    .await;
+    let tools = match discovery {
+        Ok(Ok(tools)) => tools,
+        Ok(Err(error)) => return Err(format!("Could not discover MCP tools: {error}")),
+        Err(_) => {
+            session.mark_retired();
+            let _ = client.close_with_timeout(Duration::from_secs(2)).await;
+            return Err(
+                "MCP server did not complete tools/list discovery within 30 seconds. The session was closed; review the server before reconnecting."
+                    .to_string(),
+            );
+        }
+    };
     if tools.items.len() > MAX_TOOLS {
         return Err(format!("MCP server exposed more than {MAX_TOOLS} tools."));
     }
@@ -819,11 +835,12 @@ async fn disconnect_mcp_locked(database: &DatabaseState, state: &McpState, serve
     Ok(())
 }
 
-async fn retire_mcp_session_after_uncertain_outcome(
+async fn retire_mcp_session(
     database: &DatabaseState,
     state: &McpState,
     server_id: &str,
     expected_session: &SharedMcpClient,
+    reason: &str,
 ) -> Result<(), String> {
     let lifecycle = state.lifecycle_lock(server_id).await;
     let _lifecycle_guard = lifecycle.lock().await;
@@ -852,12 +869,12 @@ async fn retire_mcp_session_after_uncertain_outcome(
             .bind(server_id)
             .execute(&mut *transaction)
             .await
-            .map_err(|error| format!("Could not disable MCP server after an uncertain tool outcome: {error}"))?;
+            .map_err(|error| format!("Could not disable the retired MCP server: {error}"))?;
         cancel_linked_agent_mcp_approvals(
             &mut transaction,
             Some(server_id),
             now,
-            "The MCP session was quarantined after another call had an uncertain outcome. This queued Agent approval was cancelled; reconnect and inspect the server before retrying.",
+            reason,
         ).await?;
         transaction.commit().await
             .map_err(|error| format!("Could not commit MCP session quarantine: {error}"))?;
@@ -885,11 +902,24 @@ pub async fn disconnect_mcp_server(
 pub async fn refresh_mcp_tools(database: State<'_, DatabaseState>, state: State<'_, McpState>, server_id: String) -> Result<Vec<McpToolRecord>, String> {
     validate_server_id(&server_id)?;
     state.ensure_active()?;
-    let lifecycle = state.lifecycle_lock(&server_id).await;
-    let _lifecycle_guard = lifecycle.lock().await;
-    state.ensure_active()?;
-    let session = state.sessions.lock().await.get(&server_id).cloned().ok_or("MCP server is not connected.")?;
-    refresh_tools_for_session(&database, &state, &server_id, &session).await
+    let (session, result) = {
+        let lifecycle = state.lifecycle_lock(&server_id).await;
+        let _lifecycle_guard = lifecycle.lock().await;
+        state.ensure_active()?;
+        let session = state.sessions.lock().await.get(&server_id).cloned().ok_or("MCP server is not connected.")?;
+        let result = refresh_tools_for_session(&database, &state, &server_id, &session).await;
+        (session, result)
+    };
+    if session.is_retired() {
+        retire_mcp_session(
+            &database,
+            &state,
+            &server_id,
+            &session,
+            "The MCP session stopped responding during tools/list discovery. Queued approvals were cancelled; reconnect and inspect the server before retrying.",
+        ).await?;
+    }
+    result
 }
 
 #[tauri::command]
@@ -1438,7 +1468,13 @@ async fn execute_approved_mcp_tool_inner(
         .execute(pool).await;
 
     if retire_session {
-        retire_mcp_session_after_uncertain_outcome(database, state, &approval.server_id, &session).await?;
+        retire_mcp_session(
+            database,
+            state,
+            &approval.server_id,
+            &session,
+            "The MCP session was quarantined after a tool call with an uncertain outcome. This queued Agent approval was cancelled; reconnect and inspect the server before retrying.",
+        ).await?;
     }
     let finalized = finalized.map_err(|error| format!("Could not persist MCP tool result: {error}"))?;
     if finalized.rows_affected() != 1 {
