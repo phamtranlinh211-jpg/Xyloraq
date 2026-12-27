@@ -27,7 +27,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     return start >= 0 && end > start ? source.slice(start, end) : '';
   };
 
-  const parser = section(agent, 'fn parse_generated_tool_decision(', '\nfn build_agent_tool_prompt(').replace(/\s+/g, ' ');
+  const parser = section(agent, 'fn validate_generated_tool_arguments_schema(', '\nfn build_agent_tool_prompt(').replace(/\s+/g, ' ');
   const prompt = section(agent, 'fn build_agent_tool_prompt(', '\nasync fn reset_agent_turn_claim(');
   const proposeTurn = section(agent, 'pub async fn generate_agent_tool_proposal(', '\nfn build_agent_plan_prompt(');
   const complete = section(agent, 'async fn complete_agent_prompt(', '\nfn build_agent_tool_prompt(');
@@ -53,10 +53,17 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     'Tool decision parsing must enforce a 64 KiB response cap.');
   requireCheck(has(agent, '#[serde(rename_all = "camelCase", deny_unknown_fields)]\nstruct GeneratedToolDecision'),
     'Generated tool decisions must use camelCase and reject unknown fields.');
-  requireCheck(/allowed_tools\s*\.iter\s*\(\)\s*\.any/.test(parser) && has(parser, 'Value::as_str')
-    && has(parser, 'parsed.arguments.as_ref().is_some_and(Value::is_object)')
-    && has(parser, 'parsed.reason'),
-  'The parser must enforce exact tool allowlisting, object arguments and a bounded reason.');
+  requireCheck(/allowed_tools\\s*\\.iter\\s*\\(\\)\\s*\\.find/.test(parser)
+    && has(parser, 'Value::as_str')
+    && has(parser, 'validate_generated_tool_arguments_schema(arguments, schema)?')
+    && has(parser, 'arguments.as_object()')
+    && has(parser, 'arguments.contains_key(field)')
+    && has(parser, 'schema.get("additionalProperties") == Some(&Value::Bool(false))')
+    && has(parser, 'properties.contains_key(*field)')
+    && has(parser, 'parsed.reason')
+    && has(parser, 'value.chars().count() > 1_000'),
+  'The parser must enforce exact tool allowlisting, strict schema arguments, required fields and a bounded reason.');
+
   requireCheck(has(parser, '"no_tool"') && has(parser, '"tool_call"')
     && has(parser, 'unsupported Agent action'),
   'The parser must allow only one tool_call or a no_tool decision.');
@@ -248,8 +255,9 @@ if (has(process.argv, '--self-test')) {
   const resumeStart = fixture.agent.indexOf('pub(crate) async fn prepare_agent_run_resume(');
   const resumeWithoutUnknownGuard = fixture.agent.slice(0, resumeStart) + fixture.agent.slice(resumeStart).replace("status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')", "status IN ('proposed', 'awaiting_approval', 'approved', 'running')");
   const unsafe = [
-    ['allow unlisted tool names', { ...fixture, agent: fixture.agent.replace(/allowed_tools\s*\.iter\(\)\s*\.any/, 'allowed_tools.iter().all') }],
+    ['allow unlisted tool names', { ...fixture, agent: fixture.agent.replace(/allowed_tools\s*\.iter\(\)\s*\.find\(\|tool\|\s*tool\.get\("name"\)\.and_then\(Value::as_str\)\s*==\s*Some\(tool_name\)\)/, 'allowed_tools.iter().find(|_| false)') }],
     ['accept unknown JSON properties', { ...fixture, agent: fixture.agent.replace('#[serde(rename_all = "camelCase", deny_unknown_fields)]\nstruct GeneratedToolDecision', '#[serde(rename_all = "camelCase")]\nstruct GeneratedToolDecision') }],
+    ['allow unknown nested tool arguments', { ...fixture, agent: fixture.agent.replace('if schema.get("additionalProperties") == Some(&Value::Bool(false)) {', 'if false {') }],
     ['expose a shell tool', { ...fixture, agent: fixture.agent.replace('"name": "workspace.create_file"', '"name": "terminal.run"') }],
     ['skip explicit approval for writes', { ...fixture, agent: fixture.agent.replace('"requiresApproval": true', '"requiresApproval": false') }],
     ['remove write permission check', { ...fixture, agent: fixture.agent.replace('if !permissions.write_access {', 'if false {') }],
