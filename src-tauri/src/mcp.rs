@@ -878,7 +878,7 @@ pub async fn save_mcp_server(
     let args_json = serde_json::to_string(&args).map_err(|error| error.to_string())?;
     let env_keys_json = serde_json::to_string(&env_keys).map_err(|error| error.to_string())?;
     let pool = database.pool().await?;
-    let mut saved_keys = Vec::new();
+    let mut saved_keys: Vec<String> = Vec::new();
     for (key, value) in environment {
         if let Err(error) = credentials::save_mcp_environment_value(&id, &key, value) {
             for saved in saved_keys {
@@ -1729,7 +1729,7 @@ async fn execute_approved_mcp_tool_inner(
     // concurrent tools/list refresh uses the same lock, so an approval cannot
     // be validated against an old schema and executed after a new catalog is
     // published.
-    let client = session.client.lock().await;
+    let mut client = session.client.lock().await;
     state.ensure_active()?;
     if session.is_retired() || client.is_closed() || client.peer().is_transport_closed() {
         return Err("MCP server is no longer connected.".to_string());
