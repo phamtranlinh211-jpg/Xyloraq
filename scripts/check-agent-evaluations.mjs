@@ -70,7 +70,7 @@ export function validateAgentEvaluations({ manifest, agent, skills, mcp, workspa
   const skillPath = section(skills, 'fn validate_skill_reference_name(', 'fn skill_references_directory(');
 
   check(has(agent, '#[serde(rename_all = "camelCase", deny_unknown_fields)]\\nstruct GeneratedToolDecision')
-    && /allowed_tools\\s*\\.iter\\s*\\(\\)\\s*\\.find/.test(toolParser)
+    && /allowed_tools\s*\.iter\s*\(\)\s*\.find/.test(toolParser)
     && has(toolParser, 'Value::as_str')
     && has(toolParser, 'validate_generated_tool_arguments_schema(arguments, schema)?')
     && has(toolParser, 'arguments.as_object()')
