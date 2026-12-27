@@ -445,28 +445,24 @@ pub async fn fetch_account_models(
                 })
                 .collect()
         }
-        ProviderId::Gemini => {
-            gemini::fetch_models(client, account_id, &account.label, &api_key)
-                .await
-                .map_err(|error| format_provider_error(&error))?
-        }
+        ProviderId::Gemini => gemini::fetch_models(client, account_id, &account.label, &api_key)
+            .await
+            .map_err(|error| format_provider_error(&error))?,
         ProviderId::Anthropic => {
             anthropic::fetch_models(client, account_id, &account.label, &api_key)
                 .await
                 .map_err(|error| format_provider_error(&error))?
         }
-        ProviderId::Groq | ProviderId::Openrouter | ProviderId::Custom => {
-            compatible::fetch_models(
-                client,
-                provider,
-                account_id,
-                &account.label,
-                &account.base_url,
-                &api_key,
-            )
-            .await
-            .map_err(|error| format_provider_error(&error))?
-        }
+        ProviderId::Groq | ProviderId::Openrouter | ProviderId::Custom => compatible::fetch_models(
+            client,
+            provider,
+            account_id,
+            &account.label,
+            &account.base_url,
+            &api_key,
+        )
+        .await
+        .map_err(|error| format_provider_error(&error))?,
     };
     Ok(result)
 }
