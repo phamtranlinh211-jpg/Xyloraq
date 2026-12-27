@@ -87,6 +87,66 @@ function validateWorkflow(source, fileLabel = 'workflow') {
   return failures;
 }
 
+function validateSetupNodeCache(source, fileLabel = 'workflow') {
+  const failures = [];
+  const lines = source.split(/\r?\n/);
+
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!/^\s*(?:-\s*)?uses:\s*actions\/setup-node@/.test(lines[index])) continue;
+
+    const actionIndent = lines[index].match(/^\s*/)?.[0].length ?? 0;
+    let stepIndent = actionIndent;
+    if (!/^\s*-\s*uses:/.test(lines[index])) {
+      for (let previous = index - 1; previous >= 0; previous -= 1) {
+        const match = lines[previous].match(/^(\s*)-\s+/);
+        if (match) {
+          stepIndent = match[1].length;
+          break;
+        }
+      }
+    }
+
+    let withSeen = false;
+    let cacheDisabled = false;
+    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+      const line = lines[cursor];
+      const stepMatch = line.match(/^(\s*)-\s+/);
+      if (stepMatch && stepMatch[1].length === stepIndent) break;
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const indent = line.match(/^\s*/)?.[0].length ?? 0;
+      if (indent <= actionIndent && withSeen) break;
+      if (indent > stepIndent && trimmed === 'with:') {
+        withSeen = true;
+        continue;
+      }
+      if (withSeen && /^package-manager-cache:\s*false\s*(?:#.*)?$/.test(trimmed)) {
+        cacheDisabled = true;
+        break;
+      }
+    }
+
+    if (!cacheDisabled) {
+      failures.push(`${fileLabel}:${index + 1}: actions/setup-node must set package-manager-cache: false until a reviewed npm lockfile is committed.`);
+    }
+  }
+  return failures;
+}
+
+function validateWindowsVerifierOrder(source, fileLabel = 'windows-build.yml') {
+  const verifierIndex = source.indexOf('npm run verify:v1-source');
+  if (verifierIndex < 0) return [`${fileLabel}: aggregate source verification step is missing.`];
+  const lateOperations = ['cargo fmt', 'cargo test', 'cargo clippy', 'npm install'];
+  const failures = [];
+  for (const operation of lateOperations) {
+    const index = source.indexOf(operation);
+    if (index >= 0 && verifierIndex > index) {
+      failures.push(`${fileLabel}: run npm run verify:v1-source before '${operation.trim()}' can generate untracked lockfiles.`);
+    }
+  }
+  return failures;
+}
+
 function readWorkflowFiles() {
   if (!fs.existsSync(workflowsDir)) throw new Error('Missing .github/workflows directory.');
   return fs.readdirSync(workflowsDir)
@@ -96,7 +156,11 @@ function readWorkflowFiles() {
 }
 
 const workflowFiles = readWorkflowFiles();
-const allFailures = workflowFiles.flatMap(({ name, source }) => validateWorkflow(source, `.github/workflows/${name}`));
+const allFailures = workflowFiles.flatMap(({ name, source }) => [
+  ...validateWorkflow(source, `.github/workflows/${name}`),
+  ...validateSetupNodeCache(source, `.github/workflows/${name}`),
+  ...(name === 'windows-build.yml' ? validateWindowsVerifierOrder(source, `.github/workflows/${name}`) : []),
+]);
 const referencedRepositories = new Set();
 for (const { source } of workflowFiles) {
   for (const line of source.split(/\r?\n/)) {
@@ -110,7 +174,7 @@ for (const repository of APPROVED.keys()) {
 }
 
 if (process.argv.includes('--self-test')) {
-  const fixtureBase = `steps:\n  - uses: actions/checkout@${APPROVED.get('actions/checkout').sha} # v6.0.2\n  - uses: actions/setup-node@${APPROVED.get('actions/setup-node').sha} # v7.2.0\n  - uses: actions/upload-artifact@${APPROVED.get('actions/upload-artifact').sha} # v7.0.2\n  - uses: actions/download-artifact@${APPROVED.get('actions/download-artifact').sha} # v8.0.2\n  - uses: softprops/action-gh-release@${APPROVED.get('softprops/action-gh-release').sha} # v3.1.1\n  - uses: dtolnay/rust-toolchain@${APPROVED.get('dtolnay/rust-toolchain').sha} # master\n`;
+  const fixtureBase = `steps:\n  - uses: actions/checkout@${APPROVED.get('actions/checkout').sha} # v6.0.2\n  - uses: actions/setup-node@${APPROVED.get('actions/setup-node').sha} # v7.2.0\n    with:\n      node-version-file: .nvmrc\n      package-manager-cache: false\n  - uses: actions/upload-artifact@${APPROVED.get('actions/upload-artifact').sha} # v7.0.2\n  - uses: actions/download-artifact@${APPROVED.get('actions/download-artifact').sha} # v8.0.2\n  - uses: softprops/action-gh-release@${APPROVED.get('softprops/action-gh-release').sha} # v3.1.1\n  - uses: dtolnay/rust-toolchain@${APPROVED.get('dtolnay/rust-toolchain').sha} # master\n`;
   const fixtures = [
     ['floating version tag', fixtureBase.replace(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v6')],
     ['short commit SHA', fixtureBase.replace(APPROVED.get('actions/checkout').sha, 'de0fac2')],
@@ -125,16 +189,24 @@ if (process.argv.includes('--self-test')) {
       throw new Error(`Unsafe action pin fixture was accepted: ${label}`);
     }
   }
+  const cacheFixture = fixtureBase.replace('      package-manager-cache: false\n', '');
+  if (validateSetupNodeCache(cacheFixture, 'fixture:missing-setup-node-cache').length === 0) {
+    throw new Error('Unsafe setup-node automatic cache fixture was accepted.');
+  }
+  const lateVerifierFixture = `- name: Run Cargo tests\n  run: cargo test\n- name: Install npm dependencies\n  run: npm install\n- name: Verify source\n  run: npm run verify:v1-source\n`;
+  if (validateWindowsVerifierOrder(lateVerifierFixture, 'fixture:late-verifier').length === 0) {
+    throw new Error('Unsafe Windows verifier ordering fixture was accepted.');
+  }
   if (allFailures.length) {
     console.error('GitHub Actions pinning checks failed:');
     for (const failure of allFailures) console.error(`- ${failure}`);
     process.exit(1);
   }
-  console.log(`GitHub Actions pinning checks passed across ${workflowFiles.length} workflows; ${fixtures.length} unsafe fixtures were rejected.`);
+  console.log(`GitHub Actions pinning and setup-node cache checks passed across ${workflowFiles.length} workflows; ${fixtures.length + 2} unsafe fixtures were rejected.`);
 } else if (allFailures.length) {
   console.error('GitHub Actions pinning checks failed:');
   for (const failure of allFailures) console.error(`- ${failure}`);
   process.exit(1);
 } else {
-  console.log(`GitHub Actions pinning checks passed across ${workflowFiles.length} workflows; all third-party actions use approved full commit SHAs.`);
+  console.log(`GitHub Actions pinning and setup-node cache checks passed across ${workflowFiles.length} workflows; all third-party actions use approved full commit SHAs and automatic npm caching is disabled until lockfiles are committed.`);
 }

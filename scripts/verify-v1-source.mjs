@@ -95,7 +95,7 @@ for (const required of [
   'scripts/check-lockfiles.mjs', 'scripts/check-release-readiness.mjs',
   'scripts/check-ui-consistency.mjs', 'scripts/check-provider-credential-flow.mjs', 'scripts/check-agent-planner.mjs', 'scripts/check-agent-tool-calling.mjs', 'scripts/check-tool-gateway.mjs', 'scripts/check-skill-runtime.mjs',
   'scripts/check-skill-reference-runtime.mjs', 'scripts/check-agent-evaluations.mjs', 'tests/agent-evaluation-cases.json', 'scripts/check-github-actions-pinning.mjs', 'scripts/verify-release-artifacts.mjs',
-  'scripts/build-release.ps1',
+  'scripts/build-release.ps1', 'scripts/package-windows-installers.ps1', 'scripts/check-windows-installer.mjs',
 ]) {
   if (!fs.existsSync(path.join(root, required))) errors.push(`Required source/release file is missing: ${required}.`);
 }
@@ -126,6 +126,8 @@ const checks = [
   'check-agent-evaluations.mjs',
   'check-agent-evaluations.mjs --self-test',
   'check-updater-wiring.mjs',
+  'check-windows-installer.mjs',
+  'check-windows-installer.mjs --self-test',
   'check-release-workflow.mjs',
   'check-release-workflow.mjs --self-test',
   'test-release-artifacts.mjs',
