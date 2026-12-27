@@ -5,6 +5,15 @@ permissions:
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".cargo/config.toml"
+      - ".github/workflows/dependency-bootstrap.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "src-tauri/Cargo.toml"
+      - "src-tauri/Cargo.lock"
 
 jobs:
   generate-lockfiles:
@@ -32,6 +41,11 @@ jobs:
           toolchain: 1.94.0
           components: clippy, rustfmt
           targets: x86_64-pc-windows-msvc
+
+      - name: Verify MSRV-aware Cargo dependency resolution
+        shell: bash
+        run: |
+          grep -Fq 'incompatible-rust-versions = "fallback"' .cargo/config.toml
 
       - name: Generate npm lockfile without lifecycle scripts
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
