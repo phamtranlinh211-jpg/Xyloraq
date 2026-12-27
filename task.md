@@ -1,20 +1,16 @@
 # Xyloraq — Task Tracker
 
-## GitHub Actions setup-node cache failure — fixed in source (2026-12-27)
+## GitHub Actions, lockfiles and Windows CI verification — 2026-12-27
 
-- [x] Disable `actions/setup-node` automatic npm caching in `quality.yml`, `windows-build.yml`, `dependency-bootstrap.yml` and `release-windows.yml` until a reviewed `package-lock.json` is committed.
-- [x] Extend `check-github-actions-pinning.mjs` to require `package-manager-cache: false` for every setup-node step and reject a missing setting in a negative fixture.
-- [x] Run the Windows aggregate source verifier before Cargo/npm can create untracked lockfiles, so normal installer CI does not confuse generated build files with reviewed repository lockfiles.
-- [x] Add a negative fixture that rejects moving the Windows aggregate verifier after Cargo/npm dependency operations.
-- [x] Keep Node.js `22.16.0`, npm `10.9.2`, all approved immutable action SHAs and the existing npm install / lockfile bootstrap behavior unchanged.
-- [x] Run the action-pin/cache checker locally against all four workflows and its unsafe fixtures.
-- [!] A new GitHub Actions run is still required to verify the fix on GitHub-hosted runners.
-- [x] Re-run all 27 npm-run source checks/self-tests; all returned exit code 0.
-- [x] Validate 19 Node scripts, 17 TS/TSX syntax transpilations, 4 JSON, 2 TOML, 5 YAML and all 9 SQLite migrations; integrity check `ok`, zero foreign-key violations.
-- [!] Full frontend dependency installation/type-check and Windows installer build are still unverified: npm install timed out here and this environment has no Windows, Rust/Cargo or PowerShell 7.
-- [!] Native Rust tests, frontend build and Windows installer creation remain dependent on the Windows workflow succeeding.
-
-
+- [x] Keep `actions/setup-node` automatic npm caching explicitly disabled by repository policy; update checker wording so it no longer incorrectly depends on lockfiles being absent.
+- [x] Generate, validate and commit the real `package-lock.json` and `src-tauri/Cargo.lock` to `main` (lockfile commit `9c2005875c`); both are tracked files, not CI-only artifacts.
+- [x] Complete lockfile validation, clean `npm ci`, Cargo dependency fetch and dependency-bootstrap audit. Bootstrap run #14 completed successfully, including npm audit and the active Windows x86_64 Cargo audit.
+- [x] Replace the dynamic `format!` SQL passed to SQLx `query_as` in `src-tauri/src/workspace.rs` with two compile-time SQL query constants; this resolves the SQLx 0.9.1 `SqlSafeStr` compile error from the earlier Windows run.
+- [x] Verify GitHub Actions `Format Rust sources #61` and `Quality checks #98` completed successfully.
+- [x] On Windows build run #101, pass source gates, Rust formatting, `cargo test --locked --all-targets`, `cargo clippy --locked --all-targets`, `npm ci` and `npm run build`.
+- [~] Windows build #101 reached `npm run tauri:build`; installer compilation was still in progress at the last status check.
+- [ ] Verify the packaged NSIS/MSI preview folder and successful upload of `Xyloraq-v1.0.0-Windows-Installers` before claiming that an installer artifact exists.
+- [!] Stable release remains blocked by 0.8.x Computer Control acceptance, protected signing setup, signed NSIS/MSI execution, clean-VM installation and updater interruption/recovery tests.
 ## Final source audit and user-test handoff — 2026-12-26
 
 - [x] Rebase the handoff source on `Xyloraq-v1.0.0-skills-reference-context-hardening.zip` and preserve the Agent Policy Evaluation Harness and Skills filesystem regression additions.
@@ -79,7 +75,7 @@
 
 ## Current milestone: v1.0.0 — Stable Release Candidate source snapshot
 
-**Objective:** consolidate the 0.9.x security/reliability work into one versioned 1.0.0 source tree, provide one aggregate source-verification command, and retain a strict signed-release gate. This archive is not a published Stable Release: reviewed lockfiles, 0.8.x Computer Control Windows acceptance, owner-provisioned signing configuration, signed NSIS/MSI execution and clean-VM updater tests remain open. Do not push `v1.0.0` or publish installers until `npm run verify:v1-source -- --strict` succeeds on the protected Windows release runner.
+**Objective:** consolidate the 0.9.x security/reliability work into one versioned 1.0.0 source tree, provide one aggregate source-verification command, and retain a strict signed-release gate. Both reviewed lockfiles are now committed and validated, and the Windows CI source/Rust/frontend checks have passed. This is not a published Stable Release: 0.8.x Computer Control Windows acceptance, owner-provisioned signing configuration, signed NSIS/MSI execution and clean-VM updater tests remain open. Do not push `v1.0.0` or publish installers until `npm run verify:v1-source -- --strict` succeeds on the protected Windows release runner.
 
 ## Skills Runtime — progressive discovery and activation (2026-12-26)
 
@@ -287,14 +283,14 @@ Acceptance:
 ### 0.9-B. Reproducible dependencies and builds
 
 - [x] Pin Node.js to `22.16.0` through `.nvmrc`, declare npm `10.9.2` through `packageManager`, and pin Rust to `1.94.0` through `rust-toolchain.toml`; align CI to these toolchains for the Tauri updater plugin.
-- [~] Generate and review `package-lock.json` with the pinned Node/npm toolchain; bootstrap tooling is implemented, but registry access prevented generating the actual file in this environment.
-- [~] Generate and review `Cargo.lock` with the pinned Rust toolchain; bootstrap tooling is implemented, but Cargo is unavailable in this environment.
+- [x] Generate, validate and commit `package-lock.json` with the pinned Node/npm toolchain on 2026-12-27.
+- [x] Generate, validate and commit `Cargo.lock` with the pinned Rust toolchain on 2026-12-27.
 - [x] Add lockfile validation for npm 10.9.2, npm lockfile v3, root manifest parity, HTTPS artifact URLs/integrity hashes and Cargo `--locked` metadata.
 - [x] Add a PowerShell helper to generate, validate and fetch both lockfiles without running npm lifecycle scripts during lock generation.
 - [x] Add a manual GitHub Actions workflow that generates both lockfiles and publishes a reviewable artifact with checksums and advisory reports.
-- [ ] Switch regular CI installs to `npm ci` and locked Cargo commands only after reviewed lockfiles are committed.
+- [x] Switch regular CI to `npm ci` and native Cargo CI/release commands to `--locked` after the reviewed lockfiles were committed.
 - [x] Add Dependabot update configuration for npm, Cargo and GitHub Actions.
-- [~] Review selected direct dependency advisories; full transitive audit remains blocked until lockfiles and registry access are available.
+- [x] Run `npm audit --audit-level=high` and `cargo audit` against the active Windows x86_64 graph in dependency bootstrap run #14; keep target-specific advisory exclusions under review.
 
 ### 0.9-C. Tauri security configuration
 
@@ -1480,7 +1476,7 @@ Acceptance:
 - [x] Add a release helper that requires reviewed npm/Cargo lockfiles, pinned toolchains, npm and Rust checks/audits, Code Signing EKU certificate validation, Authenticode thumbprint verification, separate NSIS/MSI builds and staged output publication.
 - [x] Add a tag-triggered Windows release workflow using the protected `signed-release` GitHub Environment and draft release publication.
 - [x] Update README.md, plan.md, task.md and SECURITY.md; no per-release notes or duplicate documentation files.
-- [ ] Generate and review `package-lock.json` and `src-tauri/Cargo.lock`, then switch release/regular CI fully to locked install modes.
+- [x] Generate, validate and commit `package-lock.json` and `src-tauri/Cargo.lock`; regular frontend CI now uses `npm ci`, and Windows/release Rust commands use `--locked`.
 - [ ] Configure the GitHub `signed-release` environment, updater key, Authenticode PFX, protected tag rules and required reviewers.
 - [ ] Execute the PowerShell release script on Windows, produce both signed installer/updater artifact pairs, verify the certificate chain and publish a draft release.
 - [ ] Install both NSIS and MSI variants on clean Windows VMs; confirm each polls the correct custom updater target and only downloads its own installer format.

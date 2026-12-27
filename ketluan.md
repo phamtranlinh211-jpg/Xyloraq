@@ -592,3 +592,30 @@ Log `verify:v1-source` trên Windows cho thấy ba checker Agent/Skills từ ch�
 ### Tổng kết rà soát các snapshot trước
 
 Đã lấy các archive full-source 1.0.0 gần nhất đã lưu (source verifier, practical-testing RC, installer pipeline, Agent policy evaluations và Skills reference tests), kiểm tra CRC và so sánh cấu trúc/nội dung với source đang giữ. Những bản này tạo thành lịch sử thay đổi gần nhất có thể truy xuất trong Library; các fix checker/rustfmt của lượt gần nhất được giữ trong source hiện hành. Không coi việc checker pass là bằng chứng build native đã chạy.
+
+
+## GitHub Actions và dependency lockfile đã được xác minh trên runner — 27/12/2026
+
+Đã đối chiếu trực tiếp repository `phamtranlinh211-jpg/Xyloraq`, nhánh `main`, source head `5ecdfee973` và GitHub Actions. Đây là trạng thái thực tế sau khi sửa lỗi Rust formatter, checker sau rustfmt và dependency bootstrap; các ghi chú source-preparation cũ phía trên là lịch sử tại thời điểm đó, không còn mô tả trạng thái hiện tại.
+
+### Đã hoàn tất và có bằng chứng CI
+
+- Hai lockfile thật `package-lock.json` và `src-tauri/Cargo.lock` đã được tạo, kiểm tra và commit trong commit `9c2005875c`; không phải lockfile giả hoặc chỉ nằm trong artifact.
+- Dependency bootstrap run #14 thành công. Các bước tạo/kiểm tra lockfile, clean `npm ci`, Cargo fetch, source verifier và audit dependency đều hoàn tất; audit Cargo được giới hạn vào dependency graph Windows x86_64 mà Xyloraq sử dụng.
+- Sửa lỗi compile SQLx 0.9.1 cũ tại `src-tauri/src/workspace.rs`: bỏ SQL động ghép bằng `format!` rồi truyền vào `query_as`, thay bằng hai câu SQL literal đã khai báo riêng. Lỗi `SqlSafeStr` cũ không còn tái hiện trong Rust test run mới nhất.
+- `Format Rust sources #61` và `Quality checks #98` thành công.
+- Windows build #101 đã qua source gates, `cargo fmt --check`, `cargo test --locked --all-targets`, `cargo clippy --locked --all-targets`, `npm ci` và `npm run build`.
+- Đã chuyển frontend quality workflow từ `npm install` sang `npm ci` để sử dụng lockfile đã commit. Automatic npm cache của `actions/setup-node` tiếp tục tắt theo chính sách CI; đây không còn là workaround cho việc thiếu lockfile.
+
+### Trạng thái đang chờ xác minh
+
+Ở lần kiểm tra cuối, Windows build #101 đang chạy `npm run tauri:build`; bước package NSIS/MSI preview và upload artifact chưa hoàn thành. Vì thế chưa tuyên bố đã tạo ra file cài đặt hoặc có artifact để tải. Push cập nhật workflow quality sẽ tạo một run mới; cần kiểm tra run đó có thành công với `npm ci` trước khi đóng mục kiểm chứng workflow.
+
+### Cổng phát hành vẫn còn mở
+
+- Nghiệm thu Computer Control trên Windows 10/11: UI Automation, focus/password protection, input dispatch, DPI/multi-monitor, Emergency Stop, forced termination và database lock/recovery.
+- Cấu hình GitHub Environment `signed-release`, required reviewers, protected tag, updater private/public key và Authenticode certificate do chủ dự án quản lý.
+- Chạy protected signed-release workflow để tạo NSIS/MSI đã ký; xác minh certificate chain, chữ ký updater và draft release.
+- Cài cả hai định dạng trên Windows VM sạch; thử đúng updater channel, lỗi trước khi cài, interruption và recovery.
+
+**Kết luận hiện tại:** dependency-lock/CI quality baseline đã tiến triển và các bước Rust/frontend đã có bằng chứng chạy trên Windows-hosted runner. Xyloraq vẫn là **1.0.0 Stable Release Candidate**, chưa phải Stable Release; không push tag `v1.0.0` hoặc quảng bá installer là bản phát hành chính thức trước khi các acceptance gate còn lại đóng.

@@ -127,7 +127,7 @@ function validateSetupNodeCache(source, fileLabel = 'workflow') {
     }
 
     if (!cacheDisabled) {
-      failures.push(`${fileLabel}:${index + 1}: actions/setup-node must set package-manager-cache: false until a reviewed npm lockfile is committed.`);
+      failures.push(`${fileLabel}:${index + 1}: actions/setup-node must explicitly set package-manager-cache: false under the repository CI cache policy.`);
     }
   }
   return failures;
@@ -208,5 +208,5 @@ if (process.argv.includes('--self-test')) {
   for (const failure of allFailures) console.error(`- ${failure}`);
   process.exit(1);
 } else {
-  console.log(`GitHub Actions pinning and setup-node cache checks passed across ${workflowFiles.length} workflows; all third-party actions use approved full commit SHAs and automatic npm caching is disabled until lockfiles are committed.`);
+  console.log(`GitHub Actions pinning and setup-node cache checks passed across ${workflowFiles.length} workflows; all third-party actions use approved full commit SHAs and automatic npm caching remains explicitly disabled by repository policy.`);
 }

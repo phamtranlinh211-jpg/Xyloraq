@@ -2,7 +2,7 @@
 
 **Xyloraq** is a Windows-first AI desktop workspace built with Tauri 2, Rust, React and TypeScript. It combines a Codex-like chat workspace with multiple AI providers, local projects, an approval-controlled agent foundation and a user-operated developer terminal.
 
-> **Current source version: 1.0.0 — Stable Release Candidate source snapshot.** The package, Cargo and Tauri manifests are synchronized to `1.0.0`, and the signed release workflow accepts only the exact `v1.0.0` tag. This archive is not a published or verified Stable Release: the release-readiness gate remains blocked because reviewed `package-lock.json` and `src-tauri/Cargo.lock` files are absent, the 0.8.x Computer Control Windows acceptance matrix has not run, no protected signed NSIS/MSI build or clean-VM updater verification has been executed, and this workspace lacks Rust/Cargo/PowerShell plus installed frontend type dependencies. Do not publish the `v1.0.0` tag until `npm run verify:v1-source -- --strict` and the Windows release workflow pass with owner-provisioned signing material.
+> **Current source version: 1.0.0 — Stable Release Candidate source snapshot.** The package, Cargo and Tauri manifests are synchronized to `1.0.0`, and the signed release workflow accepts only the exact `v1.0.0` tag. Both `package-lock.json` and `src-tauri/Cargo.lock` are now committed and validated. On 2026-12-27, Windows CI run #101 passed the source gates, Rust formatting, Rust unit/integration tests, Clippy, `npm ci` and the frontend production build; its Tauri installer build was still running at the last status check, so no installer artifact is claimed here. This is not a published or verified Stable Release: 0.8.x Computer Control Windows acceptance, protected signing configuration, signed NSIS/MSI execution and clean-VM updater tests remain open. Do not publish the `v1.0.0` tag until strict readiness and the protected signing workflow pass with owner-provisioned credentials.
 
 ## 1. Current capabilities
 
@@ -56,7 +56,7 @@
 - **Computer Control boundaries:** the complete text payload is displayed in the one-time approval card and the form is locked until that approval is consumed or discarded. No model-driven action loop, background screen monitoring, arbitrary key chords, text entry into detected password controls, cross-session hotkey service or automatic elevation. It does not bypass Windows UAC or the secure desktop. After an input is dispatched, the UI reports whether the input API confirmed dispatch and attempts to read back the pointer position; a readback failure is not treated as permission to retry, and the UI does not claim that the target application completed the intended operation. Windows DPI, monitor topology, focus changes, elevation and runtime behavior still need native testing.
 
 - **Content Security Policy:** production `connect-src` permits only the Tauri IPC origins. Vite's `127.0.0.1:1420` HTTP/WebSocket origins are isolated in Tauri `devCsp` and are not permitted by the production CSP. `scripts/check-security-config.mjs` enforces this split in CI.
-- **Toolchain baseline:** Node.js is pinned through `.nvmrc` to 22.16.0 and npm is declared as `npm@10.9.2` in `package.json`; Rust is pinned by `rust-toolchain.toml` to 1.94.0 with the Windows MSVC target, Clippy and rustfmt. v0.9.2 adds lockfile validation/bootstrap tooling; v0.9.7 adds a Windows signed-release pipeline; v0.9.8 adds least-privilege job separation and updater-wiring regression checks; v0.9.9 adds exact release-manifest validation and a machine-readable readiness report; v0.9.10 restricts the signed release workflow to the exact v1.0.0 tag, with no wildcard or manual trigger. The signed release helper refuses to run without reviewed `package-lock.json` and `Cargo.lock`. The lockfiles are still absent from this source archive, so reproducible/frozen installs are not yet available.
+- **Toolchain baseline:** Node.js is pinned through `.nvmrc` to 22.16.0 and npm is declared as `npm@10.9.2` in `package.json`; Rust is pinned by `rust-toolchain.toml` to 1.94.0 with the Windows MSVC target, Clippy and rustfmt. v0.9.2 adds lockfile validation/bootstrap tooling; v0.9.7 adds a Windows signed-release pipeline; v0.9.8 adds least-privilege job separation and updater-wiring regression checks; v0.9.9 adds exact release-manifest validation and a machine-readable readiness report; v0.9.10 restricts the signed release workflow to the exact v1.0.0 tag. The signed release helper requires both reviewed lockfiles, which are now tracked in `main`; Windows build/release commands use `npm ci` and Cargo `--locked` where applicable.
 
 ## 3. Requirements
 
@@ -68,17 +68,16 @@ For Windows development, install:
 
 See the official [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/).
 
-Frontend direct dependency versions are exact in `package.json`; Rust dependencies use Cargo version requirements and need a lockfile for an exact resolved graph. This source archive still does not contain `package-lock.json` or `src-tauri/Cargo.lock`. Transitive dependency resolution is therefore not yet reproducible.
+Frontend direct dependency versions are exact in `package.json`; Rust dependencies use Cargo version requirements. The reviewed `package-lock.json` and `src-tauri/Cargo.lock` are now committed and validated by `scripts/check-lockfiles.mjs`. Dependency bootstrap run #14 completed successfully on 2026-12-27, including npm audit and a Cargo audit scoped to the active Windows dependency graph.
 
-Generate lockfiles on a machine with registry access and the pinned toolchains:
+When dependency manifests change, regenerate and review the lockfiles with the pinned toolchains:
 
 ```powershell
 .\scripts\prepare-lockfiles.ps1
 ```
 
-The helper creates both lockfiles, validates the npm root metadata and resolved package integrity fields, validates Cargo in `--locked` mode, and fetches the exact Cargo graph. Review and commit both files before switching CI to frozen installs. Alternatively, run **Actions → Dependency lockfile bootstrap → Run workflow** and download the `xyloraq-v1.0.0-lockfile-bootstrap` artifact. The workflow also runs `npm audit --audit-level=high` and pinned `cargo-audit` 0.23.0, and uploads their JSON reports. An audit failure does not prevent its final artifact-upload step; download and inspect the reports even when the workflow is red.
+The helper creates both lockfiles, validates npm root metadata and resolved package integrity fields, validates Cargo in `--locked` mode, and fetches the exact Cargo graph. Review both diffs and rerun the lockfile and advisory checks before committing. The dependency-bootstrap workflow also uploads the lockfiles, checksums and JSON audit reports for review. Normal frontend CI now uses `npm ci`; Windows build and signed-release validation use `npm ci` and Cargo `--locked` where applicable.
 
-The current regular build workflows continue to use non-frozen installs until the lockfiles are actually committed. Do not describe builds as reproducible before that point.
 
 All third-party GitHub Actions in `.github/workflows/` are pinned to full 40-character commit SHAs with upstream version comments. `npm run check:github-actions` validates the approved repository/SHA/version map; `npm run test:github-actions` verifies rejection of floating tags, short hashes, unapproved actions and comment drift. The action pin checker runs in all CI and signed-release workflows. Node 24-based actions require a GitHub Actions runner `2.328.0` or later; self-hosted runners must be checked before use.
 
@@ -100,7 +99,7 @@ The informational verifier reports unresolved release prerequisites. The `--stri
 From the repository root in PowerShell:
 
 ```powershell
-# First generate/review/commit the lockfiles as described above.
+npm ci
 npm ci
 npm run tauri:dev
 ```
@@ -227,7 +226,7 @@ The base configuration deliberately has no updater public key or endpoint and do
 The updater uses a Tauri updater key pair in addition to the Windows Authenticode certificate. Generate the updater key interactively on a trusted Windows machine:
 
 ```powershell
-# First run npm ci after reviewed lockfiles are available.
+# Run from the repository root after `npm ci`.
 ./scripts/generate-updater-key.ps1
 ```
 
@@ -244,7 +243,7 @@ The signed workflow is intentionally gated to the exact `v1.0.0` tag; it has no 
 
 The static updater manifest uses two custom platform targets: `windows-x86_64-nsis` and `windows-x86_64-msi`. Each installed flavor receives only its matching signed updater package. The updater feed is `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`; it becomes available to clients after the draft release is published. The Settings page checks for updates only in a build compiled with a public key and HTTPS endpoint.
 
-The release workflow is a source pipeline, not proof that signed installers have been produced. It cannot run until lockfiles, the updater key pair, the Authenticode certificate and a protected Windows release environment are configured.
+The release workflow is a source pipeline, not proof that signed installers have been produced. The committed lockfiles close the dependency-lock gate, but a protected `signed-release` environment, updater key pair, Authenticode certificate, required reviewers and clean-VM installer/updater acceptance are still needed before a signed release can run and be approved.
 
 ## 10. Repository map
 
@@ -265,10 +264,10 @@ CONTRIBUTING.md         Contribution workflow
 
 ## GitHub Actions dependency cache behavior
 
-- All `actions/setup-node` steps currently set `package-manager-cache: false`. This is intentional while `package-lock.json` is not yet reviewed and committed: setup-node otherwise auto-detects `packageManager: npm@10.9.2`, enables npm caching, and fails before later steps when no supported lockfile exists.
-- Keep this setting until `package-lock.json` is committed and verified. After that, npm caching may be re-enabled deliberately with the lockfile present; do not generate or commit a fabricated lockfile just to satisfy caching.
-- Windows build CI runs the aggregate source verifier before Cargo/npm can create temporary untracked lockfiles, while the individual native/build checks run after toolchain/dependency setup. This keeps the source gate meaningful without making a CI-generated lockfile look like a reviewed repository lockfile.
-- `npm run check:github-actions` validates immutable action pins and verifies that automatic setup-node caching remains disabled while the lockfile is absent. Its self-test rejects a setup-node step that omits this setting.
+- All `actions/setup-node` steps explicitly set `package-manager-cache: false` as a repository CI policy. This remains a deliberate choice, not a workaround for missing lockfiles: the reviewed npm lockfile is now committed, and deterministic installs are provided by `npm ci` plus Cargo `--locked` where applicable. Re-enable implicit caching only as a separate change that updates the checker and its regression fixtures.
+- `npm run check:github-actions` validates immutable action pins and the explicit setup-node cache policy. Its self-test rejects a setup-node step that omits the setting.
+- Windows build CI verifies the committed source/lockfiles before native steps; Rust tests and Clippy run with `--locked`, and frontend dependencies are installed with `npm ci`.
+
 
 ## 11. Development rules
 

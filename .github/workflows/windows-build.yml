@@ -33,9 +33,8 @@ jobs:
         run: |
           if ((npm --version).Trim() -ne "10.9.2") { throw "npm 10.9.2 is required by package.json packageManager." }
 
-      # Run the aggregate source verifier before Cargo/npm commands can create
-      # temporary untracked lockfiles in this CI checkout. Release readiness
-      # still requires reviewed lockfiles committed to the repository.
+      # Verify committed source and dependency locks before native build steps.
+      # Rust and npm commands below consume those reviewed locks in locked mode.
       - name: Verify v1.0.0 source gates before dependency bootstrap
         run: npm run verify:v1-source
       - name: Test v1.0.0 source verifier
