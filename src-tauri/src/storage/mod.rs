@@ -1311,7 +1311,7 @@ mod tests {
         assert!(tables.iter().any(|name| name == "attachments"));
         assert!(tables.iter().any(|name| name == "task_checkpoints"));
         pool.close().await;
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
