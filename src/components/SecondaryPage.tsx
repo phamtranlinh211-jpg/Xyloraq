@@ -31,7 +31,7 @@ import PluginsPanel from "./PluginsPanel";
 import type { AiModel, AttachmentRecord, Page, ProjectRecord, ProviderAccount, ProviderStatus, SaveProviderAccountInput, StorageStatus, WorkspaceFolder } from "../lib/types";
 
 interface SecondaryPageProps {
-  page: Exclude<Page, "chat" | "tasks" | "terminal">;
+  page: Exclude<Page, "chat" | "tasks" | "terminal" | "computer">;
   dark: boolean;
   runtimeReady: boolean;
   updaterConfigured: boolean;
@@ -63,7 +63,7 @@ interface SecondaryPageProps {
   onCancelDatabaseRestore: () => Promise<string>;
 }
 
-const pageMeta: Record<Exclude<Page, "chat" | "tasks" | "terminal">, { eyebrow: string; title: string; description: string }> = {
+const pageMeta: Record<Exclude<Page, "chat" | "tasks" | "terminal" | "computer">, { eyebrow: string; title: string; description: string }> = {
   projects: {
     eyebrow: "WORKSPACES",
     title: "Projects",
