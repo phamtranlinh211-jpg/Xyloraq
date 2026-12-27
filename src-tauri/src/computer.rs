@@ -637,7 +637,7 @@ pub async fn computer_capture_screen(
                 &generation,
                 expected_generation,
             )?;
-            Ok(result)
+            Ok::<ScreenCapture, String>(result)
         })
         .await
         .map_err(|error| format!("Screen capture worker failed: {error}"))??;
@@ -688,7 +688,7 @@ pub async fn computer_inspect_ui_tree(
                 &generation,
                 expected_generation,
             )?;
-            Ok(result)
+            Ok::<UiTreeSnapshot, String>(result)
         })
         .await
         .map_err(|error| format!("UI inspection worker failed: {error}"))??;
