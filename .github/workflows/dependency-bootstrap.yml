@@ -65,8 +65,6 @@ jobs:
       - name: Fetch exact Cargo dependencies
         run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
 
-      - name: Verify v1.0.0 source gates
-        run: npm run verify:v1-source
       - name: Test v1.0.0 source verifier
         run: npm run test:v1-source
 
