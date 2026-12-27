@@ -124,9 +124,9 @@ jobs:
             else
               audit_ignores=()
 
-              # SQLx retains optional MySQL/RSA packages in some lockfiles even
-              # when the Windows application does not activate the MySQL feature.
-              # Ignore the RSA advisory only while RSA is absent from the active graph.
+              # SQLx can retain optional MySQL/RSA packages in Cargo.lock even
+              # when the Windows application activates only SQLite. Ignore RSA
+              # only while it is absent from the activated Windows dependency graph.
               if ! grep -Eq '(^|[[:space:]])rsa v' windows-dependency-tree.txt; then
                 audit_ignores+=(--ignore RUSTSEC-2023-0071)
                 echo "RSA is absent from the active Windows dependency graph; ignoring its lockfile-only advisory."
