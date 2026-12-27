@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
       - name: Verify immutable GitHub Action pins
         run: npm run check:github-actions
       - name: Test GitHub Action pin policy
@@ -43,6 +44,8 @@ jobs:
       - run: npm run test:skill-reference-runtime
       - run: npm run check:agent-evaluations
       - run: npm run test:agent-evaluations
+      - run: npm run check:windows-installer
+      - run: npm run test:windows-installer
       - run: npm run check:updater-wiring
       - run: npm run check:release-workflow
       - run: npm run test:release-workflow
