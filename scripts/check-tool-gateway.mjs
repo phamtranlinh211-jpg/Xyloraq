@@ -4,14 +4,15 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const has = (source, expected) => {
-  if (Array.isArray(source)) return has(source, expected);
+  if (Array.isArray(source)) return Array.prototype.includes.call(source, expected);
   const actual = String(source ?? "");
   const needle = String(expected ?? "");
   const normalize = (value) => value
-    .replace(/\s+/g, " ")
-    .replace(/\s*([.,;(){}[\]])\s*/g, "$1")
+    .replace(/\\s+/g, " ")
+    .replace(/\\s*([.,;(){}[\\]])\\s*/g, "$1")
     .trim();
-  return has(actual, needle) || normalize(actual).includes(normalize(needle));
+  return String.prototype.includes.call(actual, needle)
+    || String.prototype.includes.call(normalize(actual), normalize(needle));
 };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
