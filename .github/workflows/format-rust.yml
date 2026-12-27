@@ -1,0 +1,50 @@
+name: Format Rust sources
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: xyloraq-rust-format-main
+  cancel-in-progress: false
+
+jobs:
+  format-rust:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Install the repository Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.94.0
+          components: clippy, rustfmt
+          targets: x86_64-pc-windows-msvc
+
+      - name: Apply rustfmt to the full Cargo workspace
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all
+
+      - name: Commit formatted Rust files
+        id: commit
+        shell: pwsh
+        run: |
+          $changes = git status --porcelain -- src-tauri
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect the Rust source changes." }
+
+          if (-not $changes) {
+            "changed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+            Write-Host "Rust sources are already formatted."
+            exit 0
+          }
+
+          git diff --check -- src-tauri
+          if ($LASTEXITCODE -ne 0) { throw "The formatting diff contains whitespace errors." }
