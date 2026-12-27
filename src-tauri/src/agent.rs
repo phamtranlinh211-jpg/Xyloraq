@@ -4073,7 +4073,7 @@ mod tests {
 
         pool.close().await;
         drop(state);
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
@@ -4150,7 +4150,7 @@ mod tests {
 
         pool.close().await;
         drop(state);
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
@@ -4549,7 +4549,7 @@ mod tests {
 
         pool.close().await;
         drop(state);
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
@@ -4594,7 +4594,7 @@ mod tests {
 
         pool.close().await;
         drop(state);
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
@@ -4645,7 +4645,7 @@ mod tests {
 
         pool.close().await;
         drop(state);
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
@@ -4909,7 +4909,7 @@ mod tests {
         assert_eq!(paused_status, "paused");
 
         pool.close().await;
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
@@ -4986,7 +4986,7 @@ mod tests {
         assert_eq!(second_report.interrupted_tasks, 0);
         pool.close().await;
         drop(reopened);
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
@@ -5028,7 +5028,7 @@ mod tests {
 
         pool.close().await;
         drop(state);
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
@@ -5081,7 +5081,7 @@ mod tests {
 
         pool.close().await;
         drop(state);
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
