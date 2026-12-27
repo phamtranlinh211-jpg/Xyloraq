@@ -37,7 +37,9 @@ fn create_backup_temp_dir(parent: &Path) -> Result<PathBuf, String> {
             Ok(()) => return Ok(directory),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => {
-                return Err(format!("Could not create a temporary backup folder: {error}"));
+                return Err(format!(
+                    "Could not create a temporary backup folder: {error}"
+                ));
             }
         }
     }
@@ -103,7 +105,9 @@ fn validate_text(value: &str, label: &str, max_chars: usize) -> Result<String, S
         return Err(format!("{label} cannot be empty."));
     }
     if value.chars().count() > max_chars {
-        return Err(format!("{label} is longer than the supported limit ({max_chars} characters)."));
+        return Err(format!(
+            "{label} is longer than the supported limit ({max_chars} characters)."
+        ));
     }
     Ok(value.to_string())
 }
@@ -111,7 +115,9 @@ fn validate_text(value: &str, label: &str, max_chars: usize) -> Result<String, S
 fn validate_instructions(value: &str) -> Result<String, String> {
     let value = value.trim();
     if value.chars().count() > MAX_INSTRUCTIONS_CHARS {
-        return Err(format!("Project instructions exceed the {MAX_INSTRUCTIONS_CHARS} character limit."));
+        return Err(format!(
+            "Project instructions exceed the {MAX_INSTRUCTIONS_CHARS} character limit."
+        ));
     }
     Ok(value.to_string())
 }
@@ -234,9 +240,11 @@ pub async fn backup_database(db: State<'_, DatabaseState>) -> Result<String, Str
         return Ok("Database backup cancelled.".to_string());
     };
 
-    let file_name = selected.file_name()
+    let file_name = selected
+        .file_name()
         .ok_or_else(|| "The selected backup path has no file name.".to_string())?;
-    let parent = selected.parent()
+    let parent = selected
+        .parent()
         .ok_or_else(|| "The selected backup path has no parent directory.".to_string())?
         .canonicalize()
         .map_err(|error| format!("Could not resolve the backup destination folder: {error}"))?;
@@ -285,13 +293,17 @@ pub async fn backup_database(db: State<'_, DatabaseState>) -> Result<String, Str
         Ok(file) => file,
         Err(error) => {
             let _ = fs::remove_dir_all(&temporary_directory);
-            return Err(format!("Could not reopen the completed temporary backup: {error}"));
+            return Err(format!(
+                "Could not reopen the completed temporary backup: {error}"
+            ));
         }
     };
     if let Err(error) = file.sync_all() {
         drop(file);
         let _ = fs::remove_dir_all(&temporary_directory);
-        return Err(format!("Could not flush the completed temporary backup: {error}"));
+        return Err(format!(
+            "Could not flush the completed temporary backup: {error}"
+        ));
     }
     drop(file);
 
@@ -303,14 +315,18 @@ pub async fn backup_database(db: State<'_, DatabaseState>) -> Result<String, Str
         }
         Err(error) => {
             let _ = fs::remove_dir_all(&temporary_directory);
-            return Err(format!("The backup snapshot could not be verified and was not published: {error}"));
+            return Err(format!(
+                "The backup snapshot could not be verified and was not published: {error}"
+            ));
         }
     };
     let backup_size = match fs::metadata(&temporary_backup) {
         Ok(metadata) => metadata.len(),
         Err(error) => {
             let _ = fs::remove_dir_all(&temporary_directory);
-            return Err(format!("Could not inspect the completed backup size: {error}"));
+            return Err(format!(
+                "Could not inspect the completed backup size: {error}"
+            ));
         }
     };
 
@@ -364,7 +380,11 @@ pub async fn verify_database_backup() -> Result<String, String> {
     if report.ok {
         Ok(format!("Backup verification passed. Xyloraq schema v{}; SQLite integrity and foreign-key checks are clean.", report.schema_version))
     } else {
-        Err(format!("Backup verification failed: SQLite reported {}; foreign-key violations: {}.", report.integrity_messages.join("; "), report.foreign_key_violations))
+        Err(format!(
+            "Backup verification failed: SQLite reported {}; foreign-key violations: {}.",
+            report.integrity_messages.join("; "),
+            report.foreign_key_violations
+        ))
     }
 }
 
@@ -390,7 +410,9 @@ pub async fn stage_database_restore(db: State<'_, DatabaseState>) -> Result<Stri
 }
 
 #[tauri::command]
-pub async fn cancel_staged_database_restore(db: State<'_, DatabaseState>) -> Result<String, String> {
+pub async fn cancel_staged_database_restore(
+    db: State<'_, DatabaseState>,
+) -> Result<String, String> {
     let changed = crate::storage::cancel_staged_database_restore(db.database_path()).await?;
     if changed {
         Ok("The staged database restore was cancelled or its interrupted transition was rolled back. The active database was not overwritten.".to_string())
@@ -419,9 +441,7 @@ pub async fn choose_project_folder() -> Result<Option<WorkspaceFolder>, String> 
     .await
     .map_err(|error| format!("Folder picker failed: {error}"))?;
 
-    selected
-        .map(|path| workspace_folder(&path))
-        .transpose()
+    selected.map(|path| workspace_folder(&path)).transpose()
 }
 
 fn workspace_folder(path: &Path) -> Result<WorkspaceFolder, String> {
@@ -455,9 +475,9 @@ pub async fn create_project(
     let instructions = validate_instructions(instructions.as_deref().unwrap_or_default())?;
 
     let selected_path = PathBuf::from(root_path.trim());
-    let canonical_path = selected_path
-        .canonicalize()
-        .map_err(|error| format!("The selected workspace folder is no longer available: {error}"))?;
+    let canonical_path = selected_path.canonicalize().map_err(|error| {
+        format!("The selected workspace folder is no longer available: {error}")
+    })?;
     if !canonical_path.is_dir() {
         return Err("The selected workspace path is not a directory.".to_string());
     }
@@ -555,16 +575,20 @@ pub async fn list_conversations(
 
     if let Some(project_id) = project_id {
         validate_id(&project_id, "project ID")?;
-        sqlx::query_as::<_, ConversationSummary>(&format!("{sql} WHERE c.project_id = ? ORDER BY c.updated_at DESC LIMIT 200"))
-            .bind(project_id)
-            .fetch_all(pool)
-            .await
-            .map_err(db_error)
+        sqlx::query_as::<_, ConversationSummary>(&format!(
+            "{sql} WHERE c.project_id = ? ORDER BY c.updated_at DESC LIMIT 200"
+        ))
+        .bind(project_id)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)
     } else {
-        sqlx::query_as::<_, ConversationSummary>(&format!("{sql} ORDER BY c.updated_at DESC LIMIT 200"))
-            .fetch_all(pool)
-            .await
-            .map_err(db_error)
+        sqlx::query_as::<_, ConversationSummary>(&format!(
+            "{sql} ORDER BY c.updated_at DESC LIMIT 200"
+        ))
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)
     }
 }
 
@@ -629,7 +653,10 @@ pub async fn load_conversation(
     .await
     .map_err(db_error)?;
 
-    Ok(ConversationData { conversation, messages })
+    Ok(ConversationData {
+        conversation,
+        messages,
+    })
 }
 
 #[tauri::command]
@@ -680,7 +707,10 @@ pub async fn save_message(
     if !matches!(input.role.as_str(), "user" | "assistant") {
         return Err("Unsupported message role.".to_string());
     }
-    if !matches!(input.status.as_str(), "streaming" | "complete" | "error" | "cancelled") {
+    if !matches!(
+        input.status.as_str(),
+        "streaming" | "complete" | "error" | "cancelled"
+    ) {
         return Err("Unsupported message status.".to_string());
     }
     if input.content.len() > 2_000_000 {
@@ -734,7 +764,10 @@ pub async fn update_message(
     error_message: Option<String>,
 ) -> Result<(), String> {
     validate_id(&message_id, "message ID")?;
-    if !matches!(status.as_str(), "streaming" | "complete" | "error" | "cancelled") {
+    if !matches!(
+        status.as_str(),
+        "streaming" | "complete" | "error" | "cancelled"
+    ) {
         return Err("Unsupported message status.".to_string());
     }
     if content.len() > 2_000_000 {
@@ -757,7 +790,9 @@ pub async fn update_message(
 }
 
 #[tauri::command]
-pub async fn list_attachments(db: State<'_, DatabaseState>) -> Result<Vec<AttachmentRecord>, String> {
+pub async fn list_attachments(
+    db: State<'_, DatabaseState>,
+) -> Result<Vec<AttachmentRecord>, String> {
     sqlx::query_as::<_, AttachmentRecord>(
         "SELECT id, project_id, conversation_id, display_name, file_path, extension, size_bytes, mime_type, added_at FROM attachments ORDER BY added_at DESC LIMIT 500",
     )
@@ -786,7 +821,9 @@ pub async fn import_library_files(
         return Ok(Vec::new());
     };
     if paths.len() > MAX_IMPORT_FILES {
-        return Err(format!("Select no more than {MAX_IMPORT_FILES} files at a time."));
+        return Err(format!(
+            "Select no more than {MAX_IMPORT_FILES} files at a time."
+        ));
     }
 
     let pool = db.pool().await?;
@@ -807,7 +844,10 @@ pub async fn import_library_files(
             .file_name()
             .and_then(|value| value.to_str())
             .ok_or_else(|| "A selected file has an invalid file name.".to_string())?;
-        let extension = canonical.extension().and_then(|value| value.to_str()).map(str::to_ascii_lowercase);
+        let extension = canonical
+            .extension()
+            .and_then(|value| value.to_str())
+            .map(str::to_ascii_lowercase);
         let mime_type = mime_for_extension(extension.as_deref());
         let id = Uuid::new_v4().to_string();
         sqlx::query(
@@ -844,7 +884,8 @@ pub async fn import_library_files(
 
 fn mime_for_extension(extension: Option<&str>) -> Option<&'static str> {
     match extension.unwrap_or_default() {
-        "txt" | "md" | "rs" | "py" | "js" | "ts" | "tsx" | "jsx" | "json" | "toml" | "yaml" | "yml" | "log" => Some("text/plain"),
+        "txt" | "md" | "rs" | "py" | "js" | "ts" | "tsx" | "jsx" | "json" | "toml" | "yaml"
+        | "yml" | "log" => Some("text/plain"),
         "pdf" => Some("application/pdf"),
         "png" => Some("image/png"),
         "jpg" | "jpeg" => Some("image/jpeg"),
@@ -890,7 +931,10 @@ pub async fn save_task_checkpoint(
     if let Some(conversation_id) = conversation_id.as_deref() {
         validate_id(conversation_id, "conversation ID")?;
     }
-    if !matches!(status.as_str(), "running" | "paused" | "completed" | "failed") {
+    if !matches!(
+        status.as_str(),
+        "running" | "paused" | "completed" | "failed"
+    ) {
         return Err("Unsupported checkpoint status.".to_string());
     }
     if state_json.len() > MAX_CHECKPOINT_BYTES {
@@ -962,8 +1006,14 @@ mod tests {
         fs::write(&destination, b"user-owned data").expect("destination should be created first");
 
         let result = publish_backup_without_overwrite(&source, &destination);
-        assert!(result.is_err(), "publishing over an existing file must fail");
-        assert_eq!(fs::read(&destination).expect("destination should remain"), b"user-owned data");
+        assert!(
+            result.is_err(),
+            "publishing over an existing file must fail"
+        );
+        assert_eq!(
+            fs::read(&destination).expect("destination should remain"),
+            b"user-owned data"
+        );
         let _ = fs::remove_dir_all(root);
     }
 
@@ -977,8 +1027,14 @@ mod tests {
 
         publish_backup_without_overwrite(&source, &destination)
             .expect("new backup destination should be published");
-        assert_eq!(fs::read(&destination).expect("destination should exist"), b"verified snapshot");
-        assert_eq!(fs::read(&source).expect("temporary source should remain"), b"verified snapshot");
+        assert_eq!(
+            fs::read(&destination).expect("destination should exist"),
+            b"verified snapshot"
+        );
+        assert_eq!(
+            fs::read(&source).expect("temporary source should remain"),
+            b"verified snapshot"
+        );
         let _ = fs::remove_dir_all(root);
     }
 
@@ -1017,11 +1073,12 @@ mod tests {
             .execute(pool)
             .await
             .expect("message should insert");
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM messages WHERE conversation_id = ?")
-            .bind(id)
-            .fetch_one(pool)
-            .await
-            .expect("message count should be readable");
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM messages WHERE conversation_id = ?")
+                .bind(id)
+                .fetch_one(pool)
+                .await
+                .expect("message count should be readable");
         assert_eq!(count, 1);
         pool.close().await;
     }

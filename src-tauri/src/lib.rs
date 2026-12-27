@@ -1,10 +1,10 @@
 mod agent;
-mod credentials;
 mod computer;
+mod credentials;
 mod devtools;
 mod mcp;
-mod skills;
 mod providers;
+mod skills;
 mod storage;
 mod terminal;
 mod workspace;
@@ -16,7 +16,11 @@ use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
 
-use providers::{self, openai::{self, ChatRequest, OpenAIModel}, types::{CatalogModel, ProviderChatRequest}};
+use providers::{
+    self,
+    openai::{self, ChatRequest, OpenAIModel},
+    types::{CatalogModel, ProviderChatRequest},
+};
 use providers::{ProviderAccount, SaveProviderAccountInput};
 
 fn shutdown_native_resources(app_handle: &tauri::AppHandle) {
@@ -61,7 +65,10 @@ fn updater_target() -> &'static str {
 }
 
 fn updater_target_is_supported(target: &str) -> bool {
-    matches!(target, "windows-x86_64" | "windows-x86_64-nsis" | "windows-x86_64-msi")
+    matches!(
+        target,
+        "windows-x86_64" | "windows-x86_64-nsis" | "windows-x86_64-msi"
+    )
 }
 
 #[cfg(test)]
@@ -126,7 +133,10 @@ async fn install_signed_update(
             .ok_or_else(|| "The previously selected update is no longer available.".to_string())?;
 
         if update.version.to_string() != expected_version {
-            return Err("The update version changed since it was checked. Check for updates again.".to_string());
+            return Err(
+                "The update version changed since it was checked. Check for updates again."
+                    .to_string(),
+            );
         }
 
         let progress_app = app.clone();
@@ -205,7 +215,15 @@ async fn generate_agent_plan(
     account_id: String,
     model: String,
 ) -> Result<agent::AgentTaskDetail, String> {
-    agent::generate_agent_plan(&database, &state.http, &task_id, &provider, &account_id, &model).await
+    agent::generate_agent_plan(
+        &database,
+        &state.http,
+        &task_id,
+        &provider,
+        &account_id,
+        &model,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -218,7 +236,16 @@ async fn generate_agent_tool_proposal(
     account_id: String,
     model: String,
 ) -> Result<agent::AgentToolTurnResult, String> {
-    agent::generate_agent_tool_proposal(&database, &mcp_state, &provider_state.http, &task_id, &provider, &account_id, &model).await
+    agent::generate_agent_tool_proposal(
+        &database,
+        &mcp_state,
+        &provider_state.http,
+        &task_id,
+        &provider,
+        &account_id,
+        &model,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -235,8 +262,15 @@ async fn start_agent_run(
     let run_id = Uuid::new_v4().to_string();
     let cancellation = run_manager.register(&task_id, &run_id)?;
     if let Err(error) = agent::prepare_agent_run_for_command(
-        &database, &run_id, &task_id, &provider, &account_id, &model,
-    ).await {
+        &database,
+        &run_id,
+        &task_id,
+        &provider,
+        &account_id,
+        &model,
+    )
+    .await
+    {
         run_manager.remove(&task_id, &run_id);
         return Err(error);
     }
@@ -253,9 +287,20 @@ async fn start_agent_run(
     let worker_model = model.clone();
     tauri::async_runtime::spawn(async move {
         agent::run_agent_batch(
-            app, database, client, worker_manager, worker_cancellation,
-            worker_run_id, worker_task_id, worker_provider, worker_account_id, worker_model, 0, 0,
-        ).await;
+            app,
+            database,
+            client,
+            worker_manager,
+            worker_cancellation,
+            worker_run_id,
+            worker_task_id,
+            worker_provider,
+            worker_account_id,
+            worker_model,
+            0,
+            0,
+        )
+        .await;
     });
 
     Ok(agent::AgentRunStartResult {
@@ -274,7 +319,12 @@ async fn resume_agent_run(
     run_manager: State<'_, agent::AgentRunManager>,
     run_id: String,
 ) -> Result<agent::AgentRunStartResult, String> {
-    if run_id.is_empty() || run_id.len() > 80 || !run_id.chars().all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_')) {
+    if run_id.is_empty()
+        || run_id.len() > 80
+        || !run_id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
+    {
         return Err("Invalid Agent run ID.".to_string());
     }
     let run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
@@ -319,10 +369,20 @@ async fn resume_agent_run(
     let initial_actions_completed = run.actions_completed;
     tauri::async_runtime::spawn(async move {
         agent::run_agent_batch(
-            app, database, client, worker_manager, worker_cancellation,
-            worker_run_id, worker_task_id, worker_provider, worker_account_id, worker_model,
-            initial_turn, initial_actions_completed,
-        ).await;
+            app,
+            database,
+            client,
+            worker_manager,
+            worker_cancellation,
+            worker_run_id,
+            worker_task_id,
+            worker_provider,
+            worker_account_id,
+            worker_model,
+            initial_turn,
+            initial_actions_completed,
+        )
+        .await;
     });
 
     Ok(agent::AgentRunStartResult {
@@ -356,14 +416,17 @@ async fn send_provider_message(
     }
     let cancellation = CancellationToken::new();
     {
-        let mut active = state.active_requests.lock()
+        let mut active = state
+            .active_requests
+            .lock()
             .map_err(|_| "The provider request registry is unavailable.".to_string())?;
         if active.contains_key(&request_id) {
             return Err("A request with this ID is already running.".to_string());
         }
         active.insert(request_id.clone(), cancellation.clone());
     }
-    let result = providers::stream_provider_chat(app, &database, &state.http, request, cancellation).await;
+    let result =
+        providers::stream_provider_chat(app, &database, &state.http, request, cancellation).await;
     if let Ok(mut active) = state.active_requests.lock() {
         active.remove(&request_id);
     }
@@ -375,7 +438,9 @@ fn cancel_provider_request(
     state: State<'_, ProviderState>,
     request_id: String,
 ) -> Result<bool, String> {
-    let active = state.active_requests.lock()
+    let active = state
+        .active_requests
+        .lock()
         .map_err(|_| "The provider request registry is unavailable.".to_string())?;
     if let Some(token) = active.get(&request_id) {
         token.cancel();
@@ -491,7 +556,9 @@ pub fn run() {
 
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
-            app.manage(storage::DatabaseState::new(data_dir.join("xyloraq.sqlite3")));
+            app.manage(storage::DatabaseState::new(
+                data_dir.join("xyloraq.sqlite3"),
+            ));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -596,7 +663,10 @@ pub fn run() {
         .expect("error while building Xyloraq");
 
     app.run(|app_handle, event| {
-        if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
+        if matches!(
+            event,
+            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+        ) {
             shutdown_native_resources(app_handle);
         }
     });

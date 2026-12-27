@@ -133,7 +133,10 @@ fn now_ms() -> i64 {
         .min(i64::MAX as u128) as i64
 }
 
-fn disable_and_clear_under_transition(state: &ComputerState, emergency_stop: bool) -> Result<(), String> {
+fn disable_and_clear_under_transition(
+    state: &ComputerState,
+    emergency_stop: bool,
+) -> Result<(), String> {
     // Close the state gate first. An action that has not entered its native
     // injection section will fail its generation/state check immediately.
     // An injection already inside the read guard may finish, but Stop waits
@@ -143,21 +146,27 @@ fn disable_and_clear_under_transition(state: &ComputerState, emergency_stop: boo
         state.stopped.store(true, Ordering::SeqCst);
     }
     state.enabled.store(false, Ordering::SeqCst);
-    let _dispatch_guard = state.dispatch_gate.write()
+    let _dispatch_guard = state
+        .dispatch_gate
+        .write()
         .map_err(|_| "Computer input gate is unavailable.".to_string())?;
     // The caller holds control_transition, so no Enable can overtake this Stop.
     if emergency_stop {
         state.stopped.store(true, Ordering::SeqCst);
     }
     state.enabled.store(false, Ordering::SeqCst);
-    state.pending.lock()
+    state
+        .pending
+        .lock()
         .map_err(|_| "Computer action registry is unavailable.".to_string())?
         .clear();
     Ok(())
 }
 
 fn disable_and_clear(state: &ComputerState, emergency_stop: bool) -> Result<(), String> {
-    let _transition = state.control_transition.lock()
+    let _transition = state
+        .control_transition
+        .lock()
         .map_err(|_| "Computer control transition lock is unavailable.".to_string())?;
     disable_and_clear_under_transition(state, emergency_stop)
 }
@@ -180,8 +189,14 @@ pub fn shutdown_for_exit(state: &ComputerState) {
     }
 }
 
-fn set_enabled(state: &ComputerState, enabled: bool, expected_generation: u64) -> Result<(), String> {
-    let _transition = state.control_transition.lock()
+fn set_enabled(
+    state: &ComputerState,
+    enabled: bool,
+    expected_generation: u64,
+) -> Result<(), String> {
+    let _transition = state
+        .control_transition
+        .lock()
         .map_err(|_| "Computer control transition lock is unavailable.".to_string())?;
     if state.shutting_down.load(Ordering::SeqCst) {
         return Err("Computer Control is shutting down and cannot be enabled.".to_string());
@@ -194,18 +209,24 @@ fn set_enabled(state: &ComputerState, enabled: bool, expected_generation: u64) -
         return disable_and_clear_under_transition(state, false);
     }
 
-    let _dispatch_guard = state.dispatch_gate.write()
+    let _dispatch_guard = state
+        .dispatch_gate
+        .write()
         .map_err(|_| "Computer input gate is unavailable.".to_string())?;
     if state.shutting_down.load(Ordering::SeqCst)
         || state.generation.load(Ordering::SeqCst) != expected_generation
     {
-        return Err("Computer Control changed state or is shutting down. Refresh its status and try again.".to_string());
+        return Err(
+            "Computer Control changed state or is shutting down. Refresh its status and try again."
+                .to_string(),
+        );
     }
-    let was_active = state.enabled.load(Ordering::SeqCst)
-        && !state.stopped.load(Ordering::SeqCst);
+    let was_active = state.enabled.load(Ordering::SeqCst) && !state.stopped.load(Ordering::SeqCst);
     if !was_active {
         state.generation.fetch_add(1, Ordering::SeqCst);
-        state.pending.lock()
+        state
+            .pending
+            .lock()
             .map_err(|_| "Computer action registry is unavailable.".to_string())?
             .clear();
         state.stopped.store(false, Ordering::SeqCst);
@@ -231,10 +252,15 @@ fn ensure_enabled(state: &ComputerState) -> Result<(), String> {
         return Err("Computer Control is shutting down.".to_string());
     }
     if state.stopped.load(Ordering::SeqCst) {
-        return Err("Computer control is emergency-stopped. Resume it explicitly before continuing.".to_string());
+        return Err(
+            "Computer control is emergency-stopped. Resume it explicitly before continuing."
+                .to_string(),
+        );
     }
     if !state.enabled.load(Ordering::SeqCst) {
-        return Err("Computer control is disabled. Enable it explicitly before continuing.".to_string());
+        return Err(
+            "Computer control is disabled. Enable it explicitly before continuing.".to_string(),
+        );
     }
     Ok(())
 }
@@ -264,9 +290,16 @@ fn acquire_dispatch_guard<'a>(
     generation: &AtomicU64,
     expected_generation: u64,
 ) -> Result<RwLockReadGuard<'a, ()>, String> {
-    let guard = gate.read()
+    let guard = gate
+        .read()
         .map_err(|_| "Computer input gate is unavailable.".to_string())?;
-    ensure_active(enabled, stopped, shutting_down, generation, expected_generation)?;
+    ensure_active(
+        enabled,
+        stopped,
+        shutting_down,
+        generation,
+        expected_generation,
+    )?;
     Ok(guard)
 }
 
@@ -280,12 +313,21 @@ fn action_summary(action: &ComputerAction) -> Result<String, String> {
             if !matches!(button, "left" | "right") {
                 return Err("Only left and right mouse clicks are supported.".to_string());
             }
-            Ok(format!("{} click at ({x}, {y})", if button == "left" { "Left" } else { "Right" }))
+            Ok(format!(
+                "{} click at ({x}, {y})",
+                if button == "left" { "Left" } else { "Right" }
+            ))
         }
         "typeText" => {
             let value = action.text.as_deref().ok_or("Typing requires text.")?;
-            if value.is_empty() || value.len() > MAX_TEXT_BYTES || value.chars().any(|ch| ch == '\0') {
-                return Err("Text must be 1–4,096 UTF-8 bytes and cannot contain a null character.".to_string());
+            if value.is_empty()
+                || value.len() > MAX_TEXT_BYTES
+                || value.chars().any(|ch| ch == '\0')
+            {
+                return Err(
+                    "Text must be 1–4,096 UTF-8 bytes and cannot contain a null character."
+                        .to_string(),
+                );
             }
             Ok(format!("Type text ({} characters)", value.chars().count()))
         }
@@ -302,7 +344,9 @@ fn action_summary(action: &ComputerAction) -> Result<String, String> {
             let y = action.y.ok_or("Scroll requires a Y coordinate.")?;
             let delta = action.delta.ok_or("Scroll requires a wheel delta.")?;
             if delta == 0 || delta.unsigned_abs() > 1200 || delta % 120 != 0 {
-                return Err("Scroll delta must be a non-zero multiple of 120 within ±1,200.".to_string());
+                return Err(
+                    "Scroll delta must be a non-zero multiple of 120 within ±1,200.".to_string(),
+                );
             }
             Ok(format!("Scroll at ({x}, {y}) with wheel delta {delta}"))
         }
@@ -313,48 +357,101 @@ fn action_summary(action: &ComputerAction) -> Result<String, String> {
 fn validate_action_fields(action: &ComputerAction) -> Result<(), String> {
     let unexpected = match action.kind.as_str() {
         "click" => action.text.is_some() || action.key.is_some() || action.delta.is_some(),
-        "typeText" => action.x.is_some() || action.y.is_some() || action.button.is_some()
-            || action.key.is_some() || action.delta.is_some(),
-        "pressKey" => action.x.is_some() || action.y.is_some() || action.button.is_some()
-            || action.text.is_some() || action.delta.is_some(),
+        "typeText" => {
+            action.x.is_some()
+                || action.y.is_some()
+                || action.button.is_some()
+                || action.key.is_some()
+                || action.delta.is_some()
+        }
+        "pressKey" => {
+            action.x.is_some()
+                || action.y.is_some()
+                || action.button.is_some()
+                || action.text.is_some()
+                || action.delta.is_some()
+        }
         "scroll" => action.button.is_some() || action.text.is_some() || action.key.is_some(),
         _ => false,
     };
     if unexpected {
-        return Err("The action contains fields that do not apply to its selected action type.".to_string());
+        return Err(
+            "The action contains fields that do not apply to its selected action type.".to_string(),
+        );
     }
     Ok(())
 }
 
 fn action_preview(action: &ComputerAction) -> Option<String> {
-    if action.kind == "typeText" { action.text.clone() } else { None }
+    if action.kind == "typeText" {
+        action.text.clone()
+    } else {
+        None
+    }
 }
 
 fn should_hide_ui_value(control_type: &str, class_name: &str) -> bool {
     let control = control_type.to_ascii_lowercase();
     let class = class_name.to_ascii_lowercase();
-    let explicitly_sensitive = ["edit", "document", "combo", "text box", "text field", "text editor", "password"]
-        .iter()
-        .any(|marker| control.contains(*marker) || class.contains(*marker))
+    let explicitly_sensitive = [
+        "edit",
+        "document",
+        "combo",
+        "text box",
+        "text field",
+        "text editor",
+        "password",
+    ]
+    .iter()
+    .any(|marker| control.contains(*marker) || class.contains(*marker))
         || ["richedit", "textbox", "combobox"]
             .iter()
             .any(|marker| class.contains(*marker));
     // UIA Name can contain visible document, chat, list or status text, not
     // merely a control label. Expose names only for a small set of action-like
     // roles; unknown/localized roles fail closed and retain structural metadata.
-    let name_role_is_allowlisted = ["button", "check box", "radio button", "menu item", "menu bar", "tab item"]
-        .iter()
-        .any(|role| control == *role);
+    let name_role_is_allowlisted = [
+        "button",
+        "check box",
+        "radio button",
+        "menu item",
+        "menu bar",
+        "tab item",
+    ]
+    .iter()
+    .any(|role| control == *role);
     explicitly_sensitive || !name_role_is_allowlisted
 }
 
 fn allowed_key(key: &str) -> bool {
     matches!(
         key,
-        "ENTER" | "ESCAPE" | "TAB" | "BACKSPACE" | "DELETE" | "HOME" | "END"
-            | "PAGE_UP" | "PAGE_DOWN" | "LEFT" | "RIGHT" | "UP" | "DOWN" | "SPACE"
-            | "INSERT" | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8"
-            | "F9" | "F10" | "F11"
+        "ENTER"
+            | "ESCAPE"
+            | "TAB"
+            | "BACKSPACE"
+            | "DELETE"
+            | "HOME"
+            | "END"
+            | "PAGE_UP"
+            | "PAGE_DOWN"
+            | "LEFT"
+            | "RIGHT"
+            | "UP"
+            | "DOWN"
+            | "SPACE"
+            | "INSERT"
+            | "F1"
+            | "F2"
+            | "F3"
+            | "F4"
+            | "F5"
+            | "F6"
+            | "F7"
+            | "F8"
+            | "F9"
+            | "F10"
+            | "F11"
     )
 }
 
@@ -367,16 +464,27 @@ fn take_pending_action(
         .remove(action_id)
         .ok_or("This action is no longer pending. Prepare it again after checking the target.")?;
     if item.expires_at <= Instant::now() {
-        return Err("This approval expired. Prepare the action again after checking the target.".to_string());
+        return Err(
+            "This approval expired. Prepare the action again after checking the target."
+                .to_string(),
+        );
     }
     if item.generation != expected_generation {
-        return Err("Computer Control changed state after this action was prepared. Prepare it again.".to_string());
+        return Err(
+            "Computer Control changed state after this action was prepared. Prepare it again."
+                .to_string(),
+        );
     }
     Ok(item.action)
 }
 
-fn validate_control_generation(state: &ComputerState, expected_generation: u64) -> Result<(), String> {
-    let _transition = state.control_transition.lock()
+fn validate_control_generation(
+    state: &ComputerState,
+    expected_generation: u64,
+) -> Result<(), String> {
+    let _transition = state
+        .control_transition
+        .lock()
         .map_err(|_| "Computer control transition lock is unavailable.".to_string())?;
     if state.generation.load(Ordering::SeqCst) != expected_generation {
         return Err("Computer Control changed state before this request started. Refresh its status and try again.".to_string());
@@ -394,7 +502,9 @@ fn store_pending_action(
     // The transition lock makes the active-state check and pending insertion
     // atomic with respect to Disable/Emergency Stop. A request originating in
     // an older UI session cannot be inserted after a later Stop or re-enable.
-    let _transition = state.control_transition.lock()
+    let _transition = state
+        .control_transition
+        .lock()
         .map_err(|_| "Computer control transition lock is unavailable.".to_string())?;
     let current_generation = state.generation.load(Ordering::SeqCst);
     if current_generation != expected_generation {
@@ -405,20 +515,36 @@ fn store_pending_action(
     let summary = action_summary(&action)?;
     let preview = action_preview(&action);
     let expires_at_ms = now_ms().saturating_add(
-        expires_at.saturating_duration_since(Instant::now()).as_millis().min(i64::MAX as u128) as i64
+        expires_at
+            .saturating_duration_since(Instant::now())
+            .as_millis()
+            .min(i64::MAX as u128) as i64,
     );
-    let mut pending = state.pending.lock()
+    let mut pending = state
+        .pending
+        .lock()
         .map_err(|_| "Computer action registry is unavailable.".to_string())?;
     pending.retain(|_, item| item.expires_at > Instant::now());
     if pending.len() >= MAX_PENDING_ACTIONS {
-        return Err("Too many pending computer actions. Approve or discard one before preparing another.".to_string());
+        return Err(
+            "Too many pending computer actions. Approve or discard one before preparing another."
+                .to_string(),
+        );
     }
-    pending.insert(action_id.clone(), PendingAction {
-        action,
-        expires_at,
-        generation: current_generation,
-    });
-    Ok(PreparedComputerAction { id: action_id, summary, preview, expires_at: expires_at_ms })
+    pending.insert(
+        action_id.clone(),
+        PendingAction {
+            action,
+            expires_at,
+            generation: current_generation,
+        },
+    );
+    Ok(PreparedComputerAction {
+        id: action_id,
+        summary,
+        preview,
+        expires_at: expires_at_ms,
+    })
 }
 
 #[tauri::command]
@@ -426,9 +552,13 @@ pub fn computer_get_status(state: State<'_, ComputerState>) -> Result<ComputerSt
     // Read a consistent state/generation tuple. An Enable command uses this
     // generation as a compare-and-set token, so mixed snapshots would create
     // avoidable stale-command rejections or misleading status.
-    let _transition = state.control_transition.lock()
+    let _transition = state
+        .control_transition
+        .lock()
         .map_err(|_| "Computer control transition lock is unavailable.".to_string())?;
-    let mut pending = state.pending.lock()
+    let mut pending = state
+        .pending
+        .lock()
         .map_err(|_| "Computer action registry is unavailable.".to_string())?;
     pending.retain(|_, item| item.expires_at > Instant::now());
     let pending_actions = pending.len();
@@ -436,8 +566,7 @@ pub fn computer_get_status(state: State<'_, ComputerState>) -> Result<ComputerSt
         supported: cfg!(windows),
         enabled: state.enabled.load(Ordering::SeqCst)
             && !state.shutting_down.load(Ordering::SeqCst),
-        stopped: state.stopped.load(Ordering::SeqCst)
-            || state.shutting_down.load(Ordering::SeqCst),
+        stopped: state.stopped.load(Ordering::SeqCst) || state.shutting_down.load(Ordering::SeqCst),
         pending_actions,
         generation: state.generation.load(Ordering::SeqCst),
     })
@@ -467,7 +596,9 @@ pub fn computer_discard_action(
     if action_id.is_empty() || action_id.len() > 64 {
         return Err("Invalid prepared action ID.".to_string());
     }
-    state.pending.lock()
+    state
+        .pending
+        .lock()
         .map_err(|_| "Computer action registry is unavailable.".to_string())?
         .remove(&action_id);
     computer_get_status(state)
@@ -499,7 +630,13 @@ pub async fn computer_capture_screen(
                 expected_generation,
             )?;
             let result = capture_screen_impl()?;
-            ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
+            ensure_active(
+                &enabled,
+                &stopped,
+                &shutting_down,
+                &generation,
+                expected_generation,
+            )?;
             Ok(result)
         })
         .await
@@ -508,7 +645,13 @@ pub async fn computer_capture_screen(
     }
     #[cfg(not(windows))]
     {
-        let _ = (enabled, stopped, shutting_down, generation, expected_generation);
+        let _ = (
+            enabled,
+            stopped,
+            shutting_down,
+            generation,
+            expected_generation,
+        );
         Err("Computer control is supported only in the Windows desktop build.".to_string())
     }
 }
@@ -538,7 +681,13 @@ pub async fn computer_inspect_ui_tree(
                 expected_generation,
             )?;
             let result = inspect_ui_tree_impl()?;
-            ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
+            ensure_active(
+                &enabled,
+                &stopped,
+                &shutting_down,
+                &generation,
+                expected_generation,
+            )?;
             Ok(result)
         })
         .await
@@ -547,7 +696,13 @@ pub async fn computer_inspect_ui_tree(
     }
     #[cfg(not(windows))]
     {
-        let _ = (enabled, stopped, shutting_down, generation, expected_generation);
+        let _ = (
+            enabled,
+            stopped,
+            shutting_down,
+            generation,
+            expected_generation,
+        );
         Err("Windows UI Automation is available only in the Windows desktop build.".to_string())
     }
 }
@@ -586,7 +741,9 @@ pub async fn computer_approve_action(
         return Err("Invalid prepared action ID.".to_string());
     }
     let (prepared, expected_generation) = {
-        let mut pending = state.pending.lock()
+        let mut pending = state
+            .pending
+            .lock()
             .map_err(|_| "Computer action registry is unavailable.".to_string())?;
         ensure_enabled(&state)?;
         let expected_generation = state.generation.load(Ordering::SeqCst);
@@ -600,12 +757,27 @@ pub async fn computer_approve_action(
     let execution = state.execution.clone();
     let dispatch_gate = state.dispatch_gate.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _execution_guard = execution.lock()
+        let _execution_guard = execution
+            .lock()
             .map_err(|_| "Computer action executor is unavailable.".to_string())?;
-        ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
+        ensure_active(
+            &enabled,
+            &stopped,
+            &shutting_down,
+            &generation,
+            expected_generation,
+        )?;
         #[cfg(windows)]
         {
-            execute_action_impl(prepared, &enabled, &stopped, &shutting_down, &generation, expected_generation, &dispatch_gate)
+            execute_action_impl(
+                prepared,
+                &enabled,
+                &stopped,
+                &shutting_down,
+                &generation,
+                expected_generation,
+                &dispatch_gate,
+            )
         }
         #[cfg(not(windows))]
         {
@@ -635,7 +807,8 @@ fn validate_action_coordinates(action: &ComputerAction) -> Result<(), String> {
 #[cfg(windows)]
 fn virtual_screen_bounds() -> Result<(i32, i32, i32, i32), String> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+        GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+        SM_YVIRTUALSCREEN,
     };
     let x = unsafe { GetSystemMetrics(SM_XVIRTUALSCREEN) };
     let y = unsafe { GetSystemMetrics(SM_YVIRTUALSCREEN) };
@@ -655,7 +828,10 @@ fn capture_screen_impl() -> Result<ScreenCapture, String> {
     let (_, _, virtual_width, virtual_height) = virtual_screen_bounds()?;
     let virtual_pixels = (virtual_width as u64).saturating_mul(virtual_height as u64);
     if virtual_pixels > MAX_SCREEN_PIXELS {
-        return Err("The virtual desktop exceeds the configured 10-million-pixel capture limit.".to_string());
+        return Err(
+            "The virtual desktop exceeds the configured 10-million-pixel capture limit."
+                .to_string(),
+        );
     }
     let screenshot = Screenshot::capture_desktop()
         .map_err(|error| format!("Could not capture the desktop: {error}"))?;
@@ -667,7 +843,10 @@ fn capture_screen_impl() -> Result<ScreenCapture, String> {
     }
     let bytes = screenshot.to_bmp_bytes();
     if bytes.len() > 40 * 1024 * 1024 {
-        return Err("The desktop capture is too large to send to the Xyloraq preview (40 MiB limit).".to_string());
+        return Err(
+            "The desktop capture is too large to send to the Xyloraq preview (40 MiB limit)."
+                .to_string(),
+        );
     }
     let (origin_x, origin_y, _, _) = virtual_screen_bounds()?;
     Ok(ScreenCapture {
@@ -686,14 +865,21 @@ fn inspect_ui_tree_impl() -> Result<UiTreeSnapshot, String> {
     use uiautomation::UIAutomation;
     let automation = UIAutomation::new()
         .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
-    let root = automation.get_root_element()
+    let root = automation
+        .get_root_element()
         .map_err(|error| format!("Could not inspect the desktop: {error}"))?;
-    let walker = automation.get_control_view_walker()
+    let walker = automation
+        .get_control_view_walker()
         .map_err(|error| format!("Could not create the UI tree walker: {error}"))?;
     let mut items = Vec::new();
     collect_ui_items(&walker, &root, 0, &mut items)?;
     let truncated = items.len() >= MAX_TREE_ITEMS;
-    Ok(UiTreeSnapshot { captured_at: now_ms(), item_count: items.len(), truncated, items })
+    Ok(UiTreeSnapshot {
+        captured_at: now_ms(),
+        item_count: items.len(),
+        truncated,
+        items,
+    })
 }
 
 #[cfg(windows)]
@@ -713,21 +899,43 @@ fn collect_ui_items(
     let (left, top, right, bottom) = rectangle
         .map(|r| (r.get_left(), r.get_top(), r.get_right(), r.get_bottom()))
         .unwrap_or((0, 0, 0, 0));
-    let control_type = element.get_localized_control_type().unwrap_or_else(|_| "Unknown".to_string());
-    let class_name: String = element.get_classname().unwrap_or_default().chars().take(100).collect();
-    let value_hidden = password || password_unknown || should_hide_ui_value(&control_type, &class_name);
+    let control_type = element
+        .get_localized_control_type()
+        .unwrap_or_else(|_| "Unknown".to_string());
+    let class_name: String = element
+        .get_classname()
+        .unwrap_or_default()
+        .chars()
+        .take(100)
+        .collect();
+    let value_hidden =
+        password || password_unknown || should_hide_ui_value(&control_type, &class_name);
     items.push(UiElementSummary {
         depth,
         name: if value_hidden {
-            if password { "[password field — value hidden]".to_string() }
-            else if password_unknown { "[value hidden — password status unavailable]".to_string() }
-            else { "[input value hidden]".to_string() }
+            if password {
+                "[password field — value hidden]".to_string()
+            } else if password_unknown {
+                "[value hidden — password status unavailable]".to_string()
+            } else {
+                "[input value hidden]".to_string()
+            }
         } else {
-            element.get_name().unwrap_or_default().chars().take(180).collect()
+            element
+                .get_name()
+                .unwrap_or_default()
+                .chars()
+                .take(180)
+                .collect()
         },
         control_type,
         class_name,
-        automation_id: element.get_automation_id().unwrap_or_default().chars().take(100).collect(),
+        automation_id: element
+            .get_automation_id()
+            .unwrap_or_default()
+            .chars()
+            .take(100)
+            .collect(),
         left,
         top,
         right,
@@ -742,7 +950,9 @@ fn collect_ui_items(
     }
     for child in walker.get_children(element).unwrap_or_default() {
         collect_ui_items(walker, &child, depth + 1, items)?;
-        if items.len() >= MAX_TREE_ITEMS { break; }
+        if items.len() >= MAX_TREE_ITEMS {
+            break;
+        }
     }
     Ok(())
 }
@@ -756,7 +966,9 @@ fn ensure_external_foreground_window() -> Result<isize, String> {
 
     let foreground = unsafe { GetForegroundWindow() };
     if foreground.is_null() {
-        return Err("No active foreground window was available; no keyboard input was sent.".to_string());
+        return Err(
+            "No active foreground window was available; no keyboard input was sent.".to_string(),
+        );
     }
     let mut foreground_process_id = 0u32;
     unsafe { GetWindowThreadProcessId(foreground, &mut foreground_process_id) };
@@ -786,7 +998,9 @@ fn ensure_external_target_at(x: i32, y: i32) -> Result<(), String> {
     };
     let target = unsafe { WindowFromPoint(POINT { x, y }) };
     if target.is_null() {
-        return Err("No target window exists at these coordinates; no pointer input was sent.".to_string());
+        return Err(
+            "No target window exists at these coordinates; no pointer input was sent.".to_string(),
+        );
     }
     let mut target_process_id = 0u32;
     unsafe { GetWindowThreadProcessId(target, &mut target_process_id) };
@@ -810,7 +1024,10 @@ fn ensure_scroll_target_matches_foreground(
     };
     let foreground = unsafe { GetForegroundWindow() };
     if foreground.is_null() || foreground as isize != expected_foreground {
-        return Err("The active target window changed before scrolling. No wheel input was sent.".to_string());
+        return Err(
+            "The active target window changed before scrolling. No wheel input was sent."
+                .to_string(),
+        );
     }
     let target = unsafe { WindowFromPoint(POINT { x, y }) };
     if target.is_null() {
@@ -836,11 +1053,15 @@ fn reject_password_focus(is_password: bool) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn ensure_focused_control_is_not_password(automation: &uiautomation::UIAutomation) -> Result<(), String> {
-    let focus = automation.get_focused_element()
+fn ensure_focused_control_is_not_password(
+    automation: &uiautomation::UIAutomation,
+) -> Result<(), String> {
+    let focus = automation
+        .get_focused_element()
         .map_err(|error| format!("Could not verify the focused control before input: {error}"))?;
-    let is_password = focus.is_password()
-        .map_err(|error| format!("Could not determine whether the focused control is a password field: {error}"))?;
+    let is_password = focus.is_password().map_err(|error| {
+        format!("Could not determine whether the focused control is a password field: {error}")
+    })?;
     reject_password_focus(is_password)
 }
 
@@ -863,18 +1084,50 @@ fn execute_action_impl(
             let x = action.x.ok_or("Missing X coordinate.")?;
             let y = action.y.ok_or("Missing Y coordinate.")?;
             let (left, top, width, height) = virtual_screen_bounds()?;
-            if x < left || y < top || x >= left.saturating_add(width) || y >= top.saturating_add(height) {
-                return Err("The desktop layout changed after approval. Prepare the click again.".to_string());
+            if x < left
+                || y < top
+                || x >= left.saturating_add(width)
+                || y >= top.saturating_add(height)
+            {
+                return Err(
+                    "The desktop layout changed after approval. Prepare the click again."
+                        .to_string(),
+                );
             }
-            let _dispatch_guard = acquire_dispatch_guard(dispatch_gate, enabled, stopped, shutting_down, generation, expected_generation)?;
+            let _dispatch_guard = acquire_dispatch_guard(
+                dispatch_gate,
+                enabled,
+                stopped,
+                shutting_down,
+                generation,
+                expected_generation,
+            )?;
             ensure_external_target_at(x, y)?;
-            ensure_active(enabled, stopped, shutting_down, generation, expected_generation)?;
-            Mouse::set_cursor_pos(&Point::new(x, y)).map_err(|error| format!("Could not move the pointer: {error}"))?;
+            ensure_active(
+                enabled,
+                stopped,
+                shutting_down,
+                generation,
+                expected_generation,
+            )?;
+            Mouse::set_cursor_pos(&Point::new(x, y))
+                .map_err(|error| format!("Could not move the pointer: {error}"))?;
             ensure_external_target_at(x, y)?;
-            ensure_active(enabled, stopped, shutting_down, generation, expected_generation)?;
+            ensure_active(
+                enabled,
+                stopped,
+                shutting_down,
+                generation,
+                expected_generation,
+            )?;
             let mouse = Mouse::new().interval(1);
             let button = action.button.as_deref().unwrap_or("left");
-            mouse.click_button(if button == "right" { MouseButton::RIGHT } else { MouseButton::LEFT })
+            mouse
+                .click_button(if button == "right" {
+                    MouseButton::RIGHT
+                } else {
+                    MouseButton::LEFT
+                })
                 .map_err(|error| format!("Mouse click was not completed: {error}"))?;
         }
         "typeText" => {
@@ -889,7 +1142,14 @@ fn execute_action_impl(
             // Keep each native input batch short so Stop can prevent the next
             // batch. Windows cannot retract characters already submitted.
             for chunk in characters.chunks(32) {
-                let _dispatch_guard = acquire_dispatch_guard(dispatch_gate, enabled, stopped, shutting_down, generation, expected_generation)?;
+                let _dispatch_guard = acquire_dispatch_guard(
+                    dispatch_gate,
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    expected_generation,
+                )?;
                 ensure_same_foreground_window(target_window)?;
                 // Focus can move to a password field while the same application
                 // remains foreground. Re-check immediately before every batch.
@@ -898,9 +1158,16 @@ fn execute_action_impl(
                 // window after it so a focus switch during the password query
                 // cannot redirect this batch to another application.
                 ensure_same_foreground_window(target_window)?;
-                ensure_active(enabled, stopped, shutting_down, generation, expected_generation)?;
+                ensure_active(
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    expected_generation,
+                )?;
                 let chunk = chunk.iter().collect::<String>();
-                keyboard.send_text(&chunk)
+                keyboard
+                    .send_text(&chunk)
                     .map_err(|error| format!("Text input may be partially dispatched: {error}"))?;
             }
         }
@@ -910,19 +1177,40 @@ fn execute_action_impl(
             let automation = uiautomation::UIAutomation::new()
                 .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
             ensure_focused_control_is_not_password(&automation)?;
-            let key = action.key.as_deref().ok_or("Missing key.")?.to_ascii_uppercase();
-            if !allowed_key(&key) { return Err("This key is not in the safe key allowlist.".to_string()); }
+            let key = action
+                .key
+                .as_deref()
+                .ok_or("Missing key.")?
+                .to_ascii_uppercase();
+            if !allowed_key(&key) {
+                return Err("This key is not in the safe key allowlist.".to_string());
+            }
             let token = match key.as_str() {
                 "PAGE_UP" => "PGUP",
                 "PAGE_DOWN" => "PGDN",
                 other => other,
             };
-            let _dispatch_guard = acquire_dispatch_guard(dispatch_gate, enabled, stopped, shutting_down, generation, expected_generation)?;
+            let _dispatch_guard = acquire_dispatch_guard(
+                dispatch_gate,
+                enabled,
+                stopped,
+                shutting_down,
+                generation,
+                expected_generation,
+            )?;
             ensure_same_foreground_window(target_window)?;
             ensure_focused_control_is_not_password(&automation)?;
             ensure_same_foreground_window(target_window)?;
-            ensure_active(enabled, stopped, shutting_down, generation, expected_generation)?;
-            Keyboard::new().interval(0).send_keys(&format!("{{{token}}}"))
+            ensure_active(
+                enabled,
+                stopped,
+                shutting_down,
+                generation,
+                expected_generation,
+            )?;
+            Keyboard::new()
+                .interval(0)
+                .send_keys(&format!("{{{token}}}"))
                 .map_err(|error| format!("Key input could not be dispatched: {error}"))?;
         }
         "scroll" => {
@@ -933,22 +1221,49 @@ fn execute_action_impl(
             let y = action.y.ok_or("Missing Y coordinate.")?;
             let delta = action.delta.ok_or("Missing scroll delta.")?;
             let (left, top, width, height) = virtual_screen_bounds()?;
-            if x < left || y < top || x >= left.saturating_add(width) || y >= top.saturating_add(height) {
-                return Err("The desktop layout changed after approval. Prepare the scroll again.".to_string());
+            if x < left
+                || y < top
+                || x >= left.saturating_add(width)
+                || y >= top.saturating_add(height)
+            {
+                return Err(
+                    "The desktop layout changed after approval. Prepare the scroll again."
+                        .to_string(),
+                );
             }
             // WM_MOUSEWHEEL is delivered to the focus window, not simply the
             // window beneath the pointer. Require the pointer target and active
             // external application to belong to the same process.
             std::thread::sleep(INPUT_FOCUS_HANDOFF);
             let target_window = ensure_external_foreground_window()?;
-            let _dispatch_guard = acquire_dispatch_guard(dispatch_gate, enabled, stopped, shutting_down, generation, expected_generation)?;
+            let _dispatch_guard = acquire_dispatch_guard(
+                dispatch_gate,
+                enabled,
+                stopped,
+                shutting_down,
+                generation,
+                expected_generation,
+            )?;
             ensure_same_foreground_window(target_window)?;
             ensure_scroll_target_matches_foreground(x, y, target_window)?;
-            ensure_active(enabled, stopped, shutting_down, generation, expected_generation)?;
-            Mouse::set_cursor_pos(&Point::new(x, y)).map_err(|error| format!("Could not move the pointer: {error}"))?;
+            ensure_active(
+                enabled,
+                stopped,
+                shutting_down,
+                generation,
+                expected_generation,
+            )?;
+            Mouse::set_cursor_pos(&Point::new(x, y))
+                .map_err(|error| format!("Could not move the pointer: {error}"))?;
             ensure_same_foreground_window(target_window)?;
             ensure_scroll_target_matches_foreground(x, y, target_window)?;
-            ensure_active(enabled, stopped, shutting_down, generation, expected_generation)?;
+            ensure_active(
+                enabled,
+                stopped,
+                shutting_down,
+                generation,
+                expected_generation,
+            )?;
             let input = INPUT {
                 r#type: INPUT_MOUSE,
                 Anonymous: INPUT_0 {
@@ -984,7 +1299,9 @@ fn execute_action_impl(
         ),
     };
     Ok(ComputerActionResult {
-        message: "Input was dispatched to Windows. Check the target application to confirm its result.".to_string(),
+        message:
+            "Input was dispatched to Windows. Check the target application to confirm its result."
+                .to_string(),
         dispatched: true,
         verification,
         cursor_x,
@@ -1008,13 +1325,23 @@ mod tests {
     #[test]
     fn action_validation_rejects_oversized_text_and_wheel_values() {
         let too_long = ComputerAction {
-            kind: "typeText".to_string(), x: None, y: None, button: None,
-            text: Some("x".repeat(MAX_TEXT_BYTES + 1)), key: None, delta: None,
+            kind: "typeText".to_string(),
+            x: None,
+            y: None,
+            button: None,
+            text: Some("x".repeat(MAX_TEXT_BYTES + 1)),
+            key: None,
+            delta: None,
         };
         assert!(action_summary(&too_long).is_err());
         let bad_scroll = ComputerAction {
-            kind: "scroll".to_string(), x: Some(1), y: Some(1), button: None,
-            text: None, key: None, delta: Some(121),
+            kind: "scroll".to_string(),
+            x: Some(1),
+            y: Some(1),
+            button: None,
+            text: None,
+            key: None,
+            delta: Some(121),
         };
         assert!(action_summary(&bad_scroll).is_err());
     }
@@ -1022,15 +1349,23 @@ mod tests {
     #[test]
     fn approval_is_consumed_once_and_cannot_be_replayed() {
         let action = ComputerAction {
-            kind: "pressKey".to_string(), x: None, y: None, button: None,
-            text: None, key: Some("ENTER".to_string()), delta: None,
+            kind: "pressKey".to_string(),
+            x: None,
+            y: None,
+            button: None,
+            text: None,
+            key: Some("ENTER".to_string()),
+            delta: None,
         };
         let mut pending = HashMap::new();
-        pending.insert("one-time".to_string(), PendingAction {
-            action: action.clone(),
-            expires_at: Instant::now() + PREPARED_ACTION_TTL,
-            generation: 0,
-        });
+        pending.insert(
+            "one-time".to_string(),
+            PendingAction {
+                action: action.clone(),
+                expires_at: Instant::now() + PREPARED_ACTION_TTL,
+                generation: 0,
+            },
+        );
 
         assert!(take_pending_action(&mut pending, "one-time", 0).is_ok());
         assert!(take_pending_action(&mut pending, "one-time", 0).is_err());
@@ -1040,54 +1375,85 @@ mod tests {
     #[test]
     fn expired_approval_is_removed_and_rejected() {
         let action = ComputerAction {
-            kind: "pressKey".to_string(), x: None, y: None, button: None,
-            text: None, key: Some("ENTER".to_string()), delta: None,
+            kind: "pressKey".to_string(),
+            x: None,
+            y: None,
+            button: None,
+            text: None,
+            key: Some("ENTER".to_string()),
+            delta: None,
         };
         let mut pending = HashMap::new();
-        pending.insert("expired".to_string(), PendingAction {
-            action,
-            expires_at: Instant::now() - Duration::from_secs(1),
-            generation: 0,
-        });
+        pending.insert(
+            "expired".to_string(),
+            PendingAction {
+                action,
+                expires_at: Instant::now() - Duration::from_secs(1),
+                generation: 0,
+            },
+        );
 
         assert!(take_pending_action(&mut pending, "expired", 0).is_err());
         assert!(pending.is_empty());
     }
 
-
     #[test]
     fn approval_from_an_old_generation_is_consumed_and_rejected() {
         let action = ComputerAction {
-            kind: "pressKey".to_string(), x: None, y: None, button: None,
-            text: None, key: Some("ENTER".to_string()), delta: None,
+            kind: "pressKey".to_string(),
+            x: None,
+            y: None,
+            button: None,
+            text: None,
+            key: Some("ENTER".to_string()),
+            delta: None,
         };
         let mut pending = HashMap::new();
-        pending.insert("stale".to_string(), PendingAction {
-            action,
-            expires_at: Instant::now() + PREPARED_ACTION_TTL,
-            generation: 4,
-        });
+        pending.insert(
+            "stale".to_string(),
+            PendingAction {
+                action,
+                expires_at: Instant::now() + PREPARED_ACTION_TTL,
+                generation: 4,
+            },
+        );
 
         assert!(take_pending_action(&mut pending, "stale", 5).is_err());
-        assert!(pending.is_empty(), "stale one-time approval must be consumed");
+        assert!(
+            pending.is_empty(),
+            "stale one-time approval must be consumed"
+        );
     }
 
     #[test]
     fn action_preview_preserves_the_entire_text_for_review() {
         let exact_text = "Line one\nLine two — 😀 ".repeat(100);
         let action = ComputerAction {
-            kind: "typeText".to_string(), x: None, y: None, button: None,
-            text: Some(exact_text.clone()), key: None, delta: None,
+            kind: "typeText".to_string(),
+            x: None,
+            y: None,
+            button: None,
+            text: Some(exact_text.clone()),
+            key: None,
+            delta: None,
         };
-        assert_eq!(action_preview(&action).as_deref(), Some(exact_text.as_str()));
+        assert_eq!(
+            action_preview(&action).as_deref(),
+            Some(exact_text.as_str())
+        );
         assert!(action_summary(&action).unwrap().contains("characters"));
     }
 
     #[test]
     fn action_validation_rejects_fields_from_other_action_types() {
         let action = ComputerAction {
-            kind: "click".to_string(), x: Some(10), y: Some(20), button: Some("left".to_string()),
-            text: Some("unexpected".to_string()), key: None, delta: None,
+            kind: "click".to_string(),
+            x: Some(10),
+            y: Some(20),
+            button: Some("left".to_string()),
+            text: Some("unexpected".to_string()),
+            key: None,
+            delta: None,
         };
         assert!(action_summary(&action).is_err());
     }
@@ -1102,7 +1468,10 @@ mod tests {
     fn ui_names_are_hidden_for_value_bearing_controls() {
         assert!(should_hide_ui_value("Edit", "WindowsForms10.EDIT.app.0"));
         assert!(should_hide_ui_value("Combo Box", "ComboBox"));
-        assert!(should_hide_ui_value("Document", "Chrome_RenderWidgetHostHWND"));
+        assert!(should_hide_ui_value(
+            "Document",
+            "Chrome_RenderWidgetHostHWND"
+        ));
         assert!(!should_hide_ui_value("Button", "Button"));
         assert!(should_hide_ui_value("Text", "Static"));
         assert!(should_hide_ui_value("List Item", "ListViewItem"));
@@ -1125,14 +1494,16 @@ mod tests {
             &state.shutting_down,
             &state.generation,
             approved_generation,
-        ).is_err());
+        )
+        .is_err());
         assert!(ensure_active(
             &state.enabled,
             &state.stopped,
             &state.shutting_down,
             &state.generation,
             state.generation.load(Ordering::SeqCst),
-        ).is_ok());
+        )
+        .is_ok());
     }
 
     #[test]
@@ -1148,7 +1519,8 @@ mod tests {
             &state.shutting_down,
             &state.generation,
             approved_generation,
-        ).is_err());
+        )
+        .is_err());
     }
 
     #[test]
@@ -1227,7 +1599,10 @@ mod tests {
         // report completion while its protected operation remains in flight.
         assert!(done_rx.try_recv().is_err());
         drop(active_batch);
-        done_rx.recv_timeout(Duration::from_secs(1)).unwrap().unwrap();
+        done_rx
+            .recv_timeout(Duration::from_secs(1))
+            .unwrap()
+            .unwrap();
         worker.join().unwrap();
 
         assert!(acquire_dispatch_guard(
@@ -1237,9 +1612,9 @@ mod tests {
             &state.shutting_down,
             &state.generation,
             approved_generation,
-        ).is_err());
+        )
+        .is_err());
     }
-
 
     #[test]
     fn stopped_state_rejects_new_native_observation_or_input_operations() {
@@ -1255,7 +1630,8 @@ mod tests {
             &state.shutting_down,
             &state.generation,
             generation,
-        ).is_err());
+        )
+        .is_err());
     }
 
     #[test]
@@ -1268,8 +1644,13 @@ mod tests {
         set_enabled(&state, true, stopped_generation).unwrap();
 
         let action = ComputerAction {
-            kind: "pressKey".to_string(), x: None, y: None, button: None,
-            text: None, key: Some("ENTER".to_string()), delta: None,
+            kind: "pressKey".to_string(),
+            x: None,
+            y: None,
+            button: None,
+            text: None,
+            key: Some("ENTER".to_string()),
+            delta: None,
         };
         let result = store_pending_action(
             &state,
@@ -1313,8 +1694,13 @@ mod tests {
         let (prepare_done_tx, prepare_done_rx) = mpsc::channel();
         let prepare_worker = thread::spawn(move || {
             let action = ComputerAction {
-                kind: "pressKey".to_string(), x: None, y: None, button: None,
-                text: None, key: Some("ENTER".to_string()), delta: None,
+                kind: "pressKey".to_string(),
+                x: None,
+                y: None,
+                button: None,
+                text: None,
+                key: Some("ENTER".to_string()),
+                delta: None,
             };
             let result = store_pending_action(
                 &prepare_state,
@@ -1327,9 +1713,15 @@ mod tests {
         });
 
         drop(active_operation);
-        stop_done_rx.recv_timeout(Duration::from_secs(1)).unwrap().unwrap();
+        stop_done_rx
+            .recv_timeout(Duration::from_secs(1))
+            .unwrap()
+            .unwrap();
         stop_worker.join().unwrap();
-        assert!(prepare_done_rx.recv_timeout(Duration::from_secs(1)).unwrap().is_err());
+        assert!(prepare_done_rx
+            .recv_timeout(Duration::from_secs(1))
+            .unwrap()
+            .is_err());
         prepare_worker.join().unwrap();
         assert!(state.pending.lock().unwrap().is_empty());
     }
@@ -1349,11 +1741,22 @@ mod tests {
     fn emergency_stop_clears_pending_approvals_and_disables_control() {
         let state = ComputerState::default();
         state.enabled.store(true, Ordering::SeqCst);
-        state.pending.lock().unwrap().insert("test".to_string(), PendingAction {
-            action: ComputerAction { kind: "pressKey".to_string(), x: None, y: None, button: None, text: None, key: Some("ENTER".to_string()), delta: None },
-            expires_at: Instant::now() + PREPARED_ACTION_TTL,
-            generation: 0,
-        });
+        state.pending.lock().unwrap().insert(
+            "test".to_string(),
+            PendingAction {
+                action: ComputerAction {
+                    kind: "pressKey".to_string(),
+                    x: None,
+                    y: None,
+                    button: None,
+                    text: None,
+                    key: Some("ENTER".to_string()),
+                    delta: None,
+                },
+                expires_at: Instant::now() + PREPARED_ACTION_TTL,
+                generation: 0,
+            },
+        );
         disable_and_clear(&state, true).unwrap();
         assert!(state.stopped.load(Ordering::SeqCst));
         assert!(!state.enabled.load(Ordering::SeqCst));
@@ -1374,14 +1777,22 @@ mod tests {
         let state = ComputerState::default();
         state.enabled.store(true, Ordering::SeqCst);
         let previous_generation = state.generation.load(Ordering::SeqCst);
-        state.pending.lock().unwrap().insert("exit-test".to_string(), PendingAction {
-            action: ComputerAction {
-                kind: "pressKey".to_string(), x: None, y: None, button: None,
-                text: None, key: Some("ENTER".to_string()), delta: None,
+        state.pending.lock().unwrap().insert(
+            "exit-test".to_string(),
+            PendingAction {
+                action: ComputerAction {
+                    kind: "pressKey".to_string(),
+                    x: None,
+                    y: None,
+                    button: None,
+                    text: None,
+                    key: Some("ENTER".to_string()),
+                    delta: None,
+                },
+                expires_at: Instant::now() + PREPARED_ACTION_TTL,
+                generation: previous_generation,
             },
-            expires_at: Instant::now() + PREPARED_ACTION_TTL,
-            generation: previous_generation,
-        });
+        );
 
         // Simulate an OS/UIA worker still holding the native-operation gate.
         // Exit cleanup must not wait on it or hang the event loop.
@@ -1402,7 +1813,8 @@ mod tests {
             &state.shutting_down,
             &state.generation,
             state.generation.load(Ordering::SeqCst),
-        ).is_err());
+        )
+        .is_err());
         drop(active_native_operation);
     }
 
@@ -1434,8 +1846,10 @@ mod tests {
         {
             thread::yield_now();
         }
-        assert!(state.generation.load(Ordering::SeqCst) > initial_generation,
-            "Enable should reach the pending-registry wait before shutdown is triggered");
+        assert!(
+            state.generation.load(Ordering::SeqCst) > initial_generation,
+            "Enable should reach the pending-registry wait before shutdown is triggered"
+        );
 
         shutdown_for_exit(&state);
         drop(registry_guard);
@@ -1460,7 +1874,8 @@ mod tests {
             done_tx.send(()).unwrap();
         });
 
-        done_rx.recv_timeout(TestDuration::from_millis(250))
+        done_rx
+            .recv_timeout(TestDuration::from_millis(250))
             .expect("graceful exit must not wait for the pending registry lock");
         assert!(state.shutting_down.load(Ordering::SeqCst));
         assert!(state.stopped.load(Ordering::SeqCst));
@@ -1469,5 +1884,4 @@ mod tests {
         drop(registry_guard);
         worker.join().unwrap();
     }
-
 }

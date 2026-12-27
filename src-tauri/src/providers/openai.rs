@@ -83,7 +83,10 @@ pub async fn fetch_models(client: &Client) -> Result<Vec<OpenAIModel>, String> {
     fetch_models_with_key(client, api_key).await
 }
 
-pub async fn fetch_models_with_key(client: &Client, api_key: Zeroizing<String>) -> Result<Vec<OpenAIModel>, String> {
+pub async fn fetch_models_with_key(
+    client: &Client,
+    api_key: Zeroizing<String>,
+) -> Result<Vec<OpenAIModel>, String> {
     let response = client
         .get(format!("{API_BASE}/models"))
         .query(&[("limit", "100")])
@@ -172,7 +175,10 @@ fn extract_planning_text(payload: &Value) -> String {
         for item in items {
             if let Some(contents) = item.get("content").and_then(Value::as_array) {
                 for content in contents {
-                    if matches!(content.get("type").and_then(Value::as_str), Some("output_text" | "text")) {
+                    if matches!(
+                        content.get("type").and_then(Value::as_str),
+                        Some("output_text" | "text")
+                    ) {
                         if let Some(text) = content.get("text").and_then(Value::as_str) {
                             output.push_str(text);
                         }
@@ -185,8 +191,12 @@ fn extract_planning_text(payload: &Value) -> String {
 }
 
 fn incomplete_planning_reason(payload: &Value) -> Option<&str> {
-    (payload.get("status").and_then(Value::as_str) == Some("incomplete"))
-        .then(|| payload.pointer("/incomplete_details/reason").and_then(Value::as_str).unwrap_or("unknown"))
+    (payload.get("status").and_then(Value::as_str) == Some("incomplete")).then(|| {
+        payload
+            .pointer("/incomplete_details/reason")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown")
+    })
 }
 
 /// Non-streaming bounded text completion used for structured Agent planning.
@@ -212,13 +222,16 @@ pub async fn complete_text_with_key(
         .await
         .map_err(|error| super::common::network_error(super::types::ProviderId::Openai, &error))?;
     if !response.status().is_success() {
-        return Err(super::common::read_http_error(super::types::ProviderId::Openai, response).await);
+        return Err(
+            super::common::read_http_error(super::types::ProviderId::Openai, response).await,
+        );
     }
     let payload = super::common::read_json_bounded::<Value>(
         super::types::ProviderId::Openai,
         response,
         1024 * 1024,
-    ).await?;
+    )
+    .await?;
     if let Some(reason) = incomplete_planning_reason(&payload) {
         let kind = if reason == "max_output_tokens" {
             super::types::ProviderErrorKind::ContextLength
@@ -314,7 +327,9 @@ pub async fn stream_chat_with_key(
         let chunk = chunk_result.map_err(|error| format_network_error(&error))?;
         buffer.extend_from_slice(&chunk);
         if buffer.len() > 2 * 1024 * 1024 {
-            return Err("OpenAI streaming event exceeded Xyloraq's 2 MiB safety limit.".to_string());
+            return Err(
+                "OpenAI streaming event exceeded Xyloraq's 2 MiB safety limit.".to_string(),
+            );
         }
 
         while let Some(newline_index) = buffer.iter().position(|byte| *byte == b'\n') {
@@ -404,7 +419,9 @@ fn process_sse_line(
     completed: &mut bool,
     response_id: &mut Option<String>,
 ) -> Result<bool, String> {
-    let line = String::from_utf8_lossy(line).trim_end_matches('\r').to_string();
+    let line = String::from_utf8_lossy(line)
+        .trim_end_matches('\r')
+        .to_string();
     let Some(data) = line.strip_prefix("data:") else {
         return Ok(false);
     };
@@ -415,7 +432,11 @@ fn process_sse_line(
 
     let event: Value = serde_json::from_str(data)
         .map_err(|error| format!("The provider returned an invalid streaming event: {error}"))?;
-    match event.get("type").and_then(Value::as_str).unwrap_or_default() {
+    match event
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+    {
         "response.output_text.delta" => {
             if let Some(delta) = event.get("delta").and_then(Value::as_str) {
                 if !delta.is_empty() {
@@ -454,9 +475,7 @@ fn extract_stream_error(event: &Value) -> String {
         .or_else(|| event.get("message"))
         .and_then(Value::as_str)
         .map(|message| format!("OpenAI stream failed: {message}"))
-        .unwrap_or_else(|| {
-            "OpenAI ended the stream without a successful completion.".to_string()
-        })
+        .unwrap_or_else(|| "OpenAI ended the stream without a successful completion.".to_string())
 }
 
 async fn read_http_error(response: reqwest::Response) -> String {
@@ -466,9 +485,11 @@ async fn read_http_error(response: reqwest::Response) -> String {
 
 fn format_network_error(error: &reqwest::Error) -> String {
     if error.is_timeout() {
-        "The request timed out while waiting for OpenAI. Check the connection and try again.".to_string()
+        "The request timed out while waiting for OpenAI. Check the connection and try again."
+            .to_string()
     } else if error.is_connect() {
-        "Could not connect to OpenAI. Check the internet connection, DNS and proxy settings.".to_string()
+        "Could not connect to OpenAI. Check the internet connection, DNS and proxy settings."
+            .to_string()
     } else {
         format!("OpenAI network request failed: {error}")
     }
@@ -513,7 +534,6 @@ mod tests {
         };
         assert!(validate_chat_request(&request).is_ok());
     }
-
 
     #[test]
     fn parses_model_catalog_snake_case_metadata_and_cursor() {
@@ -583,9 +603,15 @@ mod tests {
 
     #[test]
     fn incomplete_openai_planning_response_is_rejected() {
-        let payload = json!({"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}});
-        assert_eq!(incomplete_planning_reason(&payload), Some("max_output_tokens"));
-        assert_eq!(incomplete_planning_reason(&json!({"status":"completed"})), None);
+        let payload =
+            json!({"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}});
+        assert_eq!(
+            incomplete_planning_reason(&payload),
+            Some("max_output_tokens")
+        );
+        assert_eq!(
+            incomplete_planning_reason(&json!({"status":"completed"})),
+            None
+        );
     }
-
 }

@@ -20,17 +20,21 @@ pub struct CredentialStatus {
     pub credential_error: Option<String>,
 }
 
-
-
 fn provider_entry(provider: &str, account_id: &str) -> Result<Entry, String> {
     let provider = provider.trim().to_ascii_lowercase();
     let account_id = account_id.trim();
-    let allowed = matches!(provider.as_str(), "openai" | "gemini" | "anthropic" | "groq" | "openrouter" | "custom");
+    let allowed = matches!(
+        provider.as_str(),
+        "openai" | "gemini" | "anthropic" | "groq" | "openrouter" | "custom"
+    );
     if !allowed {
         return Err("Unsupported provider credential namespace.".to_string());
     }
-    if account_id.is_empty() || account_id.len() > 80
-        || !account_id.chars().all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
+    if account_id.is_empty()
+        || account_id.len() > 80
+        || !account_id.chars().all(|character| {
+            character.is_ascii_alphanumeric() || character == '-' || character == '_'
+        })
     {
         return Err("Invalid provider account identifier.".to_string());
     }
@@ -39,7 +43,11 @@ fn provider_entry(provider: &str, account_id: &str) -> Result<Entry, String> {
         .map_err(|error| format!("Operating-system credential store is unavailable: {error}"))
 }
 
-pub fn save_provider_key(provider: &str, account_id: &str, api_key: Zeroizing<String>) -> Result<(), String> {
+pub fn save_provider_key(
+    provider: &str,
+    account_id: &str,
+    api_key: Zeroizing<String>,
+) -> Result<(), String> {
     let trimmed = api_key.trim();
     if trimmed.is_empty() {
         return Err("Enter an API key.".to_string());
@@ -53,11 +61,16 @@ pub fn save_provider_key(provider: &str, account_id: &str, api_key: Zeroizing<St
     })
 }
 
-pub fn get_provider_key_optional(provider: &str, account_id: &str) -> Result<Option<Zeroizing<String>>, String> {
+pub fn get_provider_key_optional(
+    provider: &str,
+    account_id: &str,
+) -> Result<Option<Zeroizing<String>>, String> {
     match provider_entry(provider, account_id)?.get_password() {
         Ok(password) => Ok(Some(Zeroizing::new(password))),
         Err(keyring::Error::NoEntry) => Ok(None),
-        Err(error) => Err(format!("Could not read the API key from the operating-system credential store: {error}")),
+        Err(error) => Err(format!(
+            "Could not read the API key from the operating-system credential store: {error}"
+        )),
     }
 }
 
@@ -97,9 +110,7 @@ pub fn save_openai_key(api_key: String) -> Result<(), String> {
 
     let entry = openai_entry()?;
     entry.set_password(trimmed).map_err(|error| {
-        format!(
-            "Could not save the API key to the operating system credential store: {error}"
-        )
+        format!("Could not save the API key to the operating system credential store: {error}")
     })
 }
 
@@ -154,9 +165,7 @@ pub fn get_status() -> CredentialStatus {
             Err(error) => CredentialStatus {
                 credential_store_available: true,
                 openai_configured: false,
-                credential_error: Some(format!(
-                    "Could not inspect the OpenAI credential: {error}"
-                )),
+                credential_error: Some(format!("Could not inspect the OpenAI credential: {error}")),
             },
         },
     }
@@ -167,14 +176,21 @@ fn mcp_env_entry(server_id: &str, variable_name: &str) -> Result<Entry, String> 
     let variable_name = variable_name.trim();
     if server_id.is_empty()
         || server_id.len() > 80
-        || !server_id.chars().all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
+        || !server_id.chars().all(|character| {
+            character.is_ascii_alphanumeric() || character == '-' || character == '_'
+        })
     {
         return Err("Invalid MCP server identifier.".to_string());
     }
     if variable_name.is_empty()
         || variable_name.len() > 80
-        || !variable_name.chars().all(|character| character.is_ascii_uppercase() || character.is_ascii_digit() || character == '_')
-        || !variable_name.chars().next().is_some_and(|character| character.is_ascii_uppercase() || character == '_')
+        || !variable_name.chars().all(|character| {
+            character.is_ascii_uppercase() || character.is_ascii_digit() || character == '_'
+        })
+        || !variable_name
+            .chars()
+            .next()
+            .is_some_and(|character| character.is_ascii_uppercase() || character == '_')
     {
         return Err("Invalid MCP environment variable name.".to_string());
     }

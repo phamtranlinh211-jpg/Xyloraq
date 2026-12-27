@@ -203,7 +203,11 @@ impl ProviderError {
     }
 
     pub fn cancelled(provider: ProviderId) -> Self {
-        Self::new(provider, ProviderErrorKind::Cancelled, "Request cancelled by the user.")
+        Self::new(
+            provider,
+            ProviderErrorKind::Cancelled,
+            "Request cancelled by the user.",
+        )
     }
 }
 
@@ -224,7 +228,9 @@ pub fn validate_chat_request(request: &ProviderChatRequest) -> Result<(), String
     let mut total_chars = 0usize;
     for message in &request.messages {
         if message.role != "user" && message.role != "assistant" {
-            return Err("Only user and assistant messages are accepted in chat requests.".to_string());
+            return Err(
+                "Only user and assistant messages are accepted in chat requests.".to_string(),
+            );
         }
         if message.content.trim().is_empty() {
             return Err("Conversation messages cannot be empty.".to_string());
@@ -232,7 +238,9 @@ pub fn validate_chat_request(request: &ProviderChatRequest) -> Result<(), String
         total_chars = total_chars.saturating_add(message.content.chars().count());
     }
     if total_chars > 200_000 {
-        return Err("The conversation is too large. Start a new chat or shorten its history.".to_string());
+        return Err(
+            "The conversation is too large. Start a new chat or shorten its history.".to_string(),
+        );
     }
     Ok(())
 }
@@ -245,8 +253,16 @@ pub fn classify_status(
 ) -> ProviderError {
     let message = message.into();
     let normalized_code = code.unwrap_or_default().to_ascii_lowercase();
-    let quota_code = ["quota", "credit", "billing", "insufficient_balance", "payment_required", "resource_exhausted"]
-        .iter().any(|needle| normalized_code.contains(needle));
+    let quota_code = [
+        "quota",
+        "credit",
+        "billing",
+        "insufficient_balance",
+        "payment_required",
+        "resource_exhausted",
+    ]
+    .iter()
+    .any(|needle| normalized_code.contains(needle));
     let kind = if status == reqwest::StatusCode::PAYMENT_REQUIRED || quota_code {
         ProviderErrorKind::Quota
     } else if status == reqwest::StatusCode::UNAUTHORIZED
@@ -259,21 +275,28 @@ pub fn classify_status(
         || normalized_code.contains("forbidden")
     {
         ProviderErrorKind::Permission
-    } else if status == reqwest::StatusCode::TOO_MANY_REQUESTS || normalized_code.contains("rate_limit") {
+    } else if status == reqwest::StatusCode::TOO_MANY_REQUESTS
+        || normalized_code.contains("rate_limit")
+    {
         ProviderErrorKind::RateLimit
     } else if status == reqwest::StatusCode::NOT_FOUND
         || normalized_code.contains("model_not_found")
         || normalized_code.contains("model_unavailable")
     {
         ProviderErrorKind::ModelUnavailable
-    } else if normalized_code.contains("context_length") || normalized_code.contains("token_limit") {
+    } else if normalized_code.contains("context_length") || normalized_code.contains("token_limit")
+    {
         ProviderErrorKind::ContextLength
     } else if status == reqwest::StatusCode::BAD_REQUEST {
         ProviderErrorKind::InvalidRequest
-    } else if status == reqwest::StatusCode::REQUEST_TIMEOUT || status == reqwest::StatusCode::GATEWAY_TIMEOUT {
+    } else if status == reqwest::StatusCode::REQUEST_TIMEOUT
+        || status == reqwest::StatusCode::GATEWAY_TIMEOUT
+    {
         ProviderErrorKind::Timeout
-    } else if status == reqwest::StatusCode::SERVICE_UNAVAILABLE || status == reqwest::StatusCode::BAD_GATEWAY
-        || normalized_code.contains("overloaded") || normalized_code.contains("overload")
+    } else if status == reqwest::StatusCode::SERVICE_UNAVAILABLE
+        || status == reqwest::StatusCode::BAD_GATEWAY
+        || normalized_code.contains("overloaded")
+        || normalized_code.contains("overload")
     {
         ProviderErrorKind::Overloaded
     } else if status.is_server_error() {
@@ -291,15 +314,26 @@ pub fn classify_text(provider: ProviderId, message: &str) -> ProviderError {
     let lower = message.to_ascii_lowercase();
     let kind = if lower.contains("cancelled by the user") {
         ProviderErrorKind::Cancelled
-    } else if lower.contains("quota") || lower.contains("insufficient_credit") || lower.contains("insufficient balance") || lower.contains("billing limit") || lower.contains("payment required") {
+    } else if lower.contains("quota")
+        || lower.contains("insufficient_credit")
+        || lower.contains("insufficient balance")
+        || lower.contains("billing limit")
+        || lower.contains("payment required")
+    {
         ProviderErrorKind::Quota
-    } else if lower.contains("429") || lower.contains("rate limit") || lower.contains("rate_limit") {
+    } else if lower.contains("429") || lower.contains("rate limit") || lower.contains("rate_limit")
+    {
         ProviderErrorKind::RateLimit
-    } else if lower.contains("401") || lower.contains("unauthorized") || lower.contains("authentication failed") {
+    } else if lower.contains("401")
+        || lower.contains("unauthorized")
+        || lower.contains("authentication failed")
+    {
         ProviderErrorKind::Authentication
     } else if lower.contains("403") || lower.contains("access denied") {
         ProviderErrorKind::Permission
-    } else if lower.contains("model") && (lower.contains("not found") || lower.contains("unavailable")) {
+    } else if lower.contains("model")
+        && (lower.contains("not found") || lower.contains("unavailable"))
+    {
         ProviderErrorKind::ModelUnavailable
     } else if lower.contains("timeout") || lower.contains("timed out") {
         ProviderErrorKind::Timeout
@@ -319,14 +353,30 @@ mod tests {
 
     #[test]
     fn catalog_key_is_provider_account_scoped() {
-        let model = CatalogModel::new(ProviderId::Groq, "account-1", "Groq primary", "llama-example", "Llama Example");
+        let model = CatalogModel::new(
+            ProviderId::Groq,
+            "account-1",
+            "Groq primary",
+            "llama-example",
+            "Llama Example",
+        );
         assert_eq!(model.key, "groq:account-1:llama-example");
     }
 
     #[test]
     fn quota_and_rate_limit_are_distinguished() {
-        let quota = classify_status(ProviderId::Openrouter, reqwest::StatusCode::TOO_MANY_REQUESTS, Some("insufficient_credits"), "No credits");
-        let rate = classify_status(ProviderId::Groq, reqwest::StatusCode::TOO_MANY_REQUESTS, Some("rate_limit_exceeded"), "Slow down");
+        let quota = classify_status(
+            ProviderId::Openrouter,
+            reqwest::StatusCode::TOO_MANY_REQUESTS,
+            Some("insufficient_credits"),
+            "No credits",
+        );
+        let rate = classify_status(
+            ProviderId::Groq,
+            reqwest::StatusCode::TOO_MANY_REQUESTS,
+            Some("rate_limit_exceeded"),
+            "Slow down",
+        );
         assert_eq!(quota.kind, ProviderErrorKind::Quota);
         assert_eq!(rate.kind, ProviderErrorKind::RateLimit);
         assert!(quota.retryable_before_output);
@@ -335,24 +385,55 @@ mod tests {
 
     #[test]
     fn payment_and_billing_codes_are_classified_as_quota() {
-        let payment = classify_status(ProviderId::Openrouter, reqwest::StatusCode::PAYMENT_REQUIRED, None, "Payment required");
-        let billing = classify_status(ProviderId::Groq, reqwest::StatusCode::FORBIDDEN, Some("billing_limit_exceeded"), "Billing limit reached");
+        let payment = classify_status(
+            ProviderId::Openrouter,
+            reqwest::StatusCode::PAYMENT_REQUIRED,
+            None,
+            "Payment required",
+        );
+        let billing = classify_status(
+            ProviderId::Groq,
+            reqwest::StatusCode::FORBIDDEN,
+            Some("billing_limit_exceeded"),
+            "Billing limit reached",
+        );
         assert_eq!(payment.kind, ProviderErrorKind::Quota);
         assert_eq!(billing.kind, ProviderErrorKind::Quota);
     }
 
     #[test]
     fn unknown_capabilities_are_not_assumed_for_generic_catalog_entries() {
-        let model = CatalogModel::new(ProviderId::Openai, "default", "OpenAI default", "unknown-model", "Unknown model");
+        let model = CatalogModel::new(
+            ProviderId::Openai,
+            "default",
+            "OpenAI default",
+            "unknown-model",
+            "Unknown model",
+        );
         assert_eq!(model.capabilities.text_input, None);
         assert_eq!(model.capabilities.streaming, None);
     }
 
     #[test]
     fn provider_error_code_strings_are_classified_without_status_fabrication() {
-        let rate = classify_status(ProviderId::Groq, reqwest::StatusCode::BAD_GATEWAY, Some("rate_limit_exceeded"), "Rate limited");
-        let permission = classify_status(ProviderId::Custom, reqwest::StatusCode::BAD_GATEWAY, Some("permission_denied"), "Not allowed");
-        let overloaded = classify_status(ProviderId::Anthropic, reqwest::StatusCode::BAD_GATEWAY, Some("overloaded_error"), "Busy");
+        let rate = classify_status(
+            ProviderId::Groq,
+            reqwest::StatusCode::BAD_GATEWAY,
+            Some("rate_limit_exceeded"),
+            "Rate limited",
+        );
+        let permission = classify_status(
+            ProviderId::Custom,
+            reqwest::StatusCode::BAD_GATEWAY,
+            Some("permission_denied"),
+            "Not allowed",
+        );
+        let overloaded = classify_status(
+            ProviderId::Anthropic,
+            reqwest::StatusCode::BAD_GATEWAY,
+            Some("overloaded_error"),
+            "Busy",
+        );
         assert_eq!(rate.kind, ProviderErrorKind::RateLimit);
         assert_eq!(permission.kind, ProviderErrorKind::Permission);
         assert_eq!(overloaded.kind, ProviderErrorKind::Overloaded);
@@ -360,7 +441,12 @@ mod tests {
 
     #[test]
     fn authentication_is_not_retryable() {
-        let error = classify_status(ProviderId::Gemini, reqwest::StatusCode::UNAUTHORIZED, None, "Bad key");
+        let error = classify_status(
+            ProviderId::Gemini,
+            reqwest::StatusCode::UNAUTHORIZED,
+            None,
+            "Bad key",
+        );
         assert_eq!(error.kind, ProviderErrorKind::Authentication);
         assert!(!error.retryable_before_output);
     }

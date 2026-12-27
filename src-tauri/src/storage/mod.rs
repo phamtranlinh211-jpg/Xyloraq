@@ -9,7 +9,10 @@ use std::{
 use serde::Serialize;
 use sqlx::{
     migrate::Migrator,
-    sqlite::{SqliteConnectOptions, SqliteConnection, SqliteJournalMode, SqlitePool, SqlitePoolOptions, SqliteSynchronous},
+    sqlite::{
+        SqliteConnectOptions, SqliteConnection, SqliteJournalMode, SqlitePool, SqlitePoolOptions,
+        SqliteSynchronous,
+    },
     Connection, Row,
 };
 use tokio::sync::OnceCell;
@@ -52,7 +55,9 @@ impl DatabaseState {
     pub(crate) fn take_startup_recovery_report(
         &self,
     ) -> Result<crate::agent::AgentRecoveryReport, String> {
-        let mut report = self.startup_recovery_report.lock()
+        let mut report = self
+            .startup_recovery_report
+            .lock()
             .map_err(|_| "Startup recovery report is unavailable.".to_string())?;
         Ok(report.take().unwrap_or_default())
     }
@@ -101,7 +106,9 @@ impl DatabaseState {
                 // to any command. This closes the window where another UI action
                 // could observe stale approvals before the frontend startup hook.
                 let recovery_report = crate::agent::recover_agent_runtime_pool(&pool).await?;
-                let mut stored_report = self.startup_recovery_report.lock()
+                let mut stored_report = self
+                    .startup_recovery_report
+                    .lock()
                     .map_err(|_| "Startup recovery report is unavailable.".to_string())?;
                 *stored_report = Some(recovery_report);
 
@@ -110,7 +117,6 @@ impl DatabaseState {
             .await
     }
 }
-
 
 fn ensure_active_database_path(path: &Path) -> Result<(), String> {
     match fs::symlink_metadata(path) {
@@ -175,7 +181,8 @@ pub fn resolve_standalone_backup_file(path: &Path) -> Result<PathBuf, String> {
         return Err("The selected backup must be a regular file; symbolic links and directories are not accepted.".to_string());
     }
 
-    let canonical = path.canonicalize()
+    let canonical = path
+        .canonicalize()
         .map_err(|error| format!("Could not resolve the selected backup: {error}"))?;
     ensure_standalone_backup_file(&canonical)?;
     Ok(canonical)
@@ -222,7 +229,9 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
 
     let mut connection = SqliteConnection::connect_with(&sqlite_options(path, true))
         .await
-        .map_err(|error| format!("The selected file could not be opened as a SQLite database: {error}"))?;
+        .map_err(|error| {
+            format!("The selected file could not be opened as a SQLite database: {error}")
+        })?;
 
     let integrity_messages: Vec<String> = sqlx::query_scalar("PRAGMA integrity_check")
         .fetch_all(&mut connection)
@@ -241,7 +250,9 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
     .map_err(|error| format!("Could not inspect the migration table: {error}"))?;
     if migration_table_exists != 1 {
         let _ = connection.close().await;
-        return Err("The selected SQLite file is not a recognized Xyloraq database backup.".to_string());
+        return Err(
+            "The selected SQLite file is not a recognized Xyloraq database backup.".to_string(),
+        );
     }
 
     let migrations: Vec<(i64, String, i64, Vec<u8>)> = sqlx::query_as(
@@ -257,7 +268,9 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
 
     for (index, (version, description, success, checksum)) in migrations.iter().enumerate() {
         let expected_version = index as i64 + 1;
-        let expected_migration = MIGRATOR.iter().find(|migration| migration.version == *version);
+        let expected_migration = MIGRATOR
+            .iter()
+            .find(|migration| migration.version == *version);
         let migration_matches_source = expected_migration.is_some_and(|migration| {
             migration.description.as_ref() == description.as_str()
                 && migration.checksum.as_ref() == checksum.as_slice()
@@ -276,13 +289,112 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
 
     let schema_version = migrations.last().map(|entry| entry.0).unwrap_or_default();
     let required_tables: &[&str] = match schema_version {
-        1 => &["projects", "conversations", "messages", "attachments", "task_checkpoints"],
-        2 => &["projects", "conversations", "messages", "attachments", "task_checkpoints", "project_permissions", "agent_tasks", "agent_steps", "tool_executions", "tool_approvals"],
-        3 => &["projects", "conversations", "messages", "attachments", "task_checkpoints", "project_permissions", "agent_tasks", "agent_steps", "tool_executions", "tool_approvals", "provider_accounts"],
-        4 | 5 => &["projects", "conversations", "messages", "attachments", "task_checkpoints", "project_permissions", "agent_tasks", "agent_steps", "tool_executions", "tool_approvals", "provider_accounts", "mcp_servers", "mcp_tools", "mcp_tool_approvals", "skills"],
-        6 | 7 => &["projects", "conversations", "messages", "attachments", "task_checkpoints", "project_permissions", "agent_tasks", "agent_steps", "tool_executions", "tool_approvals", "provider_accounts", "mcp_servers", "mcp_tools", "mcp_tool_approvals", "skills", "agent_runs"],
-        8 => &["projects", "conversations", "messages", "attachments", "task_checkpoints", "project_permissions", "agent_tasks", "agent_steps", "tool_executions", "tool_approvals", "provider_accounts", "mcp_servers", "mcp_tools", "mcp_tool_approvals", "skills", "agent_runs", "agent_skill_activations"],
-        9 => &["projects", "conversations", "messages", "attachments", "task_checkpoints", "project_permissions", "agent_tasks", "agent_steps", "tool_executions", "tool_approvals", "provider_accounts", "mcp_servers", "mcp_tools", "mcp_tool_approvals", "skills", "agent_runs", "agent_skill_activations", "agent_skill_reference_loads"],
+        1 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+        ],
+        2 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+        ],
+        3 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+        ],
+        4 | 5 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+        ],
+        6 | 7 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+        ],
+        8 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+        ],
+        9 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+        ],
         _ => return Err("The backup uses an unsupported Xyloraq schema version.".to_string()),
     };
 
@@ -315,7 +427,9 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
 
 async fn vacuum_snapshot(source: &Path, destination: &Path) -> Result<(), String> {
     if destination.exists() {
-        return Err("The safety backup destination already exists; refusing to overwrite it.".to_string());
+        return Err(
+            "The safety backup destination already exists; refusing to overwrite it.".to_string(),
+        );
     }
     let mut connection = SqliteConnection::connect_with(&sqlite_options(source, false))
         .await
@@ -328,7 +442,8 @@ async fn vacuum_snapshot(source: &Path, destination: &Path) -> Result<(), String
         .map_err(|error| format!("Could not create a consistent SQLite snapshot: {error}"));
     let close_result = connection.close().await;
     result?;
-    close_result.map_err(|error| format!("Could not close the SQLite snapshot connection: {error}"))?;
+    close_result
+        .map_err(|error| format!("Could not close the SQLite snapshot connection: {error}"))?;
     let file = OpenOptions::new()
         .read(true)
         .write(true)
@@ -342,12 +457,15 @@ async fn vacuum_snapshot(source: &Path, destination: &Path) -> Result<(), String
 async fn checkpoint_database(path: &Path) -> Result<(), String> {
     let mut connection = SqliteConnection::connect_with(&sqlite_options(path, false))
         .await
-        .map_err(|error| format!("Could not open the database for a safe restore transition: {error}"))?;
+        .map_err(|error| {
+            format!("Could not open the database for a safe restore transition: {error}")
+        })?;
     let row = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
         .fetch_one(&mut connection)
         .await
         .map_err(|error| format!("Could not checkpoint the database before restore: {error}"))?;
-    let busy: i64 = row.try_get("busy")
+    let busy: i64 = row
+        .try_get("busy")
         .map_err(|error| format!("Could not read SQLite checkpoint status: {error}"))?;
     let close_result = connection.close().await;
     close_result.map_err(|error| format!("Could not close the checkpoint connection: {error}"))?;
@@ -358,14 +476,16 @@ async fn checkpoint_database(path: &Path) -> Result<(), String> {
 }
 
 async fn validate_restore_rollback_file(path: &Path) -> Result<(), String> {
-    let metadata = fs::symlink_metadata(path)
-        .map_err(|error| format!("Could not inspect the previous database rollback file: {error}"))?;
+    let metadata = fs::symlink_metadata(path).map_err(|error| {
+        format!("Could not inspect the previous database rollback file: {error}")
+    })?;
     if metadata.file_type().is_symlink() || !metadata.is_file() {
         return Err("The previous database rollback path is not a regular file. Xyloraq left all database files unchanged.".to_string());
     }
     ensure_standalone_backup_file(path)?;
-    let report = inspect_database_file(path).await
-        .map_err(|error| format!("The previous database rollback file could not be verified: {error}"))?;
+    let report = inspect_database_file(path).await.map_err(|error| {
+        format!("The previous database rollback file could not be verified: {error}")
+    })?;
     if !report.ok {
         return Err("The previous database rollback file failed SQLite integrity or foreign-key checks. Xyloraq preserved it and did not install it.".to_string());
     }
@@ -385,18 +505,22 @@ async fn apply_staged_restore(database_path: &Path) -> Result<(), String> {
                 false
             };
             if active_is_valid {
-                fs::remove_file(&previous)
-                    .map_err(|error| format!("Could not clean up the completed restore transition: {error}"))?;
+                fs::remove_file(&previous).map_err(|error| {
+                    format!("Could not clean up the completed restore transition: {error}")
+                })?;
                 remove_sqlite_sidecars(&previous)?;
             } else {
                 if database_path.exists() {
-                    let rejected = append_suffix(database_path, &format!(".rejected-{}", timestamp_suffix()));
-                    fs::rename(database_path, rejected)
-                        .map_err(|error| format!("Could not quarantine an incomplete restored database: {error}"))?;
+                    let rejected =
+                        append_suffix(database_path, &format!(".rejected-{}", timestamp_suffix()));
+                    fs::rename(database_path, rejected).map_err(|error| {
+                        format!("Could not quarantine an incomplete restored database: {error}")
+                    })?;
                     remove_sqlite_sidecars(database_path)?;
                 }
-                fs::rename(&previous, database_path)
-                    .map_err(|error| format!("Could not roll back an interrupted restore: {error}"))?;
+                fs::rename(&previous, database_path).map_err(|error| {
+                    format!("Could not roll back an interrupted restore: {error}")
+                })?;
                 remove_sqlite_sidecars(database_path)?;
             }
         }
@@ -410,8 +534,9 @@ async fn apply_staged_restore(database_path: &Path) -> Result<(), String> {
                 validate_restore_rollback_file(&previous).await?;
             }
             let rejected = append_suffix(&pending, &format!(".rejected-{}", timestamp_suffix()));
-            fs::rename(&pending, &rejected)
-                .map_err(|error| format!("The staged restore is invalid and could not be quarantined: {error}"))?;
+            fs::rename(&pending, &rejected).map_err(|error| {
+                format!("The staged restore is invalid and could not be quarantined: {error}")
+            })?;
             if previous.exists() {
                 let active_is_valid = if database_path.exists() {
                     matches!(inspect_database_file(database_path).await, Ok(report) if report.ok)
@@ -420,9 +545,13 @@ async fn apply_staged_restore(database_path: &Path) -> Result<(), String> {
                 };
                 if !active_is_valid {
                     if database_path.exists() {
-                        let rejected_active = append_suffix(database_path, &format!(".rejected-{}", timestamp_suffix()));
-                        fs::rename(database_path, rejected_active)
-                            .map_err(|error| format!("Could not quarantine the invalid active database: {error}"))?;
+                        let rejected_active = append_suffix(
+                            database_path,
+                            &format!(".rejected-{}", timestamp_suffix()),
+                        );
+                        fs::rename(database_path, rejected_active).map_err(|error| {
+                            format!("Could not quarantine the invalid active database: {error}")
+                        })?;
                         remove_sqlite_sidecars(database_path)?;
                     }
                     fs::rename(&previous, database_path)
@@ -439,7 +568,10 @@ async fn apply_staged_restore(database_path: &Path) -> Result<(), String> {
     }
 
     if database_path.exists() && !previous.exists() {
-        let safety = append_suffix(database_path, &format!(".pre-restore-{}.sqlite3", timestamp_suffix()));
+        let safety = append_suffix(
+            database_path,
+            &format!(".pre-restore-{}.sqlite3", timestamp_suffix()),
+        );
         vacuum_snapshot(database_path, &safety).await?;
         let safety_report = inspect_database_file(&safety).await?;
         let sqlite_pages_are_valid = safety_report.integrity_messages.len() == 1
@@ -448,8 +580,9 @@ async fn apply_staged_restore(database_path: &Path) -> Result<(), String> {
             return Err("The pre-restore safety snapshot did not pass SQLite structural integrity checks. The active database was left unchanged.".to_string());
         }
         checkpoint_database(database_path).await?;
-        fs::rename(database_path, &previous)
-            .map_err(|error| format!("Could not move the current database into the restore rollback slot: {error}"))?;
+        fs::rename(database_path, &previous).map_err(|error| {
+            format!("Could not move the current database into the restore rollback slot: {error}")
+        })?;
         remove_sqlite_sidecars(database_path)?;
     } else if database_path.exists() && previous.exists() {
         return Err("An ambiguous database restore state was detected. Both the active and previous database exist; no files were changed.".to_string());
@@ -479,11 +612,15 @@ async fn apply_staged_restore(database_path: &Path) -> Result<(), String> {
             Ok(())
         }
         _ => {
-            let rejected = append_suffix(database_path, &format!(".rejected-{}", timestamp_suffix()));
+            let rejected =
+                append_suffix(database_path, &format!(".rejected-{}", timestamp_suffix()));
             let _ = fs::rename(database_path, rejected);
             if previous.exists() {
-                fs::rename(&previous, database_path)
-                    .map_err(|error| format!("The restored database failed validation and rollback also failed: {error}"))?;
+                fs::rename(&previous, database_path).map_err(|error| {
+                    format!(
+                        "The restored database failed validation and rollback also failed: {error}"
+                    )
+                })?;
                 remove_sqlite_sidecars(database_path)?;
             }
             Err("The restored database failed post-install validation. Xyloraq rolled back to the previous database when available.".to_string())
@@ -491,13 +628,20 @@ async fn apply_staged_restore(database_path: &Path) -> Result<(), String> {
     }
 }
 
-pub async fn stage_database_restore(database_path: &Path, source_path: &Path) -> Result<i64, String> {
+pub async fn stage_database_restore(
+    database_path: &Path,
+    source_path: &Path,
+) -> Result<i64, String> {
     // Inspect the original picker path before canonicalization. Canonicalizing a
     // symlink first would erase the evidence that the user selected a symlink.
     let source = resolve_standalone_backup_file(source_path)?;
-    let active_path = database_path.canonicalize().unwrap_or_else(|_| database_path.to_path_buf());
+    let active_path = database_path
+        .canonicalize()
+        .unwrap_or_else(|_| database_path.to_path_buf());
     if source == active_path {
-        return Err("The active database cannot be selected as its own restore source.".to_string());
+        return Err(
+            "The active database cannot be selected as its own restore source.".to_string(),
+        );
     }
     if restore_previous_path(database_path).exists() {
         return Err("A previous restore transition needs to be reconciled before another restore can be staged. Restart Xyloraq first.".to_string());
@@ -528,10 +672,16 @@ pub async fn stage_database_restore(database_path: &Path, source_path: &Path) ->
             .map_err(|error| format!("Could not create the staged restore file: {error}"))?;
         std::io::copy(&mut input, &mut output)
             .map_err(|error| format!("Could not copy the selected backup: {error}"))?;
-        output.flush().map_err(|error| format!("Could not flush the staged backup: {error}"))?;
-        output.sync_all().map_err(|error| format!("Could not sync the staged backup: {error}"))?;
+        output
+            .flush()
+            .map_err(|error| format!("Could not flush the staged backup: {error}"))?;
+        output
+            .sync_all()
+            .map_err(|error| format!("Could not sync the staged backup: {error}"))?;
         Ok(())
-    }).await.map_err(|error| format!("Restore staging worker failed: {error}"))?;
+    })
+    .await
+    .map_err(|error| format!("Restore staging worker failed: {error}"))?;
     if let Err(error) = copy_result {
         let _ = fs::remove_file(&temporary);
         return Err(error);
@@ -579,24 +729,28 @@ pub async fn cancel_staged_database_restore(database_path: &Path) -> Result<bool
     if previous.exists() {
         if !active_is_valid {
             if database_path.exists() {
-                let rejected = append_suffix(database_path, &format!(".rejected-{}", timestamp_suffix()));
-                fs::rename(database_path, rejected)
-                    .map_err(|error| format!("Could not quarantine the invalid active database during rollback: {error}"))?;
+                let rejected =
+                    append_suffix(database_path, &format!(".rejected-{}", timestamp_suffix()));
+                fs::rename(database_path, rejected).map_err(|error| {
+                    format!(
+                        "Could not quarantine the invalid active database during rollback: {error}"
+                    )
+                })?;
                 remove_sqlite_sidecars(database_path)?;
             }
             fs::rename(&previous, database_path)
                 .map_err(|error| format!("Could not roll back the interrupted restore: {error}"))?;
             remove_sqlite_sidecars(database_path)?;
         } else {
-            fs::remove_file(&previous)
-                .map_err(|error| format!("Could not remove the obsolete restore rollback file: {error}"))?;
+            fs::remove_file(&previous).map_err(|error| {
+                format!("Could not remove the obsolete restore rollback file: {error}")
+            })?;
             remove_sqlite_sidecars(&previous)?;
         }
         changed = true;
     }
     Ok(changed)
 }
-
 
 fn instance_lock_path(database_path: &Path) -> PathBuf {
     let mut lock_path = database_path.as_os_str().to_os_string();
@@ -631,7 +785,8 @@ mod tests {
 
     #[tokio::test]
     async fn runtime_query_indexes_cover_agent_and_mcp_hot_paths() {
-        let root = std::env::temp_dir().join(format!("xyloraq-query-index-test-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("xyloraq-query-index-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("test directory should be created");
         let path = root.join("query-index.sqlite3");
         let pool = SqlitePoolOptions::new()
@@ -644,7 +799,10 @@ mod tests {
             )
             .await
             .expect("test database should open");
-        MIGRATOR.run(&pool).await.expect("all migrations should apply");
+        MIGRATOR
+            .run(&pool)
+            .await
+            .expect("all migrations should apply");
 
         let expected = [
             "idx_agent_tasks_updated",
@@ -675,7 +833,10 @@ mod tests {
             .map(|row| row.get::<String, _>("detail"))
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(history_details.contains("idx_mcp_approvals_server_created"), "MCP history must use its composite index: {history_details}");
+        assert!(
+            history_details.contains("idx_mcp_approvals_server_created"),
+            "MCP history must use its composite index: {history_details}"
+        );
 
         let pending_plan = sqlx::query("EXPLAIN QUERY PLAN SELECT COUNT(*) FROM tool_approvals WHERE task_id = ? AND status = 'pending'")
             .bind("task-test")
@@ -687,7 +848,10 @@ mod tests {
             .map(|row| row.get::<String, _>("detail"))
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(pending_details.contains("idx_tool_approvals_task_status"), "pending approval counts must use their composite index: {pending_details}");
+        assert!(
+            pending_details.contains("idx_tool_approvals_task_status"),
+            "pending approval counts must use their composite index: {pending_details}"
+        );
 
         let running_plan = sqlx::query("EXPLAIN QUERY PLAN SELECT COUNT(*) FROM mcp_tool_approvals WHERE server_id = ? AND status = 'running'")
             .bind("server-test")
@@ -705,16 +869,21 @@ mod tests {
             "running-call checks must use a server/status-specific index: {running_details}",
         );
 
-        let task_list_plan = sqlx::query("EXPLAIN QUERY PLAN SELECT id FROM agent_tasks ORDER BY updated_at DESC LIMIT 200")
-            .fetch_all(&pool)
-            .await
-            .expect("Agent task-list query plan should be available");
+        let task_list_plan = sqlx::query(
+            "EXPLAIN QUERY PLAN SELECT id FROM agent_tasks ORDER BY updated_at DESC LIMIT 200",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("Agent task-list query plan should be available");
         let task_list_details = task_list_plan
             .iter()
             .map(|row| row.get::<String, _>("detail"))
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(task_list_details.contains("idx_agent_tasks_updated"), "global task listing must use its ordering index: {task_list_details}");
+        assert!(
+            task_list_details.contains("idx_agent_tasks_updated"),
+            "global task listing must use its ordering index: {task_list_details}"
+        );
 
         let task_history_plan = sqlx::query("EXPLAIN QUERY PLAN SELECT id FROM tool_approvals WHERE task_id = ? ORDER BY created_at DESC")
             .bind("task-test")
@@ -726,7 +895,10 @@ mod tests {
             .map(|row| row.get::<String, _>("detail"))
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(task_history_details.contains("idx_tool_approvals_task_created"), "Agent approval history must use its ordering index: {task_history_details}");
+        assert!(
+            task_history_details.contains("idx_tool_approvals_task_created"),
+            "Agent approval history must use its ordering index: {task_history_details}"
+        );
 
         let server_status_plan = sqlx::query("EXPLAIN QUERY PLAN SELECT id FROM mcp_tool_approvals WHERE server_id = ? AND status IN ('pending', 'approved')")
             .bind("server-test")
@@ -738,7 +910,10 @@ mod tests {
             .map(|row| row.get::<String, _>("detail"))
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(server_status_details.contains("idx_mcp_approvals_server_status"), "MCP approval cleanup must use its server/status index: {server_status_details}");
+        assert!(
+            server_status_details.contains("idx_mcp_approvals_server_status"),
+            "MCP approval cleanup must use its server/status index: {server_status_details}"
+        );
 
         pool.close().await;
         let _ = std::fs::remove_dir_all(root);
@@ -749,7 +924,10 @@ mod tests {
     async fn database_state_refuses_a_symlinked_active_database_path() {
         use std::os::unix::fs::symlink;
 
-        let root = std::env::temp_dir().join(format!("xyloraq-active-db-symlink-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!(
+            "xyloraq-active-db-symlink-{}",
+            uuid::Uuid::new_v4()
+        ));
         std::fs::create_dir_all(&root).expect("test directory should be created");
         let target = root.join("target.sqlite3");
         let database = root.join("xyloraq.sqlite3");
@@ -762,7 +940,10 @@ mod tests {
             Ok(_) => panic!("Xyloraq must refuse a symlinked active database path"),
         };
         assert!(error.contains("symbolic link"));
-        assert_eq!(std::fs::read(&target).expect("target remains readable"), b"preserve target bytes");
+        assert_eq!(
+            std::fs::read(&target).expect("target remains readable"),
+            b"preserve target bytes"
+        );
         drop(state);
         let _ = std::fs::remove_file(instance_lock_path(&database));
         let _ = std::fs::remove_dir_all(root);
@@ -776,7 +957,10 @@ mod tests {
         ));
         let first_state = DatabaseState::new(path.clone());
         let first_state_clone = first_state.clone();
-        let first_pool = first_state.pool().await.expect("first instance should open");
+        let first_pool = first_state
+            .pool()
+            .await
+            .expect("first instance should open");
 
         let second_state = DatabaseState::new(path.clone());
         let error = match second_state.pool().await {
@@ -791,7 +975,10 @@ mod tests {
         // A clone still owns the lock; the OS lock is released only when the
         // last DatabaseState clone holding the lock cell is dropped.
         let still_locked = second_state.pool().await;
-        assert!(still_locked.is_err(), "a remaining state clone must retain ownership");
+        assert!(
+            still_locked.is_err(),
+            "a remaining state clone must retain ownership"
+        );
         drop(first_state_clone);
 
         // The same second state can initialize after the original owner exits.
@@ -810,7 +997,8 @@ mod tests {
 
     #[tokio::test]
     async fn staged_restore_is_applied_before_the_pool_is_exposed() {
-        let root = std::env::temp_dir().join(format!("xyloraq-restore-test-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("xyloraq-restore-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("test directory should be created");
         let path = root.join("xyloraq.sqlite3");
         let backup = root.join("xyloraq-backup.sqlite3");
@@ -827,9 +1015,16 @@ mod tests {
         .await
         .expect("initial project should be inserted");
 
-        vacuum_snapshot(&path, &backup).await.expect("consistent backup should be created");
-        let backup_report = inspect_database_file(&backup).await.expect("backup should be inspected");
-        assert!(backup_report.ok, "backup should pass SQLite and foreign-key checks");
+        vacuum_snapshot(&path, &backup)
+            .await
+            .expect("consistent backup should be created");
+        let backup_report = inspect_database_file(&backup)
+            .await
+            .expect("backup should be inspected");
+        assert!(
+            backup_report.ok,
+            "backup should pass SQLite and foreign-key checks"
+        );
 
         sqlx::query("UPDATE projects SET name = 'After backup' WHERE id = ?")
             .bind("restore-test-project")
@@ -852,15 +1047,24 @@ mod tests {
         drop(state);
 
         let restarted = DatabaseState::new(path.clone());
-        let restored_pool = restarted.pool().await.expect("startup should apply the staged restore");
+        let restored_pool = restarted
+            .pool()
+            .await
+            .expect("startup should apply the staged restore");
         let restored_name: String = sqlx::query_scalar("SELECT name FROM projects WHERE id = ?")
             .bind("restore-test-project")
             .fetch_one(restored_pool)
             .await
             .expect("restored project should be queryable");
         assert_eq!(restored_name, "Before restore");
-        assert!(!restore_pending_path(&path).exists(), "pending restore should be consumed");
-        assert!(!restore_previous_path(&path).exists(), "temporary rollback file should be cleaned up");
+        assert!(
+            !restore_pending_path(&path).exists(),
+            "pending restore should be consumed"
+        );
+        assert!(
+            !restore_previous_path(&path).exists(),
+            "temporary rollback file should be cleaned up"
+        );
 
         let safety_backups: Vec<PathBuf> = std::fs::read_dir(&root)
             .expect("test directory should be readable")
@@ -868,10 +1072,18 @@ mod tests {
             .map(|entry| entry.path())
             .filter(|candidate| candidate.to_string_lossy().contains(".pre-restore-"))
             .collect();
-        assert_eq!(safety_backups.len(), 1, "one pre-restore safety snapshot should be retained");
-        let safety_report = inspect_database_file(&safety_backups[0]).await
+        assert_eq!(
+            safety_backups.len(),
+            1,
+            "one pre-restore safety snapshot should be retained"
+        );
+        let safety_report = inspect_database_file(&safety_backups[0])
+            .await
             .expect("safety snapshot should remain readable");
-        assert!(safety_report.ok, "safety snapshot should pass integrity checks");
+        assert!(
+            safety_report.ok,
+            "safety snapshot should pass integrity checks"
+        );
 
         restored_pool.close().await;
         drop(restarted);
@@ -880,7 +1092,8 @@ mod tests {
 
     #[tokio::test]
     async fn cancelling_a_staged_restore_keeps_the_active_database_unchanged() {
-        let root = std::env::temp_dir().join(format!("xyloraq-restore-cancel-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("xyloraq-restore-cancel-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("test directory should be created");
         let path = root.join("xyloraq.sqlite3");
         let backup = root.join("xyloraq-backup.sqlite3");
@@ -895,11 +1108,17 @@ mod tests {
         .execute(pool)
         .await
         .expect("project should be inserted");
-        vacuum_snapshot(&path, &backup).await.expect("backup should be created");
-        stage_database_restore(&path, &backup).await.expect("restore should stage");
+        vacuum_snapshot(&path, &backup)
+            .await
+            .expect("backup should be created");
+        stage_database_restore(&path, &backup)
+            .await
+            .expect("restore should stage");
 
         assert!(restore_pending_path(&path).exists());
-        assert!(cancel_staged_database_restore(&path).await.expect("staged restore should cancel"));
+        assert!(cancel_staged_database_restore(&path)
+            .await
+            .expect("staged restore should cancel"));
         assert!(!restore_pending_path(&path).exists());
         let name: String = sqlx::query_scalar("SELECT name FROM projects WHERE id = ?")
             .bind("cancel-restore-project")
@@ -915,7 +1134,8 @@ mod tests {
 
     #[tokio::test]
     async fn restore_rejects_a_database_copy_with_pending_wal_content() {
-        let root = std::env::temp_dir().join(format!("xyloraq-wal-backup-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("xyloraq-wal-backup-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("test directory should be created");
         let path = root.join("raw-copy.sqlite3");
         std::fs::write(&path, b"placeholder").expect("placeholder should be written");
@@ -930,7 +1150,8 @@ mod tests {
     fn selected_backup_symlink_is_rejected_before_canonicalization() {
         use std::os::unix::fs::symlink;
 
-        let root = std::env::temp_dir().join(format!("xyloraq-backup-symlink-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("xyloraq-backup-symlink-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("test directory should be created");
         let target = root.join("target.sqlite3");
         let selected = root.join("selected.sqlite3");
@@ -938,7 +1159,10 @@ mod tests {
         symlink(&target, &selected).expect("symlink fixture should be created");
 
         let result = resolve_standalone_backup_file(&selected);
-        assert!(result.is_err(), "a selected symlink must be rejected before canonicalization");
+        assert!(
+            result.is_err(),
+            "a selected symlink must be rejected before canonicalization"
+        );
         assert!(result.unwrap_err().contains("symbolic links"));
         let _ = std::fs::remove_dir_all(root);
     }
@@ -948,7 +1172,8 @@ mod tests {
     async fn cancel_restore_does_not_install_symlink_rollback_file() {
         use std::os::unix::fs::symlink;
 
-        let root = std::env::temp_dir().join(format!("xyloraq-rollback-symlink-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("xyloraq-rollback-symlink-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("test directory should be created");
         let database = root.join("xyloraq.sqlite3");
         let previous = restore_previous_path(&database);
@@ -957,33 +1182,58 @@ mod tests {
         symlink(&target, &previous).expect("rollback symlink fixture should be created");
 
         let result = cancel_staged_database_restore(&database).await;
-        assert!(result.is_err(), "a symlink rollback file must not be installed");
-        assert!(!database.exists(), "the active database path must remain absent");
-        assert!(fs::symlink_metadata(&previous).is_ok(), "the untrusted rollback entry must be preserved");
+        assert!(
+            result.is_err(),
+            "a symlink rollback file must not be installed"
+        );
+        assert!(
+            !database.exists(),
+            "the active database path must remain absent"
+        );
+        assert!(
+            fs::symlink_metadata(&previous).is_ok(),
+            "the untrusted rollback entry must be preserved"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
     async fn cancel_restore_preserves_pending_candidate_when_rollback_file_is_corrupt() {
-        let root = std::env::temp_dir().join(format!("xyloraq-rollback-corrupt-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("xyloraq-rollback-corrupt-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("test directory should be created");
         let database = root.join("xyloraq.sqlite3");
         let previous = restore_previous_path(&database);
         let pending = restore_pending_path(&database);
-        std::fs::write(&previous, b"corrupt rollback database").expect("rollback fixture should be written");
-        std::fs::write(&pending, b"pending restore candidate").expect("pending fixture should be written");
+        std::fs::write(&previous, b"corrupt rollback database")
+            .expect("rollback fixture should be written");
+        std::fs::write(&pending, b"pending restore candidate")
+            .expect("pending fixture should be written");
 
         let result = cancel_staged_database_restore(&database).await;
-        assert!(result.is_err(), "a corrupt rollback file must not be installed");
-        assert!(!database.exists(), "the active database path must remain absent");
-        assert!(previous.exists(), "the failed rollback file must be preserved");
-        assert!(pending.exists(), "the pending candidate must not be deleted before rollback validation");
+        assert!(
+            result.is_err(),
+            "a corrupt rollback file must not be installed"
+        );
+        assert!(
+            !database.exists(),
+            "the active database path must remain absent"
+        );
+        assert!(
+            previous.exists(),
+            "the failed rollback file must be preserved"
+        );
+        assert!(
+            pending.exists(),
+            "the pending candidate must not be deleted before rollback validation"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
     async fn database_inspection_rejects_non_sqlite_files() {
-        let root = std::env::temp_dir().join(format!("xyloraq-invalid-backup-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("xyloraq-invalid-backup-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("test directory should be created");
         let path = root.join("not-a-database.sqlite3");
         std::fs::write(&path, b"not a sqlite database").expect("fixture should be written");
@@ -993,10 +1243,8 @@ mod tests {
 
     #[tokio::test]
     async fn database_inspection_rejects_migration_checksum_mismatch() {
-        let root = std::env::temp_dir().join(format!(
-            "xyloraq-invalid-checksum-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("xyloraq-invalid-checksum-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("test directory should be created");
         let path = root.join("checksum-mismatch.sqlite3");
         let state = DatabaseState::new(path.clone());
@@ -1030,9 +1278,9 @@ mod tests {
         sqlx::query(
             "UPDATE _sqlx_migrations SET description = 'unexpected migration' WHERE version = 1",
         )
-            .execute(pool)
-            .await
-            .expect("migration description should be modified for the fixture");
+        .execute(pool)
+        .await
+        .expect("migration description should be modified for the fixture");
         pool.close().await;
         drop(state);
 

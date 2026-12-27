@@ -30,15 +30,28 @@ pub fn emit_delta(app: &AppHandle, request_id: &str, delta: &str) {
 }
 
 pub fn emit_complete(app: &AppHandle, request_id: &str, response_id: Option<&str>) {
-    let _ = app.emit("assistant-stream-complete", StreamComplete { request_id, response_id });
+    let _ = app.emit(
+        "assistant-stream-complete",
+        StreamComplete {
+            request_id,
+            response_id,
+        },
+    );
 }
 
-pub fn ensure_body_limit(provider: ProviderId, actual: usize, limit: usize) -> Result<(), ProviderError> {
+pub fn ensure_body_limit(
+    provider: ProviderId,
+    actual: usize,
+    limit: usize,
+) -> Result<(), ProviderError> {
     if actual > limit {
         return Err(ProviderError::new(
             provider,
             super::types::ProviderErrorKind::InvalidRequest,
-            format!("Provider response exceeded Xyloraq's {} byte safety limit.", limit),
+            format!(
+                "Provider response exceeded Xyloraq's {} byte safety limit.",
+                limit
+            ),
         ));
     }
     Ok(())
@@ -55,7 +68,10 @@ pub async fn read_json_bounded<T: DeserializeOwned>(
             return Err(ProviderError::new(
                 provider,
                 super::types::ProviderErrorKind::InvalidRequest,
-                format!("Provider JSON response exceeded Xyloraq's {} byte safety limit.", limit),
+                format!(
+                    "Provider JSON response exceeded Xyloraq's {} byte safety limit.",
+                    limit
+                ),
             ));
         }
     }
@@ -84,18 +100,25 @@ pub async fn read_http_error(provider: ProviderId, response: reqwest::Response) 
     let mut stream = response.bytes_stream();
     let mut body = Vec::new();
     while let Some(chunk) = stream.next().await {
-        let Ok(chunk) = chunk else { break; };
+        let Ok(chunk) = chunk else {
+            break;
+        };
         let remaining = MAX_ERROR_BODY_BYTES.saturating_sub(body.len());
-        if remaining == 0 { break; }
+        if remaining == 0 {
+            break;
+        }
         body.extend_from_slice(&chunk[..chunk.len().min(remaining)]);
-        if body.len() >= MAX_ERROR_BODY_BYTES { break; }
+        if body.len() >= MAX_ERROR_BODY_BYTES {
+            break;
+        }
     }
     let body = String::from_utf8_lossy(&body);
     let value = serde_json::from_str::<Value>(&body).ok();
     let message = value
         .as_ref()
         .and_then(|value| {
-            value.pointer("/error/message")
+            value
+                .pointer("/error/message")
                 .or_else(|| value.pointer("/error/error/message"))
                 .or_else(|| value.pointer("/message"))
                 .or_else(|| value.pointer("/error"))
@@ -103,20 +126,37 @@ pub async fn read_http_error(provider: ProviderId, response: reqwest::Response) 
         .and_then(|value| value.as_str())
         .unwrap_or("The provider rejected the request.")
         .to_string();
-    let code = value.as_ref().and_then(|value| {
-        value.pointer("/error/code")
-            .or_else(|| value.pointer("/error/type"))
-            .or_else(|| value.pointer("/error/error_code"))
-            .or_else(|| value.pointer("/code"))
-    }).map(|value| value.as_str().map(ToString::to_string).unwrap_or_else(|| value.to_string()));
+    let code = value
+        .as_ref()
+        .and_then(|value| {
+            value
+                .pointer("/error/code")
+                .or_else(|| value.pointer("/error/type"))
+                .or_else(|| value.pointer("/error/error_code"))
+                .or_else(|| value.pointer("/code"))
+        })
+        .map(|value| {
+            value
+                .as_str()
+                .map(ToString::to_string)
+                .unwrap_or_else(|| value.to_string())
+        });
     classify_status(provider, status, code.as_deref(), message)
 }
 
 pub fn network_error(provider: ProviderId, error: &reqwest::Error) -> ProviderError {
     let mut value = if error.is_timeout() {
-        ProviderError::new(provider, super::types::ProviderErrorKind::Timeout, "The provider request timed out. Check the connection and try again.")
+        ProviderError::new(
+            provider,
+            super::types::ProviderErrorKind::Timeout,
+            "The provider request timed out. Check the connection and try again.",
+        )
     } else {
-        ProviderError::new(provider, super::types::ProviderErrorKind::Network, "Could not connect to the provider. Check Internet, DNS and proxy settings.")
+        ProviderError::new(
+            provider,
+            super::types::ProviderErrorKind::Network,
+            "Could not connect to the provider. Check Internet, DNS and proxy settings.",
+        )
     };
     value.http_status = error.status().map(|status| status.as_u16());
     value
@@ -146,17 +186,25 @@ where
             _ = cancellation.cancelled() => return Err(ProviderError::cancelled(provider)),
             chunk = stream.next() => chunk,
         };
-        let Some(chunk_result) = next else { break; };
+        let Some(chunk_result) = next else {
+            break;
+        };
         let chunk = chunk_result.map_err(|error| network_error(provider, &error))?;
         buffer.extend_from_slice(&chunk);
         if buffer.len() > MAX_BUFFER_BYTES {
-            return Err(ProviderError::new(provider, super::types::ProviderErrorKind::InvalidRequest, "Provider SSE buffer exceeded the 2 MiB safety limit."));
+            return Err(ProviderError::new(
+                provider,
+                super::types::ProviderErrorKind::InvalidRequest,
+                "Provider SSE buffer exceeded the 2 MiB safety limit.",
+            ));
         }
 
         while let Some(newline) = buffer.iter().position(|byte| *byte == b'\n') {
             let mut line = buffer.drain(..=newline).collect::<Vec<u8>>();
             line.pop();
-            if line.last() == Some(&b'\r') { line.pop(); }
+            if line.last() == Some(&b'\r') {
+                line.pop();
+            }
             if line.is_empty() {
                 if !data_lines.is_empty() {
                     let data = data_lines.join("\n");
@@ -167,21 +215,31 @@ where
                         break;
                     }
                     on_data(&data, &mut finished)?;
-                    if finished { break; }
+                    if finished {
+                        break;
+                    }
                 }
                 continue;
             }
-            if line.starts_with(b":") { continue; }
+            if line.starts_with(b":") {
+                continue;
+            }
             if let Some(raw) = line.strip_prefix(b"data:") {
                 event_bytes = event_bytes.saturating_add(raw.len());
                 if event_bytes > MAX_BUFFER_BYTES {
-                    return Err(ProviderError::new(provider, super::types::ProviderErrorKind::InvalidRequest, "A provider SSE event exceeded the 2 MiB safety limit."));
+                    return Err(ProviderError::new(
+                        provider,
+                        super::types::ProviderErrorKind::InvalidRequest,
+                        "A provider SSE event exceeded the 2 MiB safety limit.",
+                    ));
                 }
                 let value = String::from_utf8_lossy(raw).trim().to_string();
                 data_lines.push(value);
             }
         }
-        if finished { break; }
+        if finished {
+            break;
+        }
     }
 
     if !finished && !data_lines.is_empty() {
@@ -205,18 +263,31 @@ pub fn validate_base_url(provider: ProviderId, input: &str) -> Result<String, St
     if value.is_empty() || value.len() > 500 {
         return Err("Enter a valid provider API base URL.".to_string());
     }
-    let parsed = reqwest::Url::parse(value).map_err(|_| "The provider base URL is invalid.".to_string())?;
-    if !parsed.username().is_empty() || parsed.password().is_some() || parsed.query().is_some() || parsed.fragment().is_some() {
-        return Err("The provider base URL must not contain credentials, query parameters or fragments.".to_string());
+    let parsed =
+        reqwest::Url::parse(value).map_err(|_| "The provider base URL is invalid.".to_string())?;
+    if !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(
+            "The provider base URL must not contain credentials, query parameters or fragments."
+                .to_string(),
+        );
     }
     let scheme_ok = parsed.scheme() == "https";
     let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
     let local_http = parsed.scheme() == "http"
         && (host == "localhost" || host == "127.0.0.1" || host == "[::1]");
     if !scheme_ok && !local_http {
-        return Err("Provider endpoints must use HTTPS. HTTP is allowed only for localhost endpoints.".to_string());
+        return Err(
+            "Provider endpoints must use HTTPS. HTTP is allowed only for localhost endpoints."
+                .to_string(),
+        );
     }
-    if provider != ProviderId::Custom && !matches!(provider, ProviderId::Groq | ProviderId::Openrouter) {
+    if provider != ProviderId::Custom
+        && !matches!(provider, ProviderId::Groq | ProviderId::Openrouter)
+    {
         return Err("A custom base URL is not allowed for this provider.".to_string());
     }
     Ok(value.to_string())
@@ -233,7 +304,9 @@ pub fn default_base_url(provider: ProviderId) -> Option<&'static str> {
     }
 }
 
-pub fn bounded_page_limit() -> Duration { Duration::from_secs(40) }
+pub fn bounded_page_limit() -> Duration {
+    Duration::from_secs(40)
+}
 
 #[cfg(test)]
 mod tests {

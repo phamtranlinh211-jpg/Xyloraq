@@ -16,7 +16,9 @@ use zeroize::Zeroizing;
 use crate::credentials;
 use crate::storage::DatabaseState;
 
-use self::types::{CatalogModel, ProviderChatRequest, ProviderError, ProviderErrorKind, ProviderId};
+use self::types::{
+    CatalogModel, ProviderChatRequest, ProviderError, ProviderErrorKind, ProviderId,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,12 +53,17 @@ pub struct ProviderAccountInternal {
 }
 
 fn now_ms() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
         .unwrap_or_default()
 }
 
-async fn find_account(pool: &SqlitePool, provider: ProviderId, id: &str) -> Result<ProviderAccountInternal, String> {
+async fn find_account(
+    pool: &SqlitePool,
+    provider: ProviderId,
+    id: &str,
+) -> Result<ProviderAccountInternal, String> {
     let row = sqlx::query(
         "SELECT id, provider, label, base_url FROM provider_accounts WHERE id = ? AND provider = ?",
     )
@@ -102,16 +109,26 @@ pub async fn list_accounts(database: &DatabaseState) -> Result<Vec<ProviderAccou
             provider,
             label: row.try_get("label").map_err(|error| error.to_string())?,
             base_url: row.try_get("base_url").map_err(|error| error.to_string())?,
-            is_default: row.try_get::<i64, _>("is_default").map_err(|error| error.to_string())? != 0,
+            is_default: row
+                .try_get::<i64, _>("is_default")
+                .map_err(|error| error.to_string())?
+                != 0,
             credential_configured: configured,
-            created_at: row.try_get("created_at").map_err(|error| error.to_string())?,
-            updated_at: row.try_get("updated_at").map_err(|error| error.to_string())?,
+            created_at: row
+                .try_get("created_at")
+                .map_err(|error| error.to_string())?,
+            updated_at: row
+                .try_get("updated_at")
+                .map_err(|error| error.to_string())?,
         });
     }
     Ok(accounts)
 }
 
-pub async fn save_account(database: &DatabaseState, mut input: SaveProviderAccountInput) -> Result<ProviderAccount, String> {
+pub async fn save_account(
+    database: &DatabaseState,
+    mut input: SaveProviderAccountInput,
+) -> Result<ProviderAccount, String> {
     // Zeroize the submitted key before any validation or database operation can return early.
     let api_key = Zeroizing::new(std::mem::take(&mut input.api_key));
     let provider = ProviderId::parse(&input.provider)?;
@@ -120,13 +137,20 @@ pub async fn save_account(database: &DatabaseState, mut input: SaveProviderAccou
         return Err("Account name must contain between 1 and 80 characters.".to_string());
     }
     let id = input.id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-    if id.trim().is_empty() || id.len() > 80 || !id.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
+    if id.trim().is_empty()
+        || id.len() > 80
+        || !id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+    {
         return Err("Invalid provider account identifier.".to_string());
     }
     let base_url = if provider == ProviderId::Custom {
         common::validate_base_url(provider, input.base_url.as_deref().unwrap_or_default())?
     } else {
-        common::default_base_url(provider).ok_or_else(|| "Provider base URL is not configured.".to_string())?.to_string()
+        common::default_base_url(provider)
+            .ok_or_else(|| "Provider base URL is not configured.".to_string())?
+            .to_string()
     };
 
     let provider_name = provider.as_str().to_string();
@@ -140,18 +164,25 @@ pub async fn save_account(database: &DatabaseState, mut input: SaveProviderAccou
 
     let pool = database.pool().await?;
     let mut transaction = pool.begin().await.map_err(|error| error.to_string())?;
-    let existing = sqlx::query("SELECT created_at, is_default FROM provider_accounts WHERE id = ? AND provider = ?")
-        .bind(&id)
-        .bind(&provider_name)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|error| format!("Could not inspect provider account: {error}"))?;
+    let existing = sqlx::query(
+        "SELECT created_at, is_default FROM provider_accounts WHERE id = ? AND provider = ?",
+    )
+    .bind(&id)
+    .bind(&provider_name)
+    .fetch_optional(&mut *transaction)
+    .await
+    .map_err(|error| format!("Could not inspect provider account: {error}"))?;
     let exists = existing.is_some();
-    let created_at = existing.as_ref()
+    let created_at = existing
+        .as_ref()
         .and_then(|row| row.try_get::<i64, _>("created_at").ok())
         .unwrap_or_else(now_ms);
     let requested_default = input.is_default.unwrap_or_else(|| {
-        existing.as_ref().and_then(|row| row.try_get::<i64, _>("is_default").ok()).unwrap_or(0) != 0
+        existing
+            .as_ref()
+            .and_then(|row| row.try_get::<i64, _>("is_default").ok())
+            .unwrap_or(0)
+            != 0
     });
     let timestamp = now_ms();
 
@@ -204,11 +235,11 @@ pub async fn save_account(database: &DatabaseState, mut input: SaveProviderAccou
     if let Err(commit_error) = transaction.commit().await {
         let restore_provider = provider_name.clone();
         let restore_account = id.clone();
-        let restore_result = tauri::async_runtime::spawn_blocking(move || {
-            match previous_key {
-                Some(previous) => credentials::save_provider_key(&restore_provider, &restore_account, previous),
-                None => credentials::remove_provider_key(&restore_provider, &restore_account),
+        let restore_result = tauri::async_runtime::spawn_blocking(move || match previous_key {
+            Some(previous) => {
+                credentials::save_provider_key(&restore_provider, &restore_account, previous)
             }
+            None => credentials::remove_provider_key(&restore_provider, &restore_account),
         })
         .await
         .map_err(|error| format!("Credential rollback worker failed: {error}"))?;
@@ -230,35 +261,63 @@ pub async fn save_account(database: &DatabaseState, mut input: SaveProviderAccou
     })
 }
 
-pub async fn set_default_account(database: &DatabaseState, provider_name: &str, account_id: &str) -> Result<(), String> {
+pub async fn set_default_account(
+    database: &DatabaseState,
+    provider_name: &str,
+    account_id: &str,
+) -> Result<(), String> {
     let provider = ProviderId::parse(provider_name)?;
     let pool = database.pool().await?;
     let _account = find_account(pool, provider, account_id).await?;
     let credential_provider = provider.as_str().to_string();
     let credential_account = account_id.to_string();
-    let configured = tauri::async_runtime::spawn_blocking(move || credentials::provider_key_exists(&credential_provider, &credential_account))
-        .await.map_err(|error| format!("Credential worker failed: {error}"))??;
+    let configured = tauri::async_runtime::spawn_blocking(move || {
+        credentials::provider_key_exists(&credential_provider, &credential_account)
+    })
+    .await
+    .map_err(|error| format!("Credential worker failed: {error}"))??;
     if !configured {
-        return Err("Save a valid API key for this account before making it the default.".to_string());
+        return Err(
+            "Save a valid API key for this account before making it the default.".to_string(),
+        );
     }
     let mut transaction = pool.begin().await.map_err(|error| error.to_string())?;
     sqlx::query("UPDATE provider_accounts SET is_default = 0 WHERE provider = ?")
-        .bind(provider.as_str()).execute(&mut *transaction).await
+        .bind(provider.as_str())
+        .execute(&mut *transaction)
+        .await
         .map_err(|error| format!("Could not clear the current default account: {error}"))?;
-    sqlx::query("UPDATE provider_accounts SET is_default = 1, updated_at = ? WHERE id = ? AND provider = ?")
-        .bind(now_ms()).bind(account_id).bind(provider.as_str())
-        .execute(&mut *transaction).await
-        .map_err(|error| format!("Could not set the default provider account: {error}"))?;
-    transaction.commit().await.map_err(|error| error.to_string())
+    sqlx::query(
+        "UPDATE provider_accounts SET is_default = 1, updated_at = ? WHERE id = ? AND provider = ?",
+    )
+    .bind(now_ms())
+    .bind(account_id)
+    .bind(provider.as_str())
+    .execute(&mut *transaction)
+    .await
+    .map_err(|error| format!("Could not set the default provider account: {error}"))?;
+    transaction
+        .commit()
+        .await
+        .map_err(|error| error.to_string())
 }
 
-pub async fn remove_account(database: &DatabaseState, provider_name: &str, account_id: &str) -> Result<(), String> {
+pub async fn remove_account(
+    database: &DatabaseState,
+    provider_name: &str,
+    account_id: &str,
+) -> Result<(), String> {
     let provider = ProviderId::parse(provider_name)?;
     let pool = database.pool().await?;
     let _account = find_account(pool, provider, account_id).await?;
-    let was_default: i64 = sqlx::query_scalar("SELECT is_default FROM provider_accounts WHERE id = ? AND provider = ?")
-        .bind(account_id).bind(provider.as_str()).fetch_one(pool).await
-        .map_err(|error| format!("Could not inspect provider default state: {error}"))?;
+    let was_default: i64 = sqlx::query_scalar(
+        "SELECT is_default FROM provider_accounts WHERE id = ? AND provider = ?",
+    )
+    .bind(account_id)
+    .bind(provider.as_str())
+    .fetch_one(pool)
+    .await
+    .map_err(|error| format!("Could not inspect provider default state: {error}"))?;
 
     // Keep the previous secret so a failed metadata transaction cannot leave an
     // existing account row disconnected from its credential.
@@ -284,7 +343,9 @@ pub async fn remove_account(database: &DatabaseState, provider_name: &str, accou
             })
             .await
             .map_err(|error| format!("Credential worker failed: {error}"))?
-            .map_err(|error| format!("Could not inspect a remaining provider credential: {error}"))?;
+            .map_err(|error| {
+                format!("Could not inspect a remaining provider credential: {error}")
+            })?;
             if configured {
                 next_default = Some(candidate_id);
                 break;
@@ -297,8 +358,11 @@ pub async fn remove_account(database: &DatabaseState, provider_name: &str, accou
 
     let provider_key = provider.as_str().to_string();
     let account_key = account_id.to_string();
-    tauri::async_runtime::spawn_blocking(move || credentials::remove_provider_key(&provider_key, &account_key))
-        .await.map_err(|error| format!("Credential worker failed: {error}"))??;
+    tauri::async_runtime::spawn_blocking(move || {
+        credentials::remove_provider_key(&provider_key, &account_key)
+    })
+    .await
+    .map_err(|error| format!("Credential worker failed: {error}"))??;
 
     let metadata_result: Result<(), String> = async {
         let mut transaction = pool.begin().await.map_err(|error| error.to_string())?;
@@ -328,11 +392,11 @@ pub async fn remove_account(database: &DatabaseState, provider_name: &str, accou
     if let Err(metadata_error) = metadata_result {
         let restore_provider = provider.as_str().to_string();
         let restore_account = account_id.to_string();
-        let restore_result = tauri::async_runtime::spawn_blocking(move || {
-            match previous_key {
-                Some(previous) => credentials::save_provider_key(&restore_provider, &restore_account, previous),
-                None => credentials::remove_provider_key(&restore_provider, &restore_account),
+        let restore_result = tauri::async_runtime::spawn_blocking(move || match previous_key {
+            Some(previous) => {
+                credentials::save_provider_key(&restore_provider, &restore_account, previous)
             }
+            None => credentials::remove_provider_key(&restore_provider, &restore_account),
         })
         .await
         .map_err(|error| format!("Credential rollback worker failed: {error}"))?;
@@ -349,7 +413,8 @@ async fn load_key(account: &ProviderAccountInternal) -> Result<Zeroizing<String>
     let provider = account.provider.as_str().to_string();
     let id = account.id.clone();
     tauri::async_runtime::spawn_blocking(move || credentials::get_provider_key(&provider, &id))
-        .await.map_err(|error| format!("Credential worker failed: {error}"))?
+        .await
+        .map_err(|error| format!("Credential worker failed: {error}"))?
 }
 
 pub async fn fetch_account_models(
@@ -365,16 +430,38 @@ pub async fn fetch_account_models(
     let result = match provider {
         ProviderId::Openai => {
             let rows = openai::fetch_models_with_key(client, api_key).await?;
-            rows.into_iter().map(|row| {
-                let mut model = CatalogModel::new(provider, account_id, &account.label, row.id.clone(), row.id.clone());
-                model.owned_by = row.owned_by;
-                model.deprecated = row.shutdown_date.map(|date| !date.is_empty());
-                model
-            }).collect()
+            rows.into_iter()
+                .map(|row| {
+                    let mut model = CatalogModel::new(
+                        provider,
+                        account_id,
+                        &account.label,
+                        row.id.clone(),
+                        row.id.clone(),
+                    );
+                    model.owned_by = row.owned_by;
+                    model.deprecated = row.shutdown_date.map(|date| !date.is_empty());
+                    model
+                })
+                .collect()
         }
-        ProviderId::Gemini => gemini::fetch_models(client, account_id, &account.label, &api_key).await?,
-        ProviderId::Anthropic => anthropic::fetch_models(client, account_id, &account.label, &api_key).await?,
-        ProviderId::Groq | ProviderId::Openrouter | ProviderId::Custom => compatible::fetch_models(client, provider, account_id, &account.label, &account.base_url, &api_key).await?,
+        ProviderId::Gemini => {
+            gemini::fetch_models(client, account_id, &account.label, &api_key).await?
+        }
+        ProviderId::Anthropic => {
+            anthropic::fetch_models(client, account_id, &account.label, &api_key).await?
+        }
+        ProviderId::Groq | ProviderId::Openrouter | ProviderId::Custom => {
+            compatible::fetch_models(
+                client,
+                provider,
+                account_id,
+                &account.label,
+                &account.base_url,
+                &api_key,
+            )
+            .await?
+        }
     };
     Ok(result)
 }
@@ -393,7 +480,9 @@ pub async fn complete_text_for_account(
         return Err("Choose a valid model before generating an Agent plan.".to_string());
     }
     if prompt.trim().is_empty() || prompt.len() > 40_000 {
-        return Err("The Agent planning prompt is empty or exceeds the 40,000-byte limit.".to_string());
+        return Err(
+            "The Agent planning prompt is empty or exceeds the 40,000-byte limit.".to_string(),
+        );
     }
     let provider = ProviderId::parse(provider_name)?;
     let pool = database.pool().await?;
@@ -402,9 +491,19 @@ pub async fn complete_text_for_account(
     let result = match provider {
         ProviderId::Openai => openai::complete_text_with_key(client, model, prompt, api_key).await,
         ProviderId::Gemini => gemini::complete_text_with_key(client, model, prompt, api_key).await,
-        ProviderId::Anthropic => anthropic::complete_text_with_key(client, model, prompt, api_key).await,
+        ProviderId::Anthropic => {
+            anthropic::complete_text_with_key(client, model, prompt, api_key).await
+        }
         ProviderId::Groq | ProviderId::Openrouter | ProviderId::Custom => {
-            compatible::complete_text_with_key(client, provider, &account.base_url, model, prompt, api_key).await
+            compatible::complete_text_with_key(
+                client,
+                provider,
+                &account.base_url,
+                model,
+                prompt,
+                api_key,
+            )
+            .await
         }
     };
     result.map_err(|error| format_provider_error(&error))
@@ -428,9 +527,17 @@ pub async fn stream_provider_chat(
             let legacy_request = openai::ChatRequest {
                 request_id: request.request_id.clone(),
                 model: request.model.clone(),
-                messages: request.messages.iter().map(|message| openai::ChatTurn { role: message.role.clone(), content: message.content.clone() }).collect(),
+                messages: request
+                    .messages
+                    .iter()
+                    .map(|message| openai::ChatTurn {
+                        role: message.role.clone(),
+                        content: message.content.clone(),
+                    })
+                    .collect(),
             };
-            openai::stream_chat_with_key(app, client.clone(), legacy_request, cancellation, api_key).await
+            openai::stream_chat_with_key(app, client.clone(), legacy_request, cancellation, api_key)
+                .await
                 .map_err(|message| {
                     let mut error = types::classify_text(provider, &message);
                     // The legacy OpenAI adapter returns text errors without output-start metadata.
@@ -439,9 +546,24 @@ pub async fn stream_provider_chat(
                     error
                 })
         }
-        ProviderId::Gemini => gemini::stream_chat(app, client, request, api_key, cancellation).await,
-        ProviderId::Anthropic => anthropic::stream_chat(app, client, request, api_key, cancellation).await,
-        ProviderId::Groq | ProviderId::Openrouter | ProviderId::Custom => compatible::stream_chat(app, client, request, provider, &account.base_url, api_key, cancellation).await,
+        ProviderId::Gemini => {
+            gemini::stream_chat(app, client, request, api_key, cancellation).await
+        }
+        ProviderId::Anthropic => {
+            anthropic::stream_chat(app, client, request, api_key, cancellation).await
+        }
+        ProviderId::Groq | ProviderId::Openrouter | ProviderId::Custom => {
+            compatible::stream_chat(
+                app,
+                client,
+                request,
+                provider,
+                &account.base_url,
+                api_key,
+                cancellation,
+            )
+            .await
+        }
     };
 
     result.map_err(|error| format_provider_error(&error))
@@ -463,7 +585,10 @@ pub fn format_provider_error(error: &ProviderError) -> String {
         ProviderErrorKind::Cancelled => "cancelled",
         ProviderErrorKind::Unknown => "unknown",
     };
-    format!("[provider:{}][kind:{kind}][retryable_before_output:{}] {}", error.provider, error.retryable_before_output, error.message)
+    format!(
+        "[provider:{}][kind:{kind}][retryable_before_output:{}] {}",
+        error.provider, error.retryable_before_output, error.message
+    )
 }
 
 #[derive(Debug, Serialize)]
@@ -484,38 +609,55 @@ pub fn rank_fallback_candidates(
     catalog: &[CatalogModel],
     excluded_keys: &[String],
 ) -> Vec<FallbackCandidate> {
-    let excluded: std::collections::HashSet<&str> = excluded_keys.iter().map(String::as_str).collect();
-    let mut candidates: Vec<&CatalogModel> = catalog.iter().filter(|model| {
-        model.key != requested.key
-            && !excluded.contains(model.key.as_str())
-            && model.deprecated != Some(true)
-            && model.capabilities.text_input == Some(true)
-            && model.capabilities.text_output == Some(true)
-            && model.capabilities.streaming == Some(true)
-    }).collect();
+    let excluded: std::collections::HashSet<&str> =
+        excluded_keys.iter().map(String::as_str).collect();
+    let mut candidates: Vec<&CatalogModel> = catalog
+        .iter()
+        .filter(|model| {
+            model.key != requested.key
+                && !excluded.contains(model.key.as_str())
+                && model.deprecated != Some(true)
+                && model.capabilities.text_input == Some(true)
+                && model.capabilities.text_output == Some(true)
+                && model.capabilities.streaming == Some(true)
+        })
+        .collect();
     candidates.sort_by_key(|model| {
         let same_provider = model.provider == requested.provider;
         let same_account = same_provider && model.account_id == requested.account_id;
         (
-            if same_account { 0u8 } else if same_provider { 1u8 } else { 2u8 },
+            if same_account {
+                0u8
+            } else if same_provider {
+                1u8
+            } else {
+                2u8
+            },
             model.deprecated == Some(true),
             model.name.to_ascii_lowercase(),
         )
     });
-    candidates.into_iter().map(|model| FallbackCandidate {
-        provider: model.provider.clone(),
-        account_id: model.account_id.clone(),
-        account_label: model.account_label.clone(),
-        model_id: model.id.clone(),
-        model_name: model.name.clone(),
-        reason: if model.provider == requested.provider { "Same-provider alternate".to_string() } else { "Cross-provider text/stream compatible".to_string() },
-    }).collect()
+    candidates
+        .into_iter()
+        .map(|model| FallbackCandidate {
+            provider: model.provider.clone(),
+            account_id: model.account_id.clone(),
+            account_label: model.account_label.clone(),
+            model_id: model.id.clone(),
+            model_name: model.name.clone(),
+            reason: if model.provider == requested.provider {
+                "Same-provider alternate".to_string()
+            } else {
+                "Cross-provider text/stream compatible".to_string()
+            },
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use self::types::ModelCapabilities;
+    use super::*;
 
     fn test_model(provider: ProviderId, account_id: &str, id: &str) -> CatalogModel {
         let mut model = CatalogModel::new(provider, account_id, account_id, id, id);
@@ -531,7 +673,10 @@ mod tests {
             test_model(ProviderId::Openai, "b", "openai-alt"),
         ];
         let ranked = rank_fallback_candidates(&requested, &catalog, &[]);
-        assert_eq!(ranked.first().map(|item| item.model_id.as_str()), Some("openai-alt"));
+        assert_eq!(
+            ranked.first().map(|item| item.model_id.as_str()),
+            Some("openai-alt")
+        );
     }
 
     #[test]
@@ -542,7 +687,10 @@ mod tests {
             test_model(ProviderId::Openai, "other-id", "openai-alt"),
         ];
         let ranked = rank_fallback_candidates(&requested, &catalog, &[]);
-        assert_eq!(ranked.first().map(|item| item.model_id.as_str()), Some("openai-alt"));
+        assert_eq!(
+            ranked.first().map(|item| item.model_id.as_str()),
+            Some("openai-alt")
+        );
     }
 
     #[test]
@@ -571,14 +719,21 @@ mod tests {
             test_model(ProviderId::Groq, "primary", "same-account-model"),
         ];
         let ranked = rank_fallback_candidates(&requested, &catalog, &[]);
-        assert_eq!(ranked.first().map(|item| item.model_id.as_str()), Some("same-account-model"));
+        assert_eq!(
+            ranked.first().map(|item| item.model_id.as_str()),
+            Some("same-account-model")
+        );
     }
 
     #[test]
     fn fallback_honors_caller_exclusions() {
         let requested = test_model(ProviderId::Openai, "a", "selected");
         let candidate = test_model(ProviderId::Gemini, "g", "candidate");
-        let ranked = rank_fallback_candidates(&requested, &[candidate], &["gemini:g:candidate".to_string()]);
+        let ranked = rank_fallback_candidates(
+            &requested,
+            &[candidate],
+            &["gemini:g:candidate".to_string()],
+        );
         assert!(ranked.is_empty());
     }
 }

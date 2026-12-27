@@ -17,9 +17,9 @@ use std::{
 };
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize, PtySystem};
 #[cfg(not(windows))]
 use portable_pty::ChildKiller;
+use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize, PtySystem};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use tauri::{AppHandle, Emitter, State};
@@ -142,7 +142,10 @@ fn terminate_uncontained_child(
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
         let taskkill = root.join(r"System32\taskkill.exe");
-        match Command::new(taskkill).args(["/PID", &pid.to_string(), "/T", "/F"]).output() {
+        match Command::new(taskkill)
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .output()
+        {
             Ok(output) if output.status.success() => {
                 return format!("Uncontained process tree {pid} was terminated.");
             }
@@ -159,7 +162,10 @@ fn terminate_uncontained_child(
         if unsafe { TerminateProcess(handle, 1) } != 0 {
             return "The terminal process was terminated directly; descendants may need separate cleanup.".to_string();
         }
-        attempts.push(format!("TerminateProcess failed: {}", std::io::Error::last_os_error()));
+        attempts.push(format!(
+            "TerminateProcess failed: {}",
+            std::io::Error::last_os_error()
+        ));
     }
     if attempts.is_empty() {
         "No process identifier was available for emergency cleanup.".to_string()
@@ -175,9 +181,9 @@ impl ProcessGuard {
         use windows_sys::Win32::{
             Foundation::{CloseHandle, HANDLE},
             System::JobObjects::{
-                AssignProcessToJobObject, CreateJobObjectW, SetInformationJobObject,
-                JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-                JobObjectExtendedLimitInformation,
+                AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+                SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
             },
         };
 
@@ -194,7 +200,9 @@ impl ProcessGuard {
         if job.is_null() {
             let error = std::io::Error::last_os_error();
             let cleanup = terminate_uncontained_child(process_id, Some(process as HANDLE));
-            return Err(format!("Could not create a Windows Job Object: {error}. {cleanup}"));
+            return Err(format!(
+                "Could not create a Windows Job Object: {error}. {cleanup}"
+            ));
         }
 
         let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -213,7 +221,9 @@ impl ProcessGuard {
             // SAFETY: `job` is a valid handle returned above.
             unsafe { CloseHandle(job) };
             let cleanup = terminate_uncontained_child(process_id, Some(process as HANDLE));
-            return Err(format!("Could not configure process cleanup: {error}. {cleanup}"));
+            return Err(format!(
+                "Could not configure process cleanup: {error}. {cleanup}"
+            ));
         }
 
         // SAFETY: the PTY child owns a live process handle until it is dropped.
@@ -236,7 +246,9 @@ impl ProcessGuard {
 
     fn terminate(&self) -> Result<(), String> {
         use windows_sys::Win32::System::JobObjects::TerminateJobObject;
-        let mut terminated_once = self.terminated.lock()
+        let mut terminated_once = self
+            .terminated
+            .lock()
             .map_err(|_| "Terminal process-control state is unavailable.".to_string())?;
         if *terminated_once {
             return Ok(());
@@ -244,7 +256,10 @@ impl ProcessGuard {
         // SAFETY: the handle remains owned by this guard until Drop.
         let terminated = unsafe { TerminateJobObject(self.job as *mut _, 1) };
         if terminated == 0 {
-            return Err(format!("Could not terminate the terminal process tree: {}", std::io::Error::last_os_error()));
+            return Err(format!(
+                "Could not terminate the terminal process tree: {}",
+                std::io::Error::last_os_error()
+            ));
         }
         *terminated_once = true;
         Ok(())
@@ -294,7 +309,9 @@ fn db_error(error: sqlx::Error) -> String {
 fn validate_project_id(value: &str) -> Result<(), String> {
     if !value.is_empty()
         && value.len() <= 80
-        && value.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
     {
         Ok(())
     } else {
@@ -320,9 +337,7 @@ async fn project_root(pool: &SqlitePool, project_id: &str) -> Result<PathBuf, St
 }
 
 fn validate_terminal_dimensions(cols: u16, rows: u16) -> Result<(), String> {
-    if !(20..=MAX_TERMINAL_COLS).contains(&cols)
-        || !(5..=MAX_TERMINAL_ROWS).contains(&rows)
-    {
+    if !(20..=MAX_TERMINAL_COLS).contains(&cols) || !(5..=MAX_TERMINAL_ROWS).contains(&rows) {
         return Err("Terminal size is outside the supported range.".to_string());
     }
     Ok(())
@@ -331,7 +346,9 @@ fn validate_terminal_dimensions(cols: u16, rows: u16) -> Result<(), String> {
 fn validate_session_lifetime(requested: Option<u64>) -> Result<u64, String> {
     let lifetime = requested.unwrap_or(DEFAULT_SESSION_LIFETIME_SECONDS);
     if !(MIN_SESSION_LIFETIME_SECONDS..=MAX_SESSION_LIFETIME_SECONDS).contains(&lifetime) {
-        return Err("Terminal session lifetime must be between 60 seconds and 4 hours.".to_string());
+        return Err(
+            "Terminal session lifetime must be between 60 seconds and 4 hours.".to_string(),
+        );
     }
     Ok(lifetime)
 }
@@ -345,15 +362,25 @@ fn resolve_working_directory(root: &Path, relative: Option<&str>) -> Result<Path
     }
     let candidate = Path::new(relative);
     if candidate.is_absolute()
-        || candidate.components().any(|component| matches!(component, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
+        || candidate.components().any(|component| {
+            matches!(
+                component,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
     {
-        return Err("Working directory must be a relative path inside the selected project.".to_string());
+        return Err(
+            "Working directory must be a relative path inside the selected project.".to_string(),
+        );
     }
-    let canonical = root.join(candidate)
+    let canonical = root
+        .join(candidate)
         .canonicalize()
         .map_err(|error| format!("Could not resolve the working directory: {error}"))?;
     if !canonical.is_dir() || !canonical.starts_with(root) {
-        return Err("Working directory must resolve to a folder inside the selected project.".to_string());
+        return Err(
+            "Working directory must resolve to a folder inside the selected project.".to_string(),
+        );
     }
     Ok(canonical)
 }
@@ -367,12 +394,18 @@ fn shell_command(shell: &str) -> Result<(PathBuf, Vec<String>), String> {
             let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from);
             if let Some(pwsh) = program_files.map(|path| path.join(r"PowerShell\7\pwsh.exe")) {
                 if pwsh.is_file() {
-                    return Ok((pwsh, vec!["-NoLogo".into(), "-NoProfile".into(), "-NoExit".into()]));
+                    return Ok((
+                        pwsh,
+                        vec!["-NoLogo".into(), "-NoProfile".into(), "-NoExit".into()],
+                    ));
                 }
             }
             let powershell = system_root.join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
             if powershell.is_file() {
-                Ok((powershell, vec!["-NoLogo".into(), "-NoProfile".into(), "-NoExit".into()]))
+                Ok((
+                    powershell,
+                    vec!["-NoLogo".into(), "-NoProfile".into(), "-NoExit".into()],
+                ))
             } else {
                 Err("Windows PowerShell could not be found.".to_string())
             }
@@ -393,8 +426,18 @@ fn apply_safe_environment(command: &mut CommandBuilder) {
     command.env_clear();
     // Intentionally omit provider keys and arbitrary parent-process environment values.
     for key in [
-        "PATH", "SystemRoot", "WINDIR", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
-        "TEMP", "TMP", "LOCALAPPDATA", "APPDATA", "PROGRAMDATA", "PATHEXT",
+        "PATH",
+        "SystemRoot",
+        "WINDIR",
+        "USERPROFILE",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "TEMP",
+        "TMP",
+        "LOCALAPPDATA",
+        "APPDATA",
+        "PROGRAMDATA",
+        "PATHEXT",
     ] {
         if let Some(value) = std::env::var_os(key) {
             command.env(key, value);
@@ -437,12 +480,24 @@ fn create_session_sync(
     let cwd = resolve_working_directory(&root, request.working_directory.as_deref())?;
     let (program, args) = shell_command(&request.shell)?;
 
-    let mut sessions = state.sessions.lock().map_err(|_| "Terminal session registry is unavailable.".to_string())?;
-    let active = sessions.values().filter(|session| {
-        session.info.lock().map(|info| info.status == "running").unwrap_or(false)
-    }).count();
+    let mut sessions = state
+        .sessions
+        .lock()
+        .map_err(|_| "Terminal session registry is unavailable.".to_string())?;
+    let active = sessions
+        .values()
+        .filter(|session| {
+            session
+                .info
+                .lock()
+                .map(|info| info.status == "running")
+                .unwrap_or(false)
+        })
+        .count();
     if active >= MAX_SESSIONS {
-        return Err(format!("Xyloraq allows at most {MAX_SESSIONS} active terminal sessions."));
+        return Err(format!(
+            "Xyloraq allows at most {MAX_SESSIONS} active terminal sessions."
+        ));
     }
     if sessions.len() >= MAX_RETAINED_SESSIONS {
         let mut finished = sessions
@@ -466,27 +521,37 @@ fn create_session_sync(
     }
 
     let pty_system = native_pty_system();
-    let pair = pty_system.openpty(PtySize {
-        rows: request.rows,
-        cols: request.cols,
-        pixel_width: 0,
-        pixel_height: 0,
-    }).map_err(|error| format!("Could not create the terminal session: {error}"))?;
+    let pair = pty_system
+        .openpty(PtySize {
+            rows: request.rows,
+            cols: request.cols,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .map_err(|error| format!("Could not create the terminal session: {error}"))?;
 
     let mut command = CommandBuilder::new(program);
     command.args(args);
     command.cwd(&cwd);
     apply_safe_environment(&mut command);
 
-    let child = pair.slave.spawn_command(command)
+    let child = pair
+        .slave
+        .spawn_command(command)
         .map_err(|error| format!("Could not start the requested shell: {error}"))?;
     drop(pair.slave);
 
     let process_guard = ProcessGuard::attach(child.as_ref())?;
-    let process_id = child.process_id().ok_or_else(|| "The shell did not expose a process ID.".to_string())?;
-    let reader = pair.master.try_clone_reader()
+    let process_id = child
+        .process_id()
+        .ok_or_else(|| "The shell did not expose a process ID.".to_string())?;
+    let reader = pair
+        .master
+        .try_clone_reader()
         .map_err(|error| format!("Could not open terminal output: {error}"))?;
-    let writer = pair.master.take_writer()
+    let writer = pair
+        .master
+        .take_writer()
         .map_err(|error| format!("Could not open terminal input: {error}"))?;
 
     let session_id = Uuid::new_v4().to_string();
@@ -735,15 +800,25 @@ pub async fn create_terminal_session(
     let root = project_root(pool, &request.project_id).await?;
     let app_handle = app.clone();
     let state = terminal_state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || create_session_sync(app_handle, state, request, root))
-        .await
-        .map_err(|error| format!("Terminal startup worker failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        create_session_sync(app_handle, state, request, root)
+    })
+    .await
+    .map_err(|error| format!("Terminal startup worker failed: {error}"))?
 }
 
 #[tauri::command]
-pub fn list_terminal_sessions(terminal_state: State<'_, TerminalState>) -> Result<Vec<TerminalSessionInfo>, String> {
-    let sessions = terminal_state.sessions.lock().map_err(|_| "Terminal session registry is unavailable.".to_string())?;
-    let mut result = sessions.values().map(|session| session.info()).collect::<Result<Vec<_>, _>>()?;
+pub fn list_terminal_sessions(
+    terminal_state: State<'_, TerminalState>,
+) -> Result<Vec<TerminalSessionInfo>, String> {
+    let sessions = terminal_state
+        .sessions
+        .lock()
+        .map_err(|_| "Terminal session registry is unavailable.".to_string())?;
+    let mut result = sessions
+        .values()
+        .map(|session| session.info())
+        .collect::<Result<Vec<_>, _>>()?;
     result.sort_by_key(|item| item.started_at);
     Ok(result)
 }
@@ -757,17 +832,29 @@ pub fn write_terminal_input(
     if session_id.len() > 80 || data.len() > MAX_INPUT_BYTES {
         return Err("Terminal input exceeds the supported size.".to_string());
     }
-    let session = terminal_state.sessions.lock()
+    let session = terminal_state
+        .sessions
+        .lock()
         .map_err(|_| "Terminal session registry is unavailable.".to_string())?
-        .get(&session_id).cloned().ok_or_else(|| "Terminal session was not found.".to_string())?;
-    if session.info()?.status != "running"
-        || session.stop_requested.load(Ordering::Acquire)
-    {
-        return Err("Terminal session is not accepting input because it is stopping or has ended.".to_string());
+        .get(&session_id)
+        .cloned()
+        .ok_or_else(|| "Terminal session was not found.".to_string())?;
+    if session.info()?.status != "running" || session.stop_requested.load(Ordering::Acquire) {
+        return Err(
+            "Terminal session is not accepting input because it is stopping or has ended."
+                .to_string(),
+        );
     }
-    let mut writer = session.writer.lock().map_err(|_| "Terminal input stream is unavailable.".to_string())?;
-    writer.write_all(data.as_bytes()).map_err(|error| format!("Could not write terminal input: {error}"))?;
-    writer.flush().map_err(|error| format!("Could not flush terminal input: {error}"))
+    let mut writer = session
+        .writer
+        .lock()
+        .map_err(|_| "Terminal input stream is unavailable.".to_string())?;
+    writer
+        .write_all(data.as_bytes())
+        .map_err(|error| format!("Could not write terminal input: {error}"))?;
+    writer
+        .flush()
+        .map_err(|error| format!("Could not flush terminal input: {error}"))
 }
 
 #[tauri::command]
@@ -778,14 +865,27 @@ pub fn resize_terminal_session(
     rows: u16,
 ) -> Result<(), String> {
     validate_terminal_dimensions(cols, rows)?;
-    let session = terminal_state.sessions.lock()
+    let session = terminal_state
+        .sessions
+        .lock()
         .map_err(|_| "Terminal session registry is unavailable.".to_string())?
-        .get(&session_id).cloned().ok_or_else(|| "Terminal session was not found.".to_string())?;
+        .get(&session_id)
+        .cloned()
+        .ok_or_else(|| "Terminal session was not found.".to_string())?;
     if session.info()?.status != "running" {
         return Ok(());
     }
-    let master = session.master.lock().map_err(|_| "Terminal control handle is unavailable.".to_string())?;
-    master.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
+    let master = session
+        .master
+        .lock()
+        .map_err(|_| "Terminal control handle is unavailable.".to_string())?;
+    master
+        .resize(PtySize {
+            rows,
+            cols,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
         .map_err(|error| format!("Could not resize terminal: {error}"))
 }
 
@@ -794,10 +894,15 @@ pub async fn stop_terminal_session(
     terminal_state: State<'_, TerminalState>,
     session_id: String,
 ) -> Result<bool, String> {
-    let session = terminal_state.sessions.lock()
+    let session = terminal_state
+        .sessions
+        .lock()
         .map_err(|_| "Terminal session registry is unavailable.".to_string())?
-        .get(&session_id).cloned();
-    let Some(session) = session else { return Ok(false); };
+        .get(&session_id)
+        .cloned();
+    let Some(session) = session else {
+        return Ok(false);
+    };
     if session.info()?.status != "running" {
         return Ok(false);
     }
@@ -813,8 +918,13 @@ pub fn close_terminal_session(
     terminal_state: State<'_, TerminalState>,
     session_id: String,
 ) -> Result<bool, String> {
-    let mut sessions = terminal_state.sessions.lock().map_err(|_| "Terminal session registry is unavailable.".to_string())?;
-    let Some(session) = sessions.get(&session_id) else { return Ok(false); };
+    let mut sessions = terminal_state
+        .sessions
+        .lock()
+        .map_err(|_| "Terminal session registry is unavailable.".to_string())?;
+    let Some(session) = sessions.get(&session_id) else {
+        return Ok(false);
+    };
     let status = session.info()?.status;
     if status == "running" {
         return Err("Stop the terminal session before closing its tab.".to_string());
@@ -850,7 +960,10 @@ mod tests {
         assert!(validate_terminal_dimensions(19, 40).is_err());
         assert!(validate_terminal_dimensions(120, 4).is_err());
         assert!(validate_terminal_dimensions(120, 40).is_ok());
-        assert_eq!(validate_session_lifetime(None).unwrap(), DEFAULT_SESSION_LIFETIME_SECONDS);
+        assert_eq!(
+            validate_session_lifetime(None).unwrap(),
+            DEFAULT_SESSION_LIFETIME_SECONDS
+        );
         assert!(validate_session_lifetime(Some(MIN_SESSION_LIFETIME_SECONDS - 1)).is_err());
         assert!(validate_session_lifetime(Some(MAX_SESSION_LIFETIME_SECONDS + 1)).is_err());
         assert!(validate_session_lifetime(Some(MAX_SESSION_LIFETIME_SECONDS)).is_ok());
@@ -872,7 +985,8 @@ mod tests {
     fn rejects_a_symlink_that_resolves_outside_the_project() {
         use std::os::unix::fs::symlink;
         let root = std::env::temp_dir().join(format!("xyloraq-terminal-root-{}", Uuid::new_v4()));
-        let outside = std::env::temp_dir().join(format!("xyloraq-terminal-outside-{}", Uuid::new_v4()));
+        let outside =
+            std::env::temp_dir().join(format!("xyloraq-terminal-outside-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(&outside).unwrap();
         symlink(&outside, root.join("escape")).unwrap();

@@ -133,7 +133,10 @@ impl CheckAction {
             Self::CargoTest => ("cargo".to_string(), vec!["test".to_string()]),
             Self::NpmTest => npm_command("npm test"),
             Self::NpmBuild => npm_command("npm run build"),
-            Self::Pytest => ("python".to_string(), vec!["-m".to_string(), "pytest".to_string()]),
+            Self::Pytest => (
+                "python".to_string(),
+                vec!["-m".to_string(), "pytest".to_string()],
+            ),
         }
     }
 
@@ -148,16 +151,24 @@ impl CheckAction {
 
 #[cfg(windows)]
 fn npm_command(command_text: &str) -> (String, Vec<String>) {
-    let root = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+    let root = std::env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
     (
-        root.join(r"System32\cmd.exe").to_string_lossy().into_owned(),
+        root.join(r"System32\cmd.exe")
+            .to_string_lossy()
+            .into_owned(),
         vec!["/D".into(), "/S".into(), "/C".into(), command_text.into()],
     )
 }
 
 #[cfg(not(windows))]
 fn npm_command(command_text: &str) -> (String, Vec<String>) {
-    let args = if command_text == "npm test" { vec!["test".into()] } else { vec!["run".into(), "build".into()] };
+    let args = if command_text == "npm test" {
+        vec!["test".into()]
+    } else {
+        vec!["run".into(), "build".into()]
+    };
     ("npm".into(), args)
 }
 
@@ -201,8 +212,12 @@ async fn project_root(pool: &SqlitePool, project_id: &str) -> Result<PathBuf, St
 
 fn package_has_script(root: &Path, name: &str) -> bool {
     let package = root.join("package.json");
-    let Ok(contents) = std::fs::read_to_string(package) else { return false; };
-    let Ok(json) = serde_json::from_str::<Value>(&contents) else { return false; };
+    let Ok(contents) = std::fs::read_to_string(package) else {
+        return false;
+    };
+    let Ok(json) = serde_json::from_str::<Value>(&contents) else {
+        return false;
+    };
     json.get("scripts")
         .and_then(Value::as_object)
         .and_then(|scripts| scripts.get(name))
@@ -213,14 +228,21 @@ fn package_has_script(root: &Path, name: &str) -> bool {
 
 fn checks_for_root(root: &Path) -> Vec<AvailableProjectCheck> {
     let mut checks = Vec::new();
-    for action in [CheckAction::CargoTest, CheckAction::NpmTest, CheckAction::NpmBuild, CheckAction::Pytest] {
+    for action in [
+        CheckAction::CargoTest,
+        CheckAction::NpmTest,
+        CheckAction::NpmBuild,
+        CheckAction::Pytest,
+    ] {
         let available = match action {
             CheckAction::CargoTest => root.join("Cargo.toml").is_file(),
             CheckAction::NpmTest => package_has_script(root, "test"),
             CheckAction::NpmBuild => package_has_script(root, "build"),
-            CheckAction::Pytest => root.join("pytest.ini").is_file()
-                || root.join("pyproject.toml").is_file()
-                || root.join("tests").is_dir(),
+            CheckAction::Pytest => {
+                root.join("pytest.ini").is_file()
+                    || root.join("pyproject.toml").is_file()
+                    || root.join("tests").is_dir()
+            }
         };
         if available {
             checks.push(AvailableProjectCheck {
@@ -235,10 +257,17 @@ fn checks_for_root(root: &Path) -> Vec<AvailableProjectCheck> {
 }
 
 fn git_diagnostic_args(operation: &str) -> Result<(Vec<String>, &'static str), String> {
-    let common = vec!["--no-pager".into(), "-c".into(), "core.fsmonitor=false".into()];
+    let common = vec![
+        "--no-pager".into(),
+        "-c".into(),
+        "core.fsmonitor=false".into(),
+    ];
     let (tail, label): (Vec<&str>, &'static str) = match operation {
         "status" => (vec!["status", "--short", "--branch"], "git status"),
-        "diff" => (vec!["diff", "--no-ext-diff", "--no-textconv", "--unified=3"], "git diff"),
+        "diff" => (
+            vec!["diff", "--no-ext-diff", "--no-textconv", "--unified=3"],
+            "git diff",
+        ),
         "log" => (vec!["log", "-8", "--oneline", "--decorate"], "git log -8"),
         _ => return Err("Unsupported Git diagnostic.".to_string()),
     };
@@ -250,8 +279,18 @@ fn git_diagnostic_args(operation: &str) -> Result<(Vec<String>, &'static str), S
 fn add_safe_environment(command: &mut Command) {
     command.env_clear();
     for key in [
-        "PATH", "SystemRoot", "WINDIR", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
-        "TEMP", "TMP", "LOCALAPPDATA", "APPDATA", "PROGRAMDATA", "PATHEXT",
+        "PATH",
+        "SystemRoot",
+        "WINDIR",
+        "USERPROFILE",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "TEMP",
+        "TMP",
+        "LOCALAPPDATA",
+        "APPDATA",
+        "PROGRAMDATA",
+        "PATHEXT",
     ] {
         if let Some(value) = std::env::var_os(key) {
             command.env(key, value);
@@ -271,9 +310,9 @@ impl ProjectCheckJob {
         use windows_sys::Win32::{
             Foundation::{CloseHandle, HANDLE},
             System::JobObjects::{
-                AssignProcessToJobObject, CreateJobObjectW, SetInformationJobObject,
-                JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-                JobObjectExtendedLimitInformation,
+                AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+                SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
             },
         };
 
@@ -281,12 +320,21 @@ impl ProjectCheckJob {
         // descendants holding the captured stdout/stderr pipes after the parent exits.
         // If a very short command has already exited, fail closed: it is too late to
         // guarantee that any descendants it created were assigned to the job.
-        if child.try_wait().map_err(|error| format!("Could not inspect project-check process before containment: {error}"))?.is_some() {
+        if child
+            .try_wait()
+            .map_err(|error| {
+                format!("Could not inspect project-check process before containment: {error}")
+            })?
+            .is_some()
+        {
             return Err("The project-check process exited before Job Object containment could be established. Retry the check; child-process cleanup could not be verified.".to_string());
         }
         let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
         if job.is_null() {
-            return Err(format!("Could not create project-check Job Object: {}", std::io::Error::last_os_error()));
+            return Err(format!(
+                "Could not create project-check Job Object: {}",
+                std::io::Error::last_os_error()
+            ));
         }
         let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
         info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -301,23 +349,32 @@ impl ProjectCheckJob {
         if configured == 0 {
             let error = std::io::Error::last_os_error();
             unsafe { CloseHandle(job) };
-            return Err(format!("Could not configure project-check Job Object: {error}"));
+            return Err(format!(
+                "Could not configure project-check Job Object: {error}"
+            ));
         }
         let process = child.as_raw_handle() as HANDLE;
         let assigned = unsafe { AssignProcessToJobObject(job, process) };
         if assigned == 0 {
             let error = std::io::Error::last_os_error();
             unsafe { CloseHandle(job) };
-            return Err(format!("Could not attach project-check process to Job Object: {error}"));
+            return Err(format!(
+                "Could not attach project-check process to Job Object: {error}"
+            ));
         }
-        Ok(Self { handle: job as usize })
+        Ok(Self {
+            handle: job as usize,
+        })
     }
 
     fn terminate(&self) -> Result<(), String> {
         use windows_sys::Win32::System::JobObjects::TerminateJobObject;
         let result = unsafe { TerminateJobObject(self.handle as *mut _, 1) };
         if result == 0 {
-            return Err(format!("Could not terminate project-check process tree: {}", std::io::Error::last_os_error()));
+            return Err(format!(
+                "Could not terminate project-check process tree: {}",
+                std::io::Error::last_os_error()
+            ));
         }
         Ok(())
     }
@@ -364,7 +421,11 @@ fn kill_process_tree(child: &mut std::process::Child) -> Result<(), String> {
         }
     }
 
-    if child.try_wait().map_err(|error| format!("Could not inspect process {pid}: {error}"))?.is_some() {
+    if child
+        .try_wait()
+        .map_err(|error| format!("Could not inspect process {pid}: {error}"))?
+        .is_some()
+    {
         return Ok(());
     }
 
@@ -395,7 +456,9 @@ fn collect_pipe<R: Read + Send + 'static>(mut pipe: R) -> thread::JoinHandle<(Ve
                     let available = MAX_OUTPUT_BYTES.saturating_sub(collected.len());
                     let keep = available.min(count);
                     collected.extend_from_slice(&buffer[..keep]);
-                    if keep < count { truncated = true; }
+                    if keep < count {
+                        truncated = true;
+                    }
                 }
                 Err(_) => break,
             }
@@ -416,7 +479,11 @@ fn run_bounded_command(
 ) -> Result<DeveloperCommandResult, String> {
     let started = Instant::now();
     let mut command = Command::new(&program);
-    command.args(&args).current_dir(&root).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command
+        .args(&args)
+        .current_dir(&root)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     add_safe_environment(&mut command);
     #[cfg(windows)]
     {
@@ -426,7 +493,9 @@ fn run_bounded_command(
         command.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
     }
 
-    let mut child = command.spawn().map_err(|error| format!("Could not start {command_label}: {error}"))?;
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("Could not start {command_label}: {error}"))?;
     #[cfg(windows)]
     let process_job = if contain_process_tree {
         match ProjectCheckJob::attach(&mut child) {
@@ -435,7 +504,9 @@ fn run_bounded_command(
                 let cleanup = kill_process_tree(&mut child);
                 return Err(match cleanup {
                     Ok(()) => error,
-                    Err(cleanup_error) => format!("{error}. Emergency process cleanup also failed: {cleanup_error}"),
+                    Err(cleanup_error) => {
+                        format!("{error}. Emergency process cleanup also failed: {cleanup_error}")
+                    }
                 });
             }
         }
@@ -444,8 +515,14 @@ fn run_bounded_command(
     };
     #[cfg(not(windows))]
     let _ = contain_process_tree;
-    let stdout = child.stdout.take().ok_or_else(|| "Could not capture command output.".to_string())?;
-    let stderr = child.stderr.take().ok_or_else(|| "Could not capture command errors.".to_string())?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "Could not capture command output.".to_string())?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| "Could not capture command errors.".to_string())?;
     let stdout_reader = collect_pipe(stdout);
     let stderr_reader = collect_pipe(stderr);
 
@@ -453,7 +530,10 @@ fn run_bounded_command(
     let mut timed_out = false;
     let mut cleanup_warning: Option<String> = None;
     let status = loop {
-        if let Some(status) = child.try_wait().map_err(|error| format!("Could not check {command_label}: {error}"))? {
+        if let Some(status) = child
+            .try_wait()
+            .map_err(|error| format!("Could not check {command_label}: {error}"))?
+        {
             break Some(status);
         }
         if Instant::now() >= deadline {
@@ -465,7 +545,9 @@ fn run_bounded_command(
                     cleanup_warning = Some(error);
                 }
             } else if let Err(error) = child.kill() {
-                cleanup_warning = Some(format!("Could not terminate the Git diagnostic process: {error}"));
+                cleanup_warning = Some(format!(
+                    "Could not terminate the Git diagnostic process: {error}"
+                ));
             }
             #[cfg(not(windows))]
             kill_process_tree(&mut child)?;
@@ -487,16 +569,23 @@ fn run_bounded_command(
         loop {
             match child.try_wait() {
                 Ok(Some(status)) => break Some(status),
-                Ok(None) if Instant::now() < wait_deadline => thread::sleep(Duration::from_millis(50)),
+                Ok(None) if Instant::now() < wait_deadline => {
+                    thread::sleep(Duration::from_millis(50))
+                }
                 Ok(None) => {
                     if cleanup_warning.is_none() {
-                        cleanup_warning = Some("The process did not report exit within 5 seconds after cleanup.".to_string());
+                        cleanup_warning = Some(
+                            "The process did not report exit within 5 seconds after cleanup."
+                                .to_string(),
+                        );
                     }
                     break None;
                 }
                 Err(error) => {
                     if cleanup_warning.is_none() {
-                        cleanup_warning = Some(format!("Could not confirm process exit after cleanup: {error}"));
+                        cleanup_warning = Some(format!(
+                            "Could not confirm process exit after cleanup: {error}"
+                        ));
                     }
                     break None;
                 }
@@ -504,8 +593,12 @@ fn run_bounded_command(
         }
     };
 
-    let (stdout_bytes, stdout_truncated) = stdout_reader.join().map_err(|_| "The stdout reader failed.".to_string())?;
-    let (stderr_bytes, stderr_truncated) = stderr_reader.join().map_err(|_| "The stderr reader failed.".to_string())?;
+    let (stdout_bytes, stdout_truncated) = stdout_reader
+        .join()
+        .map_err(|_| "The stdout reader failed.".to_string())?;
+    let (stderr_bytes, stderr_truncated) = stderr_reader
+        .join()
+        .map_err(|_| "The stderr reader failed.".to_string())?;
     let stdout = String::from_utf8_lossy(&stdout_bytes).into_owned();
     let mut stderr = String::from_utf8_lossy(&stderr_bytes).into_owned();
     if let Some(warning) = cleanup_warning {
@@ -516,7 +609,11 @@ fn run_bounded_command(
         stderr.push_str(&warning);
     }
     let exit_code = status.as_ref().map(|value| value.code().unwrap_or(-1));
-    let success = status.as_ref().map(|value| value.success()).unwrap_or(false) && !timed_out;
+    let success = status
+        .as_ref()
+        .map(|value| value.success())
+        .unwrap_or(false)
+        && !timed_out;
 
     Ok(DeveloperCommandResult {
         project_id,
@@ -554,7 +651,16 @@ pub async fn inspect_project_git(
     let pool = db.pool().await?;
     let root = project_root(pool, &project_id).await?;
     tauri::async_runtime::spawn_blocking(move || {
-        run_bounded_command(root, "git".into(), args, GIT_TIMEOUT_SECONDS, project_id, operation, label.into(), false)
+        run_bounded_command(
+            root,
+            "git".into(),
+            args,
+            GIT_TIMEOUT_SECONDS,
+            project_id,
+            operation,
+            label.into(),
+            false,
+        )
     })
     .await
     .map_err(|error| format!("Git diagnostic worker failed: {error}"))?
@@ -570,17 +676,31 @@ pub async fn prepare_project_check(
     let action = CheckAction::parse(&action)?;
     let pool = db.pool().await?;
     let root = project_root(pool, &project_id).await?;
-    if !checks_for_root(&root).iter().any(|check| check.id == action.id()) {
+    if !checks_for_root(&root)
+        .iter()
+        .any(|check| check.id == action.id())
+    {
         return Err("This check is not available for the selected project.".to_string());
     }
 
     let proposal_id = Uuid::new_v4().to_string();
     let expires_at = now_ms() + (PROPOSAL_LIFETIME_SECONDS as i64 * 1000);
-    let stored = StoredProposal { project_id: project_id.clone(), root_path: root, action, expires_at };
-    let mut proposals = developer_state.proposals.lock().map_err(|_| "Project check proposal store is unavailable.".to_string())?;
+    let stored = StoredProposal {
+        project_id: project_id.clone(),
+        root_path: root,
+        action,
+        expires_at,
+    };
+    let mut proposals = developer_state
+        .proposals
+        .lock()
+        .map_err(|_| "Project check proposal store is unavailable.".to_string())?;
     proposals.retain(|_, proposal| proposal.expires_at > now_ms());
     if proposals.len() >= 10 {
-        return Err("Too many pending project check approvals. Complete or let an earlier approval expire.".to_string());
+        return Err(
+            "Too many pending project check approvals. Complete or let an earlier approval expire."
+                .to_string(),
+        );
     }
     proposals.insert(proposal_id.clone(), stored);
 
@@ -602,25 +722,42 @@ pub async fn run_prepared_project_check(
     if proposal_id.len() > 80 {
         return Err("Invalid project check proposal.".to_string());
     }
-    let proposal = developer_state.proposals.lock()
+    let proposal = developer_state
+        .proposals
+        .lock()
         .map_err(|_| "Project check proposal store is unavailable.".to_string())?
         .remove(&proposal_id)
-        .ok_or_else(|| "Project check approval was not found or has already been used.".to_string())?;
+        .ok_or_else(|| {
+            "Project check approval was not found or has already been used.".to_string()
+        })?;
     if proposal.expires_at < now_ms() {
-        return Err("Project check approval expired. Review the command and approve it again.".to_string());
+        return Err(
+            "Project check approval expired. Review the command and approve it again.".to_string(),
+        );
     }
     {
-        let mut running = developer_state.running_projects.lock().map_err(|_| "Project check runner is unavailable.".to_string())?;
+        let mut running = developer_state
+            .running_projects
+            .lock()
+            .map_err(|_| "Project check runner is unavailable.".to_string())?;
         if running.contains(&proposal.project_id) {
             return Err("A project check is already running for this workspace.".to_string());
         }
         running.insert(proposal.project_id.clone());
     }
-    let _running_guard = RunningProjectGuard { state: developer_state.inner().clone(), project_id: proposal.project_id.clone() };
-    let current_root = proposal.root_path.canonicalize()
+    let _running_guard = RunningProjectGuard {
+        state: developer_state.inner().clone(),
+        project_id: proposal.project_id.clone(),
+    };
+    let current_root = proposal
+        .root_path
+        .canonicalize()
         .map_err(|error| format!("Project root is no longer available: {error}"))?;
     if current_root != proposal.root_path || !current_root.is_dir() {
-        return Err("Project root changed after approval. Review the project and approve again.".to_string());
+        return Err(
+            "Project root changed after approval. Review the project and approve again."
+                .to_string(),
+        );
     }
 
     let (program, args) = proposal.action.command();
@@ -628,7 +765,16 @@ pub async fn run_prepared_project_check(
     let action = proposal.action.id().to_string();
     let label = proposal.action.preview().to_string();
     tauri::async_runtime::spawn_blocking(move || {
-        run_bounded_command(current_root, program, args, CHECK_TIMEOUT_SECONDS, project_id, action, label, true)
+        run_bounded_command(
+            current_root,
+            program,
+            args,
+            CHECK_TIMEOUT_SECONDS,
+            project_id,
+            action,
+            label,
+            true,
+        )
     })
     .await
     .map_err(|error| format!("Project check worker failed: {error}"))?
@@ -662,15 +808,23 @@ mod tests {
             .args(["/D", "/S", "/C", "ping -n 30 127.0.0.1 >nul"])
             .spawn()
             .expect("cmd.exe must be available on Windows");
-        let job = ProjectCheckJob::attach(&mut child).expect("the child should be assigned to a Job Object");
+        let job = ProjectCheckJob::attach(&mut child)
+            .expect("the child should be assigned to a Job Object");
         drop(job);
 
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            if child.try_wait().expect("child status should be readable").is_some() {
+            if child
+                .try_wait()
+                .expect("child status should be readable")
+                .is_some()
+            {
                 break;
             }
-            assert!(Instant::now() < deadline, "KILL_ON_JOB_CLOSE did not terminate the child in time");
+            assert!(
+                Instant::now() < deadline,
+                "KILL_ON_JOB_CLOSE did not terminate the child in time"
+            );
             thread::sleep(Duration::from_millis(50));
         }
     }
@@ -680,7 +834,9 @@ mod tests {
         for operation in ["status", "diff", "log"] {
             let (args, _) = git_diagnostic_args(operation).unwrap();
             assert!(args.contains(&"--no-pager".to_string()));
-            assert!(args.windows(2).any(|pair| pair[0] == "-c" && pair[1] == "core.fsmonitor=false"));
+            assert!(args
+                .windows(2)
+                .any(|pair| pair[0] == "-c" && pair[1] == "core.fsmonitor=false"));
         }
         let (diff_args, _) = git_diagnostic_args("diff").unwrap();
         assert!(diff_args.contains(&"--no-ext-diff".to_string()));

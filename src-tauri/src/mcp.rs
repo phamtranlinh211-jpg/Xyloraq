@@ -18,7 +18,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 use tauri::State;
-use tokio::{process::Command, sync::{Mutex, OnceCell}};
+use tokio::{
+    process::Command,
+    sync::{Mutex, OnceCell},
+};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
@@ -154,7 +157,9 @@ pub struct McpState {
 impl McpState {
     fn ensure_active(&self) -> Result<(), String> {
         if self.shutting_down.load(Ordering::Acquire) {
-            return Err("MCP operations are unavailable because Xyloraq is shutting down.".to_string());
+            return Err(
+                "MCP operations are unavailable because Xyloraq is shutting down.".to_string(),
+            );
         }
         Ok(())
     }
@@ -279,7 +284,8 @@ impl TryFrom<McpToolRow> for McpToolRecord {
     fn try_from(row: McpToolRow) -> Result<Self, Self::Error> {
         let input_schema = serde_json::from_str(&row.input_schema_json)
             .map_err(|error| format!("Stored MCP tool schema is invalid: {error}"))?;
-        let annotations = row.annotations_json
+        let annotations = row
+            .annotations_json
             .map(|value| serde_json::from_str(&value))
             .transpose()
             .map_err(|error| format!("Stored MCP tool annotations are invalid: {error}"))?;
@@ -341,11 +347,20 @@ struct ApprovalRow {
 }
 
 fn now_ms() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis().min(i64::MAX as u128) as i64
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(i64::MAX as u128) as i64
 }
 
 fn validate_server_id(value: &str) -> Result<(), String> {
-    if value.is_empty() || value.len() > 80 || !value.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_')) {
+    if value.is_empty()
+        || value.len() > 80
+        || !value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
         return Err("Invalid MCP server identifier.".to_string());
     }
     Ok(())
@@ -354,19 +369,49 @@ fn validate_server_id(value: &str) -> Result<(), String> {
 fn validate_env_name(name: &str) -> Result<(), String> {
     let valid = !name.is_empty()
         && name.len() <= 80
-        && name.chars().all(|ch| ch.is_ascii_uppercase() || ch.is_ascii_digit() || ch == '_')
-        && name.chars().next().is_some_and(|ch| ch.is_ascii_uppercase() || ch == '_');
+        && name
+            .chars()
+            .all(|ch| ch.is_ascii_uppercase() || ch.is_ascii_digit() || ch == '_')
+        && name
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_uppercase() || ch == '_');
     if !valid {
         return Err(format!("Invalid environment variable name: {name}"));
     }
-    let reserved = ["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA"];
+    let reserved = [
+        "PATH",
+        "PATHEXT",
+        "SYSTEMROOT",
+        "WINDIR",
+        "COMSPEC",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PROGRAMDATA",
+    ];
     if reserved.contains(&name) {
-        return Err(format!("The environment variable {name} is reserved by Xyloraq and cannot be overridden."));
+        return Err(format!(
+            "The environment variable {name} is reserved by Xyloraq and cannot be overridden."
+        ));
     }
     Ok(())
 }
 
-fn validate_input(input: &SaveMcpServerInput) -> Result<(String, String, Vec<String>, Option<String>, Vec<(String, Zeroizing<String>)>), String> {
+fn validate_input(
+    input: &SaveMcpServerInput,
+) -> Result<
+    (
+        String,
+        String,
+        Vec<String>,
+        Option<String>,
+        Vec<(String, Zeroizing<String>)>,
+    ),
+    String,
+> {
     let name = input.name.trim();
     if name.is_empty() || name.chars().count() > 80 {
         return Err("MCP server name must contain 1 to 80 characters.".to_string());
@@ -376,30 +421,45 @@ fn validate_input(input: &SaveMcpServerInput) -> Result<(String, String, Vec<Str
         return Err("MCP command must contain 1 to 512 characters.".to_string());
     }
     if input.args.len() > MAX_SERVER_ARGS {
-        return Err(format!("MCP server arguments are limited to {MAX_SERVER_ARGS} items."));
+        return Err(format!(
+            "MCP server arguments are limited to {MAX_SERVER_ARGS} items."
+        ));
     }
     let mut args = Vec::with_capacity(input.args.len());
     for arg in &input.args {
         if arg.len() > MAX_ARG_BYTES || arg.contains('\0') {
-            return Err("An MCP server argument is too long or contains an invalid character.".to_string());
+            return Err(
+                "An MCP server argument is too long or contains an invalid character.".to_string(),
+            );
         }
         args.push(arg.clone());
     }
     if input.environment.len() > MAX_ENV_ITEMS {
-        return Err(format!("MCP server environment is limited to {MAX_ENV_ITEMS} variables."));
+        return Err(format!(
+            "MCP server environment is limited to {MAX_ENV_ITEMS} variables."
+        ));
     }
     let mut environment = Vec::with_capacity(input.environment.len());
     for (key, value) in &input.environment {
         validate_env_name(key)?;
-        if value.encode_utf16().count().saturating_mul(2) > MAX_MCP_ENV_VALUE_UTF16_BYTES || value.contains('\0') {
+        if value.encode_utf16().count().saturating_mul(2) > MAX_MCP_ENV_VALUE_UTF16_BYTES
+            || value.contains('\0')
+        {
             return Err(format!("Environment variable {key} exceeds the operating-system credential limit of {MAX_MCP_ENV_VALUE_UTF16_BYTES} UTF-16 bytes."));
         }
         environment.push((key.clone(), Zeroizing::new(value.clone())));
     }
 
-    let working_directory = match input.working_directory.as_deref().map(str::trim).filter(|path| !path.is_empty()) {
+    let working_directory = match input
+        .working_directory
+        .as_deref()
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+    {
         Some(path) => {
-            let canonical = PathBuf::from(path).canonicalize().map_err(|error| format!("MCP working directory is unavailable: {error}"))?;
+            let canonical = PathBuf::from(path)
+                .canonicalize()
+                .map_err(|error| format!("MCP working directory is unavailable: {error}"))?;
             if !canonical.is_dir() {
                 return Err("MCP working directory must be an existing directory.".to_string());
             }
@@ -408,7 +468,13 @@ fn validate_input(input: &SaveMcpServerInput) -> Result<(String, String, Vec<Str
         None => None,
     };
 
-    Ok((name.to_string(), command.to_string(), args, working_directory, environment))
+    Ok((
+        name.to_string(),
+        command.to_string(),
+        args,
+        working_directory,
+        environment,
+    ))
 }
 
 async fn load_server(database: &DatabaseState, server_id: &str) -> Result<McpServerRow, String> {
@@ -424,7 +490,9 @@ async fn load_server(database: &DatabaseState, server_id: &str) -> Result<McpSer
 }
 
 fn validate_tool_schema(schema: &Value) -> Result<(), String> {
-    let object = schema.as_object().ok_or("MCP tool input schema must be a JSON object.")?;
+    let object = schema
+        .as_object()
+        .ok_or("MCP tool input schema must be a JSON object.")?;
     if object.get("type").and_then(Value::as_str) != Some("object") {
         return Err("MCP tool input schema must declare an object root type.".to_string());
     }
@@ -432,16 +500,24 @@ fn validate_tool_schema(schema: &Value) -> Result<(), String> {
         if !properties.is_object() {
             return Err("MCP tool input schema properties must be an object.".to_string());
         }
-        if properties.as_object().is_some_and(|items| items.len() > 256) {
+        if properties
+            .as_object()
+            .is_some_and(|items| items.len() > 256)
+        {
             return Err("MCP tool input schema contains too many properties.".to_string());
         }
     }
     if let Some(required) = object.get("required") {
-        if !required.is_array() || required.as_array().is_some_and(|items| items.len() > 256 || items.iter().any(|item| !item.is_string())) {
+        if !required.is_array()
+            || required.as_array().is_some_and(|items| {
+                items.len() > 256 || items.iter().any(|item| !item.is_string())
+            })
+        {
             return Err("MCP tool input schema has an invalid required list.".to_string());
         }
     }
-    let bytes = serde_json::to_vec(schema).map_err(|error| format!("Could not serialize tool schema: {error}"))?;
+    let bytes = serde_json::to_vec(schema)
+        .map_err(|error| format!("Could not serialize tool schema: {error}"))?;
     if bytes.len() > MAX_SCHEMA_BYTES {
         return Err("MCP tool schema exceeds the 128 KiB limit.".to_string());
     }
@@ -450,31 +526,48 @@ fn validate_tool_schema(schema: &Value) -> Result<(), String> {
 
 fn validate_tool_arguments(schema: &Value, arguments: &Value) -> Result<(), String> {
     validate_tool_schema(schema)?;
-    let args = arguments.as_object().ok_or("MCP tool arguments must be a JSON object.")?;
-    let encoded = serde_json::to_vec(arguments).map_err(|error| format!("Could not encode tool arguments: {error}"))?;
+    let args = arguments
+        .as_object()
+        .ok_or("MCP tool arguments must be a JSON object.")?;
+    let encoded = serde_json::to_vec(arguments)
+        .map_err(|error| format!("Could not encode tool arguments: {error}"))?;
     if encoded.len() > MAX_ARGUMENT_BYTES {
         return Err("MCP tool arguments exceed the 256 KiB limit.".to_string());
     }
     let schema_object = schema.as_object().expect("schema root checked above");
     if let Some(required) = schema_object.get("required").and_then(Value::as_array) {
         for item in required {
-            let key = item.as_str().ok_or("Invalid required property name in tool schema.")?;
+            let key = item
+                .as_str()
+                .ok_or("Invalid required property name in tool schema.")?;
             if !args.contains_key(key) {
                 return Err(format!("Missing required argument: {key}"));
             }
         }
     }
     let properties = schema_object.get("properties").and_then(Value::as_object);
-    if schema_object.get("additionalProperties").and_then(Value::as_bool) == Some(false) {
+    if schema_object
+        .get("additionalProperties")
+        .and_then(Value::as_bool)
+        == Some(false)
+    {
         if let Some(properties) = properties {
-            if let Some(extra) = args.keys().find(|key| !properties.contains_key(key.as_str())) {
+            if let Some(extra) = args
+                .keys()
+                .find(|key| !properties.contains_key(key.as_str()))
+            {
                 return Err(format!("Unexpected argument: {extra}"));
             }
         }
     }
     if let Some(properties) = properties {
         for (key, value) in args {
-            if let Some(expected) = properties.get(key).and_then(Value::as_object).and_then(|property| property.get("type")).and_then(Value::as_str) {
+            if let Some(expected) = properties
+                .get(key)
+                .and_then(Value::as_object)
+                .and_then(|property| property.get("type"))
+                .and_then(Value::as_str)
+            {
                 let valid = match expected {
                     "string" => value.is_string(),
                     "number" => value.is_number(),
@@ -498,15 +591,28 @@ fn validate_tool_arguments(schema: &Value, arguments: &Value) -> Result<(), Stri
 
 fn tool_to_record(server_id: &str, tool: Tool) -> Result<McpToolRecord, String> {
     let name = tool.name.to_string();
-    if name.is_empty() || name.len() > 128 || !name.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.')) {
+    if name.is_empty()
+        || name.len() > 128
+        || !name
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
+    {
         return Err("MCP server returned a tool with an invalid name.".to_string());
     }
     let input_schema = serde_json::to_value(tool.input_schema.as_ref())
         .map_err(|error| format!("Could not read MCP tool schema: {error}"))?;
     validate_tool_schema(&input_schema)?;
-    let annotations = tool.annotations.and_then(|value| serde_json::to_value(value).ok());
-    let title = tool.title.map(|value| value.trim().chars().take(160).collect::<String>()).filter(|value| !value.is_empty());
-    let description = tool.description.map(|value| value.to_string()).map(|value| value.chars().take(5000).collect::<String>());
+    let annotations = tool
+        .annotations
+        .and_then(|value| serde_json::to_value(value).ok());
+    let title = tool
+        .title
+        .map(|value| value.trim().chars().take(160).collect::<String>())
+        .filter(|value| !value.is_empty());
+    let description = tool
+        .description
+        .map(|value| value.to_string())
+        .map(|value| value.chars().take(5000).collect::<String>());
     Ok(McpToolRecord {
         id: Uuid::new_v4().to_string(),
         server_id: server_id.to_string(),
@@ -519,12 +625,19 @@ fn tool_to_record(server_id: &str, tool: Tool) -> Result<McpToolRecord, String> 
     })
 }
 
-async fn persist_discovered_tools(database: &DatabaseState, server_id: &str, records: &[McpToolRecord]) -> Result<(), String> {
+async fn persist_discovered_tools(
+    database: &DatabaseState,
+    server_id: &str,
+    records: &[McpToolRecord],
+) -> Result<(), String> {
     if records.len() > MAX_TOOLS {
         return Err(format!("MCP server returned more than {MAX_TOOLS} tools."));
     }
     let pool = database.pool().await?;
-    let mut transaction = pool.begin().await.map_err(|error| format!("Could not start MCP catalog transaction: {error}"))?;
+    let mut transaction = pool
+        .begin()
+        .await
+        .map_err(|error| format!("Could not start MCP catalog transaction: {error}"))?;
     let now = now_ms();
     cancel_linked_agent_mcp_approvals(
         &mut transaction,
@@ -538,8 +651,14 @@ async fn persist_discovered_tools(database: &DatabaseState, server_id: &str, rec
         .await
         .map_err(|error| format!("Could not refresh MCP tool catalog: {error}"))?;
     for tool in records {
-        let schema_json = serde_json::to_string(&tool.input_schema).map_err(|error| format!("Could not encode MCP tool schema: {error}"))?;
-        let annotations_json = tool.annotations.as_ref().map(serde_json::to_string).transpose().map_err(|error| format!("Could not encode MCP annotations: {error}"))?;
+        let schema_json = serde_json::to_string(&tool.input_schema)
+            .map_err(|error| format!("Could not encode MCP tool schema: {error}"))?;
+        let annotations_json = tool
+            .annotations
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(|error| format!("Could not encode MCP annotations: {error}"))?;
         sqlx::query("INSERT INTO mcp_tools (id, server_id, tool_name, title, description, input_schema_json, annotations_json, discovered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
             .bind(&tool.id)
             .bind(server_id)
@@ -553,17 +672,37 @@ async fn persist_discovered_tools(database: &DatabaseState, server_id: &str, rec
             .await
             .map_err(|error| format!("Could not save discovered MCP tool: {error}"))?;
     }
-    transaction.commit().await.map_err(|error| format!("Could not commit MCP tool catalog: {error}"))
+    transaction
+        .commit()
+        .await
+        .map_err(|error| format!("Could not commit MCP tool catalog: {error}"))
 }
 
 fn safe_system_environment() -> Vec<(String, std::ffi::OsString)> {
-    let names = ["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "COMSPEC"];
-    names.iter().filter_map(|name| std::env::var_os(name).map(|value| ((*name).to_string(), value))).collect()
+    let names = [
+        "PATH",
+        "PATHEXT",
+        "SYSTEMROOT",
+        "WINDIR",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PROGRAMDATA",
+        "COMSPEC",
+    ];
+    names
+        .iter()
+        .filter_map(|name| std::env::var_os(name).map(|value| ((*name).to_string(), value)))
+        .collect()
 }
 
 async fn start_stdio_client(row: &McpServerRow) -> Result<McpClient, String> {
-    let args: Vec<String> = serde_json::from_str(&row.args_json).map_err(|_| "Stored MCP arguments are invalid.".to_string())?;
-    let env_keys: Vec<String> = serde_json::from_str(&row.env_keys_json).map_err(|_| "Stored MCP environment metadata is invalid.".to_string())?;
+    let args: Vec<String> = serde_json::from_str(&row.args_json)
+        .map_err(|_| "Stored MCP arguments are invalid.".to_string())?;
+    let env_keys: Vec<String> = serde_json::from_str(&row.env_keys_json)
+        .map_err(|_| "Stored MCP environment metadata is invalid.".to_string())?;
     let mut environment = Vec::with_capacity(env_keys.len());
     for key in env_keys {
         validate_env_name(&key)?;
@@ -586,13 +725,20 @@ async fn start_stdio_client(row: &McpServerRow) -> Result<McpClient, String> {
     let transport = TokioChildProcess::new(command)
         .map_err(|error| format!("Could not start MCP server process: {error}"))?;
     tokio::time::timeout(CONNECT_TIMEOUT, async {
-        ().serve(transport).await.map_err(|error| format!("MCP initialization failed: {error}"))
+        ().serve(transport)
+            .await
+            .map_err(|error| format!("MCP initialization failed: {error}"))
     })
     .await
     .map_err(|_| "MCP server did not complete initialization within 30 seconds.".to_string())?
 }
 
-async fn refresh_tools_for_session(database: &DatabaseState, state: &McpState, server_id: &str, session: &SharedMcpClient) -> Result<Vec<McpToolRecord>, String> {
+async fn refresh_tools_for_session(
+    database: &DatabaseState,
+    state: &McpState,
+    server_id: &str,
+    session: &SharedMcpClient,
+) -> Result<Vec<McpToolRecord>, String> {
     state.ensure_active()?;
     let mut client = session.client.lock().await;
     state.ensure_active()?;
@@ -619,12 +765,19 @@ async fn refresh_tools_for_session(database: &DatabaseState, state: &McpState, s
     if tools.items.len() > MAX_TOOLS {
         return Err(format!("MCP server exposed more than {MAX_TOOLS} tools."));
     }
-    let records = tools.items.into_iter().map(|tool| tool_to_record(server_id, tool)).collect::<Result<Vec<_>, _>>()?;
+    let records = tools
+        .items
+        .into_iter()
+        .map(|tool| tool_to_record(server_id, tool))
+        .collect::<Result<Vec<_>, _>>()?;
     persist_discovered_tools(database, server_id, &records).await?;
     Ok(records)
 }
 
-async fn server_records(database: &DatabaseState, state: &McpState) -> Result<Vec<McpServerRecord>, String> {
+async fn server_records(
+    database: &DatabaseState,
+    state: &McpState,
+) -> Result<Vec<McpServerRecord>, String> {
     let pool = database.pool().await?;
     #[derive(FromRow)]
     struct ServerListRow {
@@ -659,8 +812,12 @@ async fn server_records(database: &DatabaseState, state: &McpState) -> Result<Ve
         let env_keys = serde_json::from_str(&row.env_keys_json).unwrap_or_default();
         let connected = if let Some(session) = session_snapshot.get(&row.id) {
             let client = session.client.lock().await;
-            let active = !session.is_retired() && !client.is_closed() && !client.peer().is_transport_closed();
-            if !active { stale_sessions.push((row.id.clone(), Arc::clone(session))); }
+            let active = !session.is_retired()
+                && !client.is_closed()
+                && !client.peer().is_transport_closed();
+            if !active {
+                stale_sessions.push((row.id.clone(), Arc::clone(session)));
+            }
             active
         } else {
             false
@@ -687,9 +844,14 @@ async fn server_records(database: &DatabaseState, state: &McpState) -> Result<Ve
         let _lifecycle_guard = lifecycle.lock().await;
         let removed_session = {
             let mut sessions = state.sessions.lock().await;
-            let still_same_session = sessions.get(&stale_id)
+            let still_same_session = sessions
+                .get(&stale_id)
                 .is_some_and(|current| Arc::ptr_eq(current, &expected_session));
-            if still_same_session { sessions.remove(&stale_id) } else { None }
+            if still_same_session {
+                sessions.remove(&stale_id)
+            } else {
+                None
+            }
         };
         if let Some(session) = removed_session {
             session.mark_retired();
@@ -706,7 +868,10 @@ async fn server_records(database: &DatabaseState, state: &McpState) -> Result<Ve
 }
 
 #[tauri::command]
-pub async fn save_mcp_server(database: State<'_, DatabaseState>, input: SaveMcpServerInput) -> Result<McpServerRecord, String> {
+pub async fn save_mcp_server(
+    database: State<'_, DatabaseState>,
+    input: SaveMcpServerInput,
+) -> Result<McpServerRecord, String> {
     let (name, command, args, working_directory, environment) = validate_input(&input)?;
     let id = Uuid::new_v4().to_string();
     let env_keys: Vec<String> = environment.iter().map(|(key, _)| key.clone()).collect();
@@ -739,15 +904,27 @@ pub async fn save_mcp_server(database: State<'_, DatabaseState>, input: SaveMcpS
     }
     let row = load_server(&database, &id).await?;
     Ok(McpServerRecord {
-        id: row.id, name: row.name, transport: row.transport, command: row.command,
-        args: serde_json::from_str(&row.args_json).unwrap_or_default(), working_directory: row.working_directory,
-        env_keys: serde_json::from_str(&row.env_keys_json).unwrap_or_default(), enabled: row.enabled,
-        trusted: row.trusted, connected: false, tool_count: 0, created_at: row.created_at, updated_at: row.updated_at,
+        id: row.id,
+        name: row.name,
+        transport: row.transport,
+        command: row.command,
+        args: serde_json::from_str(&row.args_json).unwrap_or_default(),
+        working_directory: row.working_directory,
+        env_keys: serde_json::from_str(&row.env_keys_json).unwrap_or_default(),
+        enabled: row.enabled,
+        trusted: row.trusted,
+        connected: false,
+        tool_count: 0,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
     })
 }
 
 #[tauri::command]
-pub async fn list_mcp_servers(database: State<'_, DatabaseState>, state: State<'_, McpState>) -> Result<Vec<McpServerRecord>, String> {
+pub async fn list_mcp_servers(
+    database: State<'_, DatabaseState>,
+    state: State<'_, McpState>,
+) -> Result<Vec<McpServerRecord>, String> {
     state.ensure_recovered(&database).await?;
     server_records(&database, &state).await
 }
@@ -791,13 +968,20 @@ pub async fn connect_mcp_server(
     Ok(tools)
 }
 
-async fn disconnect_mcp_locked(database: &DatabaseState, state: &McpState, server_id: &str) -> Result<(), String> {
+async fn disconnect_mcp_locked(
+    database: &DatabaseState,
+    state: &McpState,
+    server_id: &str,
+) -> Result<(), String> {
     validate_server_id(server_id)?;
     state.ensure_active()?;
     // The per-server lifecycle lock is held by the caller. The SQL predicate
     // remains authoritative against a tool call claiming execution.
     let pool = database.pool().await?;
-    let mut transaction = pool.begin().await.map_err(|error| format!("Could not begin MCP disconnect transaction: {error}"))?;
+    let mut transaction = pool
+        .begin()
+        .await
+        .map_err(|error| format!("Could not begin MCP disconnect transaction: {error}"))?;
     let now = now_ms();
     let result = sqlx::query(
         "UPDATE mcp_servers SET enabled = 0, updated_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM mcp_tool_approvals WHERE server_id = ? AND status = 'running')",
@@ -814,7 +998,9 @@ async fn disconnect_mcp_locked(database: &DatabaseState, state: &McpState, serve
             .fetch_one(&mut *transaction)
             .await
             .unwrap_or(0);
-        if exists == 0 { return Err("MCP server not found.".to_string()); }
+        if exists == 0 {
+            return Err("MCP server not found.".to_string());
+        }
         return Err("The MCP server has a tool call in progress. Wait for it to finish before disconnecting.".to_string());
     }
     cancel_linked_agent_mcp_approvals(
@@ -823,13 +1009,18 @@ async fn disconnect_mcp_locked(database: &DatabaseState, state: &McpState, serve
         now,
         "The MCP server was disconnected before this Agent action started. The approval was cancelled; reconnect and review before proposing it again.",
     ).await?;
-    transaction.commit().await.map_err(|error| format!("Could not commit MCP disconnect: {error}"))?;
+    transaction
+        .commit()
+        .await
+        .map_err(|error| format!("Could not commit MCP disconnect: {error}"))?;
 
     let session = state.sessions.lock().await.remove(server_id);
     if let Some(session) = session {
         session.mark_retired();
         let mut client = session.client.lock().await;
-        client.close_with_timeout(Duration::from_secs(3)).await
+        client
+            .close_with_timeout(Duration::from_secs(3))
+            .await
             .map_err(|error| format!("Could not shut down MCP server cleanly: {error}"))?;
     }
     Ok(())
@@ -849,7 +1040,11 @@ async fn retire_mcp_session(
         let is_expected = sessions
             .get(server_id)
             .is_some_and(|current| Arc::ptr_eq(current, expected_session));
-        if is_expected { sessions.remove(server_id) } else { None }
+        if is_expected {
+            sessions.remove(server_id)
+        } else {
+            None
+        }
     };
 
     // Do not disable a replacement session that may have been connected after
@@ -861,7 +1056,9 @@ async fn retire_mcp_session(
         drop(client);
 
         let pool = database.pool().await?;
-        let mut transaction = pool.begin().await
+        let mut transaction = pool
+            .begin()
+            .await
             .map_err(|error| format!("Could not begin MCP quarantine transaction: {error}"))?;
         let now = now_ms();
         sqlx::query("UPDATE mcp_servers SET enabled = 0, updated_at = ? WHERE id = ?")
@@ -870,19 +1067,20 @@ async fn retire_mcp_session(
             .execute(&mut *transaction)
             .await
             .map_err(|error| format!("Could not disable the retired MCP server: {error}"))?;
-        cancel_linked_agent_mcp_approvals(
-            &mut transaction,
-            Some(server_id),
-            now,
-            reason,
-        ).await?;
-        transaction.commit().await
+        cancel_linked_agent_mcp_approvals(&mut transaction, Some(server_id), now, reason).await?;
+        transaction
+            .commit()
+            .await
             .map_err(|error| format!("Could not commit MCP session quarantine: {error}"))?;
     }
     Ok(())
 }
 
-async fn disconnect_mcp_inner(database: &DatabaseState, state: &McpState, server_id: &str) -> Result<(), String> {
+async fn disconnect_mcp_inner(
+    database: &DatabaseState,
+    state: &McpState,
+    server_id: &str,
+) -> Result<(), String> {
     validate_server_id(server_id)?;
     let lifecycle = state.lifecycle_lock(server_id).await;
     let _lifecycle_guard = lifecycle.lock().await;
@@ -899,14 +1097,24 @@ pub async fn disconnect_mcp_server(
 }
 
 #[tauri::command]
-pub async fn refresh_mcp_tools(database: State<'_, DatabaseState>, state: State<'_, McpState>, server_id: String) -> Result<Vec<McpToolRecord>, String> {
+pub async fn refresh_mcp_tools(
+    database: State<'_, DatabaseState>,
+    state: State<'_, McpState>,
+    server_id: String,
+) -> Result<Vec<McpToolRecord>, String> {
     validate_server_id(&server_id)?;
     state.ensure_active()?;
     let (session, result) = {
         let lifecycle = state.lifecycle_lock(&server_id).await;
         let _lifecycle_guard = lifecycle.lock().await;
         state.ensure_active()?;
-        let session = state.sessions.lock().await.get(&server_id).cloned().ok_or("MCP server is not connected.")?;
+        let session = state
+            .sessions
+            .lock()
+            .await
+            .get(&server_id)
+            .cloned()
+            .ok_or("MCP server is not connected.")?;
         let result = refresh_tools_for_session(&database, &state, &server_id, &session).await;
         (session, result)
     };
@@ -923,7 +1131,10 @@ pub async fn refresh_mcp_tools(database: State<'_, DatabaseState>, state: State<
 }
 
 #[tauri::command]
-pub async fn list_mcp_tools(database: State<'_, DatabaseState>, server_id: String) -> Result<Vec<McpToolRecord>, String> {
+pub async fn list_mcp_tools(
+    database: State<'_, DatabaseState>,
+    server_id: String,
+) -> Result<Vec<McpToolRecord>, String> {
     validate_server_id(&server_id)?;
     let pool = database.pool().await?;
     let rows = sqlx::query_as::<_, McpToolRow>(
@@ -937,17 +1148,30 @@ pub async fn list_mcp_tools(database: State<'_, DatabaseState>, server_id: Strin
 }
 
 #[tauri::command]
-pub async fn set_mcp_server_trust(database: State<'_, DatabaseState>, server_id: String, trusted: bool) -> Result<(), String> {
+pub async fn set_mcp_server_trust(
+    database: State<'_, DatabaseState>,
+    server_id: String,
+    trusted: bool,
+) -> Result<(), String> {
     validate_server_id(&server_id)?;
     let pool = database.pool().await?;
-    let mut transaction = pool.begin().await.map_err(|error| format!("Could not begin MCP trust transaction: {error}"))?;
+    let mut transaction = pool
+        .begin()
+        .await
+        .map_err(|error| format!("Could not begin MCP trust transaction: {error}"))?;
     let now = now_ms();
     let result = sqlx::query("UPDATE mcp_servers SET trusted = ?, enabled = CASE WHEN ? = 0 THEN 0 ELSE enabled END, updated_at = ? WHERE id = ? AND ( ? = 1 OR NOT EXISTS (SELECT 1 FROM mcp_tool_approvals WHERE server_id = ? AND status = 'running') )")
         .bind(trusted).bind(trusted).bind(now).bind(&server_id).bind(trusted).bind(&server_id)
         .execute(&mut *transaction).await.map_err(|error| format!("Could not update MCP trust state: {error}"))?;
     if result.rows_affected() != 1 {
-        let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM mcp_servers WHERE id = ?").bind(&server_id).fetch_one(&mut *transaction).await.unwrap_or(0);
-        if exists == 0 { return Err("MCP server not found.".to_string()); }
+        let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM mcp_servers WHERE id = ?")
+            .bind(&server_id)
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap_or(0);
+        if exists == 0 {
+            return Err("MCP server not found.".to_string());
+        }
         return Err("The MCP server has a tool call in progress. Wait for it to finish before revoking trust.".to_string());
     }
     if !trusted {
@@ -958,13 +1182,19 @@ pub async fn set_mcp_server_trust(database: State<'_, DatabaseState>, server_id:
             "MCP server trust was revoked before this Agent action started. The approval was cancelled and the task was paused for review.",
         ).await?;
     }
-    transaction.commit().await.map_err(|error| format!("Could not commit MCP trust change: {error}"))
+    transaction
+        .commit()
+        .await
+        .map_err(|error| format!("Could not commit MCP trust change: {error}"))
 }
 
-
-
 #[tauri::command]
-pub async fn set_mcp_server_enabled(database: State<'_, DatabaseState>, state: State<'_, McpState>, server_id: String, enabled: bool) -> Result<(), String> {
+pub async fn set_mcp_server_enabled(
+    database: State<'_, DatabaseState>,
+    state: State<'_, McpState>,
+    server_id: String,
+    enabled: bool,
+) -> Result<(), String> {
     validate_server_id(&server_id)?;
     state.ensure_active()?;
     let lifecycle = state.lifecycle_lock(&server_id).await;
@@ -972,25 +1202,43 @@ pub async fn set_mcp_server_enabled(database: State<'_, DatabaseState>, state: S
     state.ensure_active()?;
 
     if enabled {
-        let session = state.sessions.lock().await.get(&server_id).cloned().ok_or("Connect and inspect the MCP server before enabling it.")?;
+        let session = state
+            .sessions
+            .lock()
+            .await
+            .get(&server_id)
+            .cloned()
+            .ok_or("Connect and inspect the MCP server before enabling it.")?;
         let client = session.client.lock().await;
         state.ensure_active()?;
-        let active = !session.is_retired() && !client.is_closed() && !client.peer().is_transport_closed();
+        let active =
+            !session.is_retired() && !client.is_closed() && !client.peer().is_transport_closed();
         if !active {
             return Err("Connect and inspect the MCP server before enabling it.".to_string());
         }
     }
 
     let pool = database.pool().await?;
-    let mut transaction = pool.begin().await.map_err(|error| format!("Could not begin MCP enabled-state transaction: {error}"))?;
+    let mut transaction = pool
+        .begin()
+        .await
+        .map_err(|error| format!("Could not begin MCP enabled-state transaction: {error}"))?;
     let now = now_ms();
     let result = sqlx::query("UPDATE mcp_servers SET enabled = ?, updated_at = ? WHERE id = ? AND ( ? = 0 OR trusted = 1 ) AND ( ? = 1 OR NOT EXISTS (SELECT 1 FROM mcp_tool_approvals WHERE server_id = ? AND status = 'running') )")
         .bind(enabled).bind(now).bind(&server_id).bind(enabled).bind(enabled).bind(&server_id)
         .execute(&mut *transaction).await.map_err(|error| format!("Could not update MCP enabled state: {error}"))?;
     if result.rows_affected() != 1 {
-        let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM mcp_servers WHERE id = ?").bind(&server_id).fetch_one(&mut *transaction).await.unwrap_or(0);
-        if exists == 0 { return Err("MCP server not found.".to_string()); }
-        if enabled { return Err("MCP server must be trusted before enabling.".to_string()); }
+        let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM mcp_servers WHERE id = ?")
+            .bind(&server_id)
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap_or(0);
+        if exists == 0 {
+            return Err("MCP server not found.".to_string());
+        }
+        if enabled {
+            return Err("MCP server must be trusted before enabling.".to_string());
+        }
         return Err("The MCP server has a tool call in progress. Wait for it to finish before disabling the server.".to_string());
     }
     if !enabled {
@@ -1001,11 +1249,18 @@ pub async fn set_mcp_server_enabled(database: State<'_, DatabaseState>, state: S
             "MCP tools were disabled before this Agent action started. The approval was cancelled and the task was paused for review.",
         ).await?;
     }
-    transaction.commit().await.map_err(|error| format!("Could not commit MCP enabled-state change: {error}"))
+    transaction
+        .commit()
+        .await
+        .map_err(|error| format!("Could not commit MCP enabled-state change: {error}"))
 }
 
 #[tauri::command]
-pub async fn remove_mcp_server(database: State<'_, DatabaseState>, state: State<'_, McpState>, server_id: String) -> Result<(), String> {
+pub async fn remove_mcp_server(
+    database: State<'_, DatabaseState>,
+    state: State<'_, McpState>,
+    server_id: String,
+) -> Result<(), String> {
     validate_server_id(&server_id)?;
     let lifecycle = state.lifecycle_lock(&server_id).await;
     let _lifecycle_guard = lifecycle.lock().await;
@@ -1016,7 +1271,10 @@ pub async fn remove_mcp_server(database: State<'_, DatabaseState>, state: State<
         credentials::remove_mcp_environment_value(&server_id, &key)?;
     }
     let pool = database.pool().await?;
-    sqlx::query("DELETE FROM mcp_servers WHERE id = ?").bind(server_id).execute(pool).await
+    sqlx::query("DELETE FROM mcp_servers WHERE id = ?")
+        .bind(server_id)
+        .execute(pool)
+        .await
         .map_err(|error| format!("Could not remove MCP server: {error}"))?;
     Ok(())
 }
@@ -1030,7 +1288,12 @@ pub async fn prepare_mcp_tool_call(
     validate_server_id(&input.server_id)?;
     state.ensure_recovered(&database).await?;
     state.ensure_active()?;
-    let session = state.sessions.lock().await.get(&input.server_id).cloned()
+    let session = state
+        .sessions
+        .lock()
+        .await
+        .get(&input.server_id)
+        .cloned()
         .ok_or("MCP server must be connected before preparing a tool call.")?;
     let client = session.client.lock().await;
     state.ensure_active()?;
@@ -1040,26 +1303,52 @@ pub async fn prepare_mcp_tool_call(
     // Serialize schema lookup and approval creation with catalog refresh and
     // tool execution, so the user reviews the exact currently discovered tool.
     let pool = database.pool().await?;
-    let tool_row: Option<(String,)> = sqlx::query_as("SELECT input_schema_json FROM mcp_tools WHERE server_id = ? AND tool_name = ?")
-        .bind(&input.server_id).bind(&input.tool_name).fetch_optional(pool).await
-        .map_err(|error| format!("Could not load MCP tool schema: {error}"))?;
-    let schema_json = tool_row.ok_or("The selected MCP tool is no longer in the discovered catalog.")?.0;
-    let schema: Value = serde_json::from_str(&schema_json).map_err(|_| "Stored MCP tool schema is invalid.".to_string())?;
+    let tool_row: Option<(String,)> = sqlx::query_as(
+        "SELECT input_schema_json FROM mcp_tools WHERE server_id = ? AND tool_name = ?",
+    )
+    .bind(&input.server_id)
+    .bind(&input.tool_name)
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| format!("Could not load MCP tool schema: {error}"))?;
+    let schema_json = tool_row
+        .ok_or("The selected MCP tool is no longer in the discovered catalog.")?
+        .0;
+    let schema: Value = serde_json::from_str(&schema_json)
+        .map_err(|_| "Stored MCP tool schema is invalid.".to_string())?;
     validate_tool_arguments(&schema, &input.arguments)?;
     let id = Uuid::new_v4().to_string();
-    let arguments_json = serde_json::to_string(&input.arguments).map_err(|error| format!("Could not encode tool arguments: {error}"))?;
+    let arguments_json = serde_json::to_string(&input.arguments)
+        .map_err(|error| format!("Could not encode tool arguments: {error}"))?;
     let created_at = now_ms();
     let inserted = sqlx::query("INSERT INTO mcp_tool_approvals (id, server_id, tool_name, arguments_json, status, created_at, updated_at) SELECT ?, ?, ?, ?, 'pending', ?, ? FROM mcp_servers WHERE id = ? AND trusted = 1 AND enabled = 1")
         .bind(&id).bind(&input.server_id).bind(&input.tool_name).bind(&arguments_json).bind(created_at).bind(created_at).bind(&input.server_id)
         .execute(pool).await.map_err(|error| format!("Could not create MCP tool approval: {error}"))?;
     if inserted.rows_affected() != 1 {
-        return Err("MCP server must be trusted and enabled before requesting tool approval.".to_string());
+        return Err(
+            "MCP server must be trusted and enabled before requesting tool approval.".to_string(),
+        );
     }
-    Ok(McpToolApprovalRecord { id, server_id: input.server_id, tool_name: input.tool_name, arguments_json, status: "pending".to_string(), result_json: None, error_message: None, created_at, updated_at: created_at })
+    Ok(McpToolApprovalRecord {
+        id,
+        server_id: input.server_id,
+        tool_name: input.tool_name,
+        arguments_json,
+        status: "pending".to_string(),
+        result_json: None,
+        error_message: None,
+        created_at,
+        updated_at: created_at,
+    })
 }
 
 #[tauri::command]
-pub async fn decide_mcp_tool_approval(database: State<'_, DatabaseState>, state: State<'_, McpState>, approval_id: String, approved: bool) -> Result<(), String> {
+pub async fn decide_mcp_tool_approval(
+    database: State<'_, DatabaseState>,
+    state: State<'_, McpState>,
+    approval_id: String,
+    approved: bool,
+) -> Result<(), String> {
     validate_server_id(&approval_id)?;
     state.ensure_recovered(&database).await?;
     let pool = database.pool().await?;
@@ -1068,7 +1357,9 @@ pub async fn decide_mcp_tool_approval(database: State<'_, DatabaseState>, state:
     let result = sqlx::query("UPDATE mcp_tool_approvals SET status = ?, updated_at = ?, finished_at = CASE WHEN ? = 'denied' THEN ? ELSE finished_at END WHERE id = ? AND status = 'pending'")
         .bind(status).bind(decided_at).bind(status).bind(decided_at).bind(approval_id).execute(pool).await
         .map_err(|error| format!("Could not record MCP tool approval: {error}"))?;
-    if result.rows_affected() != 1 { return Err("MCP approval was already decided or no longer exists.".to_string()); }
+    if result.rows_affected() != 1 {
+        return Err("MCP approval was already decided or no longer exists.".to_string());
+    }
     Ok(())
 }
 
@@ -1101,12 +1392,19 @@ pub(crate) async fn agent_tool_catalog(
     let mut catalog = Vec::new();
     for (tool_id, server_id, server_name, description, schema_json) in rows {
         let session = state.sessions.lock().await.get(&server_id).cloned();
-        let Some(session) = session else { continue; };
-        if session.is_retired() { continue; }
+        let Some(session) = session else {
+            continue;
+        };
+        if session.is_retired() {
+            continue;
+        }
         let client = session.client.lock().await;
-        let connected = !session.is_retired() && !client.is_closed() && !client.peer().is_transport_closed();
+        let connected =
+            !session.is_retired() && !client.is_closed() && !client.peer().is_transport_closed();
         drop(client);
-        if !connected { continue; }
+        if !connected {
+            continue;
+        }
         let schema: Value = serde_json::from_str(&schema_json)
             .map_err(|_| "A trusted MCP tool has an invalid stored input schema.".to_string())?;
         validate_tool_schema(&schema)?;
@@ -1142,14 +1440,26 @@ pub(crate) async fn validate_agent_tool_call(
     .ok_or_else(|| "The selected MCP tool is no longer in the catalog.".to_string())?;
     let (server_id, server_name, enabled, trusted, tool_name, _description, schema_json) = row;
     if !enabled || !trusted {
-        return Err("The MCP server must remain trusted and enabled before the Agent can propose its tool.".to_string());
+        return Err(
+            "The MCP server must remain trusted and enabled before the Agent can propose its tool."
+                .to_string(),
+        );
     }
-    let session = state.sessions.lock().await.get(&server_id).cloned()
-        .ok_or_else(|| "The MCP server is no longer connected; refresh the Agent tool catalog.".to_string())?;
+    let session = state
+        .sessions
+        .lock()
+        .await
+        .get(&server_id)
+        .cloned()
+        .ok_or_else(|| {
+            "The MCP server is no longer connected; refresh the Agent tool catalog.".to_string()
+        })?;
     let client = session.client.lock().await;
     state.ensure_active()?;
     if session.is_retired() || client.is_closed() || client.peer().is_transport_closed() {
-        return Err("The MCP server is no longer connected; refresh the Agent tool catalog.".to_string());
+        return Err(
+            "The MCP server is no longer connected; refresh the Agent tool catalog.".to_string(),
+        );
     }
     drop(client);
     let schema: Value = serde_json::from_str(&schema_json)
@@ -1229,14 +1539,18 @@ async fn claim_agent_mcp_execution(
     execution_id: &str,
     now: i64,
 ) -> Result<bool, String> {
-    let mut transaction = pool.begin().await
+    let mut transaction = pool
+        .begin()
+        .await
         .map_err(|error| format!("Could not begin Agent/MCP execution claim: {error}"))?;
     let generic = sqlx::query("UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND tool_name = 'mcp.call' AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t WHERE t.id = tool_executions.task_id AND t.status = 'running')")
         .bind(now).bind(now).bind(execution_id)
         .execute(&mut *transaction).await
         .map_err(|error| format!("Could not claim generic Agent execution: {error}"))?;
     if generic.rows_affected() != 1 {
-        transaction.rollback().await
+        transaction
+            .rollback()
+            .await
             .map_err(|error| format!("Could not roll back Agent/MCP execution claim: {error}"))?;
         return Ok(false);
     }
@@ -1245,11 +1559,15 @@ async fn claim_agent_mcp_execution(
         .execute(&mut *transaction).await
         .map_err(|error| format!("Could not claim MCP approval: {error}"))?;
     if mcp.rows_affected() != 1 {
-        transaction.rollback().await
+        transaction
+            .rollback()
+            .await
             .map_err(|error| format!("Could not roll back Agent/MCP execution claim: {error}"))?;
         return Ok(false);
     }
-    transaction.commit().await
+    transaction
+        .commit()
+        .await
         .map_err(|error| format!("Could not commit Agent/MCP execution claim: {error}"))?;
     Ok(true)
 }
@@ -1262,7 +1580,9 @@ pub(crate) async fn cancel_unclaimed_agent_mcp_execution(
     execution_id: &str,
     reason: &str,
 ) -> Result<bool, String> {
-    let mut transaction = pool.begin().await
+    let mut transaction = pool
+        .begin()
+        .await
         .map_err(|error| format!("Could not begin unstarted MCP cancellation: {error}"))?;
     let now = now_ms();
     let generic = sqlx::query("UPDATE tool_executions SET status = 'cancelled', error_message = ?, finished_at = ?, updated_at = ? WHERE id = ? AND tool_name = 'mcp.call' AND status = 'approved'")
@@ -1271,7 +1591,9 @@ pub(crate) async fn cancel_unclaimed_agent_mcp_execution(
         .execute(&mut *transaction).await
         .map_err(|error| format!("Could not cancel unstarted Agent MCP execution: {error}"))?;
     if generic.rows_affected() != 1 {
-        transaction.rollback().await
+        transaction
+            .rollback()
+            .await
             .map_err(|error| format!("Could not roll back unstarted MCP cancellation: {error}"))?;
         return Ok(false);
     }
@@ -1281,7 +1603,9 @@ pub(crate) async fn cancel_unclaimed_agent_mcp_execution(
         .execute(&mut *transaction).await
         .map_err(|error| format!("Could not cancel unstarted MCP approval: {error}"))?;
     if mcp.rows_affected() != 1 {
-        transaction.rollback().await
+        transaction
+            .rollback()
+            .await
             .map_err(|error| format!("Could not roll back unstarted MCP cancellation: {error}"))?;
         return Ok(false);
     }
@@ -1303,7 +1627,9 @@ pub(crate) async fn cancel_unclaimed_agent_mcp_execution(
         .bind(now).bind(now).bind(execution_id)
         .execute(&mut *transaction).await
         .map_err(|error| format!("Could not close waiting Agent run: {error}"))?;
-    transaction.commit().await
+    transaction
+        .commit()
+        .await
         .map_err(|error| format!("Could not commit unstarted MCP cancellation: {error}"))?;
     Ok(true)
 }
@@ -1316,8 +1642,9 @@ pub(crate) async fn fail_unclaimed_agent_mcp_execution(
     execution_id: &str,
     reason: &str,
 ) -> Result<bool, String> {
-    let mut transaction = pool.begin().await
-        .map_err(|error| format!("Could not begin pre-dispatch MCP failure transaction: {error}"))?;
+    let mut transaction = pool.begin().await.map_err(|error| {
+        format!("Could not begin pre-dispatch MCP failure transaction: {error}")
+    })?;
     let now = now_ms();
     let generic = sqlx::query("UPDATE tool_executions SET status = 'failed', error_message = ?, finished_at = ?, updated_at = ? WHERE id = ? AND tool_name = 'mcp.call' AND status = 'approved'")
         .bind(reason.chars().take(1_800).collect::<String>())
@@ -1325,7 +1652,9 @@ pub(crate) async fn fail_unclaimed_agent_mcp_execution(
         .execute(&mut *transaction).await
         .map_err(|error| format!("Could not close unclaimed Agent MCP execution: {error}"))?;
     if generic.rows_affected() != 1 {
-        transaction.rollback().await
+        transaction
+            .rollback()
+            .await
             .map_err(|error| format!("Could not roll back pre-dispatch MCP failure: {error}"))?;
         return Ok(false);
     }
@@ -1335,7 +1664,9 @@ pub(crate) async fn fail_unclaimed_agent_mcp_execution(
         .execute(&mut *transaction).await
         .map_err(|error| format!("Could not close unclaimed MCP approval: {error}"))?;
     if mcp.rows_affected() != 1 {
-        transaction.rollback().await
+        transaction
+            .rollback()
+            .await
             .map_err(|error| format!("Could not roll back pre-dispatch MCP failure: {error}"))?;
         return Ok(false);
     }
@@ -1348,7 +1679,9 @@ pub(crate) async fn fail_unclaimed_agent_mcp_execution(
         .bind(now).bind(execution_id)
         .execute(&mut *transaction).await
         .map_err(|error| format!("Could not pause Agent task after MCP preflight error: {error}"))?;
-    transaction.commit().await
+    transaction
+        .commit()
+        .await
         .map_err(|error| format!("Could not commit pre-dispatch MCP failure: {error}"))?;
     Ok(true)
 }
@@ -1381,9 +1714,17 @@ async fn execute_approved_mcp_tool_inner(
     let pool = database.pool().await?;
     let approval: ApprovalRow = sqlx::query_as("SELECT id, server_id, tool_name, arguments_json, status, created_at FROM mcp_tool_approvals WHERE id = ?")
         .bind(approval_id).fetch_one(pool).await.map_err(|_| "MCP approval was not found.".to_string())?;
-    if approval.status != "approved" { return Err("MCP tool call must be explicitly approved before execution.".to_string()); }
+    if approval.status != "approved" {
+        return Err("MCP tool call must be explicitly approved before execution.".to_string());
+    }
     state.ensure_active()?;
-    let session = state.sessions.lock().await.get(&approval.server_id).cloned().ok_or("MCP server is no longer connected.")?;
+    let session = state
+        .sessions
+        .lock()
+        .await
+        .get(&approval.server_id)
+        .cloned()
+        .ok_or("MCP server is no longer connected.")?;
     // Hold the per-session lock from schema revalidation through the RPC. A
     // concurrent tools/list refresh uses the same lock, so an approval cannot
     // be validated against an old schema and executed after a new catalog is
@@ -1402,12 +1743,17 @@ async fn execute_approved_mcp_tool_inner(
     .fetch_optional(pool)
     .await
     .map_err(|error| format!("Could not recheck MCP tool schema: {error}"))?;
-    let schema: Value = serde_json::from_str(&schema_json.ok_or("The approved MCP tool is no longer in the discovered catalog.")?)
-        .map_err(|_| "The current MCP tool schema is invalid.".to_string())?;
-    let args: Value = serde_json::from_str(&approval.arguments_json).map_err(|_| "Stored MCP tool arguments are invalid.".to_string())?;
+    let schema: Value = serde_json::from_str(
+        &schema_json.ok_or("The approved MCP tool is no longer in the discovered catalog.")?,
+    )
+    .map_err(|_| "The current MCP tool schema is invalid.".to_string())?;
+    let args: Value = serde_json::from_str(&approval.arguments_json)
+        .map_err(|_| "Stored MCP tool arguments are invalid.".to_string())?;
     validate_tool_arguments(&schema, &args)?;
     let params = CallToolRequestParams::new(approval.tool_name.clone()).with_arguments(
-        args.as_object().cloned().ok_or("Stored MCP arguments must be an object.")?,
+        args.as_object()
+            .cloned()
+            .ok_or("Stored MCP arguments must be an object.")?,
     );
 
     let now = now_ms();
@@ -1476,20 +1822,31 @@ async fn execute_approved_mcp_tool_inner(
             "The MCP session was quarantined after a tool call with an uncertain outcome. This queued Agent approval was cancelled; reconnect and inspect the server before retrying.",
         ).await?;
     }
-    let finalized = finalized.map_err(|error| format!("Could not persist MCP tool result: {error}"))?;
+    let finalized =
+        finalized.map_err(|error| format!("Could not persist MCP tool result: {error}"))?;
     if finalized.rows_affected() != 1 {
         return Err("MCP tool execution finished but its journal state was changed concurrently. Treat the outcome as unknown and verify side effects before retrying.".to_string());
     }
 
     Ok(McpToolApprovalRecord {
-        id: approval.id, server_id: approval.server_id, tool_name: approval.tool_name,
-        arguments_json: approval.arguments_json, status: status.to_string(), result_json,
-        error_message, created_at: approval.created_at, updated_at: finished_at,
+        id: approval.id,
+        server_id: approval.server_id,
+        tool_name: approval.tool_name,
+        arguments_json: approval.arguments_json,
+        status: status.to_string(),
+        result_json,
+        error_message,
+        created_at: approval.created_at,
+        updated_at: finished_at,
     })
 }
 
 #[tauri::command]
-pub async fn list_mcp_approval_history(database: State<'_, DatabaseState>, state: State<'_, McpState>, server_id: String) -> Result<Vec<McpToolApprovalRecord>, String> {
+pub async fn list_mcp_approval_history(
+    database: State<'_, DatabaseState>,
+    state: State<'_, McpState>,
+    server_id: String,
+) -> Result<Vec<McpToolApprovalRecord>, String> {
     validate_server_id(&server_id)?;
     state.ensure_recovered(&database).await?;
     let pool = database.pool().await?;
@@ -1515,7 +1872,10 @@ mod tests {
         use crate::storage::DatabaseState;
         use std::env;
 
-        let path = env::temp_dir().join(format!("xyloraq-mcp-agent-gateway-{}.sqlite3", Uuid::new_v4()));
+        let path = env::temp_dir().join(format!(
+            "xyloraq-mcp-agent-gateway-{}.sqlite3",
+            Uuid::new_v4()
+        ));
         let state = DatabaseState::new(path.clone());
         let pool = state.pool().await.expect("database should initialize");
         let now = now_ms();
@@ -1551,21 +1911,46 @@ mod tests {
             Some("gateway-server-a"),
             now + 1,
             "MCP server disconnected before execution.",
-        ).await.expect("linked approval cancellation should succeed");
-        transaction.commit().await.expect("cancellation should commit");
+        )
+        .await
+        .expect("linked approval cancellation should succeed");
+        transaction
+            .commit()
+            .await
+            .expect("cancellation should commit");
 
         let cancelled: (String, String, String, String, String) = sqlx::query_as(
             "SELECT m.status, a.status, e.status, t.status, s.status FROM mcp_tool_approvals m JOIN tool_executions e ON e.id = m.id JOIN tool_approvals a ON a.tool_execution_id = e.id JOIN agent_tasks t ON t.id = e.task_id JOIN agent_steps s ON s.id = e.step_id WHERE m.id = 'gateway-execution-a'",
         ).fetch_one(pool).await.expect("cancelled linked states should load");
-        assert_eq!(cancelled, ("cancelled".into(), "cancelled".into(), "cancelled".into(), "paused".into(), "pending".into()));
-        let cancelled_run: String = sqlx::query_scalar("SELECT status FROM agent_runs WHERE id = 'gateway-run-a'")
-            .fetch_one(pool).await.expect("cancelled run should load");
+        assert_eq!(
+            cancelled,
+            (
+                "cancelled".into(),
+                "cancelled".into(),
+                "cancelled".into(),
+                "paused".into(),
+                "pending".into()
+            )
+        );
+        let cancelled_run: String =
+            sqlx::query_scalar("SELECT status FROM agent_runs WHERE id = 'gateway-run-a'")
+                .fetch_one(pool)
+                .await
+                .expect("cancelled run should load");
         assert_eq!(cancelled_run, "completed");
 
         let untouched: (String, String, String, String) = sqlx::query_as(
             "SELECT m.status, a.status, e.status, t.status FROM mcp_tool_approvals m JOIN tool_executions e ON e.id = m.id JOIN tool_approvals a ON a.tool_execution_id = e.id JOIN agent_tasks t ON t.id = e.task_id WHERE m.id = 'gateway-execution-b'",
         ).fetch_one(pool).await.expect("other server state should load");
-        assert_eq!(untouched, ("pending".into(), "pending".into(), "awaiting_approval".into(), "awaiting_approval".into()));
+        assert_eq!(
+            untouched,
+            (
+                "pending".into(),
+                "pending".into(),
+                "awaiting_approval".into(),
+                "awaiting_approval".into()
+            )
+        );
 
         pool.close().await;
         drop(state);
@@ -1582,7 +1967,10 @@ mod tests {
         use crate::storage::DatabaseState;
         use std::env;
 
-        let path = env::temp_dir().join(format!("xyloraq-mcp-atomic-claim-{}.sqlite3", Uuid::new_v4()));
+        let path = env::temp_dir().join(format!(
+            "xyloraq-mcp-atomic-claim-{}.sqlite3",
+            Uuid::new_v4()
+        ));
         let state = DatabaseState::new(path.clone());
         let pool = state.pool().await.expect("database should initialize");
         let now = now_ms();
@@ -1627,37 +2015,77 @@ mod tests {
                 .execute(pool).await.expect("MCP approval should insert");
         }
 
-        assert!(claim_agent_mcp_execution(pool, "atomic-execution-a", now + 1)
-            .await.expect("active server claim should not fail"));
+        assert!(
+            claim_agent_mcp_execution(pool, "atomic-execution-a", now + 1)
+                .await
+                .expect("active server claim should not fail")
+        );
         let claimed: (String, String) = sqlx::query_as(
             "SELECT e.status, m.status FROM tool_executions e JOIN mcp_tool_approvals m ON m.id = e.id WHERE e.id = 'atomic-execution-a'",
         ).fetch_one(pool).await.expect("claimed journals should load");
         assert_eq!(claimed, ("running".into(), "running".into()));
 
-        assert!(!claim_agent_mcp_execution(pool, "atomic-execution-b", now + 2)
-            .await.expect("disabled server should reject claim without DB error"));
+        assert!(
+            !claim_agent_mcp_execution(pool, "atomic-execution-b", now + 2)
+                .await
+                .expect("disabled server should reject claim without DB error")
+        );
         let rolled_back: (String, String) = sqlx::query_as(
             "SELECT e.status, m.status FROM tool_executions e JOIN mcp_tool_approvals m ON m.id = e.id WHERE e.id = 'atomic-execution-b'",
         ).fetch_one(pool).await.expect("rolled-back journals should load");
         assert_eq!(rolled_back, ("approved".into(), "approved".into()));
 
-        assert!(fail_unclaimed_agent_mcp_execution(pool, "atomic-execution-b", "Server is disabled.")
-            .await.expect("pre-dispatch failure should reconcile both journals"));
+        assert!(fail_unclaimed_agent_mcp_execution(
+            pool,
+            "atomic-execution-b",
+            "Server is disabled."
+        )
+        .await
+        .expect("pre-dispatch failure should reconcile both journals"));
         let failed: (String, String, String, String) = sqlx::query_as(
             "SELECT e.status, m.status, s.status, t.status FROM tool_executions e JOIN mcp_tool_approvals m ON m.id = e.id JOIN agent_steps s ON s.id = e.step_id JOIN agent_tasks t ON t.id = e.task_id WHERE e.id = 'atomic-execution-b'",
         ).fetch_one(pool).await.expect("failed state should load");
-        assert_eq!(failed, ("failed".into(), "failed".into(), "failed".into(), "paused".into()));
+        assert_eq!(
+            failed,
+            (
+                "failed".into(),
+                "failed".into(),
+                "failed".into(),
+                "paused".into()
+            )
+        );
 
-        assert!(cancel_unclaimed_agent_mcp_execution(pool, "atomic-execution-c", "Task was paused.")
-            .await.expect("paused task cancellation should reconcile both journals"));
+        assert!(cancel_unclaimed_agent_mcp_execution(
+            pool,
+            "atomic-execution-c",
+            "Task was paused."
+        )
+        .await
+        .expect("paused task cancellation should reconcile both journals"));
         let cancelled: (String, String, String, String, String) = sqlx::query_as(
             "SELECT e.status, m.status, a.status, s.status, t.status FROM tool_executions e JOIN mcp_tool_approvals m ON m.id = e.id JOIN tool_approvals a ON a.tool_execution_id = e.id JOIN agent_steps s ON s.id = e.step_id JOIN agent_tasks t ON t.id = e.task_id WHERE e.id = 'atomic-execution-c'",
         ).fetch_one(pool).await.expect("cancelled state should load");
-        assert_eq!(cancelled, ("cancelled".into(), "cancelled".into(), "cancelled".into(), "pending".into(), "paused".into()));
+        assert_eq!(
+            cancelled,
+            (
+                "cancelled".into(),
+                "cancelled".into(),
+                "cancelled".into(),
+                "pending".into(),
+                "paused".into()
+            )
+        );
 
-        let integrity: String = sqlx::query_scalar("PRAGMA integrity_check").fetch_one(pool).await.expect("integrity check should run");
+        let integrity: String = sqlx::query_scalar("PRAGMA integrity_check")
+            .fetch_one(pool)
+            .await
+            .expect("integrity check should run");
         assert_eq!(integrity, "ok");
-        let violations: Vec<(String, i64, String, i64)> = sqlx::query_as("PRAGMA foreign_key_check").fetch_all(pool).await.expect("foreign key check should run");
+        let violations: Vec<(String, i64, String, i64)> =
+            sqlx::query_as("PRAGMA foreign_key_check")
+                .fetch_all(pool)
+                .await
+                .expect("foreign key check should run");
         assert!(violations.is_empty());
 
         pool.close().await;
@@ -1689,7 +2117,11 @@ mod tests {
         assert!(validate_tool_arguments(&schema, &serde_json::json!({"query": "x"})).is_ok());
         assert!(validate_tool_arguments(&schema, &serde_json::json!({})).is_err());
         assert!(validate_tool_arguments(&schema, &serde_json::json!({"query": 1})).is_err());
-        assert!(validate_tool_arguments(&schema, &serde_json::json!({"query": "x", "extra": true})).is_err());
+        assert!(validate_tool_arguments(
+            &schema,
+            &serde_json::json!({"query": "x", "extra": true})
+        )
+        .is_err());
     }
 
     #[test]
