@@ -69,7 +69,7 @@ export function validateAgentEvaluations({ manifest, agent, skills, mcp, workspa
   const resume = section(agent, 'pub(crate) async fn prepare_agent_run_resume(', '\nasync fn update_agent_run_progress(');
   const skillPath = section(skills, 'fn validate_skill_reference_name(', 'fn skill_references_directory(');
 
-  check(has(agent, '#[serde(rename_all = "camelCase", deny_unknown_fields)]') && has(agent, 'struct GeneratedToolDecision')
+  check(/#\[serde\(rename_all = "camelCase", deny_unknown_fields\)\]\s*struct GeneratedToolDecision/.test(agent)
     && /allowed_tools\s*\.iter\s*\(\)\s*\.find/.test(toolParser)
     && has(toolParser, 'Value::as_str')
     && has(toolParser, 'Some(tool_name)')
@@ -148,7 +148,7 @@ const fixture = {
 
 if (has(process.argv, '--self-test')) {
   const unsafe = [
-    ['allow unknown tool decision fields', { ...fixture, agent: fixture.agent.replace('deny_unknown_fields', '') }],
+    ['allow unknown tool decision fields', { ...fixture, agent: fixture.agent.replace(/(#\[serde\(rename_all = "camelCase", )deny_unknown_fields(\)\]\s*struct GeneratedToolDecision)/, '$1$2') }],
     ['bypass exact tool allowlist', { ...fixture, agent: fixture.agent.replace(/allowed_tools\s*\.iter\(\)\s*\.find\(\|tool\|\s*tool\.get\("name"\)\.and_then\(Value::as_str\)\s*==\s*Some\(tool_name\)\)/, 'allowed_tools.iter().find(|_| false)') }],
     ['remove object-argument validation', { ...fixture, agent: fixture.agent.replace('validate_generated_tool_arguments_schema(arguments, schema)?;', 'Ok(())?;') }],
     ['allow unknown nested tool arguments', { ...fixture, agent: fixture.agent.replace('if schema.get("additionalProperties") == Some(&Value::Bool(false)) {', 'if false {') }],
