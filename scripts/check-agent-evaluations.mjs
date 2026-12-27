@@ -72,6 +72,7 @@ export function validateAgentEvaluations({ manifest, agent, skills, mcp, workspa
   check(has(agent, '#[serde(rename_all = "camelCase", deny_unknown_fields)]\\nstruct GeneratedToolDecision')
     && /allowed_tools\s*\.iter\s*\(\)\s*\.find/.test(toolParser)
     && has(toolParser, 'Value::as_str')
+    && has(toolParser, 'Some(tool_name)')
     && has(toolParser, 'validate_generated_tool_arguments_schema(arguments, schema)?')
     && has(toolParser, 'arguments.as_object()')
     && has(toolParser, 'arguments.contains_key(field)')
