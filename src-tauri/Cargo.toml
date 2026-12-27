@@ -23,7 +23,7 @@ futures-util = "0.3"
 tokio = { version = "1", features = ["macros", "rt", "sync", "time", "process", "io-util"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 zeroize = "1"
-sqlx = { version = "=0.8.6", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
 uuid = { version = "1", features = ["v4"] }
 rmcp = { version = "=3.17.0", default-features = false, features = ["client", "transport-child-process"] }
 serde_yaml_ng = "=0.10.0"
