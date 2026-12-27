@@ -238,7 +238,8 @@ fn read_skill_source(skill: &SkillRecord) -> Result<(String, String), String> {
     let parsed: SkillFrontmatter = serde_yaml_ng::from_str(header)
         .map_err(|error| format!("Invalid skill metadata: {error}"))?;
     validate_skill_name(parsed.name.trim(), &skill.name)?;
-    Ok((raw, body.to_string()))
+    let body = body.to_string();
+    Ok((raw, body))
 }
 
 fn discover_root(root: &SkillRoot) -> (Vec<DiscoveredSkill>, Vec<String>, bool) {
@@ -723,7 +724,8 @@ fn validate_skill_reference_name(relative_path: &str) -> Result<(), String> {
 }
 
 fn skill_references_directory(skill: &SkillRecord) -> Result<Option<PathBuf>, String> {
-    let skill_dir = PathBuf::from(&skill.source_path)
+    let skill_path = PathBuf::from(&skill.source_path);
+    let skill_dir = skill_path
         .parent()
         .ok_or_else(|| "Skill directory could not be resolved.".to_string())?;
     let skill_metadata = fs::symlink_metadata(skill_dir)
