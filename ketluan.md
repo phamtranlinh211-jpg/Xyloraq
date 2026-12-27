@@ -528,3 +528,10 @@ Lấy `Xyloraq-v1.0.0-skills-reference-context-hardening.zip` (SHA-256 baseline 
 Máy người dùng cuối không cần Rust/Cargo/Node/npm/Visual Studio; đó chỉ là công cụ trên máy/runner biên dịch source. NSIS được cấu hình current-user. WebView2 giữ chế độ `downloadBootstrapper` silent; Windows 10/11 được hỗ trợ thường đã có runtime, nếu thiếu cần Internet để bootstrapper tải runtime. Không chuyển sang offlineInstaller vì sẽ tăng khoảng 127 MB và không cần thiết cho nhóm Windows mục tiêu.
 
 **Chưa có installer binary được tạo trong workspace:** host hiện là Linux, không có Rust/Cargo, MinGW, NSIS hay WiX và không có DNS tới registry/GitHub. Chưa có repository Xyloraq trong các repository GitHub được kết nối (repo hiện có là dự án khác); workflow cần chạy trong một repository Xyloraq trên Windows GitHub Actions để sinh artifact. Chỉ có source workflow và script được xác minh; chưa tuyên bố build/launch native đã đạt. Bản build preview không ký số và không phải Stable Release.
+
+
+## Sửa lỗi Rust parser trong kiểm tra formatting (27/12/2026)
+
+GitHub Actions báo `cargo fmt --check` không parse được `src-tauri/src/agent.rs` tại `build_agent_skill_reference_selection_prompt`: chuỗi format thông thường chứa JSON mẫu với dấu ngoặc kép không escape, khiến Rust diễn giải `name`/`md` thành literal suffix. Đã đổi prompt sang raw string literal `r#"..."#`, vẫn giữ các cặp ngoặc nhọn `{{`/`}}` để `format!` xuất JSON đúng. Mở rộng `check-skill-reference-runtime.mjs` để bắt hồi quy này; self-test hiện từ chối 21 biến thể không an toàn.
+
+**Giới hạn kiểm chứng:** đã chạy Skills Reference checker và self-test trong Node thành công. Môi trường làm việc không có `rustfmt`/Cargo nên chưa thể xác nhận `cargo fmt --check` hoặc Rust compile sau sửa; cần chạy lại Windows GitHub Actions để xác nhận native parser/formatter.

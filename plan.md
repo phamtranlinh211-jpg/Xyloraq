@@ -457,6 +457,7 @@ The extension system is intentionally split into protocol connections, instructi
 
 - Reference selection is a separate, bounded model decision after Skill activation. A Skill's reference file names are treated as untrusted metadata; a model cannot request a file not present in the verified active Skill's listed `references/` files.
 - The loader validates the original Skill root, Skill directory and `references/` directory canonical containment, rejects symlinks, nested paths, hidden files and unsupported extensions, then rechecks trust and the `SKILL.md` content hash before reading each reference.
+- The reference-selection prompt embeds a JSON example and must remain a Rust raw string literal (`r#"..."#`) so JSON quotes do not terminate the Rust string; a source regression test guards this.
 - Context budgets are independent: recent execution history is capped at 8 KiB and oldest entries are dropped first; workspace/MCP tool schemas are capped at 16 KiB; project instructions are truncated safely at a UTF-8 boundary; combined Skill instructions and references are capped at 16 KiB; the complete Agent decision prompt is capped at 48 KiB.
 - The reference audit stores only names, relative paths, hashes and sizes. Loaded file contents are sent to the selected provider as untrusted task context and are not persisted in the audit database. These caps are request-level safeguards, not a provider tokenizer or model context-window guarantee.
 

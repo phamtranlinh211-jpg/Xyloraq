@@ -1644,3 +1644,10 @@ Acceptance:
 - [!] Configure Authenticode signing before public distribution.
 
 **Boundary:** the package workflow is source code only until it runs on a Windows GitHub Actions runner. No `.exe`/`.msi` is claimed to have been built by this workspace.
+
+
+## Rust formatting parse fix — Skill reference selection prompt
+
+- [x] Replace the ordinary quoted Rust format string with a raw string literal in `build_agent_skill_reference_selection_prompt`; preserve the escaped JSON braces required by `format!`.
+- [x] Extend `check-skill-reference-runtime.mjs` to reject regressions that put embedded JSON quotes back into an ordinary Rust string (21 unsafe fixtures).
+- [!] Run `cargo fmt --check`, `cargo test` and the Windows build on the GitHub runner; these must still be confirmed by CI.
