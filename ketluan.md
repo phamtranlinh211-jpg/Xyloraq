@@ -1867,3 +1867,10 @@ Commit trước có Quality #332 / Windows #335 / Format #293 đang chạy tại
 ### Palette module source-check regex correction — 28/12/2026
 
 Quality checks #333 confirmed the module imported and all 11 palette behavior assertions passed, but the workspace source guard still failed. The two project/conversation ternary regexes had double-escaped `\\s`/ `\\?`, so the regex matched a literal backslash rather than normal whitespace/newlines in App.tsx. Đã sửa về regex whitespace-tolerant `\s*\?`; no app logic or ranking behavior changed.
+
+
+### Ctrl+K multiline selector assertion and negative-fixture correction — 28/12/2026
+
+Quality #334 failed at the Ctrl+K page-search guard. The actual App code splits the Enter `querySelector` call over multiple lines, while the checker expected a one-line exact snippet; this caused the positive guard to reject valid source. The “search result selector missing” fixture also used one-shot `replace`, so it removed only the Arrow-navigation occurrence and left the Enter selector behind, allowing the unsafe fixture through.
+
+Đã sửa bằng regex có `\s*`/dotAll để kiểm tra Enter selector bất kể formatting, thêm count assertion yêu cầu hai selector hợp lệ, và đổi fixture sang `replaceAll` để loại cả hai. Không sửa App logic. Quality #334 và Windows #337 vẫn được ghi nhận là FAILED của commit trước; chỉ workflow mới mới xác nhận sửa chữa này.

@@ -2067,3 +2067,8 @@ Acceptance:
 - [x] Keep runtime matcher in plain JavaScript `.mjs`; move all parameter/generic types exclusively to `.d.mts` so Node can import the module directly for behavioral tests.
 
 - [x] Correct the workspace-search source checker to use a single regex escape for whitespace; its previous double escape rejected the valid multiline project/conversation filter declarations.
+
+### CI — Ctrl+K multiline result-selector guard — 28/12/2026
+- [x] Make the Enter-result assertion whitespace/newline tolerant to match the formatted `querySelector` call in `App.tsx`.
+- [x] Make the missing-selector negative fixture remove both selector occurrences with `replaceAll`, and require exactly two live selectors (Arrow navigation and Enter activation).
+- [!] Quality #334 and Windows #337 failed on the previous checker; Format Rust #295 passed. New CI is required to confirm the correction.

@@ -208,7 +208,7 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && app.includes('event.key === "End"')
     && app.includes('results[nextIndex].focus()')
     && app.includes('event.key === "Enter" && document.activeElement === searchInputRef.current')
-    && app.includes("const firstResult = activeDialog.querySelector<HTMLButtonElement>('button[data-search-result=\"true\"]:not([disabled])');")
+    && /const firstResult = activeDialog\.querySelector<HTMLButtonElement>\(\s*'button\[data-search-result="true"\]:not\(\[disabled\]\)'\s*,?\s*\)/s.test(app)
     && app.includes('firstResult.click()')
     && app.includes('if (event.isComposing || event.keyCode === 229) return;')
     && app.includes('data-search-result="true" onClick={() => navigate(page)}')
@@ -547,7 +547,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['search ArrowDown navigation missing', { ...fixture, app: fixture.app.replace('event.key === "ArrowDown"', 'event.key === "ArrowRight"') }],
     ['Enter from input does not activate first result', { ...fixture, app: fixture.app.replace('firstResult.click()', 'firstResult.focus()') }],
     ['Enter from input does not select search result', { ...fixture, app: fixture.app.replace("const firstResult = activeDialog.querySelector<HTMLButtonElement>('button[data-search-result=\"true\"]:not([disabled])');", "const firstResult = activeDialog.querySelector<HTMLButtonElement>('button:not([disabled])');") }],
-    ['search result selector missing', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
+    ['search result selector missing', { ...fixture, app: fixture.app.replaceAll('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['search keyboard handling interrupts IME composition', { ...fixture, app: fixture.app.replace('if (event.isComposing || event.keyCode === 229) return;', '') }],
     ['new conversation command missing', { ...fixture, app: fixture.app.replace('id: "new-conversation"', 'id: "missing-new-conversation"') }],
