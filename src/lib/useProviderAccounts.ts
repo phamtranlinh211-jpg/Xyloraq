@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import type { AiModel, ProviderAccount, SaveProviderAccountInput } from "./types";
 import { errorText } from "./errorText";
+import { invokeTyped } from "./tauriCommands";
 
 interface UseProviderAccountsOptions {
   onToast: (message: string) => void;
@@ -27,7 +28,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
     setModelsLoadingByAccount((current) => ({ ...current, [account.id]: true }));
     setModelErrorsByAccount((current) => ({ ...current, [account.id]: "" }));
     try {
-      const catalog = await invoke<AiModel[]>("fetch_provider_models", {
+      const catalog = await invokeTyped(invoke, "fetch_provider_models", {
         provider: account.provider,
         accountId: account.id,
       });
@@ -58,7 +59,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
   const refreshProviderAccounts = useCallback(async () => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) return [] as ProviderAccount[];
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
     setProviderAccounts(accounts);
 
     // Invalidate older refreshes so a late response cannot repopulate a removed account.
@@ -106,7 +107,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
   const saveProviderAccount = useCallback(async (input: SaveProviderAccountInput): Promise<ProviderAccount> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Provider credentials can only be managed inside the native desktop app.");
-    const saved = await invoke<ProviderAccount>("save_provider_account", { input });
+    const saved = await invokeTyped(invoke, "save_provider_account", { input });
     const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
     setProviderAccounts(accounts);
     try {
@@ -120,7 +121,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
   const removeProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
     const { invoke } = await import("@tauri-apps/api/core");
     nextProviderCatalogGeneration(account.id);
-    await invoke<void>("remove_provider_account", { provider: account.provider, accountId: account.id });
+    await invokeTyped(invoke, "remove_provider_account", { provider: account.provider, accountId: account.id });
     const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
     setProviderAccounts(accounts);
     setModels((current) => current.filter((model) => model.accountId !== account.id));
@@ -139,7 +140,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
 
   const setDefaultProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
     const { invoke } = await import("@tauri-apps/api/core");
-    await invoke<void>("set_default_provider_account", { provider: account.provider, accountId: account.id });
+    await invokeTyped(invoke, "set_default_provider_account", { provider: account.provider, accountId: account.id });
     const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
     setProviderAccounts(accounts);
   }, []);
