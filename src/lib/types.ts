@@ -162,3 +162,42 @@ export interface StorageStatus {
   databasePath: string;
   schemaVersion: number;
 }
+
+
+export interface SafeDiagnosticEvent {
+  timestampMs: number;
+  operationId: string;
+  subsystem: string;
+  operation: string;
+  outcome: "started" | "succeeded" | "failed" | "cancelled";
+  durationMs: number | null;
+}
+
+export interface DiagnosticsPreview {
+  generatedAtMs: number;
+  appVersion: string;
+  releaseChannel: string;
+  platform: string;
+  architecture: string;
+  webviewVersion: string | null;
+  updaterConfigured: boolean;
+  updaterTarget: string;
+  storage: {
+    ready: boolean;
+    schemaVersion: number | null;
+    appliedMigrations: number | null;
+  };
+  counts: {
+    providerAccounts: number;
+    mcpServers: number;
+    enabledMcpServers: number;
+    connectedMcpServers: number;
+  };
+  recentEvents: SafeDiagnosticEvent[];
+  privacy: {
+    userContentIncluded: boolean;
+    credentialsIncluded: boolean;
+    filesystemPathsIncluded: boolean;
+    automaticUploadEnabled: boolean;
+  };
+}
