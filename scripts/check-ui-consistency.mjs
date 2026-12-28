@@ -49,6 +49,10 @@ export function validateUiConsistency({ version, app, terminalWorkspace, seconda
     'The Extensions tablist must expose arrow/Home/End navigation, roving focus and linked tab panels.');
   requireCheck(styles.includes('var(--focus-ring)') && styles.includes(':focus-visible'),
     'Shared controls must retain the semantic keyboard focus ring.');
+  requireCheck(styles.includes('.version-pill') && styles.includes('font: 600 var(--type-metadata) var(--font-family-sans);')
+    && styles.includes('.eyebrow') && styles.includes('font-size: var(--type-metadata);')
+    && styles.includes('.computer-approval-preview') && styles.includes('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);'),
+    'Visible version, eyebrow and Computer Control approval text must use the shared readable metadata type token.');
   requireCheck(styles.includes('--focus-border: var(--accent-strong);')
     && styles.includes('--focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent);')
     && styles.includes('border-color: var(--focus-border)')
@@ -95,7 +99,7 @@ if (process.argv.includes('--self-test')) {
     pluginsPanel: `<div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
       const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" />`,
-    styles: ':root { --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\n.status-dot.active { background: var(--status-success); }\\n.extension-state-dot.enabled { background: var(--status-success); }\\n.extension-state-dot.trusted { background: var(--status-warning); }\\n.computer-state-dot.active { background: var(--status-success); }\\n.developer-approval-icon { background: var(--status-warning-background); color: var(--status-warning-foreground); }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
+    styles: ':root { --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\n.status-dot.active { background: var(--status-success); }\\n.extension-state-dot.enabled { background: var(--status-success); }\\n.extension-state-dot.trusted { background: var(--status-warning); }\\n.computer-state-dot.active { background: var(--status-success); }\\n.developer-approval-icon { background: var(--status-warning-background); color: var(--status-warning-foreground); }\\n.version-pill { font: 600 var(--type-metadata) var(--font-family-sans); }\\n.eyebrow { font-size: var(--type-metadata); }\\n.computer-approval-preview { font: 500 var(--type-metadata)/1.55 var(--font-family-sans); }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
     credentials: 'Add one in Accounts.',
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
@@ -111,6 +115,9 @@ if (process.argv.includes('--self-test')) {
     ['sidebar toggle state missing', { ...fixture, titleBar: fixture.titleBar.replace('aria-expanded={!sidebarCollapsed}', '') }],
     ['current sidebar page unannounced', { ...fixture, sidebar: fixture.sidebar.replace('aria-current={activePage === page ? "page" : undefined}', '') }],
     ['missing shared disabled field state', { ...fixture, styles: fixture.styles.replace('textarea:disabled', '') }],
+    ['undersized version badge', { ...fixture, styles: fixture.styles.replace('font: 600 var(--type-metadata) var(--font-family-sans);', 'font: 600 9px var(--font-family-sans);') }],
+    ['undersized eyebrow label', { ...fixture, styles: fixture.styles.replace('.eyebrow { font-size: var(--type-metadata); }', '.eyebrow { font-size: 9px; }') }],
+    ['undersized Computer Control approval preview', { ...fixture, styles: fixture.styles.replace('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);', 'font: 500 10px/1.55 var(--font-family-sans);') }],
     ['hard-coded form focus shadow', { ...fixture, styles: fixture.styles.replace('box-shadow: var(--focus-shadow)', 'box-shadow: 0 0 0 3px rgba(80,121,207,.08)') }],
     ['missing forced-colors focus fallback', { ...fixture, styles: fixture.styles.replace('--focus-shadow: none;', '--focus-shadow: 0 0 0 3px rgba(80,121,207,.08);') }],
     ['hard-coded extension status color', { ...fixture, styles: fixture.styles.replace('.extension-state-dot.enabled { background: var(--status-success); }', '.extension-state-dot.enabled { background: #3fa77b; }') }],

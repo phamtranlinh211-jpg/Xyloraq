@@ -1292,3 +1292,15 @@ GitHub Actions Quality checks #259–#264 đều dừng tại `npm run build`; c
 Đã sửa bằng non-null typed captures khớp với các refs hiện có: `HTMLElement` cho Search dialog và `HTMLDivElement` cho Terminal approval dialog. Các callback, query selector, focus, contains và listener cleanup dùng typed capture tương ứng. UI consistency checker được mở rộng để kiểm tra cả hai capture và hai negative fixtures cố ý bỏ kiểu non-null.
 
 **Giới hạn:** source update hiện giải quyết đúng nguyên nhân theo TypeScript diagnostics, nhưng chỉ Quality checks/Windows build mới sau commit mới có thể xác nhận compile. Không đánh dấu build là PASS trước khi CI hoàn tất.
+
+
+### P1 — Remaining visible metadata typography — 28/12/2026
+
+Đã nâng ba phần chữ còn nhỏ nhưng mang thông tin người dùng cần đọc về shared metadata token 11 px:
+- Version pill trên title bar.
+- Eyebrow label trong welcome view.
+- Computer Control prepared-action preview — nội dung được trình bày để người dùng xem trước trước khi xác nhận.
+
+Giữ nguyên kích thước/scroll cap/wrapping của approval preview; không đổi bố cục, payload hoặc luồng approval. Code/JSON/argv/terminal output và các glyph/avatar nhỏ vẫn giữ kiểu compact có chủ đích. UI consistency checker có assertion và ba negative fixtures cho ba selector trên.
+
+**CI xác nhận trước thay đổi typography này:** Quality checks #265 trên commit `546d81e` đã PASS toàn bộ, bao gồm `npm run build` (TypeScript + Vite), các source check/self-test và `verify:v1-source`; Format Rust sources #226 cũng PASS. Windows build #268 vẫn đang chạy tại thời điểm cập nhật này, nên chưa ghi nhận installer acceptance. Typography commit mới cần CI riêng để xác nhận.
