@@ -2457,3 +2457,15 @@ P6 UI operation events: React shell records only fixed action labels for navigat
 Files chính: src/lib/useAppPreferences.ts, src/components/Sidebar.tsx, src/App.tsx, src/styles/shell-components.css, src/lib/useSearchPaletteActions.ts, src/lib/searchPaletteModel.ts, src/components/PageHeading.tsx, src/components/SecondaryPage.tsx, src/components/AgentTasksPage.tsx, src/components/ComputerControlPanel.tsx, src/components/TerminalWorkspace.tsx, src/lib/chatHistory.ts, src/lib/useChatStreaming.ts, src/components/ChatWorkspace.tsx, src/styles/feature-styles.css, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs.
 
 Giới hạn chưa đóng: Page-level loading/error/empty state còn khác nhau theo feature; timeline Tasks chưa được thiết kế lại; các luồng Agent/MCP/Terminal/Computer Control/database/updater vẫn cần native acceptance. Sidebar drag/focus, clipboard permission, Chat provider retry, theme rendering và responsive screenshots chưa được xác minh trên Windows WebView2.
+
+
+### P2 — Terminal panel resize and Agent journal grouping — 29/12/2026
+
+Đã hoàn thiện thêm hai phần workflow:
+- **Terminal panel:** thanh chia ngang có role separator, accessible min/max/current value, focus ring, phím Arrow (±12 px), Shift (±36 px), Home/End và double-click reset. Chiều cao giới hạn 260–620 px, mặc định 380 px, lưu vào local preference có kiểm tra dữ liệu. Pointer resize giữ offset ban đầu, tránh panel nhảy khi bắt đầu kéo. ResizeObserver của xterm tiếp tục fit lại terminal và gửi kích thước mới cho PTY đang chạy.
+- **Agent execution journal:** thêm src/lib/agentJournal.ts để nhóm tool executions theo plan step, sắp theo createdAt tăng dần trong nhóm, không hiện nhóm rỗng. Bản ghi có stepId null hoặc step đã bị xóa/không còn trong task vẫn được giữ trong nhóm Unlinked actions.
+- **Coverage source:** thêm một test logic cho thứ tự/nhóm/unlinked actions; thêm manual Windows E2E cho Terminal panel height (keyboard/persist/restore, không start shell); source checker có guard và negative fixtures. Tổng hiện tại là 20 component/logic/SSR test declarations và 14 E2E journey declarations, đều chưa chạy.
+
+Các file chính: src/components/TerminalWorkspace.tsx, src/styles/feature-styles.css, src/lib/agentJournal.ts, src/components/AgentTasksPage.tsx, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs.
+
+Chưa xác minh pointer drag thực tế, WebView2 layout, xterm/ConPTY resize, Agent journal với dữ liệu live hoặc Windows DPI. Không chạy checker, test, build, typecheck hoặc workflow trong lượt source work này.
