@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Eye,
   EyeOff,
@@ -25,6 +25,8 @@ const PROVIDER_OPTIONS = [
 
 interface ProviderHubPanelProps {
   runtimeReady: boolean;
+  focusSetupRequested: boolean;
+  onFocusSetupRequestHandled: () => void;
   accounts: ProviderAccount[];
   models: AiModel[];
   loadingByAccount: Record<string, boolean>;
@@ -37,6 +39,8 @@ interface ProviderHubPanelProps {
 
 export default function ProviderHubPanel({
   runtimeReady,
+  focusSetupRequested,
+  onFocusSetupRequestHandled,
   accounts,
   models,
   loadingByAccount,
@@ -56,6 +60,13 @@ export default function ProviderHubPanel({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const providerSelectRef = useRef<HTMLSelectElement | null>(null);
+
+  useEffect(() => {
+    if (!focusSetupRequested) return;
+    onFocusSetupRequestHandled();
+    if (runtimeReady) providerSelectRef.current?.focus();
+  }, [focusSetupRequested, onFocusSetupRequestHandled, runtimeReady]);
 
   const providerAccounts = useMemo(() => accounts.filter((account) => account.provider === provider), [accounts, provider]);
   const selectedExisting = providerAccounts.find((account) => account.id === existingAccountId) ?? null;
@@ -170,7 +181,7 @@ export default function ProviderHubPanel({
             <div className="provider-form-grid">
               <div className="provider-field">
                 <label htmlFor="provider-select">Provider</label>
-                <select id="provider-select" value={provider} onChange={(event) => changeProvider(event.target.value)} disabled={busy}>
+                <select ref={providerSelectRef} id="provider-select" value={provider} onChange={(event) => changeProvider(event.target.value)} disabled={busy}>
                   {PROVIDER_OPTIONS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
               </div>
