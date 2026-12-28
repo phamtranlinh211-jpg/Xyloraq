@@ -302,7 +302,13 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - Terminal PTY work is isolated in reader/monitor threads or `spawn_blocking`; inspected synchronous mutex sections do not cross async suspension points. Storage startup recovery and report mutexes are short-scoped.
 - Provider SSE loops select between the stream and cancellation token. Agent progress is persisted and emitted at turn/action boundaries.
 - No `std::sync::MutexGuard` was found held across `.await` in the reviewed scopes. This is a source review, not proof of runtime deadlock-freedom or a benchmark. Keep the deferred concurrency and Windows verification items open.
-- [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
+
+
+#### P4 slice 10 — Native runtime bootstrap — 28/12/2026
+- [x] Move native runtime detection, recovery report, storage hydration, saved conversation restore and provider status initialization into `useNativeRuntime`.
+- [x] Move persisted message conversion to shared `mapPersistedMessages`; both startup restore and manual conversation open use the same recovery mapping.
+- [x] Preserve the active/unmount guard and existing order of runtime info → storage status/recovery → project/conversation/attachment hydration → initial conversation → provider status/accounts.
+- [!] Verify startup in browser preview, native Tauri, storage failure and unmount-during-restore in the deferred verification pass.- [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [~] Normalize frontend error text through shared `src/lib/errorText.ts` (App, chat and provider domains). A typed command registry/wrapper or generated bindings is still pending; do not add a generic wrapper that only renames `invoke` without improving argument/result guarantees.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
 - [ ] Profile before adding React memoization; virtualize long histories/logs only when measured.
