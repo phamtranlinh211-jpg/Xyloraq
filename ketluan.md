@@ -1597,3 +1597,10 @@ Quality checks #297 showed that the CSS intentionally has more than one .danger-
 - Không thay nội dung/cấu trúc header, status chip, toolbar hoặc runtime states. UI checker có source assertions và negative fixtures cho eyebrow alias, Terminal title 23 px và description 11 px.
 
 **Giới hạn:** title/action placement, subtitle wrapping thực tế và visual screenshot tại 980/1120/1280 px vẫn cần Windows review; page-level loading/error/empty unification vẫn là phần P2 chưa làm.
+
+
+### Responsive breakpoint regression checker scoping — 28/12/2026
+
+Quality #299 on commit `a1f7c2e` failed because the new 1051–1280 declarations satisfied old global CSS assertions for 980–1050. The negative fixture changed the first repeated selector in the 1051–1280 block, while the narrow block stayed intact, causing the test to accept the unsafe fixture. Windows #302 stopped at the same `test:ui-consistency` failure before dependency/build stages.
+
+Đã sửa bằng helper `readMediaQueryBlock` để từng assertion chỉ đọc nội dung bên trong đúng media query tương ứng; không còn khả năng một breakpoint khác bù selector bị thiếu. Hai negative fixtures context labels và project metadata dùng `replaceAll` để mutate mọi bản trùng trong stylesheet giả lập. Không thay đổi CSS/runtime giao diện.

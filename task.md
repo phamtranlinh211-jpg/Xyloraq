@@ -1948,3 +1948,8 @@ Acceptance:
 - [x] Keep CSS-first behavior; no animation library added.
 - [x] Add source checks and negative fixtures for validation, persistence, Settings control and OS override behavior.
 - [!] Profile animation/render costs and audit feature-specific transition coverage before marking the P3 motion system complete.
+
+
+### Responsive regression checker scoping — 28/12/2026
+- [x] Scope the 980–1050 and 1051–1280 assertions to their own media-query blocks so one breakpoint cannot mask a regression in the other.
+- [x] Update the negative context/Project metadata fixtures to mutate every duplicate selector in the synthetic stylesheet.

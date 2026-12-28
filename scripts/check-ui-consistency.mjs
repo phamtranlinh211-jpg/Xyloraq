@@ -56,6 +56,16 @@ function hasReadableThemeTokens(styles) {
   });
 }
 
+function readMediaQueryBlock(styles, query) {
+  const queryStart = styles.indexOf(query);
+  if (queryStart < 0) return "";
+  const blockStart = styles.indexOf("{", queryStart);
+  if (blockStart < 0) return "";
+  const blockEnd = styles.indexOf("}", blockStart + 1);
+  if (blockEnd < 0) return "";
+  return styles.slice(blockStart + 1, blockEnd);
+}
+
 export function validateUiConsistency({ version, app, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
@@ -160,23 +170,26 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && styles.includes('.icon-action-button:hover:not(:disabled)')
     && styles.includes('.icon-action-button):disabled'),
     'Agent task step icon actions must use a 24-by-24-pixel target with hover and disabled states.');
-  requireCheck(styles.includes('.context-left { flex: 1; min-width: 0; overflow: hidden; }')
-    && styles.includes('.context-title, .context-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
-    && styles.includes('.context-right { flex: 0 0 auto; }')
-    && styles.includes('.section-toolbar { flex-wrap: wrap; }')
-    && styles.includes('.project-card-title h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
-    && styles.includes('.project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }')
-    && styles.includes('.feature-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }')
+  const narrowDesktopRules = readMediaQueryBlock(styles, "@media (max-width: 1050px)");
+  requireCheck(narrowDesktopRules.includes('.sidebar { width: 224px; min-width: 224px; }')
+    && narrowDesktopRules.includes('.secondary-page { padding-left: 28px; padding-right: 28px; }')
+    && narrowDesktopRules.includes('.context-left { flex: 1; min-width: 0; overflow: hidden; }')
+    && narrowDesktopRules.includes('.context-title, .context-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
+    && narrowDesktopRules.includes('.context-right { flex: 0 0 auto; }')
+    && narrowDesktopRules.includes('.section-toolbar { flex-wrap: wrap; }')
+    && narrowDesktopRules.includes('.project-card-title h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
+    && narrowDesktopRules.includes('.project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }')
+    && narrowDesktopRules.includes('.feature-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }')
     && secondaryPage.includes('<h3 title={project.name}>{project.name}</h3>'),
     'The 980–1050 px desktop layout must prevent long context/project labels and card metadata from overflowing.');
-  requireCheck(styles.includes('@media (min-width: 1051px) and (max-width: 1280px) {')
-    && styles.includes('.sidebar:not(.sidebar-collapsed) { width: 242px; min-width: 242px; }')
-    && styles.includes('.secondary-page { padding-left: 36px; padding-right: 36px; }')
-    && styles.includes('.chat-scroll { padding-left: 24px; padding-right: 24px; }')
-    && styles.includes('.composer-zone { padding-left: 20px; padding-right: 20px; }')
-    && styles.includes('.terminal-workspace { padding-left: 20px; padding-right: 20px; }')
-    && styles.includes('.section-toolbar { flex-wrap: wrap; }')
-    && styles.includes('.project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }'),
+  const mediumDesktopRules = readMediaQueryBlock(styles, "@media (min-width: 1051px) and (max-width: 1280px)");
+  requireCheck(mediumDesktopRules.includes('.sidebar:not(.sidebar-collapsed) { width: 242px; min-width: 242px; }')
+    && mediumDesktopRules.includes('.secondary-page { padding-left: 36px; padding-right: 36px; }')
+    && mediumDesktopRules.includes('.chat-scroll { padding-left: 24px; padding-right: 24px; }')
+    && mediumDesktopRules.includes('.composer-zone { padding-left: 20px; padding-right: 20px; }')
+    && mediumDesktopRules.includes('.terminal-workspace { padding-left: 20px; padding-right: 20px; }')
+    && mediumDesktopRules.includes('.section-toolbar { flex-wrap: wrap; }')
+    && mediumDesktopRules.includes('.project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }'),
     'The 1051–1280 px desktop layout must use the medium sidebar/gutters and allow key content toolbars and metadata to wrap.');
   const filledDangerRules = [...styles.matchAll(/\.danger-button\s*\{([^}]*)\}/g)].map((match) => match[1]);
   requireCheck(filledDangerRules.some((rule) =>
@@ -378,8 +391,8 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['last project restore not validated', { ...fixture, app: fixture.app.replace('projectList.find((project) => project.id === preferredProjectId)', 'projectList[0]') }],
     ['workspace IDs written before restore completes', { ...fixture, app: fixture.app.replace('if (!workspaceRestoreComplete) return;', 'if (false) return;') }],
     ['workspace restore updates state after unmount', { ...fixture, app: fixture.app.replace('if (!active) return;\n        setWorkspaceRestoreComplete(true);', 'setWorkspaceRestoreComplete(true);') }],
-    ['context labels can overflow at 980-1050 px', { ...fixture, styles: fixture.styles.replace('.context-title, .context-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }', '.context-title, .context-muted { white-space: normal; }') }],
-    ['project metadata cannot wrap at 980-1050 px', { ...fixture, styles: fixture.styles.replace('.project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }', '.project-card-meta { align-items: center; flex-wrap: nowrap; }') }],
+    ['context labels can overflow at 980-1050 px', { ...fixture, styles: fixture.styles.replaceAll('.context-title, .context-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }', '.context-title, .context-muted { white-space: normal; }') }],
+    ['project metadata cannot wrap at 980-1050 px', { ...fixture, styles: fixture.styles.replaceAll('.project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }', '.project-card-meta { align-items: center; flex-wrap: nowrap; }') }],
     ['medium desktop sidebar is not compacted', { ...fixture, styles: fixture.styles.replace('.sidebar:not(.sidebar-collapsed) { width: 242px; min-width: 242px; }', '.sidebar:not(.sidebar-collapsed) { width: 258px; min-width: 258px; }') }],
     ['medium desktop uses oversized content gutters', { ...fixture, styles: fixture.styles.replace('.secondary-page { padding-left: 36px; padding-right: 36px; }', '.secondary-page { padding-left: 46px; padding-right: 46px; }') }],
     ['medium desktop composer keeps wide gutters', { ...fixture, styles: fixture.styles.replace('.composer-zone { padding-left: 20px; padding-right: 20px; }', '.composer-zone { padding-left: 24px; padding-right: 24px; }') }],
