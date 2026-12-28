@@ -2195,6 +2195,22 @@ Sau đợt này, các component đã dùng typed native bridge gồm App, Provid
 - Đối chiếu computer.rs cho thấy computer_emergency_stop trả ComputerStatus; typed map được sửa từ void sang ComputerStatus (App trước đó không dùng giá trị trả về). Điều này hiệu chỉnh type contract, không đổi runtime behavior.
 - Source checker có các negative fixture cho direct-core bypass, bỏ Windows guard, sai kiểu emergency stop và mất expectedGeneration.
 
-Còn hai component trực tiếp import Tauri core: AgentTasksPage và PluginsPanel. Chưa chuyển chúng vì cần tiếp tục đối chiếu toàn bộ task/approval và MCP/Skills contracts.
+AgentTasksPage và PluginsPanel cũng đã chuyển sang typed bridge; không còn các nhóm component command-heavy được phát hiện ở đợt rà soát ban đầu.
 
 **Kiểm thử:** không chạy source checker/self-test, TypeScript/Vite build, CI hay Windows build. Các type mới chưa được compiler xác nhận; emergency-stop/approval runtime acceptance vẫn phải kiểm tra trong lượt tổng hợp.
+
+
+## P4 — MCP + Skills typed IPC (28/12/2026)
+
+Đã tạo src/lib/pluginTypes.ts và chuyển PluginsPanel.tsx sang typed native bridge:
+
+- MCP types: McpServerRecord, McpToolRecord, McpApprovalRecord, SaveMcpServerInput, PrepareMcpToolCallInput.
+- Skills types: SkillRecord và SkillContent; scope vẫn giữ user/project/app.
+- NativeCommandMap bổ sung đủ 13 MCP commands: list/save/connect/disconnect/refresh tools, trust/enabled/remove server, prepare/decide/execute approval, approval history.
+- Bổ sung 5 Skills commands: scan/list/set state/preview/read/remove. UI hiện gọi 4 trong số đó ngoài list; read_skill_content được map sẵn theo cùng DTO contract, không làm thay đổi hành vi UI.
+- PluginsPanel chuyển mọi invoke<T> thành invokeNative và bỏ direct import @tauri-apps/api/core. Các thao tác refresh/create/scan vẫn kiểm tra isTauri qua loadNativeBridge; render gate tiếp tục dựa trên runtimeReady do App truyền xuống.
+- Giữ nguyên prepare → decide → execute của MCP approval, chỉ cho phép invocation theo trạng thái server hiện tại; Skills vẫn yêu cầu trust trước khi enable. Không đổi Rust command/payload.
+
+**Trạng thái migration source:** các nhóm App/provider/workspace, permission/updater, terminal/developer, Computer Control, Agent Tasks và Plugins/Skills đã chuyển sang typed bridge. Source guard đã được bổ sung cho command contracts, DTO ownership và legacy direct-core bypass. Chưa thực hiện một lượt audit toàn bộ repository sau migration.
+
+**Kiểm thử:** không chạy checker/self-test, TypeScript/Vite build, CI hoặc Windows build. Việc type inference, command contracts và runtime guard vẫn chưa được compiler/runtime xác nhận; Windows/WebView2, Narrator/keyboard và performance profile còn nằm trong lượt kiểm thử tổng hợp.
