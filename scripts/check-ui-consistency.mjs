@@ -27,6 +27,15 @@ export function validateUiConsistency({ version, app, secondaryPage, titleBar, s
     'The notification button must not show a false unread indicator.');
   requireCheck(/description:\s*"Connect AI provider accounts, manage credentials and refresh the models available to each account\."/.test(secondaryPage),
     'The Accounts description must describe its current capabilities.');
+  requireCheck(styles.includes('var(--focus-ring)') && styles.includes(':focus-visible'),
+    'Shared controls must retain the semantic keyboard focus ring.');
+  requireCheck(styles.includes('@media (forced-colors: active)'),
+    'The shared UI styles must retain Windows forced-colors support.');
+  requireCheck(styles.includes('@media (prefers-reduced-motion: reduce)'),
+    'The shared UI styles must respect the operating-system reduced-motion preference.');
+  requireCheck(/input:not\\(\\[type="checkbox"\\]\\):not\\(\\[type="radio"\\]\\):disabled/.test(styles)
+    && styles.includes('textarea:disabled') && styles.includes('select:disabled'),
+    'Editable disabled form controls must use shared disabled-state styling without replacing native checkbox/radio rendering.');
   const planMode = chatWorkspace.match(/\{[^{}]*name:\s*"Plan"[^{}]*\}/)?.[0] ?? "";
   const agentMode = chatWorkspace.match(/\{[^{}]*name:\s*"Agent"[^{}]*\}/)?.[0] ?? "";
   requireCheck(planMode.includes('actionPage: "tasks"'),
@@ -48,7 +57,7 @@ if (process.argv.includes('--self-test')) {
     chatWorkspace: `Connect an account in Accounts.
       { name: "Plan", description: "Create a task and plan", available: false, actionPage: "tasks" },
       { name: "Agent", description: "Run a bounded task", available: false, actionPage: "tasks" },`, 
-    styles: '.notification-button { position: relative; }',
+    styles: '.notification-button { position: relative; }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) {}\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
     credentials: 'Add one in Accounts.',
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
@@ -59,6 +68,7 @@ if (process.argv.includes('--self-test')) {
     ['stale sidebar name', { ...fixture, sidebar: 'List Account' }],
     ['stale provider sub-version', { ...fixture, secondaryPage: fixture.secondaryPage.replace('title: "Accounts"', 'title: "Accounts", label: "Provider Hub · 0.7.0"') }],
     ['false unread indicator', { ...fixture, titleBar: `${fixture.titleBar}<span className="notification-dot" />` }],
+    ['missing shared disabled field state', { ...fixture, styles: fixture.styles.replace('textarea:disabled', '') }],
     ['Plan mode not routed to Tasks', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('actionPage: "tasks"', 'available: false') }],
     ['Agent mode stale unavailable copy', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('Run a bounded task', 'Agent execution is not implemented yet') }],
   ];
