@@ -288,6 +288,13 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Preserve explicit native-runtime guard for import, `projectId: null`, attachment removal command and post-action refresh.
 - [x] Preserve the existing toast message and disclose that importing references does not copy/upload file contents.
 - [!] Verify cancelled file-picker and removal failure behavior in the single deferred test pass.
+
+#### P4 slice 9 — Chat streaming controller — 28/12/2026
+- [x] Move active request ID, stream buffers, throttled persistence timers and serialized write queues into `useChatStreaming`.
+- [x] Move send/stop callbacks while keeping `messages` state in App for conversation switching/restoration.
+- [x] Preserve request-ID filtering, 450 ms persistence throttle, ordered message updates, cancellation status mapping and event listener cleanup.
+- [x] Consolidate shared `errorText` handling in `src/lib/errorText.ts` for App, provider and chat domains.
+- [!] Verify stream completion/error/cancel races, rapid conversation switching and cleanup in the single deferred test pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
 - [ ] Audit async commands, background/blocking work, progress events, cancellation/request IDs, event cleanup and lock scope.
