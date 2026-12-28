@@ -812,6 +812,8 @@ CSS layer order is source order: `tokens-base.css` → `shell-components.css` �
 
 **Exit:** a user can identify what build they installed, verify its origin/checksums/signature, export a safe diagnostic bundle, and recover from interrupted updates without replaying uncertain actions.
 
+**P6 source implementation status (29/12/2026):** the local JSONL logger, operation tracking across Provider/Agent/MCP/Terminal/Computer Control/database/updater paths, preview-and-confirm diagnostics export, local runtime preview fields, Preview/Stable channel labels, SPDX generation, post-SBOM SHA-256 refresh, provenance/SBOM attestations and pre-draft provenance verification are now authored in source. Diagnostics deliberately reports database integrity as not_run and provider connectivity as not_probed; neither is inferred from metadata. The workflows are source-only and have not been dispatched. All test/check/build/typecheck/Windows acceptance remains a single deferred pass; signing environment values and clean-VM evidence still require the repository owner.
+
 ### Recommended implementation order and guardrails
 
 Order: P0 baseline → P1 design tokens/shared controls → P2 shell/core workflows → P3 motion → P4 measured architecture/performance → P5 automated/native QA → P6 release/operations. Do not start by swapping the whole UI framework or adding many animations. Ship each page incrementally and compare screenshots at the same sizes.
