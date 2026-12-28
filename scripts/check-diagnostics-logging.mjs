@@ -86,7 +86,9 @@ function validate(source) {
   "React workspace events must send only allow-listed action labels and remain disabled in browser preview.");
   requireCheck(source.settings.includes('invokeTyped(invoke, "record_ui_event", { action: "diagnostics_preview" })'),
     "The diagnostics preview action must use the same allow-listed UI event path.");
-  requireCheck(source.commands.includes("get_diagnostics_preview:")
+  requireCheck(source.commands.includes("record_ui_event:")
+    && source.commands.includes("UiDiagnosticAction")
+    && source.commands.includes("get_diagnostics_preview:")
     && source.commands.includes("export_diagnostics:")
     && source.types.includes("export interface DiagnosticsPreview"),
   "Diagnostics preview/export must remain represented in the typed frontend IPC contract.");
@@ -127,6 +129,25 @@ function validate(source) {
     && source.app.includes('track_async("provider", "account_default"')
     && source.app.includes('track_async("updater", "install"'),
   "Provider account-management and signed-updater operations must be tracked without logging credentials or update URLs.");
+  requireCheck(source.agent.includes('track_async("agent", "approval_decision"')
+    && source.workspace.includes('track_async("database", "backup"')
+    && source.workspace.includes('track_async("database", "integrity_check"')
+    && source.workspace.includes('track_async("database", "backup_verify"')
+    && source.workspace.includes('track_async("database", "restore_stage"')
+    && source.workspace.includes('track_async("database", "restore_cancel"'),
+  "Agent approval and database backup/integrity/restore lifecycle must be tracked without arguments or paths.");
+  requireCheck(source.mcp.includes('track_async("mcp", "remove"')
+    && source.mcp.includes('track_async("mcp", "approval_prepare"')
+    && source.mcp.includes('track_async("mcp", "approval_decision"'),
+  "MCP removal and approval lifecycle must be tracked without tool arguments.");
+  requireCheck(source.computer.includes('track_sync("computer", "action_prepare"')
+    && source.computer.includes('track_sync("computer", "prepared_action_discard"'),
+  "Computer Control preparation/discard events must be tracked without action contents.");
+  requireCheck(source.app.includes('track_async("provider", "account_save"')
+    && source.app.includes('track_async("provider", "account_remove"')
+    && source.app.includes('track_async("provider", "account_default"')
+    && source.app.includes('track_async("updater", "install"'),
+  "Provider account and updater operations must be tracked without credentials or URLs.");
   requireCheck(source.computer.includes('track_sync("computer", "control_toggle"')
     && source.computer.includes('track_sync("computer", "emergency_stop"')
     && source.computer.includes('track_async("computer", "screen_capture"')
