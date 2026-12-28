@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
+import { useAppPreferences } from "./hooks/useAppPreferences";
+import { useToast } from "./hooks/useToast";
+import { useProviderHub } from "./hooks/useProviderHub";
+import { useWorkspaceRecords } from "./hooks/useWorkspaceRecords";
+import { loadNativeBridge, type DatabaseMaintenanceCommand, type NativeInvoke } from "./lib/nativeBridge";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ComputerControlPanel from "./components/ComputerControlPanel";
 import AgentTasksPage from "./components/AgentTasksPage";
@@ -9,7 +14,6 @@ import Sidebar from "./components/Sidebar";
 import TitleBar from "./components/TitleBar";
 import TerminalWorkspace from "./components/TerminalWorkspace";
 import type {
-  AiModel,
   AttachmentRecord,
   ChatMessage,
   ConversationData,
@@ -18,21 +22,12 @@ import type {
   Page,
   ProjectRecord,
   ProviderStatus,
-  ProviderAccount,
-  SaveProviderAccountInput,
   StorageStatus,
   StreamCompleteEvent,
   StreamDeltaEvent,
   WorkMode,
-  ThemePreference,
-  MotionPreference,
   WorkspaceFolder,
 } from "./lib/types";
-
-interface ToastMessage {
-  id: number;
-  text: string;
-}
 
 const pageLabels: Record<Page, string> = {
   chat: "New conversation",
@@ -53,65 +48,8 @@ function errorText(error: unknown): string {
 }
 
 
-const THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";
-const MOTION_PREFERENCE_STORAGE_KEY = "xyloraq.motion-preference";
-const SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";
-const SIDEBAR_WIDTH_STORAGE_KEY = "xyloraq.sidebar-width";
 const LAST_PROJECT_STORAGE_KEY = "xyloraq.last-project-id";
 const LAST_CONVERSATION_STORAGE_KEY = "xyloraq.last-conversation-id";
-
-function readThemePreference(): ThemePreference {
-  try {
-    const stored = window.localStorage.getItem(THEME_PREFERENCE_STORAGE_KEY);
-    return stored === "system" || stored === "light" || stored === "dark" ? stored : "light";
-  } catch {
-    return "light";
-  }
-}
-
-function readMotionPreference(): MotionPreference {
-  try {
-    const stored = window.localStorage.getItem(MOTION_PREFERENCE_STORAGE_KEY);
-    return stored === "system" || stored === "reduced" || stored === "full" ? stored : "system";
-  } catch {
-    return "system";
-  }
-}
-
-function readSidebarCollapsed(): boolean {
-  try {
-    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function readSidebarWidth(): number | null {
-  try {
-    const stored = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
-    if (stored === null || stored.trim() === "") return null;
-    const width = Number(stored);
-    return Number.isSafeInteger(width) && width >= 224 && width <= 360 ? width : null;
-  } catch {
-    return null;
-  }
-}
-function getSidebarWidthBounds(viewportWidth: number): { min: number; max: number } {
-  if (viewportWidth <= 1050) return { min: 224, max: 256 };
-  if (viewportWidth <= 1280) return { min: 224, max: 300 };
-  return { min: 224, max: 360 };
-}
-
-function defaultSidebarWidth(viewportWidth: number): number {
-  if (viewportWidth <= 1050) return 224;
-  if (viewportWidth <= 1280) return 242;
-  return 258;
-}
-
-function clampSidebarWidth(width: number, viewportWidth: number): number {
-  const bounds = getSidebarWidthBounds(viewportWidth);
-  return Math.min(bounds.max, Math.max(bounds.min, Math.round(width)));
-}
 
 function readLastWorkspaceIdentifier(storageKey: string): string | null {
   try {
@@ -137,53 +75,25 @@ function mapPersistedMessages(data: ConversationData): ChatMessage[] {
 }
 
 export default function App() {
+  const {
+    dark,
+    themePreference,
+    setThemePreference,
+    motionPreference,
+    setMotionPreference,
+    sidebarCollapsed,
+    setSidebarCollapsed,
+    sidebarWidthBounds,
+    sidebarWidth,
+    sidebarCanResize,
+    updateSidebarPreferredWidth,
+    persistSidebarPreferredWidth,
+    resetSidebarPreferredWidth,
+  } = useAppPreferences();
   const [activePage, setActivePage] = useState<Page>("chat");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
-  const [sidebarPreferredWidth, setSidebarPreferredWidth] = useState<number | null>(readSidebarWidth);
-  const sidebarPreferredWidthRef = useRef<number | null>(sidebarPreferredWidth);
-  const [viewportWidth, setViewportWidth] = useState<number>(() => window.innerWidth);
-  const sidebarWidthBounds = getSidebarWidthBounds(viewportWidth);
-  const compactSidebarWidth = viewportWidth <= 620 ? 58 : 70;
-  const preferredSidebarWidth = viewportWidth <= 820
-    ? compactSidebarWidth
-    : sidebarPreferredWidth === null
-      ? defaultSidebarWidth(viewportWidth)
-      : clampSidebarWidth(sidebarPreferredWidth, viewportWidth);
-  const sidebarWidth = viewportWidth <= 820
-    ? compactSidebarWidth
-    : sidebarCollapsed ? 70 : preferredSidebarWidth;
-  const sidebarCanResize = viewportWidth > 820 && !sidebarCollapsed;
-  const updateSidebarPreferredWidth = (width: number) => {
-    const nextWidth = clampSidebarWidth(width, viewportWidth);
-    sidebarPreferredWidthRef.current = nextWidth;
-    setSidebarPreferredWidth(nextWidth);
-  };
-  const persistSidebarPreferredWidth = () => {
-    const width = sidebarPreferredWidthRef.current;
-    if (width === null) return;
-    try {
-      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(width));
-    } catch {
-      // Keep the in-memory sidebar width when browser storage is unavailable.
-    }
-  };
-  const resetSidebarPreferredWidth = () => {
-    const nextWidth = defaultSidebarWidth(viewportWidth);
-    sidebarPreferredWidthRef.current = nextWidth;
-    setSidebarPreferredWidth(nextWidth);
-    try {
-      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(nextWidth));
-    } catch {
-      // Keep the in-memory sidebar width when browser storage is unavailable.
-    }
-  };
-  const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
-  const [motionPreference, setMotionPreference] = useState<MotionPreference>(readMotionPreference);
-  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
-  const dark = themePreference === "dark" || (themePreference === "system" && systemPrefersDark);
   const [mode, setMode] = useState<WorkMode>("Ask");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const { toast, showToast, dismissToast } = useToast();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [createTaskRequested, setCreateTaskRequested] = useState(false);
@@ -198,30 +108,42 @@ export default function App() {
   const searchReturnFocusRef = useRef<HTMLElement | null>(null);
   const [runtimeInfo, setRuntimeInfo] = useState<NativeRuntimeInfo | null>(null);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
-  const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([]);
-  const [providerAccountsLoading, setProviderAccountsLoading] = useState(true);
-  const [providerAccountsError, setProviderAccountsError] = useState<string | null>(null);
-  const [models, setModels] = useState<AiModel[]>([]);
-  const [modelsLoadingByAccount, setModelsLoadingByAccount] = useState<Record<string, boolean>>({});
-  const [modelErrorsByAccount, setModelErrorsByAccount] = useState<Record<string, string>>({});
   const [selectedModel, setSelectedModel] = useState("");
+  const {
+    providerAccounts,
+    providerAccountsLoading,
+    providerAccountsError,
+    models,
+    modelsLoadingByAccount,
+    modelErrorsByAccount,
+    refreshProviderModels,
+    refreshProviderAccounts,
+    retryProviderAccounts,
+    saveProviderAccount,
+    removeProviderAccount,
+    setDefaultProviderAccount,
+  } = useProviderHub({ showToast, selectedModel, setSelectedModel });
+  const {
+    projects,
+    conversations,
+    attachments,
+    workspaceRestoreComplete,
+    workspaceLoadError,
+    refreshConversations,
+    refreshProjects,
+    refreshAttachments,
+    retryWorkspaceLoad,
+    replaceWorkspaceRecords,
+    completeWorkspaceRestore,
+    reportWorkspaceLoadError,
+  } = useWorkspaceRecords({ showToast });
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
-  const [projects, setProjects] = useState<ProjectRecord[]>([]);
-  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
-  const [attachments, setAttachments] = useState<AttachmentRecord[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false);
-  const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null);
   const streamContentRef = useRef<Map<string, string>>(new Map());
   const persistTimersRef = useRef<Map<string, number>>(new Map());
   const persistWritesRef = useRef<Map<string, Promise<void>>>(new Map());
-  const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map());
-
-  const showToast = useCallback((text: string) => {
-    setToast({ id: Date.now(), text });
-  }, []);
 
   const acknowledgeTaskCreateRequest = useCallback(() => {
     setCreateTaskRequested(false);
@@ -236,63 +158,6 @@ export default function App() {
   const acknowledgeSkillScanRequest = useCallback(() => setScanSkillsRequested(false), []);
   const acknowledgeTerminalStartRequest = useCallback(() => setStartTerminalRequested(false), []);
   const acknowledgeComputerCaptureRequest = useCallback(() => setCaptureComputerRequested(false), []);
-
-  const nextProviderCatalogGeneration = useCallback((accountId: string) => {
-    const next = (providerCatalogGenerationRef.current.get(accountId) ?? 0) + 1;
-    providerCatalogGenerationRef.current.set(accountId, next);
-    return next;
-  }, []);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const updateSystemTheme = () => setSystemPrefersDark(mediaQuery.matches);
-    updateSystemTheme();
-    mediaQuery.addEventListener("change", updateSystemTheme);
-    return () => mediaQuery.removeEventListener("change", updateSystemTheme);
-  }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (themePreference === "system") {
-      delete root.dataset.theme;
-    } else {
-      root.dataset.theme = themePreference;
-    }
-  }, [themePreference]);
-
-  useEffect(() => {
-    const updateViewportWidth = () => setViewportWidth(window.innerWidth);
-    window.addEventListener("resize", updateViewportWidth, { passive: true });
-    return () => window.removeEventListener("resize", updateViewportWidth);
-  }, []);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference);
-    } catch {
-      // Keep the in-memory theme preference when browser storage is unavailable.
-    }
-  }, [themePreference]);
-
-  useEffect(() => {
-    document.documentElement.dataset.motionPreference = motionPreference;
-  }, [motionPreference]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference);
-    } catch {
-      // Keep the in-memory motion preference when browser storage is unavailable.
-    }
-  }, [motionPreference]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed));
-    } catch {
-      // Keep the in-memory sidebar state when browser storage is unavailable.
-    }
-  }, [sidebarCollapsed]);
 
   useEffect(() => {
     if (!workspaceRestoreComplete) return;
@@ -312,54 +177,10 @@ export default function App() {
     }
   }, [workspaceRestoreComplete, activeProjectId, activeConversationId]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timeout = window.setTimeout(() => setToast(null), 4200);
-    return () => window.clearTimeout(timeout);
-  }, [toast]);
-
-  const refreshConversations = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) return [] as ConversationSummary[];
-    const list = await invoke<ConversationSummary[]>("list_conversations", { projectId: null });
-    setConversations(list);
-    return list;
-  }, []);
-
-  const refreshProjects = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) return [] as ProjectRecord[];
-    const list = await invoke<ProjectRecord[]>("list_projects");
-    setProjects(list);
-    return list;
-  }, []);
-
-  const refreshAttachments = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) return [] as AttachmentRecord[];
-    const list = await invoke<AttachmentRecord[]>("list_attachments");
-    setAttachments(list);
-    return list;
-  }, []);
-
-  const retryWorkspaceLoad = useCallback(() => {
-    void Promise.all([refreshProjects(), refreshConversations(), refreshAttachments()])
-      .then(() => {
-        setWorkspaceLoadError(null);
-        setWorkspaceRestoreComplete(true);
-        showToast("Local workspace records refreshed.");
-      })
-      .catch((error) => {
-        const message = errorText(error);
-        setWorkspaceLoadError(message);
-        showToast(`Workspace refresh failed: ${message}`);
-      });
-  }, [refreshProjects, refreshConversations, refreshAttachments, showToast]);
-
-  const invokeDatabaseAction = useCallback(async (command: string): Promise<string> => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+  const invokeDatabaseAction = useCallback(async (command: DatabaseMaintenanceCommand): Promise<string> => {
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Database backup and recovery require the native Xyloraq desktop app.");
-    return invoke<string>(command);
+    return invoke(command);
   }, []);
 
   const backupDatabase = useCallback(() => invokeDatabaseAction("backup_database"), [invokeDatabaseAction]);
@@ -368,161 +189,17 @@ export default function App() {
   const stageDatabaseRestore = useCallback(() => invokeDatabaseAction("stage_database_restore"), [invokeDatabaseAction]);
   const cancelDatabaseRestore = useCallback(() => invokeDatabaseAction("cancel_staged_database_restore"), [invokeDatabaseAction]);
 
-  const refreshProviderModels = useCallback(async (account: ProviderAccount): Promise<number> => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) throw new Error("Provider model refresh requires the native Xyloraq desktop app.");
-    const generation = nextProviderCatalogGeneration(account.id);
-    setModelsLoadingByAccount((current) => ({ ...current, [account.id]: true }));
-    setModelErrorsByAccount((current) => ({ ...current, [account.id]: "" }));
-    try {
-      const catalog = await invoke<AiModel[]>("fetch_provider_models", {
-        provider: account.provider,
-        accountId: account.id,
-      });
-      if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;
-      setModels((current) => [
-        ...current.filter((model) => model.accountId !== account.id),
-        ...catalog,
-      ]);
-      setModelErrorsByAccount((current) => {
-        const next = { ...current };
-        delete next[account.id];
-        return next;
-      });
-      return catalog.length;
-    } catch (error) {
-      const message = errorText(error);
-      if (providerCatalogGenerationRef.current.get(account.id) === generation) {
-        setModelErrorsByAccount((current) => ({ ...current, [account.id]: message }));
-      }
-      throw error;
-    } finally {
-      if (providerCatalogGenerationRef.current.get(account.id) === generation) {
-        setModelsLoadingByAccount((current) => ({ ...current, [account.id]: false }));
-      }
-    }
-  }, [nextProviderCatalogGeneration]);
-
-  const refreshProviderAccounts = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) {
-      setProviderAccountsLoading(false);
-      return [] as ProviderAccount[];
-    }
-    setProviderAccountsLoading(true);
-    setProviderAccountsError(null);
-    let accounts: ProviderAccount[];
-    try {
-      accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
-    } catch (error) {
-      setProviderAccountsError(errorText(error));
-      throw error;
-    } finally {
-      setProviderAccountsLoading(false);
-    }
-    // Keep the last successful list visible if a later refresh fails.
-    setProviderAccounts(accounts);
-
-    // Invalidate older refreshes so a late response cannot repopulate a removed account.
-    for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId);
-    const configured = accounts.filter((account) => account.credentialConfigured);
-    const configuredIds = new Set(configured.map((account) => account.id));
-    const generations = new Map(configured.map((account) => [account.id, nextProviderCatalogGeneration(account.id)]));
-    setModels((current) => current.filter((model) => configuredIds.has(model.accountId)));
-    setModelsLoadingByAccount((current) => {
-      const next = { ...current };
-      for (const account of configured) next[account.id] = true;
-      return next;
-    });
-    setModelErrorsByAccount((current) => {
-      const next = { ...current };
-      for (const account of configured) delete next[account.id];
-      return next;
-    });
-    const results = await Promise.all(configured.map(async (account) => {
-      try {
-        const catalog = await invoke<AiModel[]>("fetch_provider_models", {
-          provider: account.provider,
-          accountId: account.id,
-        });
-        return { accountId: account.id, generation: generations.get(account.id), catalog, error: null as string | null };
-      } catch (error) {
-        return { accountId: account.id, generation: generations.get(account.id), catalog: [] as AiModel[], error: errorText(error) };
-      }
-    }));
-    for (const result of results) {
-      if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue;
-      if (result.error) {
-        setModelErrorsByAccount((current) => ({ ...current, [result.accountId]: result.error as string }));
-      } else {
-        setModels((current) => [
-          ...current.filter((model) => model.accountId !== result.accountId),
-          ...result.catalog,
-        ]);
-      }
-      setModelsLoadingByAccount((current) => ({ ...current, [result.accountId]: false }));
-    }
-    return accounts;
-  }, [nextProviderCatalogGeneration]);
-
-  const retryProviderAccounts = useCallback(() => {
-    void refreshProviderAccounts().catch((error) => {
-      showToast(`Provider accounts could not be loaded: ${errorText(error)}`);
-    });
-  }, [refreshProviderAccounts, showToast]);
-
-  const saveProviderAccount = useCallback(async (input: SaveProviderAccountInput): Promise<ProviderAccount> => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) throw new Error("Provider credentials can only be managed inside the native desktop app.");
-    const saved = await invoke<ProviderAccount>("save_provider_account", { input });
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
-    setProviderAccounts(accounts);
-    try {
-      await refreshProviderModels(saved);
-    } catch (error) {
-      showToast(`${saved.label} was saved, but its model catalog could not be loaded: ${errorText(error)}`);
-    }
-    return saved;
-  }, [refreshProviderModels, showToast]);
-
-  const removeProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
-    const { invoke } = await import("@tauri-apps/api/core");
-    nextProviderCatalogGeneration(account.id);
-    await invoke<void>("remove_provider_account", { provider: account.provider, accountId: account.id });
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
-    setProviderAccounts(accounts);
-    setModels((current) => current.filter((model) => model.accountId !== account.id));
-    setModelErrorsByAccount((current) => {
-      const next = { ...current };
-      delete next[account.id];
-      return next;
-    });
-    setModelsLoadingByAccount((current) => {
-      const next = { ...current };
-      delete next[account.id];
-      return next;
-    });
-    if (selectedModel.startsWith(`${account.provider}:${account.id}:`)) setSelectedModel("");
-  }, [nextProviderCatalogGeneration, selectedModel]);
-
-  const setDefaultProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke<void>("set_default_provider_account", { provider: account.provider, accountId: account.id });
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
-    setProviderAccounts(accounts);
-  }, []);
-
   const openConversation = useCallback(async (conversationId: string) => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) return;
     if (activeRequestId) {
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+      await invoke("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
     }
-    const data = await invoke<ConversationData>("load_conversation", { conversationId });
+    const data = await invoke("load_conversation", { conversationId });
     const loadedMessages = mapPersistedMessages(data);
     const interrupted = data.messages.filter((message) => message.status === "streaming");
     for (const message of interrupted) {
-      await invoke<void>("update_message", {
+      await invoke("update_message", {
         messageId: message.id,
         content: message.content,
         status: "error",
@@ -542,12 +219,12 @@ export default function App() {
     let active = true;
 
     async function initializeNativeRuntime() {
-      let invoke: typeof import("@tauri-apps/api/core").invoke;
+      let invoke: NativeInvoke;
       try {
-        const core = await import("@tauri-apps/api/core");
+        const core = await loadNativeBridge();
         if (!core.isTauri()) return;
         invoke = core.invoke;
-        const info = await invoke<NativeRuntimeInfo>("get_runtime_info");
+        const info = await invoke("get_runtime_info");
         if (!active) return;
         setRuntimeInfo(info);
       } catch {
@@ -556,22 +233,20 @@ export default function App() {
       }
 
       try {
-        const status = await invoke<StorageStatus>("get_storage_status");
+        const status = await invoke("get_storage_status");
         if (!active) return;
         setStorageStatus(status);
-        const recovery = await invoke<{ interruptedTasks: number; interruptedSteps: number; unknownToolOutcomes: number; unstartedActionsCancelled: number; pendingApprovalsCancelled: number }>("recover_agent_runtime");
+        const recovery = await invoke("recover_agent_runtime");
         if (recovery.interruptedTasks > 0 || recovery.interruptedSteps > 0 || recovery.unknownToolOutcomes > 0 || recovery.unstartedActionsCancelled > 0 || recovery.pendingApprovalsCancelled > 0) {
           showToast(`Agent recovery: ${recovery.interruptedTasks} interrupted tasks, ${recovery.unknownToolOutcomes} uncertain outcomes, ${recovery.unstartedActionsCancelled} unclaimed actions cancelled, ${recovery.pendingApprovalsCancelled} pending approvals cancelled. Review before continuing.`);
         }
         const [projectList, conversationList, attachmentList] = await Promise.all([
-          invoke<ProjectRecord[]>("list_projects"),
-          invoke<ConversationSummary[]>("list_conversations", { projectId: null }),
-          invoke<AttachmentRecord[]>("list_attachments"),
+          invoke("list_projects"),
+          invoke("list_conversations", { projectId: null }),
+          invoke("list_attachments"),
         ]);
         if (!active) return;
-        setProjects(projectList);
-        setConversations(conversationList);
-        setAttachments(attachmentList);
+        replaceWorkspaceRecords(projectList, conversationList, attachmentList);
 
         const preferredConversationId = readLastWorkspaceIdentifier(LAST_CONVERSATION_STORAGE_KEY);
         const preferredProjectId = readLastWorkspaceIdentifier(LAST_PROJECT_STORAGE_KEY);
@@ -584,7 +259,7 @@ export default function App() {
         const initialConversation = savedConversation ?? savedProjectConversation ?? conversationList[0];
 
         if (initialConversation) {
-          const conversation = await invoke<ConversationData>("load_conversation", { conversationId: initialConversation.id });
+          const conversation = await invoke("load_conversation", { conversationId: initialConversation.id });
           if (!active) return;
           const restored = mapPersistedMessages(conversation);
           setActiveConversationId(conversation.conversation.id);
@@ -592,7 +267,7 @@ export default function App() {
           setMessages(restored);
           const interrupted = conversation.messages.filter((message) => message.status === "streaming");
           for (const message of interrupted) {
-            await invoke<void>("update_message", {
+            await invoke("update_message", {
               messageId: message.id,
               content: message.content,
               status: "error",
@@ -606,18 +281,17 @@ export default function App() {
           if (savedProject) setActiveProjectId(savedProject.id);
         }
         if (!active) return;
-        setWorkspaceLoadError(null);
-        setWorkspaceRestoreComplete(true);
+        completeWorkspaceRestore();
       } catch (error) {
         if (active) {
           setStorageStatus(null);
-          setWorkspaceLoadError(errorText(error));
-          setToast({ id: Date.now(), text: `Local storage could not be initialized: ${errorText(error)}` });
+          reportWorkspaceLoadError(errorText(error));
+          showToast(`Local storage could not be initialized: ${errorText(error)}`);
         }
       }
 
       try {
-        const status = await invoke<ProviderStatus>("get_provider_status");
+        const status = await invoke("get_provider_status");
         if (!active) return;
         setProviderStatus(status);
       } catch (error) {
@@ -639,18 +313,18 @@ export default function App() {
 
     void initializeNativeRuntime();
     return () => { active = false; };
-  }, [refreshProviderAccounts, showToast]);
+  }, [refreshProviderAccounts, showToast, replaceWorkspaceRecords, completeWorkspaceRestore, reportWorkspaceLoadError]);
 
   const startNewChat = useCallback(async () => {
     if (activeRequestId) {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+      const { invoke } = await loadNativeBridge();
+      await invoke("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
     }
 
     try {
-      const { invoke, isTauri } = await import("@tauri-apps/api/core");
+      const { invoke, isTauri } = await loadNativeBridge();
       if (isTauri() && storageStatus?.ready) {
-        const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId });
+        const conversation = await invoke("create_conversation", { projectId: activeProjectId });
         setActiveConversationId(conversation.id);
         await refreshConversations();
       } else {
@@ -692,37 +366,37 @@ export default function App() {
   }, []);
 
   const chooseProjectFolder = useCallback(async (): Promise<WorkspaceFolder | null> => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Folder selection requires the native desktop app.");
-    return invoke<WorkspaceFolder | null>("choose_project_folder");
+    return invoke("choose_project_folder");
   }, []);
 
   const createProject = useCallback(async (name: string, rootPath: string, instructions: string): Promise<ProjectRecord> => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Project creation requires the native desktop app.");
-    const project = await invoke<ProjectRecord>("create_project", { name, rootPath, instructions });
+    const project = await invoke("create_project", { name, rootPath, instructions });
     await refreshProjects();
     showToast(`Project “${name}” was added. Project files remain in their original folder.`);
     return project;
   }, [refreshProjects, showToast]);
 
   const openProject = useCallback(async (projectId: string) => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Opening a project requires the native desktop app.");
     if (activeRequestId) {
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+      await invoke("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
       setActiveRequestId(null);
     }
 
-    await invoke<void>("mark_project_opened", { projectId });
+    await invoke("mark_project_opened", { projectId });
     setActiveProjectId(projectId);
-    const projectConversations = await invoke<ConversationSummary[]>("list_conversations", { projectId });
+    const projectConversations = await invoke("list_conversations", { projectId });
     await refreshProjects();
 
     if (projectConversations.length) {
       await openConversation(projectConversations[0].id);
     } else {
-      const conversation = await invoke<ConversationSummary>("create_conversation", { projectId });
+      const conversation = await invoke("create_conversation", { projectId });
       setActiveConversationId(conversation.id);
       setMessages([]);
       await refreshConversations();
@@ -732,9 +406,9 @@ export default function App() {
   }, [activeRequestId, openConversation, refreshConversations, refreshProjects]);
 
   const importLibraryFiles = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Library import requires the native desktop app.");
-    const imported = await invoke<AttachmentRecord[]>("import_library_files", { projectId: activeProjectId });
+    const imported = await invoke("import_library_files", { projectId: activeProjectId });
     await refreshAttachments();
     if (imported.length) {
       const scope = activeProjectId ? "the active project" : "your personal Library";
@@ -743,8 +417,8 @@ export default function App() {
   }, [activeProjectId, refreshAttachments, showToast]);
 
   const removeLibraryAttachment = useCallback(async (attachmentId: string) => {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke<void>("remove_attachment", { attachmentId });
+    const { invoke } = await loadNativeBridge();
+    await invoke("remove_attachment", { attachmentId });
     await refreshAttachments();
   }, [refreshAttachments]);
 
@@ -822,18 +496,18 @@ export default function App() {
         };
 
     let conversationId = activeConversationId;
-    let invoke: typeof import("@tauri-apps/api/core").invoke;
+    let invoke: NativeInvoke;
     try {
-      const core = await import("@tauri-apps/api/core");
+      const core = await loadNativeBridge();
       invoke = core.invoke;
       if (!conversationId) {
-        const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId });
+        const conversation = await invoke("create_conversation", { projectId: activeProjectId });
         conversationId = conversation.id;
         setActiveConversationId(conversationId);
       }
 
       if (retryAssistant) {
-        await invoke<void>("save_message", {
+        await invoke("save_message", {
           input: {
             id: assistantId,
             conversationId,
@@ -844,14 +518,14 @@ export default function App() {
             createdAt: retryAssistant.createdAt,
           },
         });
-        await invoke<void>("update_message", {
+        await invoke("update_message", {
           messageId: assistantId,
           content: "",
           status: "streaming",
           errorMessage: null,
         });
       } else {
-        await invoke<void>("save_message", {
+        await invoke("save_message", {
           input: {
             id: userId,
             conversationId,
@@ -862,7 +536,7 @@ export default function App() {
             createdAt: now,
           },
         });
-        await invoke<void>("save_message", {
+        await invoke("save_message", {
           input: {
             id: assistantId,
             conversationId,
@@ -903,7 +577,7 @@ export default function App() {
       const previousWrite = persistWritesRef.current.get(assistantId) ?? Promise.resolve();
       const nextWrite = previousWrite
         .catch(() => undefined)
-        .then(() => invoke<void>("update_message", {
+        .then(() => invoke("update_message", {
           messageId: assistantId,
           content: nextContent,
           status,
@@ -948,7 +622,7 @@ export default function App() {
         if (event.payload.requestId !== requestId) return;
       });
 
-      await invoke<void>("send_provider_message", {
+      await invoke("send_provider_message", {
         request: {
           requestId,
           provider: selected.provider,
@@ -1019,8 +693,8 @@ export default function App() {
   const stopMessage = useCallback(async () => {
     if (!activeRequestId) return;
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId });
+      const { invoke } = await loadNativeBridge();
+      await invoke("cancel_provider_request", { requestId: activeRequestId });
     } catch (error) {
       showToast(`Could not stop the response: ${errorText(error)}`);
     }
@@ -1058,7 +732,7 @@ export default function App() {
         event.preventDefault();
         void (async () => {
           try {
-            const { invoke, isTauri } = await import("@tauri-apps/api/core");
+            const { invoke, isTauri } = await loadNativeBridge();
             if (isTauri()) {
               await invoke("computer_emergency_stop");
               window.dispatchEvent(new Event("xyloraq-computer-stop"));
@@ -1307,7 +981,7 @@ export default function App() {
       setCaptureComputerRequested(true);
     } else if (actionId === "stop-computer") {
       void (async () => {
-        const { invoke, isTauri } = await import("@tauri-apps/api/core");
+        const { invoke, isTauri } = await loadNativeBridge();
         if (!isTauri()) throw new Error("Emergency Stop requires the native desktop runtime.");
         await invoke("computer_emergency_stop");
         window.dispatchEvent(new Event("xyloraq-computer-stop"));
@@ -1625,7 +1299,7 @@ export default function App() {
         <div className="toast-message" role="status" key={toast.id}>
           <span className="toast-mark">i</span>
           <span>{toast.text}</span>
-          <button type="button" onClick={() => setToast(null)} aria-label="Dismiss notification"><X size={15} /></button>
+          <button type="button" onClick={dismissToast} aria-label="Dismiss notification"><X size={15} /></button>
         </div>
       )}
     </div>

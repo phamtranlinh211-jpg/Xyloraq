@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Eye, FilePlus2, ShieldCheck } from "lucide-react";
 import type { ProjectPermissions } from "../lib/agentTypes";
+import { loadNativeBridge } from "../lib/nativeBridge";
 
 interface ProjectPermissionPanelProps {
   projectId: string;
@@ -17,8 +18,8 @@ export default function ProjectPermissionPanel({ projectId, runtimeReady, onToas
     async function load() {
       if (!runtimeReady) return;
       try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        const result = await invoke<ProjectPermissions>("get_project_permissions", { projectId });
+        const { invoke } = await loadNativeBridge();
+        const result = await invoke("get_project_permissions", { projectId });
         if (active) setPermissions(result);
       } catch (error) {
         if (active) onToast(error instanceof Error ? error.message : String(error));
@@ -32,8 +33,8 @@ export default function ProjectPermissionPanel({ projectId, runtimeReady, onToas
     if (!runtimeReady || busy) return;
     setBusy(true);
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      const result = await invoke<ProjectPermissions>("set_project_permissions", {
+      const { invoke } = await loadNativeBridge();
+      const result = await invoke("set_project_permissions", {
         projectId,
         readAccess,
         writeAccess,

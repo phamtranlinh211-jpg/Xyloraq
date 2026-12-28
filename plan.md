@@ -867,3 +867,86 @@ The sidebar's width/min-width transition was also active during pointer resizing
 The P3 source implementation is complete. All implemented motion uses the shared token system; global explicit/OS Reduced overrides suppress every keyframe; status spinners share one keyframe; page, tab, toast, popover, dialog and approval entrances are covered. Emergency Stop remains immediate. The unprofiled sidebar width/min-width transition was removed to avoid layout animation without measurement. Outgoing-page exit motion is intentionally not introduced: conditional React page replacement has no presence lifecycle, and delaying unmount or adding a dependency solely for exit motion would add complexity without proven value.
 
 **P3 runtime acceptance remains pending** and must be performed in the consolidated Windows pass: CPU/GPU/frame-time baseline, reduced-motion/keyboard/Narrator behavior and approval operability. P4 source work may proceed without treating this acceptance gate as passed.
+
+
+### P4 source start — preferences ownership extraction (2026-12-28)
+
+- Started P4 on a branch based on the P3 source-closure branch.
+- Extracted theme, motion and sidebar preference state/persistence, system color-scheme subscription and viewport resize tracking into `src/hooks/useAppPreferences.ts`. App now consumes the hook and remains the app shell/composition root.
+- Preserved storage keys, fallback values, sidebar width breakpoints, collapse state and setter behavior. Extended source consistency checks with the hook boundary and persistence contract.
+
+**No performance claim:** moving state into a focused hook improves ownership and maintainability, but does not automatically reduce App renders or startup cost. Measure before applying memoization or lazy loading. Remaining P4 slices: provider/project/chat/notification controllers, consolidated CSS layers, typed IPC boundary, async/lock-scope audit and Windows/WebView2 profiling.
+
+
+### P4 CSS layers (2026-12-28)
+
+- Split the 1,900-line stylesheet into four consolidated files: tokens/base, shell/layout, feature styles and shared components/overrides. The split uses contiguous source sections, so concatenating all four files in import order is byte-for-byte identical to the pre-split stylesheet.
+- Kept `src/styles/index.css` as the only import used by `main.tsx`; it now imports the four layers in original cascade order.
+- Updated the UI consistency checker to read all layers and enforce import order. No stylesheet rule was rewritten or reordered in this refactor.
+
+**Pending:** run Vite/Tauri production build and inspect browser/WebView2 styling in the consolidated test pass. This is structural organization, not a measured CSS performance optimization.
+
+
+### P4 notification ownership extraction (2026-12-28)
+
+- Extracted toast creation, notification state, manual dismissal and the 4.2-second auto-expiry lifecycle into `src/hooks/useToast.ts`.
+- `App.tsx` now consumes `toast`, `showToast` and `dismissToast`; all existing call sites retain the same `showToast(message)` contract and message copy.
+- Added source checks and negative fixtures for the hook boundary and auto-dismiss lifecycle.
+
+This is a state-ownership refactor. It does not add a notification queue, change timeout semantics or claim fewer React renders.
+
+
+### P4 — Provider Hub domain hook (2026-12-28)
+
+Extract provider account/model state and its domain operations from App.tsx into src/hooks/useProviderHub.ts. Keep chat's selected model in the app composition layer because it is shared with Chat Composer and retry, and inject only its value/setter into the provider hook. Preserve the per-account catalog-generation invalidation guard, credential-configured filter, retained last-successful account list on list failure, and selected-model reset after account removal. Add source-level guard coverage and negative fixtures. No behavior, command, payload or visual changes are intended.
+
+**Not claimed:** lower render count, lower memory, faster startup or improved runtime performance. The consolidated Windows test/build/CI pass remains deferred.
+
+
+### P4 — Workspace records hook (2026-12-28)
+
+Move workspace record collections (projects, conversations, attachments), the three record-refresh callbacks, combined retry and restore-complete/error state into a dedicated hook. Keep active project/conversation identity and startup message recovery in App.tsx: those operations coordinate navigation and chat hydration rather than merely managing lists. Preserve the native command payloads and the rule that last-workspace local-storage IDs are written only after restore completes. Add source-contract/negative fixture coverage; defer its execution to the consolidated test pass.
+
+**No performance claim:** this is a clearer state-ownership boundary, not evidence of lower rendering cost.
+
+
+### P4 — Typed Tauri IPC boundary (2026-12-28)
+
+Introduce a small typed command map in src/lib/nativeBridge.ts for the Tauri commands currently called by App.tsx, useProviderHub.ts and useWorkspaceRecords.ts. The bridge lazily imports Tauri core and returns a typed invoke function plus isTauri, preserving the existing native-runtime checks. Replace duplicated invoke<T> call-site assertions with command-indexed result inference and narrow the database-maintenance dispatcher to its five allowed commands.
+
+This increment is intentionally bounded: feature components and native commands outside these callers remain a later migration. Verify command names and argument shapes against the current Rust command registrations before broadening the map. No IPC payload or Rust behavior change is intended.
+
+**Validation deferred:** run UI/source consistency checks and the TypeScript/Vite build in the single consolidated test pass. Then continue the feature-component IPC sweep, Rust async/lock-scope source audit and Windows/WebView2 runtime profiling.
+
+
+### P4 — Feature-component IPC sweep (2026-12-28)
+
+The typed bridge now also covers ProjectPermissionPanel and SecondaryPage's signed-update install command. Keep the plugin-updater package's own download/progress event API separate; only the Tauri install command is routed through the native bridge.
+
+The known component users AgentTasksPage, ComputerControlPanel, PluginsPanel and TerminalWorkspace have now been migrated through the typed bridge. Their feature DTOs are shared in agentTypes.ts/computerTypes.ts/pluginTypes.ts/terminalTypes.ts, and the command arguments/results were reconciled against their current Rust contracts. ProjectPermissionPanel and SecondaryPage's Tauri updater install command are migrated as well. The remaining work is a final recursive src-tree audit for any additional direct Tauri-core call sites, followed by compilation and runtime validation.
+
+
+### P4 — Terminal and Developer Tools bridge migration (2026-12-28)
+
+TerminalWorkspace's terminal-session and developer-check commands are now on invokeNative. Request, response and event DTOs are shared from src/lib/terminalTypes.ts and were aligned with terminal.rs/devtools.rs. The @tauri-apps/api/event listener, terminal queue, resize notifications, proposal approval and result lifecycle remain unchanged. The remaining P4 step is to complete a recursive source audit for other Tauri core usages, not to migrate the already completed Agent Tasks, Computer Control or Plugins panels.
+
+
+### P4 — Computer Control typed bridge (2026-12-28)
+
+Move the Computer Control command family onto the typed bridge with dedicated camelCase DTOs aligned to src-tauri/src/computer.rs. Keep ComputerControlPanel's Windows runtime guard, generation-based stale-response protection, observation invalidation, action preflight and explicit one-time approval flow. Emergency Stop remains immediate in the UI, clears local pending approval/observation state before awaiting the native result, and the map now reflects the Rust ComputerStatus result. Add source-contract and negative-fixture coverage. The native action safety lifecycle itself is not refactored in this increment.
+
+
+### P4 — MCP and Skills bridge migration (2026-12-28)
+
+Migrate the combined Plugins panel onto the typed native bridge while keeping MCP and Skills domains distinct. MCP command contracts model server records, discovered tools, approval-history records and the save/prepare input payloads. Skills contracts model scan warnings, scoped SkillRecord values, SkillContent preview/read and trusted/enabled state. Preserve all current call arguments, null project IDs, approval prepare → decide → execute sequencing, server trust/enabled checks, and Skills trust-before-enable behavior. The render gate remains controlled by App's runtimeReady; asynchronous native operations retain an explicit isTauri check through the centralized bridge.
+
+**Remaining architecture work:** inspect the full src tree for any direct Tauri-core use outside nativeBridge, complete async/lock-scope review, then gather Windows/WebView2 performance/accessibility evidence in the consolidated validation pass. Do not describe the bridge migration as tested until compiler/build/CI has run.
+
+
+### P4 — Native async/lock-scope audit (2026-12-28)
+
+Source-reviewed AgentRunManager, Computer Control, Terminal and MCP lock ownership and I/O boundaries. The Agent active-run mutex only protects short synchronous map access. Computer transition/dispatch gates are intentional safety serialization; capture and UI-tree observation use spawn_blocking. MCP global session-map locks are short, while per-server lifecycle/per-session client locks intentionally serialize server replacement, discovery, schema revalidation and tool RPC. Stale-session cleanup now drops the client lock before its follow-up database update.
+
+Terminal session creation previously held the global sessions registry across PTY creation, shell spawn and reader/writer setup. Add a shared creation gate to preserve the one-at-a-time capacity check, drop the registry before native startup I/O, then reacquire only to insert the finished session.
+
+**Still required:** Windows/WebView2 measurements for session creation and concurrent terminal actions, MCP discovery/approval/RPC latency, Computer Control dispatch/stop latency, and actual lock contention. Do not infer performance gains from source structure alone.

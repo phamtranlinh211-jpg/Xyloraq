@@ -138,10 +138,45 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
+export function validateUiConsistency({ version, app, appPreferences, toastHook, providerHubHook, workspaceHook, nativeBridge, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, projectPermissionPanel, terminalTypes, computerTypes, agentTypes, pluginTypes, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
+  requireCheck(styleEntry.trim() === [
+    '@import "./tokens-base.css";',
+    '@import "./shell-layout.css";',
+    '@import "./feature-styles.css";',
+    '@import "./shared-components.css";',
+  ].join('\n'),
+    'The stylesheet entry point must import the four consolidated layers in original cascade order.');
+  requireCheck(app.includes('import { useAppPreferences } from "./hooks/useAppPreferences";')
+    && /} = useAppPreferences\(\);/.test(app)
+    && !app.includes('function readThemePreference()')
+    && !app.includes('function readMotionPreference()')
+    && !app.includes('function readSidebarCollapsed()')
+    && !app.includes('const [motionPreference, setMotionPreference]')
+    && appPreferences.includes('function readThemePreference(): ThemePreference')
+    && appPreferences.includes('function readMotionPreference(): MotionPreference')
+    && appPreferences.includes('function readSidebarCollapsed(): boolean')
+    && appPreferences.includes('function readSidebarWidth(): number | null')
+    && appPreferences.includes('window.matchMedia("(prefers-color-scheme: dark)")')
+    && appPreferences.includes('window.addEventListener("resize", updateViewportWidth, { passive: true })')
+    && appPreferences.includes('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)')
+    && appPreferences.includes('document.documentElement.dataset.motionPreference = motionPreference')
+    && appPreferences.includes('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))')
+    && appPreferences.includes('resetSidebarPreferredWidth'),
+    'App must delegate theme, motion and sidebar preference state/persistence to the focused preferences hook.');
+  requireCheck(app.includes('import { useToast } from "./hooks/useToast";')
+    && app.includes('const { toast, showToast, dismissToast } = useToast();')
+    && !app.includes('setToast(')
+    && !app.includes('interface ToastMessage')
+    && toastHook.includes('export function useToast()')
+    && toastHook.includes('const [toast, setToast] = useState<ToastMessage | null>(null)')
+    && toastHook.includes('const showToast = useCallback((text: string)')
+    && toastHook.includes('const dismissToast = useCallback(() =>')
+    && toastHook.includes('window.setTimeout(() => setToast(null), 4200)')
+    && toastHook.includes('return { toast, showToast, dismissToast };'),
+    'App must delegate notification state, dismissal and auto-expiry to the focused toast hook.');
   requireCheck((app.match(/versionLabel=\{runtimeInfo\?\.appVersion \?\? "([^"]+)"\}/g) ?? []).length === 1
     && app.includes(`versionLabel={runtimeInfo?.appVersion ?? "${version}"}`),
   'The title-bar version fallback must match package.json.');
@@ -212,7 +247,7 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && app.includes('conversationList.find((conversation) => conversation.projectId === preferredProjectId)')
     && app.includes('savedConversation ?? savedProjectConversation ?? conversationList[0]')
     && app.includes('projectList.find((project) => project.id === preferredProjectId)')
-    && app.includes('if (!active) return;\n        setWorkspaceRestoreComplete(true);')
+    && app.includes('if (!active) return;\n        completeWorkspaceRestore();')
     && app.includes('if (!workspaceRestoreComplete) return;')
     && app.includes('window.localStorage.setItem(LAST_PROJECT_STORAGE_KEY, activeProjectId)')
     && app.includes('window.localStorage.setItem(LAST_CONVERSATION_STORAGE_KEY, activeConversationId)'),
@@ -434,9 +469,11 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     'Sidebar navigation and selected project/conversation states must be announced semantically.');
   requireCheck(/description:\s*"Connect AI provider accounts, manage credentials and refresh the models available to each account\."/.test(secondaryPage),
     'The Accounts description must describe its current capabilities.');
-  requireCheck(app.includes('const [providerAccountsLoading, setProviderAccountsLoading] = useState(true)')
-    && app.includes('const [providerAccountsError, setProviderAccountsError] = useState<string | null>(null)')
-    && app.includes('setProviderAccountsError(errorText(error))')
+  requireCheck(app.includes('import { useProviderHub } from "./hooks/useProviderHub";')
+    && app.includes('} = useProviderHub({ showToast, selectedModel, setSelectedModel });')
+    && !app.includes('const [providerAccounts, setProviderAccounts]')
+    && !app.includes('const [models, setModels]')
+    && !app.includes('const refreshProviderModels = useCallback')
     && app.includes('onRetryProviderAccounts={retryProviderAccounts}')
     && secondaryPage.includes('accountsLoading={providerAccountsLoading}')
     && secondaryPage.includes('accountsError={providerAccountsError}')
@@ -446,7 +483,227 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && providerHubPanel.includes('runtimeReady && !accountsLoading && !accountsError && accounts.length === 0')
     && providerHubPanel.includes('onRetry={onRetryAccounts}')
     && providerHubPanel.includes('!runtimeReady ? "Available in the native desktop app."'),
-    'Provider Hub must distinguish account-list loading, retryable errors and a confirmed empty list.');
+    'App must delegate Provider Hub account/catalog state to its hook while preserving loading, error and empty UI states.');
+  requireCheck(providerHubHook.includes('export function useProviderHub({')
+    && providerHubHook.includes('const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([])')
+    && providerHubHook.includes('const [models, setModels] = useState<AiModel[]>([])')
+    && providerHubHook.includes('const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map())')
+    && providerHubHook.includes('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;')
+    && providerHubHook.includes('if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue;')
+    && providerHubHook.includes('for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId)')
+    && providerHubHook.includes('const configured = accounts.filter((account) => account.credentialConfigured)')
+    && providerHubHook.includes('nextProviderCatalogGeneration(account.id);\n    await invoke<void>("remove_provider_account"')
+    && providerHubHook.includes('if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel("");')
+    && /return\s*\{\s*providerAccounts,\s*providerAccountsLoading/.test(providerHubHook),
+    'Provider Hub hook must preserve per-account catalog generations, credential filtering, removal invalidation and selected-model cleanup.');
+  requireCheck(app.includes('import { useWorkspaceRecords } from "./hooks/useWorkspaceRecords";')
+    && app.includes('} = useWorkspaceRecords({ showToast });')
+    && !app.includes('const [projects, setProjects]')
+    && !app.includes('const [conversations, setConversations]')
+    && !app.includes('const refreshProjects = useCallback')
+    && app.includes('replaceWorkspaceRecords(projectList, conversationList, attachmentList)')
+    && app.includes('completeWorkspaceRestore();')
+    && app.includes('reportWorkspaceLoadError(errorText(error));'),
+    'App must delegate workspace record ownership, refresh and restore status to the focused workspace hook.');
+  requireCheck(workspaceHook.includes('const [projects, setProjects] = useState<ProjectRecord[]>([])')
+    && workspaceHook.includes('const [conversations, setConversations] = useState<ConversationSummary[]>([])')
+    && workspaceHook.includes('const [attachments, setAttachments] = useState<AttachmentRecord[]>([])')
+    && workspaceHook.includes('const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false)')
+    && workspaceHook.includes('const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null)')
+    && workspaceHook.includes('const refreshConversations = useCallback(async () =>')
+    && workspaceHook.includes('const refreshProjects = useCallback(async () =>')
+    && workspaceHook.includes('const refreshAttachments = useCallback(async () =>')
+    && workspaceHook.includes('Promise.all([refreshProjects(), refreshConversations(), refreshAttachments()])')
+    && workspaceHook.includes('const replaceWorkspaceRecords = useCallback(')
+    && workspaceHook.includes('const completeWorkspaceRestore = useCallback(() => {')
+    && workspaceHook.includes('setWorkspaceRestoreComplete(true)')
+    && workspaceHook.includes('const reportWorkspaceLoadError = useCallback((message: string)'),
+    'Workspace hook must own all three record collections, individual refreshes, retry and startup restore/error lifecycle.');
+  requireCheck(app.includes('import { loadNativeBridge, type DatabaseMaintenanceCommand, type NativeInvoke } from "./lib/nativeBridge";')
+    && app.includes('await loadNativeBridge()')
+    && app.includes('let invoke: NativeInvoke;')
+    && app.includes('command: DatabaseMaintenanceCommand')
+    && !app.includes('import("@tauri-apps/api/core")')
+    && !app.includes('typeof import("@tauri-apps/api/core").invoke')
+    && providerHubHook.includes('import { loadNativeBridge } from "../lib/nativeBridge";')
+    && workspaceHook.includes('import { loadNativeBridge } from "../lib/nativeBridge";')
+    && !providerHubHook.includes('import("@tauri-apps/api/core")')
+    && !workspaceHook.includes('import("@tauri-apps/api/core")'),
+    'App and workspace/provider hooks must load the centralized typed native bridge instead of importing Tauri core independently.');
+  requireCheck(nativeBridge.includes('export interface NativeCommandMap')
+    && nativeBridge.includes('export type NativeCommandName = keyof NativeCommandMap;')
+    && nativeBridge.includes('export type NativeInvoke = <K extends NativeCommandName>')
+    && nativeBridge.includes('export type DatabaseMaintenanceCommand =')
+    && nativeBridge.includes('send_provider_message: NativeCommandContract<{ request: NativeProviderMessageInput }, void>;')
+    && nativeBridge.includes('cancel_provider_request: NativeCommandContract<{ requestId: string }, boolean>;')
+    && nativeBridge.includes('update_message: NativeCommandContract<{')
+    && nativeBridge.includes('get_project_permissions: NativeCommandContract<{ projectId: string }, ProjectPermissions>;')
+    && nativeBridge.includes('set_project_permissions: NativeCommandContract<{ projectId: string; readAccess: boolean; writeAccess: boolean }, ProjectPermissions>;')
+    && nativeBridge.includes('install_signed_update: NativeCommandContract<{ expectedVersion: string }, void>;')
+    && nativeBridge.includes('write_terminal_input: NativeCommandContract<{ sessionId: string; data: string }, void>;')
+    && nativeBridge.includes('resize_terminal_session: NativeCommandContract<{ sessionId: string; cols: number; rows: number }, void>;')
+    && nativeBridge.includes('list_available_project_checks: NativeCommandContract<{ projectId: string }, AvailableProjectCheck[]>;')
+    && nativeBridge.includes('create_terminal_session: NativeCommandContract<{ request: CreateTerminalRequest }, TerminalSessionInfo>;')
+    && nativeBridge.includes('inspect_project_git: NativeCommandContract<{ projectId: string; operation: "status" | "diff" | "log" }, DeveloperCommandResult>;')
+    && nativeBridge.includes('prepare_project_check: NativeCommandContract<{ projectId: string; action: string }, ProjectCheckProposal>;')
+    && nativeBridge.includes('run_prepared_project_check: NativeCommandContract<{ proposalId: string }, DeveloperCommandResult>;')
+    && nativeBridge.includes('computer_get_status: NativeCommandContract<undefined, ComputerStatus>;')
+    && nativeBridge.includes('computer_set_enabled: NativeCommandContract<{ enabled: boolean; expectedGeneration: number }, ComputerStatus>;')
+    && nativeBridge.includes('computer_emergency_stop: NativeCommandContract<undefined, ComputerStatus>;')
+    && nativeBridge.includes('computer_discard_action: NativeCommandContract<{ actionId: string }, ComputerStatus>;')
+    && nativeBridge.includes('computer_capture_screen: NativeCommandContract<{ expectedGeneration: number }, ScreenCapture>;')
+    && nativeBridge.includes('computer_inspect_ui_tree: NativeCommandContract<{ expectedGeneration: number }, UiTreeSnapshot>;')
+    && nativeBridge.includes('computer_prepare_action: NativeCommandContract<{ action: ComputerAction; expectedGeneration: number }, PreparedComputerAction>;')
+    && nativeBridge.includes('computer_approve_action: NativeCommandContract<{ actionId: string }, ComputerActionResult>;')
+    && nativeBridge.includes('list_agent_tasks: NativeCommandContract<undefined, AgentTaskSummary[]>;')
+    && nativeBridge.includes('list_pending_tool_approvals: NativeCommandContract<undefined, ToolApprovalRecord[]>;')
+    && nativeBridge.includes('load_agent_task: NativeCommandContract<{ taskId: string }, AgentTaskDetail>;')
+    && nativeBridge.includes('create_agent_task: NativeCommandContract<{ projectId: string; conversationId: string | null; title: string; goal: string; mode: "plan" | "agent" | "goal" }, AgentTaskRecord>;')
+    && nativeBridge.includes('load_latest_agent_run: NativeCommandContract<{ taskId: string }, AgentRunSnapshot | null>;')
+    && nativeBridge.includes('update_agent_task_action: NativeCommandContract<{ taskId: string; action: "pause" | "resume" | "complete" | "cancel" }, AgentTaskRecord>;')
+    && nativeBridge.includes('generate_agent_plan: NativeCommandContract<{ taskId: string; provider: string; accountId: string; model: string }, AgentTaskDetail>;')
+    && nativeBridge.includes('start_agent_run: NativeCommandContract<{ taskId: string; provider: string; accountId: string; model: string }, AgentRunStartResult>;')
+    && nativeBridge.includes('resume_agent_run: NativeCommandContract<{ runId: string }, AgentRunStartResult>;')
+    && nativeBridge.includes('add_agent_step: NativeCommandContract<{ taskId: string; title: string; description?: string | null }, AgentStepRecord>;')
+    && nativeBridge.includes('update_agent_step_status: NativeCommandContract<{ stepId: string; status: "running" | "completed" | "failed" | "skipped"; resultSummary?: string | null }, AgentStepRecord>;')
+    && nativeBridge.includes('decide_tool_approval: NativeCommandContract<{ approvalId: string; approved: boolean }, ToolApprovalRecord>;')
+    && nativeBridge.includes('execute_project_tool: NativeCommandContract<{ executionId: string }, ToolExecutionResult>;')
+    && nativeBridge.includes('export async function loadNativeBridge(): Promise<NativeBridge>')
+    && nativeBridge.includes('save_mcp_server: NativeCommandContract<{ input: SaveMcpServerInput }, McpServerRecord>;')
+    && nativeBridge.includes('list_mcp_servers: NativeCommandContract<undefined, McpServerRecord[]>;')
+    && nativeBridge.includes('connect_mcp_server: NativeCommandContract<{ serverId: string }, McpToolRecord[]>;')
+    && nativeBridge.includes('disconnect_mcp_server: NativeCommandContract<{ serverId: string }, void>;')
+    && nativeBridge.includes('refresh_mcp_tools: NativeCommandContract<{ serverId: string }, McpToolRecord[]>;')
+    && nativeBridge.includes('list_mcp_tools: NativeCommandContract<{ serverId: string }, McpToolRecord[]>;')
+    && nativeBridge.includes('set_mcp_server_trust: NativeCommandContract<{ serverId: string; trusted: boolean }, void>;')
+    && nativeBridge.includes('set_mcp_server_enabled: NativeCommandContract<{ serverId: string; enabled: boolean }, void>;')
+    && nativeBridge.includes('remove_mcp_server: NativeCommandContract<{ serverId: string }, void>;')
+    && nativeBridge.includes('prepare_mcp_tool_call: NativeCommandContract<{ input: PrepareMcpToolCallInput }, McpApprovalRecord>;')
+    && nativeBridge.includes('decide_mcp_tool_approval: NativeCommandContract<{ approvalId: string; approved: boolean }, void>;')
+    && nativeBridge.includes('execute_approved_mcp_tool: NativeCommandContract<{ approvalId: string }, McpApprovalRecord>;')
+    && nativeBridge.includes('list_mcp_approval_history: NativeCommandContract<{ serverId: string }, McpApprovalRecord[]>;')
+    && nativeBridge.includes('scan_skills: NativeCommandContract<{ projectId: string | null }, string[]>;')
+    && nativeBridge.includes('list_skills: NativeCommandContract<{ projectId: string | null }, SkillRecord[]>;')
+    && nativeBridge.includes('set_skill_state: NativeCommandContract<{ skillId: string; trusted: boolean; enabled: boolean }, SkillRecord>;')
+    && nativeBridge.includes('preview_skill_content: NativeCommandContract<{ skillId: string }, SkillContent>;')
+    && nativeBridge.includes('read_skill_content: NativeCommandContract<{ skillId: string }, SkillContent>;')
+    && nativeBridge.includes('remove_skill: NativeCommandContract<{ skillId: string }, void>;')
+    && nativeBridge.includes('const core = await import("@tauri-apps/api/core");'),
+    'Native bridge must bind command names, argument/result contracts and the lazy Tauri core loader in one typed map.');
+  requireCheck(projectPermissionPanel.includes('import { loadNativeBridge } from "../lib/nativeBridge";')
+    && projectPermissionPanel.includes('invoke("get_project_permissions", { projectId })')
+    && projectPermissionPanel.includes('invoke("set_project_permissions", {')
+    && !projectPermissionPanel.includes('import("@tauri-apps/api/core")')
+    && secondaryPage.includes('import { loadNativeBridge } from "../lib/nativeBridge";')
+    && secondaryPage.includes('invoke("install_signed_update", { expectedVersion: availableUpdate.version })')
+    && !secondaryPage.includes('import { invoke } from "@tauri-apps/api/core";'),
+    'Project permissions and signed-update installation must use the typed native bridge.');
+  requireCheck(pluginsPanel.includes('import { invokeNative, loadNativeBridge } from "../lib/nativeBridge";')
+    && pluginsPanel.includes('from "../lib/pluginTypes"')
+    && pluginsPanel.includes('invokeNative("list_mcp_servers")')
+    && pluginsPanel.includes('invokeNative("list_skills", { projectId: activeProjectId })')
+    && pluginsPanel.includes('invokeNative("list_mcp_tools", { serverId')
+    && pluginsPanel.includes('invokeNative("list_mcp_approval_history", { serverId')
+    && pluginsPanel.includes('invokeNative("save_mcp_server", {')
+    && pluginsPanel.includes('invokeNative("connect_mcp_server", { serverId: server.id })')
+    && pluginsPanel.includes('invokeNative("disconnect_mcp_server", { serverId: server.id })')
+    && pluginsPanel.includes('invokeNative("set_mcp_server_trust", { serverId: server.id, trusted })')
+    && pluginsPanel.includes('invokeNative("set_mcp_server_enabled", { serverId: server.id, enabled })')
+    && pluginsPanel.includes('invokeNative("remove_mcp_server", { serverId: server.id })')
+    && pluginsPanel.includes('invokeNative("refresh_mcp_tools", { serverId: server.id })')
+    && pluginsPanel.includes('invokeNative("prepare_mcp_tool_call", {')
+    && pluginsPanel.includes('invokeNative("decide_mcp_tool_approval", { approvalId: pendingApproval.id, approved })')
+    && pluginsPanel.includes('invokeNative("execute_approved_mcp_tool", { approvalId: pendingApproval.id })')
+    && pluginsPanel.includes('invokeNative("scan_skills", { projectId: activeProjectId })')
+    && pluginsPanel.includes('invokeNative("preview_skill_content", { skillId: skill.id })')
+    && pluginsPanel.includes('invokeNative("set_skill_state", { skillId: skill.id, trusted, enabled })')
+    && pluginsPanel.includes('invokeNative("remove_skill", { skillId: skill.id })')
+    && pluginsPanel.includes('!(await loadNativeBridge()).isTauri()')
+    && pluginsPanel.includes('if (!runtimeReady) {')
+    && !pluginsPanel.includes('@tauri-apps/api/core')
+    && !pluginsPanel.includes('invoke<'),
+    'PluginsPanel must use typed MCP/Skills commands and retain native-only operation guards.');
+  requireCheck(pluginTypes.includes('export interface McpServerRecord')
+    && pluginTypes.includes('export interface McpToolRecord')
+    && pluginTypes.includes('export interface McpApprovalRecord')
+    && pluginTypes.includes('export interface SaveMcpServerInput')
+    && pluginTypes.includes('export interface PrepareMcpToolCallInput')
+    && pluginTypes.includes('export interface SkillRecord')
+    && pluginTypes.includes('export interface SkillContent'),
+    'MCP server/tool/approval and Skills records and inputs must live in a shared plugin DTO module.');
+  requireCheck(terminalWorkspace.includes('import { invokeNative } from "../lib/nativeBridge";')
+    && terminalWorkspace.includes('from "../lib/terminalTypes"')
+    && terminalWorkspace.includes('invokeNative("write_terminal_input"')
+    && terminalWorkspace.includes('invokeNative("resize_terminal_session"')
+    && terminalWorkspace.includes('invokeNative("list_available_project_checks"')
+    && terminalWorkspace.includes('invokeNative("create_terminal_session"')
+    && terminalWorkspace.includes('invokeNative("inspect_project_git"')
+    && terminalWorkspace.includes('invokeNative("prepare_project_check"')
+    && terminalWorkspace.includes('invokeNative("run_prepared_project_check"')
+    && !terminalWorkspace.includes('@tauri-apps/api/core'),
+    'TerminalWorkspace must use typed native bridge commands and shared Terminal DTOs.');
+  requireCheck(terminalTypes.includes('export interface CreateTerminalRequest')
+    && terminalTypes.includes('export interface TerminalSessionInfo')
+    && terminalTypes.includes('export interface DeveloperCommandResult')
+    && terminalTypes.includes('export interface AvailableProjectCheck')
+    && terminalTypes.includes('export interface ProjectCheckProposal')
+    && terminalTypes.includes('export interface TerminalEvent'),
+    'Terminal IPC request/response/event DTOs must be defined once in the shared terminal types module.');
+  requireCheck(computerControl.includes('import { loadNativeBridge, type NativeCommandName, type NativeCommandResult, type NativeInvokeArgs } from "../lib/nativeBridge";')
+    && computerControl.includes('from "../lib/computerTypes"')
+    && computerControl.includes('type ComputerControlCommand = Extract<NativeCommandName,')
+    && computerControl.includes('if (!bridge.isTauri()) throw new Error("This action is available only in the native Windows desktop app.")')
+    && computerControl.includes('return bridge.invoke(command, ...args);')
+    && computerControl.includes('const action: ComputerAction =')
+    && computerControl.includes('invoke("computer_emergency_stop")')
+    && computerControl.includes('invoke("computer_prepare_action", { action, expectedGeneration })')
+    && computerControl.includes('invoke("computer_approve_action", { actionId: prepared.id })')
+    && computerControl.includes('invoke("computer_discard_action", { actionId: prepared.id })')
+    && computerControl.includes('controlEpochRef.current += 1')
+    && computerControl.includes('statusRequestRef.current += 1')
+    && computerControl.includes('preparedRef.current = null')
+    && !computerControl.includes('@tauri-apps/api/core')
+    && !computerControl.includes('invoke<'),
+    'Computer Control must use command-scoped typed IPC while preserving its generation guards, one-time approval and emergency-stop invalidation.');
+  requireCheck(agentTasksPage.includes('import { invokeNative } from "../lib/nativeBridge";')
+    && agentTasksPage.includes('invokeNative("list_agent_tasks")')
+    && agentTasksPage.includes('invokeNative("list_pending_tool_approvals")')
+    && agentTasksPage.includes('invokeNative("load_agent_task", { taskId')
+    && agentTasksPage.includes('invokeNative("create_agent_task", {')
+    && agentTasksPage.includes('invokeNative("load_latest_agent_run", { taskId')
+    && agentTasksPage.includes('invokeNative("update_agent_task_action", {')
+    && agentTasksPage.includes('invokeNative("generate_agent_plan", {')
+    && agentTasksPage.includes('invokeNative("start_agent_run", {')
+    && agentTasksPage.includes('invokeNative("resume_agent_run", {')
+    && agentTasksPage.includes('invokeNative("add_agent_step", {')
+    && agentTasksPage.includes('invokeNative("update_agent_step_status", {')
+    && agentTasksPage.includes('invokeNative("decide_tool_approval", {')
+    && agentTasksPage.includes('invokeNative("execute_project_tool", {')
+    && agentTasksPage.includes('import("@tauri-apps/api/event")')
+    && agentTasksPage.includes('listen<AgentRunEvent>("xyloraq-agent-run"')
+    && !agentTasksPage.includes('@tauri-apps/api/core')
+    && !agentTasksPage.includes('invoke<'),
+    'Agent Tasks must use mapped command contracts while preserving the dedicated run-event listener.');
+  requireCheck(agentTypes.includes('export interface AgentRunStartResult')
+    && agentTypes.includes('export interface AgentRunEvent')
+    && agentTypes.includes('export interface AgentRunSnapshot')
+    && agentTypes.includes('export interface AgentTaskDetail')
+    && agentTypes.includes('export interface ToolApprovalRecord')
+    && agentTypes.includes('export interface ToolExecutionResult'),
+    'Agent Tasks IPC must reuse shared Rust-aligned records and the explicit run-start result type.');
+  requireCheck(computerTypes.includes('export interface ComputerStatus')
+    && computerTypes.includes('export interface ScreenCapture')
+    && computerTypes.includes('export interface UiElementSummary')
+    && computerTypes.includes('export interface UiTreeSnapshot')
+    && computerTypes.includes('export interface PreparedComputerAction')
+    && computerTypes.includes('export interface ComputerActionResult')
+    && computerTypes.includes('export type ComputerAction =')
+    && computerTypes.includes('export type ComputerActionKind = ComputerAction["kind"];')
+    && computerTypes.includes('{ kind: "click"; x: number; y: number; button: string }')
+    && computerTypes.includes('{ kind: "typeText"; text: string }')
+    && computerTypes.includes('{ kind: "pressKey"; key: string }')
+    && computerTypes.includes('{ kind: "scroll"; x: number; y: number; delta: number }'),
+    'Computer Control DTOs and input variants must be explicitly typed in one shared module.');
   requireCheck(/role="tablist"[^>]*onKeyDown=\{handleExtensionTabKeyDown\}/.test(pluginsPanel)
     && pluginsPanel.includes('ArrowRight') && pluginsPanel.includes('ArrowLeft')
     && pluginsPanel.includes('Home') && pluginsPanel.includes('End')
@@ -807,10 +1064,31 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
   };
+  fixture.appPreferences = 'function readThemePreference(): ThemePreference; function readMotionPreference(): MotionPreference; function readSidebarCollapsed(): boolean; function readSidebarWidth(): number | null; window.matchMedia("(prefers-color-scheme: dark)"); window.addEventListener("resize", updateViewportWidth, { passive: true }); window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference); document.documentElement.dataset.motionPreference = motionPreference; window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed)); resetSidebarPreferredWidth';
+  fixture.app += 'import { useAppPreferences } from "./hooks/useAppPreferences"; const { dark, themePreference, setThemePreference, motionPreference, setMotionPreference } = useAppPreferences();';
+  fixture.styleEntry = '@import "./tokens-base.css";\n@import "./shell-layout.css";\n@import "./feature-styles.css";\n@import "./shared-components.css";';
+  fixture.toastHook = 'export function useToast() { const [toast, setToast] = useState<ToastMessage | null>(null); const showToast = useCallback((text: string) => setToast({ id: Date.now(), text }), []); const dismissToast = useCallback(() => setToast(null), []); window.setTimeout(() => setToast(null), 4200); return { toast, showToast, dismissToast }; }';
+  fixture.app += 'import { useToast } from "./hooks/useToast"; const { toast, showToast, dismissToast } = useToast();';
+  fixture.app += 'import { useProviderHub } from "./hooks/useProviderHub"; const { providerAccounts, providerAccountsLoading, providerAccountsError, models, modelsLoadingByAccount, modelErrorsByAccount, refreshProviderModels, refreshProviderAccounts, retryProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderHub({ showToast, selectedModel, setSelectedModel }); onRetryProviderAccounts={retryProviderAccounts};';
+  fixture.providerHubHook = 'export function useProviderHub({ showToast, selectedModel, setSelectedModel }: UseProviderHubOptions) { const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([]); const [models, setModels] = useState<AiModel[]>([]); const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map()); if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length; if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue; for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId); const configured = accounts.filter((account) => account.credentialConfigured); nextProviderCatalogGeneration(account.id);\n    await invoke<void>("remove_provider_account", { provider: account.provider, accountId: account.id }); if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel(""); return { providerAccounts, providerAccountsLoading, providerAccountsError, models, modelsLoadingByAccount, modelErrorsByAccount, refreshProviderModels, refreshProviderAccounts, retryProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount }; }';
+  fixture.app = fixture.app.replace('setWorkspaceRestoreComplete(true)', 'completeWorkspaceRestore()');
+  fixture.app += 'import { useWorkspaceRecords } from "./hooks/useWorkspaceRecords"; const { projects, conversations, attachments, workspaceRestoreComplete, workspaceLoadError, refreshConversations, refreshProjects, refreshAttachments, retryWorkspaceLoad, replaceWorkspaceRecords, completeWorkspaceRestore, reportWorkspaceLoadError } = useWorkspaceRecords({ showToast }); replaceWorkspaceRecords(projectList, conversationList, attachmentList); completeWorkspaceRestore(); reportWorkspaceLoadError(errorText(error));';
+  fixture.workspaceHook = 'export function useWorkspaceRecords({ showToast }) { const [projects, setProjects] = useState<ProjectRecord[]>([]); const [conversations, setConversations] = useState<ConversationSummary[]>([]); const [attachments, setAttachments] = useState<AttachmentRecord[]>([]); const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false); const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null); const refreshConversations = useCallback(async () => {}); const refreshProjects = useCallback(async () => {}); const refreshAttachments = useCallback(async () => {}); const retryWorkspaceLoad = useCallback(() => { void Promise.all([refreshProjects(), refreshConversations(), refreshAttachments()]).then(() => { completeWorkspaceRestore(); }).catch((error) => { setWorkspaceLoadError(message); }); }); const replaceWorkspaceRecords = useCallback(() => {}); const completeWorkspaceRestore = useCallback(() => { setWorkspaceLoadError(null); setWorkspaceRestoreComplete(true); }); const reportWorkspaceLoadError = useCallback((message: string) => { setWorkspaceLoadError(message); }); }';
+  fixture.app += 'import { loadNativeBridge, type DatabaseMaintenanceCommand, type NativeInvoke } from "./lib/nativeBridge"; let invoke: NativeInvoke; const nativeCore = await loadNativeBridge(); const invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => nativeCore.invoke(command);';
+  fixture.providerHubHook += 'import { loadNativeBridge } from "../lib/nativeBridge"; const bridge = await loadNativeBridge();';
+  fixture.workspaceHook += 'import { loadNativeBridge } from "../lib/nativeBridge"; const bridge = await loadNativeBridge();';
+  fixture.nativeBridge = 'export interface NativeCommandMap { send_provider_message: NativeCommandContract<{ request: NativeProviderMessageInput }, void>; cancel_provider_request: NativeCommandContract<{ requestId: string }, boolean>; update_message: NativeCommandContract<{ messageId: string; content: string; status: "streaming" | "complete" | "error" | "cancelled" }, void>; get_project_permissions: NativeCommandContract<{ projectId: string }, ProjectPermissions>; set_project_permissions: NativeCommandContract<{ projectId: string; readAccess: boolean; writeAccess: boolean }, ProjectPermissions>; install_signed_update: NativeCommandContract<{ expectedVersion: string }, void>; write_terminal_input: NativeCommandContract<{ sessionId: string; data: string }, void>; resize_terminal_session: NativeCommandContract<{ sessionId: string; cols: number; rows: number }, void>; list_available_project_checks: NativeCommandContract<{ projectId: string }, AvailableProjectCheck[]>; create_terminal_session: NativeCommandContract<{ request: CreateTerminalRequest }, TerminalSessionInfo>; inspect_project_git: NativeCommandContract<{ projectId: string; operation: "status" | "diff" | "log" }, DeveloperCommandResult>; prepare_project_check: NativeCommandContract<{ projectId: string; action: string }, ProjectCheckProposal>; run_prepared_project_check: NativeCommandContract<{ proposalId: string }, DeveloperCommandResult>; computer_get_status: NativeCommandContract<undefined, ComputerStatus>; computer_set_enabled: NativeCommandContract<{ enabled: boolean; expectedGeneration: number }, ComputerStatus>; computer_emergency_stop: NativeCommandContract<undefined, ComputerStatus>; computer_discard_action: NativeCommandContract<{ actionId: string }, ComputerStatus>; computer_capture_screen: NativeCommandContract<{ expectedGeneration: number }, ScreenCapture>; computer_inspect_ui_tree: NativeCommandContract<{ expectedGeneration: number }, UiTreeSnapshot>; computer_prepare_action: NativeCommandContract<{ action: ComputerAction; expectedGeneration: number }, PreparedComputerAction>; computer_approve_action: NativeCommandContract<{ actionId: string }, ComputerActionResult>; list_agent_tasks: NativeCommandContract<undefined, AgentTaskSummary[]>; list_pending_tool_approvals: NativeCommandContract<undefined, ToolApprovalRecord[]>; load_agent_task: NativeCommandContract<{ taskId: string }, AgentTaskDetail>; create_agent_task: NativeCommandContract<{ projectId: string; conversationId: string | null; title: string; goal: string; mode: "plan" | "agent" | "goal" }, AgentTaskRecord>; load_latest_agent_run: NativeCommandContract<{ taskId: string }, AgentRunSnapshot | null>; update_agent_task_action: NativeCommandContract<{ taskId: string; action: "pause" | "resume" | "complete" | "cancel" }, AgentTaskRecord>; generate_agent_plan: NativeCommandContract<{ taskId: string; provider: string; accountId: string; model: string }, AgentTaskDetail>; start_agent_run: NativeCommandContract<{ taskId: string; provider: string; accountId: string; model: string }, AgentRunStartResult>; resume_agent_run: NativeCommandContract<{ runId: string }, AgentRunStartResult>; add_agent_step: NativeCommandContract<{ taskId: string; title: string; description?: string | null }, AgentStepRecord>; update_agent_step_status: NativeCommandContract<{ stepId: string; status: "running" | "completed" | "failed" | "skipped"; resultSummary?: string | null }, AgentStepRecord>; decide_tool_approval: NativeCommandContract<{ approvalId: string; approved: boolean }, ToolApprovalRecord>; execute_project_tool: NativeCommandContract<{ executionId: string }, ToolExecutionResult>; save_mcp_server: NativeCommandContract<{ input: SaveMcpServerInput }, McpServerRecord>; list_mcp_servers: NativeCommandContract<undefined, McpServerRecord[]>; connect_mcp_server: NativeCommandContract<{ serverId: string }, McpToolRecord[]>; disconnect_mcp_server: NativeCommandContract<{ serverId: string }, void>; refresh_mcp_tools: NativeCommandContract<{ serverId: string }, McpToolRecord[]>; list_mcp_tools: NativeCommandContract<{ serverId: string }, McpToolRecord[]>; set_mcp_server_trust: NativeCommandContract<{ serverId: string; trusted: boolean }, void>; set_mcp_server_enabled: NativeCommandContract<{ serverId: string; enabled: boolean }, void>; remove_mcp_server: NativeCommandContract<{ serverId: string }, void>; prepare_mcp_tool_call: NativeCommandContract<{ input: PrepareMcpToolCallInput }, McpApprovalRecord>; decide_mcp_tool_approval: NativeCommandContract<{ approvalId: string; approved: boolean }, void>; execute_approved_mcp_tool: NativeCommandContract<{ approvalId: string }, McpApprovalRecord>; list_mcp_approval_history: NativeCommandContract<{ serverId: string }, McpApprovalRecord[]>; scan_skills: NativeCommandContract<{ projectId: string | null }, string[]>; list_skills: NativeCommandContract<{ projectId: string | null }, SkillRecord[]>; set_skill_state: NativeCommandContract<{ skillId: string; trusted: boolean; enabled: boolean }, SkillRecord>; preview_skill_content: NativeCommandContract<{ skillId: string }, SkillContent>; read_skill_content: NativeCommandContract<{ skillId: string }, SkillContent>; remove_skill: NativeCommandContract<{ skillId: string }, void>; } export type NativeCommandName = keyof NativeCommandMap; export type NativeInvoke = <K extends NativeCommandName>(command: K) => Promise<NativeCommandMap[K]["result"]>; export type DatabaseMaintenanceCommand = "backup_database" | "check_database_integrity" | "verify_database_backup" | "stage_database_restore" | "cancel_staged_database_restore"; export async function loadNativeBridge(): Promise<NativeBridge> { const core = await import("@tauri-apps/api/core"); }';
+  fixture.terminalWorkspace += 'import { invokeNative } from "../lib/nativeBridge"; import type { TerminalSessionInfo, DeveloperCommandResult } from "../lib/terminalTypes"; await invokeNative("write_terminal_input", { sessionId, data }); await invokeNative("resize_terminal_session", { sessionId, cols, rows }); await invokeNative("list_available_project_checks", { projectId }); await invokeNative("create_terminal_session", { request }); await invokeNative("inspect_project_git", { projectId, operation }); await invokeNative("prepare_project_check", { projectId, action }); await invokeNative("run_prepared_project_check", { proposalId });';
+  fixture.agentTypes = 'export interface AgentRunStartResult { runId: string; taskId: string; maxActions: number; status: string; } export interface AgentRunEvent {} export interface AgentRunSnapshot {} export interface AgentTaskDetail {} export interface ToolApprovalRecord {} export interface ToolExecutionResult {}';
+  fixture.agentTasksPage += 'import { invokeNative } from "../lib/nativeBridge"; import("@tauri-apps/api/event").then(({ listen }) => listen<AgentRunEvent>("xyloraq-agent-run", async ({ payload }) => {})); await invokeNative("list_agent_tasks"); await invokeNative("list_pending_tool_approvals"); await invokeNative("load_agent_task", { taskId }); await invokeNative("create_agent_task", { projectId, conversationId: null, title, goal, mode: "plan" }); await invokeNative("load_latest_agent_run", { taskId }); await invokeNative("update_agent_task_action", { taskId, action: "pause" }); await invokeNative("generate_agent_plan", { taskId, provider, accountId, model }); await invokeNative("start_agent_run", { taskId, provider, accountId, model }); await invokeNative("resume_agent_run", { runId }); await invokeNative("add_agent_step", { taskId, title, description: "" }); await invokeNative("update_agent_step_status", { stepId, status: "completed", resultSummary: "" }); await invokeNative("decide_tool_approval", { approvalId, approved }); await invokeNative("execute_project_tool", { executionId });';
+  fixture.computerTypes = 'export interface ComputerStatus {} export interface ScreenCapture {} export interface UiElementSummary {} export interface UiTreeSnapshot {} export interface PreparedComputerAction {} export interface ComputerActionResult {} export type ComputerAction = { kind: "click"; x: number; y: number; button: string } | { kind: "typeText"; text: string } | { kind: "pressKey"; key: string } | { kind: "scroll"; x: number; y: number; delta: number };';
+  fixture.computerControl += 'import { loadNativeBridge, type NativeCommandName, type NativeCommandResult, type NativeInvokeArgs } from "../lib/nativeBridge"; import type { ComputerAction } from "../lib/computerTypes"; type ComputerControlCommand = Extract<NativeCommandName, "computer_get_status" | "computer_emergency_stop">; const invoke = async <K extends ComputerControlCommand>(command: K, ...args: NativeInvokeArgs<K>): Promise<NativeCommandResult<K>> => { const bridge = await loadNativeBridge(); if (!bridge.isTauri()) throw new Error("This action is available only in the native Windows desktop app."); return bridge.invoke(command, ...args); }; const action: ComputerAction = { kind: "click", x: 0, y: 0, button: "left" }; await invoke("computer_emergency_stop"); await invoke("computer_prepare_action", { action, expectedGeneration }); await invoke("computer_approve_action", { actionId: prepared.id }); await invoke("computer_discard_action", { actionId: prepared.id }); controlEpochRef.current += 1; statusRequestRef.current += 1; preparedRef.current = null;';
+  fixture.projectPermissionPanel = 'import { loadNativeBridge } from "../lib/nativeBridge"; const { invoke } = await loadNativeBridge(); const result = await invoke("get_project_permissions", { projectId }); await invoke("set_project_permissions", { projectId, readAccess, writeAccess });';
+  fixture.secondaryPage += 'import { loadNativeBridge } from "../lib/nativeBridge"; await invoke("install_signed_update", { expectedVersion: availableUpdate.version });';
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
   fixture.providerHubPanel = 'runtimeReady && accountsLoading; runtimeReady && accountsError; runtimeReady && !accountsLoading && !accountsError && accounts.length === 0; onRetry={onRetryAccounts}; !runtimeReady ? "Available in the native desktop app."';
-  fixture.app += 'const [providerAccountsLoading, setProviderAccountsLoading] = useState(true); const [providerAccountsError, setProviderAccountsError] = useState<string | null>(null); setProviderAccountsError(errorText(error)); onRetryProviderAccounts={retryProviderAccounts};';
+
   fixture.secondaryPage += 'accountsLoading={providerAccountsLoading} accountsError={providerAccountsError} onRetryAccounts={onRetryProviderAccounts} !runtimeReady ? "Native desktop runtime required"';
   fixture.agentTasksPage += 'const [loading, setLoading] = useState(true);';
   fixture.agentTasksPage += 'style={{ transform: `scaleX(${progress / 100})` }}';
@@ -823,10 +1101,47 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.secondaryPage += ' focusSetupRequested={focusProviderSetupRequested} openServerFormRequested={openMcpServerRequested} scanSkillsRequested={scanSkillsRequested} context={page === "library" || page === "plugins" ? activeProjectName : null} workspaceLoadError ?? "Restoring local project records';
   fixture.pluginsPanel += ' scanSkillsRequested: boolean; initialLoading || (busy && !servers.length) onRetry={() => void refreshAll()}';
   fixture.pluginsPanel += 'className="extension-panel"';
+  fixture.pluginTypes = 'export interface McpServerRecord {} export interface McpToolRecord {} export interface McpApprovalRecord {} export interface SaveMcpServerInput {} export interface PrepareMcpToolCallInput {} export interface SkillRecord {} export interface SkillContent {}';
+  fixture.pluginsPanel += 'import { invokeNative, loadNativeBridge } from "../lib/nativeBridge"; import type { McpApprovalRecord, McpServerRecord, McpToolRecord, SkillContent, SkillRecord } from "../lib/pluginTypes"; if (!runtimeReady || !(await loadNativeBridge()).isTauri()) { } if (!runtimeReady) { } await invokeNative("list_mcp_servers"); await invokeNative("list_skills", { projectId: activeProjectId }); await invokeNative("list_mcp_tools", { serverId }); await invokeNative("list_mcp_approval_history", { serverId }); await invokeNative("save_mcp_server", { input }); await invokeNative("connect_mcp_server", { serverId: server.id }); await invokeNative("disconnect_mcp_server", { serverId: server.id }); await invokeNative("set_mcp_server_trust", { serverId: server.id, trusted }); await invokeNative("set_mcp_server_enabled", { serverId: server.id, enabled }); await invokeNative("remove_mcp_server", { serverId: server.id }); await invokeNative("refresh_mcp_tools", { serverId: server.id }); await invokeNative("prepare_mcp_tool_call", { input }); await invokeNative("decide_mcp_tool_approval", { approvalId: pendingApproval.id, approved }); await invokeNative("execute_approved_mcp_tool", { approvalId: pendingApproval.id }); await invokeNative("scan_skills", { projectId: activeProjectId }); await invokeNative("preview_skill_content", { skillId: skill.id }); await invokeNative("set_skill_state", { skillId: skill.id, trusted, enabled }); await invokeNative("remove_skill", { skillId: skill.id });';
   fixture.terminalWorkspace += ' startSessionRequested={startSessionRequested} startSessionRequestConsumedRef.current = true contextLabel="WORKSPACE"';
   fixture.computerControl += ' captureRequested={captureRequested} captureRequestConsumedRef.current = true statusLoading && !status onRetry={() => void refreshStatus()}';
   fixture.agentTasksPage += ' loadError && ( retryLabel="Retry refresh" context={activeProjectName}';
   const unsafe = [
+    ['PluginsPanel bypasses typed native bridge', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('import { invokeNative, loadNativeBridge } from "../lib/nativeBridge";', 'import { invoke } from "@tauri-apps/api/core";') }],
+    ['MCP tool approval execution command contract missing', { ...fixture, nativeBridge: fixture.nativeBridge.replace('execute_approved_mcp_tool: NativeCommandContract<{ approvalId: string }, McpApprovalRecord>;', '') }],
+    ['Skills permission command missing from native command map', { ...fixture, nativeBridge: fixture.nativeBridge.replace('set_skill_state: NativeCommandContract<{ skillId: string; trusted: boolean; enabled: boolean }, SkillRecord>;', '') }],
+    ['PluginsPanel no longer checks native runtime before MCP operation', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('!(await loadNativeBridge()).isTauri()', 'true') }],
+
+    ['Agent Tasks bypasses the typed native bridge', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('import { invokeNative } from "../lib/nativeBridge";', '') }],
+    ['Agent run start contract loses the native run-start DTO', { ...fixture, nativeBridge: fixture.nativeBridge.replace('start_agent_run: NativeCommandContract<{ taskId: string; provider: string; accountId: string; model: string }, AgentRunStartResult>;', 'start_agent_run: NativeCommandContract<{ taskId: string; provider: string; accountId: string; model: string }, void>;') }],
+    ['Agent approval execution command missing', { ...fixture, nativeBridge: fixture.nativeBridge.replace('execute_project_tool: NativeCommandContract<{ executionId: string }, ToolExecutionResult>;', '') }],
+    ['Computer Control bypasses the typed native bridge', { ...fixture, computerControl: fixture.computerControl.replace('import { loadNativeBridge, type NativeCommandName, type NativeCommandResult, type NativeInvokeArgs } from "../lib/nativeBridge";', '') }],
+    ['Computer Control loses its Windows runtime guard', { ...fixture, computerControl: fixture.computerControl.replace('if (!bridge.isTauri()) throw new Error("This action is available only in the native Windows desktop app.");', '') }],
+    ['Computer emergency stop response is incorrectly typed void', { ...fixture, nativeBridge: fixture.nativeBridge.replace('computer_emergency_stop: NativeCommandContract<undefined, ComputerStatus>;', 'computer_emergency_stop: NativeCommandContract<undefined, void>;') }],
+    ['Computer action preparation loses the generation token', { ...fixture, nativeBridge: fixture.nativeBridge.replace('computer_prepare_action: NativeCommandContract<{ action: ComputerAction; expectedGeneration: number }, PreparedComputerAction>;', 'computer_prepare_action: NativeCommandContract<{ action: ComputerAction }, PreparedComputerAction>;') }],
+    ['Computer Control approval no longer performs one-time action approval', { ...fixture, computerControl: fixture.computerControl.replace('invoke("computer_approve_action", { actionId: prepared.id })', 'invoke("computer_prepare_action", { actionId: prepared.id })') }],
+
+    ['App no longer delegates preferences to the focused hook', { ...fixture, app: fixture.app.replace('} = useAppPreferences();', '} = useLegacyPreferences();') }],
+    ['App stores notification state outside the toast hook', { ...fixture, app: fixture.app.replace('const { toast, showToast, dismissToast } = useToast();', 'const [toast, setToast] = useState(null);') }],
+    ['toast hook no longer auto-dismisses notifications', { ...fixture, toastHook: fixture.toastHook.replace('window.setTimeout(() => setToast(null), 4200);', '') }],
+    ['App bypasses the Provider Hub state hook', { ...fixture, app: fixture.app.replace('import { useProviderHub } from "./hooks/useProviderHub";', '') }],
+    ['App bypasses the workspace records hook', { ...fixture, app: fixture.app.replace('import { useWorkspaceRecords } from "./hooks/useWorkspaceRecords";', '') }],
+    ['terminal workspace bypasses typed native bridge', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('import { invokeNative } from "../lib/nativeBridge";', 'import { invoke } from "@tauri-apps/api/core";') }],
+    ['native command map omits terminal session creation contract', { ...fixture, nativeBridge: fixture.nativeBridge.replace('create_terminal_session: NativeCommandContract<{ request: CreateTerminalRequest }, TerminalSessionInfo>;', '') }],
+    ['project permission panel bypasses typed native bridge', { ...fixture, projectPermissionPanel: fixture.projectPermissionPanel.replace('import { loadNativeBridge } from "../lib/nativeBridge";', 'const core = await import("@tauri-apps/api/core");') }],
+    ['signed updater bypasses typed native bridge', { ...fixture, secondaryPage: fixture.secondaryPage.replace('import { loadNativeBridge } from "../lib/nativeBridge";', 'import { invoke } from "@tauri-apps/api/core";') }],
+    ['native command map omits project permission setter', { ...fixture, nativeBridge: fixture.nativeBridge.replace('set_project_permissions: NativeCommandContract<{ projectId: string; readAccess: boolean; writeAccess: boolean }, ProjectPermissions>;', '') }],
+    ['App bypasses the typed native bridge', { ...fixture, app: fixture.app.replace('import { loadNativeBridge, type DatabaseMaintenanceCommand, type NativeInvoke } from "./lib/nativeBridge";', '') }],
+    ['Provider hook imports Tauri core outside the native bridge', { ...fixture, providerHubHook: fixture.providerHubHook.replace('import { loadNativeBridge } from "../lib/nativeBridge";', 'const core = await import("@tauri-apps/api/core");') }],
+    ['Workspace hook imports Tauri core outside the native bridge', { ...fixture, workspaceHook: fixture.workspaceHook.replace('import { loadNativeBridge } from "../lib/nativeBridge";', 'const core = await import("@tauri-apps/api/core");') }],
+    ['native command map omits provider message contract', { ...fixture, nativeBridge: fixture.nativeBridge.replace('send_provider_message: NativeCommandContract<{ request: NativeProviderMessageInput }, void>;', '') }],
+    ['workspace retry omits attachment refresh', { ...fixture, workspaceHook: fixture.workspaceHook.replace('refreshAttachments()])', 'refreshConversations()])') }],
+    ['workspace restore completion no longer clears loading gate', { ...fixture, workspaceHook: fixture.workspaceHook.replace('setWorkspaceRestoreComplete(true)', 'setWorkspaceRestoreComplete(false)') }],
+    ['Provider model refresh no longer rejects stale catalog responses', { ...fixture, providerHubHook: fixture.providerHubHook.replace('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;', '') }],
+    ['removed provider account no longer invalidates its catalog request', { ...fixture, providerHubHook: fixture.providerHubHook.replace('nextProviderCatalogGeneration(account.id);\n    await invoke<void>("remove_provider_account"', 'await invoke<void>("remove_provider_account"') }],
+    ['removed selected provider account leaves a stale model selection', { ...fixture, providerHubHook: fixture.providerHubHook.replace('if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel("");', '') }],
+    ['stylesheet imports layers in a different cascade order', { ...fixture, styleEntry: fixture.styleEntry.replace('@import "./feature-styles.css";\n@import "./shared-components.css";', '@import "./shared-components.css";\n@import "./feature-styles.css";') }],
+    ['motion preference persistence removed from preferences hook', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)', 'window.localStorage.setItem("motion", motionPreference)') }],
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
     ['stale global page name', { ...fixture, app: fixture.app.replace('accounts: "Accounts"', 'accounts: "List Account"') }],
     ['stale sidebar name', { ...fixture, sidebar: 'List Account' }],
@@ -1046,7 +1361,23 @@ const errors = validateUiConsistency({
   chatWorkspace: read('src/components/ChatWorkspace.tsx'),
   pluginsPanel: read('src/components/PluginsPanel.tsx'),
   providerHubPanel: read('src/components/ProviderHubPanel.tsx'),
-  styles: read('src/styles/index.css'),
+  projectPermissionPanel: read('src/components/ProjectPermissionPanel.tsx'),
+  terminalTypes: read('src/lib/terminalTypes.ts'),
+  computerTypes: read('src/lib/computerTypes.ts'),
+  agentTypes: read('src/lib/agentTypes.ts'),
+  pluginTypes: read('src/lib/pluginTypes.ts'),
+  appPreferences: read('src/hooks/useAppPreferences.ts'),
+  toastHook: read('src/hooks/useToast.ts'),
+  providerHubHook: read('src/hooks/useProviderHub.ts'),
+  workspaceHook: read('src/hooks/useWorkspaceRecords.ts'),
+  nativeBridge: read('src/lib/nativeBridge.ts'),
+  styleEntry: read('src/styles/index.css'),
+  styles: [
+    'tokens-base.css',
+    'shell-layout.css',
+    'feature-styles.css',
+    'shared-components.css',
+  ].map((name) => read(`src/styles/${name}`)).join('\n'),
   credentials: read('src-tauri/src/credentials.rs'),
   providers: read('src-tauri/src/providers/mod.rs'),
   readme: read('README.md'),

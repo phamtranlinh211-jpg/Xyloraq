@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { loadNativeBridge } from "../lib/nativeBridge";
 import { listen } from "@tauri-apps/api/event";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import {
@@ -288,6 +288,7 @@ export default function SecondaryPage({
           ? Math.min(99, Math.round((downloadedBytes / contentLength) * 100))
           : null);
       });
+      const { invoke } = await loadNativeBridge();
       await invoke("install_signed_update", { expectedVersion: availableUpdate.version });
       onToast("The signed update installer has been launched.");
     } catch (error) {

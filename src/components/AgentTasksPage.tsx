@@ -18,6 +18,7 @@ import type { AiModel, ProjectRecord } from "../lib/types";
 import PageHeading from "./PageHeading";
 import PageStateNotice from "./PageStateNotice";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
+import { invokeNative } from "../lib/nativeBridge";
 import type {
   AgentStepRecord,
   AgentTaskDetail,
@@ -104,10 +105,10 @@ export default function AgentTasksPage({
     setLoading(true);
     setLoadError(null);
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
+      
       const [taskList, approvalList] = await Promise.all([
-        invoke<AgentTaskSummary[]>("list_agent_tasks"),
-        invoke<ToolApprovalRecord[]>("list_pending_tool_approvals"),
+        invokeNative("list_agent_tasks"),
+        invokeNative("list_pending_tool_approvals"),
       ]);
       setTasks(taskList);
       setApprovals(approvalList);
@@ -142,12 +143,12 @@ export default function AgentTasksPage({
       });
       setToolTurnInFlight(payload.status === "running");
       try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        const detail = await invoke<AgentTaskDetail>("load_agent_task", { taskId: payload.taskId });
+        
+        const detail = await invokeNative("load_agent_task", { taskId: payload.taskId });
         setSelectedTask((current) => current?.task.id === payload.taskId ? detail : current);
         const [taskList, approvalList] = await Promise.all([
-          invoke<AgentTaskSummary[]>("list_agent_tasks"),
-          invoke<ToolApprovalRecord[]>("list_pending_tool_approvals"),
+          invokeNative("list_agent_tasks"),
+          invokeNative("list_pending_tool_approvals"),
         ]);
         setTasks(taskList);
         setApprovals(approvalList);
@@ -174,15 +175,15 @@ export default function AgentTasksPage({
     if (!selectedProject || !title.trim() || !goal.trim() || busyAction || planInFlight || toolTurnInFlight) return;
     setBusyAction("create");
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      const task = await invoke<AgentTaskDetail["task"]>("create_agent_task", {
+      
+      const task = await invokeNative("create_agent_task", {
         projectId: selectedProject,
         conversationId: null,
         title: title.trim(),
         goal: goal.trim(),
         mode: "plan",
       });
-      const detail = await invoke<AgentTaskDetail>("load_agent_task", { taskId: task.id });
+      const detail = await invokeNative("load_agent_task", { taskId: task.id });
       setSelectedTask(detail);
       setTitle("");
       setGoal("");
@@ -197,10 +198,10 @@ export default function AgentTasksPage({
   }
 
   async function refreshListOnly() {
-    const { invoke } = await import("@tauri-apps/api/core");
+    
     const [taskList, approvalList] = await Promise.all([
-      invoke<AgentTaskSummary[]>("list_agent_tasks"),
-      invoke<ToolApprovalRecord[]>("list_pending_tool_approvals"),
+      invokeNative("list_agent_tasks"),
+      invokeNative("list_pending_tool_approvals"),
     ]);
     setTasks(taskList);
     setApprovals(approvalList);
@@ -210,10 +211,10 @@ export default function AgentTasksPage({
     if (planInFlight || toolTurnInFlight || busyAction) return;
     setBusyAction(`open:${taskId}`);
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      const detail = await invoke<AgentTaskDetail>("load_agent_task", { taskId });
+      
+      const detail = await invokeNative("load_agent_task", { taskId });
       setSelectedTask(detail);
-      const run = await invoke<AgentRunSnapshot | null>("load_latest_agent_run", { taskId });
+      const run = await invokeNative("load_latest_agent_run", { taskId });
       setLatestRun(run);
       setToolRunProgress(run?.currentTurn ?? 0);
       setToolTurnInFlight(run?.status === "running");
@@ -228,9 +229,9 @@ export default function AgentTasksPage({
     if (!selectedTask || busyAction || ((planInFlight || toolTurnInFlight) && action !== "pause" && action !== "cancel")) return;
     setBusyAction(action);
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("update_agent_task_action", { taskId: selectedTask.task.id, action });
-      const detail = await invoke<AgentTaskDetail>("load_agent_task", { taskId: selectedTask.task.id });
+      
+      await invokeNative("update_agent_task_action", { taskId: selectedTask.task.id, action });
+      const detail = await invokeNative("load_agent_task", { taskId: selectedTask.task.id });
       setSelectedTask(detail);
       await refreshListOnly();
     } catch (error) {
@@ -247,8 +248,8 @@ export default function AgentTasksPage({
     }
     setPlanInFlight(true);
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      const detail = await invoke<AgentTaskDetail>("generate_agent_plan", {
+      
+      const detail = await invokeNative("generate_agent_plan", {
         taskId: selectedTask.task.id,
         provider: plannerModel.provider,
         accountId: plannerModel.accountId,
@@ -260,8 +261,8 @@ export default function AgentTasksPage({
     } catch (error) {
       onToast(`Could not generate the AI plan: ${errorText(error)}`);
       try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        setSelectedTask(await invoke<AgentTaskDetail>("load_agent_task", { taskId: selectedTask.task.id }));
+        
+        setSelectedTask(await invokeNative("load_agent_task", { taskId: selectedTask.task.id }));
         await refreshListOnly();
       } catch (refreshError) {
         onToast(`Could not refresh task state: ${errorText(refreshError)}`);
@@ -280,8 +281,8 @@ export default function AgentTasksPage({
     setToolTurnInFlight(true);
     setToolRunProgress(0);
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      const run = await invoke<{ runId: string; taskId: string; maxActions: number; status: string }>("start_agent_run", {
+      
+      const run = await invokeNative("start_agent_run", {
         taskId,
         provider: plannerModel.provider,
         accountId: plannerModel.accountId,
@@ -290,7 +291,7 @@ export default function AgentTasksPage({
       setLatestRun({ id: run.runId, taskId, status: run.status, currentTurn: 0, actionsCompleted: 0, maxActions: run.maxActions, message: "Agent run started.", updatedAt: Date.now() });
       onToast(`Agent run started (${run.maxActions} action limit) with ${plannerModel.name}. The Rust runtime now owns the run; you can navigate away from this page.`);
       try {
-        const detail = await invoke<AgentTaskDetail>("load_agent_task", { taskId });
+        const detail = await invokeNative("load_agent_task", { taskId });
         setSelectedTask(detail);
         await refreshListOnly();
       } catch (refreshError) {
@@ -300,8 +301,8 @@ export default function AgentTasksPage({
       setToolTurnInFlight(false);
       onToast(`Could not start the Agent run: ${errorText(error)}`);
       try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        setSelectedTask(await invoke<AgentTaskDetail>("load_agent_task", { taskId }));
+        
+        setSelectedTask(await invokeNative("load_agent_task", { taskId }));
         await refreshListOnly();
       } catch (refreshError) {
         onToast(`Could not refresh task state: ${errorText(refreshError)}`);
@@ -316,8 +317,8 @@ export default function AgentTasksPage({
     setToolTurnInFlight(true);
     setToolRunProgress(latestRun.currentTurn);
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      const run = await invoke<{ runId: string; taskId: string; maxActions: number; status: string }>("resume_agent_run", { runId: latestRun.id });
+      
+      const run = await invokeNative("resume_agent_run", { runId: latestRun.id });
       setLatestRun({ ...latestRun, status: run.status, message: run.status === "limit_reached" ? "The prior run reached its turn limit; the task is ready for a new run." : "Resumed after checking the execution journal.", updatedAt: Date.now() });
       if (run.status === "limit_reached") {
         setToolTurnInFlight(false);
@@ -327,7 +328,7 @@ export default function AgentTasksPage({
         onToast(`Resumed the previous Agent run at turn ${latestRun.currentTurn + 1}/${run.maxActions}. No uncertain or unstarted tool action was replayed.`);
       }
       try {
-        const detail = await invoke<AgentTaskDetail>("load_agent_task", { taskId });
+        const detail = await invokeNative("load_agent_task", { taskId });
         setSelectedTask(detail);
         await refreshListOnly();
       } catch (refreshError) {
@@ -337,9 +338,9 @@ export default function AgentTasksPage({
       setToolTurnInFlight(false);
       onToast(`Could not safely resume the Agent run: ${errorText(error)}`);
       try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        setSelectedTask(await invoke<AgentTaskDetail>("load_agent_task", { taskId }));
-        setLatestRun(await invoke<AgentRunSnapshot | null>("load_latest_agent_run", { taskId }));
+        
+        setSelectedTask(await invokeNative("load_agent_task", { taskId }));
+        setLatestRun(await invokeNative("load_latest_agent_run", { taskId }));
         await refreshListOnly();
       } catch (refreshError) {
         onToast(`Could not refresh interrupted run state: ${errorText(refreshError)}`);
@@ -354,14 +355,14 @@ export default function AgentTasksPage({
     if (!selectedTask || !stepTitle.trim() || busyAction || planInFlight || toolTurnInFlight) return;
     setBusyAction("add-step");
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<AgentStepRecord>("add_agent_step", {
+      
+      await invokeNative("add_agent_step", {
         taskId: selectedTask.task.id,
         title: stepTitle.trim(),
         description: "",
       });
       setStepTitle("");
-      setSelectedTask(await invoke<AgentTaskDetail>("load_agent_task", { taskId: selectedTask.task.id }));
+      setSelectedTask(await invokeNative("load_agent_task", { taskId: selectedTask.task.id }));
       await refreshListOnly();
     } catch (error) {
       onToast(`Could not add task step: ${errorText(error)}`);
@@ -374,13 +375,13 @@ export default function AgentTasksPage({
     if (!selectedTask || busyAction || planInFlight || toolTurnInFlight) return;
     setBusyAction(`step:${step.id}`);
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("update_agent_step_status", {
+      
+      await invokeNative("update_agent_step_status", {
         stepId: step.id,
         status: nextStatus,
         resultSummary: nextStatus === "completed" ? "Marked complete by the user." : "Skipped by the user.",
       });
-      setSelectedTask(await invoke<AgentTaskDetail>("load_agent_task", { taskId: selectedTask.task.id }));
+      setSelectedTask(await invokeNative("load_agent_task", { taskId: selectedTask.task.id }));
       await refreshListOnly();
     } catch (error) {
       onToast(`Could not update step: ${errorText(error)}`);
@@ -393,10 +394,10 @@ export default function AgentTasksPage({
     if (busyAction) return;
     setBusyAction(`approval:${approval.id}`);
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("decide_tool_approval", { approvalId: approval.id, approved });
+      
+      await invokeNative("decide_tool_approval", { approvalId: approval.id, approved });
       if (approved) {
-        const result = await invoke<ToolExecutionResult>("execute_project_tool", { executionId: approval.toolExecutionId });
+        const result = await invokeNative("execute_project_tool", { executionId: approval.toolExecutionId });
         if (result.status === "succeeded") onToast(`Approved action completed: ${approval.summary}`);
         else if (result.status === "unknown") onToast(`Action outcome is uncertain: ${approval.summary}. Verify its effect before proposing another action.`);
         else onToast(`Approved action failed: ${result.errorMessage ?? "Unknown error"}`);
@@ -404,15 +405,15 @@ export default function AgentTasksPage({
         onToast("Action denied. The task has been paused for review.");
       }
       if (selectedTask?.task.id === approval.taskId) {
-        setSelectedTask(await invoke<AgentTaskDetail>("load_agent_task", { taskId: approval.taskId }));
+        setSelectedTask(await invokeNative("load_agent_task", { taskId: approval.taskId }));
       }
       await refreshListOnly();
     } catch (error) {
       onToast(`Could not resolve approval: ${errorText(error)}`);
       try {
         if (selectedTask?.task.id === approval.taskId) {
-          const { invoke } = await import("@tauri-apps/api/core");
-          setSelectedTask(await invoke<AgentTaskDetail>("load_agent_task", { taskId: approval.taskId }));
+          
+          setSelectedTask(await invokeNative("load_agent_task", { taskId: approval.taskId }));
         }
         await refreshListOnly();
       } catch (refreshError) {

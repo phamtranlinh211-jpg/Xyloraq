@@ -857,6 +857,7 @@ async fn server_records(
             session.mark_retired();
             let mut client = session.client.lock().await;
             let _ = client.close_with_timeout(Duration::from_secs(2)).await;
+            drop(client);
             let _ = sqlx::query("UPDATE mcp_servers SET enabled = 0, updated_at = ? WHERE id = ?")
                 .bind(now_ms())
                 .bind(&stale_id)

@@ -2071,3 +2071,157 @@ P3 source implementation đã khép lại:
 - Không thêm exit animation vì route renderer conditional-unmount, chưa có presence lifecycle; không thêm timer/dependency chỉ để trì hoãn unmount.
 
 **Chưa hoàn tất runtime acceptance:** CPU/GPU/frame-time profiling trên Windows WebView2; kiểm tra Follow system/Reduced/Full, keyboard/Narrator và độ tức thời của thao tác approval. Đây là gate kiểm thử tổng hợp, không được ghi nhận là đã pass. P4 source work có thể bắt đầu độc lập với gate này.
+
+
+## P4 — Bắt đầu tách kiến trúc frontend: preferences hook (28/12/2026)
+
+Đã tạo `src/hooks/useAppPreferences.ts` và chuyển ra khỏi `App.tsx` các trách nhiệm:
+- Đọc/lưu theme preference, motion preference, trạng thái sidebar thu gọn và chiều rộng sidebar.
+- Theo dõi Windows/browser color-scheme và viewport resize.
+- Tính toán sidebar width/bounds, giới hạn resize và reset width.
+
+`App.tsx` hiện gọi hook và giữ vai trò composition root, nhận các giá trị/setter để truyền xuống shell/page. Giữ nguyên storage keys, giá trị fallback và ngưỡng width hiện có. Đã thêm source consistency guards cùng negative fixtures cho boundary/persistence.
+
+**Giới hạn:** đây là refactor quyền sở hữu state, không tự động đồng nghĩa giảm render, memory hay cold-start. Chưa đo performance và chưa chạy checker/build/test/CI. Các domain hook khác, CSS layers, Tauri IPC chuẩn hóa và profiling còn thuộc P4.
+
+
+## P4 — Chia stylesheet thành bốn layer lớn (28/12/2026)
+
+Đã tách stylesheet thành bốn file theo lớp tổng hợp:
+- `src/styles/tokens-base.css`: design tokens, nền tảng và reset.
+- `src/styles/shell-layout.css`: app shell, layout và các vùng làm việc chính.
+- `src/styles/feature-styles.css`: styles của các feature (Projects, Agent Tasks, Terminal, Provider Hub, Extensions, Computer Control, MCP).
+- `src/styles/shared-components.css`: shared components/overrides, accessibility và motion rules.
+
+`src/styles/index.css` vẫn là entry stylesheet duy nhất và chỉ import bốn layer theo đúng thứ tự cascade cũ. Đã ghép nội dung bốn layer và đối chiếu với stylesheet gốc: khớp byte-for-byte, không rewrite selector/declaration. UI consistency checker hiện đọc đủ bốn file, kiểm tra import order và có negative fixture.
+
+**Giới hạn:** chưa chạy Vite/Tauri production build hoặc kiểm tra rendering WebView2 theo yêu cầu giữ một đợt test cuối. Đây là refactor tổ chức source, không phải tối ưu hiệu năng đã đo.
+
+
+## P4 — Tách notification/toast lifecycle (28/12/2026)
+
+Đã tạo `src/hooks/useToast.ts` để quản lý toast state, tạo notification, dismiss thủ công và auto-dismiss sau 4,2 giây. `App.tsx` chỉ nhận `toast`, `showToast` và `dismissToast`; các call site hiện tại vẫn dùng cùng `showToast(message)` và giữ nguyên nội dung/thời gian hiển thị. Đã bổ sung source checks và negative fixtures cho hook boundary/auto-dismiss.
+
+**Giới hạn:** không thêm notification queue và không đổi timeout semantics. Đây là refactor ownership, không phải bằng chứng giảm render count. Runtime keyboard/visual timing tiếp tục chờ đợt kiểm thử tổng hợp.
+
+
+## P4 — Provider Hub state ownership extraction (28/12/2026)
+
+Đã tạo src/hooks/useProviderHub.ts và chuyển trách nhiệm domain Provider Hub ra khỏi App.tsx:
+
+- Hook sở hữu provider-account list, danh sách model, loading/error theo từng account và catalog-generation ref.
+- Chuyển các thao tác refresh accounts, retry accounts, refresh catalog, save, remove và set default vào cùng hook.
+- Giữ nguyên Tauri command, arguments/payload, thông báo lỗi, thứ tự model, điều kiện account có credential và hành vi giữ lại danh sách account thành công gần nhất khi lần refresh sau thất bại.
+- Giữ generation guard cho từng account: request model cũ không thể ghi đè catalog sau khi account bị refresh/xóa. Xóa account vẫn loại model/error/loading liên quan; nếu model đó đang được chọn thì selection được reset.
+- selectedModel vẫn do App.tsx sở hữu vì Chat Composer và retry cũng dùng state này; hook nhận value/setter, không tạo selection state thứ hai.
+- App.tsx hiện chỉ composition hook và chuyển kết quả xuống Accounts/Chat/Tasks. Đã mở rộng check-ui-consistency.mjs để kiểm tra boundary và các invariant bất đồng bộ quan trọng, kèm negative fixtures.
+
+**Ranh giới:** thay đổi này chỉ tái phân chia quyền sở hữu state/callback; không đổi contract backend, credential storage, lệnh Tauri hoặc UI. Không khẳng định giảm render, memory hay thời gian khởi động.
+
+**Kiểm thử:** không chạy checker, self-test, TypeScript/Vite build, CI hoặc Windows build theo yêu cầu gom vào một lượt cuối. Các source guards mới chưa được thực thi; runtime/provider-account race scenarios sẽ được xác nhận trong lượt kiểm thử tổng hợp.
+
+
+## P4 — Workspace records ownership extraction (28/12/2026)
+
+Đã tạo src/hooks/useWorkspaceRecords.ts và chuyển phần quản lý danh sách workspace khỏi App.tsx:
+
+- Hook sở hữu ba tập dữ liệu Projects, Conversations và Library attachments.
+- Chuyển ba callback refresh native command cùng luồng retry đồng thời; nếu một request lỗi, lỗi được giữ lại để hiển thị/retry, còn các request đã thành công vẫn cập nhật đúng danh sách như trước.
+- Chuyển workspace restore-complete và load-error state vào hook; cung cấp callback hydrate records, complete restore và report lỗi cho startup orchestrator.
+- App.tsx vẫn giữ activeProjectId/activeConversationId, xác định conversation/project gần nhất từ localStorage, load nội dung hội thoại, chuyển trạng thái message bị ngắt và điều phối thứ tự khởi tạo native runtime.
+- Điều kiện ghi LAST_PROJECT/LAST_CONVERSATION vẫn chỉ chạy sau khi restore hoàn tất. Các native command và payload của list_projects, list_conversations, list_attachments không đổi.
+- Đã thêm source guard/negative fixtures cho ranh giới hook, ba refresh path, retry đủ ba danh sách và restore completion.
+
+**Ranh giới:** không chuyển active IDs hoặc messages vào hook vì chúng gắn với navigation và chat hydration; đây không phải một store toàn cục. Không tuyên bố giảm render hoặc tăng tốc khởi động.
+
+**Kiểm thử:** chưa chạy checker/self-test, TypeScript/Vite build, CI hay Windows build. Những source guards vừa thêm chưa được thực thi và sẽ được chạy cùng một lượt kiểm thử tổng hợp cuối.
+
+
+## P4 — Typed native IPC bridge (28/12/2026)
+
+Đã tạo src/lib/nativeBridge.ts để gom command contracts của nhóm lệnh native đang được App.tsx, useProviderHub và useWorkspaceRecords sử dụng:
+
+- NativeCommandMap khai báo command name, arguments và result type cho app startup/storage recovery, workspace records, conversation/message persistence, project/library, provider account/model, Computer Control Emergency Stop và database maintenance.
+- loadNativeBridge() vẫn import @tauri-apps/api/core theo kiểu lazy/dynamic; trả về isTauri cùng typed invoke, không khởi tạo native module mới ở startup.
+- App và hai domain hook chuyển từ import Tauri core trực tiếp sang bridge. Các isTauri checks và nhánh browser/native hiện tại được giữ lại.
+- Loại bỏ các generic invoke<T> phân tán ở call site; kiểu kết quả được suy ra từ command map. Dispatcher database chỉ nhận DatabaseMaintenanceCommand thay vì string bất kỳ.
+- Các tên command và payload được đối chiếu với call sites hiện tại và command registrations trong src-tauri/src/lib.rs. Không thay Rust command hoặc payload.
+
+**Giới hạn:** typed map hiện chỉ bao phủ nhóm command của App + Provider Hub + Workspace records, chưa phải migration toàn bộ component IPC của dự án. Các feature component và Rust async/lock-scope audit vẫn cần rà tiếp. Không tuyên bố đây là kiểm tra compile đã qua.
+
+**Kiểm thử:** không chạy UI checker/self-test, TypeScript/Vite build, CI hay Windows build theo yêu cầu gom vào một lượt tổng hợp. Typed command integration và mọi contract mới vẫn chưa được compiler xác nhận.
+
+
+## P4 — Bổ sung typed IPC cho component gọn (28/12/2026)
+
+Đã chuyển thêm:
+
+- src/components/ProjectPermissionPanel.tsx: get_project_permissions và set_project_permissions đi qua loadNativeBridge; giữ nguyên projectId/readAccess/writeAccess, state permissions và thông báo.
+- src/components/SecondaryPage.tsx: install_signed_update đi qua loadNativeBridge; giữ package updater cho check/download và event tiến độ như hiện tại.
+
+Đã bổ sung ba contracts tương ứng vào NativeCommandMap và source guard/negative fixtures cho hai component.
+
+**Trạng thái rà soát sau migration:** các component command-heavy đã được chuyển qua typed native bridge: AgentTasksPage, ComputerControlPanel, PluginsPanel và TerminalWorkspace; ProjectPermissionPanel cùng signed-update install ở SecondaryPage cũng đã chuyển. Các DTO riêng của từng feature được chia sẻ trong agentTypes.ts, computerTypes.ts, pluginTypes.ts và terminalTypes.ts. Việc còn mở là audit đệ quy toàn bộ src để xác nhận không còn call site Tauri core nào khác ngoài nativeBridge.ts, sau đó compile và runtime validation. Không đưa vào map các command chưa xác định contract bằng any/unknown.
+
+
+## P4 — Terminal/Developer Tools typed IPC (28/12/2026)
+
+Đã chuyển TerminalWorkspace.tsx sang invokeNative và bổ sung các command contract cho:
+- write_terminal_input, resize_terminal_session, list_available_project_checks;
+- create/stop/close terminal session;
+- inspect_project_git, prepare_project_check, run_prepared_project_check.
+
+Đã chuyển TerminalSessionInfo, TerminalEvent, DeveloperCommandResult, AvailableProjectCheck và ProjectCheckProposal ra src/lib/terminalTypes.ts, đồng thời thêm CreateTerminalRequest. Các field được đối chiếu với serde camelCase DTO trong terminal.rs/devtools.rs; kiểu bool/void/result theo lệnh Rust tương ứng. Event listener xterm vẫn dùng @tauri-apps/api/event như trước. Không thay đổi lifecycle session, queue input, resize notification hoặc approval flow.
+
+Sau đợt này, các component đã dùng typed native bridge gồm App, Provider Hub, Workspace records, ProjectPermissionPanel, SecondaryPage updater và TerminalWorkspace. Còn AgentTasksPage, ComputerControlPanel, PluginsPanel với nhóm command riêng vẫn chưa chuyển.
+
+**Kiểm thử:** không chạy checker/self-test, TypeScript/Vite build, CI hoặc Windows build. Các type contracts/guards mới chưa được compiler hay runtime xác nhận.
+
+
+## P4 — Computer Control typed IPC (28/12/2026)
+
+Đã tạo src/lib/computerTypes.ts và chuyển ComputerControlPanel.tsx sang typed native bridge:
+
+- DTO status, screenshot capture, UI tree/element, prepared action và action result được khai báo dùng chung.
+- ComputerAction là discriminated union riêng cho click/typeText/pressKey/scroll, thay cho Record<string, unknown>.
+- Typed map bao phủ đủ 8 command: get status, enable/disable, emergency stop, discard, capture, inspect UI, prepare action và approve action.
+- Component vẫn có isTauri guard với cùng thông báo Windows-only. Không đổi generation token, control/status epoch, observation invalidation, stale-response suppression, action preflight, 2.5-second handoff, one-time approval hoặc cleanup/discard khi approval thất bại.
+- Đối chiếu computer.rs cho thấy computer_emergency_stop trả ComputerStatus; typed map được sửa từ void sang ComputerStatus (App trước đó không dùng giá trị trả về). Điều này hiệu chỉnh type contract, không đổi runtime behavior.
+- Source checker có các negative fixture cho direct-core bypass, bỏ Windows guard, sai kiểu emergency stop và mất expectedGeneration.
+
+AgentTasksPage và PluginsPanel cũng đã chuyển sang typed bridge; không còn các nhóm component command-heavy được phát hiện ở đợt rà soát ban đầu.
+
+**Kiểm thử:** không chạy source checker/self-test, TypeScript/Vite build, CI hay Windows build. Các type mới chưa được compiler xác nhận; emergency-stop/approval runtime acceptance vẫn phải kiểm tra trong lượt tổng hợp.
+
+
+## P4 — MCP + Skills typed IPC (28/12/2026)
+
+Đã tạo src/lib/pluginTypes.ts và chuyển PluginsPanel.tsx sang typed native bridge:
+
+- MCP types: McpServerRecord, McpToolRecord, McpApprovalRecord, SaveMcpServerInput, PrepareMcpToolCallInput.
+- Skills types: SkillRecord và SkillContent; scope vẫn giữ user/project/app.
+- NativeCommandMap bổ sung đủ 13 MCP commands: list/save/connect/disconnect/refresh tools, trust/enabled/remove server, prepare/decide/execute approval, approval history.
+- Bổ sung 5 Skills commands: scan/list/set state/preview/read/remove. UI hiện gọi 4 trong số đó ngoài list; read_skill_content được map sẵn theo cùng DTO contract, không làm thay đổi hành vi UI.
+- PluginsPanel chuyển mọi invoke<T> thành invokeNative và bỏ direct import @tauri-apps/api/core. Các thao tác refresh/create/scan vẫn kiểm tra isTauri qua loadNativeBridge; render gate tiếp tục dựa trên runtimeReady do App truyền xuống.
+- Giữ nguyên prepare → decide → execute của MCP approval, chỉ cho phép invocation theo trạng thái server hiện tại; Skills vẫn yêu cầu trust trước khi enable. Không đổi Rust command/payload.
+
+**Trạng thái migration source:** các nhóm App/provider/workspace, permission/updater, terminal/developer, Computer Control, Agent Tasks và Plugins/Skills đã chuyển sang typed bridge. Source guard đã được bổ sung cho command contracts, DTO ownership và legacy direct-core bypass. Chưa thực hiện một lượt audit toàn bộ repository sau migration.
+
+**Kiểm thử:** không chạy checker/self-test, TypeScript/Vite build, CI hoặc Windows build. Việc type inference, command contracts và runtime guard vẫn chưa được compiler/runtime xác nhận; Windows/WebView2, Narrator/keyboard và performance profile còn nằm trong lượt kiểm thử tổng hợp.
+
+
+## P4 — Native async/lock-scope audit (28/12/2026)
+
+Đã rà soát source ở các vùng Agent (agent.rs), Computer Control (computer.rs), Terminal (terminal.rs) và MCP (mcp.rs).
+
+**Agent:** AgentRunManager dùng std Mutex cho active-run map; các critical section chỉ lookup/insert/remove/cancel token, không giữ lock qua await.
+
+**Computer Control:** std Mutex/RwLock và dispatch gate bảo vệ state generation, pending approvals, Enable/Disable/Emergency Stop và native input dispatch. Đây là serialization có chủ đích: Stop cần chờ operation đã vào native dispatch kết thúc và chặn operation mới. Screen capture/UI-tree inspection và approval dispatch có đường spawn_blocking để không giữ OS/UIA work trên async executor. Không tự ý rút ngắn dispatch read guard vì điều đó sẽ làm yếu invariant Emergency Stop.
+
+**MCP:** global session registry được clone hoặc mutate trong scope ngắn; per-server lifecycle lock cố ý tuần tự hóa connect/disconnect/retire cùng server. Per-session client lock cố ý bao quanh discovery, schema revalidation, approval insertion hoặc tool RPC để không có race giữa tools/list và execution. execute_approved_mcp_tool đã thả client lock sau RPC/close trước journal finalization. Đã sửa stale-session cleanup để drop client guard ngay sau close, trước SQL update.
+
+**Terminal:** trước đây create_session_sync giữ sessions mutex qua openpty, shell spawn và việc chuẩn bị reader/writer. Đã thêm Arc-backed creation_gate để tuần tự hóa capacity reservation của các lệnh create; sessions mutex giờ chỉ dùng lúc kiểm tra/prune và lúc insert session đã tạo, không còn giữ qua PTY/process startup. Các session operations còn lại giữ lock ngắn quanh metadata/PTY handles.
+
+**Giới hạn:** đây là source-level review, không chứng minh lock contention đã giảm hoặc latency tốt hơn trên máy người dùng. Cần Windows/WebView2 trace/profiling và stress scenarios cho concurrent terminal create/list/stop, MCP discovery/approval/disconnect, Computer Control capture/dispatch/Emergency Stop.
+
+**Kiểm thử:** không chạy cargo fmt/check/test, TypeScript/Vite build, checker/self-test, CI hoặc Windows build. Mọi thay đổi vẫn chờ lượt kiểm thử tổng hợp.

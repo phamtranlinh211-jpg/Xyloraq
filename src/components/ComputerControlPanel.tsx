@@ -16,6 +16,16 @@ import {
 } from "lucide-react";
 import PageHeading from "./PageHeading";
 import PageStateNotice from "./PageStateNotice";
+import { loadNativeBridge, type NativeCommandName, type NativeCommandResult, type NativeInvokeArgs } from "../lib/nativeBridge";
+import type {
+  ComputerAction,
+  ComputerActionKind,
+  ComputerActionResult,
+  ComputerStatus,
+  PreparedComputerAction,
+  ScreenCapture,
+  UiTreeSnapshot,
+} from "../lib/computerTypes";
 
 interface ComputerControlPanelProps {
   runtimeReady: boolean;
@@ -23,64 +33,6 @@ interface ComputerControlPanelProps {
   onCaptureRequestHandled: () => void;
   onToast: (message: string) => void;
 }
-
-interface ComputerStatus {
-  supported: boolean;
-  enabled: boolean;
-  stopped: boolean;
-  pendingActions: number;
-  generation: number;
-}
-
-interface ScreenCapture {
-  dataUrl: string;
-  width: number;
-  height: number;
-  originX: number;
-  originY: number;
-  capturedAt: number;
-  format: string;
-}
-
-interface UiElementSummary {
-  depth: number;
-  name: string;
-  controlType: string;
-  className: string;
-  automationId: string;
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-  enabled: boolean;
-  offscreen: boolean;
-  password: boolean;
-  valueHidden: boolean;
-}
-
-interface UiTreeSnapshot {
-  capturedAt: number;
-  itemCount: number;
-  truncated: boolean;
-  items: UiElementSummary[];
-}
-
-interface PreparedAction {
-  id: string;
-  summary: string;
-  preview: string | null;
-  expiresAt: number;
-}
-
-interface ActionResult {
-  message: string;
-  dispatched: boolean;
-  verification: string;
-  cursorX: number;
-  cursorY: number;
-}
-
-type ActionKind = "click" | "typeText" | "pressKey" | "scroll";
 
 const keyOptions = ["ENTER", "ESCAPE", "TAB", "BACKSPACE", "DELETE", "HOME", "END", "PAGE_UP", "PAGE_DOWN", "LEFT", "RIGHT", "UP", "DOWN", "SPACE", "INSERT", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11"];
 
@@ -96,21 +48,21 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
   const [tree, setTree] = useState<UiTreeSnapshot | null>(null);
   const [busy, setBusy] = useState("");
   const [stopping, setStopping] = useState(false);
-  const [kind, setKind] = useState<ActionKind>("click");
+  const [kind, setKind] = useState<ComputerActionKind>("click");
   const [x, setX] = useState("0");
   const [y, setY] = useState("0");
   const [button, setButton] = useState("left");
   const [text, setText] = useState("");
   const [key, setKey] = useState("ENTER");
   const [delta, setDelta] = useState("120");
-  const [prepared, setPrepared] = useState<PreparedAction | null>(null);
-  const preparedRef = useRef<PreparedAction | null>(null);
+  const [prepared, setPrepared] = useState<PreparedComputerAction | null>(null);
+  const preparedRef = useRef<PreparedComputerAction | null>(null);
   const observationEpochRef = useRef(0);
   // Ignore status and action responses that belong to a control session which
   // has since been disabled or emergency-stopped.
   const controlEpochRef = useRef(0);
   const statusRequestRef = useRef(0);
-  const [lastResult, setLastResult] = useState<ActionResult | null>(null);
+  const [lastResult, setLastResult] = useState<ComputerActionResult | null>(null);
 
   const clearObservationData = useCallback(() => {
     // Ignore any capture/tree response that was still in flight when Stop or
@@ -121,10 +73,23 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
     setLastResult(null);
   }, []);
 
-  const invoke = useCallback(async <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
-    const { invoke: tauriInvoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) throw new Error("This action is available only in the native Windows desktop app.");
-    return tauriInvoke<T>(command, args);
+  type ComputerControlCommand = Extract<NativeCommandName,
+    | "computer_get_status"
+    | "computer_set_enabled"
+    | "computer_emergency_stop"
+    | "computer_discard_action"
+    | "computer_capture_screen"
+    | "computer_inspect_ui_tree"
+    | "computer_prepare_action"
+    | "computer_approve_action">;
+
+  const invoke = useCallback(async <K extends ComputerControlCommand>(
+    command: K,
+    ...args: NativeInvokeArgs<K>
+  ): Promise<NativeCommandResult<K>> => {
+    const bridge = await loadNativeBridge();
+    if (!bridge.isTauri()) throw new Error("This action is available only in the native Windows desktop app.");
+    return bridge.invoke(command, ...args);
   }, []);
 
   const refreshStatus = useCallback(async () => {
@@ -137,7 +102,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
     setStatusLoading(true);
     setStatusError(null);
     try {
-      const next = await invoke<ComputerStatus>("computer_get_status");
+      const next = await invoke("computer_get_status");
       if (requestEpoch !== statusRequestRef.current || controlEpoch !== controlEpochRef.current) return;
       setStatus(next);
       if (!next.enabled || next.stopped) {
@@ -174,7 +139,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
   useEffect(() => () => {
     const pending = preparedRef.current;
     if (pending) {
-      void invoke<void>("computer_discard_action", { actionId: pending.id }).catch(() => undefined);
+      void invoke("computer_discard_action", { actionId: pending.id }).catch(() => undefined);
     }
   }, [invoke]);
 
@@ -216,7 +181,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
     setBusy("toggle");
     try {
       if (!status) throw new Error("Computer Control status is not ready. Refresh and try again.");
-      const next = await invoke<ComputerStatus>("computer_set_enabled", {
+      const next = await invoke("computer_set_enabled", {
         enabled: !status.enabled || status.stopped,
         expectedGeneration: status.generation,
       });
@@ -242,7 +207,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
     preparedRef.current = null;
     setPrepared(null);
     try {
-      const next = await invoke<ComputerStatus>("computer_emergency_stop");
+      const next = await invoke("computer_emergency_stop");
       if (controlEpoch === controlEpochRef.current && statusEpoch === statusRequestRef.current) setStatus(next);
       preparedRef.current = null;
       setPrepared(null);
@@ -259,7 +224,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
     setBusy("capture");
     const observationEpoch = observationEpochRef.current;
     try {
-      const next = await invoke<ScreenCapture>("computer_capture_screen", { expectedGeneration: status.generation });
+      const next = await invoke("computer_capture_screen", { expectedGeneration: status.generation });
       if (observationEpoch === observationEpochRef.current) setCapture(next);
     } catch (error) {
       if (observationEpoch === observationEpochRef.current) onToast(`Screen capture failed: ${errorMessage(error)}`);
@@ -273,7 +238,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
     setBusy("inspect");
     const observationEpoch = observationEpochRef.current;
     try {
-      const next = await invoke<UiTreeSnapshot>("computer_inspect_ui_tree", { expectedGeneration: status.generation });
+      const next = await invoke("computer_inspect_ui_tree", { expectedGeneration: status.generation });
       if (observationEpoch === observationEpochRef.current) setTree(next);
     } catch (error) {
       if (observationEpoch === observationEpochRef.current) onToast(`UI inspection failed: ${errorMessage(error)}`);
@@ -290,7 +255,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
     const statusEpoch = ++statusRequestRef.current;
     const controlEpoch = controlEpochRef.current;
     try {
-      const next = await invoke<ComputerStatus>("computer_discard_action", { actionId: pending.id });
+      const next = await invoke("computer_discard_action", { actionId: pending.id });
       if (statusEpoch === statusRequestRef.current && controlEpoch === controlEpochRef.current) setStatus(next);
     } catch (error) {
       if (statusEpoch === statusRequestRef.current && controlEpoch === controlEpochRef.current) onToast(`Could not discard the prepared action: ${errorMessage(error)}`);
@@ -307,7 +272,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
       const oldId = preparedRef.current.id;
       const statusEpoch = ++statusRequestRef.current;
       try {
-        const nextStatus = await invoke<ComputerStatus>("computer_discard_action", { actionId: oldId });
+        const nextStatus = await invoke("computer_discard_action", { actionId: oldId });
         if (controlEpoch === controlEpochRef.current && statusEpoch === statusRequestRef.current) setStatus(nextStatus);
       } catch (error) {
         if (controlEpoch === controlEpochRef.current && statusEpoch === statusRequestRef.current) onToast(`Could not replace the previous approval: ${errorMessage(error)}`);
@@ -317,19 +282,17 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
       preparedRef.current = null;
       setPrepared(null);
     }
-    const action: Record<string, unknown> = { kind };
-    if (kind === "click" || kind === "scroll") {
-      action.x = Number(x);
-      action.y = Number(y);
-    }
-    if (kind === "click") action.button = button;
-    if (kind === "typeText") action.text = text;
-    if (kind === "pressKey") action.key = key;
-    if (kind === "scroll") action.delta = Number(delta);
+    const action: ComputerAction = kind === "click"
+      ? { kind, x: Number(x), y: Number(y), button }
+      : kind === "typeText"
+        ? { kind, text }
+        : kind === "pressKey"
+          ? { kind, key }
+          : { kind: "scroll", x: Number(x), y: Number(y), delta: Number(delta) };
     try {
-      const next = await invoke<PreparedAction>("computer_prepare_action", { action, expectedGeneration });
+      const next = await invoke("computer_prepare_action", { action, expectedGeneration });
       if (controlEpoch !== controlEpochRef.current) {
-        void invoke<ComputerStatus>("computer_discard_action", { actionId: next.id }).catch(() => undefined);
+        void invoke("computer_discard_action", { actionId: next.id }).catch(() => undefined);
         return;
       }
       preparedRef.current = next;
@@ -351,7 +314,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
       onToast("Approved. Switch to the target application now; input starts after a 2.5-second handoff.");
     }
     try {
-      const result = await invoke<ActionResult>("computer_approve_action", { actionId: prepared.id });
+      const result = await invoke("computer_approve_action", { actionId: prepared.id });
       preparedRef.current = null;
       setPrepared(null);
       if (controlEpoch !== controlEpochRef.current) return;
@@ -364,7 +327,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
       preparedRef.current = null;
       setPrepared(null);
       const statusEpoch = ++statusRequestRef.current;
-      void invoke<ComputerStatus>("computer_discard_action", { actionId: prepared.id })
+      void invoke("computer_discard_action", { actionId: prepared.id })
         .then((next) => {
           if (statusEpoch === statusRequestRef.current && controlEpoch === controlEpochRef.current) setStatus(next);
         })
@@ -430,7 +393,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
           <section className="computer-card computer-actions-card">
             <div className="computer-card-heading"><div><span className="computer-card-icon"><MousePointer2 size={16} /></span><div><strong>Prepare an action</strong><small>No input is sent until approval</small></div></div></div>
             <form className="computer-action-form" onSubmit={(event) => void prepareAction(event)}>
-              <label>Action type<select value={kind} onChange={(event) => { void discardPreparedAction(); setKind(event.target.value as ActionKind); }} disabled={!canControl || busy !== "" || stopping || prepared !== null}><option value="click">Mouse click</option><option value="typeText">Type text</option><option value="pressKey">Press key</option><option value="scroll">Scroll wheel</option></select></label>
+              <label>Action type<select value={kind} onChange={(event) => { void discardPreparedAction(); setKind(event.target.value as ComputerActionKind); }} disabled={!canControl || busy !== "" || stopping || prepared !== null}><option value="click">Mouse click</option><option value="typeText">Type text</option><option value="pressKey">Press key</option><option value="scroll">Scroll wheel</option></select></label>
               {(kind === "click" || kind === "scroll") && <div className="computer-form-row"><label>X coordinate<input type="number" value={x} onChange={(event) => setX(event.target.value)} disabled={!canControl || busy !== "" || stopping || prepared !== null} /></label><label>Y coordinate<input type="number" value={y} onChange={(event) => setY(event.target.value)} disabled={!canControl || busy !== "" || stopping || prepared !== null} /></label></div>}
               {kind === "click" && <label>Mouse button<select value={button} onChange={(event) => setButton(event.target.value)} disabled={!canControl || busy !== "" || stopping || prepared !== null}><option value="left">Left</option><option value="right">Right</option></select></label>}
               {kind === "typeText" && <><label>Text to type<textarea value={text} maxLength={4096} onChange={(event) => setText(event.target.value)} placeholder="Text is sent literally, without interpreting key syntax." disabled={!canControl || busy !== "" || stopping || prepared !== null} rows={4} /></label><small className="computer-handoff-note">After approval, switch to the target application within 2.5 seconds. Input is blocked if Xyloraq still owns the foreground window.</small></>}
