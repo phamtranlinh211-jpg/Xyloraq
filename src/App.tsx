@@ -142,11 +142,12 @@ export default function App() {
   const [sidebarPreferredWidth, setSidebarPreferredWidth] = useState<number | null>(readSidebarWidth);
   const [viewportWidth, setViewportWidth] = useState<number>(() => window.innerWidth);
   const sidebarWidthBounds = getSidebarWidthBounds(viewportWidth);
-  const sidebarWidth = viewportWidth <= 820
+  const preferredSidebarWidth = viewportWidth <= 820
     ? 70
     : sidebarPreferredWidth === null
       ? defaultSidebarWidth(viewportWidth)
       : clampSidebarWidth(sidebarPreferredWidth, viewportWidth);
+  const sidebarWidth = sidebarCollapsed ? 70 : preferredSidebarWidth;
   const sidebarCanResize = viewportWidth > 820 && !sidebarCollapsed;
   const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
   const [motionPreference, setMotionPreference] = useState<MotionPreference>(readMotionPreference);
