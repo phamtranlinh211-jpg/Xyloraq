@@ -233,7 +233,6 @@ export default function ChatWorkspace({
                   ref={modelSelectorRef}
                   type="button"
                   className={`selector-button ${modelMenuOpen ? "selector-open" : ""}`}
-                  aria-haspopup="true"
                   aria-expanded={modelMenuOpen}
                   aria-controls="xyloraq-model-menu"
                   onClick={() => { setModelMenuOpen(!modelMenuOpen); setModelSearch(""); setModeMenuOpen(false); }}
@@ -288,7 +287,6 @@ export default function ChatWorkspace({
                   ref={modeSelectorRef}
                   type="button"
                   className={`selector-button mode-selector ${modeMenuOpen ? "selector-open" : ""}`}
-                  aria-haspopup="true"
                   aria-expanded={modeMenuOpen}
                   aria-controls="xyloraq-mode-menu"
                   onClick={() => { setModeMenuOpen(!modeMenuOpen); setModelMenuOpen(false); }}
