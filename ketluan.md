@@ -1004,3 +1004,16 @@ Giữ nguyên chiều cao/padding/grid của các panel. Command, JSON/argv, cod
 - Provider success/error feedback.
 
 Đã bỏ các dark-only overrides riêng cho MCP approval và Extension warning list. Nhờ vậy những bề mặt này theo đúng Light/Dark/System token palette; Forced colors nhận mapping status tokens đã khai báo. Kích thước/padding và logic yêu cầu consent/approval không thay đổi.
+
+
+### P1 — Extension, MCP and Provider Hub typography — 28/12/2026
+
+Đã migrate 45 rule typography trên Extension/MCP và Provider Hub:
+- Panel descriptions, security note, form title/labels, optional fields, footnotes và empty-state heading.
+- Server card name/description, trust row, subsection headings, tool row, tool-call description, approval/history labels.
+- Skill list/card/preview metadata, warning list và footer note.
+- Provider field labels/default account option, account label/base URL metadata và model option metadata.
+
+Các nhãn và mô tả người dùng đọc được chuyển về 11–12 px semantic tokens. Các khối JSON/argv, command preview, terminal output và result payload vẫn giữ monospace compact vì đây là dữ liệu kỹ thuật có mật độ cao, không phải nội dung mô tả.
+
+**Giới hạn kiểm chứng:** thay đổi chỉ được xác nhận ở source hiện tại; chưa có screenshot Windows sau typography migration. Cần kiểm tra card wrapping, server names, model names, buttons và dialog overflow ở cửa sổ nhỏ trước khi coi P1 typography hoàn tất.
