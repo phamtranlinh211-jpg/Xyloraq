@@ -2246,7 +2246,9 @@ Acceptance:
 - [x] Add command contracts for get_project_permissions, set_project_permissions and install_signed_update.
 - [x] Extend source consistency checks and negative fixtures for these two component boundaries.
 - [x] Migrate TerminalWorkspace commands through the typed bridge and share its Rust-aligned request/result/event DTOs in src/lib/terminalTypes.ts.
-- [ ] Migrate the remaining command-heavy feature components after reconciling their domain contracts: AgentTasksPage and PluginsPanel.
+- [x] Migrate AgentTasksPage task/plan/run/step/approval commands with shared Agent DTOs and preserve its run-event listener.
+- [x] Migrate PluginsPanel MCP server/tool/approval and Skills scan/state/content commands with separate shared MCP/Skills DTOs.
+- [ ] Complete typed-bridge coverage audit for every src component and add contracts for any remaining direct Tauri core users.
 
 **Current sweep result:** the remaining four feature components still import Tauri core directly. Their command sets are intentionally not represented as guessed contracts in the app-level bridge yet.
 
@@ -2269,3 +2271,13 @@ Acceptance:
 - [x] Extend source guard assertions and negative fixtures for bridge bypass, missing runtime guard, wrong stop result type and missing generation token.
 
 **Remaining direct Tauri core component imports:** AgentTasksPage and PluginsPanel.
+
+
+### P4 — MCP and Skills typed IPC (2026-12-28)
+- [x] Move MCP server, tool, approval and input DTOs plus Skills record/content DTOs into src/lib/pluginTypes.ts.
+- [x] Add command contracts for all 13 MCP commands and five Skills commands (including read_skill_content).
+- [x] Replace PluginsPanel's direct Tauri core import and generic invoke<T> calls with invokeNative.
+- [x] Keep native runtime guards for refresh/create/scan operations by checking the bridge's isTauri() asynchronously; render gate continues to use runtimeReady from App.
+- [x] Remove component-local DTO copies and add source guard/negative fixtures for all 18 UI call sites and the shared DTO module.
+
+**Feature migration status:** App, Provider Hub, Workspace records, Project permissions, updater install, Terminal/Developer tools, Computer Control, Agent Tasks, and Plugins/Skills now use the typed bridge in source. Full repository sweep and compiler/runtime validation remain outstanding.
