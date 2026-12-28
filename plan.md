@@ -885,3 +885,12 @@ The P3 source implementation is complete. All implemented motion uses the shared
 - Updated the UI consistency checker to read all layers and enforce import order. No stylesheet rule was rewritten or reordered in this refactor.
 
 **Pending:** run Vite/Tauri production build and inspect browser/WebView2 styling in the consolidated test pass. This is structural organization, not a measured CSS performance optimization.
+
+
+### P4 notification ownership extraction (2026-12-28)
+
+- Extracted toast creation, notification state, manual dismissal and the 4.2-second auto-expiry lifecycle into `src/hooks/useToast.ts`.
+- `App.tsx` now consumes `toast`, `showToast` and `dismissToast`; all existing call sites retain the same `showToast(message)` contract and message copy.
+- Added source checks and negative fixtures for the hook boundary and auto-dismiss lifecycle.
+
+This is a state-ownership refactor. It does not add a notification queue, change timeout semantics or claim fewer React renders.
