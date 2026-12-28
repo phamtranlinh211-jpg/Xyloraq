@@ -245,8 +245,8 @@ test("Shared PageHeading provides a semantic heading and supports a trailing sta
   }));
 
   assert.match(markup, /<header class="terminal-page-header">/);
-  assert.match(markup, /<h1>Terminal<\\/h1>/);
-  assert.match(markup, /<p>A bounded Windows shell\\.<\\/p>/);
+  assert.match(markup, /<h1>Terminal<\/h1>/);
+  assert.match(markup, /<p>A bounded Windows shell\.<\/p>/);
   assert.match(markup, /terminal-page-status/);
 });
 
