@@ -59,7 +59,7 @@ export default function Sidebar({
   projects,
 }: SidebarProps) {
   return (
-    <aside className={`sidebar ${collapsed ? "sidebar-collapsed" : ""}`}>
+    <aside id="main-sidebar" className={`sidebar ${collapsed ? "sidebar-collapsed" : ""}`}>
       <div className="sidebar-scroll-area">
         <div className="sidebar-top-brand">
           <span className="brand-mark">X</span>
@@ -83,6 +83,7 @@ export default function Sidebar({
               key={page}
               type="button"
               className={`sidebar-nav-item ${activePage === page ? "active" : ""}`}
+              aria-current={activePage === page ? "page" : undefined}
               onClick={() => onNavigate(page)}
               title={label}
             >
@@ -119,6 +120,7 @@ export default function Sidebar({
               className={`sidebar-project ${activeProjectId === project.id ? "active" : ""}`}
               key={project.id}
               type="button"
+              aria-pressed={activeProjectId === project.id}
               onClick={() => onSelectProject(project.id)}
               title={`${project.name}\n${project.rootPath}`}
             >
@@ -146,6 +148,7 @@ export default function Sidebar({
               key={conversation.id}
               type="button"
               className={`sidebar-conversation ${activeConversationId === conversation.id ? "active" : ""}`}
+              aria-pressed={activeConversationId === conversation.id}
               onClick={() => onSelectConversation(conversation.id)}
               title={conversation.title}
             >
