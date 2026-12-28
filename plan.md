@@ -742,7 +742,7 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 #### P2 — Refine the desktop shell and core workflows
 
 1. Keep the custom title bar and left navigation, but define a consistent shell grid: title bar, navigation, page header/context, primary work area and optional inspector/detail panel.
-2. Make the sidebar width/collapsed state and optional panels predictable and persist user layout preferences. Preserve the current 980 px minimum until every page passes the minimum-width test.
+2. Make the sidebar width/collapsed state predictable, resizable and persistent. Keep expanded navigation within 224–360 CSS px on desktop, clamp it at compact breakpoints, and support pointer plus keyboard resizing. Add optional inspector/panel width preferences only when a real panel exists. Preserve the current 980 px minimum until every page passes the minimum-width test.
 3. Design breakpoints for actual desktop widths (980–1120, 1120–1280, 1280+) and verify the chat composer, task detail, terminal toolbar and Computer Control cards do not collide.
 4. Standardize page headers, breadcrumbs/project context, section toolbars, button placement, modal widths, confirmation patterns and page-level loading/error/empty states.
 5. Make the existing search surface evolve into a command palette: open with Ctrl+K, search pages/projects/conversations/actions, show contextual actions and their shortcuts, support arrow-key selection and Escape, and keep normal navigation visible for discoverability.
