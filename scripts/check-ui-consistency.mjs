@@ -670,8 +670,17 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && styles.includes('transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);')
     && styles.includes('transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);'),
     'Sidebar navigation and New chat controls must provide subtle tokenized pressed feedback.');
-  requireCheck(styles.includes('@media (prefers-reduced-motion: reduce)'),
-    'The shared UI styles must respect the operating-system reduced-motion preference.');
+  requireCheck(styles.includes('@media (prefers-reduced-motion: reduce)')
+    && styles.includes(':root[data-motion-preference="reduced"]')
+    && styles.includes(':root:not([data-motion-preference="full"])')
+    && styles.includes('animation: none !important;')
+    && styles.includes('transition-duration: 0.01ms !important;'),
+    'Follow system and explicit Reduced must suppress motion; explicit Full must be the only OS reduced-motion opt-out.');
+  requireCheck(styles.includes('.main-page-layer > * {')
+    && styles.includes('animation: xyloraq-page-enter var(--motion-normal) var(--ease-standard) both;')
+    && (styles.match(/@keyframes xyloraq-page-enter/g) ?? []).length === 1
+    && styles.includes('translateY(var(--motion-distance-sm))'),
+    'Page navigation must use one short, tokenized transform/opacity entry animation.');
   requireCheck(styles.includes('input:not([type="checkbox"]):not([type="radio"]):disabled')
     && styles.includes('textarea:disabled') && styles.includes('select:disabled'),
     'Editable disabled form controls must use shared disabled-state styling without replacing native checkbox/radio rendering.');
@@ -790,7 +799,7 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.agentTasksPage += 'style={{ transform: `scaleX(${progress / 100})` }}';
   fixture.computerControl += 'const statusPending = runtimeReady && !status && !statusError; statusPending && !status onRetry={() => void refreshStatus()}';
   fixture.pluginsPanel += 'const [serverLoadError, setServerLoadError] = useState<string | null>(null); const [skillsLoadError, setSkillsLoadError] = useState<string | null>(null); Promise.allSettled([refreshServers(), refreshSkills()]); description={serverLoadError} description={skillsLoadError} !initialLoading && !serverLoadError && !busy !initialLoading && !skillsLoadError && !busy';
-  fixture.styles += '.message-streaming-label svg, .spin, .spinning { animation: xyloraq-spin var(--motion-status-spin) linear infinite; } @keyframes xyloraq-spin { to { transform: rotate(360deg); } } .page-heading { display: flex; }\n.new-chat-button:active:not(:disabled) { transform: scale(.985); } .sidebar-nav-item, .sidebar-project { transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); } .sidebar-nav-item:active, .sidebar-project:active { transform: scale(.985); } .page-state-notice { display: flex; } :root { --dialog-width-search: 560px; --dialog-width-wide: 720px; --dialog-width-approval: 470px; } .search-modal { width: min(var(--dialog-width-search), calc(100vw - 34px)); } .mcp-launch-dialog { width: min(var(--dialog-width-wide), calc(100vw - 32px)); } .developer-approval-copy { width: min(var(--dialog-width-approval), 100%); }';
+  fixture.styles += '.message-streaming-label svg, .spin, .spinning { animation: xyloraq-spin var(--motion-status-spin) linear infinite; } @keyframes xyloraq-spin { to { transform: rotate(360deg); } } .page-heading { display: flex; } fixture.styles += '.main-page-layer > * { animation: xyloraq-page-enter var(--motion-normal) var(--ease-standard) both; } @keyframes xyloraq-page-enter { from { opacity: 0; transform: translateY(var(--motion-distance-sm)); } to { opacity: 1; transform: translateY(0); } } @media (prefers-reduced-motion: reduce) { :root:not([data-motion-preference="full"]) * { animation: none !important; transition-duration: 0.01ms !important; } } :root[data-motion-preference="reduced"] * { animation: none !important; transition-duration: 0.01ms !important; }';\n.new-chat-button:active:not(:disabled) { transform: scale(.985); } .sidebar-nav-item, .sidebar-project { transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); } .sidebar-nav-item:active, .sidebar-project:active { transform: scale(.985); } .page-state-notice { display: flex; } :root { --dialog-width-search: 560px; --dialog-width-wide: 720px; --dialog-width-approval: 470px; } .search-modal { width: min(var(--dialog-width-search), calc(100vw - 34px)); } .mcp-launch-dialog { width: min(var(--dialog-width-wide), calc(100vw - 32px)); } .developer-approval-copy { width: min(var(--dialog-width-approval), 100%); }';
   fixture.app += ' id: "focus-provider-setup" id: "open-mcp-server-form" id: "scan-skills" id: "start-terminal-session" id: "capture-desktop" id: "stop-computer" setWorkspaceLoadError(errorText(error)) await invoke("computer_emergency_stop") window.dispatchEvent(new Event("xyloraq-computer-stop")) startSessionRequested={startTerminalRequested} captureRequested={captureComputerRequested}';
   fixture.secondaryPage += ' focusSetupRequested={focusProviderSetupRequested} openServerFormRequested={openMcpServerRequested} scanSkillsRequested={scanSkillsRequested} context={page === "library" || page === "plugins" ? activeProjectName : null} workspaceLoadError ?? "Restoring local project records';
   fixture.pluginsPanel += ' scanSkillsRequested: boolean; initialLoading || (busy && !servers.length) onRetry={() => void refreshAll()}';
@@ -895,6 +904,9 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     ['new chat press feedback removed', { ...fixture, styles: fixture.styles.replace('.new-chat-button:active:not(:disabled) { transform: scale(.985); }', '') }],
     ['hard-coded animation duration reintroduced', { ...fixture, styles: fixture.styles + '.motion-regression { transition: opacity .2s ease; }' }],
     ['duplicate spinner keyframe reintroduced', { ...fixture, styles: fixture.styles + '@keyframes computer-spin { to { transform: rotate(360deg); } }' }],
+    ['page entry animation removed', { ...fixture, styles: fixture.styles.replace('animation: xyloraq-page-enter var(--motion-normal) var(--ease-standard) both;', 'animation: none;') }],
+    ['page entry uses fixed distance', { ...fixture, styles: fixture.styles.replace('translateY(var(--motion-distance-sm))', 'translateY(5px)') }],
+    ['explicit reduced-motion override removed', { ...fixture, styles: fixture.styles.replace(':root[data-motion-preference="reduced"] * { animation: none !important; transition-duration: 0.01ms !important; }', '') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
     ['fuzzy match fallback unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('token.length >= 3', 'token.length > 100') }],
