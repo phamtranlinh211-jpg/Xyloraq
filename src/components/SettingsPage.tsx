@@ -140,6 +140,7 @@ export default function SettingsPage({
 
   async function loadDiagnosticsPreview() {
     if (!runtimeReady || diagnosticsBusy) return;
+    void invokeTyped(invoke, "record_ui_event", { action: "diagnostics_preview" }).catch(() => undefined);
     setDiagnosticsBusy("preview");
     try {
       const preview = await invokeTyped(invoke, "get_diagnostics_preview", {});
