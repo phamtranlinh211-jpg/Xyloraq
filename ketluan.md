@@ -802,3 +802,8 @@ Có thể dùng `-SampleSeconds 60` cho lượt đo dài hơn hoặc `-OutputDir
 ### Kiểm chứng source
 
 Windows build workflow có bước parse PowerShell bằng `System.Management.Automation.Language.Parser`; xác nhận cú pháp sẽ được thực hiện trên Windows runner. Chưa tuyên bố script đã chạy thành công trên desktop người dùng.
+
+
+### Sửa lỗi parser trong collector
+
+Windows build #110 đã thực thi bước parse PowerShell mới và phát hiện thiếu dấu đóng vòng lặp sau khi chỉnh lại hành vi quay về terminal. Đã bổ sung dấu đóng còn thiếu trong source; phải đợi Windows build tiếp theo xác nhận parser pass mới coi bản script là hợp lệ. Đây là lỗi của công cụ baseline, không ảnh hưởng đến app runtime.

@@ -419,6 +419,7 @@ while ($true) {
 
     Write-Host "Sampling finished. Switch back to this PowerShell terminal for the next label."
     try { [Console]::Beep(880, 180) } catch { }
+}
 
 Save-SessionIndex
 Write-Host ""
