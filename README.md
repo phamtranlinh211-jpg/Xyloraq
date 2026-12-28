@@ -269,6 +269,14 @@ CONTRIBUTING.md         Contribution workflow
 - Windows build CI verifies the committed source/lockfiles before native steps; Rust tests and Clippy run with `--locked`, and frontend dependencies are installed with `npm ci`.
 
 
+## Local diagnostics and release supply chain
+
+Xyloraq keeps operational diagnostics local by default. The JSONL operation log stores only a UUID, an allow-listed subsystem/operation, a bounded outcome and duration; it does not accept conversation text, files, credentials, environment values, terminal content, MCP arguments/results, desktop captures or filesystem paths. Logs rotate at a bounded size and are not uploaded.
+
+In Settings → Diagnostics & support, the user can inspect a JSON preview before explicitly confirming export. Export opens a native Save dialog and does not send the report to a server. The preview labels database integrity as not run and provider connectivity as not probed; it does not initialize storage, run integrity scans or contact providers.
+
+Regular Windows builds are labelled **Preview**. The protected v1.0.0 signed-tag workflow is the only source path labelled **Stable**. Release workflows generate an SPDX JSON SBOM, include it in the SHA-256 manifest, create GitHub provenance and SBOM attestations for installer subjects, and verify NSIS/MSI provenance before creating a draft release. An attestation describes artifact origin; it is not a vulnerability/security audit. The source configuration alone does not mean a workflow has run or that an installer is signed.
+
 ## 11. Development rules
 
 - Rust owns credentials, provider requests, persistence, MCP process lifecycle and system execution; frontend code never executes OS commands directly.
