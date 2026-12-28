@@ -6,7 +6,6 @@ import { mapPersistedMessages } from "./mapPersistedMessages";
 import { invokeTyped } from "./tauriCommands";
 import type {
   AttachmentRecord,
-  ConversationData,
   ConversationSummary,
   NativeRuntimeInfo,
   ProjectRecord,
