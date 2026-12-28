@@ -51,6 +51,90 @@ function errorText(error: unknown): string {
   return String(error);
 }
 
+function normalizePaletteText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[đĐ]/g, "d")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function scorePaletteMatch(query: string, values: string[]): number {
+  const queryTokens = normalizePaletteText(query).split(/[\s/\\._-]+/).filter(Boolean);
+  const fields = values.map(normalizePaletteText).filter(Boolean);
+  if (!queryTokens.length || !fields.length) return 0;
+
+  let totalScore = 0;
+  for (const token of queryTokens) {
+    let bestScore = 0;
+    for (const field of fields) {
+      let score = 0;
+      if (field === token) {
+        score = 100;
+      } else if (field.startsWith(token)) {
+        score = 88;
+      } else {
+        const words = field.split(/[^a-z0-9]+/).filter(Boolean);
+        const wordIndex = words.findIndex((word) => word.startsWith(token));
+        if (wordIndex >= 0) {
+          score = 78 - Math.min(wordIndex * 2, 12);
+        } else {
+          const substringIndex = field.indexOf(token);
+          if (substringIndex >= 0) {
+            score = 62 - Math.min(substringIndex, 30) * 0.4;
+          } else if (token.length >= 3) {
+            let cursor = 0;
+            let firstIndex = -1;
+            let gaps = 0;
+            let matched = true;
+            for (const character of token) {
+              const foundIndex = field.indexOf(character, cursor);
+              if (foundIndex < 0) {
+                matched = false;
+                break;
+              }
+              if (firstIndex < 0) {
+                firstIndex = foundIndex;
+              } else {
+                gaps += foundIndex - cursor;
+              }
+              cursor = foundIndex + 1;
+            }
+            if (matched) {
+              score = Math.max(1, 36 - (gaps * 2) - (firstIndex * 0.25));
+            }
+          }
+        }
+      }
+      bestScore = Math.max(bestScore, score);
+      if (bestScore >= 100) break;
+    }
+    if (bestScore <= 0) return 0;
+    totalScore += bestScore;
+  }
+  return totalScore / queryTokens.length;
+}
+
+function rankPaletteItems<T>(
+  items: T[],
+  getSearchFields: (item: T) => string[],
+  query: string,
+): T[] {
+  const normalizedQuery = normalizePaletteText(query);
+  if (!normalizedQuery) return items;
+
+  return items
+    .map((item, index) => ({
+      item,
+      index,
+      score: scorePaletteMatch(normalizedQuery, getSearchFields(item)),
+    }))
+    .filter((entry) => entry.score > 0)
+    .sort((left, right) => right.score - left.score || left.index - right.index)
+    .map((entry) => entry.item);
+}
+
 const THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";
 const MOTION_PREFERENCE_STORAGE_KEY = "xyloraq.motion-preference";
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";
@@ -932,22 +1016,18 @@ export default function App() {
     };
   }, [searchOpen]);
 
-  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
-  const filteredSearchPages = (Object.entries(pageLabels) as [Page, string][]).filter(([, label]) =>
-    label.toLowerCase().includes(normalizedSearchQuery),
-  );
+  const normalizedSearchQuery = normalizePaletteText(searchQuery);
+  const pageEntries = Object.entries(pageLabels) as [Page, string][];
+  const filteredSearchPages = rankPaletteItems(pageEntries, ([, label]) => [label], normalizedSearchQuery);
   const filteredSearchProjects = normalizedSearchQuery
-    ? projects.filter((project) => [project.name, project.rootPath].some((value) =>
-      value.toLowerCase().includes(normalizedSearchQuery),
-    )).slice(0, 6)
+    ? rankPaletteItems(projects, (project) => [project.name, project.rootPath], normalizedSearchQuery).slice(0, 6)
     : [];
   const filteredSearchConversations = normalizedSearchQuery
-    ? conversations.filter((conversation) => {
-      const projectName = projects.find((project) => project.id === conversation.projectId)?.name ?? "";
-      return [conversation.title, conversation.preview ?? "", projectName].some((value) =>
-        value.toLowerCase().includes(normalizedSearchQuery),
-      );
-    }).slice(0, 8)
+    ? rankPaletteItems(conversations, (conversation) => [
+      conversation.title,
+      conversation.preview ?? "",
+      projects.find((project) => project.id === conversation.projectId)?.name ?? "",
+    ], normalizedSearchQuery).slice(0, 8)
     : [];
   const searchActions = [
     {
@@ -970,11 +1050,7 @@ export default function App() {
     }] : []),
   ];
   const filteredSearchActions = normalizedSearchQuery
-    ? searchActions.filter((action) =>
-      [action.label, action.detail, action.keywords].some((value) =>
-        value.toLowerCase().includes(normalizedSearchQuery),
-      ),
-    ).slice(0, 5)
+    ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 5)
     : [];
   const runSearchAction = (actionId: string) => {
     setSearchOpen(false);

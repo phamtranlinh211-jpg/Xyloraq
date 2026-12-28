@@ -146,16 +146,27 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('data-search-result="true" onClick={() => navigate(page)}')
     && app.includes('↑ ↓ Move · Home/End Jump · Enter Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
-  requireCheck(app.includes('const normalizedSearchQuery = searchQuery.trim().toLowerCase();')
+  requireCheck(app.includes('function normalizePaletteText(value: string): string')
+    && app.includes('.normalize("NFD")')
+    && app.includes('.replace(/[đĐ]/g, "d")')
+    && app.includes('function scorePaletteMatch(query: string, values: string[]): number')
+    && app.includes('token.length >= 3')
+    && app.includes('function rankPaletteItems<T>(')
+    && app.includes('.sort((left, right) => right.score - left.score || left.index - right.index)')
+    && app.includes('const normalizedSearchQuery = normalizePaletteText(searchQuery);')
+    && app.includes('rankPaletteItems(pageEntries')
+    && app.includes('rankPaletteItems(projects')
+    && app.includes('rankPaletteItems(conversations')
+    && app.includes('rankPaletteItems(searchActions')
     && /const filteredSearchProjects = normalizedSearchQuery\s*\?/.test(app)
-    && app.includes('[project.name, project.rootPath]')
+    && app.includes('(project) => [project.name, project.rootPath]')
     && /const filteredSearchConversations = normalizedSearchQuery\s*\?/.test(app)
     && app.includes('conversation.preview ?? ""')
     && app.includes('void openProject(project.id).catch')
     && app.includes('void openConversation(conversation.id).catch')
     && app.includes('PROJECTS') && app.includes('CONVERSATIONS')
     && app.includes('No matching pages, projects, conversations or actions.'),
-    'The Ctrl+K workspace search must find and open projects and conversations using existing loaded records.');
+    'The Ctrl+K palette must normalize Vietnamese text, rank fuzzy matches and keep existing page/project/conversation open behavior.');
   requireCheck(app.includes('id: "new-conversation"')
     && app.includes('id: "toggle-sidebar"')
     && app.includes('...(activeRequestId ? [{')
@@ -387,14 +398,19 @@ if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 if (event.key === "Home" || event.key === "End") results[0].focus();
 <button type="button" data-search-result="true" onClick={() => navigate(page)} />
 ↑ ↓ Move · Home/End Jump · Enter Run · Esc Close
-const normalizedSearchQuery = searchQuery.trim().toLowerCase();
-const filteredSearchProjects = normalizedSearchQuery ? projects.filter((project) => [project.name, project.rootPath].some((value) => value.toLowerCase().includes(normalizedSearchQuery))).slice(0, 6) : [];
-const filteredSearchConversations = normalizedSearchQuery ? conversations.filter((conversation) => [conversation.title, conversation.preview ?? "", projects.find((project) => project.id === conversation.projectId)?.name ?? ""].some((value) => value.toLowerCase().includes(normalizedSearchQuery))).slice(0, 8) : [];
+function normalizePaletteText(value: string): string { return value.normalize("NFD").replace(/[đĐ]/g, "d"); }
+function scorePaletteMatch(query: string, values: string[]): number { const token = query; const field = values[0] ?? ""; if (field === token) return 100; if (field.startsWith(token)) return 88; if (token.length >= 3) return 20; return 0; }
+function rankPaletteItems<T>(items: T[], getSearchFields: (item: T) => string[], query: string): T[] { const normalizedQuery = normalizePaletteText(query); if (!normalizedQuery) return items; return items.map((item, index) => ({ item, index, score: scorePaletteMatch(normalizedQuery, getSearchFields(item)) })).filter((entry) => entry.score > 0).sort((left, right) => right.score - left.score || left.index - right.index).map((entry) => entry.item); }
+const normalizedSearchQuery = normalizePaletteText(searchQuery);
+const pageEntries = Object.entries(pageLabels) as [Page, string][];
+const filteredSearchPages = rankPaletteItems(pageEntries, ([, label]) => [label], normalizedSearchQuery);
+const filteredSearchProjects = normalizedSearchQuery ? rankPaletteItems(projects, (project) => [project.name, project.rootPath], normalizedSearchQuery).slice(0, 6) : [];
+const filteredSearchConversations = normalizedSearchQuery ? rankPaletteItems(conversations, (conversation) => [conversation.title, conversation.preview ?? "", projects.find((project) => project.id === conversation.projectId)?.name ?? ""], normalizedSearchQuery).slice(0, 8) : [];
 <button data-search-result="true" onClick={() => void openProject(project.id).catch((error) => showToast(errorText(error)))} />
 <button data-search-result="true" onClick={() => void openConversation(conversation.id).catch((error) => showToast(errorText(error)))} />
 <div>PROJECTS</div><div>CONVERSATIONS</div><div>ACTIONS</div><div>No matching pages, projects, conversations or actions.</div>
 const searchActions = [{id: "new-conversation"}, {id: "toggle-sidebar"}, ...(activeRequestId ? [{id: "stop-response"}] : [])];
-const filteredSearchActions = searchActions.filter((action) => action.label.toLowerCase().includes(normalizedSearchQuery));
+const filteredSearchActions = normalizedSearchQuery ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 5) : [];
 function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); }
 <button data-search-result="true" onClick={() => runSearchAction(action.id)} />`,
     terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span><section className="developer-tool-card" aria-busy={checksBusy}><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">Inspecting project...</div><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div></section>`, 
@@ -474,6 +490,11 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Emergency Stop inherits send transition', { ...fixture, styles: fixture.styles.replace('transition: none;', 'transition: var(--motion-fast) var(--ease-standard);') }],
     ['Emergency Stop inherits hover lift', { ...fixture, styles: fixture.styles.replace('transform: none;', 'transform: translateY(-1px);') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
+    ['accent-insensitive search unavailable', { ...fixture, app: fixture.app.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
+    ['fuzzy match fallback unavailable', { ...fixture, app: fixture.app.replace('token.length >= 3', 'token.length > 100') }],
+    ['stable ranked ordering unavailable', { ...fixture, app: fixture.app.replace('.sort((left, right) => right.score - left.score || left.index - right.index)', '.sort((left, right) => left.index - right.index)') }],
+    ['projects bypass ranked matcher', { ...fixture, app: fixture.app.replace('rankPaletteItems(projects,', 'projects.filter(') }],
+    ['conversations bypass ranked matcher', { ...fixture, app: fixture.app.replace('rankPaletteItems(conversations,', 'conversations.filter(') }],
     ['conversation search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchConversations =', 'const missingSearchConversations =') }],
     ['project result cannot open project', { ...fixture, app: fixture.app.replace('void openProject(project.id).catch', 'void navigate("projects")') }],
     ['conversation result cannot open conversation', { ...fixture, app: fixture.app.replace('void openConversation(conversation.id).catch', 'void navigate("chat")') }],

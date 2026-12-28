@@ -1749,3 +1749,16 @@ Quality checks #318 và Windows build #321 trên commit `c98e02e` dừng trướ
 ### Execution-journal valid-fixture alignment — 28/12/2026
 
 Quality checks #319 passed `check:ui-consistency` after the syntax repair but the valid self-test fixture was rejected. Đối chiếu cho thấy style mappings Warning/Neutral đã có trong fixture; lỗi thật là fixture dùng text tĩnh `Tool error detail`, trong khi source assertion yêu cầu `{tool.errorMessage}` đúng như component `AgentTasksPage.tsx`. Đã đổi fixture theo đúng interpolation của component; giữ nguyên assertion và negative fixture bắt việc error text quay lại class Success.
+
+
+### P2 — Ctrl+K fuzzy and Vietnamese accent-insensitive ranking — 28/12/2026
+
+Đã thay substring-only filter bằng bộ xếp hạng dùng chung cho Pages, Projects, Conversations và Actions:
+- Normalize Unicode NFD, bỏ combining accents và map `đ/Đ` sang `d`, nên có thể tìm tên tiếng Việt bằng chữ không dấu.
+- Điểm ưu tiên: exact match → prefix match → đầu từ → substring; fuzzy subsequence chỉ thử cho token dài từ 3 ký tự, giảm điểm theo khoảng cách/khoảng trống để tránh ưu tiên kết quả nhiễu.
+- Query nhiều từ yêu cầu mọi token đều match, có thể match qua nhiều field của cùng item (ví dụ title + project name).
+- Kết quả sort theo điểm giảm dần; điểm bằng nhau giữ nguyên thứ tự nguồn. Giới hạn 6 Projects, 8 Conversations và 5 Actions vẫn giữ nguyên.
+- Không thay handler mở page/project/conversation hoặc ba contextual actions; không thêm dependency hay backend query.
+- UI consistency checker có source assertions và negative fixtures cho accent normalization, fuzzy fallback, stable order và việc tất cả nhóm kết quả dùng chung matcher.
+
+**Giới hạn:** ranking là heuristic deterministic, chưa có relevance dataset để tune; cần kiểm tra cảm nhận tìm kiếm trong app Windows sau CI. Không thêm alias index riêng hoặc typo-distance algorithm.
