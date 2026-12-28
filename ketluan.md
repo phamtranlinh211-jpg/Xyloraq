@@ -2161,13 +2161,7 @@ P3 source implementation đã khép lại:
 
 Đã bổ sung ba contracts tương ứng vào NativeCommandMap và source guard/negative fixtures cho hai component.
 
-**Rà soát phạm vi còn lại:** hai component vẫn import Tauri core trực tiếp và còn nhiều command đặc thù:
-- AgentTasksPage.tsx: task/plan/run/action/approval commands.
-- ComputerControlPanel.tsx đã chuyển sang typed native bridge; giữ nguyên status, enable/disable, capture, inspect và one-time prepare/approve/discard flow.
-- PluginsPanel.tsx: MCP server/tool/approval và Skills discovery/state.
-- TerminalWorkspace.tsx đã chuyển sang typed bridge; DTO request/response/event được dùng chung trong src/lib/terminalTypes.ts.
-
-Không gom các lệnh này vào map bằng any/unknown chỉ để tạo cảm giác đã typed. Cần đối chiếu từng feature type và Rust payload/result trước khi migration. Đây là phần còn mở trong P4.
+**Trạng thái rà soát sau migration:** các component command-heavy đã được chuyển qua typed native bridge: AgentTasksPage, ComputerControlPanel, PluginsPanel và TerminalWorkspace; ProjectPermissionPanel cùng signed-update install ở SecondaryPage cũng đã chuyển. Các DTO riêng của từng feature được chia sẻ trong agentTypes.ts, computerTypes.ts, pluginTypes.ts và terminalTypes.ts. Việc còn mở là audit đệ quy toàn bộ src để xác nhận không còn call site Tauri core nào khác ngoài nativeBridge.ts, sau đó compile và runtime validation. Không đưa vào map các command chưa xác định contract bằng any/unknown.
 
 
 ## P4 — Terminal/Developer Tools typed IPC (28/12/2026)
