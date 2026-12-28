@@ -39,6 +39,7 @@ import type {
   AttachmentRecord,
   ConversationData,
   ConversationSummary,
+  DiagnosticsPreview,
   NativeRuntimeInfo,
   ProjectRecord,
   ProviderAccount,
@@ -68,6 +69,8 @@ export interface ProviderChatRequest {
 }
 
 export interface TauriCommandMap {
+  get_diagnostics_preview: { args: NoArgs; result: DiagnosticsPreview };
+  export_diagnostics: { args: { confirmed: boolean }; result: string | null };
   get_runtime_info: { args: NoArgs; result: NativeRuntimeInfo };
   get_storage_status: { args: NoArgs; result: StorageStatus };
   recover_agent_runtime: { args: NoArgs; result: AgentRecoveryReport };
