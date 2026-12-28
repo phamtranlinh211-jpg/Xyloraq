@@ -1418,3 +1418,8 @@ Artifact được tạo: `Xyloraq-v1.0.0-Windows-Installers` (18,103,197 bytes, 
 - Tăng modal lên 560 px (có giới hạn theo viewport), vùng kết quả cuộn tối đa 480 px, mỗi mục tối thiểu 44 px, metadata/path truncation và nhãn phân nhóm dễ đọc hơn.
 
 **Giới hạn:** action/command search, contextual commands và shortcut discoverability vẫn còn mở. Danh sách hội thoại dựa trên 200 bản ghi mới cập nhật theo query hiện tại của backend. Cần kiểm thử runtime keyboard/Narrator trên Windows.
+
+
+### Ctrl+K project/conversation source-check whitespace correction — 28/12/2026
+
+Quality checks #279 on commit `97a37e5` reached `check:ui-consistency` and failed because the new source assertions required the ternary `?` to be on the same line as the variable name. The App source intentionally wraps the condition onto the next line. Đã chuyển hai assertions sang regex whitespace-tolerant (`\s*`) để kiểm tra cấu trúc thực tế mà không áp đặt formatting. Không thay đổi logic search hoặc UI.

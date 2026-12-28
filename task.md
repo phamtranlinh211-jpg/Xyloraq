@@ -126,6 +126,8 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Preserve Escape dismissal, Tab focus containment, close button and focus restoration; add a visible keyboard-help hint.
 - [x] Extend UI consistency source checks and negative fixtures for arrow navigation, result markers and keyboard-help copy.
 
+- [x] Search projects by name/root path and conversations by title/preview/linked project; route selection through the existing open handlers.
+
 **Scope boundary:** page, project and conversation search now work over the current in-memory workspace records. Action/command search, contextual commands and shortcut discoverability remain open in P2.
 
 ### P2 — Desktop shell and workflows

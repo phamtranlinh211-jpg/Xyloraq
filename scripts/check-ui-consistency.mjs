@@ -88,9 +88,9 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('↑ ↓ Move · Home/End Jump · Enter Open · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
   requireCheck(app.includes('const normalizedSearchQuery = searchQuery.trim().toLowerCase();')
-    && app.includes('const filteredSearchProjects = normalizedSearchQuery ?')
+    && /const filteredSearchProjects = normalizedSearchQuery\s*\?/.test(app)
     && app.includes('[project.name, project.rootPath]')
-    && app.includes('const filteredSearchConversations = normalizedSearchQuery ?')
+    && /const filteredSearchConversations = normalizedSearchQuery\s*\?/.test(app)
     && app.includes('conversation.preview ?? ""')
     && app.includes('void openProject(project.id).catch')
     && app.includes('void openConversation(conversation.id).catch')
