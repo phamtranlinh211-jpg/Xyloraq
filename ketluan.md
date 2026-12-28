@@ -2323,3 +2323,10 @@ Checker/negative fixtures có guard tương ứng. Chưa chạy tests hoặc ki�
 Bổ sung render test Settings với `runtimeReady=false`, `updaterConfigured=false`, `themePreference="system"`, `motionPreference="system"`. Test yêu cầu accessible name Theme/Motion preference, `aria-busy="false"`, các nút DB backup/check/verify/restore/cancel và updater check/install đều disabled; build không có updater key/feed phải hiển thị thông báo tương ứng. Ở trạng thái idle không được có live operation status hoặc progress bar giả.
 
 Checker có source guard và negative fixtures cho Settings render coverage. Chưa chạy test; chưa kiểm tra thay đổi preference, confirm install, database command hay updater event thực.
+
+
+### P5 — Focus-management logic unit tests — 28/12/2026
+
+Bổ sung `tests/components/focus-management.test.mjs` dùng `node:test` và helper transpile TS hiện có. Các case kiểm tra target đã detached, disabled hoặc thuộc hidden/inert/aria-hidden ancestor; target hợp lệ; ưu tiên invoker; fallback khi invoker không hợp lệ; no-op khi cả hai không dùng được; và fallback khi target gốc là null.
+
+Đây là unit test bằng focus-capable test doubles cho pure logic, không giả lập DOM thật. Chưa chạy test; WebView2/tab-navigation/focus thực tế vẫn cần lượt nghiệm thu cuối. Checker có guard và negative fixtures tương ứng.

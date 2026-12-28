@@ -2441,3 +2441,11 @@ Acceptance:
 - [x] Assert no operation live status or download progress is announced before an operation begins.
 - [x] Extend source guard and negative fixtures for Settings page coverage.
 - [!] No render suite execution; selection changes, confirmation prompts, DB operations and signed updater event/progress lifecycle remain unverified.
+
+
+#### P5 slice 15 — Focus-management logic unit coverage — 28/12/2026
+- [x] Add Node built-in unit tests for detached, disabled, hidden-ancestor and valid focus targets.
+- [x] Assert restoration prefers the original invoker when usable, otherwise chooses a valid fallback.
+- [x] Assert restoration safely does nothing when neither candidate can receive focus and handles a missing original target.
+- [x] Extend source checker and negative fixtures for the focus-management test coverage.
+- [!] Unit tests are authored but not executed; fake targets cover the pure decision logic, not real browser focus behavior or WebView2 tab navigation.

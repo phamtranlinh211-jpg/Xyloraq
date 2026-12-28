@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, packageJson, componentTestLoader, componentRenderTests, focusManagement, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, packageJson, componentTestLoader, componentRenderTests, focusBehaviorTests, focusManagement, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -784,6 +784,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, p
     && componentRenderTests.includes('files are not copied, indexed or uploaded to an AI provider')
     && componentRenderTests.includes('Untrusted preview · instructions are not activated'),
     'Component render tests must use the built-in Node runner and clean transient TSX modules after import.');
+  requireCheck(focusBehaviorTests.includes('from "node:test"')
+    && focusBehaviorTests.includes("canReceiveFocus")
+    && focusBehaviorTests.includes("restoreFocus")
+    && focusBehaviorTests.includes("detached")
+    && focusBehaviorTests.includes("disabled")
+    && focusBehaviorTests.includes("hidden")
+    && focusBehaviorTests.includes("fallback")
+    && focusBehaviorTests.includes("does nothing"),
+    'Focus management unit tests must cover detached/disabled/hidden targets, valid targets and fallback/no-fallback restoration.');
   requireCheck(focusManagement.includes('!element?.isConnected')
     && focusManagement.includes('element.matches(":disabled")')
     && focusManagement.includes('[hidden], [inert], [aria-hidden="true"]')
@@ -1091,6 +1100,7 @@ if (process.argv.includes('--self-test')) {
     version: '1.0.0',
     packageJson: { scripts: { "test:components": "node --test tests/components" } },
     componentTestLoader: 'ts.transpileModule(source); dependencies = {}; component dependency; await import(pathToFileURL(temporaryPath).href); rmSync(filePath, { force: true });',
+    focusBehaviorTests: 'from "node:test"; canReceiveFocus; restoreFocus; detached; disabled; hidden; fallback; does nothing;',
     componentRenderTests: 'renderToStaticMarkup; loadTsxComponent(componentPath("SearchPalette.tsx")); loadTsxComponent(componentPath("TitleBar.tsx")); loadTsxComponent(componentPath("Sidebar.tsx")); loadTsxComponent(componentPath("LibraryPage.tsx")); loadTsxComponent(componentPath("SkillsPanel.tsx")); loadTsxComponent(componentPath("ChatWorkspace.tsx")); loadTsxComponent(componentPath("ProviderHubPanel.tsx")); loadTsxComponent(componentPath("ProjectsPage.tsx")); loadTsxComponent(componentPath("AgentTasksPage.tsx")); loadTsxComponent(componentPath("ComputerControlPanel.tsx")); loadTsxComponent(componentPath("SettingsPage.tsx")); aria-label="Theme preference"; aria-label="Motion preference"; no updater public key and HTTPS feed configured; Cancel staged restore; "../lib/tauriCommands": fileURLToPath; aria-pressed="false"; disabled by default on startup; Native desktop runtime required; Prepare for approval; "../lib/errorText": fileURLToPath; aria-controls="agent-task-create-form"; No tasks yet; "./ProjectPermissionPanel": fileURLToPath; project-create-form; id="provider-api-key" type="password"; API keys are never returned to the UI after saving; Provider credentials require the native Xyloraq desktop app; "../lib/data": fileURLToPath; aria-label="Message Xyloraq"; files are not copied, indexed or uploaded to an AI provider; Untrusted preview · instructions are not activated;',
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
@@ -1381,6 +1391,8 @@ if (!active) return null;
     ['collapsed Sidebar render coverage is removed', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('loadTsxComponent(componentPath("Sidebar.tsx"));', '') }],
     ['Library metadata privacy copy loses component render coverage', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('files are not copied, indexed or uploaded to an AI provider', '') }],
     ['untrusted Skill preview safety label loses render coverage', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('Untrusted preview · instructions are not activated', '') }],
+    ['focus behavior unit tests are removed', { ...fixture, focusBehaviorTests: fixture.focusBehaviorTests.replace('restoreFocus', '') }],
+    ['focus fallback no longer covered', { ...fixture, focusBehaviorTests: fixture.focusBehaviorTests.replace('fallback', '') }],
     ['focus restoration accepts disabled controls', { ...fixture, focusManagement: fixture.focusManagement.replace('element.matches(":disabled")', 'false') }],
     ['Terminal dialog has no stable focus fallback', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('restoreFocus(returnTarget, projectChecksFallbackRef.current)', 'returnTarget?.focus()') }],
     ['MCP dialog has no stable focus fallback', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('restoreFocus(returnTarget, mcpServerDetailRef.current)', 'returnTarget?.focus()') }],
@@ -1533,6 +1545,7 @@ const errors = validateUiConsistency({
   packageJson: pkg,
   componentTestLoader: read('tests/helpers/load-tsx-component.mjs'),
   componentRenderTests: read('tests/components/accessibility-render.test.mjs'),
+  focusBehaviorTests: read('tests/components/focus-management.test.mjs'),
   focusManagement: read('src/lib/focusManagement.ts'),
   searchPalette: read('src/components/SearchPalette.tsx'),
   searchPaletteActionsHook: read('src/lib/useSearchPaletteActions.ts'),

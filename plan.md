@@ -862,3 +862,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 component render follow-up (28/12/2026):** add Settings initial-state markup coverage for theme/motion control names, idle busy flags, database/updater actions disabled outside native runtime/configuration, and absence of false-positive operation/progress announcements at rest.
+
+
+**P5 unit-test follow-up (28/12/2026):** add built-in Node tests around the pure focus eligibility/restoration helper. These use lightweight focus-capable doubles to cover selection/fallback logic without pretending to validate actual DOM focus or Windows WebView2 behavior.
