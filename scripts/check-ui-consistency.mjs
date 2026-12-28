@@ -826,6 +826,13 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('"wcag22aa"')
     && wdioE2eSpec.includes('expectNoAxeViolations("#main-sidebar"')
     && wdioE2eSpec.includes('expectNoAxeViolations("#project-create-form"')
+    && wdioE2eSpec.includes('button[aria-label="New conversation"]')
+    && wdioE2eSpec.includes('textarea[aria-label="Message Xyloraq"]')
+    && wdioE2eSpec.includes('expectNoAxeViolations(".chat-workspace", "Idle Chat workspace")')
+    && wdioE2eSpec.includes('button[aria-label="Terminal"]')
+    && wdioE2eSpec.includes('expectNoAxeViolations(".terminal-workspace", "Idle Terminal workspace")')
+    && wdioE2eSpec.includes('.terminal-xterm-host[role="region"]')
+    && terminalWorkspace.includes('role="region" aria-label="Interactive terminal"')
     && wdioE2eSpec.includes("focusedLabel")
     && wdioE2eSpec.includes("returnedFocusLabel")
     && wdioE2eSpec.includes('document.activeElement?.getAttribute("aria-label")')
@@ -1600,6 +1607,9 @@ if (!active) return null;
     ['Tauri E2E no longer prevents empty provider-key submission', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('submit.isEnabled() === false', '') }],
     ['Tauri E2E stops saving visual review screenshots', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('browser.saveScreenshot', '') }],
     ['Tauri E2E no longer audits Settings contrast in both themes and sizes', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations(".settings-layout",', 'skipAxeAudit("settings",') }],
+    ['Tauri E2E loses idle Chat workspace accessibility coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations(".chat-workspace", "Idle Chat workspace");', '') }],
+    ['Tauri E2E loses idle Terminal workspace accessibility coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations(".terminal-workspace", "Idle Terminal workspace");', '') }],
+    ['Terminal interactive host loses its named region role', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('role="region" aria-label="Interactive terminal"', 'aria-label="Interactive terminal"') }],
     ['Tauri E2E visual captures are not uploaded as artifacts', { ...fixture, wdioE2eWorkflow: fixture.wdioE2eWorkflow.replace('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9', '') }],
   ];
   const validFixtureErrors = validateUiConsistency(fixture);
