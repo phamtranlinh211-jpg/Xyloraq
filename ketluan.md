@@ -1447,3 +1447,8 @@ Quality checks #279 on commit `97a37e5` reached `check:ui-consistency` and faile
 Quality checks #282 on commit `66e7ca2` failed only at the existing page-search help assertion, because the command palette changed the hint from `Enter Open` to `Enter Run` but the checker still expected the previous phrase in its assertion/fixture. Đã đồng bộ cả ba occurrences (positive assertion, valid fixture, negative fixture) sang `Enter Run`. Không thay đổi App implementation.
 
 Format Rust sources #243 passed. Windows build #285 status at this check: `completed/failure`. It must be re-run on the checker-fix commit if its source gate has already consumed the old revision.
+
+
+### CI verification — Ctrl+K contextual actions — 28/12/2026
+
+Commit `73a5954` passed Quality checks #283 (including UI consistency check/self-test, all source and release-policy checks, `verify:v1-source`, TypeScript strict check and Vite production build) and Format Rust sources #244. Windows build #286 remains in progress at the time of this tracker update; installer acceptance is not yet confirmed.

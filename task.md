@@ -1864,5 +1864,11 @@ Acceptance:
 - [x] Add native-button actions for Start new conversation, Expand/Collapse sidebar and Stop current response (only while a request is active).
 - [x] Keep every result in the shared keyboard sequence: ArrowUp/Down, Home/End, Enter; retain Escape/Tab focus management and disclose Ctrl+K / ⌘K in the titlebar tooltip.
 - [x] Provide matching source guards and negative regression fixtures for command availability, handler routing and shortcut discoverability.
-- [!] Quality checks #282 on `66e7ca2` exposed a stale checker expectation (`Enter Open` vs visible `Enter Run`); the assertion/fixture is corrected in the next commit.
+- [x] Quality checks #282 exposed a stale checker expectation (`Enter Open` vs visible `Enter Run`); the assertion/valid fixture/negative fixture were aligned and Quality checks #283 passed on `73a5954`.
 - [x] Format Rust sources #243 passed.
+
+
+### CI verification — Ctrl+K command palette — 28/12/2026
+- [x] Quality checks #283 on `73a5954` passed, including UI consistency and all regression self-tests, `verify:v1-source`, and TypeScript/Vite production build.
+- [x] Format Rust sources #244 passed.
+- [~] Windows build #286 is running on `73a5954`; do not claim native build or installer acceptance until completion.
