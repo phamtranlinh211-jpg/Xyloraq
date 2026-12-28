@@ -1224,3 +1224,13 @@ Giới hạn: không có local checkout/runtime trong phiên thao tác GitHub n�
 - UI consistency source check now requires these attributes and includes negative fixtures for missing current-page and sidebar-expanded state.
 
 This makes the state available to assistive technology at source level; it does not replace manual keyboard/Windows Narrator acceptance or verify that all screen-reader combinations announce it identically.
+
+
+### P1 — CI checkpoint for disabled fields, tablist and sidebar semantics — 28/12/2026
+
+Latest source changes are covered by:
+- Quality checks #254 on commit `dc4cf8e`: **queued** at the time of this note.
+- Windows build #257 on the same commit: **queued** at the time of this note.
+- Format Rust sources #215: **cancelled**. No Rust files changed in this P1 slice, so this result does not validate or invalidate the UI work.
+
+These runs include the updated `check-ui-consistency.mjs` and Plugins/Sidebar/TitleBar source. Do not mark the new UI regression checks or TypeScript build as PASS until Quality #254 or a later run completes successfully. Previous queued/cancelled runs are not test evidence.
