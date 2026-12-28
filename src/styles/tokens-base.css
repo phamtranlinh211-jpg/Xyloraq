@@ -1,0 +1,298 @@
+:root {
+  color-scheme: light;
+  font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--app-bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+
+  /* Existing theme colors — retained as compatibility aliases for page styles. */
+  --app-bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-soft: #f8f9fc;
+  --surface-hover: #f1f3f8;
+  --surface-active: #eaf0fb;
+  --sidebar-bg: #fbfcfe;
+  --text: #202735;
+  --text-strong: #151c29;
+  --text-muted: #596679;
+  --text-faint: #5f6d80;
+  --border: #e8ebf1;
+  --border-strong: #dfe4ed;
+  --accent: #3f70d0;
+  --accent-strong: #3568d0;
+  --accent-soft: #edf3ff;
+  --green: #2d9b73;
+  --shadow: 0 18px 60px rgba(30, 42, 68, .12);
+  --shadow-soft: 0 3px 12px rgba(28, 40, 66, .045);
+  --overlay-scrim: rgba(27, 35, 50, .27);
+  --radius: 12px;
+  --dialog-width-search: 560px;
+  --dialog-width-wide: 720px;
+  --dialog-width-approval: 470px;
+
+  /* Semantic color tokens. Feature styles can migrate without inventing new colors. */
+  --color-canvas: var(--app-bg);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-soft);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-selected: var(--surface-active);
+  --color-sidebar: var(--sidebar-bg);
+  --color-text-primary: var(--text);
+  --color-text-emphasis: var(--text-strong);
+  --color-text-secondary: var(--text-muted);
+  --color-text-tertiary: var(--text-faint);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-emphasis: var(--accent-strong);
+  --color-accent-subtle: var(--accent-soft);
+  --status-success: var(--green);
+  --status-success-foreground: #28694f;
+  --status-success-background: #eaf6f0;
+  --status-warning: #b7791f;
+  --status-warning-foreground: #7c5a27;
+  --status-warning-background: #f7f1e7;
+  --status-danger: #c73643;
+  --status-danger-foreground: #a94444;
+  --status-danger-background: #faeeee;
+  --status-info: var(--accent);
+  --status-info-foreground: #315caa;
+  --status-info-background: #edf3ff;
+
+  /* Shared action variants. These preserve the existing Xyloraq palette. */
+  --control-height-action: 33px;
+  --action-primary-bg: #3f70d0;
+  --action-primary-hover: #3f6dce;
+  --action-primary-border: #4771c5;
+  --action-primary-text: #ffffff;
+  --action-secondary-bg: var(--surface);
+  --action-secondary-hover: var(--surface-hover);
+  --action-secondary-border: var(--border-strong);
+  --action-secondary-text: var(--text-muted);
+  --action-danger-text: var(--status-danger-foreground);
+  --action-danger-border: color-mix(in srgb, var(--status-danger-foreground) 32%, var(--border));
+  --action-danger-hover-bg: color-mix(in srgb, var(--status-danger-foreground) 10%, var(--surface));
+  --action-stop-bg: #b55252;
+  --action-stop-hover: #a74141;
+  --action-stop-text: #ffffff;
+
+  /* Typography scale. Small legacy labels are migrated page-by-page, not globally. */
+  --font-family-sans: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+  --type-page-title: clamp(24px, 3vw, 32px);
+  --type-section-title: 20px;
+  --type-body: 14px;
+  --type-control: 13px;
+  --type-label: 12px;
+  --type-metadata: 11px;
+  --type-caption: 10px;
+  --line-body: 1.55;
+  --line-compact: 1.35;
+  --weight-regular: 400;
+  --weight-medium: 600;
+  --weight-semibold: 700;
+  --weight-bold: 800;
+
+  /* Four-pixel spacing base with an eight-pixel rhythm for common layouts. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-1-5: 6px;
+  --space-2-5: 10px;
+
+  /* Common control, radius and elevation values. */
+  --control-height-sm: 28px;
+  --control-height-md: 32px;
+  --control-height-lg: 36px;
+  --control-height-xl: 40px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+  --radius-control: 7px;
+  --radius-card: 10px;
+  --radius-card-soft: 9px;
+  --radius-dialog: 13px;
+  --radius-composer: 14px;
+  --elevation-card: var(--shadow-soft);
+  --elevation-overlay: var(--shadow);
+  --elevation-composer: 0 7px 25px rgba(36, 50, 78, .075), 0 1px 2px rgba(36, 50, 78, .035);
+  --shadow-action-primary: 0 3px 8px rgba(70, 112, 201, .18);
+  --shadow-action-danger: 0 3px 8px rgba(181, 82, 82, .18);
+
+  /* Interaction feedback and motion values. */
+  --focus-ring: 2px solid var(--accent-strong);
+  --focus-ring-offset: 2px;
+  --focus-border: var(--accent-strong);
+  --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent);
+  --motion-fast: 120ms;
+  --motion-normal: 160ms;
+  --motion-slow: 220ms;
+  --motion-distance-sm: 5px;
+  --motion-distance-md: 8px;
+  --motion-status-spin: 900ms;
+  --ease-standard: cubic-bezier(.2, 0, 0, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --app-bg: #111720;
+  --surface: #19222e;
+  --surface-soft: #1d2835;
+  --surface-hover: #273343;
+  --surface-active: #263a58;
+  --sidebar-bg: #151d28;
+  --text: #d9e0e9;
+  --text-strong: #f4f6fa;
+  --text-muted: #a3b0c2;
+  --text-faint: #9aaabe;
+  --border: #293545;
+  --border-strong: #354357;
+  --accent: #7da5f3;
+  --accent-strong: #8bb0fa;
+  --accent-soft: #243654;
+  --green: #62c69c;
+  --shadow: 0 18px 60px rgba(0, 0, 0, .32);
+  --shadow-soft: 0 3px 12px rgba(0, 0, 0, .13);
+  --overlay-scrim: rgba(0, 0, 0, .56);
+  --elevation-composer: 0 7px 25px rgba(0, 0, 0, .24), 0 1px 2px rgba(0, 0, 0, .16);
+  --shadow-action-primary: 0 3px 8px rgba(0, 0, 0, .24);
+  --shadow-action-danger: 0 3px 8px rgba(0, 0, 0, .28);
+  --status-warning: #e7b66b;
+  --status-warning-foreground: #e7b66b;
+  --status-warning-background: #3b3023;
+  --status-danger: #ff7b85;
+  --status-danger-foreground: #ff9b9f;
+  --status-danger-background: #442a2d;
+  --status-success-foreground: #79cba8;
+  --status-success-background: #1e3a32;
+  --status-info-foreground: #9bbaff;
+  --status-info-background: #243654;
+  --action-stop-bg: #853b44;
+  --action-stop-hover: #9a424d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --app-bg: #111720;
+    --surface: #19222e;
+    --surface-soft: #1d2835;
+    --surface-hover: #273343;
+    --surface-active: #263a58;
+    --sidebar-bg: #151d28;
+    --text: #d9e0e9;
+    --text-strong: #f4f6fa;
+    --text-muted: #a3b0c2;
+    --text-faint: #9aaabe;
+    --border: #293545;
+    --border-strong: #354357;
+    --accent: #7da5f3;
+    --accent-strong: #8bb0fa;
+    --accent-soft: #243654;
+    --green: #62c69c;
+    --shadow: 0 18px 60px rgba(0, 0, 0, .32);
+    --shadow-soft: 0 3px 12px rgba(0, 0, 0, .13);
+    --overlay-scrim: rgba(0, 0, 0, .56);
+    --elevation-composer: 0 7px 25px rgba(0, 0, 0, .24), 0 1px 2px rgba(0, 0, 0, .16);
+    --shadow-action-primary: 0 3px 8px rgba(0, 0, 0, .24);
+    --shadow-action-danger: 0 3px 8px rgba(0, 0, 0, .28);
+    --status-warning: #e7b66b;
+    --status-warning-foreground: #e7b66b;
+    --status-warning-background: #3b3023;
+    --status-danger: #ff7b85;
+    --status-danger-foreground: #ff9b9f;
+    --status-danger-background: #442a2d;
+    --status-success-foreground: #79cba8;
+    --status-success-background: #1e3a32;
+    --status-info-foreground: #9bbaff;
+    --status-info-background: #243654;
+  --action-stop-bg: #853b44;
+  --action-stop-hover: #9a424d;
+  }
+}
+
+
+@media (forced-colors: active) {
+  :root,
+  :root[data-theme='dark'],
+  :root:not([data-theme]) {
+    color-scheme: light dark;
+    --app-bg: Canvas;
+    --surface: Canvas;
+    --surface-soft: Canvas;
+    --surface-hover: Highlight;
+    --surface-active: Highlight;
+    --sidebar-bg: Canvas;
+    --text: CanvasText;
+    --text-strong: CanvasText;
+    --text-muted: CanvasText;
+    --text-faint: GrayText;
+    --border: ButtonBorder;
+    --border-strong: ButtonBorder;
+    --accent: LinkText;
+    --accent-strong: LinkText;
+    --accent-soft: Highlight;
+    --green: LinkText;
+    --status-warning: CanvasText;
+    --status-warning-foreground: CanvasText;
+    --status-warning-background: Canvas;
+    --status-danger: Mark;
+    --status-danger-foreground: Mark;
+    --status-danger-background: Canvas;
+    --status-success-foreground: LinkText;
+    --status-success-background: Canvas;
+    --status-info-foreground: LinkText;
+    --status-info-background: Canvas;
+    --action-primary-bg: ButtonFace;
+    --action-primary-hover: Highlight;
+    --action-primary-border: ButtonBorder;
+    --action-primary-text: ButtonText;
+    --action-secondary-bg: ButtonFace;
+    --action-secondary-hover: Highlight;
+    --action-secondary-border: ButtonBorder;
+    --action-secondary-text: ButtonText;
+    --action-danger-text: Mark;
+    --action-danger-border: Mark;
+    --action-danger-hover-bg: Highlight;
+    --action-stop-bg: Mark;
+    --action-stop-hover: Mark;
+    --action-stop-text: ButtonText;
+    --shadow: none;
+    --shadow-soft: none;
+    --overlay-scrim: transparent;
+    --elevation-composer: none;
+    --shadow-action-primary: none;
+    --shadow-action-danger: none;
+    --focus-ring: 2px solid Highlight;
+    --focus-border: Highlight;
+    --focus-shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; min-width: 0; margin: 0; }
+body { overflow: hidden; background: var(--app-bg); }
+button, input, textarea, select { font: inherit; }
+button { color: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+
+.app-shell { width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--app-bg); color: var(--text); }
+.titlebar { height: 44px; min-height: 44px; display: flex; align-items: center; justify-content: space-between; background: var(--surface); border-bottom: 1px solid var(--border); padding-left: var(--space-3); user-select: none; }
+.titlebar-left, .titlebar-actions, .titlebar-brand { display: flex; align-items: center; }
+.titlebar-left { gap: 11px; height: 100%; }
+.titlebar-brand { gap: var(--space-2); color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: var(--type-control); font-weight: 800; letter-spacing: -.3px; }
+.brand-mark { width: 31px; height: 31px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; color: #fff; border-radius: var(--radius-card); background: linear-gradient(145deg, #6e9cf0 0%, #426bd0 58%, #695fca 100%); box-shadow: 0 3px 9px rgba(67, 111, 211, .25); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-weight: 800; font-size: 17px; }
+.brand-mark-small { width: 20px; height: 20px; border-radius: var(--radius-sm); font-size: 12px; }
+.version-pill { padding: 3px var(--space-1-5); border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--text-faint); font: 600 var(--type-metadata) var(--font-family-sans); letter-spacing: .2px; }
