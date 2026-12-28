@@ -1586,3 +1586,14 @@ Quality checks #297 showed that the CSS intentionally has more than one .danger-
 - UI checker có source assertions cho breakpoint và 3 negative fixtures cho sidebar/gutters/composer padding.
 
 **Giới hạn:** chưa có ảnh chụp/render thật tại 1120×800, 1250×800, 1280×900 hoặc Windows 100/125/150% DPI. Phần này chỉ được đánh dấu hoàn thành ở source-level; responsive visual acceptance vẫn mở.
+
+
+### P2 — Shared page-header typography — 28/12/2026
+
+Đã chuẩn hóa typography của header cho các page đang có component riêng:
+- Eyebrow selector dùng chung `.eyebrow, .page-eyebrow, .eyebrow-label` với cùng màu semantic text, metadata 11 px, weight 800 và letter spacing 1.45 px. Label của Secondary pages/Tasks, Terminal và Computer Control không còn rơi về browser-default text.
+- Terminal h1 được đưa về cùng cấp với Secondary/Tasks/Computer Control: 29 px, Segoe UI Variable, weight 800, letter spacing -1.2 px, line-height 1.2 và margin chuẩn hóa.
+- Terminal description từ 11 px/1.55 lên 12 px/1.7, max-width 650 px như Secondary page descriptions.
+- Không thay nội dung/cấu trúc header, status chip, toolbar hoặc runtime states. UI checker có source assertions và negative fixtures cho eyebrow alias, Terminal title 23 px và description 11 px.
+
+**Giới hạn:** title/action placement, subtitle wrapping thực tế và visual screenshot tại 980/1120/1280 px vẫn cần Windows review; page-level loading/error/empty unification vẫn là phần P2 chưa làm.

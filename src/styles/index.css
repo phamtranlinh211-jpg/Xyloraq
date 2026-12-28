@@ -338,7 +338,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .orbit-one { width: 77px; height: 46px; }
 .orbit-two { width: 88px; height: 60px; transform: rotate(45deg); border-color: rgba(131, 119, 202, .14); }
 .welcome-copy { text-align: center; max-width: 590px; }
-.eyebrow { display: inline-block; color: var(--text); font-size: var(--type-metadata); font-weight: 800; letter-spacing: 1.45px; }
+.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: var(--type-metadata); font-weight: 800; letter-spacing: 1.45px; }
 .welcome-copy h1, .secondary-page-heading h1 { margin: 9px 0 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: var(--type-page-title); letter-spacing: -1.2px; line-height: 1.2; font-weight: 800; }
 .welcome-copy p { margin: 0 auto; max-width: 515px; color: var(--text-muted); font-size: 12px; line-height: 1.7; }
 .starter-grid { width: min(640px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 28px; }
@@ -942,16 +942,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   gap: 16px;
 }
 .terminal-page-header h1 {
-  margin: 5px 0 4px;
+  margin: 8px 0;
   color: var(--text-strong);
-  font-size: 23px;
-  letter-spacing: -.7px;
+  font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+  font-size: 29px;
+  font-weight: 800;
+  letter-spacing: -1.2px;
+  line-height: 1.2;
 }
 .terminal-page-header p {
+  max-width: 650px;
   margin: 0;
   color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.7;
 }
 .terminal-page-status {
   flex: 0 0 auto;

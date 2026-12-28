@@ -150,11 +150,19 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** this is the 1051–1280 CSS/source slice. Actual screenshots at 1120×800, 1250×800 and 1280×900 with 100/125/150% Windows scaling remain necessary; do not claim full responsive acceptance until visually checked on Windows.
 
+### P2 — Shared page-header typography — 28/12/2026
+- [x] Apply the same readable eyebrow style to the existing `.eyebrow`, Terminal `.page-eyebrow` and Computer Control `.eyebrow-label` markup without changing the individual components.
+- [x] Normalize the Terminal page title to the Secondary/Tasks/Computer Control 29 px page-heading scale, Segoe UI Variable weight 800, and shared letter/line spacing.
+- [x] Normalize Terminal description to the same 12 px/1.7-line-height treatment as Secondary page descriptions; retain its 650 px text measure.
+- [x] Add source assertions and negative fixtures for separate eyebrow aliases, undersized Terminal title and undersized description.
+
+**Boundary:** this is a source-level header baseline; per-page action placement, title/subtitle wrapping and screenshot review at 980/1120/1280 px still need visual acceptance.
+
 ### P2 — Desktop shell and workflows
 - [~] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths. The 980–1050 px and 1051–1280 px CSS slices now use compact sidebars/gutters and wrap long context/toolbars/metadata; actual Windows DPI/screenshot acceptance remains open.
 - [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
 - [~] Evolve the existing search into a Ctrl+K command palette. Page/project/conversation search, three contextual actions, ArrowUp/Down, Home/End, Enter, Escape and titlebar shortcut discoverability are implemented; fuzzy ranking and page-specific commands remain open.
-- [ ] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states.
+- [~] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states. Secondary/Tasks/Computer Control/Terminal now share title, description and eyebrow typography; header action placement and per-page loading/error/empty patterns remain open.
 - [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
 - [~] MCP server cards now show Configured + Connected/Disconnected separately from Trusted/Not trusted + Tools enabled/disabled; per-call Pending/approved/completed states remain in the approval/history view. Source guards cover these distinct labels; Windows keyboard/runtime review remains open.
 
