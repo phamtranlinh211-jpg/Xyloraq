@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
@@ -30,6 +30,27 @@ import type { ProjectRecord } from "../lib/types";
 import { dismissDialogOnEscape, trapDialogTab } from "../lib/dialogKeyboard";
 import { restoreFocus } from "../lib/focusManagement";
 import PageHeading from "./PageHeading";
+
+const TERMINAL_PANEL_HEIGHT_KEY = "xyloraq.terminal-panel-height";
+const TERMINAL_PANEL_MIN_HEIGHT = 260;
+const TERMINAL_PANEL_MAX_HEIGHT = 620;
+const TERMINAL_PANEL_DEFAULT_HEIGHT = 380;
+
+function clampTerminalPanelHeight(height: number): number {
+  if (!Number.isFinite(height)) return TERMINAL_PANEL_DEFAULT_HEIGHT;
+  return Math.round(Math.min(TERMINAL_PANEL_MAX_HEIGHT, Math.max(TERMINAL_PANEL_MIN_HEIGHT, height)));
+}
+
+function readTerminalPanelHeight(): number {
+  try {
+    const stored = window.localStorage.getItem(TERMINAL_PANEL_HEIGHT_KEY);
+    if (stored === null || stored.trim() === "") return TERMINAL_PANEL_DEFAULT_HEIGHT;
+    const parsed = Number(stored);
+    return Number.isFinite(parsed) ? clampTerminalPanelHeight(parsed) : TERMINAL_PANEL_DEFAULT_HEIGHT;
+  } catch {
+    return TERMINAL_PANEL_DEFAULT_HEIGHT;
+  }
+}
 
 interface TerminalWorkspaceProps {
   projects: ProjectRecord[];
@@ -65,6 +86,49 @@ export default function TerminalWorkspace({
   const [selectedProjectId, setSelectedProjectId] = useState(activeProjectId ?? "");
   const [shell, setShell] = useState("powershell");
   const [workingDirectory, setWorkingDirectory] = useState("");
+  const [terminalPanelHeight, setTerminalPanelHeightState] = useState<number>(readTerminalPanelHeight);
+  const setTerminalPanelHeight = (height: number) => setTerminalPanelHeightState(clampTerminalPanelHeight(height));
+
+  const handleTerminalResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 36 : 12;
+    let nextHeight: number | null = null;
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") nextHeight = terminalPanelHeight - step;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") nextHeight = terminalPanelHeight + step;
+    if (event.key === "Home") nextHeight = TERMINAL_PANEL_MIN_HEIGHT;
+    if (event.key === "End") nextHeight = TERMINAL_PANEL_MAX_HEIGHT;
+    if (nextHeight === null) return;
+    event.preventDefault();
+    setTerminalPanelHeight(nextHeight);
+  };
+
+  const handleTerminalResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const panel = event.currentTarget.previousElementSibling;
+    if (!(panel instanceof HTMLElement)) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setTerminalPanelHeight(event.clientY - panel.getBoundingClientRect().top);
+  };
+
+  const handleTerminalResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const panel = event.currentTarget.previousElementSibling;
+    if (!(panel instanceof HTMLElement)) return;
+    setTerminalPanelHeight(event.clientY - panel.getBoundingClientRect().top);
+  };
+
+  const handleTerminalResizePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TERMINAL_PANEL_HEIGHT_KEY, String(terminalPanelHeight));
+    } catch {
+      // Keep the in-memory height when browser storage is unavailable.
+    }
+  }, [terminalPanelHeight]);
   const [session, setSession] = useState<TerminalSessionInfo | null>(null);
   const [sessionBusy, setSessionBusy] = useState(false);
   const [checks, setChecks] = useState<AvailableProjectCheck[]>([]);
@@ -473,7 +537,11 @@ export default function TerminalWorkspace({
         </div>
       </div>
 
-      <div className="terminal-card">
+      <div
+        id="terminal-panel"
+        className="terminal-card"
+        style={{ "--terminal-panel-height": `${terminalPanelHeight}px` } as React.CSSProperties}
+      >
         <div className="terminal-card-header">
           <div className="terminal-card-title"><TerminalSquare size={15} /><strong>{session ? `${session.shell === "cmd" ? "Command Prompt" : "PowerShell"} · ${session.status}` : "Terminal session"}</strong></div>
           <div className="terminal-card-meta">
@@ -483,6 +551,25 @@ export default function TerminalWorkspace({
         </div>
         <div ref={terminalHostRef} className="terminal-xterm-host" role="region" aria-label="Interactive terminal" />
       </div>
+      <div
+        className="terminal-resize-handle"
+        role="separator"
+        aria-label="Resize terminal panel"
+        aria-controls="terminal-panel"
+        aria-orientation="horizontal"
+        aria-valuemin={TERMINAL_PANEL_MIN_HEIGHT}
+        aria-valuemax={TERMINAL_PANEL_MAX_HEIGHT}
+        aria-valuenow={terminalPanelHeight}
+        aria-valuetext={`${terminalPanelHeight} pixels tall`}
+        tabIndex={0}
+        title="Resize terminal panel (arrow keys; Shift for larger steps)"
+        onKeyDown={handleTerminalResizeKeyDown}
+        onPointerDown={handleTerminalResizePointerDown}
+        onPointerMove={handleTerminalResizePointerMove}
+        onPointerUp={handleTerminalResizePointerEnd}
+        onPointerCancel={handleTerminalResizePointerEnd}
+        onDoubleClick={() => setTerminalPanelHeight(TERMINAL_PANEL_DEFAULT_HEIGHT)}
+      />
 
       <div className="developer-tools-grid">
         <section className="developer-tool-card">
