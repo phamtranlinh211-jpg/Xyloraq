@@ -1805,3 +1805,15 @@ Quality checks #325 trên commit `a83bdc9` passed the ordinary source check but 
 ### Shared page-header description fixture correction — 28/12/2026
 
 Quality checks #326 trên commit `8572d24` failed a later UI self-test because the old negative fixture `Terminal page description is undersized` still replaced a 12px standalone Terminal rule, which no longer exists after header unification. Đã đổi fixture để thay đúng combined `.secondary-page-heading p, .terminal-page-header p` rule từ `var(--type-label)` xuống 10px/1.4. Negative case nay thực sự làm mất shared description contract; không đổi CSS app.
+
+
+### P2 — Ctrl+K appearance commands — 28/12/2026
+
+Đã thêm ba lệnh appearance vào ACTIONS:
+- **Use Light appearance** → `setThemePreference("light")`.
+- **Use Dark appearance** → `setThemePreference("dark")`.
+- **Follow system appearance** → `setThemePreference("system")`, tiếp tục dùng Windows light/dark preference.
+
+Các action gọi setter hiện có; preference tiếp tục được lưu qua effect localStorage an toàn, không thêm key/storage logic. Result cap tăng lên 9 để chứa tối đa mọi command khi active project + active response cùng tồn tại. Regression checker có guards, positive fixture và negative cases cho từng theme command/handler.
+
+**Giới hạn:** palette hiện có tối đa 9 commands; chưa bổ sung page-specific contextual actions cho mọi form/page. Theme preview vẫn giữ semantics hiện có và cần nghiệm thu UI trực tiếp trên Windows.

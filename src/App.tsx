@@ -1068,9 +1068,27 @@ export default function App() {
       detail: "Add local file references without copying file contents",
       keywords: "import attach add files library",
     },
+    {
+      id: "theme-light",
+      label: "Use Light appearance",
+      detail: "Switch Xyloraq to the Light theme",
+      keywords: "theme light appearance bright",
+    },
+    {
+      id: "theme-dark",
+      label: "Use Dark appearance",
+      detail: "Switch Xyloraq to the Dark theme",
+      keywords: "theme dark appearance night",
+    },
+    {
+      id: "theme-system",
+      label: "Follow system appearance",
+      detail: "Use the Windows light or dark preference",
+      keywords: "theme system automatic windows appearance",
+    },
   ];
   const filteredSearchActions = normalizedSearchQuery
-    ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 6)
+    ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 9)
     : [];
   const runSearchAction = (actionId: string) => {
     setSearchOpen(false);
@@ -1089,6 +1107,12 @@ export default function App() {
     } else if (actionId === "import-library-files") {
       navigate("library");
       void importLibraryFiles().catch((error) => showToast(`Could not import files to Library: ${errorText(error)}`));
+    } else if (actionId === "theme-light") {
+      setThemePreference("light");
+    } else if (actionId === "theme-dark") {
+      setThemePreference("dark");
+    } else if (actionId === "theme-system") {
+      setThemePreference("system");
     }
   };
   const activeConversationTitle = conversations.find((item) => item.id === activeConversationId)?.title ?? "New conversation";
