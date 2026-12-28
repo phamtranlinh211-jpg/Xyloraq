@@ -908,3 +908,12 @@ Extract provider account/model state and its domain operations from App.tsx into
 Move workspace record collections (projects, conversations, attachments), the three record-refresh callbacks, combined retry and restore-complete/error state into a dedicated hook. Keep active project/conversation identity and startup message recovery in App.tsx: those operations coordinate navigation and chat hydration rather than merely managing lists. Preserve the native command payloads and the rule that last-workspace local-storage IDs are written only after restore completes. Add source-contract/negative fixture coverage; defer its execution to the consolidated test pass.
 
 **No performance claim:** this is a clearer state-ownership boundary, not evidence of lower rendering cost.
+
+
+### P4 — Typed Tauri IPC boundary (2026-12-28)
+
+Introduce a small typed command map in src/lib/nativeBridge.ts for the Tauri commands currently called by App.tsx, useProviderHub.ts and useWorkspaceRecords.ts. The bridge lazily imports Tauri core and returns a typed invoke function plus isTauri, preserving the existing native-runtime checks. Replace duplicated invoke<T> call-site assertions with command-indexed result inference and narrow the database-maintenance dispatcher to its five allowed commands.
+
+This increment is intentionally bounded: feature components and native commands outside these callers remain a later migration. Verify command names and argument shapes against the current Rust command registrations before broadening the map. No IPC payload or Rust behavior change is intended.
+
+**Validation deferred:** run UI/source consistency checks and the TypeScript/Vite build in the single consolidated test pass. Then continue the feature-component IPC sweep, Rust async/lock-scope source audit and Windows/WebView2 runtime profiling.
