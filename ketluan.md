@@ -2397,4 +2397,15 @@ Checker có guard và fixture âm nếu chỉ còn kiểm tra data attribute mà
 
 ### P5 tracker reconciliation — 29/12/2026
 
-Đã đồng bộ checklist tổng P5 với các slice 1–21. Các mục component tests, E2E, accessibility, visual capture và Windows acceptance được chuyển sang `[~]` khi đã có source/config, nhưng vẫn ghi rõ chưa chạy/chưa nghiệm thu. P5 hiện có 16 component/logic/SSR contracts, bảy journey E2E được author, axe audits theo phạm vi đã nêu và sáu visual review captures dự kiến từ workflow thủ công. Chưa có kết quả chạy test, chưa có pixel-diff baseline, chưa có Windows DPI scale matrix và manual Narrator/forced-colors vẫn mở.
+Đã đồng bộ checklist tổng P5 với các slice 1–22. Các mục component tests, E2E, accessibility, visual capture và Windows acceptance được chuyển sang `[~]` khi đã có source/config, nhưng vẫn ghi rõ chưa chạy/chưa nghiệm thu. P5 hiện có 16 component/logic/SSR contracts, chín journey E2E được author, axe audits cho Sidebar, Search, Projects, Provider, Settings, Chat và Terminal, cùng sáu visual review captures dự kiến từ workflow thủ công. Chưa có kết quả chạy test, chưa có pixel-diff baseline, chưa có Windows DPI scale matrix và manual Narrator/forced-colors vẫn mở.
+
+### P5 — Chat and Terminal idle accessibility E2E — 29/12/2026
+
+Đã mở rộng manual Tauri/WebDriver suite bằng hai journey chỉ đọc UI:
+- Điều hướng tới Chat, chạy axe WCAG A/AA trên .chat-workspace, kiểm tra tên truy cập của composer và xác nhận nút Send bị disable khi draft trống.
+- Điều hướng tới Terminal, chạy axe WCAG A/AA trên .terminal-workspace, xác nhận vùng terminal tương tác có accessible name và named region.
+
+Trong lúc chuẩn bị audit, phát hiện .terminal-xterm-host dùng aria-label trên generic div nhưng chưa có role phù hợp. Đã chuyển nó thành role=region để cung cấp landmark có tên rõ ràng cho vùng terminal tương tác.
+
+Checker đã thêm source guards và negative fixtures để bắt việc bỏ một trong hai audit hoặc bỏ named region. Không gửi chat, không start/stop shell, không chạy Git diagnostics/project checks, không approve command và không gửi desktop input. Không chạy checker, component tests, E2E, build, typecheck hoặc workflow; toàn bộ hành vi vẫn cần Windows WebView2 acceptance.
+
