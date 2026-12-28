@@ -521,6 +521,11 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
             aria-labelledby="mcp-launch-dialog-title"
             aria-describedby="mcp-launch-dialog-warning"
             onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setPendingConnectServer(null);
+                return;
+              }
               if (event.key !== "Tab") return;
               const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not([disabled])");
               const first = buttons.item(0);
