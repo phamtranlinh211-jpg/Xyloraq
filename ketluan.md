@@ -1974,3 +1974,13 @@ Chưa chạy build/test; cần xác minh concurrency, save/remove và selected-m
 - `App.tsx` tiếp tục nắm các hành động `createProject`, `openProject`, `openConversation`, import/remove attachment và khởi tạo native; chỉ list state/refresh được chuyển đi.
 
 Chưa chạy build/test. Cần kiểm tra startup hydration, refresh sau mutation và việc các trang nhận đủ collection state trong lượt kiểm tra tổng hợp.
+
+
+### P4 — Project action boundary — 28/12/2026
+
+Đã thêm `src/lib/useProjectActions.ts` và chuyển `chooseProjectFolder`, `createProject`, `openProject` khỏi `App.tsx`.
+- Hook nhận active request, `openConversation`, refresh callbacks và các setter từ App; không tự giữ bản sao state.
+- Giữ nguyên thứ tự mở project: cancel request hiện tại → mark project opened → set active project → lấy project conversations/refresh projects → open conversation đầu tiên hoặc tạo conversation mới và chuyển về Chat.
+- App vẫn sở hữu native startup và `openConversation`, để không làm thay đổi các boundary đang chạy.
+
+Chưa chạy test/build; cần xác minh mở project khi đang streaming và hai nhánh project có/không có conversation trong lượt kiểm tra tổng hợp.
