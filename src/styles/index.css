@@ -1348,7 +1348,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 .extension-refresh { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; margin-left: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--color-text-secondary); cursor: pointer; transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
 .extension-refresh:hover { color: var(--text); background: var(--surface-hover); }
-.extension-panel { min-width: 0; display: flex; flex-direction: column; gap: 13px; }
+.extension-panel { min-width: 0; display: flex; flex-direction: column; gap: 13px; animation: xyloraq-tab-enter var(--motion-fast) var(--ease-standard) both; }
 .extension-panel-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 15px; min-width: 0; }
 .extension-panel-heading h2 { margin: 0 0 var(--space-1); color: var(--text); font-size: var(--type-control); font-weight: 750; }
 .extension-panel-heading p { max-width: 590px; margin: 0; color: var(--text-faint); font-size: var(--type-metadata); line-height: 1.6; }
@@ -1876,6 +1876,7 @@ button:disabled { cursor: not-allowed; }
 .main-page-layer > * {
   animation: xyloraq-page-enter var(--motion-normal) var(--ease-standard) both;
 }
+@keyframes xyloraq-tab-enter { from { opacity: 0; transform: translateY(var(--motion-distance-sm)); } to { opacity: 1; transform: translateY(0); } }
 @keyframes xyloraq-page-enter {
   from { opacity: 0; transform: translateY(var(--motion-distance-sm)); }
   to { opacity: 1; transform: translateY(0); }
