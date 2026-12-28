@@ -2269,3 +2269,10 @@ Terminal approval dialog dùng region Project checks đã có heading và `tabIn
 Bổ sung ba test render markup vào bộ component suite: Library empty state phải giữ lời giải thích file chỉ là local references/metadata và không bị upload; Agent Skills empty state phải nhắc rằng instruction mới mặc định untrusted/disabled và có ô tìm kiếm có accessible name; preview Skill chưa trust phải hiển thị `Untrusted preview · instructions are not activated`. Đã bổ sung source guards và negative fixtures tương ứng.
 
 Chưa chạy test. Các test này không mô phỏng import file, scan folder, trust/enable/remove Skill hoặc thao tác preview.
+
+
+### P5 — Chat composer render-test coverage — 28/12/2026
+
+Đã bổ sung test render Chat empty state/composer, kiểm tra heading workspace, accessible name của message input, model selector, work-mode selector, send action và thông báo chưa kết nối provider. Loader nhận dependency mapping tường minh cho `../lib/data` và transpile `src/lib/data.ts` thành module tạm cạnh file nguồn để Node phân giải; các file tạm vẫn dọn trong `finally`. Test dùng `motionPreference="reduced"` để tránh truy cập `window.matchMedia` khi SSR.
+
+Checker có guard/negative fixtures cho dependency mapping và Chat coverage. Chưa chạy bất kỳ test nào; tương tác mở menu, thay model/mode, send/stop và focus sẽ cần test DOM/browser ở các slice sau.

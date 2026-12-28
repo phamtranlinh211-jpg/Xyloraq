@@ -2376,3 +2376,11 @@ Acceptance:
 - [x] Add an untrusted Skill preview render test that requires the visible inactive-preview warning.
 - [x] Extend component test source guards and negative fixtures for Library privacy copy and the untrusted-preview label.
 - [!] Tests remain authored but unexecuted; these are static render checks and do not verify import dialogs, skill scanning, trust/enable actions or preview interaction.
+
+
+#### P5 slice 7 — Chat composer render coverage — 28/12/2026
+- [x] Extend the TSX test loader with explicit dependency mappings for a small number of local TypeScript runtime imports; compile mapped dependencies to temporary sibling modules and always remove them.
+- [x] Add Chat empty-state/composer render coverage for message input, selected model, work mode, send action and no-provider notice.
+- [x] Keep the Chat test on the reduced-motion path so server rendering does not read browser `window.matchMedia` state.
+- [x] Extend source guards and negative fixtures for dependency mapping and Chat composer coverage.
+- [!] Component suite remains unexecuted; focus, event handling, model menu state and actual send/stop behavior are not validated here.

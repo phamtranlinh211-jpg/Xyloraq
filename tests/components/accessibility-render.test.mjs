@@ -174,3 +174,71 @@ test("Untrusted Agent Skills preview remains visibly marked as inactive", async 
   assert.match(markup, /Untrusted instructions are shown as text/);
   assert.match(markup, /aria-label="Close skill preview"/);
 });
+
+test("Chat composer exposes named model, mode and message controls", async () => {
+  const { default: ChatWorkspace } = await loadTsxComponent(
+    componentPath("ChatWorkspace.tsx"),
+    {
+      "../lib/data": fileURLToPath(new URL("../../src/lib/data.ts", import.meta.url)),
+    },
+  );
+  const markup = renderToStaticMarkup(createElement(ChatWorkspace, {
+    messages: [],
+    conversationTitle: "New conversation",
+    projectName: null,
+    mode: "Ask",
+    motionPreference: "reduced",
+    onModeChange: noop,
+    onSend: noop,
+    onAttach: noop,
+    onNavigate: noop,
+    onToast: noop,
+    runtimeReady: false,
+    models: [],
+    selectedModel: "",
+    onModelChange: noop,
+    isStreaming: false,
+    onStop: noop,
+  }));
+
+  assert.match(markup, /What are we working on\?/);
+  assert.match(markup, /aria-label="Message Xyloraq"/);
+  assert.match(markup, /aria-label="AI model: Select model"/);
+  assert.match(markup, /aria-label="Work mode: Ask"/);
+  assert.match(markup, /aria-label="Send message"/);
+  assert.match(markup, /No provider is connected yet/);
+});
+
+test("Chat composer exposes named model, mode and message controls", async () => {
+  const { default: ChatWorkspace } = await loadTsxComponent(
+    componentPath("ChatWorkspace.tsx"),
+    {
+      "../lib/data": fileURLToPath(new URL("../../src/lib/data.ts", import.meta.url)),
+    },
+  );
+  const markup = renderToStaticMarkup(createElement(ChatWorkspace, {
+    messages: [],
+    conversationTitle: "New conversation",
+    projectName: null,
+    mode: "Ask",
+    motionPreference: "reduced",
+    onModeChange: noop,
+    onSend: noop,
+    onAttach: noop,
+    onNavigate: noop,
+    onToast: noop,
+    runtimeReady: false,
+    models: [],
+    selectedModel: "",
+    onModelChange: noop,
+    isStreaming: false,
+    onStop: noop,
+  }));
+
+  assert.match(markup, /What are we working on\?/);
+  assert.match(markup, /aria-label="Message Xyloraq"/);
+  assert.match(markup, /aria-label="AI model: Select model"/);
+  assert.match(markup, /aria-label="Work mode: Ask"/);
+  assert.match(markup, /aria-label="Send message"/);
+  assert.match(markup, /No provider is connected yet/);
+});

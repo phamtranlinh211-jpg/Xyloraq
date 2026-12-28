@@ -838,3 +838,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 component render follow-up (28/12/2026):** expand static accessibility render coverage to Library's metadata-only empty state and Agent Skills' default-deny review messaging, including the warning that an untrusted preview is not activated. Interaction and native scanning/permission flows remain out of scope for this render-only pass.
+
+
+**P5 component render follow-up (28/12/2026):** add Chat's initial empty-state/composer output to the render suite. Its one runtime local TS import (`starterPrompts`) is supplied explicitly to the loader as a temporary transpiled sibling module; other local imports are not resolved implicitly. The test uses reduced motion to avoid browser-only matchMedia access during SSR.
