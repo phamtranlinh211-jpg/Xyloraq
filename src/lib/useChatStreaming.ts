@@ -100,7 +100,7 @@ export function useChatStreaming({
           createdAt: now,
         },
       });
-      await invoke<void>("save_message", {
+      await invokeTyped(invoke, "save_message", {
         input: {
           id: assistantId,
           conversationId,
