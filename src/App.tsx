@@ -142,12 +142,15 @@ export default function App() {
   const sidebarPreferredWidthRef = useRef<number | null>(sidebarPreferredWidth);
   const [viewportWidth, setViewportWidth] = useState<number>(() => window.innerWidth);
   const sidebarWidthBounds = getSidebarWidthBounds(viewportWidth);
+  const compactSidebarWidth = viewportWidth <= 620 ? 58 : 70;
   const preferredSidebarWidth = viewportWidth <= 820
-    ? 70
+    ? compactSidebarWidth
     : sidebarPreferredWidth === null
       ? defaultSidebarWidth(viewportWidth)
       : clampSidebarWidth(sidebarPreferredWidth, viewportWidth);
-  const sidebarWidth = sidebarCollapsed ? 70 : preferredSidebarWidth;
+  const sidebarWidth = viewportWidth <= 820
+    ? compactSidebarWidth
+    : sidebarCollapsed ? 70 : preferredSidebarWidth;
   const sidebarCanResize = viewportWidth > 820 && !sidebarCollapsed;
   const updateSidebarPreferredWidth = (width: number) => {
     const nextWidth = clampSidebarWidth(width, viewportWidth);
@@ -1161,7 +1164,11 @@ export default function App() {
           aria-valuetext={`${sidebarWidth} pixels`}
           aria-disabled={!sidebarCanResize}
           tabIndex={sidebarCanResize ? 0 : -1}
-          title={sidebarCanResize ? "Drag or use arrow keys to resize; double-click to reset" : "Expand the sidebar to resize it"}
+          title={sidebarCanResize
+            ? "Drag or use arrow keys to resize; double-click to reset"
+            : sidebarCollapsed
+              ? "Expand the sidebar to resize it"
+              : "Sidebar resizing is unavailable at this window width"}
           onPointerDown={(event) => {
             if (!sidebarCanResize) return;
             event.preventDefault();
