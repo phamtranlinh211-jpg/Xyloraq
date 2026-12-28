@@ -33,8 +33,9 @@
 **P0 exit:** repository-level baseline preparation is complete. Runtime evidence remains uncollected and must not be described as passed; revisit it during later UI/accessibility/performance validation and before making measured claims.
 
 ### P1 — Design tokens and shared controls
-- [ ] Create semantic CSS tokens for light/dark/system/high-contrast themes, typography, spacing, borders, focus, elevation, status and motion.
-- [ ] Establish the Segoe UI Variable type ramp; increase low-priority labels/metadata that currently fall below comfortable readability.
+- [x] Add the first semantic CSS token foundation in `src/styles/index.css`: light/dark color aliases, typography, spacing, control sizes, radii, elevation, focus, status and motion tokens; add a Windows forced-colors mapping and route global focus-visible outlines through the focus token. Existing theme variables remain as compatibility aliases.
+- [ ] Add an explicit Follow system theme preference; the current app only sets `data-theme` to light/dark, so no system-follow behavior is claimed yet.
+- [ ] Migrate page typography to the Segoe UI Variable type ramp incrementally; raise low-priority labels/metadata only after checking actual component roles and rendered density.
 - [ ] Standardize button, icon-button, input, select, tab, badge, menu, dialog, tooltip, toast, empty-state and skeleton variants.
 - [ ] Replace repeated hard-coded colors, spacing and radii with tokens as each feature is migrated.
 - [ ] Audit contrast, pointer target size, focus visibility, icon accessible names and high-contrast behavior.
@@ -79,7 +80,7 @@
 - [ ] Add SBOM and GitHub provenance attestation to release binaries where repository visibility/plan permits; verify them in release acceptance.
 - [ ] Preserve local-first, explicit consent, backend permission enforcement, bounded Agent, disabled-by-default Computer Control and no replay of unknown side effects.
 
-**Roadmap rule:** finish P0 before visual changes. Implement one shared foundation, then migrate one page at a time. Do not replace the UI stack or add decoration before measuring the current experience.
+**Roadmap rule:** P0 repository baseline is closed; machine-specific evidence remains deferred in `ketluan.md`. Implement one shared foundation, then migrate one page at a time. Keep visual changes incremental and validate them on Windows when available. Do not replace the UI stack or add decoration before measuring the current experience.
 
 ## GitHub Actions, lockfiles and Windows CI verification — 2026-12-27
 
