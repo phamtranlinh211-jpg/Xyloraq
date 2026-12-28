@@ -2119,3 +2119,19 @@ P3 source implementation đã khép lại:
 **Ranh giới:** thay đổi này chỉ tái phân chia quyền sở hữu state/callback; không đổi contract backend, credential storage, lệnh Tauri hoặc UI. Không khẳng định giảm render, memory hay thời gian khởi động.
 
 **Kiểm thử:** không chạy checker, self-test, TypeScript/Vite build, CI hoặc Windows build theo yêu cầu gom vào một lượt cuối. Các source guards mới chưa được thực thi; runtime/provider-account race scenarios sẽ được xác nhận trong lượt kiểm thử tổng hợp.
+
+
+## P4 — Workspace records ownership extraction (28/12/2026)
+
+Đã tạo src/hooks/useWorkspaceRecords.ts và chuyển phần quản lý danh sách workspace khỏi App.tsx:
+
+- Hook sở hữu ba tập dữ liệu Projects, Conversations và Library attachments.
+- Chuyển ba callback refresh native command cùng luồng retry đồng thời; nếu một request lỗi, lỗi được giữ lại để hiển thị/retry, còn các request đã thành công vẫn cập nhật đúng danh sách như trước.
+- Chuyển workspace restore-complete và load-error state vào hook; cung cấp callback hydrate records, complete restore và report lỗi cho startup orchestrator.
+- App.tsx vẫn giữ activeProjectId/activeConversationId, xác định conversation/project gần nhất từ localStorage, load nội dung hội thoại, chuyển trạng thái message bị ngắt và điều phối thứ tự khởi tạo native runtime.
+- Điều kiện ghi LAST_PROJECT/LAST_CONVERSATION vẫn chỉ chạy sau khi restore hoàn tất. Các native command và payload của list_projects, list_conversations, list_attachments không đổi.
+- Đã thêm source guard/negative fixtures cho ranh giới hook, ba refresh path, retry đủ ba danh sách và restore completion.
+
+**Ranh giới:** không chuyển active IDs hoặc messages vào hook vì chúng gắn với navigation và chat hydration; đây không phải một store toàn cục. Không tuyên bố giảm render hoặc tăng tốc khởi động.
+
+**Kiểm thử:** chưa chạy checker/self-test, TypeScript/Vite build, CI hay Windows build. Những source guards vừa thêm chưa được thực thi và sẽ được chạy cùng một lượt kiểm thử tổng hợp cuối.
