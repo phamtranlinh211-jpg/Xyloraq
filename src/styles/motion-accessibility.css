@@ -1,0 +1,160 @@
+/* Shared icon-control interaction baseline; component rules still own their geometry. */
+:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control) {
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+
+/* Explicit Reduced applies regardless of OS settings. */
+:root[data-motion-preference="reduced"],
+:root[data-motion-preference="reduced"] *,
+:root[data-motion-preference="reduced"] *::before,
+:root[data-motion-preference="reduced"] *::after {
+  animation: none !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+}
+
+/* Follow system honors Windows; explicit Full is the only opt-out. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion-preference="full"]),
+  :root:not([data-motion-preference="full"]) *,
+  :root:not([data-motion-preference="full"]) *::before,
+  :root:not([data-motion-preference="full"]) *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+
+/* Shared dialog, notification and empty-state surfaces. */
+.search-modal,
+.mcp-launch-dialog {
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  box-shadow: var(--elevation-overlay);
+}
+
+.toast-message {
+  border-radius: var(--radius-lg);
+  font-size: var(--type-metadata);
+}
+
+.search-modal-label,
+.search-modal-footer {
+  font-size: var(--type-metadata);
+}
+
+.search-results button,
+.search-no-results {
+  font-size: var(--type-label);
+}
+
+.empty-page-card p,
+.extension-empty-state p,
+.provider-empty-state {
+  color: var(--color-text-secondary);
+  font-size: var(--type-metadata);
+}
+
+.provider-empty-state {
+  border-radius: var(--radius-lg);
+}
+
+.provider-empty-state strong {
+  color: var(--color-text-primary);
+  font-size: var(--type-label);
+}
+
+.extension-empty-state {
+  border-radius: var(--radius-lg);
+}
+
+.mcp-launch-dialog-heading small,
+.mcp-launch-dialog-label,
+.mcp-launch-metadata > span,
+.mcp-launch-warning {
+  font-size: var(--type-metadata);
+  line-height: var(--line-body);
+}
+
+
+/* Keep decorative project artwork aligned with Follow system on dark OS themes. */
+:root[data-theme='dark'] .project-card-art { background: linear-gradient(120deg, #3f5f9d, #5d5c9b 58%, #746397); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .project-card-art {
+    background: linear-gradient(120deg, #3f5f9d, #5d5c9b 58%, #746397);
+  }
+}
+
+
+/* Shared disabled state for common action and icon controls. */
+.primary-button:disabled,
+.secondary-button:disabled,
+.danger-button:disabled,
+.danger-quiet-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.primary-button:disabled:hover {
+  background: var(--action-primary-bg);
+}
+.secondary-button:disabled:hover {
+  background: var(--action-secondary-bg);
+  color: var(--action-secondary-text);
+}
+.danger-quiet-button:disabled:hover {
+  border-color: transparent;
+  background: transparent;
+}
+:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control, .icon-danger-button, .extension-refresh, .icon-action-button):disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+
+/* Shared disabled state for editable form controls; keep native checkbox/radio rendering. */
+input:not([type="checkbox"]):not([type="radio"]):disabled,
+textarea:disabled,
+select:disabled {
+  border-color: var(--border);
+  background: var(--surface-hover);
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  input:not([type="checkbox"]):not([type="radio"]):disabled,
+  textarea:disabled,
+  select:disabled {
+    border-color: GrayText;
+    background: Canvas;
+    color: GrayText;
+    opacity: 1;
+  }
+}
+
+
+/* Hidden extension panels stay mounted as tab relationships targets, not visible content. */
+.extensions-workspace [role="tabpanel"][hidden] {
+  display: none;
+}
+
+.extension-refresh:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.extension-refresh:disabled:hover {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+}
