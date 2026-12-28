@@ -941,3 +941,12 @@ Move the Computer Control command family onto the typed bridge with dedicated ca
 Migrate the combined Plugins panel onto the typed native bridge while keeping MCP and Skills domains distinct. MCP command contracts model server records, discovered tools, approval-history records and the save/prepare input payloads. Skills contracts model scan warnings, scoped SkillRecord values, SkillContent preview/read and trusted/enabled state. Preserve all current call arguments, null project IDs, approval prepare → decide → execute sequencing, server trust/enabled checks, and Skills trust-before-enable behavior. The render gate remains controlled by App's runtimeReady; asynchronous native operations retain an explicit isTauri check through the centralized bridge.
 
 **Remaining architecture work:** inspect the full src tree for any direct Tauri-core use outside nativeBridge, complete async/lock-scope review, then gather Windows/WebView2 performance/accessibility evidence in the consolidated validation pass. Do not describe the bridge migration as tested until compiler/build/CI has run.
+
+
+### P4 — Native async/lock-scope audit (2026-12-28)
+
+Source-reviewed AgentRunManager, Computer Control, Terminal and MCP lock ownership and I/O boundaries. The Agent active-run mutex only protects short synchronous map access. Computer transition/dispatch gates are intentional safety serialization; capture and UI-tree observation use spawn_blocking. MCP global session-map locks are short, while per-server lifecycle/per-session client locks intentionally serialize server replacement, discovery, schema revalidation and tool RPC. Stale-session cleanup now drops the client lock before its follow-up database update.
+
+Terminal session creation previously held the global sessions registry across PTY creation, shell spawn and reader/writer setup. Add a shared creation gate to preserve the one-at-a-time capacity check, drop the registry before native startup I/O, then reacquire only to insert the finished session.
+
+**Still required:** Windows/WebView2 measurements for session creation and concurrent terminal actions, MCP discovery/approval/RPC latency, Computer Control dispatch/stop latency, and actual lock contention. Do not infer performance gains from source structure alone.
