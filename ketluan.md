@@ -2048,11 +2048,19 @@ Sau khi tách `useNativeRuntime` và `useConversationActions`, `App.tsx` còn 66
 Các ghi chú P4 ở slice 2/6/7 trong `task.md` được đánh dấu là trạng thái lịch sử và chỉ rõ slice mới đã thay thế các ownership boundary cũ.
 
 
-### P4 — Typed Tauri IPC contract — 28/12/2026
+### P4 — Typed Tauri IPC contract and frontend coverage — 28/12/2026
 
-Đã thêm `src/lib/tauriCommands.ts` với `TauriCommandMap` và `invokeTyped`.
-- Contract map khai báo args/result cho runtime bootstrap, workspace collections, project/Library, provider accounts/models, conversation load/create, message persistence, provider streaming và cancellation.
-- Đã chuyển các hook domain tương ứng sang `invokeTyped`, giữ nguyên import Tauri để kiểm tra `isTauri()` và giữ nguyên command names/payload casing.
-- Các map được đối chiếu với signature Rust trong `src-tauri/src/lib.rs`, `workspace.rs`, `providers/types.rs` và `agent.rs`. Đây là typed source contract viết tay, chưa phải codegen.
+Đã mở rộng `src/lib/tauriCommands.ts` thành command map gồm **81 command entries**, kèm `invokeTyped` để ràng buộc tên lệnh, args và result. Các kiểu dữ liệu chuyên biệt được gom vào `src/lib/ipcTypes.ts`; `AgentRecoveryReport` hiện có trường `interruptedRuns` đúng với struct Rust.
 
-**Phạm vi còn lại:** một số direct/dynamic `invoke` trong `App.tsx` (database maintenance) và các component chuyên biệt (Agent, Terminal, MCP, Computer Control) chưa chuyển. Không đánh dấu typed IPC hoàn tất toàn repo cho đến khi các miền đó được bao phủ và lượt typecheck xác nhận.
+Đã migrate các call-site đang dùng trong frontend:
+- App: database maintenance và Computer Emergency Stop.
+- Agent Tasks/Approvals, Computer Control, Project Permissions.
+- MCP servers/tool approvals, Skills catalog, Terminal/PTY và bounded Developer Checks.
+- Signed updater, cùng các hook runtime/workspace/provider/project/Library/conversation/chat đã chuyển ở các lát trước.
+- DTO trùng lặp của Computer Control, MCP/Skills, Terminal và DevTools chuyển về `ipcTypes.ts`.
+
+Đã rà soát 30 file `.ts`/`.tsx` trong `src/`: không phát hiện call-site Tauri nào gọi thẳng qua `invoke` để bỏ qua adapter. Các component còn import `invoke` chỉ truyền hàm này vào `invokeTyped` hoặc wrapper typed cục bộ; lời gọi generic thực sự duy nhất nằm bên trong adapter.
+
+Checker được mở rộng để kiểm tra shared IPC types, command-map entries và call-sites của Agent, Computer Control, MCP/Skills, Terminal/DevTools, Project Permissions, updater và database maintenance. Có thêm fixture âm để phát hiện Agent call-site quay lại untyped `invoke`.
+
+**Giới hạn:** đây là typed contract viết tay, chưa phải generated bindings. Chưa chạy `tsc`, build, Cargo check hay source-consistency self-test; chưa xác nhận compiler compatibility của toàn bộ 81 contract. Các bước đó vẫn giữ cho lượt kiểm tra tổng hợp duy nhất theo kế hoạch.
