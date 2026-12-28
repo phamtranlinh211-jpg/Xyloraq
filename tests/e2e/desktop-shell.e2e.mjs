@@ -258,4 +258,36 @@ describe("Xyloraq desktop shell", () => {
     await form.waitForDisplayed({ reverse: true });
     assert.equal(await createProject.getAttribute("aria-expanded"), "false");
   });
+
+  
+  it("passes axe WCAG A/AA checks for the idle Chat workspace", async () => {
+    const chatNavigation = await $('button[aria-label="New conversation"]');
+    await chatNavigation.waitForClickable();
+    await chatNavigation.click();
+
+    const chat = await $(".chat-workspace");
+    await chat.waitForDisplayed();
+    await expectNoAxeViolations(".chat-workspace", "Idle Chat workspace");
+
+    const composer = await $('textarea[aria-label="Message Xyloraq"]');
+    await composer.waitForDisplayed();
+    assert.equal(await composer.getAttribute("aria-label"), "Message Xyloraq");
+
+    const send = await $('button[aria-label="Send message"]');
+    assert.equal(await send.isEnabled(), false, "An empty composer must not allow submission.");
+  });
+
+  it("passes axe WCAG A/AA checks for the idle Terminal workspace", async () => {
+    const terminalNavigation = await $('button[aria-label="Terminal"]');
+    await terminalNavigation.waitForClickable();
+    await terminalNavigation.click();
+
+    const terminal = await $(".terminal-workspace");
+    await terminal.waitForDisplayed();
+    await expectNoAxeViolations(".terminal-workspace", "Idle Terminal workspace");
+
+    const terminalHost = await $('.terminal-xterm-host[role="region"]');
+    await terminalHost.waitForDisplayed();
+    assert.equal(await terminalHost.getAttribute("aria-label"), "Interactive terminal");
+  });
 });
