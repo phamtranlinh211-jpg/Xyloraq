@@ -394,6 +394,17 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Remove duplicated `openProject(...).then(setActivePage("terminal"))` orchestration from Search Palette and App JSX.
 - [!] Verify Terminal entry from Search Palette and project picker during active generation in the final UI pass.
 
+#### P4 slice 26 — App page-rendering boundary — 28/12/2026
+- [x] Extract the central page switch into `src/components/AppPageContent.tsx`; keep App responsible for shell state, domain-hook composition and page-prop construction.
+- [x] Derive feature prop contracts from each page component with React `ComponentProps`, avoiding a second manually maintained DTO layer.
+- [x] Preserve the Chat, Computer Control, Tasks and SecondaryPage branches and their existing callbacks/data.
+- [x] Keep Terminal mounted in its existing page layer and switch visibility with the same inline display behavior; do not unmount sessions when navigating away.
+- [x] Keep static imports and make no speculative lazy-loading, memoization or virtualization changes.
+- [x] Extend `check-ui-consistency.mjs` with source contracts and negative fixtures for the extracted renderer and persistent hidden Terminal.
+- [!] TypeScript/Vite build, rendered page parity, Terminal session persistence and native Windows navigation remain for the one deferred verification pass; no tests were run in this source-editing round.
+
+**Boundary:** this moves only page rendering. App retains shared state and routing; feature components retain their own local state. No page props, IPC commands, project-open ordering, page transitions or Terminal lifecycle semantics are intentionally changed.
+
 ### P5 — Automated tests and accessibility
 - [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.
 - [ ] Add Tauri E2E coverage with WebdriverIO @wdio/tauri-service for core native workflows.

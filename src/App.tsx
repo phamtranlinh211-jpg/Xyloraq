@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
+import AppPageContent, { type AppPageContentProps } from "./components/AppPageContent";
 import SearchPalette from "./components/SearchPalette";
 import { buildSearchPaletteResults } from "./lib/searchPaletteModel";
 import { useAppPreferences } from "./lib/useAppPreferences";
@@ -19,13 +20,8 @@ import { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
 import { useConversationActions } from "./lib/useConversationActions";
 import { errorText } from "./lib/errorText";
-import ChatWorkspace from "./components/ChatWorkspace";
-import ComputerControlPanel from "./components/ComputerControlPanel";
-import AgentTasksPage from "./components/AgentTasksPage";
-import SecondaryPage from "./components/SecondaryPage";
 import Sidebar from "./components/Sidebar";
 import TitleBar from "./components/TitleBar";
-import TerminalWorkspace from "./components/TerminalWorkspace";
 import type {
   ChatMessage,
   NativeRuntimeInfo,
@@ -229,6 +225,82 @@ export default function App() {
   const activeConversationTitle = conversations.find((item) => item.id === activeConversationId)?.title ?? "New conversation";
   const activeProjectName = projects.find((item) => item.id === activeProjectId)?.name ?? null;
 
+  const chatPageProps: AppPageContentProps["chat"] = {
+    messages,
+    conversationTitle: activeConversationTitle,
+    projectName: activeProjectName,
+    mode,
+    motionPreference,
+    onModeChange: setMode,
+    onSend: sendMessage,
+    onAttach: () => {
+      navigate("library");
+      void importLibraryFiles().catch((error) => showToast(errorText(error)));
+    },
+    onNavigate: navigate,
+    onToast: showToast,
+    runtimeReady: runtimeInfo?.nativeRuntime === true,
+    models,
+    selectedModel,
+    onModelChange: setSelectedModel,
+    isStreaming: activeRequestId !== null,
+    onStop: stopMessage,
+  };
+  const computerPageProps: AppPageContentProps["computer"] = {
+    runtimeReady: runtimeInfo?.nativeRuntime === true,
+    onToast: showToast,
+  };
+  const tasksPageProps: AppPageContentProps["tasks"] = {
+    projects,
+    models,
+    selectedModel,
+    runtimeReady: runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true,
+    onToast: showToast,
+  };
+  const secondaryPageProps: AppPageContentProps["secondary"] = {
+    dark,
+    themePreference,
+    onThemePreferenceChange: setThemePreference,
+    motionPreference,
+    onMotionPreferenceChange: setMotionPreference,
+    runtimeReady: runtimeInfo?.nativeRuntime === true,
+    updaterConfigured: runtimeInfo?.updaterConfigured === true,
+    appVersion: runtimeInfo?.appVersion ?? "1.0.0",
+    activeProjectId,
+    onToast: showToast,
+    providerStatus,
+    providerAccounts,
+    models,
+    providerModelsLoading: modelsLoadingByAccount,
+    providerCatalogErrors: modelErrorsByAccount,
+    onSaveProviderAccount: saveProviderAccount,
+    onRefreshProviderAccount: refreshProviderModels,
+    onRemoveProviderAccount: removeProviderAccount,
+    onSetDefaultProviderAccount: setDefaultProviderAccount,
+    projects,
+    attachments,
+    storageStatus,
+    onChooseProjectFolder: chooseProjectFolder,
+    onCreateProject: createProject,
+    onSelectProject: openProject,
+    onImportFiles: importLibraryFiles,
+    onRemoveAttachment: removeLibraryAttachment,
+    onBackupDatabase: backupDatabase,
+    onCheckDatabaseIntegrity: checkDatabaseIntegrity,
+    onVerifyDatabaseBackup: verifyDatabaseBackup,
+    onStageDatabaseRestore: stageDatabaseRestore,
+    onCancelDatabaseRestore: cancelDatabaseRestore,
+  };
+  const terminalPageProps: AppPageContentProps["terminal"] = {
+    projects,
+    activeProjectId,
+    onSelectProject: openProjectInTerminal,
+    dark,
+    visible: activePage === "terminal",
+    runtimeReady: runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true,
+    onToast: showToast,
+  };
+
   return (
     <div className="app-shell">
       <TitleBar
@@ -255,99 +327,14 @@ export default function App() {
           projects={projects}
         />
 
-        <main className="main-panel">
-          <div
-            className="main-page-layer"
-            style={{ display: activePage === "terminal" ? "none" : "flex" }}
-          >
-            {activePage === "chat" ? (
-              <ChatWorkspace
-                messages={messages}
-                conversationTitle={activeConversationTitle}
-                projectName={activeProjectName}
-                mode={mode}
-                motionPreference={motionPreference}
-                onModeChange={setMode}
-                onSend={sendMessage}
-                onAttach={() => {
-                  navigate("library");
-                  void importLibraryFiles().catch((error) => showToast(errorText(error)));
-                }}
-                onNavigate={navigate}
-                onToast={showToast}
-                runtimeReady={runtimeInfo?.nativeRuntime === true}
-                models={models}
-                selectedModel={selectedModel}
-                onModelChange={setSelectedModel}
-                isStreaming={activeRequestId !== null}
-                onStop={stopMessage}
-              />
-            ) : activePage === "computer" ? (
-              <ComputerControlPanel
-                runtimeReady={runtimeInfo?.nativeRuntime === true}
-                onToast={showToast}
-              />
-            ) : activePage === "tasks" ? (
-              <AgentTasksPage
-                projects={projects}
-                models={models}
-                selectedModel={selectedModel}
-                runtimeReady={runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true}
-                onToast={showToast}
-              />
-            ) : activePage !== "terminal" ? (
-              <SecondaryPage
-                page={activePage}
-                dark={dark}
-                themePreference={themePreference}
-                onThemePreferenceChange={setThemePreference}
-                motionPreference={motionPreference}
-                onMotionPreferenceChange={setMotionPreference}
-                runtimeReady={runtimeInfo?.nativeRuntime === true}
-                updaterConfigured={runtimeInfo?.updaterConfigured === true}
-                appVersion={runtimeInfo?.appVersion ?? "1.0.0"}
-                activeProjectId={activeProjectId}
-                onToast={showToast}
-                providerStatus={providerStatus}
-                providerAccounts={providerAccounts}
-                models={models}
-                providerModelsLoading={modelsLoadingByAccount}
-                providerCatalogErrors={modelErrorsByAccount}
-                onSaveProviderAccount={saveProviderAccount}
-                onRefreshProviderAccount={refreshProviderModels}
-                onRemoveProviderAccount={removeProviderAccount}
-                onSetDefaultProviderAccount={setDefaultProviderAccount}
-                projects={projects}
-                attachments={attachments}
-                storageStatus={storageStatus}
-                onChooseProjectFolder={chooseProjectFolder}
-                onCreateProject={createProject}
-                onSelectProject={openProject}
-                onImportFiles={importLibraryFiles}
-                onRemoveAttachment={removeLibraryAttachment}
-                onBackupDatabase={backupDatabase}
-                onCheckDatabaseIntegrity={checkDatabaseIntegrity}
-                onVerifyDatabaseBackup={verifyDatabaseBackup}
-                onStageDatabaseRestore={stageDatabaseRestore}
-                onCancelDatabaseRestore={cancelDatabaseRestore}
-              />
-            ) : null}
-          </div>
-          <div
-            className="terminal-page-layer"
-            style={{ display: activePage === "terminal" ? "flex" : "none" }}
-          >
-            <TerminalWorkspace
-              projects={projects}
-              activeProjectId={activeProjectId}
-              onSelectProject={openProjectInTerminal}
-              dark={dark}
-              visible={activePage === "terminal"}
-              runtimeReady={runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true}
-              onToast={showToast}
-            />
-          </div>
-        </main>
+        <AppPageContent
+          activePage={activePage}
+          chat={chatPageProps}
+          computer={computerPageProps}
+          tasks={tasksPageProps}
+          secondary={secondaryPageProps}
+          terminal={terminalPageProps}
+        />
       </div>
 
       <SearchPalette

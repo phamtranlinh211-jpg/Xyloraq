@@ -2167,3 +2167,12 @@ Chưa chạy typecheck/build/self-test; cần xác minh matching, ordering, empt
 
 Đã thêm `openProjectInTerminal(projectId)` trong `useProjectActions`. Search Palette và `TerminalWorkspace` đều gọi cùng callback này; App không còn tự ghép `openProject` với `setActivePage("terminal")`.
 Thứ tự hiện tại vẫn là mở/khôi phục project theo `openProject`, sau đó chuyển page sang Terminal. Chưa chạy typecheck/build; cần kiểm tra hai entrypoint và tình huống đang có active provider request ở lượt UI cuối.
+
+
+### P4 — App page-rendering boundary — 28/12/2026
+
+Đã tách khối render trang khỏi `App.tsx` sang `src/components/AppPageContent.tsx`. App tiếp tục sở hữu trạng thái dùng chung, điều phối domain hooks, TitleBar, Sidebar, Search Palette và toast; component mới chỉ nhận các page props đã được kiểm tra kiểu bằng `ComponentProps` của chính từng trang.
+
+Các nhánh Chat, Computer Control, Tasks và SecondaryPage giữ nguyên dữ liệu/callback. Terminal vẫn được mount thường trực trong lớp riêng và chỉ đổi `display` theo trang hiện tại để không làm mất PTY/session khi người dùng chuyển trang. Không bật lazy loading, không thêm state library, không đổi IPC hay trình tự điều hướng.
+
+Đã bổ sung source contract và negative fixtures trong `scripts/check-ui-consistency.mjs` để giữ ranh giới renderer và bảo vệ việc Terminal luôn mounted. Chưa chạy checker, typecheck, build hoặc test theo kế hoạch gom kiểm tra một lần; tương thích kiểu trang và hành vi UI/native vẫn cần xác nhận trong lượt nghiệm thu cuối.

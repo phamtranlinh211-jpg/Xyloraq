@@ -216,9 +216,22 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
+  requireCheck(app.includes('import AppPageContent, { type AppPageContentProps } from "./components/AppPageContent";')
+    && app.includes('<AppPageContent')
+    && !app.includes('<main className="main-panel">')
+    && appPageContent.includes('export interface AppPageContentProps')
+    && appPageContent.includes('ComponentProps<typeof ChatWorkspace>')
+    && appPageContent.includes('ComponentProps<typeof ComputerControlPanel>')
+    && appPageContent.includes('ComponentProps<typeof AgentTasksPage>')
+    && appPageContent.includes('Omit<ComponentProps<typeof SecondaryPage>, "page">')
+    && appPageContent.includes('activePage === "terminal" ? "none" : "flex"')
+    && appPageContent.includes('activePage === "terminal" ? "flex" : "none"')
+    && appPageContent.includes('<TerminalWorkspace {...terminal} />')
+    && appPageContent.includes('<SecondaryPage page={activePage} {...secondary} />'),
+    'App must delegate rendering to typed page props while keeping Terminal mounted when hidden.');
 
   requireCheck((app.match(/versionLabel=\{runtimeInfo\?\.appVersion \?\? "([^"]+)"\}/g) ?? []).length === 1
     && app.includes(`versionLabel={runtimeInfo?.appVersion ?? "${version}"}`),
@@ -868,6 +881,9 @@ export function validateUiConsistency({ version, rustLib, app, agentTypes, searc
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
+<div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
+<div className="terminal-page-layer" style={{ display: activePage === "terminal" ? "flex" : "none" }}><TerminalWorkspace {...terminal} /></div>`,
     searchPaletteModel: `export function buildSearchPaletteResults({ query, pageEntries, projects, conversations, actions }) {
 const normalizedSearchQuery = normalizePaletteText(query);
 const filteredSearchPages = rankPaletteItems(pageEntries, ([, label]) => [label], normalizedSearchQuery);
@@ -930,7 +946,8 @@ export function scorePaletteMatch(query, values) { const token = query; const fi
 export function rankPaletteItems(items, getSearchFields, query) { const normalizedQuery = normalizePaletteText(query); if (!normalizedQuery) return items; return items.map((item, index) => ({ item, index, score: scorePaletteMatch(normalizedQuery, getSearchFields(item)) })).filter((entry) => entry.score > 0).sort((left, right) => right.score - left.score || left.index - right.index).map((entry) => entry.item); }`,
     computerControl: 'import { invokeTyped } from "../lib/tauriCommands"; import type { ComputerActionInput, ComputerActionResult as ActionResult } from "../lib/ipcTypes"; const action: ComputerActionInput = { kind }; const invoke = async (command, args) => invokeTyped(tauriInvoke, command, args); <div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"><span className="computer-state-dot" aria-hidden="true"></span>Control disabled</div><div className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"><span id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true">One-time approval</span></div><div className="computer-result" role="status" aria-live="polite" aria-atomic="true">Input dispatched</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: 'import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "start_agent_run", { taskId, provider, accountId, model }); const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0; <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div><button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
-    app: `import { buildSearchPaletteResults } from "./lib/searchPaletteModel";
+    app: `import AppPageContent, { type AppPageContentProps } from "./components/AppPageContent";
+import { buildSearchPaletteResults } from "./lib/searchPaletteModel";
 import SearchPalette from "./components/SearchPalette";
 import { useSearchPalette } from "./lib/useSearchPalette";
 import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
@@ -943,6 +960,7 @@ import { useNativeRuntime } from "./lib/useNativeRuntime";
 import { useConversationActions } from "./lib/useConversationActions";
 \nimport { errorText } from "./lib/errorText";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();
 const { searchOpen, setSearchOpen, searchQuery, setSearchQuery, searchDialogRef, searchInputRef, openSearch, closeSearch } = useSearchPalette();
+<AppPageContent activePage={activePage} chat={chatPageProps} computer={computerPageProps} tasks={tasksPageProps} secondary={secondaryPageProps} terminal={terminalPageProps} />
 <SearchPalette open={searchOpen} onRunAction={runSearchAction} onNavigate={navigate} onOpenProject={(projectId) => openProject(projectId)} onOpenConversation={(conversationId) => openConversation(conversationId)} />\nconst invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); await invokeTyped(invoke, "computer_emergency_stop", {});
 const { activeRequestId, setActiveRequestId, sendMessage, stopMessage } = useChatStreaming({ activeConversationId, activeProjectId, messages, models, providerAccounts, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setMessages, onToast: showToast });
 const { openConversation, startNewChat } = useConversationActions({ activeRequestId, activeProjectId, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setActiveProjectId, setMessages, setActivePage, setActiveRequestId, setMode, setSearchOpen, onToast: showToast });
@@ -1029,6 +1047,8 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
   };
   fixture.rustLib = `tauri::generate_handler![\n${extractTypedTauriCommands(fixture.tauriCommands).join(",\n")}\n]`;
   const unsafe = [
+    ['App page rendering moved back into the shell', { ...fixture, app: fixture.app.replace('<AppPageContent', '<main className="main-panel"') }],
+    ['Terminal page is no longer mounted while hidden', { ...fixture, appPageContent: fixture.appPageContent.replace('<TerminalWorkspace {...terminal} />', '') }],
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
     ['stale global page name', { ...fixture, app: fixture.app.replace('accounts: "Accounts"', 'accounts: "List Account"') }],
     ['stale sidebar name', { ...fixture, sidebar: 'List Account' }],
@@ -1182,6 +1202,7 @@ const errors = validateUiConsistency({
   version: pkg.version,
   rustLib: read('src-tauri/src/lib.rs'),
   app: read('src/App.tsx'),
+  appPageContent: read('src/components/AppPageContent.tsx'),
   searchPalette: read('src/components/SearchPalette.tsx'),
   searchPaletteActionsHook: read('src/lib/useSearchPaletteActions.ts'),
   searchPaletteModel: read('src/lib/searchPaletteModel.ts'),
