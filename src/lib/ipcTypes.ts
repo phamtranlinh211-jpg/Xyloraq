@@ -206,3 +206,26 @@ export type DatabaseMaintenanceCommand =
   | "verify_database_backup"
   | "stage_database_restore"
   | "cancel_staged_database_restore";
+
+export interface FallbackCandidate {
+  provider: string;
+  accountId: string;
+  accountLabel: string;
+  modelId: string;
+  modelName: string;
+  reason: string;
+}
+
+export interface LegacyOpenAIModel {
+  id: string;
+  object: string;
+  created: number | null;
+  ownedBy: string | null;
+  shutdownDate: string | null;
+}
+
+export interface LegacyOpenAIChatRequest {
+  requestId: string;
+  model: string;
+  messages: Array<{ role: string; content: string }>;
+}
