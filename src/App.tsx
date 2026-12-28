@@ -752,6 +752,7 @@ export default function App() {
     if (!searchOpen) return;
     const dialog = searchDialogRef.current;
     if (!dialog) return;
+    const activeDialog: HTMLElement = dialog;
 
     searchInputRef.current?.focus();
 
@@ -764,30 +765,30 @@ export default function App() {
       }
       if (event.key !== "Tab") return;
 
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+      const focusable = Array.from(activeDialog.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
       )).filter((element) => element.getAttribute("aria-hidden") !== "true");
       if (!focusable.length) {
         event.preventDefault();
-        dialog.focus();
+        activeDialog.focus();
         return;
       }
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === dialog)) {
+      if (event.shiftKey && (active === first || active === activeDialog)) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+      } else if (!event.shiftKey && (active === last || !activeDialog.contains(active))) {
         event.preventDefault();
         first.focus();
       }
     }
 
-    dialog.addEventListener("keydown", keepFocusInside);
+    activeDialog.addEventListener("keydown", keepFocusInside);
     return () => {
-      dialog.removeEventListener("keydown", keepFocusInside);
+      activeDialog.removeEventListener("keydown", keepFocusInside);
       const returnTarget = searchReturnFocusRef.current;
       searchReturnFocusRef.current = null;
       if (returnTarget?.isConnected) returnTarget.focus();

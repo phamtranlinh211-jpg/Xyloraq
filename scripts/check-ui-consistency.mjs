@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
-export function validateUiConsistency({ version, app, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, terminalWorkspace, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -25,6 +25,12 @@ export function validateUiConsistency({ version, app, secondaryPage, titleBar, s
     'The notification action must disclose that the notification center is unavailable.');
   requireCheck(!/notification-dot/.test(`${titleBar}\n${styles}`),
     'The notification button must not show a false unread indicator.');
+  requireCheck(app.includes('const activeDialog: HTMLElement = dialog;')
+    && app.includes('activeDialog.querySelectorAll') && app.includes('activeDialog.addEventListener("keydown", keepFocusInside)'),
+    'The search dialog focus trap must capture a non-null HTMLElement before registering its keyboard callback.');
+  requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
+    && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
+    'The Terminal approval focus trap must capture a non-null HTMLDivElement before registering its keyboard callback.');
   requireCheck(titleBar.includes('aria-expanded={!sidebarCollapsed}')
     && titleBar.includes('aria-controls="main-sidebar"') && sidebar.includes('id="main-sidebar"'),
     'The sidebar toggle must expose its expanded state and controlled navigation region.');
@@ -78,7 +84,8 @@ export function validateUiConsistency({ version, app, secondaryPage, titleBar, s
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
-    app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}`, 
+    app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);`,
+    terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);`, 
     secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button>',
     sidebar: '<aside id="main-sidebar"><button aria-current={activePage === page ? "page" : undefined} aria-pressed={activeProjectId === project.id} aria-pressed={activeConversationId === conversation.id}>Accounts</button></aside>',
@@ -99,6 +106,8 @@ if (process.argv.includes('--self-test')) {
     ['stale sidebar name', { ...fixture, sidebar: 'List Account' }],
     ['stale provider sub-version', { ...fixture, secondaryPage: fixture.secondaryPage.replace('title: "Accounts"', 'title: "Accounts", label: "Provider Hub · 0.7.0"') }],
     ['false unread indicator', { ...fixture, titleBar: `${fixture.titleBar}<span className="notification-dot" />` }],
+    ['nullable search-dialog capture', { ...fixture, app: fixture.app.replace('const activeDialog: HTMLElement = dialog;', 'const activeDialog = searchDialogRef.current;') }],
+    ['nullable Terminal-dialog capture', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('const activeDialog: HTMLDivElement = dialog;', 'const activeDialog = approvalDialogRef.current;') }],
     ['sidebar toggle state missing', { ...fixture, titleBar: fixture.titleBar.replace('aria-expanded={!sidebarCollapsed}', '') }],
     ['current sidebar page unannounced', { ...fixture, sidebar: fixture.sidebar.replace('aria-current={activePage === page ? "page" : undefined}', '') }],
     ['missing shared disabled field state', { ...fixture, styles: fixture.styles.replace('textarea:disabled', '') }],
@@ -121,6 +130,7 @@ const pkg = JSON.parse(read('package.json'));
 const errors = validateUiConsistency({
   version: pkg.version,
   app: read('src/App.tsx'),
+  terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
   secondaryPage: read('src/components/SecondaryPage.tsx'),
   titleBar: read('src/components/TitleBar.tsx'),
   sidebar: read('src/components/Sidebar.tsx'),

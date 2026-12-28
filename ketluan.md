@@ -1283,3 +1283,12 @@ Do not record queued/cancelled runs as PASS. Wait for #259/#262 to complete befo
 - Regression checker có assertion cho trạng thái semantic và negative fixture bắt việc đưa màu hard-code trở lại.
 
 **Giới hạn:** chưa xác nhận contrast/rendering thực tế ở Light/Dark/Windows High Contrast; semantic source mapping không thay thế manual UI acceptance.
+
+
+### CI repair — strict-nullable dialog focus captures — 28/12/2026
+
+GitHub Actions Quality checks #259–#264 đều dừng tại `npm run build`; các source checks, self-tests, lockfile verification và `verify:v1-source` trước đó đều pass. Log #264 chỉ ra sáu TS18047 tại hai focus-trap callback: `src/App.tsx` và `src/components/TerminalWorkspace.tsx` dùng biến `dialog` có kiểu nullable trong nested keydown callback dù đã guard ở effect scope.
+
+Đã sửa bằng non-null typed captures khớp với các refs hiện có: `HTMLElement` cho Search dialog và `HTMLDivElement` cho Terminal approval dialog. Các callback, query selector, focus, contains và listener cleanup dùng typed capture tương ứng. UI consistency checker được mở rộng để kiểm tra cả hai capture và hai negative fixtures cố ý bỏ kiểu non-null.
+
+**Giới hạn:** source update hiện giải quyết đúng nguyên nhân theo TypeScript diagnostics, nhưng chỉ Quality checks/Windows build mới sau commit mới có thể xác nhận compile. Không đánh dấu build là PASS trước khi CI hoàn tất.

@@ -63,6 +63,13 @@
 
 **Boundary:** source-level theme consistency only; review actual contrast and forced-colors rendering on Windows before acceptance.
 
+### CI repair — strict-nullable dialog focus captures — 28/12/2026
+- [x] Trace Quality checks #259–#264 to `npm run build`; all prior source checks and self-tests pass.
+- [x] Capture the search dialog as a non-null `HTMLElement` and the Terminal approval dialog as a non-null `HTMLDivElement` before defining keyboard callbacks. Callbacks now use the typed captures for focus containment and listener cleanup.
+- [x] Extend `check-ui-consistency.mjs` with positive and negative regression fixtures for both non-null captures.
+
+**Validation boundary:** this fixes the exact six TS18047 diagnostics reported by GitHub Actions. The fresh Quality and Windows build runs must complete before declaring the build green.
+
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
 - [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.
