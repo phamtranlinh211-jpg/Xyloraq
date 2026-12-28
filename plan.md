@@ -776,6 +776,8 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 7. Profile React renders before adding memo/memoization. Virtualize only long conversation, task, MCP history or log lists after a threshold is demonstrated by measurements; keep keyboard and accessibility semantics intact.
 8. Profile WebView2 memory/CPU and animation paint costs on a clean Windows machine. Do not add will-change globally or disable GPU features as a blanket optimization.
 
+
+**Implementation sequence:** extract UI preferences first, then workspace selection/persistence, then provider and chat controllers. Keep native startup orchestration in the shell until cancellation, event ownership and request lifetimes have explicit boundaries. Do not introduce a global state library solely to reduce file length.
 **Exit:** each optimization has before/after measurements, no lost state or duplicated side effects, and no security boundary has been weakened to gain speed.
 
 #### P5 — Establish UI, accessibility and native integration tests
