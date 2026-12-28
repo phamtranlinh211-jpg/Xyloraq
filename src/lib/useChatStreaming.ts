@@ -59,6 +59,26 @@ export function useChatStreaming({
       return;
     }
 
+    const retryAssistantIndex = retryAssistantId
+      ? messages.findIndex((message) => message.id === retryAssistantId && message.role === "assistant")
+      : -1;
+    let retryUserIndex = -1;
+    if (retryAssistantId && retryAssistantIndex >= 0) {
+      for (let index = retryAssistantIndex - 1; index >= 0; index -= 1) {
+        if (messages[index].role === "user") {
+          retryUserIndex = index;
+          break;
+        }
+      }
+    }
+    if (retryAssistantId && (retryAssistantIndex < 0 || retryUserIndex < 0)) {
+      onToast("The original user message for this retry could not be found. Nothing was sent.");
+      return;
+    }
+    const retriedTurnIds = retryAssistantId
+      ? new Set(messages.slice(retryUserIndex, retryAssistantIndex + 1).map((message) => message.id))
+      : new Set<string>();
+
     const requestId = globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const userId = `user-${requestId}`;
     const assistantId = `assistant-${requestId}`;
@@ -116,25 +136,6 @@ export function useChatStreaming({
       return;
     }
 
-    const retryAssistantIndex = retryAssistantId
-      ? messages.findIndex((message) => message.id === retryAssistantId && message.role === "assistant")
-      : -1;
-    let retryUserIndex = -1;
-    if (retryAssistantId && retryAssistantIndex >= 0) {
-      for (let index = retryAssistantIndex - 1; index >= 0; index -= 1) {
-        if (messages[index].role === "user") {
-          retryUserIndex = index;
-          break;
-        }
-      }
-    }
-    if (retryAssistantId && (retryAssistantIndex < 0 || retryUserIndex < 0)) {
-      onToast("The original user message for this retry could not be found. Nothing was sent.");
-      return;
-    }
-    const retriedTurnIds = retryAssistantId
-      ? new Set(messages.slice(retryUserIndex, retryAssistantIndex + 1).map((message) => message.id))
-      : new Set<string>();
     const history = [
       ...messages
         .filter((message) => !retriedTurnIds.has(message.id)
