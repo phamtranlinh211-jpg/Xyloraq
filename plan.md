@@ -850,3 +850,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 component render follow-up (28/12/2026):** add Agent Tasks initial-state markup coverage for the collapsed New task disclosure, its persistently mounted labelled form target and the empty-state requirement that each task belongs to a project. Local Tauri command/error modules are explicitly mapped to the test loader; React effects are not executed by SSR.
+
+
+**P5 component render follow-up (28/12/2026):** add Computer Control browser-preview markup coverage for its native-runtime warning, disabled-by-default state, and disabled Enable/Stop/Prepare/Inspect actions. This does not exercise the native backend or input dispatch.

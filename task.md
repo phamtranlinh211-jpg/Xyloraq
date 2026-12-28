@@ -2408,3 +2408,11 @@ Acceptance:
 - [x] Assert the empty-state copy makes the project-scoped task requirement visible.
 - [x] Extend source guards and negative fixtures for the Agent Tasks test and control relationship.
 - [!] Render test is authored but not executed; task creation, loading/error state transitions, approval controls, Agent events and native IPC remain unverified.
+
+
+#### P5 slice 11 — Computer Control safe-default render coverage — 28/12/2026
+- [x] Add a Computer Control SSR render case for `runtimeReady=false`.
+- [x] Assert the native-runtime warning, disabled control status, disabled-by-default messaging and presence of Enable/Stop/Prepare/Inspect actions.
+- [x] Assert that the screen state remains a polite live status and actions are rendered disabled in browser preview.
+- [x] Extend source guards and negative fixtures for the safe-default render coverage.
+- [!] Render test is not executed; emergency-stop events, toggling, action preparation/approval and native Windows input are not validated.

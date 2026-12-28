@@ -340,3 +340,26 @@ test("Agent Tasks initial state exposes a named creation disclosure and empty st
   assert.match(markup, /No tasks yet/);
   assert.match(markup, /tasks are always scoped to a project/);
 });
+
+test("Computer Control renders disabled-by-default controls outside the native runtime", async () => {
+  const { default: ComputerControlPanel } = await loadTsxComponent(
+    componentPath("ComputerControlPanel.tsx"),
+    {
+      "../lib/tauriCommands": fileURLToPath(new URL("../../src/lib/tauriCommands.ts", import.meta.url)),
+    },
+  );
+  const markup = renderToStaticMarkup(createElement(ComputerControlPanel, {
+    runtimeReady: false,
+    onToast: noop,
+  }));
+
+  assert.match(markup, /<h1>Computer Control<\/h1>/);
+  assert.match(markup, /Native desktop runtime required/);
+  assert.match(markup, /Control disabled/);
+  assert.match(markup, /disabled by default on startup/);
+  assert.match(markup, /aria-live="polite"/);
+  assert.match(markup, /Stop now/);
+  assert.match(markup, /Prepare for approval/);
+  assert.match(markup, /Inspect UI/);
+  assert.match(markup, /disabled=""/);
+});

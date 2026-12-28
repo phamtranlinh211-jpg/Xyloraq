@@ -2297,3 +2297,10 @@ Chưa chạy test. Các case này chỉ xác nhận markup; không kiểm tra cr
 Bổ sung test render Agent Tasks với `projects=[]`, `models=[]`, `runtimeReady=false`. Test giữ các điều kiện: heading Tasks, nút New task có `aria-expanded="false"`/`aria-controls`, form target `agent-task-create-form` tồn tại nhưng hidden và được label từ heading, empty state “No tasks yet” nhắc task luôn gắn với project. Test loader nhận mapping tường minh tới `tauriCommands.ts` và `errorText.ts`.
 
 Đã cập nhật source guard và negative fixtures. Chưa chạy test; không xác minh các trạng thái loading/error, thao tác tạo task, approval, Agent events hay IPC.
+
+
+### P5 — Computer Control safe-default render coverage — 28/12/2026
+
+Bổ sung render test Computer Control với `runtimeReady=false`: yêu cầu có cảnh báo native desktop runtime, trạng thái Control disabled, copy “disabled by default on startup”, live status polite và các control Enable/Stop/Prepare/Inspect vẫn render disabled. Checker có source guard và negative fixtures tương ứng.
+
+Chưa chạy test. Test không mô phỏng Emergency Stop event, bật/tắt control, chuẩn bị/phê duyệt action hoặc gửi native Windows input.
