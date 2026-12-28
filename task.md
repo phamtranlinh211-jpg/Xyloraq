@@ -358,6 +358,12 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Promote `SearchPaletteAction` to the shared frontend type used by the action hook and presentation component.
 - [x] Keep query normalization, page/project/conversation ranking and announcement counts in App; only action definitions and dispatch move into the hook.
 - [!] Verify action availability as request/project/sidebar state changes and preserve toast/route side effects in the final UI pass.
+
+#### P4 slice 19 — Strict DTO audit — 28/12/2026
+- [x] Replace Computer Control's open-ended `Record<string, unknown>` action payload with `ComputerActionInput` at the creation site.
+- [x] Replace the workspace tool catalog's `unknown[]` result with `WorkspaceToolCatalogEntry[]`, matching the exact JSON fields emitted by the Rust catalog builder.
+- [x] Extend source checks and negative fixtures for both DTO regressions.
+- [!] TypeScript compile-time proof is still pending the single final build/typecheck pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
