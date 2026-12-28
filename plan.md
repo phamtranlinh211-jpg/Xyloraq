@@ -840,3 +840,10 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 ### P3 route-key correction (2026-12-28)
 
 Source audit found that the shared `SecondaryPage` component type is reused across secondary routes, so a CSS animation on its root is not guaranteed to replay when only the `page` prop changes. Added `key={activePage}` to force a route-specific remount and added a checker assertion/negative fixture for that contract. This does not change route data or loading behavior; runtime acceptance remains deferred.
+
+
+### P3 Extensions tab motion (2026-12-28)
+
+- MCP and Skills panel content now enters with one brief opacity/translate transition when its tab content mounts.
+- The transition uses shared fast duration, standard easing and small-distance tokens; global Reduced/OS overrides continue to suppress it.
+- The source checker now requires the tab panel motion contract and has negative fixtures for missing animation and hard-coded distance.
