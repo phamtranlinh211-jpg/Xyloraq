@@ -131,8 +131,18 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Scope boundary:** Ctrl+K now searches pages, projects and conversations and exposes three contextual workspace actions. Richer action groups, fuzzy ranking and page-specific commands remain open in P2.
 
+### P2 — 980–1050 px desktop layout refinements — 28/12/2026
+- [x] Keep the sidebar at 224 px and secondary-page side padding at 28 px within the existing 1050 px breakpoint.
+- [x] Constrain long Chat context/project names with ellipsis while keeping the runtime status visible.
+- [x] Allow section toolbars and Project card metadata to wrap instead of forcing horizontal overflow.
+- [x] Use a two-column Library feature strip at this width; the existing <=620 px rule still collapses it to one column.
+- [x] Keep the full Project name available in the heading title attribute when visual truncation is applied.
+- [x] Extend UI source checks with positive assertions and negative fixtures for context truncation, metadata wrapping and feature-strip columns.
+
+**Boundary:** this is a CSS/source-level responsive refinement; screenshots at 980×660, 1000×800, 1050×800 and 1250×800 with 100/125/150% Windows scaling are still required before the 980–1280 acceptance item is complete.
+
 ### P2 — Desktop shell and workflows
-- [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
+- [~] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths. The 980–1050 px slice now constrains context/project labels and wraps toolbars/card metadata; 1051–1280 px and actual Windows DPI/screenshot acceptance remain open.
 - [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
 - [~] Evolve the existing search into a Ctrl+K command palette. Page/project/conversation search, three contextual actions, ArrowUp/Down, Home/End, Enter, Escape and titlebar shortcut discoverability are implemented; fuzzy ranking and page-specific commands remain open.
 - [ ] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states.

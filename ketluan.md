@@ -1490,3 +1490,17 @@ Quality checks #286 passed the source checker but the UI consistency self-test r
 ### Last workspace unmount-guard fixture indentation correction — 28/12/2026
 
 Quality checks #288 on commit `c2fcebd` passed `check:ui-consistency` but failed the valid self-test fixture. The source guard requires the exact two-line sequence with eight spaces before `setWorkspaceRestoreComplete(true)`; the fixture had the same statement without indentation, so the valid fixture did not match. Đã sửa fixture và negative fixture để dùng cùng chuỗi chính xác như source. Runtime behavior không thay đổi.
+
+
+### P2 — 980–1050 px desktop layout refinements — 28/12/2026
+
+Đã thêm responsive rules vào breakpoint 1050 px hiện có:
+- Giữ sidebar 224 px và secondary-page side padding 28 px.
+- Chat context bar: vùng trái co được, conversation title/project name ellipsis khi dài, status runtime bên phải giữ cố định.
+- Section toolbars cho phép wrap khi nhãn + action không còn vừa một hàng.
+- Project heading cho phép ellipsis tên dài nhưng full value vẫn có ở thuộc tính title.
+- Project card metadata chuyển wrap với khoảng cách rõ, tránh chồng lấn date và folder label.
+- Library feature strip đổi từ ba cột sang hai cột ở desktop hẹp; breakpoint <=620 px hiện tại vẫn đưa về một cột.
+- UI checker có positive/negative fixtures cho các responsive contracts này.
+
+**Giới hạn:** đã làm phần 980–1050 px theo CSS source; chưa hoàn tất toàn dải 1051–1280 px và chưa chụp screenshot/render trên Windows. Cần xác minh 980×660, 1000×800, 1050×800, 1250×800 ở 100/125/150% DPI trước khi đánh dấu responsive P2 hoàn tất.

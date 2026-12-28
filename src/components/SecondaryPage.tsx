@@ -335,7 +335,7 @@ export default function SecondaryPage({
                   <article className="project-card" key={project.id}>
                     <div className="project-card-art"><Folder size={28} /><span className="project-art-glow" /></div>
                     <div className="project-card-content">
-                      <div className="project-card-title"><h3>{project.name}</h3><span className="local-tag">LOCAL</span></div>
+                      <div className="project-card-title"><h3 title={project.name}>{project.name}</h3><span className="local-tag">LOCAL</span></div>
                       <p className="project-path-label" title={project.rootPath}>{project.rootPath}</p>
                       {project.instructions && <p className="project-instructions-preview" title={project.instructions}>{project.instructions}</p>}
                       <div className="project-card-meta"><span><HardDrive size={13} /> Workspace folder</span><span>Created {new Date(project.createdAt).toLocaleDateString()}</span></div>
