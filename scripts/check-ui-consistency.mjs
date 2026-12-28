@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
-export function validateUiConsistency({ version, app, secondaryPage, titleBar, sidebar, chatWorkspace, styles, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -27,6 +27,13 @@ export function validateUiConsistency({ version, app, secondaryPage, titleBar, s
     'The notification button must not show a false unread indicator.');
   requireCheck(/description:\s*"Connect AI provider accounts, manage credentials and refresh the models available to each account\."/.test(secondaryPage),
     'The Accounts description must describe its current capabilities.');
+  requireCheck(/role="tablist"[^>]*onKeyDown=\{handleExtensionTabKeyDown\}/.test(pluginsPanel)
+    && pluginsPanel.includes('ArrowRight') && pluginsPanel.includes('ArrowLeft')
+    && pluginsPanel.includes('Home') && pluginsPanel.includes('End')
+    && pluginsPanel.includes('tabIndex={tab === "mcp" ? 0 : -1}')
+    && pluginsPanel.includes('aria-controls="extension-panel-mcp"')
+    && pluginsPanel.includes('role="tabpanel" aria-labelledby="extension-tab-mcp"'),
+    'The Extensions tablist must expose arrow/Home/End navigation, roving focus and linked tab panels.');
   requireCheck(styles.includes('var(--focus-ring)') && styles.includes(':focus-visible'),
     'Shared controls must retain the semantic keyboard focus ring.');
   requireCheck(styles.includes('@media (forced-colors: active)'),
@@ -56,7 +63,10 @@ if (process.argv.includes('--self-test')) {
     sidebar: 'Accounts',
     chatWorkspace: `Connect an account in Accounts.
       { name: "Plan", description: "Create a task and plan", available: false, actionPage: "tasks" },
-      { name: "Agent", description: "Run a bounded task", available: false, actionPage: "tasks" },`, 
+      { name: "Agent", description: "Run a bounded task", available: false, actionPage: "tasks" },`,
+    pluginsPanel: `<div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
+      const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
+      <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" />`,
     styles: '.notification-button { position: relative; }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) {}\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
     credentials: 'Add one in Accounts.',
     providers: 'Refresh Accounts and try again.',
@@ -69,6 +79,7 @@ if (process.argv.includes('--self-test')) {
     ['stale provider sub-version', { ...fixture, secondaryPage: fixture.secondaryPage.replace('title: "Accounts"', 'title: "Accounts", label: "Provider Hub · 0.7.0"') }],
     ['false unread indicator', { ...fixture, titleBar: `${fixture.titleBar}<span className="notification-dot" />` }],
     ['missing shared disabled field state', { ...fixture, styles: fixture.styles.replace('textarea:disabled', '') }],
+    ['extension tabs lack keyboard navigation', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('ArrowLeft', 'ArrowDown') }],
     ['Plan mode not routed to Tasks', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('actionPage: "tasks"', 'available: false') }],
     ['Agent mode stale unavailable copy', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('Run a bounded task', 'Agent execution is not implemented yet') }],
   ];
@@ -88,6 +99,7 @@ const errors = validateUiConsistency({
   titleBar: read('src/components/TitleBar.tsx'),
   sidebar: read('src/components/Sidebar.tsx'),
   chatWorkspace: read('src/components/ChatWorkspace.tsx'),
+  pluginsPanel: read('src/components/PluginsPanel.tsx'),
   styles: read('src/styles/index.css'),
   credentials: read('src-tauri/src/credentials.rs'),
   providers: read('src-tauri/src/providers/mod.rs'),
