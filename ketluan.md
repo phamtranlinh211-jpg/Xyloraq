@@ -2071,3 +2071,15 @@ P3 source implementation đã khép lại:
 - Không thêm exit animation vì route renderer conditional-unmount, chưa có presence lifecycle; không thêm timer/dependency chỉ để trì hoãn unmount.
 
 **Chưa hoàn tất runtime acceptance:** CPU/GPU/frame-time profiling trên Windows WebView2; kiểm tra Follow system/Reduced/Full, keyboard/Narrator và độ tức thời của thao tác approval. Đây là gate kiểm thử tổng hợp, không được ghi nhận là đã pass. P4 source work có thể bắt đầu độc lập với gate này.
+
+
+## P4 — Bắt đầu tách kiến trúc frontend: preferences hook (28/12/2026)
+
+Đã tạo `src/hooks/useAppPreferences.ts` và chuyển ra khỏi `App.tsx` các trách nhiệm:
+- Đọc/lưu theme preference, motion preference, trạng thái sidebar thu gọn và chiều rộng sidebar.
+- Theo dõi Windows/browser color-scheme và viewport resize.
+- Tính toán sidebar width/bounds, giới hạn resize và reset width.
+
+`App.tsx` hiện gọi hook và giữ vai trò composition root, nhận các giá trị/setter để truyền xuống shell/page. Giữ nguyên storage keys, giá trị fallback và ngưỡng width hiện có. Đã thêm source consistency guards cùng negative fixtures cho boundary/persistence.
+
+**Giới hạn:** đây là refactor quyền sở hữu state, không tự động đồng nghĩa giảm render, memory hay cold-start. Chưa đo performance và chưa chạy checker/build/test/CI. Các domain hook khác, CSS layers, Tauri IPC chuẩn hóa và profiling còn thuộc P4.
