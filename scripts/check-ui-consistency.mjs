@@ -905,7 +905,7 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     ['hard-coded animation duration reintroduced', { ...fixture, styles: fixture.styles + '.motion-regression { transition: opacity .2s ease; }' }],
     ['duplicate spinner keyframe reintroduced', { ...fixture, styles: fixture.styles + '@keyframes computer-spin { to { transform: rotate(360deg); } }' }],
     ['page entry animation removed', { ...fixture, styles: fixture.styles.replace('animation: xyloraq-page-enter var(--motion-normal) var(--ease-standard) both;', 'animation: none;') }],
-    ['page entry uses fixed distance', { ...fixture, styles: fixture.styles.replace('translateY(var(--motion-distance-sm))', 'translateY(5px)') }],
+    ['page entry uses fixed distance', { ...fixture, styles: fixture.styles.replace('@keyframes xyloraq-page-enter { from { opacity: 0; transform: translateY(var(--motion-distance-sm)); } to { opacity: 1; transform: translateY(0); } }', '@keyframes xyloraq-page-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }') }],
     ['explicit reduced-motion override removed', { ...fixture, styles: fixture.styles.replace(':root[data-motion-preference="reduced"] * { animation: none !important; transition-duration: 0.01ms !important; }', '') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
