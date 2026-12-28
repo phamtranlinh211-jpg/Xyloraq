@@ -180,7 +180,7 @@ function extractTypedTauriCommands(source) {
 
   const appendMember = (end) => {
     const member = source.slice(memberStart, end).trim();
-    const match = member.match(/^([a-z][a-z0-9_]*):\\s*\\{/);
+    const match = member.match(/^([a-z][a-z0-9_]*):\s*\{/);
     if (match) commands.push(match[1]);
   };
 
@@ -188,11 +188,11 @@ function extractTypedTauriCommands(source) {
     const character = source[index];
     if (quote) {
       if (escaped) escaped = false;
-      else if (character === "\\\\") escaped = true;
+      else if (character === "\\") escaped = true;
       else if (character === quote) quote = "";
       continue;
     }
-    if (character === "\"" || character === "'" || character === "`") {
+    if (character === '"' || character === "'" || character === String.fromCharCode(96)) {
       quote = character;
       continue;
     }
@@ -208,7 +208,7 @@ function extractTypedTauriCommands(source) {
       depth -= 1;
       continue;
     }
-    if (depth === 1 && (character === ";" || character === "\\n")) {
+    if (depth === 1 && (character === ";" || character === "\n")) {
       appendMember(index);
       memberStart = index + 1;
     }
@@ -1010,7 +1010,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
   };
-  fixture.rustLib = `tauri::generate_handler![\\n${extractTypedTauriCommands(fixture.tauriCommands).join(",\\n")}\\n]`;
+  fixture.rustLib = `tauri::generate_handler![\n${extractTypedTauriCommands(fixture.tauriCommands).join(",\n")}\n]`;
   const unsafe = [
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
     ['stale global page name', { ...fixture, app: fixture.app.replace('accounts: "Accounts"', 'accounts: "List Account"') }],
