@@ -2059,3 +2059,15 @@ Sidebar trước đó transition `width/min-width` kể cả khi người dùng 
 - Các chế độ Follow system/Reduced tiếp tục tắt animation qua global override; checker có guard và negative fixtures cho markup/selector/keyframe.
 
 **Giới hạn:** cần xác nhận thao tác phê duyệt vẫn tức thời và Reduced Motion trên Windows/WebView2 trong đợt nghiệm thu cuối. Chưa chạy checker/build/test/CI.
+
+
+## P3 — Chốt source implementation và bàn giao P4 (28/12/2026)
+
+P3 source implementation đã khép lại:
+- Đã audit declarations về animation/keyframes/transitions trong stylesheet. Thời lượng và khoảng dịch chuyển thông thường dùng shared tokens; `0.01ms` chỉ dùng trong Reduced Motion override; Emergency Stop giữ `transition: none`.
+- Các keyframe đều được global explicit Reduced và Windows/browser `prefers-reduced-motion` vô hiệu hóa.
+- Đã có entrance feedback cho page, route phụ, tab MCP/Skills, popover, Search/MCP dialog, toast và approval surface.
+- Đã bỏ transition `width/min-width` của sidebar vì đây là layout animation chưa có số đo chứng minh cần thiết. Collapse/resize chuyển tức thời; feedback nút và resize handle vẫn có.
+- Không thêm exit animation vì route renderer conditional-unmount, chưa có presence lifecycle; không thêm timer/dependency chỉ để trì hoãn unmount.
+
+**Chưa hoàn tất runtime acceptance:** CPU/GPU/frame-time profiling trên Windows WebView2; kiểm tra Follow system/Reduced/Full, keyboard/Narrator và độ tức thời của thao tác approval. Đây là gate kiểm thử tổng hợp, không được ghi nhận là đã pass. P4 source work có thể bắt đầu độc lập với gate này.
