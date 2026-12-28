@@ -28,7 +28,7 @@ export function buildProviderHistory(
       -1,
     );
     const targetAssistant = messages[assistantIndex];
-    if (assistantIndex !== latestAssistantIndex
+    if (!targetAssistant || assistantIndex !== latestAssistantIndex
       || (targetAssistant.status !== "error" && targetAssistant.status !== "cancelled")) {
       return null;
     }
@@ -40,7 +40,8 @@ export function buildProviderHistory(
         break;
       }
     }
-    if (userIndex < 0 || messages[userIndex].content !== content) return null;
+    const originalUserMessage = messages[userIndex];
+    if (userIndex < 0 || !originalUserMessage || originalUserMessage.content !== content) return null;
 
     messages.slice(userIndex, assistantIndex + 1).forEach((message) => {
       retriedTurnIds.add(message.id);
