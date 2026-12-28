@@ -1971,3 +1971,7 @@ Acceptance:
 
 ### Responsive toolbar guard alignment — 28/12/2026
 - [x] Make 980–1050 and 1051–1280 breakpoint checks focus only on declarations owned by those media queries; shared Section toolbar wrapping remains checked once at the global base-rule guard.
+
+
+### Responsive valid-fixture completeness — 28/12/2026
+- [x] Include the 224 px sidebar and 28 px Secondary-page gutter inside the synthetic 980–1050 media-query fixture, matching the real CSS and its scoped source guard.

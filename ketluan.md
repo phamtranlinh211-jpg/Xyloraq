@@ -1640,3 +1640,8 @@ Windows #307 had not yet completed at the time of this repair; its result must b
 ### Responsive toolbar guard alignment — 28/12/2026
 
 Quality #305 passed no final gate because the scoped 1051–1280 check still expected `.section-toolbar { flex-wrap: wrap; }` inside that media query. This declaration was deliberately moved to the global base rule when the toolbar became shared, and the duplicate was removed from both breakpoints. Guard had old breakpoint-specific assumptions. Đã bỏ yêu cầu duplicate này khỏi cả narrow/medium media-query guards; global shared toolbar guard vẫn yêu cầu exact base selector và negative fixture vẫn xác minh việc đổi sang `nowrap` bị từ chối.
+
+
+### 980–1050 responsive fixture completeness — 28/12/2026
+
+Quality #306 passed source check but rejected the valid synthetic fixture. The scoped narrow-breakpoint assertion also verifies the 224 px expanded sidebar and 28 px Secondary-page horizontal padding, but those two declarations were missing from the fixture's `@media (max-width: 1050px)` block. The real stylesheet already contains them. Đã thêm hai declarations này vào fixture để mô phỏng đầy đủ narrow breakpoint; assertions và negative responsive fixtures không bị nới lỏng.
