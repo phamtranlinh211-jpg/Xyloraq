@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -202,6 +202,15 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && toastHook.includes('window.setTimeout(() => setToast(null), 4200)')
     && toastHook.includes('return () => window.clearTimeout(timeout)'),
     'Toast state, timeout cleanup and dismissal must be owned by the isolated notification hook.');
+  requireCheck(app.includes('import { useLibraryActions } from "./lib/useLibraryActions";')
+    && app.includes('const { importLibraryFiles, removeLibraryAttachment } = useLibraryActions({')
+    && !app.includes('const importLibraryFiles = useCallback(')
+    && !app.includes('const removeLibraryAttachment = useCallback(')
+    && libraryActions.includes('export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryActionsOptions)')
+    && libraryActions.includes('invoke<AttachmentRecord[]>("import_library_files", { projectId: null })')
+    && libraryActions.includes('await invoke<void>("remove_attachment", { attachmentId })')
+    && libraryActions.includes('await refreshAttachments()'),
+    'Library import/removal actions must remain separated from the App shell while preserving refresh and storage semantics.');
   requireCheck(app.includes('import { useProjectActions } from "./lib/useProjectActions";')
     && app.includes('const { chooseProjectFolder, createProject, openProject } = useProjectActions({')
     && !app.includes('const openProject = useCallback(')
@@ -549,6 +558,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    libraryActions: `export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryActionsOptions) { const importLibraryFiles = useCallback(async () => invoke<AttachmentRecord[]>("import_library_files", { projectId: null }), [refreshAttachments]); const removeLibraryAttachment = useCallback(async (attachmentId) => { await invoke<void>("remove_attachment", { attachmentId }); await refreshAttachments(); }, [refreshAttachments]); }`,
     projectActions: `export function useProjectActions({ activeRequestId }) { const chooseProjectFolder = async () => invoke("choose_project_folder"); const createProject = async () => invoke("create_project"); const openProject = async (projectId) => { if (activeRequestId) await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }); await invoke<void>("mark_project_opened", { projectId }); await refreshProjects(); if (projectConversations.length) await openConversation(projectConversations[0].id); else await invoke<ConversationSummary>("create_conversation", { projectId }); }; }`,
     workspaceCollections: `export function useWorkspaceCollections() { const [projects, setProjects] = useState<ProjectRecord[]>([]); const [conversations, setConversations] = useState<ConversationSummary[]>([]); const [attachments, setAttachments] = useState<AttachmentRecord[]>([]); const refreshConversations = useCallback(async () => invoke<ConversationSummary[]>("list_conversations", { projectId: null }), []); const refreshProjects = useCallback(async () => invoke<ProjectRecord[]>("list_projects"), []); const refreshAttachments = useCallback(async () => invoke<AttachmentRecord[]>("list_attachments"), []); }`,
     providerAccountsHook: `export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) { const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map()); if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length; if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue; const results = await Promise.all(configured.map(async (account) => account)); if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel(""); await invoke<void>("remove_provider_account", {}); await invoke<void>("set_default_provider_account", {}); }`,
@@ -800,6 +810,7 @@ const errors = validateUiConsistency({
   providerAccountsHook: read('src/lib/useProviderAccounts.ts'),
   workspaceCollections: read('src/lib/useWorkspaceCollections.ts'),
   projectActions: read('src/lib/useProjectActions.ts'),
+  libraryActions: read('src/lib/useLibraryActions.ts'),
   workspacePersistence: read('src/lib/useWorkspacePersistence.ts'),
   paletteSearch: read('src/lib/paletteSearch.mjs'),
   terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
