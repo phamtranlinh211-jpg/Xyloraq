@@ -96,8 +96,8 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && styles.includes('.secondary-button.danger-outline {')
     && styles.includes('border-color: var(--action-danger-border);')
     && styles.includes('color: var(--action-danger-text);')
-    && terminal.includes('className="danger-button"')
-    && agent.includes('className="secondary-button danger-outline"'),
+    && terminalWorkspace.includes('className="danger-button"')
+    && agentTasksPage.includes('className="secondary-button danger-outline"'),
     'Terminal destructive approval and Tasks cancellation must use the shared semantic danger button variants.');
   requireCheck(titleBar.includes('aria-expanded={!sidebarCollapsed}')
     && titleBar.includes('aria-controls="main-sidebar"') && sidebar.includes('id="main-sidebar"'),
@@ -166,9 +166,9 @@ if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
     computerControl: '<button type="button" aria-label="Discard prepared action"><XCircle /></button>',
-    agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button>',
+    agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button>',
     app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);`,
-    terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>`, 
+    terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button>`, 
     secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button>',
     sidebar: '<aside id="main-sidebar"><button aria-current={activePage === page ? "page" : undefined} aria-pressed={activeProjectId === project.id} aria-pressed={activeConversationId === conversation.id}>Accounts</button></aside>',

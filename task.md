@@ -110,6 +110,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 **Boundary:** DOM names and CSS minimum targets are source-checked; actual pointer target spacing and screen-reader announcements still need Windows keyboard/Narrator walkthrough.
 
 ### P1 — Semantic destructive button variants — 28/12/2026
+- [x] Fix the regression checker to read the declared `terminalWorkspace`/`agentTasksPage` inputs and include the danger button call sites in its valid fixture.
 - [x] Define `danger-button` as a shared filled destructive action for Terminal Stop and “Approve and run”; reuse the shared action geometry, typography and motion.
 - [x] Define `secondary-button.danger-outline` for task cancellation with theme-aware Danger foreground/border/hover tokens.
 - [x] Make danger text/border/hover tokens follow Light/Dark status colors; give the filled action a readable dark-theme background and forced-colors `ButtonText` mapping.

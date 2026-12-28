@@ -1377,3 +1377,8 @@ Source audit phát hiện hai class button được dùng nhưng chưa có CSS v
 - UI checker có positive assertions và negative fixtures cho cả filled và outline variants.
 
 **Giới hạn:** CSS source contract được guard; chưa có ảnh chụp xác nhận contrast, forced-colors hoặc giao diện thực tế trên Windows.
+
+
+### Destructive button checker repair — 28/12/2026
+
+Quality checks #275 failed at the new danger-variant assertion because it referred to undeclared local names `terminal` and `agent`, and the valid self-test fixture did not yet contain the two component class names. Đã chuyển assertion sang các input chính thức `terminalWorkspace`/`agentTasksPage` và thêm nút filled/outline tương ứng vào fixture hợp lệ; negative fixtures tiếp tục kiểm tra việc mất CSS treatment.
