@@ -23,6 +23,7 @@ import type {
   StreamCompleteEvent,
   StreamDeltaEvent,
   WorkMode,
+  ThemePreference,
   WorkspaceFolder,
 } from "./lib/types";
 
@@ -65,7 +66,9 @@ function mapPersistedMessages(data: ConversationData): ChatMessage[] {
 export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [dark, setDark] = useState(false);
+  const [themePreference, setThemePreference] = useState<ThemePreference>("light");
+  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
+  const dark = themePreference === "dark" || (themePreference === "system" && systemPrefersDark);
   const [mode, setMode] = useState<WorkMode>("Ask");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -101,8 +104,21 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-  }, [dark]);
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const updateSystemTheme = () => setSystemPrefersDark(mediaQuery.matches);
+    updateSystemTheme();
+    mediaQuery.addEventListener("change", updateSystemTheme);
+    return () => mediaQuery.removeEventListener("change", updateSystemTheme);
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (themePreference === "system") {
+      delete root.dataset.theme;
+    } else {
+      root.dataset.theme = themePreference;
+    }
+  }, [themePreference]);
 
   useEffect(() => {
     if (!toast) return;
@@ -796,11 +812,12 @@ export default function App() {
               <SecondaryPage
                 page={activePage}
                 dark={dark}
+                themePreference={themePreference}
+                onThemePreferenceChange={setThemePreference}
                 runtimeReady={runtimeInfo?.nativeRuntime === true}
                 updaterConfigured={runtimeInfo?.updaterConfigured === true}
                 appVersion={runtimeInfo?.appVersion ?? "1.0.0"}
                 activeProjectId={activeProjectId}
-                onToggleTheme={() => setDark((value) => !value)}
                 onToast={showToast}
                 providerStatus={providerStatus}
                 providerAccounts={providerAccounts}
