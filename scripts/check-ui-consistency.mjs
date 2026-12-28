@@ -211,7 +211,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && nativeRuntimeHook.includes('invoke<NativeRuntimeInfo>("get_runtime_info")')
     && nativeRuntimeHook.includes('invoke<StorageStatus>("get_storage_status")')
     && nativeRuntimeHook.includes('invoke<ConversationData>("load_conversation"')
-    && nativeRuntimeHook.includes('invoke<void>("recover_agent_runtime")') === false
+    && nativeRuntimeHook.includes('>("recover_agent_runtime")')
     && nativeRuntimeHook.includes('invoke<ProviderStatus>("get_provider_status")')
     && nativeRuntimeHook.includes('return () => { active = false; }')
     && persistedMessageMapper.includes('export function mapPersistedMessages(data: ConversationData): ChatMessage[]')
@@ -281,10 +281,10 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && providerAccountsHook.includes('await invoke<void>("remove_provider_account"')
     && providerAccountsHook.includes('await invoke<void>("set_default_provider_account"'),
     'Provider accounts, model loading/errors and generation-guarded catalog refresh must be owned by the provider domain hook.');
-  requireCheck(app.includes('import { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";')
+  requireCheck(app.includes('import { useWorkspacePersistence } from "./lib/useWorkspacePersistence";')
     && app.includes('useWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });')
-    && app.includes('resolveInitialWorkspaceSelection(projectList, conversationList)')
-    && app.includes('if (!active) return;\n        setWorkspaceRestoreComplete(true);')
+    && nativeRuntimeHook.includes('resolveInitialWorkspaceSelection(projectList, conversationList)')
+    && nativeRuntimeHook.includes('if (!active) return;\\n        setWorkspaceRestoreComplete(true);')
     && !app.includes('LAST_PROJECT_STORAGE_KEY')
     && !app.includes('LAST_CONVERSATION_STORAGE_KEY')
     && workspacePersistence.includes('export function resolveInitialWorkspaceSelection(')
@@ -298,7 +298,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && workspacePersistence.includes('window.localStorage.setItem(LAST_CONVERSATION_STORAGE_KEY, activeConversationId)')
     && workspacePersistence.includes('window.localStorage.removeItem(LAST_PROJECT_STORAGE_KEY)')
     && workspacePersistence.includes('window.localStorage.removeItem(LAST_CONVERSATION_STORAGE_KEY)'),
-    'Workspace selection must validate saved IDs against live records and defer persistence until startup restoration completes.');
+    'Workspace selection must validate saved IDs inside the runtime hook and persist only after startup restoration completes.');
   requireCheck(app.includes('const activeDialog: HTMLElement = dialog;')
     && app.includes('activeDialog.querySelectorAll') && app.includes('activeDialog.addEventListener("keydown", keepFocusInside)'),
     'The search dialog focus trap must capture a non-null HTMLElement before registering its keyboard callback.');
@@ -591,7 +591,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
-    nativeRuntimeHook: `export function useNativeRuntime({}) { const initializeNativeRuntime = async () => { invoke<NativeRuntimeInfo>("get_runtime_info"); invoke<StorageStatus>("get_storage_status"); invoke("recover_agent_runtime"); invoke<ConversationData>("load_conversation"); invoke<ProviderStatus>("get_provider_status"); }; return () => { active = false; }; }`,
+    nativeRuntimeHook: `export function useNativeRuntime({}) { const initializeNativeRuntime = async () => { invoke<NativeRuntimeInfo>("get_runtime_info"); invoke<StorageStatus>("get_storage_status"); invoke<{ interruptedTasks: number }>("recover_agent_runtime"); invoke<ConversationData>("load_conversation"); resolveInitialWorkspaceSelection(projectList, conversationList); if (!active) return; setWorkspaceRestoreComplete(true); invoke<ProviderStatus>("get_provider_status"); }; return () => { active = false; }; }`,
     persistedMessageMapper: `export function mapPersistedMessages(data: ConversationData): ChatMessage[] { return data.messages.map((message) => ({ status: message.status === "streaming" ? "error" : message.status })); }`,
     chatStreaming: `export function useChatStreaming({}) { const streamContentRef = useRef(new Map()); const persistTimersRef = useRef(new Map()); const persistWritesRef = useRef(new Map()); if (event.payload.requestId !== requestId) return; await eventApi.listen("assistant-stream-delta", callback); await eventApi.listen("assistant-stream-complete", callback); const previousWrite = persistWritesRef.current.get(assistantId); setTimeout(callback, 450); unlistenDelta?.(); unlistenComplete?.(); setActiveRequestId((current) => current === requestId ? null : current); }`,
     errorTextUtil: `export function errorText(error: unknown): string { if (typeof error === "string") return error; if (error instanceof Error) return error.message; return String(error); }`,
@@ -635,13 +635,15 @@ export function rankPaletteItems(items, getSearchFields, query) { const normaliz
     agentTasksPage: 'const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0; <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div><button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
     app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
 import { useProjectActions } from "./lib/useProjectActions";
-import { useLibraryActions } from "./lib/useLibraryActions";\nimport { useChatStreaming } from "./lib/useChatStreaming";\nimport { errorText } from "./lib/errorText";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();
+import { useLibraryActions } from "./lib/useLibraryActions";\nimport { useChatStreaming } from "./lib/useChatStreaming";
+import { useNativeRuntime } from "./lib/useNativeRuntime";
+import { mapPersistedMessages } from "./lib/mapPersistedMessages";\nimport { errorText } from "./lib/errorText";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();
 const { activeRequestId, setActiveRequestId, sendMessage, stopMessage } = useChatStreaming({ activeConversationId, activeProjectId, messages, models, providerAccounts, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setMessages, onToast: showToast });
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();
 const { chooseProjectFolder, createProject, openProject } = useProjectActions({ activeRequestId, openConversation, refreshConversations, refreshProjects, setActiveRequestId, setActiveProjectId, setActiveConversationId, setMessages, setActivePage, setSearchOpen, showToast });
 const { importLibraryFiles, removeLibraryAttachment } = useLibraryActions({ refreshAttachments, onToast: showToast });\nuseWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
-const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);
+useNativeRuntime({ refreshProviderAccounts, setRuntimeInfo, setProviderStatus, setStorageStatus, setProjects, setConversations, setAttachments, setActiveConversationId, setActiveProjectId, setMessages, setWorkspaceRestoreComplete, onToast: showToast });
 if (!active) return;
         setWorkspaceRestoreComplete(true);
 const activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside); if (event.isComposing || event.keyCode === 229) return;
