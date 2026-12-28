@@ -248,7 +248,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Keep async native initialization and conversation loading in `App.tsx`; the hook does not own Tauri lifecycle or perform I/O commands.
 - [!] Verify restore order, corrupt/missing saved IDs and storage-denied behavior in the single deferred test pass.
 
-- [~] Split App orchestration from chat/provider/project/preference/notification domain state. First slice: theme, motion and sidebar preference ownership moved into `src/lib/useAppPreferences.ts`; chat/provider/project/notification controllers remain to be separated.
+- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence and toast notification lifecycle are isolated; chat/provider/project domain controllers remain to be separated.
 - [~] Split the 1,650-line stylesheet into four consolidated layers (tokens/base, shell/shared components, feature styles, motion/accessibility); `index.css` remains the entrypoint and preserves import/cascade order. Runtime visual verification remains pending.
 
 #### P4 slice 3 — Consolidated CSS layers — 28/12/2026
@@ -256,6 +256,13 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Keep `src/styles/index.css` as the single app entrypoint; import tokens/base, shell/shared components, feature styles, then motion/accessibility.
 - [x] Update source validation to concatenate layer files in the same order and verify the entrypoint list.
 - [!] Visual regression across light/dark themes, window widths and display scaling remains part of the deferred verification pass.
+
+#### P4 slice 4 — Toast notification lifecycle — 28/12/2026
+- [x] Move toast state, stable show/dismiss callbacks and 4.2-second auto-dismiss timer into `useToast`.
+- [x] Preserve native startup, provider, Agent and workspace error/success messages by retaining the same `showToast(text)` API.
+- [x] Clean up the timeout whenever the toast changes or the component unmounts.
+- [!] Validate rapid consecutive notifications and manual dismissal in the single deferred verification pass.
+
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
 - [ ] Audit async commands, background/blocking work, progress events, cancellation/request IDs, event cleanup and lock scope.
