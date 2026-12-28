@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -581,34 +581,37 @@ export function validateUiConsistency({ version, rustLib, app, agentTypes, searc
     && globalShortcutsHook.includes('window.addEventListener("keydown", handleShortcuts)')
     && globalShortcutsHook.includes('return () => window.removeEventListener("keydown", handleShortcuts)'),
     'Global Ctrl/Cmd shortcuts and F12 Emergency Stop must be registered and cleaned up by the dedicated shortcut hook.');
-  requireCheck(app.includes('import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";')
+  requireCheck(app.includes('import { buildSearchPaletteResults } from "./lib/searchPaletteModel";')
+    && app.includes('} = buildSearchPaletteResults({')
+    && searchPaletteModel.includes('export function buildSearchPaletteResults({')
+    && searchPaletteModel.includes('import { normalizePaletteText, rankPaletteItems } from "./paletteSearch.mjs";')
     && paletteSearch.includes('export function normalizePaletteText(value)')
     && paletteSearch.includes('.replace(/[đĐ]/g, "d")')
     && paletteSearch.includes('export function scorePaletteMatch(query, values)')
     && paletteSearch.includes('token.length >= 3')
     && paletteSearch.includes('export function rankPaletteItems(')
     && paletteSearch.includes('.sort((left, right) => right.score - left.score || left.index - right.index)')
-    && app.includes('const normalizedSearchQuery = normalizePaletteText(searchQuery);')
-    && app.includes('rankPaletteItems(pageEntries')
-    && app.includes('rankPaletteItems(projects')
-    && app.includes('rankPaletteItems(conversations')
-    && app.includes('rankPaletteItems(searchActions')
-    && /const filteredSearchProjects = normalizedSearchQuery\s*\?/.test(app)
-    && app.includes('(project) => [project.name, project.rootPath]')
-    && /const filteredSearchConversations = normalizedSearchQuery\s*\?/.test(app)
-    && app.includes('conversation.preview ?? ""')
+    && searchPaletteModel.includes('const normalizedSearchQuery = normalizePaletteText(query)')
+    && searchPaletteModel.includes('rankPaletteItems(pageEntries')
+    && searchPaletteModel.includes('rankPaletteItems(projects')
+    && searchPaletteModel.includes('rankPaletteItems(conversations')
+    && searchPaletteModel.includes('rankPaletteItems(actions')
+    && /const filteredSearchProjects = normalizedSearchQuery\s*\?/.test(searchPaletteModel)
+    && searchPaletteModel.includes('(project) => [project.name, project.rootPath]')
+    && /const filteredSearchConversations = normalizedSearchQuery\s*\?/.test(searchPaletteModel)
+    && searchPaletteModel.includes('conversation.preview ?? ""')
     && app.includes('onOpenProject={(projectId) => void openProject(projectId).catch')
     && app.includes('onOpenConversation={(conversationId) => void openConversation(conversationId).catch')
     && searchPalette.includes('PROJECTS') && searchPalette.includes('CONVERSATIONS')
     && searchPalette.includes('No matching pages, projects, conversations or actions.'),
-    'The Ctrl+K palette must import the behavior-tested matcher and use it for Vietnamese-aware page/project/conversation/action ranking.');
-  requireCheck(app.includes('const searchResultCount = filteredSearchActions.length + filteredSearchPages.length + filteredSearchProjects.length + filteredSearchConversations.length;')
-    && app.includes('No results for " + searchQuery + ".')
-    && app.includes('"Search ready. " + filteredSearchPages.length + " pages available.')
+    'The Ctrl+K palette must use the shared Vietnamese-aware matcher for page/project/conversation/action ranking.');
+  requireCheck(searchPaletteModel.includes('const searchResultCount = filteredSearchActions.length')
+    && searchPaletteModel.includes('No results for " + query + ".')
+    && searchPaletteModel.includes('"Search ready. " + filteredSearchPages.length + " pages available.')
     && searchPalette.includes('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">')
     && styles.includes('.search-result-announcement { position: absolute; width: 1px; height: 1px;')
     && styles.includes('clip: rect(0, 0, 0, 0);'),
-    'The Ctrl+K palette must announce result counts, empty results and initial page availability through a visually-hidden polite live region.');
+    'The search model must announce result counts, empty results and initial page availability through a visually-hidden polite live region.');
   requireCheck(app.includes('import { useSearchPaletteActions } from "./lib/useSearchPaletteActions";')
     && app.includes('const { searchActions, runSearchAction } = useSearchPaletteActions({')
     && !app.includes('const searchActions = [')
@@ -861,6 +864,15 @@ export function validateUiConsistency({ version, rustLib, app, agentTypes, searc
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    searchPaletteModel: `export function buildSearchPaletteResults({ query, pageEntries, projects, conversations, actions }) {
+const normalizedSearchQuery = normalizePaletteText(query);
+const filteredSearchPages = rankPaletteItems(pageEntries, ([, label]) => [label], normalizedSearchQuery);
+const filteredSearchProjects = normalizedSearchQuery ? rankPaletteItems(projects, (project) => [project.name, project.rootPath], normalizedSearchQuery).slice(0, 6) : [];
+const filteredSearchConversations = normalizedSearchQuery ? rankPaletteItems(conversations, (conversation) => [conversation.title, conversation.preview ?? "", projects.find((project) => project.id === conversation.projectId)?.name ?? ""], normalizedSearchQuery).slice(0, 8) : [];
+const filteredSearchActions = normalizedSearchQuery ? rankPaletteItems(actions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 9) : [];
+const searchResultCount = filteredSearchActions.length + filteredSearchPages.length + filteredSearchProjects.length + filteredSearchConversations.length;
+const searchResultAnnouncement = normalizedSearchQuery ? searchResultCount === 0 ? "No results for " + query + "." : searchResultCount + (searchResultCount === 1 ? " result for " : " results for ") + query + "." : "Search ready. " + filteredSearchPages.length + " pages available.";
+}`,
     searchPaletteActionsHook: `export function useSearchPaletteActions({ activeRequestId, activeProjectId }) { const searchActions = [{ id: "new-conversation" }, { id: "toggle-sidebar" }, ...(activeRequestId ? [{ id: "stop-response" }] : []), ...(activeProjectId ? [{ id: "open-project-terminal" }, { id: "return-personal-workspace" }] : []), { id: "import-library-files" }, { id: "theme-light" }, { id: "theme-dark" }, { id: "theme-system" }]; const runSearchAction = (actionId) => { void startNewChat().catch(() => {}); setSidebarCollapsed((current) => !current); void stopMessage(); void openProject(activeProjectId).then(() => setActivePage("terminal")); returnToPersonalWorkspace(); navigate("library"); void importLibraryFiles().catch(() => {}); setThemePreference("light"); setThemePreference("dark"); setThemePreference("system"); }; }`,
     windowActionsHook: `export function useWindowActions({ onToast }: UseWindowActionsOptions) { const handleWindowAction = async (action) => { const appWindow = getCurrentWindow(); if (action === "minimize") await appWindow.minimize(); if (action === "maximize") await appWindow.toggleMaximize(); if (action === "close") await appWindow.close(); onToast("Window controls are available when Xyloraq runs as a native Tauri desktop app."); }; }`,
     appNavigationHook: `export function useAppNavigation({ setActivePage, setActiveProjectId, setActiveConversationId, setMessages, setSearchOpen }) { const navigate = (page) => { setActivePage(page); setSearchOpen(false); }; const returnToPersonalWorkspace = () => { setActiveProjectId(null); setActiveConversationId(null); setMessages([]); setActivePage("chat"); setSearchOpen(false); }; }`,
@@ -914,7 +926,7 @@ export function scorePaletteMatch(query, values) { const token = query; const fi
 export function rankPaletteItems(items, getSearchFields, query) { const normalizedQuery = normalizePaletteText(query); if (!normalizedQuery) return items; return items.map((item, index) => ({ item, index, score: scorePaletteMatch(normalizedQuery, getSearchFields(item)) })).filter((entry) => entry.score > 0).sort((left, right) => right.score - left.score || left.index - right.index).map((entry) => entry.item); }`,
     computerControl: 'import { invokeTyped } from "../lib/tauriCommands"; import type { ComputerActionInput, ComputerActionResult as ActionResult } from "../lib/ipcTypes"; const action: ComputerActionInput = { kind }; const invoke = async (command, args) => invokeTyped(tauriInvoke, command, args); <div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"><span className="computer-state-dot" aria-hidden="true"></span>Control disabled</div><div className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"><span id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true">One-time approval</span></div><div className="computer-result" role="status" aria-live="polite" aria-atomic="true">Input dispatched</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: 'import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "start_agent_run", { taskId, provider, accountId, model }); const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0; <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div><button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
-    app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
+    app: `import { buildSearchPaletteResults } from "./lib/searchPaletteModel";
 import SearchPalette from "./components/SearchPalette";
 import { useSearchPalette } from "./lib/useSearchPalette";
 import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
@@ -934,6 +946,7 @@ useGlobalShortcuts({ openSearch, startNewChat, nativeRuntimeReady: runtimeInfo?.
 const { backupDatabase, checkDatabaseIntegrity, verifyDatabaseBackup, stageDatabaseRestore, cancelDatabaseRestore } = useDatabaseMaintenance();
 const { handleWindowAction } = useWindowActions({ onToast: showToast }); const { navigate, returnToPersonalWorkspace } = useAppNavigation({ setActivePage, setActiveProjectId, setActiveConversationId, setMessages, setSearchOpen });
 const { searchActions, runSearchAction } = useSearchPaletteActions({ activeRequestId, activeProjectId, sidebarCollapsed, startNewChat, setSidebarCollapsed, stopMessage, openProject, setActivePage, returnToPersonalWorkspace, navigate, importLibraryFiles, setThemePreference, closeSearch, onToast: showToast });
+const { normalizedSearchQuery, filteredSearchPages, filteredSearchProjects, filteredSearchConversations, filteredSearchActions, searchResultCount, searchResultAnnouncement } = buildSearchPaletteResults({ query: searchQuery, pageEntries, projects, conversations, actions: searchActions });
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();
 const { chooseProjectFolder, createProject, openProject } = useProjectActions({ activeRequestId, openConversation, refreshConversations, refreshProjects, setActiveRequestId, setActiveProjectId, setActiveConversationId, setMessages, setActivePage, setSearchOpen, showToast });
@@ -1037,8 +1050,8 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['global shortcuts listener lacks cleanup', { ...fixture, globalShortcutsHook: fixture.globalShortcutsHook.replace('return () => window.removeEventListener("keydown", handleShortcuts);', '') }],
     ['search keyboard hint missing', { ...fixture, searchPalette: fixture.searchPalette.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['palette result count not announced', { ...fixture, app: fixture.app.replace('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true"', 'className="search-result-announcement"') }],
-    ['palette result count omits conversations', { ...fixture, app: fixture.app.replace('filteredSearchProjects.length + filteredSearchConversations.length', 'filteredSearchProjects.length') }],
-    ['palette empty result not announced', { ...fixture, app: fixture.app.replace('No results for " + searchQuery + ".', '"No matches."') }],
+    ['palette result count omits conversations', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replace('filteredSearchProjects.length + filteredSearchConversations.length', 'filteredSearchProjects.length') }],
+    ['palette empty result not announced', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replace('No results for " + query + ".', '"No matches."') }],
     ['search keyboard handling interrupts IME composition', { ...fixture, searchPaletteHook: fixture.searchPaletteHook.replace('if (event.isComposing || event.keyCode === 229) return;', '') }],
     ['new conversation command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "new-conversation"', 'id: "missing-new-conversation"') }],
     ['sidebar toggle command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "toggle-sidebar"', 'id: "missing-toggle-sidebar"') }],
@@ -1167,6 +1180,7 @@ const errors = validateUiConsistency({
   app: read('src/App.tsx'),
   searchPalette: read('src/components/SearchPalette.tsx'),
   searchPaletteActionsHook: read('src/lib/useSearchPaletteActions.ts'),
+  searchPaletteModel: read('src/lib/searchPaletteModel.ts'),
   searchPaletteHook: read('src/lib/useSearchPalette.ts'),
   globalShortcutsHook: read('src/lib/useGlobalShortcuts.ts'),
   databaseMaintenanceHook: read('src/lib/useDatabaseMaintenance.ts'),
