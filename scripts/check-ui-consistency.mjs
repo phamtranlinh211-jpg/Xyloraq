@@ -394,7 +394,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['extension subsection heading cannot wrap', { ...fixture, styles: fixture.styles.replace('.extension-subsection-heading { display: flex; flex-wrap: wrap;', '.extension-subsection-heading { display: flex; flex-wrap: nowrap;') }],
     ['page eyebrow aliases are not unified', { ...fixture, styles: fixture.styles.replace('.eyebrow, .page-eyebrow, .eyebrow-label {', '.eyebrow {') }],
     ['Terminal page title is smaller than shared heading', { ...fixture, styles: fixture.styles.replace('font-size: 29px; font-weight: 800; letter-spacing: -1.2px;', 'font-size: 23px; font-weight: 700; letter-spacing: -.7px;') }],
-    ['Terminal page description is undersized', { ...fixture, styles: fixture.styles.replace('font-size: 12px; line-height: 1.7; }\\ninput:not([type="checkbox"])', 'font-size: 11px; line-height: 1.55; }\\ninput:not([type="checkbox"])') }],
+    ['Terminal page description is undersized', { ...fixture, styles: fixture.styles.replace('font-size: 12px; line-height: 1.7; }\\n.local-tag', 'font-size: 11px; line-height: 1.55; }\\n.local-tag') }],
     ['search ArrowDown navigation missing', { ...fixture, app: fixture.app.replace('event.key === "ArrowDown"', 'event.key === "ArrowRight"') }],
     ['search result selector missing', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Run · Esc Close', 'ESC to close') }],

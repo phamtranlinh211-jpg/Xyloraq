@@ -1983,3 +1983,7 @@ Acceptance:
 
 ### Shared page-header valid-fixture coverage correction — 28/12/2026
 - [x] Add the actual Terminal, Computer Control and Tasks eyebrow classes/copy to the valid UI fixture, preserving the shared heading/eyebrow assertions and negative cases.
+
+
+### Terminal header negative-fixture anchor correction — 28/12/2026
+- [x] Anchor the undersized Terminal description fixture to the actual following `.local-tag` CSS rule so it changes the 12 px/1.7 declaration to 11 px/1.55 and is rejected as intended.

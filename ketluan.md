@@ -1657,3 +1657,8 @@ The valid UI fixture currently returns a generic self-test failure without revea
 Quality checks #308 reported the precise remaining valid-fixture error: the page-header contract expected the Terminal `.page-eyebrow`, Computer Control `.eyebrow-label` and Tasks `.eyebrow` class names in their component inputs. These classes exist in the real components but were absent from the synthetic fixture. Đã thêm các markup representative cùng nội dung thực tế vào fixture; không nới lỏng source assertions hoặc negative tests.
 
 Windows #311 state at time of this change: `in_progress` / `in progress`; its final result must be checked separately.
+
+
+### Terminal page-description negative-fixture anchor correction — 28/12/2026
+
+Quality #309 identified that the negative fixture `Terminal page description is undersized` did not mutate anything: it searched for an unrelated `input:not([type="checkbox"])` marker after the Terminal paragraph, while the valid fixture actually places `.local-tag` next. The fixture was therefore accepted and correctly flagged by the self-test harness. Đã đổi marker đích sang `.local-tag`, giữ đúng replacement font size/line-height; now it genuinely mutates the Terminal description from 12 px/1.7 to 11 px/1.55.
