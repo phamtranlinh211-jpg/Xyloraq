@@ -275,6 +275,8 @@ Xyloraq keeps operational diagnostics local by default. The JSONL operation log 
 
 In Settings → Diagnostics & support, the user can inspect a JSON preview before explicitly confirming export. Export opens a native Save dialog and does not send the report to a server. The preview labels database integrity as not run and provider connectivity as not probed; it does not initialize storage, run integrity scans or contact providers.
 
+React shell telemetry is limited to fixed operation labels (navigation, new chat, chat submit, stop generation, Search and diagnostics preview), is disabled outside the native runtime, and is rate-limited by the backend. No page name, route, prompt, message, URL or model label is collected.
+
 Regular Windows builds are labelled **Preview**. The protected v1.0.0 signed-tag workflow is the only source path labelled **Stable**. Release workflows generate an SPDX JSON SBOM, include it in the SHA-256 manifest, create GitHub provenance and SBOM attestations for installer subjects, and verify NSIS/MSI provenance before creating a draft release. An attestation describes artifact origin; it is not a vulnerability/security audit. The source configuration alone does not mean a workflow has run or that an installer is signed.
 
 ## 11. Development rules
