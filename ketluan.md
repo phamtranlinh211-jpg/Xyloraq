@@ -1958,3 +1958,14 @@ Quality #335 passed `check:ui-consistency` and all 11 behavior tests for the imp
 ### Ctrl+K screen-reader status fixture correction — 28/12/2026
 
 Quality #337 reported `Valid UI consistency fixture rejected` at the new live-region guard. App markup, real CSS and the source guard were aligned; only the valid synthetic `styles` fixture omitted the newly added `.search-result-announcement` visually-hidden rule. Đã thêm đúng rule (including clip/overflow/border behavior) to the valid fixture. The three negative live-region fixtures remain unchanged. This is test-fixture-only; no app behavior changed.
+
+
+### P2 — Chat message Copy and safe Retry — 28/12/2026
+
+Đã bổ sung hai thao tác ngay dưới mỗi tin nhắn:
+- **Copy:** sao chép phần nội dung văn bản hiện có (không lấy metadata hoặc thông báo trạng thái). Thành công/thất bại được phản hồi bằng toast; thao tác có tên truy cập và focus indicator.
+- **Retry:** chỉ xuất hiện với câu trả lời assistant mới nhất có trạng thái `error` hoặc `cancelled`, khi ngay trước đó là tin nhắn user tương ứng. Hệ thống dùng model key đã lưu nếu model còn trong catalog; nếu không, dùng model đang chọn trong composer và thông báo rõ.
+
+Retry cập nhật chính bản ghi assistant cũ (`messageId` giữ nguyên), giữ nguyên tin nhắn user ban đầu và lịch sử trước lượt đó; không chèn thêm một user message trùng lặp. Trước khi chạy vẫn kiểm tra runtime, local storage, model catalog và credential như luồng gửi bình thường. Khi bắt đầu retry, bản ghi assistant được chuyển về `streaming` và xóa error cũ; provider request vẫn đi qua cùng đường gửi/stream hiện tại.
+
+**Giới hạn:** không có retry cho câu trả lời đã hoàn tất hoặc các lượt cũ nằm giữa lịch sử; không tự động retry khi lỗi. Cần kiểm tra thực tế quyền Clipboard, trạng thái lỗi/hủy, model bị gỡ khỏi catalog và keyboard focus trên Windows ở đợt nghiệm thu tổng hợp. Không chạy test script, CI hoặc Windows build trong lát triển khai này theo yêu cầu giữ một đợt test cuối.

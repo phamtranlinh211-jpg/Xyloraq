@@ -19,6 +19,7 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   createdAt: number;
+  model?: string | null;
   status?: "streaming" | "complete" | "error" | "cancelled";
   errorMessage?: string;
 }

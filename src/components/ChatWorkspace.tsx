@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import {
   ArrowUp,
   ArrowDown,
+  Copy,
+  RefreshCw,
   Bot,
   LoaderCircle,
   Square,
@@ -26,6 +28,7 @@ interface ChatWorkspaceProps {
   mode: WorkMode;
   onModeChange: (mode: WorkMode) => void;
   onSend: (message: string, model: string) => void;
+  onRetry: (assistantMessage: ChatMessage, userMessage: ChatMessage) => void;
   onAttach: () => void;
   onNavigate: (page: Page) => void;
   onToast: (message: string) => void;
@@ -58,6 +61,7 @@ export default function ChatWorkspace({
   mode,
   onModeChange,
   onSend,
+  onRetry,
   onAttach,
   onNavigate,
   onToast,
@@ -151,6 +155,16 @@ export default function ChatWorkspace({
     container.scrollTo({ top: container.scrollHeight, behavior: "auto" });
   }
 
+  async function copyMessage(content: string) {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
+      await navigator.clipboard.writeText(content);
+      onToast("Message copied to clipboard.");
+    } catch {
+      onToast("Could not access the clipboard. Select the message text and copy it manually.");
+    }
+  }
+
   function submit(event?: FormEvent) {
     event?.preventDefault();
     const value = draft.trim();
@@ -242,19 +256,39 @@ export default function ChatWorkspace({
           </div>
         ) : (
           <div className="message-list">
-            {messages.map((message) => (
-              <article key={message.id} className={`message-row ${message.role}`}>
-                <div className={`message-avatar ${message.role}`}>
-                  {message.role === "user" ? "B" : <Sparkles size={15} />}
-                </div>
-                <div className="message-body">
-                  <div className="message-author">{message.role === "user" ? "You" : "Xyloraq"}{message.status === "streaming" && <span className="message-streaming-label"><LoaderCircle size={11} /> Generating</span>}</div>
-                  <div className={`message-text ${message.status === "error" ? "message-error" : ""}`}>{message.content || (message.status === "streaming" ? "Thinking..." : "")}</div>
-                  {message.status === "cancelled" && <div className="message-status-note">Response stopped by you. Partial output is preserved.</div>}
-                  {message.status === "error" && <div className="message-status-note error">{message.errorMessage || "The response did not complete successfully."}</div>}
-                </div>
-              </article>
-            ))}
+            {messages.map((message, index) => {
+              const previousMessage = index > 0 ? messages[index - 1] : undefined;
+              const canRetry = index === messages.length - 1
+                && (message.status === "error" || message.status === "cancelled");
+              const canCopy = Boolean(message.content.trim()) && message.status !== "streaming";
+              return (
+                <article key={message.id} className={`message-row ${message.role}`}>
+                  <div className={`message-avatar ${message.role}`}>
+                    {message.role === "user" ? "B" : <Sparkles size={15} />}
+                  </div>
+                  <div className="message-body">
+                    <div className="message-author">{message.role === "user" ? "You" : "Xyloraq"}{message.status === "streaming" && <span className="message-streaming-label"><LoaderCircle size={11} /> Generating</span>}</div>
+                    <div className={`message-text ${message.status === "error" ? "message-error" : ""}`}>{message.content || (message.status === "streaming" ? "Thinking..." : "")}</div>
+                    {message.status === "cancelled" && <div className="message-status-note">Response stopped by you. Partial output is preserved.</div>}
+                    {message.status === "error" && <div className="message-status-note error">{message.errorMessage || "The response did not complete successfully."}</div>}
+                    {(canCopy || (message.role === "assistant" && canRetry && previousMessage?.role === "user")) && (
+                      <div className="message-actions">
+                        {canCopy && (
+                          <button type="button" className="message-action-button" aria-label="Copy message" title="Copy message" onClick={() => void copyMessage(message.content)}>
+                            <Copy size={13} /> Copy
+                          </button>
+                        )}
+                        {message.role === "assistant" && canRetry && previousMessage?.role === "user" && (
+                          <button type="button" className="message-action-button" aria-label="Retry response" title="Retry the latest response" onClick={() => onRetry(message, previousMessage)}>
+                            <RefreshCw size={13} /> Retry
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
         {hasMessages && showScrollToLatest && (

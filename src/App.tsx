@@ -128,6 +128,7 @@ function mapPersistedMessages(data: ConversationData): ChatMessage[] {
     role: message.role,
     content: message.content,
     createdAt: message.createdAt,
+    model: message.model ?? undefined,
     status: message.status === "streaming" ? "error" : message.status,
     errorMessage: message.status === "streaming"
       ? "Xyloraq was closed before this response finished. The saved partial output is preserved."
@@ -694,7 +695,11 @@ export default function App() {
     await refreshAttachments();
   }, [refreshAttachments]);
 
-  const sendMessage = useCallback(async (content: string, modelKey: string) => {
+  const sendMessage = useCallback(async (
+    content: string,
+    modelKey: string,
+    retryContext?: { assistantMessageId: string; userMessageId: string },
+  ) => {
     const selected = models.find((item) => item.key === modelKey);
     if (!runtimeInfo?.nativeRuntime || !storageStatus?.ready) {
       showToast("The native desktop runtime and local storage must be ready before sending a real request.");
@@ -710,24 +715,58 @@ export default function App() {
       return;
     }
 
+    const retryAssistant = retryContext
+      ? messages.find((message) => message.id === retryContext.assistantMessageId)
+      : undefined;
+    const retryUser = retryContext
+      ? messages.find((message) => message.id === retryContext.userMessageId)
+      : undefined;
+    const retryAssistantIndex = retryContext
+      ? messages.findIndex((message) => message.id === retryContext.assistantMessageId)
+      : -1;
+    const retryUserIndex = retryContext
+      ? messages.findIndex((message) => message.id === retryContext.userMessageId)
+      : -1;
+    if (retryContext && (
+      !activeConversationId
+      || retryAssistant?.role !== "assistant"
+      || retryUser?.role !== "user"
+      || retryAssistantIndex !== messages.length - 1
+      || retryAssistantIndex !== retryUserIndex + 1
+      || (retryAssistant.status !== "error" && retryAssistant.status !== "cancelled")
+    )) {
+      showToast("Only the latest failed or stopped response can be retried.");
+      return;
+    }
+
     const requestId = globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    const userId = `user-${requestId}`;
-    const assistantId = `assistant-${requestId}`;
+    const userId = retryUser?.id ?? `user-${requestId}`;
+    const assistantId = retryAssistant?.id ?? `assistant-${requestId}`;
     const now = Date.now();
-    const userMessage: ChatMessage = {
+    const userMessage: ChatMessage = retryUser ?? {
       id: userId,
       role: "user",
       content,
       createdAt: now,
+      model: modelKey,
       status: "complete",
     };
-    const assistantMessage: ChatMessage = {
-      id: assistantId,
-      role: "assistant",
-      content: "",
-      createdAt: now + 1,
-      status: "streaming",
-    };
+    const assistantMessage: ChatMessage = retryAssistant
+      ? {
+          ...retryAssistant,
+          content: "",
+          model: modelKey,
+          errorMessage: undefined,
+          status: "streaming",
+        }
+      : {
+          id: assistantId,
+          role: "assistant",
+          content: "",
+          createdAt: now + 1,
+          model: modelKey,
+          status: "streaming",
+        };
 
     let conversationId = activeConversationId;
     let invoke: typeof import("@tauri-apps/api/core").invoke;
@@ -740,42 +779,66 @@ export default function App() {
         setActiveConversationId(conversationId);
       }
 
-      await invoke<void>("save_message", {
-        input: {
-          id: userId,
-          conversationId,
-          role: "user",
-          content,
-          status: "complete",
-          model: modelKey,
-          createdAt: now,
-        },
-      });
-      await invoke<void>("save_message", {
-        input: {
-          id: assistantId,
-          conversationId,
-          role: "assistant",
+      if (retryAssistant) {
+        await invoke<void>("save_message", {
+          input: {
+            id: assistantId,
+            conversationId,
+            role: "assistant",
+            content: "",
+            status: "streaming",
+            model: modelKey,
+            createdAt: retryAssistant.createdAt,
+          },
+        });
+        await invoke<void>("update_message", {
+          messageId: assistantId,
           content: "",
           status: "streaming",
-          model: modelKey,
-          createdAt: now + 1,
-        },
-      });
+          errorMessage: null,
+        });
+      } else {
+        await invoke<void>("save_message", {
+          input: {
+            id: userId,
+            conversationId,
+            role: "user",
+            content,
+            status: "complete",
+            model: modelKey,
+            createdAt: now,
+          },
+        });
+        await invoke<void>("save_message", {
+          input: {
+            id: assistantId,
+            conversationId,
+            role: "assistant",
+            content: "",
+            status: "streaming",
+            model: modelKey,
+            createdAt: now + 1,
+          },
+        });
+      }
     } catch (error) {
       showToast(`Could not save this message locally: ${errorText(error)}`);
       return;
     }
 
-    const history = [
-      ...messages
-        .filter((message) => message.content.trim() && message.status !== "error" && message.status !== "cancelled")
-        .slice(-48)
-        .map((message) => ({ role: message.role, content: message.content })),
-      { role: "user", content },
-    ];
+    const historyEnd = retryUser ? retryUserIndex + 1 : messages.length;
+    const history = messages
+      .slice(0, historyEnd)
+      .filter((message) => message.content.trim() && message.status !== "error" && message.status !== "cancelled")
+      .slice(-48)
+      .map((message) => ({ role: message.role, content: message.content }));
+    if (!retryUser) history.push({ role: "user", content });
 
-    setMessages((current) => [...current, userMessage, assistantMessage]);
+    if (retryAssistant) {
+      setMessages((current) => current.map((message) => message.id === assistantId ? assistantMessage : message));
+    } else {
+      setMessages((current) => [...current, userMessage, assistantMessage]);
+    }
     setActiveRequestId(requestId);
     streamContentRef.current.set(assistantId, "");
 
@@ -879,6 +942,26 @@ export default function App() {
       void refreshConversations().catch((error) => console.error("Could not refresh recent conversations:", error));
     }
   }, [activeConversationId, activeProjectId, messages, models, providerAccounts, refreshConversations, runtimeInfo, showToast, storageStatus]);
+
+  const retryMessage = useCallback((assistantMessage: ChatMessage, userMessage: ChatMessage) => {
+    if (activeRequestId) {
+      showToast("Stop the current response before retrying another message.");
+      return;
+    }
+    const originalModelAvailable = Boolean(assistantMessage.model && models.some((model) => model.key === assistantMessage.model));
+    const retryModel = originalModelAvailable ? assistantMessage.model! : selectedModel;
+    if (!retryModel) {
+      showToast("Choose a model in the composer before retrying this response.");
+      return;
+    }
+    if (assistantMessage.model && !originalModelAvailable) {
+      showToast("The original model is no longer available. Retrying with the model currently selected in the composer.");
+    }
+    void sendMessage(userMessage.content, retryModel, {
+      assistantMessageId: assistantMessage.id,
+      userMessageId: userMessage.id,
+    });
+  }, [activeRequestId, models, selectedModel, sendMessage, showToast]);
 
   const stopMessage = useCallback(async () => {
     if (!activeRequestId) return;
@@ -1250,6 +1333,7 @@ export default function App() {
                 mode={mode}
                 onModeChange={setMode}
                 onSend={sendMessage}
+                onRetry={retryMessage}
                 onAttach={() => {
                   navigate("library");
                   void importLibraryFiles().catch((error) => showToast(errorText(error)));

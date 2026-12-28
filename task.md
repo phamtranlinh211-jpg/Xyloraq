@@ -2111,3 +2111,13 @@ Acceptance:
 - [x] Include the visually-hidden live-region CSS in the valid synthetic UI fixture so it satisfies the same source contract as the real stylesheet.
 - [x] Retain negative fixtures for removing live semantics, omitting a result category from the count, and removing the zero-result announcement.
 - [!] Quality #337 passed source checks but failed the valid fixture; Format Rust #298 was still running at this point. Fresh CI is required after the fixture correction.
+
+
+### P2 — Chat message Copy and same-record Retry — 28/12/2026
+- [x] Preserve each message's model key when mapping saved conversation history into the Chat UI.
+- [x] Add an accessible Copy action for non-streaming messages with text; report clipboard success/failure through the existing toast.
+- [x] Add Retry for the latest failed/stopped assistant response only when it follows its original user message.
+- [x] Retry uses the saved model when it remains available, otherwise the currently selected model; it reuses the same assistant message ID and user message, updates the saved assistant row to streaming, and avoids adding a duplicate user turn.
+- [x] Add source-level positive and negative regression guards for clipboard copy, retry availability, model identity and same-record persistence.
+
+**Boundary:** retry remains explicit user-initiated and is restricted to the latest failed/stopped response. It does not retry a completed answer, alter earlier conversation turns, or bypass the normal provider/runtime/credential checks. Keyboard, clipboard-permission and native Windows behavior remain part of the single consolidated acceptance pass.

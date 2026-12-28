@@ -396,6 +396,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .message-text { color: var(--text); font-size: var(--type-body); line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-row.user .message-text { padding: var(--space-2-5) 13px; display: inline-block; max-width: 90%; border-radius: 4px 11px 11px 11px; background: var(--surface); border: 1px solid var(--border); }
 .message-row.assistant .message-text { color: var(--text-muted); }
+.message-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5); margin-top: var(--space-2); }
+.message-action-button { min-height: 24px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--text-muted); font-size: var(--type-metadata); cursor: pointer; transition: border-color var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
+.message-action-button:hover { border-color: var(--border); background: var(--surface-hover); color: var(--text); }
+.message-action-button:focus-visible { outline: var(--focus-ring); }
 
 .composer-zone { padding: 9px var(--space-6) 13px; background: linear-gradient(180deg, transparent, var(--app-bg) 24%); }
 .composer { width: min(850px, 100%); margin: 0 auto; padding: 13px 13px var(--space-2-5); border: 1px solid var(--border-strong); border-radius: var(--radius-composer); background: var(--surface); box-shadow: var(--elevation-composer); transition: border-color var(--motion-normal) var(--ease-standard), box-shadow var(--motion-normal) var(--ease-standard); }
