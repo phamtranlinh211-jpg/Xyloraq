@@ -3444,9 +3444,13 @@ pub(crate) async fn run_agent_batch(
             break;
         }
 
-        let execution =
-            execute_project_tool_for_database(&database, &mcp_state, &diagnostics, proposal.execution_id.clone())
-                .await;
+        let execution = execute_project_tool_for_database(
+            &database,
+            &mcp_state,
+            &diagnostics,
+            proposal.execution_id.clone(),
+        )
+        .await;
         match execution {
             Ok(result) if result.status == "succeeded" => {
                 actions_completed += 1;
