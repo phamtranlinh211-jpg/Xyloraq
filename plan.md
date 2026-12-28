@@ -901,3 +901,10 @@ This is a state-ownership refactor. It does not add a notification queue, change
 Extract provider account/model state and its domain operations from App.tsx into src/hooks/useProviderHub.ts. Keep chat's selected model in the app composition layer because it is shared with Chat Composer and retry, and inject only its value/setter into the provider hook. Preserve the per-account catalog-generation invalidation guard, credential-configured filter, retained last-successful account list on list failure, and selected-model reset after account removal. Add source-level guard coverage and negative fixtures. No behavior, command, payload or visual changes are intended.
 
 **Not claimed:** lower render count, lower memory, faster startup or improved runtime performance. The consolidated Windows test/build/CI pass remains deferred.
+
+
+### P4 — Workspace records hook (2026-12-28)
+
+Move workspace record collections (projects, conversations, attachments), the three record-refresh callbacks, combined retry and restore-complete/error state into a dedicated hook. Keep active project/conversation identity and startup message recovery in App.tsx: those operations coordinate navigation and chat hydration rather than merely managing lists. Preserve the native command payloads and the rule that last-workspace local-storage IDs are written only after restore completes. Add source-contract/negative fixture coverage; defer its execution to the consolidated test pass.
+
+**No performance claim:** this is a clearer state-ownership boundary, not evidence of lower rendering cost.
