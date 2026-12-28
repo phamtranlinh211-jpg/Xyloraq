@@ -78,6 +78,11 @@ jobs:
 
       - name: Check Tauri security configuration
         run: npm run check:security-config
+      - name: Check diagnostics and release source contracts
+        run: npm run check:diagnostics-logging
+      - name: Test diagnostics and release source contracts
+        run: npm run test:diagnostics-logging
+
       - name: Check UI/source consistency
         run: npm run check:ui-consistency
       - name: Test UI/source consistency rules
