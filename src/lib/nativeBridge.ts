@@ -12,6 +12,7 @@ import type {
   WorkspaceFolder,
 } from "./types";
 import type { ProjectPermissions } from "./agentTypes";
+import type { ComputerAction, ComputerActionResult, ComputerStatus, PreparedComputerAction, ScreenCapture, UiTreeSnapshot } from "./computerTypes";
 import type {
   AvailableProjectCheck,
   CreateTerminalRequest,
@@ -92,7 +93,14 @@ export interface NativeCommandMap {
   inspect_project_git: NativeCommandContract<{ projectId: string; operation: "status" | "diff" | "log" }, DeveloperCommandResult>;
   prepare_project_check: NativeCommandContract<{ projectId: string; action: string }, ProjectCheckProposal>;
   run_prepared_project_check: NativeCommandContract<{ proposalId: string }, DeveloperCommandResult>;
-  computer_emergency_stop: NativeCommandContract<undefined, void>;
+  computer_get_status: NativeCommandContract<undefined, ComputerStatus>;
+  computer_set_enabled: NativeCommandContract<{ enabled: boolean; expectedGeneration: number }, ComputerStatus>;
+  computer_emergency_stop: NativeCommandContract<undefined, ComputerStatus>;
+  computer_discard_action: NativeCommandContract<{ actionId: string }, ComputerStatus>;
+  computer_capture_screen: NativeCommandContract<{ expectedGeneration: number }, ScreenCapture>;
+  computer_inspect_ui_tree: NativeCommandContract<{ expectedGeneration: number }, UiTreeSnapshot>;
+  computer_prepare_action: NativeCommandContract<{ action: ComputerAction; expectedGeneration: number }, PreparedComputerAction>;
+  computer_approve_action: NativeCommandContract<{ actionId: string }, ComputerActionResult>;
   backup_database: NativeCommandContract<undefined, string>;
   check_database_integrity: NativeCommandContract<undefined, string>;
   verify_database_backup: NativeCommandContract<undefined, string>;
@@ -108,11 +116,13 @@ export type DatabaseMaintenanceCommand =
   | "stage_database_restore"
   | "cancel_staged_database_restore";
 
-type NativeCommandArgs<K extends NativeCommandName> = NativeCommandMap[K]["args"];
-type NativeInvokeArgs<K extends NativeCommandName> =
+export type NativeCommandArgs<K extends NativeCommandName> = NativeCommandMap[K]["args"];
+export type NativeInvokeArgs<K extends NativeCommandName> =
   NativeCommandArgs<K> extends undefined
     ? [args?: undefined]
     : [args: NativeCommandArgs<K>];
+
+export type NativeCommandResult<K extends NativeCommandName> = NativeCommandMap[K]["result"];
 
 export type NativeInvoke = <K extends NativeCommandName>(
   command: K,
