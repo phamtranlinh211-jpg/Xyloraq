@@ -2162,3 +2162,11 @@ Acceptance:
 - [x] Reuse the fast motion/easing/distance tokens and animate only opacity + transform.
 - [x] Extend source consistency checks and negative fixtures for the tab panel class, keyframe and tokenized distance.
 - [!] Windows keyboard and reduced-motion behavior remains in the consolidated acceptance pass.
+
+
+### P3 — Sidebar resize motion responsiveness — 28/12/2026
+- [x] Track the pointer-drag lifecycle for the sidebar resize handle, including pointer-up, pointer-cancel and lost pointer capture.
+- [x] Disable the sidebar width/min-width transition only while pointer dragging so repeated pointer updates do not animate behind the cursor.
+- [x] Preserve the regular tokenized transition for collapse/expand and keyboard-driven width changes.
+- [x] Add source checks and negative fixtures for drag state cleanup and the no-transition drag rule.
+- [!] Pointer behavior and Windows WebView2 feel remain to be confirmed in the consolidated acceptance pass.
