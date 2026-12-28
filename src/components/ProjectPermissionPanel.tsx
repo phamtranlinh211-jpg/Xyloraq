@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Eye, FilePlus2, ShieldCheck } from "lucide-react";
 import type { ProjectPermissions } from "../lib/agentTypes";
+import { invokeTyped } from "../lib/tauriCommands";
 
 interface ProjectPermissionPanelProps {
   projectId: string;
@@ -18,7 +19,7 @@ export default function ProjectPermissionPanel({ projectId, runtimeReady, onToas
       if (!runtimeReady) return;
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        const result = await invoke<ProjectPermissions>("get_project_permissions", { projectId });
+        const result = await invokeTyped(invoke, "get_project_permissions", { projectId });
         if (active) setPermissions(result);
       } catch (error) {
         if (active) onToast(error instanceof Error ? error.message : String(error));
@@ -33,7 +34,7 @@ export default function ProjectPermissionPanel({ projectId, runtimeReady, onToas
     setBusy(true);
     try {
       const { invoke } = await import("@tauri-apps/api/core");
-      const result = await invoke<ProjectPermissions>("set_project_permissions", {
+      const result = await invokeTyped(invoke, "set_project_permissions", {
         projectId,
         readAccess,
         writeAccess,
