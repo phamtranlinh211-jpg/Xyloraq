@@ -2250,7 +2250,7 @@ Acceptance:
 - [x] Migrate PluginsPanel MCP server/tool/approval and Skills scan/state/content commands with separate shared MCP/Skills DTOs.
 - [ ] Complete typed-bridge coverage audit for every src component and add contracts for any remaining direct Tauri core users.
 
-**Current sweep result:** the remaining four feature components still import Tauri core directly. Their command sets are intentionally not represented as guessed contracts in the app-level bridge yet.
+**Current sweep result:** the known command-heavy feature components (TerminalWorkspace, ComputerControlPanel, AgentTasksPage and PluginsPanel), plus ProjectPermissionPanel and SecondaryPage updater, have been migrated to the typed bridge. The unchecked item is a final recursive src-tree audit for any less obvious direct Tauri-core use outside the bridge, followed by compiler/runtime validation.
 
 
 ### P4 — Terminal and Developer Tools IPC (2026-12-28)
