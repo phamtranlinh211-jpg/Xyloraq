@@ -1218,6 +1218,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 /* Shared icon-control interaction baseline; component rules still own their geometry. */
 :is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control) {
+  transition-property: background-color, color, border-color, box-shadow;
   transition-duration: var(--motion-fast);
   transition-timing-function: var(--ease-standard);
 }
