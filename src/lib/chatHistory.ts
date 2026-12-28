@@ -23,6 +23,16 @@ export function buildProviderHistory(
     );
     if (assistantIndex < 0) return null;
 
+    const latestAssistantIndex = messages.reduce(
+      (latest, message, index) => message.role === "assistant" ? index : latest,
+      -1,
+    );
+    const targetAssistant = messages[assistantIndex];
+    if (assistantIndex !== latestAssistantIndex
+      || (targetAssistant.status !== "error" && targetAssistant.status !== "cancelled")) {
+      return null;
+    }
+
     let userIndex = -1;
     for (let index = assistantIndex - 1; index >= 0; index -= 1) {
       if (messages[index].role === "user") {
@@ -30,7 +40,7 @@ export function buildProviderHistory(
         break;
       }
     }
-    if (userIndex < 0) return null;
+    if (userIndex < 0 || messages[userIndex].content !== content) return null;
 
     messages.slice(userIndex, assistantIndex + 1).forEach((message) => {
       retriedTurnIds.add(message.id);
