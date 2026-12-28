@@ -1800,3 +1800,8 @@ Quality checks #324 on commit `72ab0b7` failed before running UI validation beca
 ### Shared page-header regression fixture correction — 28/12/2026
 
 Quality checks #325 trên commit `a83bdc9` passed the ordinary source check but failed the UI consistency self-test: the older negative fixture `Terminal page title is smaller than shared heading` still replaced a fixed `font-size: 29px` rule that had just been removed. Fixture no longer altered the candidate CSS, so it was correctly reported as accepted. Đã đổi fixture để remove `.terminal-page-header h1` khỏi selector chung, kiểm tra đúng việc Terminal bị tách khỏi page-title token. Negative fixtures fixed 29px, fixed 12px và detached selector vẫn được giữ riêng.
+
+
+### Shared page-header description fixture correction — 28/12/2026
+
+Quality checks #326 trên commit `8572d24` failed a later UI self-test because the old negative fixture `Terminal page description is undersized` still replaced a 12px standalone Terminal rule, which no longer exists after header unification. Đã đổi fixture để thay đúng combined `.secondary-page-heading p, .terminal-page-header p` rule từ `var(--type-label)` xuống 10px/1.4. Negative case nay thực sự làm mất shared description contract; không đổi CSS app.
