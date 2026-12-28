@@ -1201,3 +1201,17 @@ Rà soát JSX/CSS hiện tại không tìm thấy call site nào đang yêu cầ
 Đã mở rộng `scripts/check-ui-consistency.mjs` để bảo vệ bốn nền tảng: semantic focus ring, Windows forced-colors, reduced-motion policy và disabled input/textarea/select state. Self-test fixture hợp lệ chứa các style contract; negative fixture cố ý loại bỏ `textarea:disabled` để xác minh checker từ chối thiếu sót này.
 
 Giới hạn: không có local checkout/runtime trong phiên thao tác GitHub nên chưa chạy trực tiếp Node self-test tại máy làm việc. Workflow Quality mới sẽ chạy check/self-test trên runner; kết quả chưa có trước khi workflow kết thúc. Disabled state vẫn cần xem trên Windows Light/Dark/forced-colors thực tế.
+
+
+### P1 — Extensions MCP/Skills tab keyboard accessibility — 28/12/2026
+
+Đã chuẩn hóa tablist ở PluginsPanel:
+
+- Hai tab MCP servers và Skills nằm trong tablist riêng; nút Refresh ở ngoài nên không bị đưa vào chuỗi tab role=tab.
+- Chỉ tab active có `tabIndex=0`; tab còn lại là `-1`.
+- ArrowRight/ArrowLeft chuyển qua lại; Home/End chọn tab đầu/cuối. Tab selection tự kích hoạt khi điều hướng.
+- Mỗi tab có id, aria-selected và aria-controls; mỗi tabpanel luôn tồn tại trong DOM, được nối bằng aria-labelledby và dùng hidden khi inactive. Không tạo nội dung panel chưa chọn.
+- CSS chỉ ẩn tabpanel inactive; tablist geometry, button style và Refresh button giữ theo token/geometry hiện tại.
+- `check-ui-consistency.mjs` giờ đọc PluginsPanel và có negative fixture để bắt lỗi mất phím điều hướng. 
+
+Đây là source-level keyboard semantics fix. Cần chạy thực tế bằng keyboard/Windows Narrator để xác nhận focus announcement và hành vi focus khi đổi tab; chưa tuyên bố manual accessibility acceptance hoàn tất.
