@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { AiModel, ProjectRecord } from "../lib/types";
 import PageHeading from "./PageHeading";
+import { groupToolExecutionsByStep } from "../lib/agentJournal";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
@@ -60,6 +61,9 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
   const [toolTurnInFlight, setToolTurnInFlight] = useState(false);
   const [toolRunProgress, setToolRunProgress] = useState(0);
   const plannerModel = models.find((model) => model.key === selectedModel) ?? null;
+  const executionJournalGroups = selectedTask
+    ? groupToolExecutionsByStep(selectedTask.steps, selectedTask.toolExecutions)
+    : [];
 
   const refresh = useCallback(async () => {
     if (!runtimeReady) return;
@@ -579,12 +583,22 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
             {selectedTask.toolExecutions.length > 0 && (
               <section className="task-steps-section">
                 <div className="section-subheading"><div><h2>Execution journal</h2><p>Intent and outcome are recorded before and after tool execution.</p></div></div>
-                {selectedTask.toolExecutions.map((tool) => (
-                  <article className="task-journal-row" key={tool.id}>
-                    <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
-                    <div><strong>{tool.toolName}</strong><small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>{tool.errorMessage && <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>}{tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}</div>
-                  </article>
-                ))}
+                <div className="task-journal-groups">
+                  {executionJournalGroups.map((group) => (
+                    <div className="task-journal-group" key={group.id}>
+                      <div className="task-journal-group-heading">
+                        <strong>{group.title}</strong>
+                        <span>{group.executions.length} {group.executions.length === 1 ? "action" : "actions"}</span>
+                      </div>
+                      {group.executions.map((tool) => (
+                        <article className="task-journal-row" key={tool.id}>
+                          <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
+                          <div><strong>{tool.toolName}</strong><small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>{tool.errorMessage && <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>}{tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}</div>
+                        </article>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </section>
             )}
           </>
