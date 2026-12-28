@@ -2039,3 +2039,10 @@ Chưa chạy build/test; cần xác minh Tauri initialization, browser-preview f
 - `messages` state tiếp tục nằm tại App; ProjectActions dùng `openConversation` callback từ hook nên không tạo bản sao message list.
 
 Chưa chạy build/test; cần kiểm tra đổi conversation khi đang stream, Tauri preview và create conversation khi storage chưa sẵn sàng trong lượt tổng hợp cuối.
+
+
+### P4 — App shell boundary after conversation extraction — 28/12/2026
+
+Sau khi tách `useNativeRuntime` và `useConversationActions`, `App.tsx` còn 668 dòng (source line count, chưa phải bundle metric). App hiện giữ shared `messages` state, page routing/rendering, keyboard/search palette và kết nối các hook domain. Native bootstrap, workspace hydration, send/stop streaming, open/new conversation, project actions, Library actions, provider catalog, preferences và toast lifecycle đã có module riêng.
+
+Các ghi chú P4 ở slice 2/6/7 trong `task.md` được đánh dấu là trạng thái lịch sử và chỉ rõ slice mới đã thay thế các ownership boundary cũ.
