@@ -8,6 +8,7 @@ import {
   Plus,
 } from "lucide-react";
 import ProjectPermissionPanel from "./ProjectPermissionPanel";
+import PageEmptyState from "./PageEmptyState";
 import type { ProjectRecord, WorkspaceFolder } from "../lib/types";
 
 export interface ProjectsPageProps {
@@ -117,12 +118,13 @@ export default function ProjectsPage({
           ))}
         </div>
       ) : (
-        <div className="empty-page-card">
-          <div className="empty-page-icon"><Folder size={23} /></div>
-          <h3>No projects yet</h3>
-          <p>Create a project by selecting an existing folder. Xyloraq stores its metadata but does not copy or modify project files in this release.</p>
+        <PageEmptyState
+          icon={<Folder size={23} />}
+          title="No projects yet"
+          description="Create a project by selecting an existing folder. Xyloraq stores its metadata but does not copy or modify project files in this release."
+        >
           <button className="secondary-button" type="button" onClick={() => setProjectFormOpen(true)} aria-expanded={projectFormOpen} aria-controls="project-create-form"><Plus size={15} /> Create your first project</button>
-        </div>
+        </PageEmptyState>
       )}
       <div className="subtle-note"><HardDrive size={15} /> Project records are stored locally. Registering a folder does not grant an AI agent file access.</div>
     </>
