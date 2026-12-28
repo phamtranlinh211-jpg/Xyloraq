@@ -145,6 +145,7 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('results[nextIndex].focus()')
     && app.includes('event.key === "Enter" && document.activeElement === searchInputRef.current')
     && app.includes('firstResult.click()')
+    && app.includes('if (event.isComposing || event.keyCode === 229) return;')
     && app.includes('data-search-result="true" onClick={() => navigate(page)}')
     && app.includes('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
@@ -408,7 +409,7 @@ if (!active) return;
         setWorkspaceRestoreComplete(true);
 if (!workspaceRestoreComplete) return;
 window.localStorage.setItem(LAST_PROJECT_STORAGE_KEY, activeProjectId);
-window.localStorage.setItem(LAST_CONVERSATION_STORAGE_KEY, activeConversationId);\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);
+window.localStorage.setItem(LAST_CONVERSATION_STORAGE_KEY, activeConversationId);\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside); if (event.isComposing || event.keyCode === 229) return;
 const results = Array.from(activeDialog.querySelectorAll<HTMLButtonElement>('button[data-search-result="true"]:not([disabled])'));
 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
   const nextIndex = 0;
@@ -484,6 +485,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Enter from input does not select search result', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['search result selector missing', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
+    ['search keyboard handling interrupts IME composition', { ...fixture, app: fixture.app.replace('if (event.isComposing || event.keyCode === 229) return;', '') }],
     ['new conversation command missing', { ...fixture, app: fixture.app.replace('id: "new-conversation"', 'id: "missing-new-conversation"') }],
     ['sidebar toggle command missing', { ...fixture, app: fixture.app.replace('id: "toggle-sidebar"', 'id: "missing-toggle-sidebar"') }],
     ['stop response command missing', { ...fixture, app: fixture.app.replace('id: "stop-response"', 'id: "missing-stop-response"') }],

@@ -1828,3 +1828,10 @@ Các action gọi setter hiện có; preference tiếp tục được lưu qua e
 - UI checker có positive guard, fixture hợp lệ và hai negative fixtures để bắt trường hợp không click result đầu tiên hoặc selector không còn giới hạn đúng search-result button.
 
 **Giới hạn:** cần keyboard/Narrator runtime walkthrough trên Windows để nghiệm thu announcement và focus sau khi route/action chạy.
+
+
+### Ctrl+K IME-safe keyboard handling — 28/12/2026
+
+Đã thêm early guard trong keydown handler của search dialog: `event.isComposing || event.keyCode === 229` thì không xử lý Escape/Arrow/Home/End/Enter của palette. Điều này để IME dùng Enter xác nhận chữ đang soạn (ví dụ bộ gõ tiếng Việt) mà không vô tình mở/chạy kết quả đầu tiên. Không đổi xử lý sau khi composition kết thúc.
+
+UI checker yêu cầu guard này và có negative fixture để bắt trường hợp bị xóa. Cần keyboard walkthrough thực tế với bộ gõ Windows tiếng Việt/Narrator trước khi nghiệm thu cuối.
