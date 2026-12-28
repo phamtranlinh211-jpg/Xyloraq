@@ -1635,3 +1635,8 @@ Quality checks #302 failed the medium desktop source guard because the first `re
 Quality checks #303 passed `check:ui-consistency` but failed `test:ui-consistency` because the new shared-toolbar assertion checked class names in four component inputs, while the valid fixture did not include those markup examples. The app components already contain the classes; only the synthetic valid fixture was incomplete. Đã thêm representative markup cho `section-toolbar`, `task-toolbar-actions`, `terminal-toolbar`, `extension-panel-heading` và `extension-subsection-heading`. The assertion and four negative fixtures remain strict and unchanged.
 
 Windows #307 had not yet completed at the time of this repair; its result must be checked separately.
+
+
+### Responsive toolbar guard alignment — 28/12/2026
+
+Quality #305 passed no final gate because the scoped 1051–1280 check still expected `.section-toolbar { flex-wrap: wrap; }` inside that media query. This declaration was deliberately moved to the global base rule when the toolbar became shared, and the duplicate was removed from both breakpoints. Guard had old breakpoint-specific assumptions. Đã bỏ yêu cầu duplicate này khỏi cả narrow/medium media-query guards; global shared toolbar guard vẫn yêu cầu exact base selector và negative fixture vẫn xác minh việc đổi sang `nowrap` bị từ chối.

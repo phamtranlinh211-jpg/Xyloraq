@@ -1967,3 +1967,7 @@ Acceptance:
 
 ### Shared toolbar valid-fixture coverage correction — 28/12/2026
 - [x] Add representative Section, Tasks, Terminal and Extensions toolbar markup to the valid UI source-test fixture; keep all wrapping assertions and negative fixtures unchanged.
+
+
+### Responsive toolbar guard alignment — 28/12/2026
+- [x] Make 980–1050 and 1051–1280 breakpoint checks focus only on declarations owned by those media queries; shared Section toolbar wrapping remains checked once at the global base-rule guard.

@@ -184,7 +184,6 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && narrowDesktopRules.includes('.context-left { flex: 1; min-width: 0; overflow: hidden; }')
     && narrowDesktopRules.includes('.context-title, .context-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
     && narrowDesktopRules.includes('.context-right { flex: 0 0 auto; }')
-    && narrowDesktopRules.includes('.section-toolbar { flex-wrap: wrap; }')
     && narrowDesktopRules.includes('.project-card-title h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
     && narrowDesktopRules.includes('.project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }')
     && narrowDesktopRules.includes('.feature-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }')
@@ -196,7 +195,6 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && mediumDesktopRules.includes('.chat-scroll { padding-left: 24px; padding-right: 24px; }')
     && mediumDesktopRules.includes('.composer-zone { padding-left: 20px; padding-right: 20px; }')
     && mediumDesktopRules.includes('.terminal-workspace { padding-left: 20px; padding-right: 20px; }')
-    && mediumDesktopRules.includes('.section-toolbar { flex-wrap: wrap; }')
     && mediumDesktopRules.includes('.project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }'),
     'The 1051–1280 px desktop layout must use the medium sidebar/gutters and allow key content toolbars and metadata to wrap.');
   requireCheck(styles.includes('.section-toolbar { min-height: 42px; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; flex-wrap: wrap; }')
