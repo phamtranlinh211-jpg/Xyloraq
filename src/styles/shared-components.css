@@ -1,0 +1,322 @@
+/* Shared icon-control interaction baseline; component rules still own their geometry. */
+:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control) {
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+
+/* Explicit Reduced applies regardless of OS settings. */
+:root[data-motion-preference="reduced"],
+:root[data-motion-preference="reduced"] *,
+:root[data-motion-preference="reduced"] *::before,
+:root[data-motion-preference="reduced"] *::after {
+  animation: none !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+}
+
+/* Follow system honors Windows; explicit Full is the only opt-out. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion-preference="full"]),
+  :root:not([data-motion-preference="full"]) *,
+  :root:not([data-motion-preference="full"]) *::before,
+  :root:not([data-motion-preference="full"]) *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+
+/* Shared dialog, notification and empty-state surfaces. */
+.search-modal,
+.mcp-launch-dialog {
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  box-shadow: var(--elevation-overlay);
+}
+
+.toast-message {
+  border-radius: var(--radius-lg);
+  font-size: var(--type-metadata);
+}
+
+.search-modal-label,
+.search-modal-footer {
+  font-size: var(--type-metadata);
+}
+
+.search-results button,
+.search-no-results {
+  font-size: var(--type-label);
+}
+
+.empty-page-card p,
+.extension-empty-state p,
+.provider-empty-state {
+  color: var(--color-text-secondary);
+  font-size: var(--type-metadata);
+}
+
+.provider-empty-state {
+  border-radius: var(--radius-lg);
+}
+
+.provider-empty-state strong {
+  color: var(--color-text-primary);
+  font-size: var(--type-label);
+}
+
+.extension-empty-state {
+  border-radius: var(--radius-lg);
+}
+
+.mcp-launch-dialog-heading small,
+.mcp-launch-dialog-label,
+.mcp-launch-metadata > span,
+.mcp-launch-warning {
+  font-size: var(--type-metadata);
+  line-height: var(--line-body);
+}
+
+
+/* Keep decorative project artwork aligned with Follow system on dark OS themes. */
+:root[data-theme='dark'] .project-card-art { background: linear-gradient(120deg, #3f5f9d, #5d5c9b 58%, #746397); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .project-card-art {
+    background: linear-gradient(120deg, #3f5f9d, #5d5c9b 58%, #746397);
+  }
+}
+
+
+/* Shared disabled state for common action and icon controls. */
+.primary-button:disabled,
+.secondary-button:disabled,
+.danger-button:disabled,
+.danger-quiet-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.primary-button:disabled:hover {
+  background: var(--action-primary-bg);
+}
+.secondary-button:disabled:hover {
+  background: var(--action-secondary-bg);
+  color: var(--action-secondary-text);
+}
+.danger-quiet-button:disabled:hover {
+  border-color: transparent;
+  background: transparent;
+}
+:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control, .icon-danger-button, .extension-refresh, .icon-action-button):disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+
+/* Shared disabled state for editable form controls; keep native checkbox/radio rendering. */
+input:not([type="checkbox"]):not([type="radio"]):disabled,
+textarea:disabled,
+select:disabled {
+  border-color: var(--border);
+  background: var(--surface-hover);
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  input:not([type="checkbox"]):not([type="radio"]):disabled,
+  textarea:disabled,
+  select:disabled {
+    border-color: GrayText;
+    background: Canvas;
+    color: GrayText;
+    opacity: 1;
+  }
+}
+
+
+/* Hidden extension panels stay mounted as tab relationships targets, not visible content. */
+.extensions-workspace [role="tabpanel"][hidden] {
+  display: none;
+}
+
+.extension-refresh:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.extension-refresh:disabled:hover {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+
+/* Shared interaction baseline for page-specific controls. */
+button:disabled { cursor: not-allowed; }
+
+:is(
+  .new-chat-button,
+  .sidebar-nav-item,
+  .sidebar-project,
+  .profile-button,
+  .selector-button,
+  .search-results button,
+  .provider-connect-button,
+  .connection-notice button,
+  .popover-footer-action,
+  .search-close,
+  .provider-key-input-wrap button,
+  .mcp-tool-row,
+  .extension-tablist > button
+) {
+  transition-property: background-color, color, border-color, box-shadow, transform;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+:is(.search-close, .provider-key-input-wrap button, .connection-notice button, .computer-approval-top button) {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+
+
+/* P2: shared page headings, announced page states and dialog sizing. */
+ .page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.page-heading-copy { min-width: 0; }
+.page-heading-trailing { flex: 0 0 auto; }
+.page-heading h1 { margin: 9px 0 var(--space-2); }
+.page-heading p {
+  max-width: 650px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  line-height: 1.7;
+}
+.page-state-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+.page-state-loading, .page-state-unavailable, .page-state-empty { background: var(--surface-soft); }
+.page-state-error {
+  border-color: color-mix(in srgb, var(--status-danger-foreground) 32%, var(--border));
+  background: var(--status-danger-background);
+}
+.page-state-icon {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: var(--surface-active);
+  color: var(--accent-strong);
+}
+.page-state-error .page-state-icon {
+  background: var(--status-danger-background);
+  color: var(--status-danger-foreground);
+}
+.page-state-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.page-state-copy strong { color: var(--text-strong); font-size: var(--type-label); }
+.page-state-copy p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-metadata);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.page-state-retry { flex: 0 0 auto; }
+@media (max-width: 720px) {
+  .page-heading { flex-wrap: wrap; }
+  .page-heading-trailing { width: 100%; max-width: 100%; }
+  .page-state-notice { align-items: flex-start; flex-wrap: wrap; }
+  .page-state-retry { margin-left: 46px; }
+}
+
+
+.page-heading-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(100%, 460px);
+  margin-top: 10px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+.page-heading-context > span {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-size: var(--type-metadata);
+  font-weight: 800;
+  letter-spacing: .65px;
+}
+.page-heading-context > strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: var(--type-metadata);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+/* Page entry is brief, transform-only and disabled by the shared reduced-motion rules. */
+.main-page-layer > * {
+  animation: xyloraq-page-enter var(--motion-normal) var(--ease-standard) both;
+}
+@keyframes xyloraq-tab-enter { from { opacity: 0; transform: translateY(var(--motion-distance-sm)); } to { opacity: 1; transform: translateY(0); } }
+@keyframes xyloraq-page-enter {
+  from { opacity: 0; transform: translateY(var(--motion-distance-sm)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+/* Approval surfaces enter softly without changing their immediate action semantics. */
+.developer-approval-card {
+  animation: xyloraq-backdrop-enter var(--motion-fast) var(--ease-standard) both;
+}
+.developer-approval-copy {
+  animation: pop-in var(--motion-fast) var(--ease-standard) both;
+}
+.task-approval-card,
+.computer-approval-card,
+.mcp-approval-card {
+  animation: pop-in var(--motion-fast) var(--ease-standard) both;
+}
+@keyframes xyloraq-backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
