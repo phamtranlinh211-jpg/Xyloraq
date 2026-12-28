@@ -9,7 +9,7 @@
 
 **Static interaction risk inventory (source-confirmed; not yet runtime-confirmed defects):**
 - Search dialog: now has explicit Tab/Shift+Tab containment, Escape dismissal and focus return to the opener; shortcut keys are ignored while focus is in editable controls. Runtime keyboard/screen-reader verification is still pending.
-- Terminal project-check approval: modal semantics exist, but no focus loop/initial focus/Escape handler was found in the component.
+- Terminal project-check approval: now focuses Cancel on open, contains Tab/Shift+Tab, treats Escape as cancel (never run), and restores focus to the Review & run trigger; real Windows keyboard/screen-reader walkthrough remains pending.
 - Chat streaming: unconditional smooth-scroll on every messages update may pull readers away from older content.
 - Model/mode popovers: missing `aria-expanded` / `aria-controls`; Escape/dismiss/focus-return behavior needs testing.
 - Typography hotspots: task/Computer Control labels and metadata contain many 8–10 px declarations.
