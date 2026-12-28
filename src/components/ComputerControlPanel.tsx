@@ -386,9 +386,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
           <PageStateNotice kind="error" title="Computer Control status is unavailable" description={statusError} onRetry={() => void refreshStatus()} retryLabel="Refresh status" />
         ) : null}
 
-        {!runtimeReady ? (
-          <div className="computer-callout warning"><Monitor size={18} /><div><strong>Native desktop runtime required</strong><span>Run Xyloraq as a Windows desktop application. Browser preview cannot capture the Windows desktop or send native input.</span></div></div>
-        ) : status?.supported === false ? (
+        {runtimeReady && status?.supported === false ? (
           <div className="computer-callout warning"><Monitor size={18} /><div><strong>Windows only</strong><span>Computer Control is available only in the Windows build.</span></div></div>
         ) : null}
 
