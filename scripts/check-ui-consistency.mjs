@@ -215,7 +215,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && conversationActions.includes('refreshConversations()'),
     'Conversation open/new-chat actions must preserve cancellation, interrupted-message recovery, saved-message mapping and workspace context.');
   requireCheck(app.includes('import { useNativeRuntime } from "./lib/useNativeRuntime";')
-    && app.includes('import { mapPersistedMessages } from "./lib/mapPersistedMessages";')
+    && nativeRuntimeHook.includes('import { mapPersistedMessages } from "./mapPersistedMessages";')
     && app.includes('useNativeRuntime({')
     && !app.includes('async function initializeNativeRuntime()')
     && !app.includes('function mapPersistedMessages(data: ConversationData)')
@@ -604,7 +604,7 @@ if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
     conversationActions: `export function useConversationActions({ activeRequestId, activeProjectId }) { const openConversation = async (conversationId) => { await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }); const data = await invoke<ConversationData>("load_conversation", { conversationId }); mapPersistedMessages(data); setActiveRequestId(null); }; const startNewChat = async () => { const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId }); await refreshConversations(); setActiveRequestId(null); }; }`,
-    nativeRuntimeHook: `export function useNativeRuntime({}) { const initializeNativeRuntime = async () => { invoke<NativeRuntimeInfo>("get_runtime_info"); invoke<StorageStatus>("get_storage_status"); invoke<{ interruptedTasks: number }>("recover_agent_runtime"); invoke<ConversationData>("load_conversation"); resolveInitialWorkspaceSelection(projectList, conversationList); if (!active) return; setWorkspaceRestoreComplete(true); invoke<ProviderStatus>("get_provider_status"); }; return () => { active = false; }; }`,
+    nativeRuntimeHook: `import { mapPersistedMessages } from "./mapPersistedMessages"; export function useNativeRuntime({}) { const initializeNativeRuntime = async () => { invoke<NativeRuntimeInfo>("get_runtime_info"); invoke<StorageStatus>("get_storage_status"); invoke<{ interruptedTasks: number }>("recover_agent_runtime"); invoke<ConversationData>("load_conversation"); resolveInitialWorkspaceSelection(projectList, conversationList); if (!active) return; setWorkspaceRestoreComplete(true); invoke<ProviderStatus>("get_provider_status"); }; return () => { active = false; }; }`,
     persistedMessageMapper: `export function mapPersistedMessages(data: ConversationData): ChatMessage[] { return data.messages.map((message) => ({ status: message.status === "streaming" ? "error" : message.status })); }`,
     chatStreaming: `export function useChatStreaming({}) { const streamContentRef = useRef(new Map()); const persistTimersRef = useRef(new Map()); const persistWritesRef = useRef(new Map()); if (event.payload.requestId !== requestId) return; await eventApi.listen("assistant-stream-delta", callback); await eventApi.listen("assistant-stream-complete", callback); const previousWrite = persistWritesRef.current.get(assistantId); setTimeout(callback, 450); unlistenDelta?.(); unlistenComplete?.(); setActiveRequestId((current) => current === requestId ? null : current); }`,
     errorTextUtil: `export function errorText(error: unknown): string { if (typeof error === "string") return error; if (error instanceof Error) return error.message; return String(error); }`,
@@ -659,8 +659,6 @@ const { projects, setProjects, conversations, setConversations, attachments, set
 const { chooseProjectFolder, createProject, openProject } = useProjectActions({ activeRequestId, openConversation, refreshConversations, refreshProjects, setActiveRequestId, setActiveProjectId, setActiveConversationId, setMessages, setActivePage, setSearchOpen, showToast });
 const { importLibraryFiles, removeLibraryAttachment } = useLibraryActions({ refreshAttachments, onToast: showToast });\nuseWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
 useNativeRuntime({ refreshProviderAccounts, setRuntimeInfo, setProviderStatus, setStorageStatus, setProjects, setConversations, setAttachments, setActiveConversationId, setActiveProjectId, setMessages, setWorkspaceRestoreComplete, onToast: showToast });
-if (!active) return;
-        setWorkspaceRestoreComplete(true);
 const activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside); if (event.isComposing || event.keyCode === 229) return;
 const results = Array.from(activeDialog.querySelectorAll<HTMLButtonElement>('button[data-search-result="true"]:not([disabled])'));
 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
