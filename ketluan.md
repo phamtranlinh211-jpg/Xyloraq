@@ -2021,3 +2021,15 @@ Plugins tracks MCP server and Skills catalog failures independently. A refresh f
 - Mở rộng `check-ui-consistency.mjs` để yêu cầu đúng token, selector/keyframe dùng chung và có negative fixtures bắt hard-coded duration hoặc keyframe trùng.
 
 **Giới hạn:** mới hoàn thành chuẩn hóa source và regression-guard source. Theo yêu cầu hiện tại, chưa chạy checker, build, test hay CI; chưa có đo frame time/CPU/GPU và chưa nghiệm thu cảm nhận chuyển động trên Windows. Các hạng mục profiling và kiểm thử reduced-motion vẫn nằm trong đợt kiểm thử tổng hợp sau này.
+
+
+## Cập nhật triển khai — P3 Page Entry Motion (28/12/2026)
+
+Đã bổ sung chuyển cảnh khi điều hướng giữa các trang:
+- Các component trang trực tiếp trong `.main-page-layer` nhận một hiệu ứng vào trang ngắn, dùng opacity và translateY nhỏ.
+- Animation dùng `--motion-normal`, `--ease-standard` và `--motion-distance-sm`; không animate width/height/position và không thêm thư viện.
+- Chat, Computer Control, Tasks và các SecondaryPage được bao phủ khi component trang được thay thế trong luồng điều hướng.
+- Follow system và Reduced tiếp tục tắt animation theo CSS override hiện có; Full là lựa chọn duy nhất bỏ qua thiết lập reduced-motion của Windows.
+- Regression checker có positive checks và negative fixtures cho page-entry animation và explicit Reduced preference.
+
+**Giới hạn:** chưa thêm exit transition vì router hiện conditional-replace component, không có presence lifecycle để giữ trang cũ trong lúc thoát. Không trì hoãn unmount bằng timer hoặc thêm dependency chỉ để tạo hiệu ứng. Chưa chạy checker/build/test/CI theo yêu cầu kiểm thử tổng hợp; chưa nghiệm thu chuyển cảnh thực tế trên Windows.
