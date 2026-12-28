@@ -25,7 +25,7 @@ use sqlx::SqlitePool;
 use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
-use crate::storage::DatabaseState;
+use crate::{diagnostics::DiagnosticsLogState, storage::DatabaseState};
 
 const MAX_SESSIONS: usize = 3;
 const MAX_RETAINED_SESSIONS: usize = 12;
@@ -794,8 +794,10 @@ pub async fn create_terminal_session(
     app: AppHandle,
     db: State<'_, DatabaseState>,
     terminal_state: State<'_, TerminalState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     request: CreateTerminalRequest,
 ) -> Result<TerminalSessionInfo, String> {
+    diagnostics.track_async("terminal", "session_start", async {
     let pool = db.pool().await?;
     let root = project_root(pool, &request.project_id).await?;
     let app_handle = app.clone();
@@ -805,6 +807,7 @@ pub async fn create_terminal_session(
     })
     .await
     .map_err(|error| format!("Terminal startup worker failed: {error}"))?
+    }).await
 }
 
 #[tauri::command]
@@ -892,8 +895,10 @@ pub fn resize_terminal_session(
 #[tauri::command]
 pub async fn stop_terminal_session(
     terminal_state: State<'_, TerminalState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     session_id: String,
 ) -> Result<bool, String> {
+    diagnostics.track_async("terminal", "session_stop", async {
     let session = terminal_state
         .sessions
         .lock()
@@ -911,6 +916,7 @@ pub async fn stop_terminal_session(
         .await
         .map_err(|error| format!("Terminal stop worker failed: {error}"))??;
     Ok(true)
+    }).await
 }
 
 #[tauri::command]
