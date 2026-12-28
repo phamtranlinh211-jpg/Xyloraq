@@ -1982,3 +1982,16 @@ Retry cập nhật chính bản ghi assistant cũ (`messageId` giữ nguyên), g
 Đây là quản lý Library reference chứ chưa phải prompt attachment. Backend chỉ lưu file path và metadata; Chat chưa đọc nội dung file, chưa thêm file vào provider message và không upload file. Giữ rõ ranh giới này để giao diện không tạo cảm giác model đã nhận được tài liệu. Để hỗ trợ đính kèm thật cần thiết kế riêng về quyền đọc file, giới hạn dung lượng/type, trích xuất an toàn và khả năng file input của từng provider/model.
 
 **Giới hạn:** count đang phản ánh danh sách tối đa 500 record mà lệnh list_attachments trả về; không phải chỉ số attachment của riêng cuộc trò chuyện. Prompt attachment thật và nghiệm thu Windows file picker vẫn chưa hoàn tất. Không chạy test script, CI hoặc Windows build trong lát này theo kế hoạch kiểm thử tổng hợp.
+
+### P2 — Shared page consistency and contextual actions — 28/12/2026
+
+Đã hoàn thiện phần source cho các màn hình hiện có:
+
+- PageHeading gom eyebrow, tiêu đề, mô tả và vùng trailing context; sử dụng trên Secondary pages, Tasks, Terminal và Computer Control.
+- PageStateNotice phân biệt loading, unavailable, empty và error; lỗi có thông báo accessible và nút retry khi có handler an toàn.
+- Projects và Library không hiển thị empty state trước khi native workspace restore xong. Lỗi truy vấn dữ liệu được hiển thị và có thể thử tải lại các bản ghi local.
+- Tasks, Plugins và Computer Control có trạng thái lỗi tải riêng; Computer Control không giả định control đã disabled khi status chưa được đọc, có nút refresh status.
+- Search dialog và MCP launch dialog dùng token chiều rộng chung; header và state notice wrap ở viewport nhỏ.
+- Ctrl+K bổ sung lệnh theo trang: focus Provider Hub setup, mở form cấu hình MCP (không tự chạy process), scan Skills, start Terminal session theo project đang chọn, capture một lần chỉ khi Computer Control status đã xác nhận enabled, và Emergency Stop gọi native command đã có. Các bước approval hiện hữu vẫn giữ nguyên.
+
+**Phần chưa thể tuyên bố hoàn tất:** Library hiện mới lưu local file path + metadata; chưa đọc/trích xuất nội dung và chưa đính kèm nội dung vào model prompt. Chưa có right-side inspector/selection detail surface để triển khai hợp lý. Windows runtime, Narrator, screen-reader, focus restore, DPI và visual acceptance cần được thực hiện ở đợt test tổng hợp. Không chạy test script, CI hay Windows build trong giai đoạn triển khai này.
