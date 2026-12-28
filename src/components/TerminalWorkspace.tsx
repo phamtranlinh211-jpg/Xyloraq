@@ -123,6 +123,9 @@ export default function TerminalWorkspace({
   const [result, setResult] = useState<DeveloperCommandResult | null>(null);
   const [resultBusy, setResultBusy] = useState<string | null>(null);
   const terminalHostRef = useRef<HTMLDivElement | null>(null);
+  const approvalDialogRef = useRef<HTMLDivElement | null>(null);
+  const approvalCancelRef = useRef<HTMLButtonElement | null>(null);
+  const approvalReturnFocusRef = useRef<HTMLElement | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
   const sessionIdRef = useRef<string | null>(null);
@@ -137,6 +140,52 @@ export default function TerminalWorkspace({
   useEffect(() => {
     visibleRef.current = visible;
   }, [visible]);
+
+  useEffect(() => {
+    if (!proposal) return;
+    const dialog = approvalDialogRef.current;
+    if (!dialog) return;
+
+    approvalCancelRef.current?.focus();
+
+    function keepApprovalFocusInside(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!checkBusy) setProposal(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => element.getAttribute("aria-hidden") !== "true");
+      if (!focusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === dialog)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    dialog.addEventListener("keydown", keepApprovalFocusInside);
+    return () => {
+      dialog.removeEventListener("keydown", keepApprovalFocusInside);
+      const returnTarget = approvalReturnFocusRef.current;
+      approvalReturnFocusRef.current = null;
+      if (returnTarget?.isConnected) returnTarget.focus();
+    };
+  }, [proposal, checkBusy]);
 
   useEffect(() => {
     if (!sessionRunning && activeProjectId) setSelectedProjectId(activeProjectId);
@@ -397,6 +446,10 @@ export default function TerminalWorkspace({
 
   async function prepareCheck(action: string) {
     if (!selectedProjectId || checkBusy) return;
+    const activeElement = document.activeElement;
+    approvalReturnFocusRef.current = activeElement instanceof HTMLElement && activeElement !== document.body
+      ? activeElement
+      : null;
     setCheckBusy(true);
     setProposal(null);
     try {
@@ -526,7 +579,7 @@ export default function TerminalWorkspace({
       </div>
 
       {proposal && (
-        <div className="developer-approval-card" role="dialog" aria-modal="true" aria-label="Approve project check">
+        <div ref={approvalDialogRef} className="developer-approval-card" role="dialog" aria-modal="true" aria-label="Approve project check" tabIndex={-1}>
           <div className="developer-approval-icon"><AlertTriangle size={18} /></div>
           <div className="developer-approval-copy">
             <strong>Review before running</strong>
@@ -535,7 +588,7 @@ export default function TerminalWorkspace({
             <small>{proposal.warning}</small>
             <small>Approval expires in 90 seconds. Only this exact check can be run with this approval.</small>
             <div className="developer-approval-actions">
-              <button className="secondary-button" type="button" onClick={() => setProposal(null)} disabled={checkBusy}>Cancel</button>
+              <button ref={approvalCancelRef} className="secondary-button" type="button" onClick={() => setProposal(null)} disabled={checkBusy}>Cancel</button>
               <button className="danger-button" type="button" onClick={() => void runCheck()} disabled={checkBusy}>{checkBusy ? <LoaderCircle size={13} className="spin" /> : <Play size={13} />} Approve and run</button>
             </div>
           </div>
