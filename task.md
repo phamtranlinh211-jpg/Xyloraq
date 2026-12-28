@@ -2228,3 +2228,13 @@ Acceptance:
 - [x] Extend check-ui-consistency.mjs to guard workspace hook ownership, all three refresh paths, retry coverage and startup restore completion.
 
 **Boundary:** native command names/arguments, list return values, local-storage ID selection, message restoration and user-facing toast copy are unchanged. The app shell still coordinates startup; the hook owns workspace record data and its refresh lifecycle. No checker/build/CI was run.
+
+
+### P4 — Typed native IPC bridge (2026-12-28)
+- [x] Add src/lib/nativeBridge.ts with a command-name map and per-command argument/result contracts for the native commands used by App, Provider Hub and workspace records.
+- [x] Keep Tauri core dynamically imported through loadNativeBridge(); retain isTauri checks at the existing call sites.
+- [x] Replace local generic invoke<T> annotations with the mapped result types for app startup/recovery, conversation/message persistence, project/library actions, provider account/model actions, Computer Control emergency stop and database maintenance.
+- [x] Narrow the database maintenance dispatcher to DatabaseMaintenanceCommand rather than an arbitrary string.
+- [x] Extend the UI consistency source guard to require the bridge imports, central lazy loader and critical typed command contracts; add negative fixtures for bypassing the bridge and omitting the provider-message command.
+
+**Scope:** this establishes typed contracts for the app shell and the two extracted domain hooks. It does not yet migrate every Tauri call in feature components or Rust submodules. No Rust command, IPC name, payload shape or runtime behavior was intentionally changed. The source checker and TypeScript build have not been run.
