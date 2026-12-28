@@ -1870,3 +1870,13 @@ button:disabled { cursor: not-allowed; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+
+/* Page entry is brief, transform-only and disabled by the shared reduced-motion rules. */
+.main-page-layer > * {
+  animation: xyloraq-page-enter var(--motion-normal) var(--ease-standard) both;
+}
+@keyframes xyloraq-page-enter {
+  from { opacity: 0; transform: translateY(var(--motion-distance-sm)); }
+  to { opacity: 1; transform: translateY(0); }
+}
