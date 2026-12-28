@@ -2075,3 +2075,13 @@ Checker hiện kiểm tra các command map đại diện, DTO dùng chung, nhi�
 - `App.tsx` giảm từ 668 xuống 599 dòng theo source line count; đây không phải bundle/performance benchmark.
 
 Checker được cập nhật để kiểm tra markup và callback wiring ở `SearchPalette.tsx`, đồng thời giữ keyboard/focus assertions ở `App.tsx`. Chưa chạy checker/typecheck/build; cần xác minh bàn phím, focus restoration, outside-click và live announcements trong lượt kiểm tra UI cuối.
+
+
+### P4 — Search Palette controller boundary — 28/12/2026
+
+Đã thêm `src/lib/useSearchPalette.ts`, chuyển state `searchOpen`/`searchQuery`, refs và vòng đời focus khỏi `App.tsx`.
+- Hook sở hữu `openSearch`/`closeSearch`, nhớ phần tử focus trước khi mở, focus input khi dialog xuất hiện và trả focus lại phần tử cũ nếu còn trong DOM khi đóng.
+- Escape, ArrowUp/Down, Home/End, Enter và Tab focus trap chạy trong hook, với IME composition guard và cleanup event listener.
+- App giữ kết quả ranking, danh sách actions và điều phối action; `SearchPalette.tsx` chỉ render component từ các props/callback.
+
+Checker được chuyển từ xác minh focus handlers nằm trong App sang xác minh hook sở hữu và cleanup listeners. Chưa chạy typecheck/build/self-test; cần kiểm tra focus restore sau result selection/close và điều hướng IME trong lượt UI cuối.
