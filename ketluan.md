@@ -1164,3 +1164,12 @@ Source inspection estimated effective hit areas for two compact icon actions: si
 - Tôn trọng prefers-reduced-motion bằng behavior auto thay smooth.
 
 Không thay đổi message state, stream delta handling, persistence hoặc stop/cancel logic. Đây là source-level correction cho rủi ro P0; chưa có runtime long-history/streaming screenshot và responsiveness test trên Windows, nên việc kiểm chứng đọc ngược khi streaming vẫn là deferred runtime acceptance.
+
+
+### P1 — Approval and completed-state palette consistency — 28/12/2026
+
+- Computer Control **One-time approval** card and heading now use the semantic Warning foreground/background with a tokenized border; it no longer looks like a generic info/accent card.
+- Computer Control completed result card uses semantic Success foreground/background and a status-mixed border.
+- Task completed step marker and step result text now use semantic Success foreground/background.
+
+No approval prompt, action payload, stop control or execute path was changed. These are presentation-state corrections only; actual Windows forced-colors and color rendering still need runtime review.
