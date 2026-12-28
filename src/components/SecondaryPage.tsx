@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { check, type Update } from "@tauri-apps/plugin-updater";
@@ -34,6 +34,8 @@ interface SecondaryPageProps {
   updaterConfigured: boolean;
   appVersion: string;
   activeProjectId: string | null;
+  openProjectCreateRequested: boolean;
+  onProjectCreateRequestHandled: () => void;
   themePreference: ThemePreference;
   onThemePreferenceChange: (preference: ThemePreference) => void;
   motionPreference: MotionPreference;
@@ -98,6 +100,8 @@ export default function SecondaryPage({
   updaterConfigured,
   appVersion,
   activeProjectId,
+  openProjectCreateRequested,
+  onProjectCreateRequestHandled,
   themePreference,
   onThemePreferenceChange,
   motionPreference,
@@ -128,6 +132,7 @@ export default function SecondaryPage({
 }: SecondaryPageProps) {
   const meta = pageMeta[page];
   const [projectFormOpen, setProjectFormOpen] = useState(false);
+  const projectNameInputRef = useRef<HTMLInputElement | null>(null);
   const [projectName, setProjectName] = useState("");
   const [projectInstructions, setProjectInstructions] = useState("");
   const [selectedFolder, setSelectedFolder] = useState<WorkspaceFolder | null>(null);
@@ -138,6 +143,16 @@ export default function SecondaryPage({
   const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
   const [updateProgress, setUpdateProgress] = useState<number | null>(null);
   const credentialStoreAvailable = providerStatus?.credentialStoreAvailable === true;
+
+  useEffect(() => {
+    if (page !== "projects" || !openProjectCreateRequested) return;
+    setProjectFormOpen(true);
+    onProjectCreateRequestHandled();
+  }, [page, openProjectCreateRequested, onProjectCreateRequestHandled]);
+
+  useEffect(() => {
+    if (page === "projects" && projectFormOpen) projectNameInputRef.current?.focus();
+  }, [page, projectFormOpen]);
 
   async function chooseFolder() {
     try {
@@ -311,7 +326,7 @@ export default function SecondaryPage({
               <form className="project-form-card" onSubmit={submitProject}>
                 <div className="project-form-heading"><FolderPlus size={17} /><div><strong>Create a project</strong><small>Register a folder on this computer. Project files will remain where they are.</small></div></div>
                 <label htmlFor="project-name">Project name</label>
-                <input id="project-name" value={projectName} maxLength={120} onChange={(event) => setProjectName(event.target.value)} placeholder="e.g. My application" required />
+                <input ref={projectNameInputRef} id="project-name" value={projectName} maxLength={120} onChange={(event) => setProjectName(event.target.value)} placeholder="e.g. My application" required />
                 <label htmlFor="project-instructions">Project notes</label>
                 <textarea
                   className="project-instructions-input"
