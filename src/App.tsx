@@ -233,6 +233,7 @@ export default function App() {
     navigate: handleNavigate,
     importLibraryFiles,
     setThemePreference,
+    setMotionPreference,
     closeSearch,
     onToast: showToast,
   });
