@@ -14,9 +14,13 @@ import {
   SquareTerminal,
   XCircle,
 } from "lucide-react";
+import PageHeading from "./PageHeading";
+import PageStateNotice from "./PageStateNotice";
 
 interface ComputerControlPanelProps {
   runtimeReady: boolean;
+  captureRequested: boolean;
+  onCaptureRequestHandled: () => void;
   onToast: (message: string) => void;
 }
 
@@ -84,8 +88,10 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export default function ComputerControlPanel({ runtimeReady, onToast }: ComputerControlPanelProps) {
+export default function ComputerControlPanel({ runtimeReady, captureRequested, onCaptureRequestHandled, onToast }: ComputerControlPanelProps) {
   const [status, setStatus] = useState<ComputerStatus | null>(null);
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [capture, setCapture] = useState<ScreenCapture | null>(null);
   const [tree, setTree] = useState<UiTreeSnapshot | null>(null);
   const [busy, setBusy] = useState("");
@@ -122,9 +128,14 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   }, []);
 
   const refreshStatus = useCallback(async () => {
-    if (!runtimeReady) return;
+    if (!runtimeReady) {
+      setStatusLoading(false);
+      return;
+    }
     const requestEpoch = ++statusRequestRef.current;
     const controlEpoch = controlEpochRef.current;
+    setStatusLoading(true);
+    setStatusError(null);
     try {
       const next = await invoke<ComputerStatus>("computer_get_status");
       if (requestEpoch !== statusRequestRef.current || controlEpoch !== controlEpochRef.current) return;
@@ -136,8 +147,12 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
       }
     } catch (error) {
       if (requestEpoch === statusRequestRef.current && controlEpoch === controlEpochRef.current) {
-        onToast(`Computer Control status could not be loaded: ${errorMessage(error)}`);
+        const message = errorMessage(error);
+        setStatusError(message);
+        onToast(`Computer Control status could not be loaded: ${message}`);
       }
+    } finally {
+      if (requestEpoch === statusRequestRef.current) setStatusLoading(false);
     }
   }, [clearObservationData, invoke, onToast, runtimeReady]);
 
@@ -164,6 +179,21 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   }, [invoke]);
 
   const canControl = runtimeReady && status?.supported === true && status.enabled && !status.stopped;
+
+  useEffect(() => {
+    if (!captureRequested) return;
+    onCaptureRequestHandled();
+    if (!status) {
+      onToast("Computer Control status is not ready. Refresh status before capturing the desktop.");
+      return;
+    }
+    if (!canControl) {
+      onToast("Enable Computer Control first. Capture remains a manual, one-time action.");
+      return;
+    }
+    void takeCapture();
+  }, [captureRequested, status, canControl, onCaptureRequestHandled, onToast]); // takeCapture is a local event handler declared below.
+
   const cursorPosition = useMemo(() => {
     if (!capture || !lastResult) return null;
     const px = lastResult.cursorX - capture.originX;
@@ -340,11 +370,14 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   return (
     <section className="secondary-page computer-page">
       <div className="secondary-page-scroll computer-page-scroll">
-        <header className="secondary-page-heading">
-          <div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div>
-          <h1>Computer Control</h1>
-          <p>Observe the desktop, inspect accessible UI elements and prepare bounded input actions. Every input action requires a fresh, one-time approval.</p>
-        </header>
+        <PageHeading className="secondary-page-heading" eyebrow="WINDOWS DESKTOP · USER-OPERATED" title="Computer Control" description="Observe the desktop, inspect accessible UI elements and prepare bounded input actions. Every input action requires a fresh, one-time approval." />
+        {!runtimeReady ? (
+          <PageStateNotice kind="unavailable" title="Native Windows runtime required" description="Computer Control can only capture and interact with the Windows desktop from the installed native Xyloraq app." />
+        ) : statusLoading && !status ? (
+          <PageStateNotice kind="loading" title="Loading Computer Control status" description="Checking the native control state. Control remains disabled until the status is known." />
+        ) : statusError ? (
+          <PageStateNotice kind="error" title="Computer Control status is unavailable" description={statusError} onRetry={() => void refreshStatus()} retryLabel="Refresh status" />
+        ) : null}
 
         {!runtimeReady ? (
           <div className="computer-callout warning"><Monitor size={18} /><div><strong>Native desktop runtime required</strong><span>Run Xyloraq as a Windows desktop application. Browser preview cannot capture the Windows desktop or send native input.</span></div></div>
@@ -355,9 +388,10 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
         <div className="computer-control-bar">
           <div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true">
             <span className={`computer-state-dot ${canControl ? "active" : ""}`} aria-hidden="true" />
-            <div><strong>{status?.stopped ? "Emergency stop active" : status?.enabled ? "Control enabled" : "Control disabled"}</strong><span>{status?.pendingActions ?? 0} pending approvals · disabled by default on startup</span></div>
+            <div><strong>{statusLoading && !status ? "Loading status…" : statusError && !status ? "Status unavailable" : status?.stopped ? "Emergency stop active" : status?.enabled ? "Control enabled" : "Control disabled"}</strong><span>{status ? `${status.pendingActions} pending approvals · disabled by default on startup` : statusError ? "Refresh status to retry" : "Waiting for native status"}</span></div>
           </div>
           <div className="computer-control-actions">
+            <button className="secondary-button" type="button" onClick={() => void refreshStatus()} disabled={!runtimeReady || statusLoading || busy !== "" || stopping} aria-label="Refresh Computer Control status" title="Refresh status"><RefreshCw size={14} className={statusLoading ? "spin" : ""} /> Refresh</button>
             <button className="secondary-button" type="button" onClick={() => void toggleControl()} disabled={!runtimeReady || status?.supported === false || busy !== "" || stopping}>
               {status?.enabled && !status.stopped ? <ShieldOff size={14} /> : <ShieldCheck size={14} />}
               {status?.enabled && !status.stopped ? "Disable" : "Enable control"}
