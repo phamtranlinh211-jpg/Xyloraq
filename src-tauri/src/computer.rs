@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use uuid::Uuid;
 
+use crate::diagnostics::DiagnosticsLogState;
+
 const PREPARED_ACTION_TTL: Duration = Duration::from_secs(60);
 const INPUT_FOCUS_HANDOFF: Duration = Duration::from_millis(2500);
 const MAX_PENDING_ACTIONS: usize = 8;
@@ -575,17 +577,22 @@ pub fn computer_get_status(state: State<'_, ComputerState>) -> Result<ComputerSt
 #[tauri::command]
 pub fn computer_set_enabled(
     state: State<'_, ComputerState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     enabled: bool,
     expected_generation: u64,
 ) -> Result<ComputerStatus, String> {
+    diagnostics.track_sync("computer", "control_toggle", || {
     set_enabled(&state, enabled, expected_generation)?;
     computer_get_status(state)
+    })
 }
 
 #[tauri::command]
-pub fn computer_emergency_stop(state: State<'_, ComputerState>) -> Result<ComputerStatus, String> {
+pub fn computer_emergency_stop(state: State<'_, ComputerState>, diagnostics: State<'_, DiagnosticsLogState>) -> Result<ComputerStatus, String> {
+    diagnostics.track_sync("computer", "emergency_stop", || {
     disable_and_clear(&state, true)?;
     computer_get_status(state)
+    })
 }
 
 #[tauri::command]
@@ -607,8 +614,10 @@ pub fn computer_discard_action(
 #[tauri::command]
 pub async fn computer_capture_screen(
     state: State<'_, ComputerState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     expected_generation: u64,
 ) -> Result<ScreenCapture, String> {
+    diagnostics.track_async("computer", "screen_capture", async {
     validate_control_generation(&state, expected_generation)?;
     let enabled = state.enabled.clone();
     let stopped = state.stopped.clone();
@@ -654,13 +663,16 @@ pub async fn computer_capture_screen(
         );
         Err("Computer control is supported only in the Windows desktop build.".to_string())
     }
+    }).await
 }
 
 #[tauri::command]
 pub async fn computer_inspect_ui_tree(
     state: State<'_, ComputerState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     expected_generation: u64,
 ) -> Result<UiTreeSnapshot, String> {
+    diagnostics.track_async("computer", "ui_inspect", async {
     validate_control_generation(&state, expected_generation)?;
     let enabled = state.enabled.clone();
     let stopped = state.stopped.clone();
@@ -705,6 +717,7 @@ pub async fn computer_inspect_ui_tree(
         );
         Err("Windows UI Automation is available only in the Windows desktop build.".to_string())
     }
+    }).await
 }
 
 #[tauri::command]
@@ -734,8 +747,10 @@ pub fn computer_prepare_action(
 #[tauri::command]
 pub async fn computer_approve_action(
     state: State<'_, ComputerState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     action_id: String,
 ) -> Result<ComputerActionResult, String> {
+    diagnostics.track_async("computer", "approved_input", async {
     ensure_enabled(&state)?;
     if action_id.is_empty() || action_id.len() > 64 {
         return Err("Invalid prepared action ID.".to_string());
@@ -787,6 +802,7 @@ pub async fn computer_approve_action(
     })
     .await
     .map_err(|error| format!("Computer action worker failed: {error}"))?
+    }).await
 }
 
 #[cfg(windows)]
