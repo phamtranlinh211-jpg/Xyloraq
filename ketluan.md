@@ -2065,3 +2065,13 @@ Những command compatibility/ít dùng này hiện không có call-site UI tr�
 Checker hiện kiểm tra các command map đại diện, DTO dùng chung, nhiều call-site theo từng feature và một regex guard ngăn raw `invoke(...)` ở các call-site domains. Có fixture âm để phát hiện Agent call-site quay lại untyped IPC.
 
 **Giới hạn:** command map là handwritten contract, chưa phải codegen. Chưa chạy TypeScript typecheck/build, Rust Cargo check hay checker self-test; chưa được coi là compiler-verified cho tới lượt xác minh tổng hợp cuối.
+
+
+### P4 — Search Palette component boundary — 28/12/2026
+
+Đã thêm `src/components/SearchPalette.tsx` và thay phần modal JSX trong `App.tsx` bằng một component có props rõ ràng cho query, live announcement, result lists và callbacks.
+- Component sở hữu phần hiển thị backdrop/dialog/input, action/page/project/conversation groups, empty state và keyboard help.
+- App vẫn sở hữu search query/open state, search ranking, action dispatcher, global Ctrl+K/Shift+Ctrl+N/F12 shortcuts, focus trap, Escape, ArrowUp/Down, Home/End, Enter và focus restoration. Việc tách chỉ đổi ranh giới presentation, không chuyển event lifecycle.
+- `App.tsx` giảm từ 668 xuống 599 dòng theo source line count; đây không phải bundle/performance benchmark.
+
+Checker được cập nhật để kiểm tra markup và callback wiring ở `SearchPalette.tsx`, đồng thời giữ keyboard/focus assertions ở `App.tsx`. Chưa chạy checker/typecheck/build; cần xác minh bàn phím, focus restoration, outside-click và live announcements trong lượt kiểm tra UI cuối.
