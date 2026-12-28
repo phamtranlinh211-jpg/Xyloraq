@@ -854,12 +854,13 @@ P0 repository scope đã đủ điều kiện kết thúc. Có thể bắt đầ
 - Focus ring, motion duration và easing tokens.
 - Dark-theme status colors và `@media (forced-colors: active)` mapping; global `:focus-visible` outline cho button/input/textarea/select dùng focus token.
 - Button/input/textarea/select kế thừa font chung; nhóm icon control ở titlebar/sidebar/composer/window dùng chung duration/easing token mà vẫn giữ geometry riêng.
+- Các variant primary/secondary/danger-quiet/send/stop/icon-danger dùng shared action color/height/radius/type/motion tokens. Giữ nguyên chiều cao/padding hiện có; không thay layout của feature pages.
 
 ### Phạm vi chưa hoàn thành / không tuyên bố
 
 - Chưa có lựa chọn Follow system trong UI/state. App hiện đặt `data-theme` từ trạng thái light/dark; không tuyên bố system theme đã được triển khai.
 - Các giá trị CSS cũ vẫn đang được nhiều component dùng. Đây là bước tạo token foundation, chưa phải migration toàn bộ component sang token.
-- Control normalization mới chỉ là lớp nền tương tác. Chưa có đầy đủ variants/consistency cho button, tab, badge, menu, dialog, tooltip, toast, empty state và skeleton.
+- Control normalization mới chỉ là lớp nền tương tác và một nhóm action buttons phổ biến. Các button riêng theo page cùng tab, badge, menu, dialog, tooltip, toast, empty state và skeleton chưa được chuẩn hóa đầy đủ.
 - Những cỡ chữ cũ 8–10 px chưa bị thay hàng loạt. Cần phân loại title/label/metadata và kiểm tra giao diện thực tế trước khi tăng.
 - Forced-colors mapping đã có trong source nhưng chưa được xác nhận trên Windows High Contrast/Narrator.
 - Chưa có kết quả workflow của commit token tại thời điểm ghi nhận: Windows build #128 và Format Rust #87 đang chạy; Quality checks #125 đang queued. Không ghi các run này là PASS.
