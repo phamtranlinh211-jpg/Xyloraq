@@ -105,3 +105,72 @@ test("collapsed Sidebar keeps project, conversation and navigation controls name
   assert.match(markup, /aria-label="Open conversation Recent thread"/);
   assert.match(markup, /aria-label="Local profile and settings"/);
 });
+
+test("Library empty state explains its local metadata-only behavior", async () => {
+  const { default: LibraryPage } = await loadTsxComponent(componentPath("LibraryPage.tsx"));
+  const markup = renderToStaticMarkup(createElement(LibraryPage, {
+    active: true,
+    attachments: [],
+    onToast: noop,
+    onImportFiles: async () => {},
+    onRemoveAttachment: async () => {},
+  }));
+
+  assert.match(markup, /Your library starts here/);
+  assert.match(markup, /Metadata only/);
+  assert.match(markup, /files are not copied, indexed or uploaded to an AI provider/);
+  assert.match(markup, /Add files/);
+});
+
+test("Agent Skills empty state explains that instructions require review", async () => {
+  const { default: SkillsPanel } = await loadTsxComponent(componentPath("SkillsPanel.tsx"));
+  const markup = renderToStaticMarkup(createElement(SkillsPanel, {
+    active: true,
+    skills: [],
+    busy: false,
+    scanWarnings: [],
+    preview: null,
+    onScan: async () => {},
+    onPreview: async () => {},
+    onSetPermissions: async () => {},
+    onRemove: async () => {},
+    onClosePreview: noop,
+  }));
+
+  assert.match(markup, /No skills discovered/);
+  assert.match(markup, /Skills are instructions, not isolated code/);
+  assert.match(markup, /New skills are untrusted and disabled until you preview and approve them/);
+  assert.match(markup, /aria-label="Search skills"/);
+});
+
+test("Untrusted Agent Skills preview remains visibly marked as inactive", async () => {
+  const { default: SkillsPanel } = await loadTsxComponent(componentPath("SkillsPanel.tsx"));
+  const skill = {
+    id: "skill-1",
+    name: "Review helper",
+    description: "A review instruction set",
+    scope: "project",
+    projectId: "project-1",
+    sourcePath: "C:\\Projects\\Workspace\\.agents\\skills\\review",
+    trusted: false,
+    enabled: false,
+    compatibility: null,
+    lastScannedAt: 1,
+  };
+  const markup = renderToStaticMarkup(createElement(SkillsPanel, {
+    active: true,
+    skills: [],
+    busy: false,
+    scanWarnings: [],
+    preview: { skill, content: "Untrusted instructions are shown as text." },
+    onScan: async () => {},
+    onPreview: async () => {},
+    onSetPermissions: async () => {},
+    onRemove: async () => {},
+    onClosePreview: noop,
+  }));
+
+  assert.match(markup, /Untrusted preview · instructions are not activated/);
+  assert.match(markup, /Untrusted instructions are shown as text/);
+  assert.match(markup, /aria-label="Close skill preview"/);
+});

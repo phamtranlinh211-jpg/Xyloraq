@@ -2262,3 +2262,10 @@ Terminal approval dialog dùng region Project checks đã có heading và `tabIn
 Đã thêm script `test:components` dùng `node --test tests/components`, helper `loadTsxComponent` transpile TSX bằng TypeScript sẵn có, import module tạm bên cạnh source để Node phân giải được `lucide-react`/`react/jsx-runtime`, rồi dọn file bằng `finally`. Bốn test render markup cho Search Palette (dialog/group), Search Palette empty state, TitleBar và Sidebar collapsed. Không thêm devDependency, vì vậy không phải thay `package-lock.json`.
 
 Đây là render/markup regression tests, chưa kiểm tra click/keyboard/event, không mô phỏng trạng thái React tương tác, chưa chạy axe, và chưa có Tauri E2E. Chưa thực thi `test:components` theo yêu cầu hoãn test; script cũng chưa được thêm vào required CI để tránh kích hoạt test trước lượt nghiệm thu tổng hợp.
+
+
+### P5 — Library and Skills render-test coverage — 28/12/2026
+
+Bổ sung ba test render markup vào bộ component suite: Library empty state phải giữ lời giải thích file chỉ là local references/metadata và không bị upload; Agent Skills empty state phải nhắc rằng instruction mới mặc định untrusted/disabled và có ô tìm kiếm có accessible name; preview Skill chưa trust phải hiển thị `Untrusted preview · instructions are not activated`. Đã bổ sung source guards và negative fixtures tương ứng.
+
+Chưa chạy test. Các test này không mô phỏng import file, scan folder, trust/enable/remove Skill hoặc thao tác preview.

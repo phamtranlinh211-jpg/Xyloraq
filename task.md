@@ -2368,3 +2368,11 @@ Acceptance:
 - [!] The component render suite was authored but not executed by request. It checks emitted markup only; event handling, keyboard focus, dynamic state transitions and native Tauri workflows remain to be covered.
 
 **Boundary:** no new NPM dependency was introduced, so `package-lock.json` remains unchanged. The new `test:components` script is not yet wired into required CI until the user authorizes the consolidated test pass.
+
+
+#### P5 slice 6 — Library and Agent Skills render coverage — 28/12/2026
+- [x] Add a Library empty-state render test that preserves the local metadata-only/file-not-uploaded explanation.
+- [x] Add an Agent Skills empty-state render test for untrusted/disabled-by-default review messaging and the search field accessible name.
+- [x] Add an untrusted Skill preview render test that requires the visible inactive-preview warning.
+- [x] Extend component test source guards and negative fixtures for Library privacy copy and the untrusted-preview label.
+- [!] Tests remain authored but unexecuted; these are static render checks and do not verify import dialogs, skill scanning, trust/enable actions or preview interaction.

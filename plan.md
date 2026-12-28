@@ -835,3 +835,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 component-test foundation (28/12/2026):** add a Node built-in test suite for React server-rendered accessibility markup, transpiling TSX with the already-installed TypeScript package and rendering with ReactDOMServer. No extra NPM dependencies or lockfile churn. This first suite is intentionally limited to output markup; interactive DOM, keyboard, focus, visual and Tauri E2E suites remain later milestones.
+
+
+**P5 component render follow-up (28/12/2026):** expand static accessibility render coverage to Library's metadata-only empty state and Agent Skills' default-deny review messaging, including the warning that an untrusted preview is not activated. Interaction and native scanning/permission flows remain out of scope for this render-only pass.

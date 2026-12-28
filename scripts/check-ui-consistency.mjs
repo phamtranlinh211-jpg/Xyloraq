@@ -744,7 +744,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, p
     && componentRenderTests.includes("renderToStaticMarkup")
     && componentRenderTests.includes('loadTsxComponent(componentPath("SearchPalette.tsx"))')
     && componentRenderTests.includes('loadTsxComponent(componentPath("TitleBar.tsx"))')
-    && componentRenderTests.includes('loadTsxComponent(componentPath("Sidebar.tsx"))'),
+    && componentRenderTests.includes('loadTsxComponent(componentPath("Sidebar.tsx"))')
+    && componentRenderTests.includes('loadTsxComponent(componentPath("LibraryPage.tsx"))')
+    && componentRenderTests.includes('loadTsxComponent(componentPath("SkillsPanel.tsx"))')
+    && componentRenderTests.includes('files are not copied, indexed or uploaded to an AI provider')
+    && componentRenderTests.includes('Untrusted preview · instructions are not activated'),
     'Component render tests must use the built-in Node runner and clean transient TSX modules after import.');
   requireCheck(focusManagement.includes('!element?.isConnected')  requireCheck(focusManagement.includes('!element?.isConnected')
     && focusManagement.includes('element.matches(":disabled")')
@@ -1312,6 +1316,8 @@ if (!active) return null;
     ['component render script is removed', { ...fixture, packageJson: { scripts: { 'test:components': 'node --test' } } }],
     ['component transpiler no longer removes temporary modules', { ...fixture, componentTestLoader: fixture.componentTestLoader.replace('rmSync(temporaryPath, { force: true });', '') }],
     ['collapsed Sidebar render coverage is removed', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('loadTsxComponent(componentPath("Sidebar.tsx"));', '') }],
+    ['Library metadata privacy copy loses component render coverage', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('files are not copied, indexed or uploaded to an AI provider', '') }],
+    ['untrusted Skill preview safety label loses render coverage', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('Untrusted preview · instructions are not activated', '') }],
     ['focus restoration accepts disabled controls', { ...fixture, focusManagement: fixture.focusManagement.replace('element.matches(":disabled")', 'false') }],
     ['Terminal dialog has no stable focus fallback', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('restoreFocus(returnTarget, projectChecksFallbackRef.current)', 'returnTarget?.focus()') }],
     ['MCP dialog has no stable focus fallback', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('restoreFocus(returnTarget, mcpServerDetailRef.current)', 'returnTarget?.focus()') }],
