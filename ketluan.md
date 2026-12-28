@@ -2330,3 +2330,10 @@ Checker có source guard và negative fixtures cho Settings render coverage. Ch�
 Bổ sung `tests/components/focus-management.test.mjs` dùng `node:test` và helper transpile TS hiện có. Các case kiểm tra target đã detached, disabled hoặc thuộc hidden/inert/aria-hidden ancestor; target hợp lệ; ưu tiên invoker; fallback khi invoker không hợp lệ; no-op khi cả hai không dùng được; và fallback khi target gốc là null.
 
 Đây là unit test bằng focus-capable test doubles cho pure logic, không giả lập DOM thật. Chưa chạy test; WebView2/tab-navigation/focus thực tế vẫn cần lượt nghiệm thu cuối. Checker có guard và negative fixtures tương ứng.
+
+
+### P5 — Search Palette model unit tests — 28/12/2026
+
+Bổ sung `tests/components/search-palette-model.test.mjs`: chuẩn hóa dấu tiếng Việt/chữ hoa/khoảng trắng; xếp hạng exact/prefix/word boundary; yêu cầu toàn bộ token truy vấn được khớp; giữ thứ tự gốc khi đồng điểm; giới hạn 6 Projects, 8 Conversations, 9 Actions; và thông báo tổng số kết quả/no result/idle page count. Loader ánh xạ tường minh `./paletteSearch.mjs` khi kiểm tra `searchPaletteModel.ts`.
+
+Đã thêm checker guard và negative fixtures cho ranking và category limit coverage. Chưa chạy test; fuzzy score và các câu thông báo cần được xác minh trong lượt tổng hợp.

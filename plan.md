@@ -865,3 +865,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 unit-test follow-up (28/12/2026):** add built-in Node tests around the pure focus eligibility/restoration helper. These use lightweight focus-capable doubles to cover selection/fallback logic without pretending to validate actual DOM focus or Windows WebView2 behavior.
+
+
+**P5 unit-test follow-up (28/12/2026):** add pure Search Palette model coverage for Vietnamese normalization, deterministic ranking and tie order, multi-token matching, category caps and exact count/empty/idle announcements. These do not require a DOM or Tauri runtime.

@@ -2449,3 +2449,11 @@ Acceptance:
 - [x] Assert restoration safely does nothing when neither candidate can receive focus and handles a missing original target.
 - [x] Extend source checker and negative fixtures for the focus-management test coverage.
 - [!] Unit tests are authored but not executed; fake targets cover the pure decision logic, not real browser focus behavior or WebView2 tab navigation.
+
+
+#### P5 slice 16 — Search Palette model unit coverage — 28/12/2026
+- [x] Cover Vietnamese diacritic/case/whitespace normalization using the pure palette search module.
+- [x] Cover exact/prefix/word-boundary ranking, all-token matching and deterministic tie ordering.
+- [x] Cover result category caps (6 projects, 8 conversations, 9 actions), combined result count and no-result/idle announcements.
+- [x] Extend checker source assertions and negative fixtures for the pure Search Palette model tests.
+- [!] Unit tests are authored but not run; fuzzy ranking and announcement cases still require their first execution in the consolidated test pass.
