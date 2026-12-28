@@ -841,3 +841,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 component render follow-up (28/12/2026):** add Chat's initial empty-state/composer output to the render suite. Its one runtime local TS import (`starterPrompts`) is supplied explicitly to the loader as a temporary transpiled sibling module; other local imports are not resolved implicitly. The test uses reduced motion to avoid browser-only matchMedia access during SSR.
+
+
+**P5 component render follow-up (28/12/2026):** add Provider panel markup coverage for password-by-default API-key input, explicit Show API key labeling, credential-isolation copy and the native-runtime gate that hides credential entry in browser preview.

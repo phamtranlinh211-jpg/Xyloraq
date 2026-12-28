@@ -2276,3 +2276,10 @@ Chưa chạy test. Các test này không mô phỏng import file, scan folder, t
 Đã bổ sung test render Chat empty state/composer, kiểm tra heading workspace, accessible name của message input, model selector, work-mode selector, send action và thông báo chưa kết nối provider. Loader nhận dependency mapping tường minh cho `../lib/data` và transpile `src/lib/data.ts` thành module tạm cạnh file nguồn để Node phân giải; các file tạm vẫn dọn trong `finally`. Test dùng `motionPreference="reduced"` để tránh truy cập `window.matchMedia` khi SSR.
 
 Checker có guard/negative fixtures cho dependency mapping và Chat coverage. Chưa chạy bất kỳ test nào; tương tác mở menu, thay model/mode, send/stop và focus sẽ cần test DOM/browser ở các slice sau.
+
+
+### P5 — Provider credential UI render coverage — 28/12/2026
+
+Bổ sung hai render tests cho Accounts/Provider: (1) khi runtime desktop sẵn sàng, trường API key có label, mặc định `type="password"`, có nút Show API key và thông báo credential isolation; (2) khi chạy browser preview, form API key không được render và người dùng được thông báo cần native desktop app. Có source guard và negative fixtures cho hai điều kiện.
+
+Chưa chạy test. Các case này chỉ xác nhận markup; không kiểm tra credential store của Windows, thao tác reveal, save/replace/remove, hay việc secret bị redact ở native logs.

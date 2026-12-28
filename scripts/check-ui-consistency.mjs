@@ -748,6 +748,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, p
     && componentRenderTests.includes('loadTsxComponent(componentPath("LibraryPage.tsx"))')
     && componentRenderTests.includes('loadTsxComponent(componentPath("SkillsPanel.tsx"))')
     && componentRenderTests.includes('loadTsxComponent(componentPath("ChatWorkspace.tsx"))')
+    && componentRenderTests.includes('loadTsxComponent(componentPath("ProviderHubPanel.tsx"))')
+    && componentRenderTests.includes('id="provider-api-key" type="password"')
+    && componentRenderTests.includes("API keys are never returned to the UI after saving")
+    && componentRenderTests.includes("Provider credentials require the native Xyloraq desktop app")
     && componentRenderTests.includes('"../lib/data": fileURLToPath')
     && componentRenderTests.includes('aria-label="Message Xyloraq"')
     && componentRenderTests.includes('files are not copied, indexed or uploaded to an AI provider')
@@ -1049,7 +1053,7 @@ if (process.argv.includes('--self-test')) {
     version: '1.0.0',
     packageJson: { scripts: { "test:components": "node --test tests/components" } },
     componentTestLoader: 'ts.transpileModule(source); dependencies = {}; component dependency; await import(pathToFileURL(temporaryPath).href); rmSync(filePath, { force: true });',
-    componentRenderTests: 'renderToStaticMarkup; loadTsxComponent(componentPath("SearchPalette.tsx")); loadTsxComponent(componentPath("TitleBar.tsx")); loadTsxComponent(componentPath("Sidebar.tsx")); loadTsxComponent(componentPath("LibraryPage.tsx")); loadTsxComponent(componentPath("SkillsPanel.tsx")); loadTsxComponent(componentPath("ChatWorkspace.tsx")); "../lib/data": fileURLToPath; aria-label="Message Xyloraq"; files are not copied, indexed or uploaded to an AI provider; Untrusted preview · instructions are not activated;',
+    componentRenderTests: 'renderToStaticMarkup; loadTsxComponent(componentPath("SearchPalette.tsx")); loadTsxComponent(componentPath("TitleBar.tsx")); loadTsxComponent(componentPath("Sidebar.tsx")); loadTsxComponent(componentPath("LibraryPage.tsx")); loadTsxComponent(componentPath("SkillsPanel.tsx")); loadTsxComponent(componentPath("ChatWorkspace.tsx")); loadTsxComponent(componentPath("ProviderHubPanel.tsx")); id="provider-api-key" type="password"; API keys are never returned to the UI after saving; Provider credentials require the native Xyloraq desktop app; "../lib/data": fileURLToPath; aria-label="Message Xyloraq"; files are not copied, indexed or uploaded to an AI provider; Untrusted preview · instructions are not activated;',
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
 <div className="terminal-page-layer" style={{ display: activePage === "terminal" ? "flex" : "none" }}><TerminalWorkspace {...terminal} /></div>`,
@@ -1317,6 +1321,8 @@ if (!active) return null;
     ['global shortcuts listener lacks cleanup', { ...fixture, globalShortcutsHook: fixture.globalShortcutsHook.replace('return () => window.removeEventListener("keydown", handleShortcuts);', '') }],
     ['search keyboard hint missing', { ...fixture, searchPalette: fixture.searchPalette.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['Chat composer render coverage is removed', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('loadTsxComponent(componentPath("ChatWorkspace.tsx"))', '') }],
+    ['Provider API-key masking loses render coverage', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('id="provider-api-key" type="password"', 'id="provider-api-key" type="text"') }],
+    ['Provider form runtime gate loses render coverage', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('Provider credentials require the native Xyloraq desktop app', '') }],
     ['component dependency mapping is removed', { ...fixture, componentTestLoader: fixture.componentTestLoader.replace('dependencies = {}', '') }],
     ['component render script is removed', { ...fixture, packageJson: { scripts: { 'test:components': 'node --test' } } }],
     ['component transpiler no longer removes temporary modules', { ...fixture, componentTestLoader: fixture.componentTestLoader.replace('rmSync(filePath, { force: true });', '') }],

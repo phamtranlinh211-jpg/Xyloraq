@@ -242,3 +242,52 @@ test("Chat composer exposes named model, mode and message controls", async () =>
   assert.match(markup, /aria-label="Send message"/);
   assert.match(markup, /No provider is connected yet/);
 });
+
+test("Provider API key remains masked and credential isolation is disclosed", async () => {
+  const { default: ProviderHubPanel } = await loadTsxComponent(componentPath("ProviderHubPanel.tsx"));
+  const markup = renderToStaticMarkup(createElement(ProviderHubPanel, {
+    runtimeReady: true,
+    accounts: [{
+      id: "account-1",
+      provider: "openai",
+      label: "Primary",
+      baseUrl: "https://api.openai.com/v1",
+      isDefault: true,
+      credentialConfigured: true,
+      createdAt: 1,
+      updatedAt: 1,
+    }],
+    models: [],
+    loadingByAccount: {},
+    errorsByAccount: {},
+    onSave: async () => { throw new Error("not used in render"); },
+    onRefresh: async () => 0,
+    onRemove: async () => {},
+    onSetDefault: async () => {},
+  }));
+
+  assert.match(markup, /<label for="provider-api-key">API key/);
+  assert.match(markup, /id="provider-api-key" type="password"/);
+  assert.match(markup, /aria-label="Show API key"/);
+  assert.match(markup, /Credential isolation\./);
+  assert.match(markup, /API keys are never returned to the UI after saving/);
+  assert.doesNotMatch(markup, /sk-live-secret/);
+});
+
+test("Provider form is withheld outside the native desktop runtime", async () => {
+  const { default: ProviderHubPanel } = await loadTsxComponent(componentPath("ProviderHubPanel.tsx"));
+  const markup = renderToStaticMarkup(createElement(ProviderHubPanel, {
+    runtimeReady: false,
+    accounts: [],
+    models: [],
+    loadingByAccount: {},
+    errorsByAccount: {},
+    onSave: async () => { throw new Error("not used in render"); },
+    onRefresh: async () => 0,
+    onRemove: async () => {},
+    onSetDefault: async () => {},
+  }));
+
+  assert.match(markup, /Provider credentials require the native Xyloraq desktop app/);
+  assert.doesNotMatch(markup, /id="provider-api-key"/);
+});

@@ -2384,3 +2384,11 @@ Acceptance:
 - [x] Keep the Chat test on the reduced-motion path so server rendering does not read browser `window.matchMedia` state.
 - [x] Extend source guards and negative fixtures for dependency mapping and Chat composer coverage.
 - [!] Component suite remains unexecuted; focus, event handling, model menu state and actual send/stop behavior are not validated here.
+
+
+#### P5 slice 8 — Provider credential UI render coverage — 28/12/2026
+- [x] Add a runtime-ready Provider panel render test requiring the API key input to default to `password`, with an associated label and explicit Show API key control.
+- [x] Preserve visible credential-isolation disclosure that keys are never returned to the UI after saving.
+- [x] Add a browser-preview render test requiring the provider key-entry form to remain absent until the native desktop runtime is ready.
+- [x] Extend source guards and negative fixtures for key masking and runtime gating.
+- [!] Static render tests are not executed and do not inspect OS credential-store behavior, click-to-reveal interaction, save/replace/remove callbacks or secret redaction in native logs.
