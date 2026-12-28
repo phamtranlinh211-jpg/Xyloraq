@@ -2246,7 +2246,7 @@ Acceptance:
 - [x] Add command contracts for get_project_permissions, set_project_permissions and install_signed_update.
 - [x] Extend source consistency checks and negative fixtures for these two component boundaries.
 - [x] Migrate TerminalWorkspace commands through the typed bridge and share its Rust-aligned request/result/event DTOs in src/lib/terminalTypes.ts.
-- [ ] Migrate the remaining command-heavy feature components after reconciling their domain contracts: AgentTasksPage, ComputerControlPanel and PluginsPanel.
+- [ ] Migrate the remaining command-heavy feature components after reconciling their domain contracts: AgentTasksPage and PluginsPanel.
 
 **Current sweep result:** the remaining four feature components still import Tauri core directly. Their command sets are intentionally not represented as guessed contracts in the app-level bridge yet.
 
@@ -2258,3 +2258,14 @@ Acceptance:
 - [x] Add source guard coverage for the shared DTOs and terminal command map entries.
 
 **Remaining direct Tauri core component imports:** AgentTasksPage, ComputerControlPanel and PluginsPanel. Their approval/task/MCP/Skills workflows need separate type reconciliation.
+
+
+### P4 — Computer Control typed IPC (2026-12-28)
+- [x] Move ComputerStatus, ScreenCapture, UiElementSummary, UiTreeSnapshot, PreparedComputerAction and ComputerActionResult into src/lib/computerTypes.ts.
+- [x] Define a discriminated ComputerAction input union for click, typeText, pressKey and scroll.
+- [x] Add typed contracts for all eight Computer Control commands and route ComputerControlPanel through the centralized bridge.
+- [x] Preserve the Windows-only isTauri guard, expected-generation tokens, control/status epochs, observation invalidation, one-time approval and discard-on-failure behavior.
+- [x] Correct computer_emergency_stop's bridge result to ComputerStatus, matching the Rust command return type rather than the old call-site's ignored generic.
+- [x] Extend source guard assertions and negative fixtures for bridge bypass, missing runtime guard, wrong stop result type and missing generation token.
+
+**Remaining direct Tauri core component imports:** AgentTasksPage and PluginsPanel.
