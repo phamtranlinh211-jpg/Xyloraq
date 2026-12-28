@@ -2413,9 +2413,11 @@ async fn apply_tool_approval_decision(
 #[tauri::command]
 pub async fn decide_tool_approval(
     db: State<'_, DatabaseState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     approval_id: String,
     approved: bool,
 ) -> Result<ToolApprovalRecord, String> {
+    diagnostics.track_async("agent", "approval_decision", async {
     validate_id(&approval_id, "approval ID")?;
     let pool = db.pool().await?;
     let approval = sqlx::query_as::<_, ApprovalLookup>(
@@ -2450,6 +2452,7 @@ pub async fn decide_tool_approval(
     .fetch_one(pool)
     .await
     .map_err(db_error)
+    }).await
 }
 
 async fn claim_project_tool_execution(
