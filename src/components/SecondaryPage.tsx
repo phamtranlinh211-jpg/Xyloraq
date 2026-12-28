@@ -315,10 +315,12 @@ export default function SecondaryPage({
             <div className="section-toolbar">
               <div className="toolbar-label">
                 <span className={`status-dot ${providerAccounts.some((account) => account.credentialConfigured) ? "active" : "muted"}`} />
-                {providerAccountsLoading
-                  ? "Loading provider accounts…"
-                  : providerAccountsError
-                    ? "Provider account list unavailable"
+                {!runtimeReady
+                  ? "Native desktop runtime required"
+                  : providerAccountsLoading
+                    ? "Loading provider accounts…"
+                    : providerAccountsError
+                      ? "Provider account list unavailable"
                     : <>{providerAccounts.filter((account) => account.credentialConfigured).length} connected account{providerAccounts.filter((account) => account.credentialConfigured).length === 1 ? "" : "s"} · {models.length.toLocaleString()} models loaded</>}
               </div>
               <span className="accounts-version-label">Provider Hub</span>

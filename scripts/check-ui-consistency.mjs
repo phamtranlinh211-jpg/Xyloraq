@@ -370,7 +370,8 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && agentTasksPage.includes(': loading ? null : ('),
     'Agent Tasks loading must be announced, mark the list busy, and not show an empty state before the initial load completes.');
   requireCheck(computerControl.includes('const statusPending = runtimeReady && !status && !statusError;')
-    && computerControl.includes('statusPending && !status')
+    && computerControl.includes(') : statusPending ? (')
+    && computerControl.includes('statusPending ? "Loading status…"')
     && computerControl.includes('onRetry={() => void refreshStatus()}'),
     'Computer Control must distinguish its initial unknown status from disabled state and expose retry when loading fails.');
   requireCheck(terminalWorkspace.includes('<section className="developer-tool-card" aria-busy={checksBusy}>')
@@ -442,7 +443,8 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && providerHubPanel.includes('runtimeReady && accountsLoading')
     && providerHubPanel.includes('runtimeReady && accountsError')
     && providerHubPanel.includes('runtimeReady && !accountsLoading && !accountsError && accounts.length === 0')
-    && providerHubPanel.includes('onRetry={onRetryAccounts}'),
+    && providerHubPanel.includes('onRetry={onRetryAccounts}')
+    && providerHubPanel.includes('!runtimeReady ? "Available in the native desktop app."'),
     'Provider Hub must distinguish account-list loading, retryable errors and a confirmed empty list.');
   requireCheck(/role="tablist"[^>]*onKeyDown=\{handleExtensionTabKeyDown\}/.test(pluginsPanel)
     && pluginsPanel.includes('ArrowRight') && pluginsPanel.includes('ArrowLeft')
@@ -762,9 +764,9 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   };
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
-  fixture.providerHubPanel = 'runtimeReady && accountsLoading; runtimeReady && accountsError; runtimeReady && !accountsLoading && !accountsError && accounts.length === 0; onRetry={onRetryAccounts};';
+  fixture.providerHubPanel = 'runtimeReady && accountsLoading; runtimeReady && accountsError; runtimeReady && !accountsLoading && !accountsError && accounts.length === 0; onRetry={onRetryAccounts}; !runtimeReady ? "Available in the native desktop app."';
   fixture.app += 'const [providerAccountsLoading, setProviderAccountsLoading] = useState(true); const [providerAccountsError, setProviderAccountsError] = useState<string | null>(null); setProviderAccountsError(errorText(error)); onRetryProviderAccounts={retryProviderAccounts};';
-  fixture.secondaryPage += 'accountsLoading={providerAccountsLoading} accountsError={providerAccountsError} onRetryAccounts={onRetryProviderAccounts}';
+  fixture.secondaryPage += 'accountsLoading={providerAccountsLoading} accountsError={providerAccountsError} onRetryAccounts={onRetryProviderAccounts} !runtimeReady ? "Native desktop runtime required"';
   fixture.agentTasksPage += 'const [loading, setLoading] = useState(true);';
   fixture.computerControl += 'const statusPending = runtimeReady && !status && !statusError; statusPending && !status onRetry={() => void refreshStatus()}';
   fixture.pluginsPanel += 'const [serverLoadError, setServerLoadError] = useState<string | null>(null); const [skillsLoadError, setSkillsLoadError] = useState<string | null>(null); Promise.allSettled([refreshServers(), refreshSkills()]); description={serverLoadError} description={skillsLoadError} !initialLoading && !serverLoadError && !busy !initialLoading && !skillsLoadError && !busy';
@@ -883,6 +885,7 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     ['Tasks loading status is not announced', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-live="polite"', 'aria-live="off"') }],
     ['Provider account loading is not exposed', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('runtimeReady && accountsLoading', 'accountsLoading') }],
     ['Provider account empty state ignores request completion', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('runtimeReady && !accountsLoading && !accountsError && accounts.length === 0', 'runtimeReady && accounts.length === 0') }],
+    ['Provider Hub preview reports a permanent account load', { ...fixture, secondaryPage: fixture.secondaryPage.replace('!runtimeReady ? "Native desktop runtime required"', 'providerAccountsLoading ? "Loading provider accounts…"') }],
     ['MCP and Skills share one load error again', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('const [skillsLoadError, setSkillsLoadError]', 'const [loadError, setLoadError]') }],
     ['Tasks have no initial loading state', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('const [loading, setLoading] = useState(true)', 'const [loading, setLoading] = useState(false)') }],
     ['Computer Control hides the unknown initial status', { ...fixture, computerControl: fixture.computerControl.replace('statusPending = runtimeReady && !status && !statusError', 'statusPending = false') }],
