@@ -1088,3 +1088,12 @@ Không đổi model catalog, model selection, mode availability, quyền Agent h
 MCP launch consent already had initial focus on Cancel and a local Tab/Shift+Tab cycle. Đã bổ sung lưu focus opener trong connectServer và khôi phục focus khi modal đóng. Khi người dùng Cancel hoặc nhấn Escape, focus trở lại nút Connect & inspect. Khi bấm Start this process, luồng bắt đầu set busy khiến trigger Connect bị disabled; trong trường hợp này focus chuyển tới vùng chi tiết MCP server đang chọn (tabIndex=-1) để không cố focus một button đã disabled.
 
 Không thay đổi MCP consent gate, command/argv review, trust/enable state hoặc connect flow. Dialog vẫn yêu cầu bấm rõ ràng Start this process; không tự chạy. Chưa xác nhận runtime keyboard/Windows Narrator; source-level focus lifecycle đã cập nhật.
+
+
+### P1 — Search controls focus visibility — 28/12/2026
+
+Đã bổ sung focus styling cho hai control tìm kiếm nhỏ:
+- Model catalog search dùng focus ring semantic (--focus-ring / --accent-strong), đồng thời đổi border khi focus-visible.
+- Extension search wrapper dùng border accent-strong và box-shadow focus-within khi input con nhận focus; input giữ nguyên kích thước, không chồng viền native.
+
+Không thay đổi kích thước, filtering, model selection hoặc extension tool search logic. Cần walkthrough Windows thật để xác nhận ring đủ rõ ở cả Light/Dark/forced-colors và không bị popover clipping.
