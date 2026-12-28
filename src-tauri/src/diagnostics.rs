@@ -84,7 +84,11 @@ impl DiagnosticsLogState {
         if fs::create_dir_all(parent).is_err() || self.rotate_if_needed().is_err() {
             return;
         }
-        let Ok(mut file) = OpenOptions::new().create(true).append(true).open(self.path.as_ref()) else {
+        let Ok(mut file) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.path.as_ref())
+        else {
             return;
         };
         let _ = file.write_all(&line);
@@ -120,7 +124,10 @@ impl DiagnosticsLogState {
                 Uuid::parse_str(&event.operation_id).is_ok()
                     && is_safe_identifier(&event.subsystem, 32)
                     && is_safe_identifier(&event.operation, 48)
-                    && matches!(event.outcome.as_str(), "started" | "succeeded" | "failed" | "cancelled")
+                    && matches!(
+                        event.outcome.as_str(),
+                        "started" | "succeeded" | "failed" | "cancelled"
+                    )
             })
             .collect::<Vec<_>>();
         events.reverse();
@@ -166,9 +173,9 @@ fn rotated_path(path: &Path, index: usize) -> PathBuf {
 fn is_safe_identifier(value: &str, max_len: usize) -> bool {
     !value.is_empty()
         && value.len() <= max_len
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-')
+        && value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-'
+        })
 }
 
 fn now_ms() -> i64 {

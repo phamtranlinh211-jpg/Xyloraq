@@ -1,8 +1,8 @@
 mod agent;
 mod computer;
-mod diagnostics;
 mod credentials;
 mod devtools;
+mod diagnostics;
 mod mcp;
 mod providers;
 mod skills;
@@ -467,7 +467,11 @@ async fn send_provider_message(
         &operation_id,
         "provider",
         "chat_stream",
-        if result.is_ok() { "succeeded" } else { "failed" },
+        if result.is_ok() {
+            "succeeded"
+        } else {
+            "failed"
+        },
         Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64),
     );
     result
@@ -553,7 +557,13 @@ async fn send_openai_message(
     let client = state.http.clone();
     let operation_id = Uuid::new_v4().to_string();
     let started_at = Instant::now();
-    diagnostics.record(&operation_id, "provider", "legacy_chat_stream", "started", None);
+    diagnostics.record(
+        &operation_id,
+        "provider",
+        "legacy_chat_stream",
+        "started",
+        None,
+    );
     let result = openai::stream_chat(app, client, request, cancellation).await;
 
     if let Ok(mut active) = state.active_requests.lock() {
@@ -563,7 +573,11 @@ async fn send_openai_message(
         &operation_id,
         "provider",
         "legacy_chat_stream",
-        if result.is_ok() { "succeeded" } else { "failed" },
+        if result.is_ok() {
+            "succeeded"
+        } else {
+            "failed"
+        },
         Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64),
     );
     result
