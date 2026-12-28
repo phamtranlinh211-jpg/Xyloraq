@@ -276,6 +276,12 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Move list refresh callbacks into the hook while preserving the existing Tauri command names, arguments and return values.
 - [x] Keep `openProject`, `createProject`, `openConversation` and startup sequencing in `App.tsx`; these actions coordinate request cancellation and multiple domains.
 - [!] Verify initial hydration and refresh-after-mutation behavior in the single deferred test pass.
+
+#### P4 slice 7 — Project actions — 28/12/2026
+- [x] Move folder selection, project creation and project opening into `useProjectActions`.
+- [x] Preserve the exact order: cancel active provider request, mark project opened, set active project, refresh project list, then open the first conversation or create one.
+- [x] Keep App as the owner of underlying UI states and `openConversation` so request lifetimes remain explicit.
+- [!] Verify open-project with active generation and empty/non-empty conversation lists in the single deferred test pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
 - [ ] Audit async commands, background/blocking work, progress events, cancellation/request IDs, event cleanup and lock scope.
