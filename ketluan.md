@@ -1573,3 +1573,16 @@ Quality checks #296 exposed a false-negative in the older filled-danger negative
 ### Filled Danger multi-block matcher correction — 28/12/2026
 
 Quality checks #297 showed that the CSS intentionally has more than one .danger-button rule: an earlier shared geometry declaration and a later semantic color declaration. A single regex match returned only the geometry block, so the scoped guard failed despite valid semantic color rules. Đã đổi checker để kiểm tra mọi .danger-button block và yêu cầu ít nhất một block chứa đúng Danger background + foreground tokens; Stop response selector vẫn nằm ngoài phạm vi match.
+
+
+### P2 — 1051–1280 px desktop layout refinements — 28/12/2026
+
+Đã bổ sung breakpoint rõ ràng `min-width:1051px / max-width:1280px` để chuyển tiếp giữa shell mặc định và layout 980–1050:
+- Sidebar expanded 242 px (sidebar collapsed không match selector và vẫn theo kích thước 70 px).
+- Secondary page horizontal padding 36 px; Chat context bar 22 px; Chat scroll 24 px; Composer 20 px.
+- Chat context title/metadata giữ ellipsis, runtime-status side giữ không co; section toolbar và Project card metadata được wrap, project heading co/truncate có title attribute giữ tên đầy đủ.
+- Terminal workspace horizontal padding 20 px; Terminal page header cho phép wrap status/title khi chật.
+- Không đổi minimum window 980×660, không đổi breakpoint 980–1050 hiện tại, và không ép Computer Control 2-column grid sang một cột ngoài breakpoint 1120 đã có.
+- UI checker có source assertions cho breakpoint và 3 negative fixtures cho sidebar/gutters/composer padding.
+
+**Giới hạn:** chưa có ảnh chụp/render thật tại 1120×800, 1250×800, 1280×900 hoặc Windows 100/125/150% DPI. Phần này chỉ được đánh dấu hoàn thành ở source-level; responsive visual acceptance vẫn mở.

@@ -610,6 +610,22 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }
   .feature-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (min-width: 1051px) and (max-width: 1280px) {
+  .sidebar:not(.sidebar-collapsed) { width: 242px; min-width: 242px; }
+  .secondary-page { padding-left: 36px; padding-right: 36px; }
+  .chat-context-bar { padding-left: 22px; padding-right: 22px; }
+  .chat-scroll { padding-left: 24px; padding-right: 24px; }
+  .composer-zone { padding-left: 20px; padding-right: 20px; }
+  .context-left { flex: 1; min-width: 0; overflow: hidden; }
+  .context-title, .context-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .context-right { flex: 0 0 auto; }
+  .section-toolbar { flex-wrap: wrap; }
+  .project-card-title { min-width: 0; }
+  .project-card-title h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }
+  .terminal-workspace { padding-left: 20px; padding-right: 20px; }
+  .terminal-page-header { flex-wrap: wrap; }
+}
 @media (max-width: 820px) {
   .sidebar { width: 70px; min-width: 70px; }
   .sidebar .sidebar-brand-copy, .sidebar .new-chat-button span, .sidebar .sidebar-nav-item span, .sidebar .sidebar-section-heading span, .sidebar .sidebar-project span, .sidebar .empty-recents span, .sidebar .profile-copy, .sidebar .profile-settings-icon { display: none; }

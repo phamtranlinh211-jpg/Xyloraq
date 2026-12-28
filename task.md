@@ -141,8 +141,17 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** this is a CSS/source-level responsive refinement; screenshots at 980×660, 1000×800, 1050×800 and 1250×800 with 100/125/150% Windows scaling are still required before the 980–1280 acceptance item is complete.
 
+### P2 — 1051–1280 px desktop layout refinements — 28/12/2026
+- [x] Add an explicit 1051–1280 px breakpoint; keep the expanded sidebar at 242 px while collapsed sidebar remains 70 px.
+- [x] Reduce Secondary page side padding to 36 px, Chat context padding to 22 px, Chat scroll padding to 24 px and Composer horizontal padding to 20 px.
+- [x] Constrain long Chat context/project labels and let section toolbars and Project card metadata wrap without forcing horizontal overflow.
+- [x] Reduce Terminal horizontal workspace padding to 20 px and let its header wrap when title/status compete for space.
+- [x] Extend UI consistency checks with a positive medium-breakpoint contract and negative fixtures for sidebar width and excess gutters.
+
+**Boundary:** this is the 1051–1280 CSS/source slice. Actual screenshots at 1120×800, 1250×800 and 1280×900 with 100/125/150% Windows scaling remain necessary; do not claim full responsive acceptance until visually checked on Windows.
+
 ### P2 — Desktop shell and workflows
-- [~] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths. The 980–1050 px slice now constrains context/project labels and wraps toolbars/card metadata; 1051–1280 px and actual Windows DPI/screenshot acceptance remain open.
+- [~] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths. The 980–1050 px and 1051–1280 px CSS slices now use compact sidebars/gutters and wrap long context/toolbars/metadata; actual Windows DPI/screenshot acceptance remains open.
 - [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
 - [~] Evolve the existing search into a Ctrl+K command palette. Page/project/conversation search, three contextual actions, ArrowUp/Down, Home/End, Enter, Escape and titlebar shortcut discoverability are implemented; fuzzy ranking and page-specific commands remain open.
 - [ ] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states.
