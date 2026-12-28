@@ -188,6 +188,11 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [createTaskRequested, setCreateTaskRequested] = useState(false);
   const [openProjectCreateRequested, setOpenProjectCreateRequested] = useState(false);
+  const [focusProviderSetupRequested, setFocusProviderSetupRequested] = useState(false);
+  const [openMcpServerRequested, setOpenMcpServerRequested] = useState(false);
+  const [scanSkillsRequested, setScanSkillsRequested] = useState(false);
+  const [startTerminalRequested, setStartTerminalRequested] = useState(false);
+  const [captureComputerRequested, setCaptureComputerRequested] = useState(false);
   const searchDialogRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -206,6 +211,7 @@ export default function App() {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false);
+  const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null);
   const streamContentRef = useRef<Map<string, string>>(new Map());
   const persistTimersRef = useRef<Map<string, number>>(new Map());
   const persistWritesRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -222,6 +228,12 @@ export default function App() {
   const acknowledgeProjectCreateRequest = useCallback(() => {
     setOpenProjectCreateRequested(false);
   }, []);
+
+  const acknowledgeProviderSetupRequest = useCallback(() => setFocusProviderSetupRequested(false), []);
+  const acknowledgeMcpServerRequest = useCallback(() => setOpenMcpServerRequested(false), []);
+  const acknowledgeSkillScanRequest = useCallback(() => setScanSkillsRequested(false), []);
+  const acknowledgeTerminalStartRequest = useCallback(() => setStartTerminalRequested(false), []);
+  const acknowledgeComputerCaptureRequest = useCallback(() => setCaptureComputerRequested(false), []);
 
   const nextProviderCatalogGeneration = useCallback((accountId: string) => {
     const next = (providerCatalogGenerationRef.current.get(accountId) ?? 0) + 1;
@@ -327,6 +339,20 @@ export default function App() {
     setAttachments(list);
     return list;
   }, []);
+
+  const retryWorkspaceLoad = useCallback(() => {
+    void Promise.all([refreshProjects(), refreshConversations(), refreshAttachments()])
+      .then(() => {
+        setWorkspaceLoadError(null);
+        setWorkspaceRestoreComplete(true);
+        showToast("Local workspace records refreshed.");
+      })
+      .catch((error) => {
+        const message = errorText(error);
+        setWorkspaceLoadError(message);
+        showToast(`Workspace refresh failed: ${message}`);
+      });
+  }, [refreshProjects, refreshConversations, refreshAttachments, showToast]);
 
   const invokeDatabaseAction = useCallback(async (command: string): Promise<string> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
@@ -558,10 +584,12 @@ export default function App() {
           if (savedProject) setActiveProjectId(savedProject.id);
         }
         if (!active) return;
+        setWorkspaceLoadError(null);
         setWorkspaceRestoreComplete(true);
       } catch (error) {
         if (active) {
           setStorageStatus(null);
+          setWorkspaceLoadError(errorText(error));
           setToast({ id: Date.now(), text: `Local storage could not be initialized: ${errorText(error)}` });
         }
       }
@@ -1171,6 +1199,26 @@ export default function App() {
       detail: "Open the task record form in the current workspace",
       keywords: "new task goal plan record",
     }] : []),
+    ...(activePage === "accounts" && runtimeInfo?.nativeRuntime ? [{
+      id: "focus-provider-setup",
+      label: "Add or configure a provider account",
+      detail: "Focus the existing Provider Hub setup form",
+      keywords: "provider API key credentials account connect",
+    }] : []),
+    ...(activePage === "plugins" && runtimeInfo?.nativeRuntime ? [
+      { id: "open-mcp-server-form", label: "Add an MCP server", detail: "Open local server configuration; does not start the process", keywords: "mcp server add configure command" },
+      { id: "scan-skills", label: "Scan Skills folders", detail: "Refresh local Skills discovery for this project", keywords: "skills scan discover refresh folders" },
+    ] : []),
+    ...(activePage === "terminal" && runtimeInfo?.nativeRuntime ? [{
+      id: "start-terminal-session",
+      label: "Start Terminal session",
+      detail: "Start the selected project shell using current Terminal settings",
+      keywords: "start shell powershell cmd terminal",
+    }] : []),
+    ...(activePage === "computer" && runtimeInfo?.nativeRuntime ? [
+      { id: "capture-desktop", label: "Capture desktop", detail: "Take a one-time capture only while Computer Control is enabled", keywords: "screen screenshot observe capture" },
+      { id: "stop-computer", label: "Emergency Stop Computer Control", detail: "Stop control and discard pending approvals", keywords: "stop emergency disable cancel" },
+    ] : []),
     {
       id: "import-library-files",
       label: "Import files to Library",
@@ -1225,8 +1273,26 @@ export default function App() {
     } else if (actionId === "create-task") {
       setActivePage("tasks");
       setCreateTaskRequested(true);
+    } else if (actionId === "focus-provider-setup") {
+      setFocusProviderSetupRequested(true);
+    } else if (actionId === "open-mcp-server-form") {
+      setOpenMcpServerRequested(true);
+    } else if (actionId === "scan-skills") {
+      setScanSkillsRequested(true);
+    } else if (actionId === "start-terminal-session") {
+      setStartTerminalRequested(true);
+    } else if (actionId === "capture-desktop") {
+      setCaptureComputerRequested(true);
+    } else if (actionId === "stop-computer") {
+      void (async () => {
+        const { invoke, isTauri } = await import("@tauri-apps/api/core");
+        if (!isTauri()) throw new Error("Emergency Stop requires the native desktop runtime.");
+        await invoke("computer_emergency_stop");
+        window.dispatchEvent(new Event("xyloraq-computer-stop"));
+        showToast("Emergency stop active. Pending approvals were discarded.");
+      })().catch((error) => showToast(`Emergency Stop failed: ${errorText(error)}`));
     } else if (actionId === "import-library-files") {
-      navigate("library");
+      if (activePage !== "library") navigate("library");
       void importLibraryFiles().catch((error) => showToast(`Could not import files to Library: ${errorText(error)}`));
     } else if (actionId === "theme-light") {
       setThemePreference("light");
@@ -1351,6 +1417,8 @@ export default function App() {
             ) : activePage === "computer" ? (
               <ComputerControlPanel
                 runtimeReady={runtimeInfo?.nativeRuntime === true}
+                captureRequested={captureComputerRequested}
+                onCaptureRequestHandled={acknowledgeComputerCaptureRequest}
                 onToast={showToast}
               />
             ) : activePage === "tasks" ? (
@@ -1378,6 +1446,15 @@ export default function App() {
                 activeProjectId={activeProjectId}
                 openProjectCreateRequested={openProjectCreateRequested}
                 onProjectCreateRequestHandled={acknowledgeProjectCreateRequest}
+                workspaceReady={workspaceRestoreComplete}
+                workspaceLoadError={workspaceLoadError}
+                onRetryWorkspace={retryWorkspaceLoad}
+                focusProviderSetupRequested={focusProviderSetupRequested}
+                onProviderSetupRequestHandled={acknowledgeProviderSetupRequest}
+                openMcpServerRequested={openMcpServerRequested}
+                onMcpServerRequestHandled={acknowledgeMcpServerRequest}
+                scanSkillsRequested={scanSkillsRequested}
+                onScanSkillsRequestHandled={acknowledgeSkillScanRequest}
                 onToast={showToast}
                 providerStatus={providerStatus}
                 providerAccounts={providerAccounts}
@@ -1418,6 +1495,8 @@ export default function App() {
               dark={dark}
               visible={activePage === "terminal"}
               runtimeReady={runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true}
+              startSessionRequested={startTerminalRequested}
+              onStartSessionRequestHandled={acknowledgeTerminalStartRequest}
               onToast={showToast}
             />
           </div>
@@ -1448,7 +1527,7 @@ export default function App() {
                     {filteredSearchActions.map((action) => (
                       <button type="button" key={action.id} data-search-result="true" onClick={() => runSearchAction(action.id)}>
                         <span className="search-result-copy"><strong>{action.label}</strong><small>{action.detail}</small></span>
-                        <span className="search-result-kind">Action ↵</span>
+                        <span className="search-result-kind">{action.id === "stop-computer" ? "F12" : "Enter ↵"}</span>
                       </button>
                     ))}
                   </div>
