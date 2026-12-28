@@ -5,6 +5,7 @@ import { useAppPreferences } from "./lib/useAppPreferences";
 import { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";
 import { useToast } from "./lib/useToast";
 import { useProviderAccounts } from "./lib/useProviderAccounts";
+import { useWorkspaceCollections } from "./lib/useWorkspaceCollections";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ComputerControlPanel from "./components/ComputerControlPanel";
 import AgentTasksPage from "./components/AgentTasksPage";
@@ -87,6 +88,17 @@ export default function App() {
     removeProviderAccount,
     setDefaultProviderAccount,
   } = useProviderAccounts({ onToast: showToast });
+  const {
+    projects,
+    setProjects,
+    conversations,
+    setConversations,
+    attachments,
+    setAttachments,
+    refreshConversations,
+    refreshProjects,
+    refreshAttachments,
+  } = useWorkspaceCollections();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchDialogRef = useRef<HTMLElement | null>(null);
@@ -96,9 +108,6 @@ export default function App() {
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
-  const [projects, setProjects] = useState<ProjectRecord[]>([]);
-  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
-  const [attachments, setAttachments] = useState<AttachmentRecord[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false);
@@ -106,30 +115,6 @@ export default function App() {
   const streamContentRef = useRef<Map<string, string>>(new Map());
   const persistTimersRef = useRef<Map<string, number>>(new Map());
   const persistWritesRef = useRef<Map<string, Promise<void>>>(new Map());
-  const refreshConversations = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) return [] as ConversationSummary[];
-    const list = await invoke<ConversationSummary[]>("list_conversations", { projectId: null });
-    setConversations(list);
-    return list;
-  }, []);
-
-  const refreshProjects = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) return [] as ProjectRecord[];
-    const list = await invoke<ProjectRecord[]>("list_projects");
-    setProjects(list);
-    return list;
-  }, []);
-
-  const refreshAttachments = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) return [] as AttachmentRecord[];
-    const list = await invoke<AttachmentRecord[]>("list_attachments");
-    setAttachments(list);
-    return list;
-  }, []);
-
   const invokeDatabaseAction = useCallback(async (command: string): Promise<string> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Database backup and recovery require the native Xyloraq desktop app.");
