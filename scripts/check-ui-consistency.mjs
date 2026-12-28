@@ -138,7 +138,36 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, searchPalette, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+function extractRegisteredTauriCommands(source) {
+  const marker = "tauri::generate_handler![";
+  const start = source.indexOf(marker);
+  if (start < 0) return [];
+  const open = source.indexOf("[", start);
+  if (open < 0) return [];
+
+  let depth = 0;
+  let close = -1;
+  for (let index = open; index < source.length; index += 1) {
+    if (source[index] === "[") depth += 1;
+    if (source[index] === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        close = index;
+        break;
+      }
+    }
+  }
+  if (close < 0) return [];
+
+  return source.slice(open + 1, close)
+    .split(/\r?\n/)
+    .map((entry) => entry.trim().replace(/,$/, ""))
+    .filter(Boolean)
+    .map((entry) => entry.split("::").at(-1))
+    .filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
+}
+
+export function validateUiConsistency({ version, rustLib, app, searchPalette, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -202,6 +231,14 @@ export function validateUiConsistency({ version, app, searchPalette, appPreferen
     && toastHook.includes('window.setTimeout(() => setToast(null), 4200)')
     && toastHook.includes('return () => window.clearTimeout(timeout)'),
     'Toast state, timeout cleanup and dismissal must be owned by the isolated notification hook.');
+  const registeredTauriCommands = extractRegisteredTauriCommands(rustLib);
+  const typedTauriCommands = new Set(
+    Array.from(tauriCommands.matchAll(/^  ([a-z][a-z0-9_]*):/gm), (match) => match[1]),
+  );
+  requireCheck(registeredTauriCommands.length > 0
+    && new Set(registeredTauriCommands).size === registeredTauriCommands.length
+    && registeredTauriCommands.every((command) => typedTauriCommands.has(command)),
+    'Every command registered in Rust generate_handler! must have a unique argument/result contract in TauriCommandMap.');
   requireCheck(tauriCommands.includes('export interface TauriCommandMap {')
     && tauriCommands.includes('get_runtime_info: { args: NoArgs; result: NativeRuntimeInfo }')
     && tauriCommands.includes('list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] }')
@@ -676,6 +713,7 @@ export function validateUiConsistency({ version, app, searchPalette, appPreferen
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    rustLib: 'tauri::generate_handler![\n get_runtime_info,\n workspace::list_projects,\n]',
     ipcTypes: `export interface ComputerStatus {} export interface ComputerActionInput {} export interface McpServerRecord {} export interface SkillRecord {} export interface TerminalSessionInfo {} export interface DeveloperCommandResult {} export interface FallbackCandidate {} export interface LegacyOpenAIModel {} export interface LegacyOpenAIChatRequest {}`,
     tauriCommands: `export interface TauriCommandMap { list_agent_tasks: { args: NoArgs; result: AgentTaskSummary[] }; computer_set_enabled: { args: { enabled: boolean; expectedGeneration: number }; result: ComputerStatus }; save_mcp_server: { args: { input: SaveMcpServerInput }; result: McpServerRecord }; scan_skills: { args: { projectId: string | null }; result: string[] }; create_terminal_session: { args: { request: CreateTerminalRequest }; result: TerminalSessionInfo }; run_prepared_project_check: { args: { proposalId: string }; result: DeveloperCommandResult }; backup_database: { args: NoArgs; result: string }; rank_provider_fallbacks: { args: { requested: AiModel; catalog: AiModel[]; excludedKeys: string[] }; result: FallbackCandidate[] }; save_openai_api_key: { args: { apiKey: string }; result: void }; remove_openai_api_key: { args: NoArgs; result: void }; fetch_openai_models: { args: NoArgs; result: LegacyOpenAIModel[] }; send_openai_message: { args: { request: LegacyOpenAIChatRequest }; result: void }; cancel_openai_request: { args: { requestId: string }; result: boolean }; delete_project: { args: { projectId: string }; result: void }; rename_conversation: { args: { conversationId: string; title: string }; result: void }; delete_conversation: { args: { conversationId: string }; result: void }; save_task_checkpoint: { args: { taskId: string; conversationId: string | null; status: string; stateJson: string }; result: void }; load_task_checkpoint: { args: { taskId: string }; result: string | null }; delete_task_checkpoint: { args: { taskId: string }; result: void }; get_workspace_tool_catalog: { args: { projectId: string }; result: unknown[] }; get_runtime_info: { args: NoArgs; result: NativeRuntimeInfo }; list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] }; save_message: { args: SaveMessageInput; result: void }; send_provider_message: { args: { request: ProviderChatRequest }; result: void }; } export function invokeTyped<K extends TauriCommandName>(invoke, command, args) { return invoke(command, args); }`,
     conversationActions: `export function useConversationActions({ activeRequestId, activeProjectId }) { const openConversation = async (conversationId) => { await invokeTyped(invoke, "cancel_provider_request", { requestId: activeRequestId }); const data = await invokeTyped(invoke, "load_conversation", { conversationId }); mapPersistedMessages(data); setActiveRequestId(null); }; const startNewChat = async () => { const conversation = await invokeTyped(invoke, "create_conversation", { projectId: activeProjectId }); await refreshConversations(); setActiveRequestId(null); }; }`,
@@ -887,6 +925,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['stylesheet feature layer import missing', { ...fixture, stylesEntry: fixture.stylesEntry.replace('@import "./feature-styles.css";\n', '') }],
     ['toast timeout lacks cleanup', { ...fixture, toastHook: fixture.toastHook.replace('return () => window.clearTimeout(timeout);', '') }],
     ['Agent task bypasses typed IPC', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('invokeTyped(invoke, "start_agent_run", {', 'invoke("start_agent_run", {') }],
+    ['Rust handler lacks typed contract', { ...fixture, rustLib: fixture.rustLib.replace('workspace::list_projects', 'workspace::unmapped_command') }],
     ['provider catalog stale-response guard missing', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;', '') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
@@ -952,6 +991,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
 const pkg = JSON.parse(read('package.json'));
 const errors = validateUiConsistency({
   version: pkg.version,
+  rustLib: read('src-tauri/src/lib.rs'),
   app: read('src/App.tsx'),
   searchPalette: read('src/components/SearchPalette.tsx'),
   appPreferences: read('src/lib/useAppPreferences.ts'),
