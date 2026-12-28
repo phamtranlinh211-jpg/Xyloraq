@@ -148,7 +148,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Search projects by name/root path and conversations by title/preview/linked project; route selection through the existing open handlers.
 - [x] Use the existing `--weight-regular` token for search-result subtitles; avoid introducing an undefined font-weight alias.
 
-**Scope boundary:** Ctrl+K now searches pages, projects and conversations and exposes three contextual workspace actions. Richer action groups, fuzzy ranking and page-specific commands remain open in P2.
+**Scope boundary:** Ctrl+K now searches pages, projects and conversations with Vietnamese-normalized ranking, exposes the current page’s available contextual actions for Projects, Tasks, Accounts, Plugins, Library, Terminal and Computer Control, and routes each action through its existing handler. The command palette source scope is complete; keyboard, focus restoration and Narrator behavior remain part of consolidated Windows acceptance.
 
 ### P2 — 980–1050 px desktop layout refinements — 28/12/2026
 - [x] Keep the sidebar at 224 px and secondary-page side padding at 28 px within the existing 1050 px breakpoint.
@@ -2135,4 +2135,4 @@ Acceptance:
 - [x] Add safe retry and visible load errors for Projects, Library, Tasks, Plugins and Computer Control.
 - [x] Normalize search and MCP dialog sizing with shared tokens and responsive page-header/state wrapping.
 - [x] Add page-scoped Ctrl+K commands for Provider Hub setup, MCP server form, Skills scan, Terminal session start, one-time desktop capture and Emergency Stop. Existing handlers and Computer Control approval remain authoritative.
-- [ ] Windows runtime, Narrator, focus restoration, DPI and screenshot acceptance remains in the single consolidated test pass.
+- [!] Windows runtime, Narrator, focus restoration, DPI and screenshot acceptance remains in the single consolidated test pass; this is the remaining P2 exit gate, not an unfinished source implementation.
