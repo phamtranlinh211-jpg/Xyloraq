@@ -1382,3 +1382,16 @@ Source audit phát hiện hai class button được dùng nhưng chưa có CSS v
 ### Destructive button checker repair — 28/12/2026
 
 Quality checks #275 failed at the new danger-variant assertion because it referred to undeclared local names `terminal` and `agent`, and the valid self-test fixture did not yet contain the two component class names. Đã chuyển assertion sang các input chính thức `terminalWorkspace`/`agentTasksPage` và thêm nút filled/outline tương ứng vào fixture hợp lệ; negative fixtures tiếp tục kiểm tra việc mất CSS treatment.
+
+
+### P2 — Ctrl+K page-search keyboard navigation — 28/12/2026
+
+Đã nâng search Ctrl+K hiện có theo hướng keyboard-first mà không đổi danh sách trang hay quyền điều hướng:
+- ArrowDown/ArrowUp chuyển focus từ search input vào kết quả và giữa các nút; điều hướng vòng ở hai đầu danh sách.
+- Home/End nhảy tới kết quả đầu/cuối khi một kết quả đang được focus.
+- Enter dùng native activation của button đang focus để gọi đúng `navigate(page)`; không mô phỏng click hay thay đổi route logic.
+- Escape vẫn đóng dialog; Tab/Shift+Tab vẫn dùng focus trap hiện có; khi đóng vẫn trả focus về control đã mở search.
+- Footer hiển thị hướng dẫn phím tắt cho thao tác tìm trang.
+- UI consistency checker có assertion và negative fixtures cho ArrowDown, selector result và keyboard-help copy.
+
+**Giới hạn phạm vi:** đây mới là bước keyboard selection cho page navigation. Chưa triển khai tìm Projects/Conversations/Actions, contextual commands hoặc shortcut palette đầy đủ. Cần kiểm tra thực tế keyboard/screen reader trên Windows trước khi coi P2 search accessibility là nghiệm thu hoàn tất.

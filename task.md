@@ -118,10 +118,19 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** source variants and theme mappings are checked; color contrast and forced-colors rendering still need Windows screenshot review.
 
+### P2 — Ctrl+K page-search keyboard navigation — 28/12/2026
+- [x] Keep the existing local page filter and navigation targets.
+- [x] Add ArrowDown/ArrowUp navigation from the search input through result buttons; wrap at either end.
+- [x] Add Home/End jump to the first/last result when a result has focus; Enter uses native button activation to open the focused page.
+- [x] Preserve Escape dismissal, Tab focus containment, close button and focus restoration; add a visible keyboard-help hint.
+- [x] Extend UI consistency source checks and negative fixtures for arrow navigation, result markers and keyboard-help copy.
+
+**Scope boundary:** this is the first keyboard-operable page-navigation step for Ctrl+K, not yet the full command palette. Project/conversation/action search, contextual commands and shortcut discoverability remain open in P2.
+
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
 - [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.
-- [ ] Evolve the existing search into Ctrl+K command palette with keyboard selection, Escape, contextual actions and shortcut discoverability.
+- [~] Evolve the existing search into a Ctrl+K command palette. Page results now support ArrowUp/Down, Home/End, Enter and Escape; project/conversation/action search, contextual actions and shortcut discoverability remain open.
 - [ ] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states.
 - [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
 - [ ] Ensure MCP UI never merges configured/connected/trusted/enabled/approved states.

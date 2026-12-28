@@ -78,6 +78,15 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
   requireCheck(app.includes('const activeDialog: HTMLElement = dialog;')
     && app.includes('activeDialog.querySelectorAll') && app.includes('activeDialog.addEventListener("keydown", keepFocusInside)'),
     'The search dialog focus trap must capture a non-null HTMLElement before registering its keyboard callback.');
+  requireCheck(app.includes('button[data-search-result="true"]:not([disabled])')
+    && app.includes('event.key === "ArrowDown"')
+    && app.includes('event.key === "ArrowUp"')
+    && app.includes('event.key === "Home"')
+    && app.includes('event.key === "End"')
+    && app.includes('results[nextIndex].focus()')
+    && app.includes('data-search-result="true" onClick={() => navigate(page)}')
+    && app.includes('↑ ↓ Move · Home/End Jump · Enter Open · Esc Close'),
+    'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
   requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
     && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
     'The Terminal approval focus trap must capture a non-null HTMLDivElement before registering its keyboard callback.');
@@ -167,7 +176,15 @@ if (process.argv.includes('--self-test')) {
     version: '1.0.0',
     computerControl: '<button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button>',
-    app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);`,
+    app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);
+const searchResults = activeDialog.querySelectorAll<HTMLButtonElement>("button[data-search-result=\"true\"]:not([disabled])");
+if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+  const nextIndex = 0;
+  searchResults[nextIndex].focus();
+}
+if (event.key === "Home" || event.key === "End") searchResults[0].focus();
+<button type="button" data-search-result="true" onClick={() => navigate(page)} />
+↑ ↓ Move · Home/End Jump · Enter Open · Esc Close`,
     terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button>`, 
     secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button>',
@@ -189,6 +206,9 @@ if (process.argv.includes('--self-test')) {
     ['stale sidebar name', { ...fixture, sidebar: 'List Account' }],
     ['stale provider sub-version', { ...fixture, secondaryPage: fixture.secondaryPage.replace('title: "Accounts"', 'title: "Accounts", label: "Provider Hub · 0.7.0"') }],
     ['false unread indicator', { ...fixture, titleBar: `${fixture.titleBar}<span className="notification-dot" />` }],
+    ['search ArrowDown navigation missing', { ...fixture, app: fixture.app.replace('event.key === "ArrowDown"', 'event.key === "ArrowRight"') }],
+    ['search result selector missing', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
+    ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open · Esc Close', 'ESC to close') }],
     ['unnamed complete-step icon action', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-label="Mark step complete"', 'title="Mark step complete"') }],
     ['unnamed skip-step icon action', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-label="Skip step"', 'title="Skip step"') }],
     ['unnamed Terminal refresh icon action', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('aria-label="Refresh project checks"', '') }],

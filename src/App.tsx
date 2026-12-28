@@ -763,6 +763,37 @@ export default function App() {
         setSearchOpen(false);
         return;
       }
+      if (
+        event.key === "ArrowDown"
+        || event.key === "ArrowUp"
+        || event.key === "Home"
+        || event.key === "End"
+      ) {
+        const results = Array.from(activeDialog.querySelectorAll<HTMLButtonElement>(
+          'button[data-search-result="true"]:not([disabled])',
+        ));
+        if (!results.length) return;
+
+        const activeElement = document.activeElement;
+        const activeResultIndex = results.findIndex((button) => button === activeElement);
+        const isSearchInput = activeElement === searchInputRef.current;
+
+        if (event.key === "Home" || event.key === "End") {
+          if (activeResultIndex < 0) return;
+          event.preventDefault();
+          results[event.key === "Home" ? 0 : results.length - 1].focus();
+          return;
+        }
+
+        if (!isSearchInput && activeResultIndex < 0) return;
+        event.preventDefault();
+        const nextIndex = isSearchInput
+          ? (event.key === "ArrowDown" ? 0 : results.length - 1)
+          : (activeResultIndex + (event.key === "ArrowDown" ? 1 : -1) + results.length) % results.length;
+        results[nextIndex].focus();
+        return;
+      }
+
       if (event.key !== "Tab") return;
 
       const focusable = Array.from(activeDialog.querySelectorAll<HTMLElement>(
@@ -940,12 +971,12 @@ export default function App() {
             <div className="search-modal-label">NAVIGATION</div>
             <div className="search-results">
               {filteredSearchPages.length ? filteredSearchPages.map(([page, label]) => (
-                <button type="button" key={page} onClick={() => navigate(page)}>
+                <button type="button" key={page} data-search-result="true" onClick={() => navigate(page)}>
                   <span>{label}</span><span>Open ↵</span>
                 </button>
               )) : <div className="search-no-results">No matching pages.</div>}
             </div>
-            <div className="search-modal-footer"><span>ESC to close</span><span>Navigation search · local only</span></div>
+            <div className="search-modal-footer"><span>↑ ↓ Move · Home/End Jump · Enter Open · Esc Close</span><span>Page search · local only</span></div>
           </section>
         </div>
       )}
