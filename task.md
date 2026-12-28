@@ -21,7 +21,7 @@
 - [x] Calculate preliminary contrast ratios for the light/dark semantic text and accent tokens; flag pairings that need rendered-use verification.
 - [x] Verify the existing CI baseline on the current source head: Windows build #105, Quality checks #102 and Format Rust sources #65 passed on `600b2e9`.
 - [x] Inspect keyboard shortcuts, dialog focus handling, custom popovers, Chat scroll-follow logic, page-specific text-size hotspots and hidden Terminal initialization; record source-confirmed risks.
-- [x] Add a guided Windows P0 collector for app-window screenshots, DPI metadata and process-tree CPU/memory samples; include Windows PowerShell parsing and native interop compilation checks in the Windows build workflow.
+- [x] Add a guided Windows P0 collector for app-window screenshots, DPI/monitor and hardware metadata plus process-tree CPU/memory samples; include Windows PowerShell parsing and native interop compilation checks in the Windows build workflow.
 - [ ] Capture all nine pages in light/dark at 1440×920 using `scripts/measure-ui-baseline.ps1`; save its local `session.json`, CSV and labelled screenshots.
 - [ ] Capture focused layout screenshots at 980×660, 1280×800 and 1920×1080 for Chat, Tasks, Terminal and Computer Control; inspect 100%, 125% and 150% display scaling.
 - [ ] Measure cold start, page switching, chat streaming, idle/active CPU, full WebView2 process-group memory and large-history/log rendering on a documented Windows 10/11 test machine.
