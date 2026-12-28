@@ -416,6 +416,17 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** this is a feature-component extraction. Project creation/opening authority remains in `useProjectActions`; the component retains only its page-local form state and view. No project files are copied or granted to an Agent by this change.
 
+#### P4 slice 28 — Library feature boundary — 28/12/2026
+- [x] Extract the Library file-reference list, empty state, metadata disclosure, import control and removal affordance into `src/components/LibraryPage.tsx`.
+- [x] Move Library-local import busy state, error toast handling and byte-size formatting with the component; keep `useLibraryActions` as the command/action owner.
+- [x] Pass attachments and import/remove callbacks through one `libraryPage` prop object instead of exposing individual Library callbacks on the generic SecondaryPage interface.
+- [x] Keep LibraryPage mounted across Projects/Library/Plugins/Accounts/Settings navigation and return null while inactive, preserving the same local busy-state lifecycle without rendering inactive Library DOM.
+- [x] Preserve the existing file-reference-only copy, metadata values, byte units, import error message and removal callback behavior.
+- [x] Extend the source checker with Library component ownership, nested props, persistent mounting and negative fixtures for unmount/state/callback regressions.
+- [!] TypeScript/Vite build, import picker cancellation/error, attachment removal and secondary-route state behavior remain for the single deferred verification pass; no tests were run in this source-editing round.
+
+**Boundary:** this extracts the Library view and its local interaction state only. `useLibraryActions` still owns native IPC and attachment refresh; no file contents are copied, indexed, uploaded or exposed to an AI provider by this change.
+
 ### P5 — Automated tests and accessibility
 - [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.
 - [ ] Add Tauri E2E coverage with WebdriverIO @wdio/tauri-service for core native workflows.

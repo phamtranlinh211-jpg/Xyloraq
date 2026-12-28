@@ -2185,3 +2185,14 @@ Các nhánh Chat, Computer Control, Tasks và SecondaryPage giữ nguyên dữ l
 Để không làm mất bản nháp form khi chuyển qua lại giữa Projects, Accounts, Library và Settings, `ProjectsPage` vẫn được giữ mount trong `SecondaryPage`; khi không hoạt động, component trả về `null`. Vì vậy nội dung và `ProjectPermissionPanel` không được mount ở trang khác, nhưng state form vẫn còn. Luồng thành công giữ nguyên thứ tự: tạo record, reset form, rồi gọi callback mở project hiện có.
 
 Đã thêm source guard và negative fixtures cho ranh giới component, giữ state, thứ tự tạo/mở project và việc chỉ mount permission panel khi Projects đang hoạt động. Chưa chạy checker/typecheck/build/test; các phần tương tác cần xác nhận trong lượt nghiệm thu tổng hợp.
+
+
+### P4 — Library feature boundary — 28/12/2026
+
+Đã thêm `src/components/LibraryPage.tsx`, chuyển phần hiển thị Library và state tương tác cục bộ ra khỏi `SecondaryPage.tsx`:
+- Component sở hữu danh sách file reference, trạng thái rỗng, metadata disclosure, nút import/remove, busy state khi mở file picker và định dạng B/KB/MB/GB.
+- Import vẫn gọi callback `onImportFiles`, giữ toast lỗi hiện tại và reset busy state trong `finally`; remove vẫn gọi `onRemoveAttachment(file.id)` như trước.
+- `SecondaryPage` nhận nhóm dữ liệu/callback qua object `libraryPage`, song song với `projectsPage`; `App` chỉ ghép props từ `useWorkspaceCollections` và `useLibraryActions`.
+- `LibraryPage` luôn mounted trong `SecondaryPage` nhưng trả `null` khi không active, nên busy state/page-local lifecycle được bảo toàn mà không render Library DOM ở các trang khác.
+
+Đã mở rộng `scripts/check-ui-consistency.mjs` với source contract và negative fixtures cho ownership, nested props, persistent mounting, busy-state cleanup và attachment-removal callback. Chưa chạy checker, TypeScript/Vite build hoặc test theo yêu cầu; cần xác minh file picker cancel/error, removal và chuyển trang trong lượt nghiệm thu tổng hợp.

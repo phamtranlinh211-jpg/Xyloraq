@@ -5,15 +5,10 @@ import { listen } from "@tauri-apps/api/event";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import {
   Bot,
-  BookOpen,
   CheckCircle2,
   CircleHelp,
   Database,
-  FileText,
   HardDrive,
-  Trash2,
-  Layers,
-  Plus,
   RefreshCw,
   Download,
   Settings2,
@@ -22,7 +17,8 @@ import {
 import ProviderHubPanel from "./ProviderHubPanel";
 import PluginsPanel from "./PluginsPanel";
 import ProjectsPage, { type ProjectsPageProps } from "./ProjectsPage";
-import type { AiModel, AttachmentRecord, MotionPreference, Page, ProviderAccount, ProviderStatus, SaveProviderAccountInput, StorageStatus, ThemePreference } from "../lib/types";
+import LibraryPage, { type LibraryPageProps } from "./LibraryPage";
+import type { AiModel, MotionPreference, Page, ProviderAccount, ProviderStatus, SaveProviderAccountInput, StorageStatus, ThemePreference } from "../lib/types";
 
 interface SecondaryPageProps {
   page: Exclude<Page, "chat" | "tasks" | "terminal" | "computer">;
@@ -46,10 +42,8 @@ interface SecondaryPageProps {
   onRemoveProviderAccount: (account: ProviderAccount) => Promise<void>;
   onSetDefaultProviderAccount: (account: ProviderAccount) => Promise<void>;
   projectsPage: Omit<ProjectsPageProps, "active">;
-  attachments: AttachmentRecord[];
+  libraryPage: Omit<LibraryPageProps, "active">;
   storageStatus: StorageStatus | null;
-  onImportFiles: () => Promise<void>;
-  onRemoveAttachment: (attachmentId: string) => Promise<void>;
   onBackupDatabase: () => Promise<string>;
   onCheckDatabaseIntegrity: () => Promise<string>;
   onVerifyDatabaseBackup: () => Promise<string>;
@@ -107,10 +101,8 @@ export default function SecondaryPage({
   onRemoveProviderAccount,
   onSetDefaultProviderAccount,
   projectsPage,
-  attachments,
+  libraryPage,
   storageStatus,
-  onImportFiles,
-  onRemoveAttachment,
   onBackupDatabase,
   onCheckDatabaseIntegrity,
   onVerifyDatabaseBackup,
@@ -118,23 +110,11 @@ export default function SecondaryPage({
   onCancelDatabaseRestore,
 }: SecondaryPageProps) {
   const meta = pageMeta[page];
-  const [libraryBusy, setLibraryBusy] = useState(false);
   const [databaseBusy, setDatabaseBusy] = useState<"backup" | "check" | "verify" | "restore" | "cancel" | null>(null);
   const [updateBusy, setUpdateBusy] = useState<"check" | "install" | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
   const [updateProgress, setUpdateProgress] = useState<number | null>(null);
   const credentialStoreAvailable = providerStatus?.credentialStoreAvailable === true;
-
-  async function importFiles() {
-    setLibraryBusy(true);
-    try {
-      await onImportFiles();
-    } catch (error) {
-      onToast(error instanceof Error ? error.message : String(error));
-    } finally {
-      setLibraryBusy(false);
-    }
-  }
 
   async function runDatabaseAction(action: "backup" | "check" | "verify" | "restore" | "cancel") {
     if (databaseBusy) return;
@@ -211,13 +191,6 @@ export default function SecondaryPage({
     }
   }
 
-  function formatBytes(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-    return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-  }
-
   return (
     <div className="secondary-page">
       <div className="secondary-page-scroll">
@@ -256,38 +229,7 @@ export default function SecondaryPage({
 
         <ProjectsPage active={page === "projects"} {...projectsPage} />
 
-        {page === "library" && (
-          <>
-            <div className="section-toolbar">
-              <div className="toolbar-label">{attachments.length} library item{attachments.length === 1 ? "" : "s"} · Metadata only</div>
-              <button className="secondary-button" type="button" onClick={() => void importFiles()} disabled={libraryBusy}><Plus size={15} /> {libraryBusy ? "Opening..." : "Add files"}</button>
-            </div>
-            {attachments.length ? (
-              <div className="library-list">
-                {attachments.map((file) => (
-                  <article className="library-file-row" key={file.id}>
-                    <span className="library-file-icon"><FileText size={17} /></span>
-                    <div className="library-file-copy"><strong>{file.displayName}</strong><small title={file.filePath}>{file.filePath}</small></div>
-                    <span className="library-file-size">{formatBytes(file.sizeBytes)}</span>
-                    <button className="icon-danger-button" type="button" aria-label={`Remove ${file.displayName} from Library`} title="Remove from Library" onClick={() => void onRemoveAttachment(file.id)}><Trash2 size={14} /></button>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="empty-page-card">
-                <div className="empty-page-icon"><BookOpen size={23} /></div>
-                <h3>Your library starts here</h3>
-                <p>Add documents and source files. This version stores local file references and metadata only; files are not copied, indexed or uploaded to an AI provider.</p>
-                <button className="secondary-button" type="button" onClick={() => void importFiles()} disabled={libraryBusy}><Plus size={15} /> Add files</button>
-              </div>
-            )}
-            <div className="feature-strip">
-              <div><FileText size={17} /><strong>File references</strong><small>Original files stay in place</small></div>
-              <div><Database size={17} /><strong>Local metadata</strong><small>Name, path, type and size</small></div>
-              <div><Layers size={17} /><strong>Collections</strong><small>Project grouping foundation</small></div>
-            </div>
-          </>
-        )}
+        <LibraryPage active={page === "library"} {...libraryPage} />
 
         {page === "plugins" && (
           <PluginsPanel

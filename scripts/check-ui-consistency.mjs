@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, projectsPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -237,6 +237,26 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && projectsPage.includes('await onSelectProject(project.id);')
     && projectsPage.includes('<ProjectPermissionPanel projectId={project.id} runtimeReady={runtimeReady} onToast={onToast} />'),
     'Projects page UI and registration flow must live in an always-mounted feature component, retain its draft state across secondary-page switches, and mount permission panels only while active.');
+  requireCheck(app.includes('libraryPage: {')
+    && app.includes('onImportFiles: importLibraryFiles,')
+    && app.includes('onRemoveAttachment: removeLibraryAttachment,')
+    && secondaryPage.includes('import LibraryPage, { type LibraryPageProps } from "./LibraryPage";')
+    && secondaryPage.includes('libraryPage: Omit<LibraryPageProps, "active">;')
+    && secondaryPage.includes('<LibraryPage active={page === "library"} {...libraryPage} />')
+    && !secondaryPage.includes('const [libraryBusy')
+    && !secondaryPage.includes('async function importFiles(')
+    && !secondaryPage.includes('function formatBytes(')
+    && libraryPage.includes('export interface LibraryPageProps')
+    && libraryPage.includes('const [libraryBusy, setLibraryBusy] = useState(false);')
+    && libraryPage.includes('if (!active) return null;')
+    && libraryPage.includes('await onImportFiles();')
+    && libraryPage.includes('onToast(error instanceof Error ? error.message : String(error));')
+    && libraryPage.includes('setLibraryBusy(false);')
+    && libraryPage.includes('onRemoveAttachment(file.id)')
+    && libraryPage.includes('formatBytes(file.sizeBytes)')
+    && libraryPage.includes('1024 * 1024')
+    && libraryPage.includes('1024 * 1024 * 1024'),
+    'Library list/import/remove UI and local busy state must live in an always-mounted LibraryPage, with size formatting and existing error feedback preserved.');
   requireCheck(app.includes('import AppPageContent, { type AppPageContentProps } from "./components/AppPageContent";')
     && app.includes('<AppPageContent')
     && !app.includes('<main className="main-panel">')
@@ -990,7 +1010,7 @@ const { normalizedSearchQuery, filteredSearchPages, filteredSearchProjects, filt
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();
 const { chooseProjectFolder, createProject, openProject, openProjectInTerminal } = useProjectActions({ activeRequestId, openConversation, refreshConversations, refreshProjects, setActiveRequestId, setActiveProjectId, setActiveConversationId, setMessages, setActivePage, setSearchOpen, showToast });
-const { importLibraryFiles, removeLibraryAttachment } = useLibraryActions({ refreshAttachments, onToast: showToast });\nconst secondaryPageProps = { projectsPage: { projects, runtimeReady: runtimeInfo?.nativeRuntime === true, onToast: showToast, onChooseProjectFolder: chooseProjectFolder, onCreateProject: createProject, onSelectProject: openProject }, attachments, storageStatus };\nuseWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
+const { importLibraryFiles, removeLibraryAttachment } = useLibraryActions({ refreshAttachments, onToast: showToast });\nconst secondaryPageProps = { projectsPage: { projects, runtimeReady: runtimeInfo?.nativeRuntime === true, onToast: showToast, onChooseProjectFolder: chooseProjectFolder, onCreateProject: createProject, onSelectProject: openProject }, libraryPage: { attachments, onToast: showToast, onImportFiles: importLibraryFiles, onRemoveAttachment: removeLibraryAttachment }, storageStatus };\nuseWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
 useNativeRuntime({ refreshProviderAccounts, setRuntimeInfo, setProviderStatus, setStorageStatus, setProjects, setConversations, setAttachments, setActiveConversationId, setActiveProjectId, setMessages, setWorkspaceRestoreComplete, onToast: showToast });
 const activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside); if (event.isComposing || event.keyCode === 229) return;
 const results = Array.from(activeDialog.querySelectorAll<HTMLButtonElement>('button[data-search-result="true"]:not([disabled])'));
@@ -1024,7 +1044,11 @@ const searchResultAnnouncement = normalizedSearchQuery ? (searchResultCount === 
 function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); else if (actionId === "open-project-terminal" && activeProjectId) void openProjectInTerminal(activeProjectId).catch(() => {}); else if (actionId === "return-personal-workspace") returnToPersonalWorkspace(); else if (actionId === "import-library-files") { navigate("library"); void importLibraryFiles().catch((error) => showToast(errorText(error))); } else if (actionId === "theme-light") setThemePreference("light"); else if (actionId === "theme-dark") setThemePreference("dark"); else if (actionId === "theme-system") setThemePreference("system"); }
 <button data-search-result="true" onClick={() => runSearchAction(action.id)} />`,
     terminalWorkspace: `import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "create_terminal_session", { request }); void invokeTyped(invoke, "run_prepared_project_check", { proposalId }); const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span><section className="developer-tool-card" aria-busy={checksBusy}><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">Inspecting project...</div><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div></section>`, 
-    secondaryPage: `import { invokeTyped } from "../lib/tauriCommands"; import ProjectsPage, { type ProjectsPageProps } from "./ProjectsPage"; void invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version }); accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
+    secondaryPage: `import { invokeTyped } from "../lib/tauriCommands"; import ProjectsPage, { type ProjectsPageProps } from "./ProjectsPage"; import LibraryPage, { type LibraryPageProps } from "./LibraryPage"; void invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version }); accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
+interface SecondaryPageProps { projectsPage: Omit<ProjectsPageProps, "active">; libraryPage: Omit<LibraryPageProps, "active">; }
+<ProjectsPage active={page === "projects"} {...projectsPage} />
+<LibraryPage active={page === "library"} {...libraryPage} />
+<div className="section-toolbar"></div>`,
 interface SecondaryPageProps { projectsPage: Omit<ProjectsPageProps, "active">; }
 <ProjectsPage active={page === "projects"} {...projectsPage} />
 <div className="section-toolbar"></div>
@@ -1038,6 +1062,15 @@ async function chooseFolder() { const folder = await onChooseProjectFolder(); if
 async function submitProject(event: FormEvent<HTMLFormElement>) { const project = await onCreateProject(projectName.trim(), selectedFolder.path, projectInstructions.trim()); setProjectFormOpen(false); setProjectName(""); setProjectInstructions(""); setSelectedFolder(null); await onSelectProject(project.id); }
 if (!active) return null;
 <ProjectsPage><form onSubmit={submitProject}><button onClick={chooseFolder}>Browse</button></form><ProjectPermissionPanel projectId={project.id} runtimeReady={runtimeReady} onToast={onToast} /></ProjectsPage>
+}`,
+    libraryPage: `export interface LibraryPageProps { active: boolean; attachments: AttachmentRecord[]; onToast: (message: string) => void; onImportFiles: () => Promise<void>; onRemoveAttachment: (attachmentId: string) => Promise<void>; }
+export default function LibraryPage({ active, attachments, onToast, onImportFiles, onRemoveAttachment }: LibraryPageProps) {
+const [libraryBusy, setLibraryBusy] = useState(false);
+async function importFiles() { setLibraryBusy(true); try { await onImportFiles(); } catch (error) { onToast(error instanceof Error ? error.message : String(error)); } finally { setLibraryBusy(false); } }
+function formatBytes(bytes: number) { if (bytes < 1024) return "B"; if (bytes < 1024 * 1024) return "KB"; if (bytes < 1024 * 1024 * 1024) return "MB"; return "GB"; }
+if (!active) return null;
+{attachments.map((file) => <button onClick={() => void onRemoveAttachment(file.id)}>{formatBytes(file.sizeBytes)}</button>)}
+<button onClick={() => void importFiles()} disabled={libraryBusy} />
 }`,
     projectPermissionPanel: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "get_project_permissions", { projectId }); void invokeTyped(invoke, "set_project_permissions", { projectId, readAccess, writeAccess });`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
@@ -1078,6 +1111,10 @@ if (!active) return null;
     ['App page rendering moved back into the shell', { ...fixture, app: fixture.app.replace('<AppPageContent', '<main className="main-panel"') }],
     ['Terminal page is no longer mounted while hidden', { ...fixture, appPageContent: fixture.appPageContent.replace('<TerminalWorkspace {...terminal} />', '') }],
     ['Projects page unmounts during secondary-page navigation', { ...fixture, secondaryPage: fixture.secondaryPage.replace('<ProjectsPage active={page === "projects"} {...projectsPage} />', '{page === "projects" && <ProjectsPage active={page === "projects"} {...projectsPage} />}') }],
+    ['Library page unmounts during secondary-page navigation', { ...fixture, secondaryPage: fixture.secondaryPage.replace('<LibraryPage active={page === "library"} {...libraryPage} />', '{page === "library" && <LibraryPage active={page === "library"} {...libraryPage} />}') }],
+    ['Library page loses local import busy state', { ...fixture, libraryPage: fixture.libraryPage.replace('const [libraryBusy, setLibraryBusy] = useState(false);', '') }],
+    ['Library import does not clear busy state after failure', { ...fixture, libraryPage: fixture.libraryPage.replace('finally { setLibraryBusy(false); }', '') }],
+    ['Library attachment removal callback is lost', { ...fixture, libraryPage: fixture.libraryPage.replace('onRemoveAttachment(file.id)', 'removeAttachment(file.id)') }],
     ['Projects page loses local form state', { ...fixture, projectsPage: fixture.projectsPage.replace('const [projectFormOpen, setProjectFormOpen] = useState(false);', '') }],
     ['Project creation no longer opens the created workspace', { ...fixture, projectsPage: fixture.projectsPage.replace('await onSelectProject(project.id);', 'setProjectFormOpen(false);') }],
     ['Project permission panel mounts outside the active Projects page', { ...fixture, projectsPage: fixture.projectsPage.replace('if (!active) return null;', 'if (false) return null;') }],
@@ -1265,6 +1302,7 @@ const errors = validateUiConsistency({
   projectPermissionPanel: read('src/components/ProjectPermissionPanel.tsx'),
   secondaryPage: read('src/components/SecondaryPage.tsx'),
   projectsPage: read('src/components/ProjectsPage.tsx'),
+  libraryPage: read('src/components/LibraryPage.tsx'),
   titleBar: read('src/components/TitleBar.tsx'),
   sidebar: read('src/components/Sidebar.tsx'),
   chatWorkspace: read('src/components/ChatWorkspace.tsx'),
