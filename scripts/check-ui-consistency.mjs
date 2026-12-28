@@ -356,9 +356,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && sidebar.includes('aria-valuemin={MIN_SIDEBAR_WIDTH}')
     && sidebar.includes('aria-valuemax={MAX_SIDEBAR_WIDTH}')
     && sidebar.includes('onPointerMove={handleResizePointerMove}')
-    && sidebar.includes('resizeDragRef.current = {')
-    && sidebar.includes('startWidth: expandedWidth')
-    && sidebar.includes('drag.startWidth + event.clientX - drag.startX')
+    && sidebar.includes('dataset.resizeStartWidth = String(expandedWidth)')
+    && sidebar.includes('dataset.resizeStartX = String(event.clientX)')
+    && sidebar.includes('startWidth + event.clientX - startX')
     && sidebar.includes('event.key === "ArrowLeft"')
     && styles.includes('.sidebar-resize-handle:focus-visible')
     && styles.includes('min-height: 24px;'),
@@ -1474,7 +1474,7 @@ if (!active) return null;
 }`,
     projectPermissionPanel: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "get_project_permissions", { projectId }); void invokeTyped(invoke, "set_project_permissions", { projectId, readAccess, writeAccess });<span>{!runtimeReady ? "Native runtime required" : permissions ? "Explicit permission" : "Loading permissions"}</span><input type="checkbox" checked={permissions?.readAccess ?? false} disabled={!runtimeReady || !permissions || busy} /><input type="checkbox" checked={permissions?.writeAccess ?? false} disabled={!runtimeReady || !permissions || busy} />`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button id="titlebar-search-button" className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
-    sidebar: '<aside id="main-sidebar" aria-label="Application sidebar"><button aria-label="New chat" /><nav><button aria-label={label}>Accounts</button></nav><section aria-label="Projects"><button aria-label="Open project" aria-pressed={activeProjectId === project.id} /></section><section aria-label="Recent conversations"><button aria-label="Open conversation" aria-pressed={activeConversationId === conversation.id} /></section><button aria-label="Local profile and settings" /></aside><div role="separator" aria-label="Resize sidebar" aria-controls="main-sidebar" aria-valuemin={MIN_SIDEBAR_WIDTH} aria-valuemax={MAX_SIDEBAR_WIDTH} resizeDragRef.current = { startWidth: expandedWidth }; drag.startWidth + event.clientX - drag.startX; onPointerMove={handleResizePointerMove} onKeyDown={handleResizeKeyDown}>event.key === "ArrowLeft"</div>',
+    sidebar: '<aside id="main-sidebar" aria-label="Application sidebar"><button aria-label="New chat" /><nav><button aria-label={label}>Accounts</button></nav><section aria-label="Projects"><button aria-label="Open project" aria-pressed={activeProjectId === project.id} /></section><section aria-label="Recent conversations"><button aria-label="Open conversation" aria-pressed={activeConversationId === conversation.id} /></section><button aria-label="Local profile and settings" /></aside><div role="separator" aria-label="Resize sidebar" aria-controls="main-sidebar" aria-valuemin={MIN_SIDEBAR_WIDTH} aria-valuemax={MAX_SIDEBAR_WIDTH} dataset.resizeStartWidth = String(expandedWidth); dataset.resizeStartX = String(event.clientX); startWidth + event.clientX - startX; onPointerMove={handleResizePointerMove} onKeyDown={handleResizeKeyDown}>event.key === "ArrowLeft"</div>',
     chatWorkspace: `Connect an account in Accounts.
       motionPreference: MotionPreference;
       const motionPreference = "system" as MotionPreference;
@@ -1693,7 +1693,7 @@ if (!active) return null;
     ['unnamed sidebar collapsed New chat action', { ...fixture, sidebar: fixture.sidebar.replace('aria-label="New chat"', 'title="New chat"') }],
     ['sidebar resize loses accessible range', { ...fixture, sidebar: fixture.sidebar.replace('aria-valuemin={MIN_SIDEBAR_WIDTH}', '') }],
     ['sidebar resize loses keyboard control', { ...fixture, sidebar: fixture.sidebar.replace('event.key === "ArrowLeft"', 'event.key === "ArrowLeftOnly"') }],
-    ['Sidebar pointer resize jumps on pointer-down', { ...fixture, sidebar: fixture.sidebar.replace('drag.startWidth + event.clientX - drag.startX', 'event.clientX - sidebarElement.getBoundingClientRect().left') }],
+    ['Sidebar pointer resize jumps on pointer-down', { ...fixture, sidebar: fixture.sidebar.replace('startWidth + event.clientX - startX', 'event.clientX - sidebarElement.getBoundingClientRect().left') }],
     ['sidebar width accepts malformed values', { ...fixture, appPreferences: fixture.appPreferences.replace('Number.isFinite(parsed) ? clampSidebarWidth(parsed) : DEFAULT_SIDEBAR_WIDTH', 'Number.isFinite(parsed) ? parsed : DEFAULT_SIDEBAR_WIDTH') }],
         ['sidebar navigation loses accessible names while collapsed', { ...fixture, sidebar: fixture.sidebar.replace('aria-label={label}', 'title={label}') }],
         ['task-create disclosure loses expanded state', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-expanded={showCreate}', '') }],
