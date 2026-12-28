@@ -2201,3 +2201,10 @@ Acceptance:
 - [x] Compare the concatenated layer contents with the pre-split stylesheet; source contents match byte-for-byte.
 - [x] Update the UI consistency checker to aggregate all four layers and validate the ordered import entry, including a negative fixture for reordered layers.
 - [!] The final Vite production build/browser rendering remains in the consolidated test pass; no claim is made until it is built and visually inspected.
+
+
+### P4 — Notification ownership hook — 28/12/2026
+- [x] Move toast state, creation, dismissal and 4.2-second auto-expiry lifecycle into `src/hooks/useToast.ts`.
+- [x] Keep App's `showToast` callback interface and existing toast copy/timing; replace direct state mutation with the hook's dismiss/create functions.
+- [x] Extend the source-consistency checker with positive and negative fixtures for notification ownership and auto-dismiss behavior.
+- [!] Native/visual timing, repeated toast replacement and keyboard dismissal remain in the consolidated runtime pass.
