@@ -282,6 +282,12 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Preserve the exact order: cancel active provider request, mark project opened, set active project, refresh project list, then open the first conversation or create one.
 - [x] Keep App as the owner of underlying UI states and `openConversation` so request lifetimes remain explicit.
 - [!] Verify open-project with active generation and empty/non-empty conversation lists in the single deferred test pass.
+
+#### P4 slice 8 — Library actions — 28/12/2026
+- [x] Move Library file import and attachment removal into `useLibraryActions`.
+- [x] Preserve explicit native-runtime guard for import, `projectId: null`, attachment removal command and post-action refresh.
+- [x] Preserve the existing toast message and disclose that importing references does not copy/upload file contents.
+- [!] Verify cancelled file-picker and removal failure behavior in the single deferred test pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
 - [ ] Audit async commands, background/blocking work, progress events, cancellation/request IDs, event cleanup and lock scope.
