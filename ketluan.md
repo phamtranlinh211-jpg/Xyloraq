@@ -812,3 +812,6 @@ Windows build #110 đã thực thi bước parse PowerShell mới và phát hi�
 ### Mở rộng kiểm chứng CI cho baseline collector
 
 Windows build workflow hiện parse PowerShell và trích/biên dịch khối C# P/Invoke ngay trên Windows runner, sau đó xác nhận đủ các method GetWindowRect, SetForegroundWindow, GetDpiForWindow, MonitorFromWindow và GetMonitorInfo. Bước này không chạy screenshot hoặc thu thập performance thật; nó chỉ đảm bảo source và khai báo Win32 có thể được parse/compile trên runner.
+
+
+Windows build #118 (commit `6f4b153`) đã PASS bước PowerShell parser và biên dịch C# P/Invoke cho collector. Bước này không thay thế việc chạy collector trên desktop.
