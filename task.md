@@ -427,6 +427,17 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** this extracts the Library view and its local interaction state only. `useLibraryActions` still owns native IPC and attachment refresh; no file contents are copied, indexed, uploaded or exposed to an AI provider by this change.
 
+#### P4 slice 29 — Extensions Skills boundary — 28/12/2026
+- [x] Move Skills catalogue state, list/scan/preview/trust/enable/remove IPC and normalized error handling into `src/lib/useSkillsCatalog.ts`.
+- [x] Extract the Skills search/list/preview presentation into `src/components/SkillsPanel.tsx`; retain the existing scope, trust and enabled status copy and actions.
+- [x] Keep SkillsPanel mounted inside the Skills tabpanel and return null while the MCP tab is active, preserving the local search draft between tab switches.
+- [x] Keep `PluginsPanel` responsible for MCP servers, transport/process lifecycle, discovered tools, per-call approval and history; preserve the existing combined refresh of MCP and Skills lists.
+- [x] Preserve the shared tablist keyboard navigation and combine MCP/Skills busy state for the Extensions refresh affordance.
+- [x] Extend typed-IPC checks and source fixtures to cover Skills action ownership, tab child mounting, filter state and trust/enable/remove callbacks.
+- [!] TypeScript/Vite build, skill scan and project-scope behavior, preview, permission changes, removal, and tab-switch state retention remain for the single deferred verification pass; no tests were run in this source-editing round.
+
+**Boundary:** this separates the Skills catalog/UI from MCP orchestration without changing backend trust policy, skill file discovery locations, MCP consent, approval expiry, tool execution or no-auto-replay behavior. `ProviderHubPanel` was reviewed and remains an already independent Accounts component, so it was not split further.
+
 ### P5 — Automated tests and accessibility
 - [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.
 - [ ] Add Tauri E2E coverage with WebdriverIO @wdio/tauri-service for core native workflows.

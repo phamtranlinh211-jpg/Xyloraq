@@ -2196,3 +2196,15 @@ Các nhánh Chat, Computer Control, Tasks và SecondaryPage giữ nguyên dữ l
 - `LibraryPage` luôn mounted trong `SecondaryPage` nhưng trả `null` khi không active, nên busy state/page-local lifecycle được bảo toàn mà không render Library DOM ở các trang khác.
 
 Đã mở rộng `scripts/check-ui-consistency.mjs` với source contract và negative fixtures cho ownership, nested props, persistent mounting, busy-state cleanup và attachment-removal callback. Chưa chạy checker, TypeScript/Vite build hoặc test theo yêu cầu; cần xác minh file picker cancel/error, removal và chuyển trang trong lượt nghiệm thu tổng hợp.
+
+
+### P4 — Extensions Skills boundary — 28/12/2026
+
+Đã tách phần Agent Skills khỏi `PluginsPanel.tsx` thành hai module:
+- `src/lib/useSkillsCatalog.ts` sở hữu list/scan/preview/trust/enable/remove Skills, dữ liệu catalog, scan warnings, preview state và lỗi chuẩn hóa; các thao tác vẫn dùng `invokeTyped` với các Tauri command hiện tại.
+- `src/components/SkillsPanel.tsx` sở hữu danh sách, tìm kiếm, trạng thái tin cậy/đã bật và preview. Component luôn mounted trong tabpanel Skills nhưng trả `null` khi tab MCP đang hoạt động, giữ lại bản nháp tìm kiếm khi đổi tab.
+- `PluginsPanel.tsx` hiện tập trung vào MCP servers, process lifecycle, công cụ được discovery, approvals và activity history; nút refresh tổng vẫn refresh đồng thời danh sách MCP và Skills, trạng thái busy kết hợp từ cả hai miền.
+
+**Quyết định Provider Hub:** `ProviderHubPanel.tsx` vốn đã là component độc lập với state form và actions riêng; `useProviderAccounts` quản lý account/catalog state và `SecondaryPage` chỉ truyền callbacks. Không tách thêm vì chưa thấy ownership boundary mới có lợi.
+
+Đã cập nhật checker cho typed Skills IPC, ownership hai module và fixture âm về unmount khi đổi tab, scan command, trust action và search-state guard. Chưa chạy checker, typecheck, build hoặc test; các luồng scan/preview/trust/enable/remove và tab navigation để lại cho lượt xác minh tổng hợp.

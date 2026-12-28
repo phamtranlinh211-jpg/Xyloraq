@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { McpApprovalRecord, McpServerRecord, McpToolRecord, SkillContent, SkillRecord } from "../lib/ipcTypes";
+import type { McpApprovalRecord, McpServerRecord, McpToolRecord } from "../lib/ipcTypes";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
+import SkillsPanel from "./SkillsPanel";
+import { useSkillsCatalog } from "../lib/useSkillsCatalog";
 import {
   AlertTriangle,
   Check,
   ChevronDown,
   ChevronRight,
   CircleHelp,
-  FileCode2,
-  FolderOpen,
   LoaderCircle,
   Plug,
   Plus,
@@ -78,9 +78,10 @@ function parseEnvironment(raw: string): Record<string, string> {
 
 export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }: PluginsPanelProps) {
   const [tab, setTab] = useState<ExtensionTab>("mcp");
-  const [busy, setBusy] = useState(false);
+  const [mcpBusy, setMcpBusy] = useState(false);
   const [servers, setServers] = useState<McpServerRecord[]>([]);
-  const [skills, setSkills] = useState<SkillRecord[]>([]);
+  const { skills, busy: skillsBusy, refreshSkills, scanWarnings, skillPreview, scanSkills, previewSkill, setSkillPermissions, removeSkill, closeSkillPreview } = useSkillsCatalog({ runtimeReady, activeProjectId, onToast });
+  const busy = mcpBusy || skillsBusy;
   const [selectedServerId, setSelectedServerId] = useState("");
   const [tools, setTools] = useState<McpToolRecord[]>([]);
   const [history, setHistory] = useState<McpApprovalRecord[]>([]);
@@ -97,9 +98,6 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   const [toolArguments, setToolArguments] = useState("{}");
   const [pendingApproval, setPendingApproval] = useState<McpApprovalRecord | null>(null);
   const [runningApproval, setRunningApproval] = useState(false);
-  const [skillPreview, setSkillPreview] = useState<SkillContent | null>(null);
-  const [skillSearch, setSkillSearch] = useState("");
-  const [scanWarnings, setScanWarnings] = useState<string[]>([]);
   const mcpServerDetailRef = useRef<HTMLDivElement | null>(null);
   const mcpLaunchCancelRef = useRef<HTMLButtonElement | null>(null);
   const mcpLaunchReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -155,12 +153,6 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
     return next;
   }, []);
 
-  const refreshSkills = useCallback(async () => {
-    const next = await invokeTyped(invoke, "list_skills", { projectId: activeProjectId });
-    setSkills(next);
-    return next;
-  }, [activeProjectId]);
-
   const refreshServerDetails = useCallback(async (serverId: string) => {
     if (!serverId) {
       setTools([]);
@@ -179,13 +171,13 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
 
   const refreshAll = useCallback(async () => {
     if (!runtimeReady || !isTauri()) return;
-    setBusy(true);
+    setMcpBusy(true);
     try {
       await Promise.all([refreshServers(), refreshSkills()]);
     } catch (error) {
       onToast(`Could not load extensions: ${errorText(error)}`);
     } finally {
-      setBusy(false);
+      setMcpBusy(false);
     }
   }, [runtimeReady, refreshServers, refreshSkills, onToast]);
 
@@ -261,7 +253,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
 
   async function startMcpServer(server: McpServerRecord) {
     setPendingConnectServer(null);
-    setBusy(true);
+    setMcpBusy(true);
     try {
       const discovered = await invokeTyped(invoke, "connect_mcp_server", { serverId: server.id });
       setTools(discovered);
@@ -273,7 +265,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       onToast(`Could not connect MCP server: ${errorText(error)}`);
       await refreshServers().catch(() => undefined);
     } finally {
-      setBusy(false);
+      setMcpBusy(false);
     }
   }
 
@@ -330,7 +322,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   }
 
   async function refreshCatalog(server: McpServerRecord) {
-    setBusy(true);
+    setMcpBusy(true);
     try {
       await invokeTyped(invoke, "refresh_mcp_tools", { serverId: server.id });
       setPendingApproval((current) => current?.serverId === server.id ? null : current);
@@ -342,7 +334,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       setPendingApproval((current) => current?.serverId === server.id ? null : current);
       await Promise.all([refreshServers(), refreshServerDetails(server.id)]).catch(() => undefined);
     } finally {
-      setBusy(false);
+      setMcpBusy(false);
     }
   }
 
@@ -383,64 +375,11 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
     }
   }
 
-  async function scanSkills() {
-    if (!runtimeReady || !isTauri()) return;
-    setBusy(true);
-    try {
-      const warnings = await invokeTyped(invoke, "scan_skills", { projectId: activeProjectId });
-      setScanWarnings(warnings);
-      await refreshSkills();
-      onToast(warnings.length ? `Skill scan completed with ${warnings.length} warning(s).` : "Skill scan completed.");
-    } catch (error) {
-      onToast(`Could not scan skills: ${errorText(error)}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function previewSkill(skill: SkillRecord) {
-    try {
-      const preview = await invokeTyped(invoke, "preview_skill_content", { skillId: skill.id });
-      setSkillPreview(preview);
-    } catch (error) {
-      onToast(`Could not preview skill: ${errorText(error)}`);
-      await refreshSkills().catch(() => undefined);
-    }
-  }
-
-  async function setSkillPermissions(skill: SkillRecord, trusted: boolean, enabled: boolean) {
-    try {
-      const updated = await invokeTyped(invoke, "set_skill_state", { skillId: skill.id, trusted, enabled });
-      setSkills((current) => current.map((item) => item.id === updated.id ? updated : item));
-      onToast(enabled ? "Skill enabled. Its instructions can now be loaded by the agent runtime." : trusted ? "Skill reviewed and trusted, but not enabled." : "Skill trust revoked and disabled.");
-    } catch (error) {
-      onToast(`Could not update skill state: ${errorText(error)}`);
-      await refreshSkills().catch(() => undefined);
-    }
-  }
-
-  async function removeSkill(skill: SkillRecord) {
-    if (!window.confirm(`Remove ${skill.name} from Xyloraq's local catalog? The source SKILL.md will not be deleted.`)) return;
-    try {
-      await invokeTyped(invoke, "remove_skill", { skillId: skill.id });
-      setSkills((current) => current.filter((item) => item.id !== skill.id));
-      if (skillPreview?.skill.id === skill.id) setSkillPreview(null);
-    } catch (error) {
-      onToast(`Could not remove skill: ${errorText(error)}`);
-    }
-  }
-
   const filteredTools = useMemo(() => {
     const query = toolQuery.trim().toLowerCase();
     if (!query) return tools;
     return tools.filter((tool) => `${tool.toolName} ${tool.title ?? ""} ${tool.description ?? ""}`.toLowerCase().includes(query));
   }, [tools, toolQuery]);
-
-  const filteredSkills = useMemo(() => {
-    const query = skillSearch.trim().toLowerCase();
-    if (!query) return skills;
-    return skills.filter((skill) => `${skill.name} ${skill.description} ${skill.scope}`.toLowerCase().includes(query));
-  }, [skills, skillSearch]);
 
   if (!runtimeReady || !isTauri()) {
     return (
@@ -560,23 +499,18 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       </div>
 
       <div id="extension-panel-skills" role="tabpanel" aria-labelledby="extension-tab-skills" tabIndex={0} hidden={tab !== "skills"}>
-      {tab === "skills" && (
-        <section className="extension-panel">
-          <div className="extension-panel-heading">
-            <div><h2>Agent Skills</h2><p>Discover reusable instructions from user, application and current-project folders.</p></div>
-            <button type="button" className="primary-button" onClick={() => void scanSkills()} disabled={busy}><RefreshCw size={14} className={busy ? "spinning" : ""} /> Scan folders</button>
-          </div>
-          <div className="extension-security-note"><ShieldCheck size={17} /><p><strong>Skills are instructions, not isolated code.</strong> A skill may contain prompts that influence an agent. New skills are untrusted and disabled until you preview and approve them.</p></div>
-          <div className="skills-location-card"><FolderOpen size={15} /><span><strong>User:</strong> ~/.agents/skills</span><span><strong>Project:</strong> .agents/skills</span><span><strong>App:</strong> Local app-data/skills</span></div>
-          {scanWarnings.length > 0 && <div className="extension-warning-list"><strong>Scan warnings</strong>{scanWarnings.slice(0, 8).map((warning, index) => <small key={`${index}-${warning}`}>{warning}</small>)}{scanWarnings.length > 8 && <small>And {scanWarnings.length - 8} more warning(s).</small>}</div>}
-          <div className="skills-list-toolbar"><div className="extension-search"><Search size={13} /><input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search skills" aria-label="Search skills" /></div><span>{skills.length} skill(s)</span></div>
-          {filteredSkills.length ? <div className="skills-list">{filteredSkills.map((skill) => <article className="skill-card" key={skill.id}>
-            <div className="skill-card-main"><span className="skill-card-icon"><FileCode2 size={18} /></span><div><strong>{skill.name}</strong><small>{skill.description}</small><span className="skill-meta">{skill.scope} scope{skill.compatibility ? ` · ${skill.compatibility}` : ""}</span></div></div>
-            <div className="skill-card-actions"><span className={`status-chip ${skill.enabled ? "ready" : skill.trusted ? "pending" : "danger"}`}>{skill.enabled ? "Enabled" : skill.trusted ? "Trusted · Off" : "Untrusted"}</span><button type="button" className="secondary-button" onClick={() => void previewSkill(skill)}>Preview</button>{!skill.trusted ? <button type="button" className="primary-button" onClick={() => void setSkillPermissions(skill, true, false)}>Trust</button> : <><button type="button" className="secondary-button" onClick={() => void setSkillPermissions(skill, false, false)}>Revoke</button><button type="button" className={skill.enabled ? "secondary-button" : "primary-button"} onClick={() => void setSkillPermissions(skill, true, !skill.enabled)}>{skill.enabled ? "Disable" : "Enable"}</button></>}<button type="button" className="icon-danger-button" onClick={() => void removeSkill(skill)} aria-label={`Remove ${skill.name} from catalog`} title="Remove from catalog"><Trash2 size={14} /></button></div>
-          </article>)}</div> : <div className="extension-empty-state compact"><Sparkles size={23} /><h3>No skills discovered</h3><p>Place a folder containing a valid SKILL.md in one of the supported locations, then scan again.</p><button type="button" className="secondary-button" onClick={() => void scanSkills()} disabled={busy}><RefreshCw size={14} /> Scan skill folders</button></div>}
-          {skillPreview && <div className="skill-preview-card"><div className="skill-preview-header"><div><strong>{skillPreview.skill.name}</strong><small>{skillPreview.skill.trusted ? "Trusted skill" : "Untrusted preview · instructions are not activated"}</small></div><button type="button" className="icon-button" onClick={() => setSkillPreview(null)} aria-label="Close skill preview"><X size={15} /></button></div><pre>{skillPreview.content}</pre></div>}
-        </section>
-      )}
+        <SkillsPanel
+          active={tab === "skills"}
+          skills={skills}
+          busy={busy}
+          scanWarnings={scanWarnings}
+          preview={skillPreview}
+          onScan={scanSkills}
+          onPreview={previewSkill}
+          onSetPermissions={setSkillPermissions}
+          onRemove={removeSkill}
+          onClosePreview={closeSkillPreview}
+        />
       </div>
 
       {pendingConnectServer && (

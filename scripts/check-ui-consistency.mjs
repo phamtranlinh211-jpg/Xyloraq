@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -358,13 +358,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     'High-traffic workspace, provider and chat IPC calls must use the typed command map and shared invoke adapter.');
   requireCheck(agentTasksPage.includes('import { errorText } from "../lib/errorText";')
     && pluginsPanel.includes('import { errorText } from "../lib/errorText";')
+    && skillsCatalog.includes('import { errorText } from "./errorText";')
     && terminalWorkspace.includes('import { errorText } from "../lib/errorText";')
     && !agentTasksPage.includes('function errorText(error: unknown)')
     && !pluginsPanel.includes('function errorText(error: unknown)')
+    && !skillsCatalog.includes('function errorText(error: unknown)')
     && !terminalWorkspace.includes('function errorText(error: unknown)'),
     'Agent Tasks, MCP/Skills and Terminal must share the same normalized error formatter.');
   const typedIpcCallSites = [
-    app, agentTasksPage, pluginsPanel, projectPermissionPanel, terminalWorkspace, secondaryPage,
+    app, agentTasksPage, pluginsPanel, skillsCatalog, projectPermissionPanel, terminalWorkspace, secondaryPage,
     nativeRuntimeHook, workspaceCollections, providerAccountsHook, projectActions, libraryActions,
     conversationActions, chatStreaming,
   ];
@@ -402,7 +404,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && agentTypes.includes('inputSchema: Record<string, unknown>;')
     && tauriCommands.includes('get_workspace_tool_catalog: { args: { projectId: string }; result: WorkspaceToolCatalogEntry[] }')
     && pluginsPanel.includes('invokeTyped(invoke, "save_mcp_server", {')
-    && pluginsPanel.includes('invokeTyped(invoke, "scan_skills", {')
+    && skillsCatalog.includes('invokeTyped(invoke, "scan_skills", {')
+    && skillsCatalog.includes('invokeTyped(invoke, "list_skills", {')
+    && skillsCatalog.includes('invokeTyped(invoke, "preview_skill_content", {')
+    && skillsCatalog.includes('invokeTyped(invoke, "set_skill_state", {')
+    && skillsCatalog.includes('invokeTyped(invoke, "remove_skill", {')
     && terminalWorkspace.includes('invokeTyped(invoke, "create_terminal_session", {')
     && terminalWorkspace.includes('invokeTyped(invoke, "run_prepared_project_check", {')
     && projectPermissionPanel.includes('invokeTyped(invoke, "get_project_permissions", { projectId })')
@@ -797,6 +803,28 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && pluginsPanel.includes('aria-controls="extension-panel-mcp"')
     && pluginsPanel.includes('role="tabpanel" aria-labelledby="extension-tab-mcp"'),
     'The Extensions tablist must expose arrow/Home/End navigation, roving focus and linked tab panels.');
+  requireCheck(pluginsPanel.includes('const { skills, busy: skillsBusy, refreshSkills')
+    && pluginsPanel.includes('const busy = mcpBusy || skillsBusy;')
+    && pluginsPanel.includes('Promise.all([refreshServers(), refreshSkills()])')
+    && pluginsPanel.includes('<SkillsPanel\n          active={tab === "skills"}')
+    && !/\{tab === "skills" && <SkillsPanel/.test(pluginsPanel)
+    && !pluginsPanel.includes('async function scanSkills(')
+    && !pluginsPanel.includes('const [skills, setSkills')
+    && skillsCatalog.includes('export function useSkillsCatalog')
+    && skillsCatalog.includes('if (!runtimeReady || !isTauri()) return;')
+    && skillsCatalog.includes('setScanWarnings(warnings);')
+    && skillsCatalog.includes('await refreshSkills();')
+    && skillsCatalog.includes('setSkillPermissions')
+    && skillsCatalog.includes('setSkillPreview((current) => current?.skill.id === skill.id ? null : current)')
+    && skillsPanel.includes('const [skillSearch, setSkillSearch] = useState("");')
+    && skillsPanel.includes('if (!active) return null;')
+    && skillsPanel.includes('onSetPermissions(skill, true, false)')
+    && skillsPanel.includes('onSetPermissions(skill, false, false)')
+    && skillsPanel.includes('onSetPermissions(skill, true, !skill.enabled)')
+    && skillsPanel.includes('onPreview(skill)')
+    && skillsPanel.includes('onRemove(skill)')
+    && skillsPanel.includes('onClosePreview'),
+    'Agent Skills catalog actions and UI must be isolated from MCP orchestration, with the tab child remaining mounted and retaining its local filter draft.');
   requireCheck(pluginsPanel.includes('<small>Configured · {server.connected ? "Connected" : "Disconnected"}</small>')
     && pluginsPanel.includes('<small>{server.trusted ? "Trusted" : "Not trusted"} · Tools {server.enabled ? "enabled" : "disabled"}</small>')
     && pluginsPanel.includes('aria-hidden="true"')
@@ -1094,13 +1122,39 @@ if (!active) return null;
 <div className="search-no-results">No matching pages, projects, conversations or actions.</div>
 <span>↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close</span>
 }`,
-    pluginsPanel: `import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; import type { McpServerRecord } from "../lib/ipcTypes"; void invokeTyped(invoke, "save_mcp_server", { input }); void invokeTyped(invoke, "scan_skills", { projectId }); <div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
+    pluginsPanel: `import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; import SkillsPanel from "./SkillsPanel"; import { useSkillsCatalog } from "../lib/useSkillsCatalog"; import type { McpServerRecord } from "../lib/ipcTypes"; void invokeTyped(invoke, "save_mcp_server", { input }); const { skills, busy: skillsBusy, refreshSkills } = useSkillsCatalog({ runtimeReady, activeProjectId, onToast }); const busy = mcpBusy || skillsBusy; await Promise.all([refreshServers(), refreshSkills()]); <div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
       const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" />
+      <SkillsPanel
+          active={tab === "skills"}
       <small>Configured · {server.connected ? "Connected" : "Disconnected"}</small>
       <small>{server.trusted ? "Trusted" : "Not trusted"} · Tools {server.enabled ? "enabled" : "disabled"}</small>
       <span className="extension-state-dot" aria-hidden="true" />
       <span className="status-chip pending">Pending</span>{entry.status}<div className="extension-panel-heading"></div><div className="extension-subsection-heading"></div>`,
+    skillsCatalog: `import { errorText } from "./errorText"; import { invokeTyped } from "./tauriCommands";
+export function useSkillsCatalog({ runtimeReady, activeProjectId, onToast }) {
+const refreshSkills = async () => invokeTyped(invoke, "list_skills", { projectId: activeProjectId });
+if (!runtimeReady || !isTauri()) return;
+const warnings = await invokeTyped(invoke, "scan_skills", { projectId: activeProjectId }); setScanWarnings(warnings); await refreshSkills();
+const preview = await invokeTyped(invoke, "preview_skill_content", { skillId: skill.id });
+const updated = await invokeTyped(invoke, "set_skill_state", { skillId: skill.id, trusted, enabled });
+await invokeTyped(invoke, "remove_skill", { skillId: skill.id });
+setSkillPreview((current) => current?.skill.id === skill.id ? null : current);
+}`,
+    skillsPanel: `import { useMemo, useState } from "react"; import type { SkillContent, SkillRecord } from "../lib/ipcTypes";
+export default function SkillsPanel({ active, skills, busy, scanWarnings, preview, onScan, onPreview, onSetPermissions, onRemove, onClosePreview }) {
+const [skillSearch, setSkillSearch] = useState("");
+if (!active) return null;
+<button onClick={() => void onScan()} disabled={busy}>Scan folders</button>
+<input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} aria-label="Search skills" />
+<button onClick={() => void onPreview(skill)}>Preview</button>
+<button onClick={() => void onSetPermissions(skill, true, false)}>Trust</button>
+<button onClick={() => void onSetPermissions(skill, false, false)}>Revoke</button>
+<button onClick={() => void onSetPermissions(skill, true, !skill.enabled)}>Enable</button>
+<button onClick={() => void onRemove(skill)}>Remove</button>
+<button onClick={onClosePreview}>Close preview</button>
+{preview && <pre>{preview.content}</pre>}
+}`,
     styles: ':root { --app-bg: #f3f5f9; --surface: #ffffff; --surface-soft: #f8f9fc; --surface-hover: #f1f3f8; --surface-active: #eaf0fb; --sidebar-bg: #fbfcfe; --text: #202735; --text-strong: #151c29; --text-muted: #596679; --text-faint: #5f6d80; --accent-strong: #3568d0; --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); --motion-fast: 120ms; --motion-normal: 160ms; --motion-slow: 220ms; --motion-distance-sm: 5px; --motion-distance-md: 8px; --ease-standard: cubic-bezier(.2, 0, 0, 1); }\\n:root[data-theme="dark"] { --app-bg: #111720; --surface: #19222e; --surface-soft: #1d2835; --surface-hover: #273343; --surface-active: #263a58; --sidebar-bg: #151d28; --text: #d9e0e9; --text-strong: #f4f6fa; --text-muted: #a3b0c2; --text-faint: #9aaabe; --accent-strong: #8bb0fa; }\n.icon-action-button { min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }\\n.icon-action-button:hover:not(:disabled) {}\\n:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control, .icon-danger-button, .extension-refresh, .icon-action-button):disabled {}\\n.inline-loading-status, .developer-empty { display: flex; align-items: center; gap: 7px; min-height: 43px; color: var(--text-muted); font-size: var(--type-metadata); }.journal-proposed, .journal-awaiting_approval { background: var(--status-warning); }\n.journal-approved, .journal-running { background: var(--status-info); }\n.journal-succeeded { background: var(--status-success); }\n.journal-failed { background: var(--status-danger); }\n.journal-denied, .journal-cancelled { background: var(--text-faint); }\n.journal-unknown { background: var(--status-warning); }\n.journal-status-label { font-weight: 700; }\n.task-journal-message { font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }\n.journal-label-proposed, .journal-label-awaiting_approval, .journal-label-unknown { color: var(--status-warning-foreground); }\n.journal-label-approved, .journal-label-running { color: var(--status-info-foreground); }\n.journal-label-succeeded { color: var(--status-success-foreground); }\n.journal-label-failed { color: var(--status-danger-foreground); }\n.journal-label-denied, .journal-label-cancelled { color: var(--text-muted); }\n\\n.danger-button { border: 1px solid var(--action-stop-bg); background: var(--action-stop-bg); color: var(--action-stop-text); }\n.secondary-button.danger-outline { border-color: var(--action-danger-border); background: transparent; color: var(--action-danger-text); }\n\n.section-toolbar { min-height: 42px; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; flex-wrap: wrap; }\n.task-toolbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; flex-wrap: wrap; }\n.extension-panel-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 15px; min-width: 0; }\n.extension-subsection-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; padding-top: 3px; min-width: 0; }\n.terminal-toolbar { flex-wrap: wrap; }\n\n@media (min-width: 1051px) and (max-width: 1280px) { .sidebar:not(.sidebar-collapsed) { width: 242px; min-width: 242px; } .secondary-page { padding-left: 36px; padding-right: 36px; } .chat-context-bar { padding-left: 22px; padding-right: 22px; } .chat-scroll { padding-left: 24px; padding-right: 24px; } .composer-zone { padding-left: 20px; padding-right: 20px; } .context-left { flex: 1; min-width: 0; overflow: hidden; } .context-title, .context-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .context-right { flex: 0 0 auto; } .section-toolbar { flex-wrap: wrap; } .project-card-title { min-width: 0; } .project-card-title h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; } .terminal-workspace { padding-left: 20px; padding-right: 20px; } .terminal-page-header { flex-wrap: wrap; } }\n@media (max-width: 1050px) { .sidebar { width: 224px; min-width: 224px; } .secondary-page { padding-left: 28px; padding-right: 28px; } .context-left { flex: 1; min-width: 0; overflow: hidden; } .context-title, .context-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .context-right { flex: 0 0 auto; } .section-toolbar { flex-wrap: wrap; } .project-card-title h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; } .feature-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }\n.search-result-announcement { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\n.status-dot.active { background: var(--status-success); }\\n.extension-state-dot.enabled { background: var(--status-success); }\\n.extension-state-dot.trusted { background: var(--status-warning); }\\n.computer-state-dot.active { background: var(--status-success); }\\n.developer-approval-icon { background: var(--status-warning-background); color: var(--status-warning-foreground); }\\n.version-pill { font: 600 var(--type-metadata) var(--font-family-sans); }\\n.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: var(--type-metadata); }\\n.welcome-copy h1, .secondary-page-heading h1, .terminal-page-header h1 { margin: 9px 0 8px; color: var(--text-strong); font-family: var(--font-family-sans); font-size: var(--type-page-title); letter-spacing: -1.2px; line-height: 1.2; font-weight: 800; }\\n.secondary-page-heading h1, .terminal-page-header h1 { margin-top: 8px; }\\n.terminal-page-header h1 { margin: 8px 0; }\\n.secondary-page-heading p, .terminal-page-header p { max-width: 650px; margin: 0; color: var(--text-muted); font-size: var(--type-label); line-height: 1.7; }\\n.local-tag { padding: 3px 5px; border-radius: 4px; color: var(--accent-strong); background: var(--accent-soft); font-size: var(--type-metadata); }\\n.computer-approval-preview { font: 500 var(--type-metadata)/1.55 var(--font-family-sans); }\\n.computer-approval-top button { display: inline-flex; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n:root[data-motion-preference="reduced"] * { animation: none !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; }\\n@media (prefers-reduced-motion: reduce) { :root:not([data-motion-preference="full"]) * { animation: none !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; } }\\n\\n.titlebar-icon-button, .window-control { transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }\\n.starter-card { transition: border-color var(--motion-normal) var(--ease-standard), transform var(--motion-normal) var(--ease-standard), background var(--motion-normal) var(--ease-standard); }\\n.composer { transition: border-color var(--motion-normal) var(--ease-standard), box-shadow var(--motion-normal) var(--ease-standard); }\\n.composer { transition: border-color var(--motion-normal) var(--ease-standard); }\\n.agent-task-card { transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }\\n.agent-progress-track > span { width: 100%; transform: scaleX(0); transform-origin: left center; transition: transform var(--motion-slow) var(--ease-standard); }\\n.search-modal { animation: pop-in var(--motion-fast) var(--ease-standard); }\\n.toast-message { animation: toast-in var(--motion-normal) var(--ease-standard); }\\n.mcp-server-card { transition: border-color var(--motion-normal) var(--ease-standard), background var(--motion-normal) var(--ease-standard); }\\n@keyframes pop-in { from { opacity: 0; transform: translateY(var(--motion-distance-sm)) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }\\n@keyframes toast-in { from { opacity: 0; transform: translateY(var(--motion-distance-md)); } to { opacity: 1; transform: translateY(0); } }\\n\\n.send-button.stop-send-button { background: var(--action-stop-bg); color: var(--action-stop-text); transition: none; }\\n.send-button.stop-send-button:hover:not(:disabled) { background: var(--action-stop-hover); transform: none; }input:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
     credentials: 'Add one in Accounts.',
     providers: 'Refresh Accounts and try again.',
@@ -1115,6 +1169,10 @@ if (!active) return null;
     ['Library page loses local import busy state', { ...fixture, libraryPage: fixture.libraryPage.replace('const [libraryBusy, setLibraryBusy] = useState(false);', '') }],
     ['Library import does not clear busy state after failure', { ...fixture, libraryPage: fixture.libraryPage.replace('finally { setLibraryBusy(false); }', '') }],
     ['Library attachment removal callback is lost', { ...fixture, libraryPage: fixture.libraryPage.replace('onRemoveAttachment(file.id)', 'removeAttachment(file.id)') }],
+    ['Skills panel unmounts when switching extension tabs', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('<SkillsPanel', '{tab === "skills" && <SkillsPanel') }],
+    ['Skills catalog no longer scans current project sources', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('invokeTyped(invoke, "scan_skills", { projectId: activeProjectId })', 'invokeTyped(invoke, "list_skills", { projectId: activeProjectId })') }],
+    ['Skills trust and enable action contract removed', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('"set_skill_state"', '"remove_skill"') }],
+    ['Skills filter active guard removed', { ...fixture, skillsPanel: fixture.skillsPanel.replace('if (!active) return null;', 'if (false) return null;') }],
     ['Projects page loses local form state', { ...fixture, projectsPage: fixture.projectsPage.replace('const [projectFormOpen, setProjectFormOpen] = useState(false);', '') }],
     ['Project creation no longer opens the created workspace', { ...fixture, projectsPage: fixture.projectsPage.replace('await onSelectProject(project.id);', 'setProjectFormOpen(false);') }],
     ['Project permission panel mounts outside the active Projects page', { ...fixture, projectsPage: fixture.projectsPage.replace('if (!active) return null;', 'if (false) return null;') }],
@@ -1303,6 +1361,8 @@ const errors = validateUiConsistency({
   secondaryPage: read('src/components/SecondaryPage.tsx'),
   projectsPage: read('src/components/ProjectsPage.tsx'),
   libraryPage: read('src/components/LibraryPage.tsx'),
+  skillsCatalog: read('src/lib/useSkillsCatalog.ts'),
+  skillsPanel: read('src/components/SkillsPanel.tsx'),
   titleBar: read('src/components/TitleBar.tsx'),
   sidebar: read('src/components/Sidebar.tsx'),
   chatWorkspace: read('src/components/ChatWorkspace.tsx'),
