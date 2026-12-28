@@ -23,12 +23,8 @@ export function buildProviderHistory(
     );
     if (assistantIndex < 0) return null;
 
-    const latestAssistantIndex = messages.reduce(
-      (latest, message, index) => message.role === "assistant" ? index : latest,
-      -1,
-    );
     const targetAssistant = messages[assistantIndex];
-    if (!targetAssistant || assistantIndex !== latestAssistantIndex
+    if (!targetAssistant || assistantIndex !== messages.length - 1
       || (targetAssistant.status !== "error" && targetAssistant.status !== "cancelled")) {
       return null;
     }
