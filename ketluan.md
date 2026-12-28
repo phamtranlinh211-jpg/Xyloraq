@@ -2161,9 +2161,9 @@ P3 source implementation đã khép lại:
 
 Đã bổ sung ba contracts tương ứng vào NativeCommandMap và source guard/negative fixtures cho hai component.
 
-**Rà soát phạm vi còn lại:** ba component vẫn import Tauri core trực tiếp và còn nhiều command đặc thù:
+**Rà soát phạm vi còn lại:** hai component vẫn import Tauri core trực tiếp và còn nhiều command đặc thù:
 - AgentTasksPage.tsx: task/plan/run/action/approval commands.
-- ComputerControlPanel.tsx: status, enable/disable, capture, inspect, prepare/approve/discard và emergency stop.
+- ComputerControlPanel.tsx đã chuyển sang typed native bridge; giữ nguyên status, enable/disable, capture, inspect và one-time prepare/approve/discard flow.
 - PluginsPanel.tsx: MCP server/tool/approval và Skills discovery/state.
 - TerminalWorkspace.tsx đã chuyển sang typed bridge; DTO request/response/event được dùng chung trong src/lib/terminalTypes.ts.
 
@@ -2182,3 +2182,19 @@ Không gom các lệnh này vào map bằng any/unknown chỉ để tạo cảm 
 Sau đợt này, các component đã dùng typed native bridge gồm App, Provider Hub, Workspace records, ProjectPermissionPanel, SecondaryPage updater và TerminalWorkspace. Còn AgentTasksPage, ComputerControlPanel, PluginsPanel với nhóm command riêng vẫn chưa chuyển.
 
 **Kiểm thử:** không chạy checker/self-test, TypeScript/Vite build, CI hoặc Windows build. Các type contracts/guards mới chưa được compiler hay runtime xác nhận.
+
+
+## P4 — Computer Control typed IPC (28/12/2026)
+
+Đã tạo src/lib/computerTypes.ts và chuyển ComputerControlPanel.tsx sang typed native bridge:
+
+- DTO status, screenshot capture, UI tree/element, prepared action và action result được khai báo dùng chung.
+- ComputerAction là discriminated union riêng cho click/typeText/pressKey/scroll, thay cho Record<string, unknown>.
+- Typed map bao phủ đủ 8 command: get status, enable/disable, emergency stop, discard, capture, inspect UI, prepare action và approve action.
+- Component vẫn có isTauri guard với cùng thông báo Windows-only. Không đổi generation token, control/status epoch, observation invalidation, stale-response suppression, action preflight, 2.5-second handoff, one-time approval hoặc cleanup/discard khi approval thất bại.
+- Đối chiếu computer.rs cho thấy computer_emergency_stop trả ComputerStatus; typed map được sửa từ void sang ComputerStatus (App trước đó không dùng giá trị trả về). Điều này hiệu chỉnh type contract, không đổi runtime behavior.
+- Source checker có các negative fixture cho direct-core bypass, bỏ Windows guard, sai kiểu emergency stop và mất expectedGeneration.
+
+Còn hai component trực tiếp import Tauri core: AgentTasksPage và PluginsPanel. Chưa chuyển chúng vì cần tiếp tục đối chiếu toàn bộ task/approval và MCP/Skills contracts.
+
+**Kiểm thử:** không chạy source checker/self-test, TypeScript/Vite build, CI hay Windows build. Các type mới chưa được compiler xác nhận; emergency-stop/approval runtime acceptance vẫn phải kiểm tra trong lượt tổng hợp.
