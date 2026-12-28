@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { X } from "lucide-react";
 import AppPageContent, { type AppPageContentProps } from "./components/AppPageContent";
 import SearchPalette from "./components/SearchPalette";
@@ -20,6 +21,7 @@ import { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
 import { useConversationActions } from "./lib/useConversationActions";
 import { errorText } from "./lib/errorText";
+import { invokeTyped, type UiDiagnosticAction } from "./lib/tauriCommands";
 import Sidebar from "./components/Sidebar";
 import TitleBar from "./components/TitleBar";
 import type {
@@ -183,11 +185,35 @@ export default function App() {
     setMessages,
     setSearchOpen,
   });
+  const recordUiEvent = (action: UiDiagnosticAction) => {
+    if (runtimeInfo?.nativeRuntime !== true) return;
+    void invokeTyped(invoke, "record_ui_event", { action }).catch(() => undefined);
+  };
+  const handleNavigate = (page: Page) => {
+    recordUiEvent("navigate");
+    navigate(page);
+  };
+  const handleOpenSearch = () => {
+    recordUiEvent("search_open");
+    openSearch();
+  };
+  const handleStartNewChat = () => {
+    recordUiEvent("new_chat");
+    return startNewChat();
+  };
+  const handleSendMessage = (message: string, model: string) => {
+    recordUiEvent("chat_submit");
+    sendMessage(message, model);
+  };
+  const handleStopMessage = () => {
+    recordUiEvent("stop_generation");
+    stopMessage();
+  };
   const { handleWindowAction } = useWindowActions({ onToast: showToast });
 
   useGlobalShortcuts({
-    openSearch,
-    startNewChat,
+    openSearch: handleOpenSearch,
+    startNewChat: handleStartNewChat,
     nativeRuntimeReady: runtimeInfo?.nativeRuntime === true,
     onToast: showToast,
   });
@@ -197,12 +223,12 @@ export default function App() {
     activeRequestId,
     activeProjectId,
     sidebarCollapsed,
-    startNewChat,
+    startNewChat: handleStartNewChat,
     setSidebarCollapsed,
-    stopMessage,
+    stopMessage: handleStopMessage,
     openProjectInTerminal,
     returnToPersonalWorkspace,
-    navigate,
+    navigate: handleNavigate,
     importLibraryFiles,
     setThemePreference,
     closeSearch,
@@ -232,19 +258,19 @@ export default function App() {
     mode,
     motionPreference,
     onModeChange: setMode,
-    onSend: sendMessage,
+    onSend: handleSendMessage,
     onAttach: () => {
-      navigate("library");
+      handleNavigate("library");
       void importLibraryFiles().catch((error) => showToast(errorText(error)));
     },
-    onNavigate: navigate,
+    onNavigate: handleNavigate,
     onToast: showToast,
     runtimeReady: runtimeInfo?.nativeRuntime === true,
     models,
     selectedModel,
     onModelChange: setSelectedModel,
     isStreaming: activeRequestId !== null,
-    onStop: stopMessage,
+    onStop: handleStopMessage,
   };
   const computerPageProps: AppPageContentProps["computer"] = {
     runtimeReady: runtimeInfo?.nativeRuntime === true,
@@ -318,7 +344,7 @@ export default function App() {
         sidebarCollapsed={sidebarCollapsed}
         versionLabel={runtimeInfo?.appVersion ?? "1.0.0"}
         onToggleSidebar={() => setSidebarCollapsed((value) => !value)}
-        onSearch={openSearch}
+        onSearch={handleOpenSearch}
         onNotify={() => showToast("Notifications are not available in this release.")}
         onWindowAction={handleWindowAction}
       />
@@ -327,8 +353,8 @@ export default function App() {
         <Sidebar
           activePage={activePage}
           collapsed={sidebarCollapsed}
-          onNavigate={navigate}
-          onNewChat={() => void startNewChat()}
+          onNavigate={handleNavigate}
+          onNewChat={() => void handleStartNewChat()}
           onSelectConversation={(conversationId) => void openConversation(conversationId).catch((error) => showToast(`Could not open conversation: ${errorText(error)}`))}
           onSelectProject={(projectId) => void openProject(projectId).catch((error) => showToast(`Could not open project: ${errorText(error)}`))}
           onClearProject={returnToPersonalWorkspace}
@@ -362,7 +388,7 @@ export default function App() {
         onQueryChange={setSearchQuery}
         onClose={closeSearch}
         onRunAction={runSearchAction}
-        onNavigate={navigate}
+        onNavigate={handleNavigate}
         onOpenProject={(projectId) => void openProject(projectId).catch((error) => showToast(`Could not open project: ${errorText(error)}`))}
         onOpenConversation={(conversationId) => void openConversation(conversationId).catch((error) => showToast(`Could not open conversation: ${errorText(error)}`))}
       />
