@@ -146,6 +146,7 @@ $environmentNames = @(
     "XYLORAQ_UPDATER_PUBLIC_KEY",
     "XYLORAQ_UPDATER_ENDPOINT",
     "XYLORAQ_UPDATER_TARGET",
+    "XYLORAQ_RELEASE_CHANNEL",
     "XYLORAQ_RELEASE_ASSET_BASE_URL",
     "WINDOWS_CERTIFICATE_PFX_BASE64",
     "WINDOWS_CERTIFICATE_PASSWORD",
@@ -232,6 +233,7 @@ try {
         if (Test-Path -LiteralPath $bundlePath) { Remove-Item -LiteralPath $bundlePath -Recurse -Force }
     }
 
+    $env:XYLORAQ_RELEASE_CHANNEL = "stable"
     $env:XYLORAQ_UPDATER_PUBLIC_KEY = $updaterPublicKey
     $env:XYLORAQ_UPDATER_ENDPOINT = $updaterEndpoint
     $env:TAURI_SIGNING_PRIVATE_KEY = $tauriSigningKey
