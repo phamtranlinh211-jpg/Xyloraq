@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -31,6 +31,9 @@ interface AgentTasksPageProps {
   models: AiModel[];
   selectedModel: string;
   runtimeReady: boolean;
+  activeProjectId: string | null;
+  createTaskRequested: boolean;
+  onCreateTaskRequestHandled: () => void;
   onToast: (message: string) => void;
 }
 
@@ -48,7 +51,16 @@ function isTerminal(status: string): boolean {
   return ["completed", "failed", "cancelled", "interrupted"].includes(status);
 }
 
-export default function AgentTasksPage({ projects, models, selectedModel, runtimeReady, onToast }: AgentTasksPageProps) {
+export default function AgentTasksPage({
+  projects,
+  models,
+  selectedModel,
+  runtimeReady,
+  activeProjectId,
+  createTaskRequested,
+  onCreateTaskRequestHandled,
+  onToast,
+}: AgentTasksPageProps) {
   const [tasks, setTasks] = useState<AgentTaskSummary[]>([]);
   const [approvals, setApprovals] = useState<ToolApprovalRecord[]>([]);
   const [selectedTask, setSelectedTask] = useState<AgentTaskDetail | null>(null);
@@ -58,12 +70,28 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
   const [goal, setGoal] = useState("");
   const [stepTitle, setStepTitle] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const taskProjectSelectRef = useRef<HTMLSelectElement | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [planInFlight, setPlanInFlight] = useState(false);
   const [toolTurnInFlight, setToolTurnInFlight] = useState(false);
   const [toolRunProgress, setToolRunProgress] = useState(0);
   const plannerModel = models.find((model) => model.key === selectedModel) ?? null;
+
+  useEffect(() => {
+    if (!createTaskRequested) return;
+    setShowCreate(true);
+    if (activeProjectId && projects.some((project) => project.id === activeProjectId)) {
+      setSelectedProject(activeProjectId);
+    } else if (projects.length === 1) {
+      setSelectedProject(projects[0].id);
+    }
+    onCreateTaskRequestHandled();
+  }, [createTaskRequested, activeProjectId, projects, onCreateTaskRequestHandled]);
+
+  useEffect(() => {
+    if (showCreate) taskProjectSelectRef.current?.focus();
+  }, [showCreate]);
 
   const refresh = useCallback(async () => {
     if (!runtimeReady) return;
@@ -424,7 +452,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               <form className="task-create-card" onSubmit={(event) => void createTask(event)}>
                 <div className="task-create-title"><ListTodo size={17} /><div><strong>Create a task record</strong><small>Choose a project workspace. This creates a persistent plan record, not an autonomous run.</small></div></div>
                 <label htmlFor="agent-task-project">Project workspace</label>
-                <select id="agent-task-project" value={selectedProject} onChange={(event) => setSelectedProject(event.target.value)} required>
+                <select ref={taskProjectSelectRef} id="agent-task-project" value={selectedProject} onChange={(event) => setSelectedProject(event.target.value)} required>
                   <option value="">Select a project</option>
                   {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                 </select>
