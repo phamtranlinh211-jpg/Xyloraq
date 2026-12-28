@@ -2004,3 +2004,18 @@ Chưa chạy test/build; cần xác minh file picker bị cancel, import lỗi v
 - `errorText` dùng chung cho App, provider hook và streaming hook, loại bỏ helper trùng lặp.
 
 Chưa chạy test/build theo yêu cầu. Các trường hợp cần xác minh ở lượt duy nhất: stream delta/complete, cancel trong lúc stream, đổi conversation nhanh, lỗi database khi đang ghi và timeout/unlisten cleanup.
+
+### P4 — Async, cancellation and lock-scope source audit — 28/12/2026
+
+Đã rà soát các đường đi quan trọng trong `src-tauri/src`:
+
+- **Agent:** registry khóa đồng bộ chỉ giữ trong thao tác map ngắn; LLM decision có `tokio::select!` với `CancellationToken`. Workspace tool đã dispatch không bị giả vờ hủy giữa chừng; run kiểm tra lại trạng thái sau side effect và ghi progress vào SQLite + Agent event.
+- **MCP:** global session map được clone trước khi đụng session/protocol; per-server lifecycle lock tuần tự hóa connect/disconnect. Per-session async mutex được giữ từ lúc revalidate schema đến hết RPC có chủ đích, để tool execution không chạy với schema cũ trong lúc discovery đang publish schema mới. RPC có timeout 90 giây; kết quả không chắc chắn được lưu `unknown`, session bị quarantine/retire và không tự replay.
+- **Computer Control:** native capture/inspection/approved action chạy trong `spawn_blocking`. Read/write dispatch gate bảo đảm Stop chờ thao tác native đang chạy và chặn thao tác mới; exit cleanup dùng latch/generation + `try_lock` để không treo shutdown.
+- **Terminal:** PTY output reader và process monitor chạy bằng thread riêng; startup/stop workers dùng `spawn_blocking`. Các mutex đã kiểm tra nằm trong hàm đồng bộ, không vượt qua điểm `.await`.
+- **Storage/Providers:** startup report mutex có scope ngắn; file copy/inspection và các native workers dùng background blocking pool. SSE stream cho provider có select giữa chunk và cancellation token.
+- **Progress/events:** Agent ghi progress vào database và emit event theo turn/action; frontend chat lọc stream event bằng request ID, throttle persistence 450 ms và unlisten trong `finally`.
+
+**Kết luận audit:** không phát hiện `std::sync::MutexGuard` bị giữ qua `.await` trong các phạm vi đã kiểm tra. MCP giữ async client lock qua protocol/database awaits là một synchronization contract có chủ đích, không nên bỏ chỉ để giảm thời gian giữ lock. Chưa chứng minh deadlock-freedom dưới tải thực tế; vẫn cần lượt test concurrency và Windows runtime theo kế hoạch.
+
+**Typed IPC:** đã gom chuẩn hóa error string vào `src/lib/errorText.ts` cho App/chat/provider. Chưa tạo lớp wrapper tổng quát hoặc generated bindings vì hiện chưa có mapping kiểu lệnh đủ rõ để chứng minh nó tăng bảo đảm kiểu; làm wrapper mỏng chỉ chuyển tiếp `invoke` sẽ thêm abstraction nhưng không giảm sai lệch payload.
