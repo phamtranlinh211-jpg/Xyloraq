@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invokeNative } from "../lib/nativeBridge";
+import type { AvailableProjectCheck, DeveloperCommandResult, ProjectCheckProposal, TerminalEvent, TerminalSessionInfo } from "../lib/terminalTypes";
 import { listen } from "@tauri-apps/api/event";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -62,55 +63,6 @@ interface TerminalWorkspaceProps {
   startSessionRequested: boolean;
   onStartSessionRequestHandled: () => void;
   onToast: (message: string) => void;
-}
-
-interface TerminalSessionInfo {
-  sessionId: string;
-  projectId: string;
-  shell: string;
-  workingDirectory: string;
-  processId: number;
-  status: string;
-  startedAt: number;
-  maxLifetimeSeconds: number;
-  outputBytes: number;
-}
-
-interface TerminalEvent {
-  sessionId: string;
-  eventType: "output" | "exit" | "warning" | "readError";
-  dataBase64: string | null;
-  message: string | null;
-  exitCode: number | null;
-}
-
-interface DeveloperCommandResult {
-  projectId: string;
-  action: string;
-  commandLabel: string;
-  exitCode: number | null;
-  success: boolean;
-  timedOut: boolean;
-  truncated: boolean;
-  stdout: string;
-  stderr: string;
-  durationMs: number;
-}
-
-interface AvailableProjectCheck {
-  id: string;
-  label: string;
-  commandPreview: string;
-  warning: string;
-}
-
-interface ProjectCheckProposal {
-  proposalId: string;
-  projectId: string;
-  action: string;
-  commandPreview: string;
-  warning: string;
-  expiresAt: number;
 }
 
 function errorText(error: unknown): string {
@@ -320,7 +272,7 @@ export default function TerminalWorkspace({
       const sessionId = sessionIdRef.current;
       if (!sessionId || sessionRef.current?.status !== "running") return;
       inputQueueRef.current = inputQueueRef.current
-        .then(() => invoke<void>("write_terminal_input", { sessionId, data }))
+        .then(() => invokeNative("write_terminal_input", { sessionId, data }))
         .catch((error: unknown) => onToast(`Terminal input failed: ${errorText(error)}`));
     });
 
@@ -346,7 +298,7 @@ export default function TerminalWorkspace({
         fit.fit();
         const current = sessionRef.current;
         if (current?.status === "running") {
-          void invoke("resize_terminal_session", {
+          void invokeNative("resize_terminal_session", {
             sessionId: current.sessionId,
             cols: terminal.cols,
             rows: terminal.rows,
@@ -384,7 +336,7 @@ export default function TerminalWorkspace({
         fitAddonRef.current?.fit();
         const current = sessionRef.current;
         if (current?.status === "running") {
-          void invoke("resize_terminal_session", {
+          void invokeNative("resize_terminal_session", {
             sessionId: current.sessionId,
             cols: terminalRef.current?.cols ?? 120,
             rows: terminalRef.current?.rows ?? 36,
@@ -405,7 +357,7 @@ export default function TerminalWorkspace({
     }
     setChecksBusy(true);
     try {
-      const list = await invoke<AvailableProjectCheck[]>("list_available_project_checks", { projectId });
+      const list = await invokeNative("list_available_project_checks", { projectId });
       setChecks(list);
     } catch (error) {
       setChecks([]);
@@ -443,12 +395,12 @@ export default function TerminalWorkspace({
     try {
       const previous = sessionRef.current;
       if (previous && previous.status !== "running") {
-        await invoke<boolean>("close_terminal_session", { sessionId: previous.sessionId });
+        await invokeNative("close_terminal_session", { sessionId: previous.sessionId });
         sessionRef.current = null;
         sessionIdRef.current = null;
         setSession(null);
       }
-      const info = await invoke<TerminalSessionInfo>("create_terminal_session", {
+      const info = await invokeNative("create_terminal_session", {
         request: {
           projectId: selectedProjectId,
           shell,
@@ -482,7 +434,7 @@ export default function TerminalWorkspace({
     if (!current || current.status !== "running" || sessionBusy) return;
     setSessionBusy(true);
     try {
-      await invoke<boolean>("stop_terminal_session", { sessionId: current.sessionId });
+      await invokeNative("stop_terminal_session", { sessionId: current.sessionId });
       terminalRef.current?.writeln("\r\n\x1b[33mStop requested...\x1b[0m");
     } catch (error) {
       onToast(`Could not stop terminal: ${errorText(error)}`);
@@ -495,7 +447,7 @@ export default function TerminalWorkspace({
     const current = sessionRef.current;
     if (!current || current.status === "running") return;
     try {
-      await invoke<boolean>("close_terminal_session", { sessionId: current.sessionId });
+      await invokeNative("close_terminal_session", { sessionId: current.sessionId });
       sessionIdRef.current = null;
       sessionRef.current = null;
       setSession(null);
@@ -511,7 +463,7 @@ export default function TerminalWorkspace({
     setResultBusy(operation);
     setResult(null);
     try {
-      const value = await invoke<DeveloperCommandResult>("inspect_project_git", {
+      const value = await invokeNative("inspect_project_git", {
         projectId: selectedProjectId,
         operation,
       });
@@ -532,7 +484,7 @@ export default function TerminalWorkspace({
     setCheckBusy(true);
     setProposal(null);
     try {
-      const value = await invoke<ProjectCheckProposal>("prepare_project_check", { projectId: selectedProjectId, action });
+      const value = await invokeNative("prepare_project_check", { projectId: selectedProjectId, action });
       setProposal(value);
     } catch (error) {
       onToast(`Could not prepare project check: ${errorText(error)}`);
@@ -547,7 +499,7 @@ export default function TerminalWorkspace({
     setProposal(null);
     setResult(null);
     try {
-      const value = await invoke<DeveloperCommandResult>("run_prepared_project_check", { proposalId: proposal.proposalId });
+      const value = await invokeNative("run_prepared_project_check", { proposalId: proposal.proposalId });
       setResult(value);
       onToast(value.success ? `${value.commandLabel} completed.` : `${value.commandLabel} finished with an error.`);
     } catch (error) {
