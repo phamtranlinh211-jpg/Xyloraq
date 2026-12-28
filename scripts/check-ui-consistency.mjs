@@ -496,6 +496,28 @@ export function validateUiConsistency({ version, app, appPreferences, toastHook,
     && providerHubHook.includes('if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel("");')
     && /return\s*\{\s*providerAccounts,\s*providerAccountsLoading/.test(providerHubHook),
     'Provider Hub hook must preserve per-account catalog generations, credential filtering, removal invalidation and selected-model cleanup.');
+  requireCheck(app.includes('import { useWorkspaceRecords } from "./hooks/useWorkspaceRecords";')
+    && app.includes('} = useWorkspaceRecords({ showToast });')
+    && !app.includes('const [projects, setProjects]')
+    && !app.includes('const [conversations, setConversations]')
+    && !app.includes('const refreshProjects = useCallback')
+    && app.includes('replaceWorkspaceRecords(projectList, conversationList, attachmentList)')
+    && app.includes('completeWorkspaceRestore();')
+    && app.includes('reportWorkspaceLoadError(errorText(error));'),
+    'App must delegate workspace record ownership, refresh and restore status to the focused workspace hook.');
+  requireCheck(workspaceHook.includes('const [projects, setProjects] = useState<ProjectRecord[]>([])')
+    && workspaceHook.includes('const [conversations, setConversations] = useState<ConversationSummary[]>([])')
+    && workspaceHook.includes('const [attachments, setAttachments] = useState<AttachmentRecord[]>([])')
+    && workspaceHook.includes('const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false)')
+    && workspaceHook.includes('const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null)')
+    && workspaceHook.includes('const refreshConversations = useCallback(async () =>')
+    && workspaceHook.includes('const refreshProjects = useCallback(async () =>')
+    && workspaceHook.includes('const refreshAttachments = useCallback(async () =>')
+    && workspaceHook.includes('Promise.all([refreshProjects(), refreshConversations(), refreshAttachments()])')
+    && workspaceHook.includes('const replaceWorkspaceRecords = useCallback(')
+    && workspaceHook.includes('const completeWorkspaceRestore = useCallback(() => {')
+    && workspaceHook.includes('const reportWorkspaceLoadError = useCallback((message: string)'),
+    'Workspace hook must own all three record collections, individual refreshes, retry and startup restore/error lifecycle.');
   requireCheck(/role="tablist"[^>]*onKeyDown=\{handleExtensionTabKeyDown\}/.test(pluginsPanel)
     && pluginsPanel.includes('ArrowRight') && pluginsPanel.includes('ArrowLeft')
     && pluginsPanel.includes('Home') && pluginsPanel.includes('End')
@@ -863,6 +885,9 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.app += 'import { useToast } from "./hooks/useToast"; const { toast, showToast, dismissToast } = useToast();';
   fixture.app += 'import { useProviderHub } from "./hooks/useProviderHub"; const { providerAccounts, providerAccountsLoading, providerAccountsError, models, modelsLoadingByAccount, modelErrorsByAccount, refreshProviderModels, refreshProviderAccounts, retryProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderHub({ showToast, selectedModel, setSelectedModel }); onRetryProviderAccounts={retryProviderAccounts};';
   fixture.providerHubHook = 'export function useProviderHub({ showToast, selectedModel, setSelectedModel }: UseProviderHubOptions) { const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([]); const [models, setModels] = useState<AiModel[]>([]); const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map()); if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length; if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue; for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId); const configured = accounts.filter((account) => account.credentialConfigured); nextProviderCatalogGeneration(account.id);\n    await invoke<void>("remove_provider_account", { provider: account.provider, accountId: account.id }); if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel(""); return { providerAccounts, providerAccountsLoading, providerAccountsError, models, modelsLoadingByAccount, modelErrorsByAccount, refreshProviderModels, refreshProviderAccounts, retryProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount }; }';
+  fixture.app = fixture.app.replace('setWorkspaceRestoreComplete(true)', 'completeWorkspaceRestore();');
+  fixture.app += 'import { useWorkspaceRecords } from "./hooks/useWorkspaceRecords"; const { projects, conversations, attachments, workspaceRestoreComplete, workspaceLoadError, refreshConversations, refreshProjects, refreshAttachments, retryWorkspaceLoad, replaceWorkspaceRecords, completeWorkspaceRestore, reportWorkspaceLoadError } = useWorkspaceRecords({ showToast }); replaceWorkspaceRecords(projectList, conversationList, attachmentList); completeWorkspaceRestore(); reportWorkspaceLoadError(errorText(error));';
+  fixture.workspaceHook = 'export function useWorkspaceRecords({ showToast }) { const [projects, setProjects] = useState<ProjectRecord[]>([]); const [conversations, setConversations] = useState<ConversationSummary[]>([]); const [attachments, setAttachments] = useState<AttachmentRecord[]>([]); const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false); const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null); const refreshConversations = useCallback(async () => {}); const refreshProjects = useCallback(async () => {}); const refreshAttachments = useCallback(async () => {}); const retryWorkspaceLoad = useCallback(() => { void Promise.all([refreshProjects(), refreshConversations(), refreshAttachments()]).then(() => { completeWorkspaceRestore(); }).catch((error) => { setWorkspaceLoadError(message); }); }); const replaceWorkspaceRecords = useCallback(() => {}); const completeWorkspaceRestore = useCallback(() => {}); const reportWorkspaceLoadError = useCallback((message: string) => { setWorkspaceLoadError(message); }); }';
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
   fixture.providerHubPanel = 'runtimeReady && accountsLoading; runtimeReady && accountsError; runtimeReady && !accountsLoading && !accountsError && accounts.length === 0; onRetry={onRetryAccounts}; !runtimeReady ? "Available in the native desktop app."';
@@ -887,6 +912,9 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     ['App stores notification state outside the toast hook', { ...fixture, app: fixture.app.replace('const { toast, showToast, dismissToast } = useToast();', 'const [toast, setToast] = useState(null);') }],
     ['toast hook no longer auto-dismisses notifications', { ...fixture, toastHook: fixture.toastHook.replace('window.setTimeout(() => setToast(null), 4200);', '') }],
     ['App bypasses the Provider Hub state hook', { ...fixture, app: fixture.app.replace('import { useProviderHub } from "./hooks/useProviderHub";', '') }],
+    ['App bypasses the workspace records hook', { ...fixture, app: fixture.app.replace('import { useWorkspaceRecords } from "./hooks/useWorkspaceRecords";', '') }],
+    ['workspace retry omits attachment refresh', { ...fixture, workspaceHook: fixture.workspaceHook.replace('refreshAttachments()])', 'refreshConversations()])') }],
+    ['workspace restore completion no longer clears loading gate', { ...fixture, workspaceHook: fixture.workspaceHook.replace('setWorkspaceRestoreComplete(true)', 'setWorkspaceRestoreComplete(false)') }],
     ['Provider model refresh no longer rejects stale catalog responses', { ...fixture, providerHubHook: fixture.providerHubHook.replace('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;', '') }],
     ['removed provider account no longer invalidates its catalog request', { ...fixture, providerHubHook: fixture.providerHubHook.replace('nextProviderCatalogGeneration(account.id);\n    await invoke<void>("remove_provider_account"', 'await invoke<void>("remove_provider_account"') }],
     ['removed selected provider account leaves a stale model selection', { ...fixture, providerHubHook: fixture.providerHubHook.replace('if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel("");', '') }],
@@ -1114,6 +1142,7 @@ const errors = validateUiConsistency({
   appPreferences: read('src/hooks/useAppPreferences.ts'),
   toastHook: read('src/hooks/useToast.ts'),
   providerHubHook: read('src/hooks/useProviderHub.ts'),
+  workspaceHook: read('src/hooks/useWorkspaceRecords.ts'),
   styleEntry: read('src/styles/index.css'),
   styles: [
     'tokens-base.css',
