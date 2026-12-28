@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -202,6 +202,19 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && toastHook.includes('window.setTimeout(() => setToast(null), 4200)')
     && toastHook.includes('return () => window.clearTimeout(timeout)'),
     'Toast state, timeout cleanup and dismissal must be owned by the isolated notification hook.');
+  requireCheck(app.includes('import { useProviderAccounts } from "./lib/useProviderAccounts";')
+    && app.includes('} = useProviderAccounts({ onToast: showToast });')
+    && !app.includes('providerCatalogGenerationRef')
+    && !app.includes('const refreshProviderModels = useCallback(')
+    && providerAccountsHook.includes('export function useProviderAccounts({ onToast }: UseProviderAccountsOptions)')
+    && providerAccountsHook.includes('const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map())')
+    && providerAccountsHook.includes('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;')
+    && providerAccountsHook.includes('if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue;')
+    && providerAccountsHook.includes('Promise.all(configured.map(async (account) =>')
+    && providerAccountsHook.includes('selectedModel.startsWith(account.provider + ":" + account.id + ":")')
+    && providerAccountsHook.includes('await invoke<void>("remove_provider_account"')
+    && providerAccountsHook.includes('await invoke<void>("set_default_provider_account"'),
+    'Provider accounts, model loading/errors and generation-guarded catalog refresh must be owned by the provider domain hook.');
   requireCheck(app.includes('import { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";')
     && app.includes('useWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });')
     && app.includes('resolveInitialWorkspaceSelection(projectList, conversationList)')
@@ -512,6 +525,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    providerAccountsHook: `export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) { const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map()); if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length; if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue; const results = await Promise.all(configured.map(async (account) => account)); if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel(""); await invoke<void>("remove_provider_account", {}); await invoke<void>("set_default_provider_account", {}); }`,
     toastHook: `export function useToast() { const [toast, setToast] = useState(null); const showToast = useCallback((text) => setToast({ id: Date.now(), text }), []); const clearToast = useCallback(() => setToast(null), []); useEffect(() => { if (!toast) return; const timeout = window.setTimeout(() => setToast(null), 4200); return () => window.clearTimeout(timeout); }, [toast]); return { toast, showToast, clearToast }; }`,
     stylesEntry: '@import "./tokens-base.css";\n@import "./shell-components.css";\n@import "./feature-styles.css";\n@import "./motion-accessibility.css";',
     workspacePersistence: `export function resolveInitialWorkspaceSelection(projectList, conversationList) {
@@ -546,7 +560,8 @@ export function scorePaletteMatch(query, values) { const token = query; const fi
 export function rankPaletteItems(items, getSearchFields, query) { const normalizedQuery = normalizePaletteText(query); if (!normalizedQuery) return items; return items.map((item, index) => ({ item, index, score: scorePaletteMatch(normalizedQuery, getSearchFields(item)) })).filter((entry) => entry.score > 0).sort((left, right) => right.score - left.score || left.index - right.index).map((entry) => entry.item); }`,
     computerControl: '<div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"><span className="computer-state-dot" aria-hidden="true"></span>Control disabled</div><div className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"><span id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true">One-time approval</span></div><div className="computer-result" role="status" aria-live="polite" aria-atomic="true">Input dispatched</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: 'const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0; <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div><button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
-    app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";\nimport { useToast } from "./lib/useToast";\nimport { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();\nuseWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
+    app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();
+const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });\nuseWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
 const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);
 if (!active) return;
         setWorkspaceRestoreComplete(true);
@@ -687,6 +702,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['dialog backdrop blur reintroduced', { ...fixture, styles: `${fixture.styles}\\n.dialog-backdrop { backdrop-filter: blur(4px); }` }],
     ['stylesheet feature layer import missing', { ...fixture, stylesEntry: fixture.stylesEntry.replace('@import "./feature-styles.css";\n', '') }],
     ['toast timeout lacks cleanup', { ...fixture, toastHook: fixture.toastHook.replace('return () => window.clearTimeout(timeout);', '') }],
+    ['provider catalog stale-response guard missing', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;', '') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
     ['fuzzy match fallback unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('token.length >= 3', 'token.length > 100') }],
@@ -754,6 +770,7 @@ const errors = validateUiConsistency({
   app: read('src/App.tsx'),
   appPreferences: read('src/lib/useAppPreferences.ts'),
   toastHook: read('src/lib/useToast.ts'),
+  providerAccountsHook: read('src/lib/useProviderAccounts.ts'),
   workspacePersistence: read('src/lib/useWorkspacePersistence.ts'),
   paletteSearch: read('src/lib/paletteSearch.mjs'),
   terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
