@@ -1227,6 +1227,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .terminal-select-wrap { flex: 1 1 150px; }
 }
 @media (max-width: 620px) {
+  .terminal-card-header { align-items: flex-start; flex-wrap: wrap; padding-top: 7px; padding-bottom: 7px; }
+  .terminal-card-title { flex: 1 1 100%; }
+  .terminal-card-meta { flex-wrap: wrap; }
   .terminal-page-header { align-items: flex-start; flex-direction: column; }
   .terminal-toolbar { align-items: stretch; }
   .terminal-select-wrap, .terminal-cwd-field { flex: 1 1 100%; }
