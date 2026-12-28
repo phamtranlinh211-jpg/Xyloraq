@@ -247,7 +247,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
     }
   }
 
-  async function discardPreparedComputerAction() {
+  async function discardPreparedAction() {
     const pending = preparedRef.current;
     preparedRef.current = null;
     setPrepared(null);
