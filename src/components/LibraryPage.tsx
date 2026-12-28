@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BookOpen, Database, FileText, Layers, Plus, Trash2 } from "lucide-react";
 import type { AttachmentRecord } from "../lib/types";
+import PageEmptyState from "./PageEmptyState";
 
 export interface LibraryPageProps {
   active: boolean;
@@ -57,12 +58,13 @@ export default function LibraryPage({
           ))}
         </div>
       ) : (
-        <div className="empty-page-card">
-          <div className="empty-page-icon"><BookOpen size={23} /></div>
-          <h3>Your library starts here</h3>
-          <p>Add documents and source files. This version stores local file references and metadata only; files are not copied, indexed or uploaded to an AI provider.</p>
+        <PageEmptyState
+          icon={<BookOpen size={23} />}
+          title="Your library starts here"
+          description="Add documents and source files. This version stores local file references and metadata only; files are not copied, indexed or uploaded to an AI provider."
+        >
           <button className="secondary-button" type="button" onClick={() => void importFiles()} disabled={libraryBusy}><Plus size={15} /> Add files</button>
-        </div>
+        </PageEmptyState>
       )}
       <div className="feature-strip">
         <div><FileText size={17} /><strong>File references</strong><small>Original files stay in place</small></div>
