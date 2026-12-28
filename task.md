@@ -2131,3 +2131,11 @@ Acceptance:
 - [x] Add source guards and negative fixtures for active-project scoping, count propagation, busy state and non-attachment disclosure.
 
 **Boundary:** this is Library reference management, not model attachment support. The backend stores local paths and metadata only; no file contents are read, indexed, copied, uploaded or added to provider messages. Actual prompt attachments require a separate secure content-access and provider capability design.
+
+### P2 — Shared page states and contextual command actions — 28/12/2026
+- [x] Add reusable page heading and announced loading, unavailable, empty and retryable error components.
+- [x] Gate Projects and Library on native workspace restoration so delayed database responses are not misreported as empty content.
+- [x] Add safe retry and visible load errors for Projects, Library, Tasks, Plugins and Computer Control.
+- [x] Normalize search and MCP dialog sizing with shared tokens and responsive page-header/state wrapping.
+- [x] Add page-scoped Ctrl+K commands for Provider Hub setup, MCP server form, Skills scan, Terminal session start, one-time desktop capture and Emergency Stop. Existing handlers and Computer Control approval remain authoritative.
+- [ ] Windows runtime, Narrator, focus restoration, DPI and screenshot acceptance remains in the single consolidated test pass.
