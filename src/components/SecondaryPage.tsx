@@ -7,7 +7,6 @@ import {
   Bot,
   BookOpen,
   CheckCircle2,
-  ChevronRight,
   CircleHelp,
   Database,
   FileText,
