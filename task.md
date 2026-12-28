@@ -63,6 +63,13 @@
 
 **Boundary:** source and CI validation are complete. Actual Windows Light/Dark/High Contrast screenshots and keyboard focus appearance remain manual runtime acceptance items.
 
+### P1 — Shared semantic accent color for supporting icons — 28/12/2026
+- [x] Replace fixed blue colors in Chat context/starter icons, model/mode selectors and popover empty state with `--accent-strong`.
+- [x] Apply the same token to Projects empty-state icons, Plugins intro/feature-list icons and Skills location/card icons.
+- [x] Add selector-specific UI consistency assertions and 10 negative fixtures, one for each icon group.
+
+**Boundary:** source consistency and theme-token mapping are checked; rendered visual balance in Light/Dark/forced-colors still needs a Windows screenshot review.
+
 ### P1 — Semantic status colors across runtime surfaces — 28/12/2026
 - [x] Move runtime-ready, provider active, Extension enabled/trusted and Computer Control state dots to semantic Success/Warning/neutral tokens.
 - [x] Use semantic Warning foreground/background for Terminal approval and truncation warnings; use theme accent tokens for MCP selection and Extension empty-state icons.
