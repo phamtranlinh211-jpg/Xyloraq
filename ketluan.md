@@ -910,3 +910,20 @@ Tiếp tục P1 theo từng nhóm component: trước tiên chuẩn hóa control
 Nhóm primary/secondary/danger action buttons và compact DB/provider row actions dùng 11 px metadata token (đã ghi ở mục trước). Chiều cao, padding và border geometry hiện có được giữ nguyên.
 
 Kiểm tra source CSS sau cập nhật: 11 declaration font-size dùng label token; dấu ngoặc nhọn và ngoặc tròn cân bằng; mọi custom property được gọi bằng var() đều có khai báo. Đây là kiểm tra source tĩnh, chưa thay thế npm build/Windows visual acceptance. Các phần body copy, page heading, labels/metadata còn lại chưa migrate hàng loạt để tránh gây tràn nội dung khi chưa có screenshot runtime.
+
+
+### P1 — Semantic contrast corrections — 28/12/2026
+
+Đã chỉnh các token có cảnh báo từ P0 trong light/dark/system palette và các action variant:
+
+| Cặp token/bề mặt mặc định | Tỷ lệ sau chỉnh |
+|---|---:|
+| Light text-muted #687486 trên #ffffff | 4.74:1 |
+| Light text-faint #6b7788 trên #ffffff | 4.55:1 |
+| Light accent #3f70d0 trên #ffffff | 4.73:1 |
+| Dark/system text-faint #7e8da3 trên #19222e | 4.75:1 |
+| Primary button #3f70d0 với chữ trắng | 4.73:1 |
+| Primary hover #3f6dce với chữ trắng | 4.90:1 |
+| Danger action text #a94444 trên nền trắng | 5.84:1 |
+
+Các giá trị là tính toán WCAG contrast ratio trên cặp màu token/nền mặc định; không chứng minh toàn bộ component đều đạt AA vì CSS vẫn có hard-coded colors, overlay, hover, disabled và surface phụ. Cần kiểm tra actual foreground/background pairs và Windows forced-colors trên desktop trước khi gọi accessibility acceptance hoàn tất.
