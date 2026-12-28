@@ -8,7 +8,7 @@
 - Không thay đổi logic gửi tin, streaming hoặc state của Chat.
 
 **CI trên source commit `b4004ca144e9c3244b936aa73fa49ff6943ed5f0`:**
-- Quality checks #342: **passed**, gồm UI consistency + self-test, aggregate source verifier và production frontend build: https://github.com/ph​​amtranlinh211-jpg/Xyloraq/actions/runs/52263392473
+- Quality checks #342: **passed**, gồm UI consistency + self-test, aggregate source verifier và production frontend build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52263392473
 - Windows build #345: đã qua PowerShell collector checks, source/policy guards và Rust formatting; tại thời điểm ghi nhận, Rust unit/integration tests vẫn đang chạy. **Chưa xác nhận** Clippy, Tauri Windows build, đóng gói hoặc artifact upload thành công.
 
 **Giới hạn nghiệm thu:** CI kiểm tra source không thay thế screenshot/keyboard walkthrough trên Windows. Light/Dark/High Contrast, hit target, focus order và Narrator vẫn cần kiểm tra runtime. PR #8 vẫn là Draft và chưa merge vào `main`.
