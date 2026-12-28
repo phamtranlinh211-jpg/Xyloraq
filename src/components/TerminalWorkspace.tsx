@@ -565,7 +565,7 @@ export default function TerminalWorkspace({
           </div>
         </section>
         <section className="developer-tool-card">
-          <div className="developer-tool-heading"><FileCode2 size={16} /><div><strong>Project checks</strong><span>Detected from project files</span></div><button type="button" className="subtle-icon-button" onClick={() => void refreshChecks(selectedProjectId)} disabled={!selectedProjectId || checksBusy}><RefreshCw size={13} className={checksBusy ? "spin" : ""} /></button></div>
+          <div className="developer-tool-heading"><FileCode2 size={16} /><div><strong>Project checks</strong><span>Detected from project files</span></div><button type="button" className="subtle-icon-button" onClick={() => void refreshChecks(selectedProjectId)} disabled={!selectedProjectId || checksBusy} aria-label="Refresh project checks" title="Refresh project checks"><RefreshCw size={13} className={checksBusy ? "spin" : ""} /></button></div>
           {checksBusy ? <div className="developer-empty"><LoaderCircle size={15} className="spin" /> Inspecting project...</div> : checks.length ? (
             <div className="developer-check-list">
               {checks.map((check) => (

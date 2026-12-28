@@ -56,7 +56,7 @@ function hasReadableThemeTokens(styles) {
   });
 }
 
-export function validateUiConsistency({ version, app, terminalWorkspace, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -81,6 +81,15 @@ export function validateUiConsistency({ version, app, terminalWorkspace, compute
   requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
     && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
     'The Terminal approval focus trap must capture a non-null HTMLDivElement before registering its keyboard callback.');
+  requireCheck(agentTasksPage.includes('aria-label="Mark step complete"')
+    && agentTasksPage.includes('aria-label="Skip step"'),
+    'Agent task step icon actions must expose explicit accessible names.');
+  requireCheck(terminalWorkspace.includes('aria-label="Refresh project checks"'),
+    'The Terminal project-check refresh icon must expose an accessible name.');
+  requireCheck(/\\.icon-action-button\\s*\\{[^}]*min-width:\\s*24px;[^}]*min-height:\\s*24px;/s.test(styles)
+    && styles.includes('.icon-action-button:hover:not(:disabled)')
+    && styles.includes('.icon-action-button):disabled'),
+    'Agent task step icon actions must use a 24-by-24-pixel target with hover and disabled states.');
   requireCheck(titleBar.includes('aria-expanded={!sidebarCollapsed}')
     && titleBar.includes('aria-controls="main-sidebar"') && sidebar.includes('id="main-sidebar"'),
     'The sidebar toggle must expose its expanded state and controlled navigation region.');
@@ -148,8 +157,9 @@ if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
     computerControl: '<button type="button" aria-label="Discard prepared action"><XCircle /></button>',
+    agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button>',
     app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);`,
-    terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);`, 
+    terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>`, 
     secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button>',
     sidebar: '<aside id="main-sidebar"><button aria-current={activePage === page ? "page" : undefined} aria-pressed={activeProjectId === project.id} aria-pressed={activeConversationId === conversation.id}>Accounts</button></aside>',
@@ -159,7 +169,7 @@ if (process.argv.includes('--self-test')) {
     pluginsPanel: `<div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
       const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" />`,
-    styles: ':root { --app-bg: #f3f5f9; --surface: #ffffff; --surface-soft: #f8f9fc; --surface-hover: #f1f3f8; --surface-active: #eaf0fb; --sidebar-bg: #fbfcfe; --text: #202735; --text-strong: #151c29; --text-muted: #596679; --text-faint: #5f6d80; --accent-strong: #3568d0; --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n:root[data-theme="dark"] { --app-bg: #111720; --surface: #19222e; --surface-soft: #1d2835; --surface-hover: #273343; --surface-active: #263a58; --sidebar-bg: #151d28; --text: #d9e0e9; --text-strong: #f4f6fa; --text-muted: #a3b0c2; --text-faint: #9aaabe; --accent-strong: #8bb0fa; }\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\n.status-dot.active { background: var(--status-success); }\\n.extension-state-dot.enabled { background: var(--status-success); }\\n.extension-state-dot.trusted { background: var(--status-warning); }\\n.computer-state-dot.active { background: var(--status-success); }\\n.developer-approval-icon { background: var(--status-warning-background); color: var(--status-warning-foreground); }\\n.version-pill { font: 600 var(--type-metadata) var(--font-family-sans); }\\n.eyebrow { display: inline-block; color: var(--text); font-size: var(--type-metadata); }\\n.local-tag { padding: 3px 5px; border-radius: 4px; color: var(--accent-strong); background: var(--accent-soft); font-size: var(--type-metadata); }\\n.computer-approval-preview { font: 500 var(--type-metadata)/1.55 var(--font-family-sans); }\\n.computer-approval-top button { display: inline-flex; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
+    styles: ':root { --app-bg: #f3f5f9; --surface: #ffffff; --surface-soft: #f8f9fc; --surface-hover: #f1f3f8; --surface-active: #eaf0fb; --sidebar-bg: #fbfcfe; --text: #202735; --text-strong: #151c29; --text-muted: #596679; --text-faint: #5f6d80; --accent-strong: #3568d0; --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n:root[data-theme="dark"] { --app-bg: #111720; --surface: #19222e; --surface-soft: #1d2835; --surface-hover: #273343; --surface-active: #263a58; --sidebar-bg: #151d28; --text: #d9e0e9; --text-strong: #f4f6fa; --text-muted: #a3b0c2; --text-faint: #9aaabe; --accent-strong: #8bb0fa; }\n..icon-action-button { min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }\\n.icon-action-button:hover:not(:disabled) {}\\n:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control, .icon-danger-button, .extension-refresh, .icon-action-button):disabled {}\\nfield:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\n.status-dot.active { background: var(--status-success); }\\n.extension-state-dot.enabled { background: var(--status-success); }\\n.extension-state-dot.trusted { background: var(--status-warning); }\\n.computer-state-dot.active { background: var(--status-success); }\\n.developer-approval-icon { background: var(--status-warning-background); color: var(--status-warning-foreground); }\\n.version-pill { font: 600 var(--type-metadata) var(--font-family-sans); }\\n.eyebrow { display: inline-block; color: var(--text); font-size: var(--type-metadata); }\\n.local-tag { padding: 3px 5px; border-radius: 4px; color: var(--accent-strong); background: var(--accent-soft); font-size: var(--type-metadata); }\\n.computer-approval-preview { font: 500 var(--type-metadata)/1.55 var(--font-family-sans); }\\n.computer-approval-top button { display: inline-flex; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
     credentials: 'Add one in Accounts.',
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
@@ -170,6 +180,10 @@ if (process.argv.includes('--self-test')) {
     ['stale sidebar name', { ...fixture, sidebar: 'List Account' }],
     ['stale provider sub-version', { ...fixture, secondaryPage: fixture.secondaryPage.replace('title: "Accounts"', 'title: "Accounts", label: "Provider Hub · 0.7.0"') }],
     ['false unread indicator', { ...fixture, titleBar: `${fixture.titleBar}<span className="notification-dot" />` }],
+    ['unnamed complete-step icon action', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-label="Mark step complete"', 'title="Mark step complete"') }],
+    ['unnamed skip-step icon action', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-label="Skip step"', 'title="Skip step"') }],
+    ['unnamed Terminal refresh icon action', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('aria-label="Refresh project checks"', '') }],
+    ['undersized Agent task icon target', { ...fixture, styles: fixture.styles.replace('.icon-action-button { min-width: 24px; min-height: 24px;', '.icon-action-button { min-width: 18px; min-height: 18px;') }],
     ['nullable search-dialog capture', { ...fixture, app: fixture.app.replace('const activeDialog: HTMLElement = dialog;', 'const activeDialog = searchDialogRef.current;') }],
     ['nullable Terminal-dialog capture', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('const activeDialog: HTMLDivElement = dialog;', 'const activeDialog = approvalDialogRef.current;') }],
     ['sidebar toggle state missing', { ...fixture, titleBar: fixture.titleBar.replace('aria-expanded={!sidebarCollapsed}', '') }],
@@ -204,6 +218,7 @@ const errors = validateUiConsistency({
   version: pkg.version,
   app: read('src/App.tsx'),
   terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
+  agentTasksPage: read('src/components/AgentTasksPage.tsx'),
   computerControl: read('src/components/ComputerControlPanel.tsx'),
   secondaryPage: read('src/components/SecondaryPage.tsx'),
   titleBar: read('src/components/TitleBar.tsx'),

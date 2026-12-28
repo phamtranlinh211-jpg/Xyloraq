@@ -565,8 +565,8 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                   <span className={`task-step-number step-${step.status}`}>{step.status === "completed" ? <Check size={13} /> : step.position}</span>
                   <div className="task-step-copy"><strong>{step.title}</strong>{step.description && <small>{step.description}</small>}{step.resultSummary && <small className="task-step-result">{step.resultSummary}</small>}</div>
                   <span className={`agent-task-status status-${step.status}`}>{statusLabel(step.status)}</span>
-                  {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" title="Mark step complete" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "completed")}><Check size={14} /></button>}
-                  {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" title="Skip step" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "skipped")}><X size={14} /></button>}
+                  {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" aria-label="Mark step complete" title="Mark step complete" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "completed")}><Check size={14} /></button>}
+                  {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" aria-label="Skip step" title="Skip step" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "skipped")}><X size={14} /></button>}
                 </article>
               )) : <div className="task-empty-steps">No steps recorded. Generate an AI plan above or add the first step below.</div>}
               {["queued", "planning", "ready", "running", "paused"].includes(selectedTask.task.status) && (

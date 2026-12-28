@@ -788,6 +788,25 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .task-recovery-warning p { margin: 4px 0 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.55; }
 .task-steps-section { padding: 15px; margin-bottom: 14px; }
 .task-step-row { display: grid; grid-template-columns: 25px minmax(0, 1fr) auto auto auto; align-items: center; gap: 9px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.icon-action-button {
+  min-width: 24px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+.icon-action-button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--text);
+}
 .task-step-number { width: 23px; height: 23px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--surface-hover); color: var(--text-muted); font-size: var(--type-metadata); font-weight: 800; }
 .task-step-number.step-completed { background: var(--status-success-background); color: var(--status-success-foreground); }
 .task-step-result { color: var(--status-success-foreground) !important; }
@@ -1521,7 +1540,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   border-color: transparent;
   background: transparent;
 }
-:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control, .icon-danger-button, .extension-refresh):disabled {
+:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control, .icon-danger-button, .extension-refresh, .icon-action-button):disabled {
   opacity: .5;
   cursor: not-allowed;
   box-shadow: none;

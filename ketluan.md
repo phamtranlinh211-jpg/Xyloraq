@@ -1354,3 +1354,8 @@ Giữ nguyên kích thước/scroll cap/wrapping của approval preview; không 
 ### Eyebrow typography fixture tightening — 28/12/2026
 
 Quality checks #271 exposed a false-negative in the UI consistency self-test: the eyebrow typography assertion checked for the selector and metadata token independently, so the remaining token elsewhere could mask a 9 px regression. Đã siết assertion để yêu cầu đúng chuỗi selector hoàn chỉnh `.eyebrow { ... font-size: var(--type-metadata); }`; negative fixture thay đúng selector đó về 9 px. Đây là sửa regression checker, không thay đổi CSS giao diện.
+
+
+### CI evidence — contrast checker repair — 28/12/2026
+
+Quality checks #272 trên commit `e0438e8` đã PASS, bao gồm `npm ci`, UI consistency check/self-test, WCAG source-token contrast calculation, toàn bộ source regressions, `verify:v1-source` và `npm run build` (TypeScript + Vite). Format Rust sources #233 cũng PASS. Windows build #275 vẫn đang chạy ở thời điểm xác nhận; chưa kết luận installer acceptance.

@@ -68,7 +68,7 @@
 - [x] Capture the search dialog as a non-null `HTMLElement` and the Terminal approval dialog as a non-null `HTMLDivElement` before defining keyboard callbacks. Callbacks now use the typed captures for focus containment and listener cleanup.
 - [x] Extend `check-ui-consistency.mjs` with positive and negative regression fixtures for both non-null captures.
 
-**CI evidence:** Quality checks #265 on commit `546d81e` completed successfully, including `npm ci`, all source checks/self-tests, `verify:v1-source` and `npm run build` (TypeScript + Vite). Format Rust sources #226 also passed. Windows build #268 is still in progress; do not claim installer/build acceptance until it completes.
+**CI evidence:** Quality checks #265 on commit `546d81e`, #266 on `ea88d39`, #267 on `c6f21bf` and #272 on `e0438e8` completed successfully. The runs include `npm ci`, source checks/self-tests, `verify:v1-source` and TypeScript + Vite build. Format Rust sources #226, #227, #228 and #233 also passed. Windows build #275 on `e0438e8` is running; do not claim installer/build acceptance until a Windows build completes.
 
 ### P1 — Remaining visible metadata typography — 28/12/2026
 - [x] Move the title-bar version pill and welcome eyebrow from fixed 9 px to the shared 11 px metadata token.
@@ -99,6 +99,14 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Add negative fixtures proving that low-contrast Light and Dark tokens are rejected.
 
 **Calculated source-token minimums:** Light muted 5.10:1, Light faint 4.61:1, Light accent-strong 4.54:1; Dark muted 5.22:1, Dark faint 4.85:1, Dark accent-strong 5.30:1. The values are computed from CSS hex tokens; runtime screenshots, gradients, status colors and forced-colors still require separate verification.
+
+### P1 — Tasks/Terminal icon action accessibility and targets — 28/12/2026
+- [x] Add explicit accessible names to Agent Tasks “Mark step complete” and “Skip step” icon actions.
+- [x] Add an accessible name/title to the Terminal “Refresh project checks” icon action.
+- [x] Define a shared Agent Tasks icon-action style with a 24×24 px minimum hit target, centered icon, semantic border/surface colors and tokenized hover/disabled behavior.
+- [x] Extend UI consistency checks with positive assertions and negative fixtures for missing labels and undersized hit targets.
+
+**Boundary:** DOM names and CSS minimum targets are source-checked; actual pointer target spacing and screen-reader announcements still need Windows keyboard/Narrator walkthrough.
 
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
