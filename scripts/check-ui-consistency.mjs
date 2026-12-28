@@ -138,10 +138,17 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
+export function validateUiConsistency({ version, app, appPreferences, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
+  requireCheck(styleEntry.trim() === [
+    '@import "./tokens-base.css";',
+    '@import "./shell-layout.css";',
+    '@import "./feature-styles.css";',
+    '@import "./shared-components.css";',
+  ].join('\n'),
+    'The stylesheet entry point must import the four consolidated layers in original cascade order.');
   requireCheck(app.includes('import { useAppPreferences } from "./hooks/useAppPreferences";')
     && /} = useAppPreferences\(\);/.test(app)
     && !app.includes('function readThemePreference()')
@@ -826,6 +833,7 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   };
   fixture.appPreferences = 'function readThemePreference(): ThemePreference; function readMotionPreference(): MotionPreference; function readSidebarCollapsed(): boolean; function readSidebarWidth(): number | null; window.matchMedia("(prefers-color-scheme: dark)"); window.addEventListener("resize", updateViewportWidth, { passive: true }); window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference); document.documentElement.dataset.motionPreference = motionPreference; window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed)); resetSidebarPreferredWidth';
   fixture.app += 'import { useAppPreferences } from "./hooks/useAppPreferences"; const { dark, themePreference, setThemePreference, motionPreference, setMotionPreference } = useAppPreferences();';
+  fixture.styleEntry = '@import "./tokens-base.css";\n@import "./shell-layout.css";\n@import "./feature-styles.css";\n@import "./shared-components.css";';
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
   fixture.providerHubPanel = 'runtimeReady && accountsLoading; runtimeReady && accountsError; runtimeReady && !accountsLoading && !accountsError && accounts.length === 0; onRetry={onRetryAccounts}; !runtimeReady ? "Available in the native desktop app."';
@@ -847,6 +855,7 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.agentTasksPage += ' loadError && ( retryLabel="Retry refresh" context={activeProjectName}';
   const unsafe = [
     ['App no longer delegates preferences to the focused hook', { ...fixture, app: fixture.app.replace('} = useAppPreferences();', '} = useLegacyPreferences();') }],
+    ['stylesheet imports layers in a different cascade order', { ...fixture, styleEntry: fixture.styleEntry.replace('@import "./feature-styles.css";', '@import "./shared-components.css";').replace('@import "./shared-components.css";', '@import "./feature-styles.css";') }],
     ['motion preference persistence removed from preferences hook', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)', 'window.localStorage.setItem("motion", motionPreference)') }],
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
     ['stale global page name', { ...fixture, app: fixture.app.replace('accounts: "Accounts"', 'accounts: "List Account"') }],
@@ -1068,6 +1077,7 @@ const errors = validateUiConsistency({
   pluginsPanel: read('src/components/PluginsPanel.tsx'),
   providerHubPanel: read('src/components/ProviderHubPanel.tsx'),
   appPreferences: read('src/hooks/useAppPreferences.ts'),
+  styleEntry: read('src/styles/index.css'),
   styles: [
     'tokens-base.css',
     'shell-layout.css',
