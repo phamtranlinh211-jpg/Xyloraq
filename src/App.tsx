@@ -20,13 +20,11 @@ import Sidebar from "./components/Sidebar";
 import TitleBar from "./components/TitleBar";
 import TerminalWorkspace from "./components/TerminalWorkspace";
 import type {
-  AttachmentRecord,
   ChatMessage,
   ConversationData,
   ConversationSummary,
   NativeRuntimeInfo,
   Page,
-  ProjectRecord,
   ProviderStatus,
   StorageStatus,
   WorkMode,
