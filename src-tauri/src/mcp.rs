@@ -177,6 +177,17 @@ impl McpState {
         }
     }
 
+    /// Number of currently registered, non-retired sessions. This reports
+    /// runtime state only; it never exposes executable paths or server names.
+    pub async fn connected_count(&self) -> usize {
+        self.sessions
+            .lock()
+            .await
+            .values()
+            .filter(|session| !session.is_retired())
+            .count()
+    }
+
     async fn lifecycle_lock(&self, server_id: &str) -> Arc<Mutex<()>> {
         let mut locks = self.lifecycle_locks.lock().await;
         locks.retain(|_, weak| weak.strong_count() > 0);
