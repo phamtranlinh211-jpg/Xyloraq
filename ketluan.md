@@ -1400,3 +1400,21 @@ Quality checks #275 failed at the new danger-variant assertion because it referr
 ### Ctrl+K keyboard-navigation fixture alignment — 28/12/2026
 
 Quality checks #277 passed the ordinary source check but failed the UI-consistency self-test because the synthetic keyboard fixture used `searchResults` while the real App handler uses `results`; the checker intentionally asserts `results[nextIndex].focus()`. Đã đồng bộ positive fixture với đúng variable/querySelector structure của source. App implementation giữ nguyên; các negative fixtures cho thiếu ArrowDown, result marker và keyboard hint vẫn còn.
+
+
+### Windows build and installer artifact verification — 28/12/2026
+
+GitHub Actions Windows build #281 trên commit `1efc83f` đã hoàn tất SUCCESS. Các bước thành công bao gồm v1 source gates, toàn bộ source/security/UI check và regression self-tests, Rust formatting, Rust unit/integration tests, Clippy, frontend dependency install và TypeScript/Vite build, **Build Windows installers**, **Package end-user Windows installers** và **Upload one-click Windows installer bundle**.
+
+Artifact được tạo: `Xyloraq-v1.0.0-Windows-Installers` (18,103,197 bytes, chưa expired tại thời điểm kiểm tra). Đây là CI artifact; không có nghĩa đã publish Stable/tag v1.0.0 hay đã được cài thử trên máy Windows sạch. Cần tải artifact, cài NSIS/MSI trên clean Windows 10/11, xác nhận WebView2 fallback, chạy app và kiểm tra updater/rollback trước khi tuyên bố release-ready.
+
+### P2 — Ctrl+K project and conversation search — 28/12/2026
+
+Đã mở rộng Ctrl+K từ page navigation sang dữ liệu workspace đang được nạp:
+- Projects: tìm theo tên và đường dẫn thư mục, hiển thị tên + path, giới hạn 6 kết quả.
+- Conversations: tìm theo tiêu đề, đoạn preview và tên project liên kết, hiển thị tiêu đề + preview, giới hạn 8 kết quả. Backend hiện trả tối đa 200 conversation gần cập nhật nhất cho danh sách không project-specific; search không tự tải thêm bản ghi ngoài giới hạn đó.
+- Chọn project gọi lại `openProject(project.id)`; chọn conversation gọi `openConversation(conversation.id)`. Lỗi mở kết quả đi qua toast hiện có. Không thêm API, storage query, permissions hoặc behavior mở project/conversation mới.
+- Mọi kết quả đều tham gia cùng thứ tự keyboard focus; ArrowUp/Down, Home/End và Enter tiếp tục dùng native button activation. Escape/Tab focus trap/focus restoration giữ nguyên.
+- Tăng modal lên 560 px (có giới hạn theo viewport), vùng kết quả cuộn tối đa 480 px, mỗi mục tối thiểu 44 px, metadata/path truncation và nhãn phân nhóm dễ đọc hơn.
+
+**Giới hạn:** action/command search, contextual commands và shortcut discoverability vẫn còn mở. Danh sách hội thoại dựa trên 200 bản ghi mới cập nhật theo query hiện tại của backend. Cần kiểm thử runtime keyboard/Narrator trên Windows.

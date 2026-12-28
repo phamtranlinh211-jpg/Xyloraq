@@ -826,9 +826,23 @@ export default function App() {
     };
   }, [searchOpen]);
 
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
   const filteredSearchPages = (Object.entries(pageLabels) as [Page, string][]).filter(([, label]) =>
-    label.toLowerCase().includes(searchQuery.toLowerCase()),
+    label.toLowerCase().includes(normalizedSearchQuery),
   );
+  const filteredSearchProjects = normalizedSearchQuery
+    ? projects.filter((project) => [project.name, project.rootPath].some((value) =>
+      value.toLowerCase().includes(normalizedSearchQuery),
+    )).slice(0, 6)
+    : [];
+  const filteredSearchConversations = normalizedSearchQuery
+    ? conversations.filter((conversation) => {
+      const projectName = projects.find((project) => project.id === conversation.projectId)?.name ?? "";
+      return [conversation.title, conversation.preview ?? "", projectName].some((value) =>
+        value.toLowerCase().includes(normalizedSearchQuery),
+      );
+    }).slice(0, 8)
+    : [];
   const activeConversationTitle = conversations.find((item) => item.id === activeConversationId)?.title ?? "New conversation";
   const activeProjectName = projects.find((item) => item.id === activeProjectId)?.name ?? null;
 
@@ -963,20 +977,69 @@ export default function App() {
                 autoFocus
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search Xyloraq pages..."
-                aria-label="Search pages and workspace"
+                placeholder="Search pages, projects, conversations..."
+                aria-label="Search pages, projects and conversations"
               />
               <button type="button" className="search-close" onClick={() => setSearchOpen(false)} aria-label="Close search"><X size={17} /></button>
             </div>
-            <div className="search-modal-label">NAVIGATION</div>
-            <div className="search-results">
-              {filteredSearchPages.length ? filteredSearchPages.map(([page, label]) => (
-                <button type="button" key={page} data-search-result="true" onClick={() => navigate(page)}>
-                  <span>{label}</span><span>Open ↵</span>
-                </button>
-              )) : <div className="search-no-results">No matching pages.</div>}
+            <div className="search-modal-result-list">
+              {filteredSearchPages.length > 0 && (
+                <div className="search-results-group">
+                  <div className="search-modal-label">PAGES</div>
+                  <div className="search-results">
+                    {filteredSearchPages.map(([page, label]) => (
+                      <button type="button" key={page} data-search-result="true" onClick={() => navigate(page)}>
+                        <span className="search-result-copy"><strong>{label}</strong></span>
+                        <span className="search-result-kind">Page ↵</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {filteredSearchProjects.length > 0 && (
+                <div className="search-results-group">
+                  <div className="search-modal-label">PROJECTS</div>
+                  <div className="search-results">
+                    {filteredSearchProjects.map((project) => (
+                      <button
+                        type="button"
+                        key={project.id}
+                        data-search-result="true"
+                        onClick={() => void openProject(project.id).catch((error) => showToast(`Could not open project: ${errorText(error)}`))}
+                      >
+                        <span className="search-result-copy"><strong>{project.name}</strong><small>{project.rootPath}</small></span>
+                        <span className="search-result-kind">Project ↵</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {filteredSearchConversations.length > 0 && (
+                <div className="search-results-group">
+                  <div className="search-modal-label">CONVERSATIONS</div>
+                  <div className="search-results">
+                    {filteredSearchConversations.map((conversation) => (
+                      <button
+                        type="button"
+                        key={conversation.id}
+                        data-search-result="true"
+                        onClick={() => void openConversation(conversation.id).catch((error) => showToast(`Could not open conversation: ${errorText(error)}`))}
+                      >
+                        <span className="search-result-copy">
+                          <strong>{conversation.title}</strong>
+                          <small>{conversation.preview?.trim() || `${conversation.messageCount} messages`}</small>
+                        </span>
+                        <span className="search-result-kind">Conversation ↵</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {normalizedSearchQuery && !filteredSearchPages.length && !filteredSearchProjects.length && !filteredSearchConversations.length && (
+                <div className="search-no-results">No matching pages, projects or conversations.</div>
+              )}
             </div>
-            <div className="search-modal-footer"><span>↑ ↓ Move · Home/End Jump · Enter Open · Esc Close</span><span>Page search · local only</span></div>
+            <div className="search-modal-footer"><span>↑ ↓ Move · Home/End Jump · Enter Open · Esc Close</span><span>Workspace search · local only</span></div>
           </section>
         </div>
       )}

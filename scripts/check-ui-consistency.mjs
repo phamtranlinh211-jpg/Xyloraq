@@ -87,6 +87,16 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('data-search-result="true" onClick={() => navigate(page)}')
     && app.includes('↑ ↓ Move · Home/End Jump · Enter Open · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
+  requireCheck(app.includes('const normalizedSearchQuery = searchQuery.trim().toLowerCase();')
+    && app.includes('const filteredSearchProjects = normalizedSearchQuery ?')
+    && app.includes('[project.name, project.rootPath]')
+    && app.includes('const filteredSearchConversations = normalizedSearchQuery ?')
+    && app.includes('conversation.preview ?? ""')
+    && app.includes('void openProject(project.id).catch')
+    && app.includes('void openConversation(conversation.id).catch')
+    && app.includes('PROJECTS') && app.includes('CONVERSATIONS')
+    && app.includes('No matching pages, projects or conversations.'),
+    'The Ctrl+K workspace search must find and open projects and conversations using existing loaded records.');
   requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
     && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
     'The Terminal approval focus trap must capture a non-null HTMLDivElement before registering its keyboard callback.');
@@ -184,7 +194,13 @@ if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 }
 if (event.key === "Home" || event.key === "End") results[0].focus();
 <button type="button" data-search-result="true" onClick={() => navigate(page)} />
-↑ ↓ Move · Home/End Jump · Enter Open · Esc Close`,
+↑ ↓ Move · Home/End Jump · Enter Open · Esc Close
+const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+const filteredSearchProjects = normalizedSearchQuery ? projects.filter((project) => [project.name, project.rootPath].some((value) => value.toLowerCase().includes(normalizedSearchQuery))).slice(0, 6) : [];
+const filteredSearchConversations = normalizedSearchQuery ? conversations.filter((conversation) => [conversation.title, conversation.preview ?? "", projects.find((project) => project.id === conversation.projectId)?.name ?? ""].some((value) => value.toLowerCase().includes(normalizedSearchQuery))).slice(0, 8) : [];
+<button data-search-result="true" onClick={() => void openProject(project.id).catch((error) => showToast(errorText(error)))} />
+<button data-search-result="true" onClick={() => void openConversation(conversation.id).catch((error) => showToast(errorText(error)))} />
+<div>PROJECTS</div><div>CONVERSATIONS</div><div>No matching pages, projects or conversations.</div>`,
     terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button>`, 
     secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button>',
@@ -209,6 +225,10 @@ if (event.key === "Home" || event.key === "End") results[0].focus();
     ['search ArrowDown navigation missing', { ...fixture, app: fixture.app.replace('event.key === "ArrowDown"', 'event.key === "ArrowRight"') }],
     ['search result selector missing', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open · Esc Close', 'ESC to close') }],
+    ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
+    ['conversation search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchConversations =', 'const missingSearchConversations =') }],
+    ['project result cannot open project', { ...fixture, app: fixture.app.replace('void openProject(project.id).catch', 'void navigate("projects")') }],
+    ['conversation result cannot open conversation', { ...fixture, app: fixture.app.replace('void openConversation(conversation.id).catch', 'void navigate("chat")') }],
     ['unnamed complete-step icon action', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-label="Mark step complete"', 'title="Mark step complete"') }],
     ['unnamed skip-step icon action', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-label="Skip step"', 'title="Skip step"') }],
     ['unnamed Terminal refresh icon action', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('aria-label="Refresh project checks"', '') }],

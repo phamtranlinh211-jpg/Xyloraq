@@ -126,12 +126,12 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Preserve Escape dismissal, Tab focus containment, close button and focus restoration; add a visible keyboard-help hint.
 - [x] Extend UI consistency source checks and negative fixtures for arrow navigation, result markers and keyboard-help copy.
 
-**Scope boundary:** this is the first keyboard-operable page-navigation step for Ctrl+K, not yet the full command palette. Project/conversation/action search, contextual commands and shortcut discoverability remain open in P2.
+**Scope boundary:** page, project and conversation search now work over the current in-memory workspace records. Action/command search, contextual commands and shortcut discoverability remain open in P2.
 
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
 - [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.
-- [~] Evolve the existing search into a Ctrl+K command palette. Page results now support ArrowUp/Down, Home/End, Enter and Escape; project/conversation/action search, contextual actions and shortcut discoverability remain open.
+- [~] Evolve the existing search into a Ctrl+K command palette. Page, project and conversation results now support ArrowUp/Down, Home/End, Enter and Escape; action/command search, contextual actions and shortcut discoverability remain open.
 - [ ] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states.
 - [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
 - [ ] Ensure MCP UI never merges configured/connected/trusted/enabled/approved states.
@@ -1840,3 +1840,10 @@ Acceptance:
 - [x] Quality checks #272 on `e0438e8` passed, including the Light/Dark contrast check, all source guards and the TypeScript + Vite build.
 - [x] Format Rust sources #233 passed.
 - [!] Windows build #275 was still running when this tracker update was prepared.
+
+
+### CI verification — current desktop source — 28/12/2026
+- [x] Quality checks #278 on commit `1efc83f` passed, including UI regression self-tests, `verify:v1-source` and TypeScript/Vite production build.
+- [x] Format Rust sources #239 passed.
+- [x] Windows build #281 completed successfully, including Rust unit/integration tests, Clippy, frontend build, NSIS/MSI installer build/package and artifact upload.
+- [!] Installer artifact still requires installation/launch and updater checks on clean Windows 10/11 VMs; no Stable release/tag is implied by the workflow artifact.
