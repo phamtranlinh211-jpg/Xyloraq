@@ -248,8 +248,8 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Initially kept native initialization in `App.tsx`; subsequently superseded by P4 slice 10, which moved bootstrap, recovery and initial conversation loading into `useNativeRuntime`.
 - [!] Verify restore order, corrupt/missing saved IDs and storage-denied behavior in the single deferred test pass.
 
-- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog, workspace collections, project/Library actions, chat streaming, native startup and conversation actions are isolated. App retains shared message-list state, page rendering, workspace state composition and Search Palette input/result wiring; `searchPaletteModel.ts` computes normalized/ranked results and announcements, `useSearchPalette` owns state/focus/keyboard lifecycle, `useSearchPaletteActions` owns context-aware commands, and `SearchPalette.tsx` owns modal/result presentation.
-- [~] Split the 1,650-line stylesheet into four consolidated layers (tokens/base, shell/shared components, feature styles, motion/accessibility); `index.css` remains the entrypoint and preserves import/cascade order. Runtime visual verification remains pending.
+- [x] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog, workspace collections, project/Library actions, chat streaming, native startup and conversation actions are isolated. App retains shared message-list state, page rendering, workspace state composition and Search Palette input/result wiring; `searchPaletteModel.ts` computes normalized/ranked results and announcements, `useSearchPalette` owns state/focus/keyboard lifecycle, `useSearchPaletteActions` owns context-aware commands, and `SearchPalette.tsx` owns modal/result presentation.
+- [x] Split the 1,650-line stylesheet into four consolidated layers (tokens/base, shell/shared components, feature styles, motion/accessibility); `index.css` remains the entrypoint and preserves import/cascade order. Runtime visual verification remains pending.
 
 #### P4 slice 3 — Consolidated CSS layers — 28/12/2026
 - [x] Move the source in contiguous ranges into four files without reordering selectors or media queries.
@@ -383,8 +383,8 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Define the data required before each decision; keep implementation deferred until a repeatable baseline exists.
 - [!] No production bundle baseline, React Profiler trace or native Windows WebView2 measurement has been collected in this source-only phase.
 - [!] Evaluate lazy loading Terminal, Computer Control and rarely used pages only after capturing a production-build baseline (initial JS bytes, total JS bytes, chunk count, cold launch and first-open latency). No baseline has been measured; do not introduce code splitting speculatively.
-- [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
-- [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
+- [x] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
+- [x] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
 - [!] Profile React renders before adding memoization; only consider virtualization after measuring real conversation/task/MCP/Terminal list sizes, render commits and scroll latency. No React Profiler recording exists yet.
 - [!] Benchmark WebView2 CPU/memory, GPU activity, startup and interaction latency on clean Windows 10/11 machines at representative display scaling. This requires a native Windows runtime and repeatable hardware baseline.
 
@@ -437,6 +437,25 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [!] TypeScript/Vite build, skill scan and project-scope behavior, preview, permission changes, removal, and tab-switch state retention remain for the single deferred verification pass; no tests were run in this source-editing round.
 
 **Boundary:** this separates the Skills catalog/UI from MCP orchestration without changing backend trust policy, skill file discovery locations, MCP consent, approval expiry, tool execution or no-auto-replay behavior. `ProviderHubPanel` was reviewed and remains an already independent Accounts component, so it was not split further.
+
+#### P4 slice 30 — Settings feature boundary — 28/12/2026
+- [x] Extract Appearance, Privacy & Security, database backup/recovery, signed updates, About and help presentation into `src/components/SettingsPage.tsx`.
+- [x] Move Settings-local database/update busy state, available-update record and progress state into SettingsPage; keep database command execution callbacks owned by `useDatabaseMaintenance`.
+- [x] Keep SettingsPage mounted across secondary-route switches and return null while inactive so an update/install or maintenance operation does not lose its page-local state when navigating within SecondaryPage.
+- [x] Pass Settings values/actions through one `settingsPage` prop object; remove updater, theme/motion, storage and maintenance details from the generic SecondaryPage interface.
+- [x] Preserve signed updater checks, progress event listener cleanup, typed install command, confirmation prompt, maintenance messages and existing settings copy.
+- [x] Extend source checks and negative fixtures for ownership, persistent mounting, local busy state, listener cleanup and motion controls.
+- [!] TypeScript/Vite build, updater progress/install flow, backup/recovery result paths and route-switch state persistence remain for the one deferred verification pass; no tests were run in this source-editing round.
+
+**Boundary:** SettingsPage owns its page-local presentation/update lifecycle only. `useDatabaseMaintenance` remains the database command owner; App remains the composition root for preferences, runtime status and callbacks. No updater trust configuration, restore semantics or storage policy is changed.
+
+#### P4 implementation closure — source phase — 28/12/2026
+- [x] Complete all planned source-level domain/rendering boundaries, typed IPC contracts and consolidated CSS layer changes.
+- [x] Mark App/CSS/IPC/source-audit work complete at the source level; App intentionally remains the composition root and the CSS entrypoint/order remains unchanged.
+- [!] Keep the single consolidated verification pass open: UI consistency self-test, TypeScript/Vite build, test suite and native Windows interaction checks have not been executed in this editing round.
+- [!] Keep the measured-performance exit gate open: no clean Windows WebView2 baseline, production bundle/cold-start trace, React Profiler recording or CPU/RAM/GPU profile has been collected. Lazy loading, memoization and virtualization remain gated rather than implemented speculatively.
+
+**P4 status:** source implementation is complete; runtime verification and evidence-based performance acceptance are not yet complete. Do not call P4 release-verified until those gates have real results.
 
 ### P5 — Automated tests and accessibility
 - [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.

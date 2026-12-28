@@ -2208,3 +2208,17 @@ Các nhánh Chat, Computer Control, Tasks và SecondaryPage giữ nguyên dữ l
 **Quyết định Provider Hub:** `ProviderHubPanel.tsx` vốn đã là component độc lập với state form và actions riêng; `useProviderAccounts` quản lý account/catalog state và `SecondaryPage` chỉ truyền callbacks. Không tách thêm vì chưa thấy ownership boundary mới có lợi.
 
 Đã cập nhật checker cho typed Skills IPC, ownership hai module và fixture âm về unmount khi đổi tab, scan command, trust action và search-state guard. Chưa chạy checker, typecheck, build hoặc test; các luồng scan/preview/trust/enable/remove và tab navigation để lại cho lượt xác minh tổng hợp.
+
+
+### P4 — Settings feature boundary and source-phase closure — 28/12/2026
+
+Đã tách phần Settings khỏi `SecondaryPage.tsx` sang `src/components/SettingsPage.tsx`:
+- Component mới sở hữu giao diện Appearance, Privacy & Security, backup/recovery, signed updates, About và phần trợ giúp.
+- Các state `databaseBusy`, `updateBusy`, `availableUpdate` và `updateProgress` cùng handlers kiểm tra/cài update được chuyển theo; `useDatabaseMaintenance` vẫn là nơi gọi database commands, còn App chỉ phối hợp props trong `settingsPage`.
+- `SecondaryPage` luôn render `SettingsPage` với `active` flag; component trả `null` khi rời Settings. Điều này giữ state/update lifecycle trong các lần chuyển giữa secondary routes thay vì unmount subtree.
+- `App` gom giá trị/callback Settings vào một `settingsPage` object. Generic SecondaryPage chỉ giữ điều phối Accounts, Projects, Library, Plugins và header trang.
+- Signed update vẫn giữ confirm trước cài, event `xyloraq-update-progress`, progress calculation, typed `install_signed_update` và `unlisten` trong `finally`; không đổi trust configuration hay restore policy.
+
+Đã cập nhật `scripts/check-ui-consistency.mjs` để kiểm tra Settings ownership, nested props, persistent mounting, typed updater IPC, database busy state, updater-listener cleanup và motion controls; thêm fixture âm tương ứng. Đã đồng bộ `plan.md` và `task.md`, chuyển các mục App/CSS/IPC/source audit còn đánh dấu một phần sang hoàn tất ở cấp source.
+
+**P4 source phase:** hoàn tất. **P4 verification/performance acceptance:** vẫn mở và không được xem là đã kiểm chứng. Theo yêu cầu gom kiểm tra về một lượt cuối, chưa chạy checker, TypeScript/Vite build hoặc tests. Cũng chưa có production bundle baseline, cold-launch/first-open timing, React Profiler trace hay CPU/RAM/GPU số đo từ Windows WebView2; do đó không bật lazy loading, memoization hoặc virtualization theo suy đoán.

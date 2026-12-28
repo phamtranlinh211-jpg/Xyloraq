@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -257,6 +257,28 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && libraryPage.includes('1024 * 1024')
     && libraryPage.includes('1024 * 1024 * 1024'),
     'Library list/import/remove UI and local busy state must live in an always-mounted LibraryPage, with size formatting and existing error feedback preserved.');
+  requireCheck(app.includes('settingsPage: {')
+    && app.includes('onBackupDatabase: backupDatabase,')
+    && app.includes('onCheckDatabaseIntegrity: checkDatabaseIntegrity,')
+    && app.includes('onVerifyDatabaseBackup: verifyDatabaseBackup,')
+    && app.includes('onStageDatabaseRestore: stageDatabaseRestore,')
+    && app.includes('onCancelDatabaseRestore: cancelDatabaseRestore,')
+    && secondaryPage.includes('import SettingsPage, { type SettingsPageProps } from "./SettingsPage";')
+    && secondaryPage.includes('settingsPage: Omit<SettingsPageProps, "active">;')
+    && secondaryPage.includes('<SettingsPage active={page === "settings"} {...settingsPage} />')
+    && !secondaryPage.includes('const [databaseBusy')
+    && !secondaryPage.includes('const [updateBusy')
+    && !secondaryPage.includes('async function checkForUpdates(')
+    && !secondaryPage.includes('install_signed_update')
+    && settingsPage.includes('const [databaseBusy, setDatabaseBusy]')
+    && settingsPage.includes('const [updateBusy, setUpdateBusy]')
+    && settingsPage.includes('const [availableUpdate, setAvailableUpdate]')
+    && settingsPage.includes('if (!active) return null;')
+    && settingsPage.includes('invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version })')
+    && settingsPage.includes('unlisten?.();')
+    && settingsPage.includes('onBackupDatabase()')
+    && settingsPage.includes('onStageDatabaseRestore()'),
+    'Settings state, database maintenance and signed-update lifecycle must live in an always-mounted SettingsPage with typed IPC and existing callback ordering.');
   requireCheck(app.includes('import AppPageContent, { type AppPageContentProps } from "./components/AppPageContent";')
     && app.includes('<AppPageContent')
     && !app.includes('<main className="main-panel">')
@@ -274,7 +296,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
   requireCheck((app.match(/versionLabel=\{runtimeInfo\?\.appVersion \?\? "([^"]+)"\}/g) ?? []).length === 1
     && app.includes(`versionLabel={runtimeInfo?.appVersion ?? "${version}"}`),
   'The title-bar version fallback must match package.json.');
-  requireCheck(app.includes(`appVersion={runtimeInfo?.appVersion ?? "${version}"}`),
+  requireCheck(app.includes(`appVersion: runtimeInfo?.appVersion ?? "${version}"`),
     'The settings-page version fallback must match package.json.');
   requireCheck(/accounts:\s*"Accounts"/.test(app), 'The global Accounts page label must be “Accounts”.');
   requireCheck(/title:\s*"Accounts"/.test(secondaryPage), 'The Accounts page title must be “Accounts”.');
@@ -299,12 +321,12 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && appPreferences.includes('useState<MotionPreference>(readMotionPreference)')
     && appPreferences.includes('document.documentElement.dataset.motionPreference = motionPreference')
     && appPreferences.includes('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)')
-    && secondaryPage.includes('<strong>Motion</strong>')
-    && secondaryPage.includes('aria-label="Motion preference"')
-    && secondaryPage.includes('<option value="system">Follow system</option>')
-    && secondaryPage.includes('<option value="reduced">Reduced</option>')
-    && secondaryPage.includes('<option value="full">Full</option>')
-    && secondaryPage.includes('Full motion overrides the Windows reduced-motion preference.'),
+    && settingsPage.includes('<strong>Motion</strong>')
+    && settingsPage.includes('aria-label="Motion preference"')
+    && settingsPage.includes('<option value="system">Follow system</option>')
+    && settingsPage.includes('<option value="reduced">Reduced</option>')
+    && settingsPage.includes('<option value="full">Full</option>')
+    && settingsPage.includes('Full motion overrides the Windows reduced-motion preference.'),
     'Motion preference must live in the preference hook, offer validated Follow system/Reduced/Full choices and persist safely.');
   requireCheck(styles.includes(':root[data-motion-preference="reduced"]')
     && styles.includes(':root:not([data-motion-preference="full"])')
@@ -366,7 +388,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && !terminalWorkspace.includes('function errorText(error: unknown)'),
     'Agent Tasks, MCP/Skills and Terminal must share the same normalized error formatter.');
   const typedIpcCallSites = [
-    app, agentTasksPage, pluginsPanel, skillsCatalog, projectPermissionPanel, terminalWorkspace, secondaryPage,
+    app, agentTasksPage, pluginsPanel, skillsCatalog, projectPermissionPanel, terminalWorkspace, secondaryPage, settingsPage,
     nativeRuntimeHook, workspaceCollections, providerAccountsHook, projectActions, libraryActions,
     conversationActions, chatStreaming,
   ];
@@ -413,7 +435,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && terminalWorkspace.includes('invokeTyped(invoke, "run_prepared_project_check", {')
     && projectPermissionPanel.includes('invokeTyped(invoke, "get_project_permissions", { projectId })')
     && projectPermissionPanel.includes('invokeTyped(invoke, "set_project_permissions", {')
-    && secondaryPage.includes('invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version })'),
+    && settingsPage.includes('invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version })'),
     typedIpcCallSites.every((source) => !untypedInvokePattern.test(source)),
     'Agent, Computer Control, MCP/Skills, Terminal/DevTools, project permissions and app maintenance must use shared typed command contracts; no frontend call site may bypass invokeTyped.');
   requireCheck(app.includes('import { useConversationActions } from "./lib/useConversationActions";')
@@ -1072,17 +1094,23 @@ const searchResultAnnouncement = normalizedSearchQuery ? (searchResultCount === 
 function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); else if (actionId === "open-project-terminal" && activeProjectId) void openProjectInTerminal(activeProjectId).catch(() => {}); else if (actionId === "return-personal-workspace") returnToPersonalWorkspace(); else if (actionId === "import-library-files") { navigate("library"); void importLibraryFiles().catch((error) => showToast(errorText(error))); } else if (actionId === "theme-light") setThemePreference("light"); else if (actionId === "theme-dark") setThemePreference("dark"); else if (actionId === "theme-system") setThemePreference("system"); }
 <button data-search-result="true" onClick={() => runSearchAction(action.id)} />`,
     terminalWorkspace: `import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "create_terminal_session", { request }); void invokeTyped(invoke, "run_prepared_project_check", { proposalId }); const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span><section className="developer-tool-card" aria-busy={checksBusy}><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">Inspecting project...</div><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div></section>`, 
-    secondaryPage: `import { invokeTyped } from "../lib/tauriCommands"; import ProjectsPage, { type ProjectsPageProps } from "./ProjectsPage"; import LibraryPage, { type LibraryPageProps } from "./LibraryPage"; void invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version }); accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
-interface SecondaryPageProps { projectsPage: Omit<ProjectsPageProps, "active">; libraryPage: Omit<LibraryPageProps, "active">; }
+    secondaryPage: `import ProjectsPage, { type ProjectsPageProps } from "./ProjectsPage"; import LibraryPage, { type LibraryPageProps } from "./LibraryPage"; import SettingsPage, { type SettingsPageProps } from "./SettingsPage"; accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
+interface SecondaryPageProps { projectsPage: Omit<ProjectsPageProps, "active">; libraryPage: Omit<LibraryPageProps, "active">; settingsPage: Omit<SettingsPageProps, "active">; }
 <ProjectsPage active={page === "projects"} {...projectsPage} />
 <LibraryPage active={page === "library"} {...libraryPage} />
-<div className="section-toolbar"></div>`,
-interface SecondaryPageProps { projectsPage: Omit<ProjectsPageProps, "active">; }
-<ProjectsPage active={page === "projects"} {...projectsPage} />
-<div className="section-toolbar"></div>
+<SettingsPage active={page === "settings"} {...settingsPage} />
+<div className="section-toolbar"></div>` ,
+    settingsPage: `import { invokeTyped } from "../lib/tauriCommands"; import { check } from "@tauri-apps/plugin-updater";
+const [databaseBusy, setDatabaseBusy] = useState(null);
+const [updateBusy, setUpdateBusy] = useState(null);
+const [availableUpdate, setAvailableUpdate] = useState(null);
+async function runDatabaseAction(action) { await onBackupDatabase(); await onCheckDatabaseIntegrity(); await onStageDatabaseRestore(); }
+async function checkForUpdates() { await check(); }
+async function installAvailableUpdate() { await invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version }); unlisten?.(); }
+if (!active) return null;
 <strong>Motion</strong><small>Full motion overrides the Windows reduced-motion preference.</small>
 <select aria-label="Motion preference" value={motionPreference}><option value="system">Follow system</option><option value="reduced">Reduced</option><option value="full">Full</option></select>
-<div className="project-card-title"><h3 title={project.name}>{project.name}</h3><span className="local-tag">LOCAL</span></div>`,
+` ,
     projectsPage: `export interface ProjectsPageProps { active: boolean; projects: ProjectRecord[]; runtimeReady: boolean; onChooseProjectFolder: () => Promise<WorkspaceFolder | null>; onCreateProject: (name: string, rootPath: string, instructions: string) => Promise<ProjectRecord>; onSelectProject: (projectId: string) => Promise<void>; }
 export default function ProjectsPage({ active, projects, runtimeReady, onToast, onChooseProjectFolder, onCreateProject, onSelectProject }: ProjectsPageProps) {
 const [projectFormOpen, setProjectFormOpen] = useState(false);
@@ -1169,6 +1197,10 @@ if (!active) return null;
     ['Library page loses local import busy state', { ...fixture, libraryPage: fixture.libraryPage.replace('const [libraryBusy, setLibraryBusy] = useState(false);', '') }],
     ['Library import does not clear busy state after failure', { ...fixture, libraryPage: fixture.libraryPage.replace('finally { setLibraryBusy(false); }', '') }],
     ['Library attachment removal callback is lost', { ...fixture, libraryPage: fixture.libraryPage.replace('onRemoveAttachment(file.id)', 'removeAttachment(file.id)') }],
+    ['Settings component unmounts during secondary-page navigation', { ...fixture, secondaryPage: fixture.secondaryPage.replace('<SettingsPage active={page === "settings"} {...settingsPage} />', '{page === "settings" && <SettingsPage active={page === "settings"} {...settingsPage} />}') }],
+    ['Settings updater install command returns to the generic page shell', { ...fixture, secondaryPage: `${fixture.secondaryPage} install_signed_update` }],
+    ['Settings loses local database busy state', { ...fixture, settingsPage: fixture.settingsPage.replace('const [databaseBusy, setDatabaseBusy] = useState(null);', '') }],
+    ['Settings update listener cleanup is removed', { ...fixture, settingsPage: fixture.settingsPage.replace('unlisten?.();', '') }],
     ['Skills panel unmounts when switching extension tabs', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('<SkillsPanel', '{tab === "skills" && <SkillsPanel') }],
     ['Skills catalog no longer scans current project sources', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('invokeTyped(invoke, "scan_skills", { projectId: activeProjectId })', 'invokeTyped(invoke, "list_skills", { projectId: activeProjectId })') }],
     ['Skills trust and enable action contract removed', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('"set_skill_state"', '"remove_skill"') }],
@@ -1359,6 +1391,7 @@ const errors = validateUiConsistency({
   computerControl: read('src/components/ComputerControlPanel.tsx'),
   projectPermissionPanel: read('src/components/ProjectPermissionPanel.tsx'),
   secondaryPage: read('src/components/SecondaryPage.tsx'),
+  settingsPage: read('src/components/SettingsPage.tsx'),
   projectsPage: read('src/components/ProjectsPage.tsx'),
   libraryPage: read('src/components/LibraryPage.tsx'),
   skillsCatalog: read('src/lib/useSkillsCatalog.ts'),
