@@ -706,3 +706,34 @@ Windows build #101 đã hoàn tất thành công. Tauri build, đóng gói NSIS/
 - Generate and verify build provenance: https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations
 
 **Ghi chú:** các số liệu hiệu năng trong social post chỉ là trải nghiệm cá nhân, không dùng làm target. Target cho Xyloraq phải được đặt sau khi đo trên Windows 10/11 và cấu hình phần cứng đã xác định.
+
+
+## P0 — Static UI baseline audit — 28/12/2026
+
+Rà soát trực tiếp source trên nhánh `main`, head `600b2e92ed87658622da96064c8df94701e47457`. Đây là baseline mã nguồn; chưa có screenshot hoặc số đo runtime của Windows trong lượt này.
+
+### Bản đồ giao diện
+
+Có 9 trang: Chat, Projects, Library, Plugins, Accounts, Settings, Tasks, Computer Control và Terminal. Chat/Tasks/Terminal/Computer Control có workspace component riêng; các trang Projects/Library/Plugins/Accounts/Settings chia sẻ SecondaryPage và các panel chức năng. App có title bar tùy biến và sidebar có thể thu gọn.
+
+### Số liệu source xác nhận
+
+- Cửa sổ Tauri: mặc định 1440×920, tối thiểu 980×660. Title bar 44 px; sidebar 258 px mở và 70 px thu gọn.
+- `src/App.tsx`: 887 dòng, 38.087 ký tự; import tĩnh các workspace lớn. TerminalWorkspace vẫn được mount trong page layer ẩn khi người dùng ở trang khác.
+- `src/styles/index.css`: 1.117 dòng, 95.016 ký tự. Có 245 khai báo font-size dạng số; 216 khai báo dưới 12 px, 139 dưới 10 px, nhỏ nhất 7,5 px. Đây là số khai báo CSS, không phải số node chữ thực tế.
+- 16 media-query blocks tại 10 breakpoint khác nhau. Do native min-width là 980 px, phần lớn breakpoint dưới 980 px không chạy trong cửa sổ desktop native.
+- 5 keyframes, 7 animation declarations, 10 transition declarations; chưa có `prefers-reduced-motion`.
+- `package.json` có 14 scripts bắt đầu bằng `test:`, chủ yếu là custom Node checks/self-tests; chưa có dependency cho React component testing hoặc Tauri E2E.
+- CI ở commit audit: Windows build #105 PASS, Quality checks #102 PASS, Format Rust sources #65 PASS.
+
+### Tương phản token — cảnh báo cần xác minh
+
+Các tỷ lệ được tính từ màu CSS gốc và bề mặt mặc định: light `text-muted #7b8494` trên trắng ≈3,77:1; light `text-faint #a4acb9` trên trắng ≈2,29:1; light accent `#4778dc` trên trắng ≈4,21:1; dark `text-faint #728096` trên `#19222e` ≈4,00:1. Nếu các cặp này dùng cho văn bản thông thường, chúng thấp hơn mốc 4,5:1; cần xác nhận element/background thực tế trước khi điều chỉnh token.
+
+### Kết luận P0 hiện tại
+
+**Đã xong:** bản đồ trang, source structure metrics, token contrast triage và xác nhận trạng thái CI.
+
+**Còn thiếu để đóng P0:** ảnh chụp app chạy thật theo ma trận light/dark/kích thước/DPI; đo startup/navigation/streaming/CPU/RAM trên Windows; kiểm tra bằng bàn phím và đánh giá overflow/focus/empty/error/loading từ ảnh và runtime.
+
+Không thay đổi UI, không thêm dependency và không tối ưu hiệu năng chỉ dựa trên suy đoán ở bước này. Tiếp tục giữ P0 mở cho đến khi có bằng chứng Windows runtime.

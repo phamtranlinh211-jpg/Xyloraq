@@ -690,14 +690,17 @@ Do not migrate wholesale to Fluent UI, shadcn/ui or Tailwind just to obtain a ne
 
 ### Source baseline — findings from the current repository
 
-- src/styles/index.css is one stylesheet of about 1,117 lines / 95 KB. It already has light/dark color variables and a Segoe UI Variable stack, but the token layer does not yet cover typography, spacing, elevation, motion, focus and semantic status colors consistently.
-- The stylesheet has five keyframe definitions and several small animation rules, but no prefers-reduced-motion handling. Some content labels and metadata use 9–12 px text, so the next pass should prioritize readability and hierarchy rather than adding decoration.
-- src/App.tsx is about 887 lines and statically imports Chat, Tasks, Terminal, Computer Control and Secondary pages. It owns many cross-page states. There is an opportunity to split orchestration from feature state and lazy-load infrequently used workspaces, subject to bundle/startup profiling.
-- The native window starts at 1440×920 and has a 980×660 minimum. Several responsive CSS rules target widths below 760 px; native desktop layout therefore needs deliberate behavior in the real 980–1280 px range, not only mobile breakpoints.
-- package.json has source-policy checks and custom Node self-tests, but does not currently declare a dedicated React component-test or Tauri end-to-end test framework.
-- Windows build #101 already proves a Rust/frontend/NSIS/MSI preview build path. The next work is product-quality validation and release operations, not another visual rewrite that destabilizes the working build.
+- **Screen inventory:** the app contains Chat, Projects, Library, Plugins, Accounts, Settings, Tasks, Computer Control and Terminal. Chat, Tasks, Terminal and Computer Control have dedicated workspace components; Projects/Library/Plugins/Accounts/Settings share SecondaryPage and feature panels.
+- **Native shell:** Tauri window default is 1440×920, minimum 980×660. The title bar is 44 px high; the sidebar is 258 px expanded and 70 px collapsed. The minimum native width leaves about 722 px for the content area before any page-specific inner gutters.
+- **Frontend orchestration:** src/App.tsx is 887 lines / 38,087 characters. It owns cross-page state and statically imports the main workspace components. TerminalWorkspace is mounted in a hidden page layer when another page is active; this preserves state but should be included in startup/idle measurements.
+- **Styles and type:** src/styles/index.css is 1,117 lines / 95,016 characters. A source scan found 245 numeric font-size declarations: 216 below 12 px, 139 below 10 px, and a minimum of 7.5 px. These are declaration counts, not a computed count of visible text nodes; audit actual rendered roles before changing them.
+- **Color contrast triage:** preliminary contrast calculations against the default surface tokens give light muted text #7b8494 on white ≈3.77:1, light faint text #a4acb9 on white ≈2.29:1, light accent #4778dc on white ≈4.21:1, and dark faint text #728096 on #19222e ≈4.00:1. If used for ordinary text, these pairings need review against the 4.5:1 WCAG AA target. This is a token-level triage, not a full rendered accessibility audit.
+- **Responsive rules:** the stylesheet has 16 media-query blocks across 10 distinct max-width breakpoints. Because the native window cannot shrink below 980 px, rules below 980 px do not activate in the desktop app; focus layout testing on 980–1120, 1120–1280 and 1280+.
+- **Motion:** five keyframe definitions, seven animation declarations and ten transition declarations exist in the stylesheet. No prefers-reduced-motion rule was found. Keep Emergency Stop immediate and add reduced-motion behavior before expanding animation.
+- **Quality coverage:** package.json defines 14 test scripts, primarily custom Node checks/self-tests. It does not declare a React component-testing framework or a Tauri E2E framework. Existing source checks remain useful but do not replace live UI/native acceptance.
+- **CI baseline:** on source head 600b2e92, Windows build #105, Quality checks #102 and Format Rust sources #65 all completed successfully. This verifies the current source/build pipeline, not visual correctness or runtime performance.
 
-These are static source observations, not a complete usability, accessibility or performance audit. Capture runtime measurements before deciding which optimization is worthwhile.
+These observations establish a static baseline only. Screenshots, Windows scaling behavior, runtime contrast/focus, startup latency, page latency, CPU and complete WebView2 process-group memory still require a live Windows run.
 
 ### Ordered workstreams
 

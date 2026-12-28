@@ -4,10 +4,19 @@
 ## Product experience improvement roadmap — research-backed (2026-12-27)
 
 ### P0 — Baseline (do before redesign)
-- [ ] Capture light/dark screenshots for Chat, Projects, Library, Tasks, Terminal, Computer Control, Plugins and Settings.
-- [ ] Record layouts at 980×660, 1280×800, 1440×920 and 1920×1080; test Windows scaling at 100%, 125% and 150%.
-- [ ] Measure cold start, page navigation, chat streaming, idle/active CPU, WebView2 process-group memory and long-list rendering.
-- [ ] Record overflow, clipping, small text, contrast, focus order, keyboard and incomplete loading/error/empty states.
+
+**Status: static source audit complete; P0 remains open until Windows runtime evidence is captured.**
+
+- [x] Inventory the nine implemented pages and map their primary workspace components.
+- [x] Record source baseline: native window size, title bar/sidebar geometry, App/CSS size, font-size declarations, responsive breakpoints, keyframes/transitions and test-tooling coverage.
+- [x] Calculate preliminary contrast ratios for the light/dark semantic text and accent tokens; flag pairings that need rendered-use verification.
+- [x] Verify the existing CI baseline on the current source head: Windows build #105, Quality checks #102 and Format Rust sources #65 passed on `600b2e9`.
+- [ ] Capture light/dark screenshots for all nine pages at the standard 1440×920 window size.
+- [ ] Capture focused layout screenshots at 980×660, 1280×800 and 1920×1080 for Chat, Tasks, Terminal and Computer Control; inspect 100%, 125% and 150% display scaling.
+- [ ] Measure cold start, page switching, chat streaming, idle/active CPU, full WebView2 process-group memory and large-history/log rendering on a documented Windows 10/11 test machine.
+- [ ] Review the real screenshots and keyboard flow for overflow, clipping, contrast, focus visibility/order, dialog behavior and loading/error/empty states; record concrete issues before P1.
+
+**P0 exit:** do not start visual redesign until the screenshot set, runtime measurements and evidence-based issue inventory are available. The static audit is not a substitute for the Windows runtime checks.
 
 ### P1 — Design tokens and shared controls
 - [ ] Create semantic CSS tokens for light/dark/system/high-contrast themes, typography, spacing, borders, focus, elevation, status and motion.
