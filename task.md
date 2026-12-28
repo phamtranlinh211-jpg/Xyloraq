@@ -317,8 +317,8 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [!] Verify switching conversations during a live stream and interrupted conversation recovery in the single deferred verification pass.
 
 #### P4 slice 12 — Full frontend typed IPC coverage — 28/12/2026
-- [x] Add `TauriCommandMap` with 81 command argument/result contracts and shared feature DTOs in `ipcTypes.ts`.
-- [x] Align `AgentRecoveryReport.interruptedRuns` with the Rust recovery struct and cross-check command signatures for Agent, workspace, providers, Computer Control, MCP, Skills, Terminal, DevTools, permissions, updater and database maintenance.
+- [x] Add `TauriCommandMap` covering all 96 registered Rust commands, with shared feature DTOs in `ipcTypes.ts`.
+- [x] Align `AgentRecoveryReport.interruptedRuns` with the Rust recovery struct and cross-check command signatures for Agent, workspace, providers, Computer Control, MCP, Skills, Terminal, DevTools, permissions, updater, database maintenance and the 13 remaining legacy/less-used commands.
 - [x] Migrate the active frontend command calls in App, Agent Tasks, Computer Control, Project Permissions, MCP/Skills, Terminal/DevTools, updater and the extracted domain hooks to `invokeTyped`.
 - [x] Move duplicate Computer, MCP/Skills, Terminal and DevTools view models into `ipcTypes.ts`.
 - [x] Extend source consistency checks and add a negative fixture that rejects an Agent call-site regression to untyped `invoke`.
@@ -328,7 +328,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Replace the repeated error formatter in Agent Tasks, MCP/Skills and Terminal with the shared `errorText` helper.
 - [x] Add checker coverage to ensure those feature pages do not reintroduce local duplicate formatters.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
-- [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: 81 command argument/result contracts and shared feature DTOs now cover the current frontend IPC surface. A source sweep across all 30 TypeScript/TSX files in `src/` found no Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
+- [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
 - [ ] Profile before adding React memoization; virtualize long histories/logs only when measured.
 - [ ] Benchmark WebView2 CPU/memory and UI latency on clean Windows 10/11 machines.
