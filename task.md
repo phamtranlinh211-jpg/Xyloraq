@@ -376,11 +376,16 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Keep App as the data composer and Search Palette as the view; the model is a pure function of query, entries, projects, conversations and actions.
 - [x] Move source checker assertions and negative fixtures to the pure model.
 - [!] Verify matching order, empty-query page suggestions and result announcements in the final UI/source checker pass.
-- [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
+
+
+#### P4 slice 22 — Measurement gates — 28/12/2026
+- [x] Record lazy loading, React memoization/virtualization and WebView2 profiling as evidence-gated tasks rather than speculative code changes.
+- [x] Define the data required before each decision; keep implementation deferred until a repeatable baseline exists.
+- [!] No production bundle baseline, React Profiler trace or native Windows WebView2 measurement has been collected in this source-only phase.- [!] Evaluate lazy loading Terminal, Computer Control and rarely used pages only after capturing a production-build baseline (initial JS bytes, total JS bytes, chunk count, cold launch and first-open latency). No baseline has been measured; do not introduce code splitting speculatively.
 - [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
-- [ ] Profile before adding React memoization; virtualize long histories/logs only when measured.
-- [ ] Benchmark WebView2 CPU/memory and UI latency on clean Windows 10/11 machines.
+- [!] Profile React renders before adding memoization; only consider virtualization after measuring real conversation/task/MCP/Terminal list sizes, render commits and scroll latency. No React Profiler recording exists yet.
+- [!] Benchmark WebView2 CPU/memory, GPU activity, startup and interaction latency on clean Windows 10/11 machines at representative display scaling. This requires a native Windows runtime and repeatable hardware baseline.
 
 ### P5 — Automated tests and accessibility
 - [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.
