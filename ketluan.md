@@ -2299,3 +2299,12 @@ Helper Tab tìm các phần tử focusable theo selector chung, lọc `[aria-hid
 Bổ sung test cho loader: `load()` chỉ nhận `src/components/*.tsx` và `src/lib/*.ts`; `copy()` chỉ nhận `src/lib/*.mjs`; cả hai từ chối path chứa `..` và đường dẫn ngoài allowlist. Các case traversal dùng suffix `.ts`/`.mjs` hợp lệ để chứng minh guard path traversal thực sự hoạt động, không chỉ bị loại bởi extension. Kiểm tra logic gọi `dispose()` hai lần để bảo vệ cleanup idempotent.
 
 Trong lúc đọc source phát hiện các negative fixtures Slice 5–8 đã được chèn trước `const unsafe = [` thay vì bên trong array. Đã chuyển toàn bộ block vào đúng vị trí; checker guard và fixture âm mới cũng được thêm cho allowlist/path traversal. Chưa chạy checker/test/build/typecheck, nên cấu trúc này mới được source-inspect, chưa được thực thi.
+
+
+### P5 — Computer Control and Provider Hub safe-default tests — 28/12/2026
+
+Đã mở rộng component suite bằng SSR tests cho Computer Control khi `runtimeReady=false`: thông báo cần native desktop, trạng thái Control disabled, copy disabled-by-default, các nút Enable/Stop/Capture/Prepare/Inspect đều disabled, chưa có ảnh capture và yêu cầu one-time approval còn hiển thị.
+
+Provider Hub test xác nhận API key input có `type=password`, accessible name “Show API key”, nút Add provider account disabled khi key còn rỗng, và nội dung giải thích keys được giữ trong Windows credential store, không trả lại UI sau khi lưu. Callback save/refresh/remove/default chỉ là stub và không được SSR gọi.
+
+Đã thêm checker guard và negative fixtures cho hai contract. Không chạy component tests, checker, build hay typecheck; không có thao tác Computer Control hoặc provider API nào được thực hiện.

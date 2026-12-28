@@ -850,3 +850,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 test harness hardening (28/12/2026):** add explicit unit contracts for test-loader allowlisting, path traversal rejection and idempotent cleanup using traversal paths that would otherwise pass the extension/root-prefix checks. During source review, also reconcile the negative-fixture block into the declared `unsafe` array; checker execution remains deferred.
+
+
+**P5 safety-boundary component coverage (28/12/2026):** add SSR contracts for Computer Control's unavailable-runtime/off-by-default state and disabled action buttons, plus Provider Hub's password-masked credential input, empty-key submit prevention and credential-isolation disclosure. These checks inspect initial markup only; they do not invoke Windows input or credential/provider callbacks.

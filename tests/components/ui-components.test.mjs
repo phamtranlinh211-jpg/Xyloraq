@@ -11,12 +11,14 @@ await runtime.copy("src/lib/paletteSearch.mjs");
 await runtime.load("src/lib/tauriCommands.ts");
 await runtime.load("src/lib/errorText.ts");
 const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
-const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
+const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
   runtime.load("src/components/TitleBar.tsx"),
   runtime.load("src/components/Sidebar.tsx"),
   runtime.load("src/components/SearchPalette.tsx"),
   runtime.load("src/components/AgentTasksPage.tsx"),
   runtime.load("src/components/SkillsPanel.tsx"),
+  runtime.load("src/components/ComputerControlPanel.tsx"),
+  runtime.load("src/components/ProviderHubPanel.tsx"),
   runtime.load("src/lib/searchPaletteModel.ts"),
   runtime.load("src/lib/focusManagement.ts"),
 ]);
@@ -505,4 +507,43 @@ test("Component test runtime rejects unapproved paths and traversal", async () =
     await isolatedRuntime.dispose();
     await isolatedRuntime.dispose();
   }
+});
+
+
+test("Computer Control remains disabled until the native runtime is ready", () => {
+  const markup = renderToStaticMarkup(React.createElement(ComputerControlPanel, {
+    runtimeReady: false,
+    onToast: () => {},
+  }));
+
+  assert.match(markup, /WINDOWS DESKTOP · USER-OPERATED/);
+  assert.match(markup, /Native desktop runtime required/);
+  assert.match(markup, /Control disabled/);
+  assert.match(markup, /disabled by default on startup/);
+  for (const label of ["Enable control", "Stop now", "Capture", "Prepare for approval", "Inspect UI"]) {
+    assert.match(markup, new RegExp('<button[^>]*disabled=""[^>]*>[\\\\s\\\\S]*?' + label + '[\\\\s\\\\S]*?<\\\\/button>'));
+  }
+  assert.match(markup, /No desktop capture yet/);
+  assert.match(markup, /No input is sent until approval/);
+});
+
+test("Provider Hub keeps API keys masked and cannot submit an empty key", () => {
+  const markup = renderToStaticMarkup(React.createElement(ProviderHubPanel, {
+    runtimeReady: true,
+    accounts: [],
+    models: [],
+    loadingByAccount: {},
+    errorsByAccount: {},
+    onSave: async () => { throw new Error("Unexpected render-time save"); },
+    onRefresh: async () => 0,
+    onRemove: async () => {},
+    onSetDefault: async () => {},
+  }));
+
+  assert.match(markup, /id="provider-api-key"[^>]*type="password"/);
+  assert.match(markup, /aria-label="Show API key"/);
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>[\\\\s\\\\S]*?Add provider account[\\\\s\\\\S]*?<\\\\/button>/);
+  assert.match(markup, /Keys are stored by Rust in the Windows credential store/);
+  assert.match(markup, /API keys are never returned to the UI after saving/);
+  assert.doesNotMatch(markup, /id="provider-api-key"[^>]*type="text"/);
 });

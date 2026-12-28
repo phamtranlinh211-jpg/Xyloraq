@@ -2411,3 +2411,13 @@ Acceptance:
 - [!] No checker, component suite, build or typecheck was run. The corrected checker and newly authored loader security tests remain unexecuted.
 
 **Boundary:** the test loader remains isolated under an ignored temporary folder and only accepts app component TSX, app library TS, and allow-listed app library ESM copies. This change does not grant the test runner general repository file access.
+
+
+#### P5 slice 10 — Computer Control and Provider Hub safe-default render tests — 28/12/2026
+- [x] Add an SSR contract for Computer Control with `runtimeReady=false`: native-runtime warning, disabled-by-default status, and disabled Enable/Stop/Capture/Prepare/Inspect controls.
+- [x] Assert no desktop capture is present and the action area still states that input requires approval.
+- [x] Add an SSR contract for Provider Hub: API key input is password-masked by default, Show API key is the available toggle, empty-key submission is disabled, and credential storage messaging remains explicit.
+- [x] Extend source guards and negative fixtures for both safety-boundary render contracts.
+- [!] No tests/checker/build/typecheck were run. These are SSR initial-state checks; no native input or provider API callback was invoked.
+
+**Boundary:** Computer Control is rendered with native runtime unavailable, and Provider Hub receives stub callbacks that are not called by SSR. No OS-level input, credential save, provider refresh or external API activity is performed.
