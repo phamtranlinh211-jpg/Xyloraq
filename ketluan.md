@@ -840,3 +840,28 @@ Các hạng mục trên được giữ là **deferred machine-specific validatio
 ### Quyết định chuyển giai đoạn
 
 P0 repository scope đã đủ điều kiện kết thúc. Có thể bắt đầu P1 dựa trên source baseline hiện có, làm từng thay đổi nhỏ và tránh tối ưu hiệu năng/điều chỉnh visual dựa trên số liệu chưa đo. Các kiểm chứng thực địa sẽ được thực hiện khi có Windows desktop phù hợp và trước khi đưa ra tuyên bố về hiệu năng hoặc accessibility acceptance.
+
+
+## P1 — Semantic design token foundation — 28/12/2026
+
+### Source change
+
+Đã cập nhật `src/styles/index.css` bằng một lớp design token nhỏ, giữ nguyên cấu trúc React/Tauri/CSS hiện có và không thêm dependency:
+
+- Semantic aliases cho canvas/surface/sidebar, text hierarchy, border, accent và status; các biến cũ (`--app-bg`, `--surface`, `--text`, `--accent`...) vẫn tồn tại để tránh migration hàng loạt.
+- Type scale cho page/section/body/control/label/metadata/caption, line-height và font weights; root default dùng 14 px, Segoe UI Variable tiếp tục là font stack.
+- Spacing scale theo bội số 4 px; common control heights, radius scale và elevation aliases.
+- Focus ring, motion duration và easing tokens.
+- Dark-theme status colors và `@media (forced-colors: active)` mapping; global `:focus-visible` outline đã dùng focus token.
+
+### Phạm vi chưa hoàn thành / không tuyên bố
+
+- Chưa có lựa chọn Follow system trong UI/state. App hiện đặt `data-theme` từ trạng thái light/dark; không tuyên bố system theme đã được triển khai.
+- Các giá trị CSS cũ vẫn đang được nhiều component dùng. Đây là bước tạo token foundation, chưa phải migration toàn bộ component sang token.
+- Những cỡ chữ cũ 8–10 px chưa bị thay hàng loạt. Cần phân loại title/label/metadata và kiểm tra giao diện thực tế trước khi tăng.
+- Forced-colors mapping đã có trong source nhưng chưa được xác nhận trên Windows High Contrast/Narrator.
+- Chưa có kết quả workflow của commit token tại thời điểm ghi nhận: Windows build #128 và Format Rust #87 đang chạy; Quality checks #125 đang queued. Không ghi các run này là PASS.
+
+### Quyết định tiếp theo
+
+Tiếp tục P1 theo từng nhóm component: trước tiên chuẩn hóa controls dùng thường xuyên và focus behavior, sau đó migrate từng page. Không thêm UI framework hoặc dependency để giải quyết việc mà CSS hiện có đáp ứng được.
