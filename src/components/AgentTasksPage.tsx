@@ -594,16 +594,54 @@ export default function AgentTasksPage({
             {selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert"><AlertTriangle size={15} /><div><strong>Manual recovery required</strong><p>This task cannot be resumed automatically. Resolve any uncertain tool outcomes and create a reviewed continuation rather than replaying prior actions.</p></div></div>}
 
             <section className="task-steps-section">
-              <div className="section-subheading"><div><h2>Plan steps</h2><p>Steps are persistent and reviewed manually. A Run Agent request is managed by the Rust runtime and may execute up to five bounded workspace actions for the current step; it pauses for file-write approval and never runs a shell command or grants itself access.</p></div></div>
-              {selectedTask.steps.length > 0 ? selectedTask.steps.map((step) => (
-                <article className="task-step-row" key={step.id}>
-                  <span className={`task-step-number step-${step.status}`}>{step.status === "completed" ? <Check size={13} /> : step.position}</span>
-                  <div className="task-step-copy"><strong>{step.title}</strong>{step.description && <small>{step.description}</small>}{step.resultSummary && <small className="task-step-result">{step.resultSummary}</small>}</div>
-                  <span className={`agent-task-status status-${step.status}`}>{statusLabel(step.status)}</span>
-                  {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" aria-label="Mark step complete" title="Mark step complete" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "completed")}><Check size={14} /></button>}
-                  {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" aria-label="Skip step" title="Skip step" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "skipped")}><X size={14} /></button>}
-                </article>
-              )) : <div className="task-empty-steps">No steps recorded. Generate an AI plan above or add the first step below.</div>}
+              <div className="section-subheading"><div><h2>Plan and execution timeline</h2><p>Each step keeps its recorded workspace actions and outcomes together. Approval and execution records remain read-only here.</p></div></div>
+              {selectedTask.steps.length > 0 ? selectedTask.steps.map((step) => {
+                const stepExecutions = selectedTask.toolExecutions.filter((tool) => tool.stepId === step.id);
+                return (
+                  <article className="task-step-row" key={step.id}>
+                    <span className={`task-step-number step-${step.status}`}>{step.status === "completed" ? <Check size={13} /> : step.position}</span>
+                    <div className="task-step-copy">
+                      <strong>{step.title}</strong>
+                      {step.description && <small>{step.description}</small>}
+                      {step.resultSummary && <small className="task-step-result">{step.resultSummary}</small>}
+                      {stepExecutions.length > 0 && (
+                        <div className="task-step-activity-list" aria-label={`Recorded actions for step ${step.position}`}>
+                          {stepExecutions.map((tool) => (
+                            <div className="task-step-activity" key={tool.id}>
+                              <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
+                              <div>
+                                <strong>{tool.toolName}</strong>
+                                <small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>
+                                {tool.errorMessage && <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>}
+                                {tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <span className={`agent-task-status status-${step.status}`}>{statusLabel(step.status)}</span>
+                    {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" aria-label="Mark step complete" title="Mark step complete" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "completed")}><Check size={14} /></button>}
+                    {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" aria-label="Skip step" title="Skip step" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "skipped")}><X size={14} /></button>}
+                  </article>
+                );
+              }) : <div className="task-empty-steps">No steps recorded. Generate an AI plan above or add the first step below.</div>}
+              {selectedTask.toolExecutions.some((tool) => !tool.stepId || !selectedTask.steps.some((step) => step.id === tool.stepId)) && (
+                <div className="task-unassigned-executions">
+                  <div className="task-unassigned-heading">Other recorded actions</div>
+                  {selectedTask.toolExecutions.filter((tool) => !tool.stepId || !selectedTask.steps.some((step) => step.id === tool.stepId)).map((tool) => (
+                    <div className="task-step-activity" key={tool.id}>
+                      <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
+                      <div>
+                        <strong>{tool.toolName}</strong>
+                        <small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>
+                        {tool.errorMessage && <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>}
+                        {tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
               {["queued", "planning", "ready", "running", "paused"].includes(selectedTask.task.status) && (
                 <form className="task-add-step-form" onSubmit={(event) => void addStep(event)}>
                   <input value={stepTitle} onChange={(event) => setStepTitle(event.target.value)} maxLength={180} placeholder="Add a plan step..." aria-label="New plan step title" />
@@ -611,18 +649,6 @@ export default function AgentTasksPage({
                 </form>
               )}
             </section>
-
-            {selectedTask.toolExecutions.length > 0 && (
-              <section className="task-steps-section">
-                <div className="section-subheading"><div><h2>Execution journal</h2><p>Intent and outcome are recorded before and after tool execution.</p></div></div>
-                {selectedTask.toolExecutions.map((tool) => (
-                  <article className="task-journal-row" key={tool.id}>
-                    <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
-                    <div><strong>{tool.toolName}</strong><small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>{tool.errorMessage && <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>}{tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}</div>
-                  </article>
-                ))}
-              </section>
-            )}
           </>
         )}
       </div>
