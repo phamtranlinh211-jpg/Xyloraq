@@ -1130,3 +1130,8 @@ Giữ nguyên chiều cao/padding của sidebar, composer và popovers. Version 
 Tất cả dùng 11 px metadata hoặc 12 px label token; geometry/row heights không thay đổi. Computer Control warning callout được đưa về semantic Warning foreground/background tokens và nested radius 8 px, nên Follow system/forced-colors nhận cùng palette.
 
 Command/JSON/argv previews, terminal output, result payloads và skill previews vẫn giữ monospace nhỏ theo mục đích kỹ thuật; đây không phải chữ mô tả thông thường.
+
+
+### P1 — Project instruction preview and streaming status — 28/12/2026
+
+Project card instruction preview and Chat “Generating” status now use the shared 11 px metadata token. The preview remains clamped to two lines; streaming label remains inline beside the assistant author. No message body, code snippet or terminal output sizes changed.
