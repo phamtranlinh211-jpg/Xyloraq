@@ -2034,6 +2034,10 @@ Acceptance:
 - [x] Add a source assertion and negative fixture that rejects either warning losing alert semantics.
 
 
+### CI source-check repair — execution-journal assertion — 28/12/2026
+- [x] Remove the dangling assertion message that caused SyntaxError in `check-ui-consistency.mjs`.
+- [x] Keep the journal semantic check intact and explicitly validate Warning/Info/Success/Danger/Neutral label colors plus outcome-specific error text.
+
 ### P2 — Computer Control state and approval announcements — 28/12/2026
 - [x] Announce Control enabled/disabled and Emergency Stop state changes through a polite status region; hide the decorative state dot from assistive technology.
 - [x] Expose the prepared one-time approval as a named region and announce the “One-time approval” state when it appears.

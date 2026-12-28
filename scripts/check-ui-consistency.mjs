@@ -188,10 +188,11 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && styles.includes('.journal-label-approved, .journal-label-running { color: var(--status-info-foreground); }')
     && styles.includes('.journal-label-succeeded { color: var(--status-success-foreground); }')
     && styles.includes('.journal-label-failed { color: var(--status-danger-foreground); }')
+    && styles.includes('.journal-label-proposed, .journal-label-awaiting_approval, .journal-label-unknown { color: var(--status-warning-foreground); }')
+    && styles.includes('.journal-label-denied, .journal-label-cancelled { color: var(--text-muted); }')
     && agentTasksPage.includes('className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>')
     && styles.includes('.task-journal-message { font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }'),
-    'Execution-journal error text must inherit its tool outcome color and wrap without reusing the success-result style.');
-    'Agent execution journal must show every persisted tool state with semantic color, readable status text and a decorative-only status dot.');
+    'Agent execution journal must show semantic dot/label colors for all persisted tool states, with error text inheriting the correct outcome color and wrapping safely.');
   requireCheck(terminalWorkspace.includes('aria-label="Refresh project checks"'),
     'The Terminal project-check refresh icon must expose an accessible name.');
   requireCheck(agentTasksPage.includes('role="status" aria-live="polite" aria-atomic="true"')

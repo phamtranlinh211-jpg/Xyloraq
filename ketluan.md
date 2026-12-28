@@ -1737,3 +1737,10 @@ Thêm style metadata 11 px, line-height 1.5 và overflow-wrap; không thay error
 - UI checker có assertions và bốn negative fixtures bắt mất announcement, mất tên region hoặc không thông báo approval/result.
 
 **Giới hạn:** không thay permission checks, approval expiry, foreground ownership, Emergency Stop, generation guards hoặc input dispatch. Cần nghiệm thu Windows Narrator/keyboard thực tế trước khi coi Computer Control accessibility hoàn tất.
+
+
+### CI source-check repair — execution-journal assertion — 28/12/2026
+
+Quality checks #318 và Windows build #321 trên commit `c98e02e` dừng trước khi compile vì `scripts/check-ui-consistency.mjs` có dòng message thừa sau một `requireCheck`, gây `SyntaxError: Unexpected token ')'` ở dòng 194.
+
+Đã bỏ dòng message rời, sửa thông báo của assertion hợp nhất và thêm explicit checks cho màu chữ Warning (proposed/awaiting_approval/unknown), Info (approved/running), Success (succeeded), Danger (failed) và Neutral (denied/cancelled). Giữ lại kiểm tra error text dùng class theo tool status và wrapping an toàn. Không đổi component, dữ liệu journal hoặc execution behavior.
