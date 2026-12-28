@@ -19,6 +19,8 @@ jobs:
       name: signed-release
     permissions:
       contents: read
+      id-token: write
+      attestations: write
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -68,6 +70,36 @@ jobs:
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
         run: ./scripts/build-release.ps1
 
+      - name: Generate SPDX SBOM for the signed Stable build
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          path: .
+          config: .syft.yaml
+          format: spdx-json
+          output-file: release-artifacts/xyloraq-v1.0.0.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Include the SBOM in the signed release checksum manifest
+        run: node scripts/finalize-installer-checksums.mjs release-artifacts
+
+      - name: Attest signed Stable release provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-artifacts/*
+
+      - name: Attest SBOM for the signed NSIS installer
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release-artifacts/*.exe
+          sbom-path: release-artifacts/xyloraq-v1.0.0.spdx.json
+
+      - name: Attest SBOM for the signed MSI installer
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release-artifacts/*.msi
+          sbom-path: release-artifacts/xyloraq-v1.0.0.spdx.json
+
       - name: Upload signed release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -81,6 +113,7 @@ jobs:
     needs: build-signed-artifacts
     permissions:
       contents: write
+      attestations: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -89,6 +122,22 @@ jobs:
         with:
           name: xyloraq-signed-release-artifacts
           path: release-artifacts
+
+      - name: Verify provenance attestations for both installer formats
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          installers=(release-artifacts/*.exe release-artifacts/*.msi)
+          if [ "${#installers[@]}" -ne 2 ]; then
+            echo "Expected one NSIS and one MSI installer for provenance verification." >&2
+            exit 1
+          fi
+          for installer in "${installers[@]}"; do
+            gh attestation verify "$installer" --repo "$GITHUB_REPOSITORY"
+          done
 
       - name: Create draft GitHub Release
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
