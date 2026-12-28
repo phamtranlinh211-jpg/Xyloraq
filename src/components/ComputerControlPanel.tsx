@@ -199,7 +199,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
       return;
     }
     void takeCapture();
-  }, [captureRequested, status, canControl, onCaptureRequestHandled, onToast]); // takeCapture is a local event handler declared below.
+  }, [captureRequested, status, canControl, onCaptureRequestHandled, onToast, takeCapture]);
 
   const cursorPosition = useMemo(() => {
     if (!capture || !lastResult) return null;
