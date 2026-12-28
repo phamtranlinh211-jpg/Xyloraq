@@ -1509,3 +1509,15 @@ Quality checks #288 on commit `c2fcebd` passed `check:ui-consistency` but failed
 ### Responsive Project heading self-test fixture correction — 28/12/2026
 
 Quality checks #290 passed the ordinary UI/source checker but rejected the valid self-test fixture. The new responsive guard also checks that a truncated project heading retains the full name in its title attribute; the synthetic SecondaryPage fixture only contained Accounts metadata. Đã thêm một Project heading representative vào fixture, bổ sung negative fixture bỏ title attribute và sửa separator của responsive CSS fixture trước rule .field:focus. App/CSS runtime behavior không đổi.
+
+
+### P2 — MCP server and approval state clarity — 28/12/2026
+
+Đã làm rõ summary trên MCP server card:
+- Configured được hiển thị riêng với Connected/Disconnected; một server được cấu hình không đồng nghĩa đã kết nối.
+- Trust được hiển thị riêng với Tools enabled/disabled; trusted không tự đồng nghĩa tools đang bật.
+- Status dot vẫn tô theo permission readiness như trước nhưng được đánh dấu decorative với aria-hidden, tránh screen reader chỉ đọc một chấm không có nghĩa.
+- Approval Pending và từng status trong recent tool activity vẫn được hiển thị trong panel riêng; không gộp approval thành trusted/enabled.
+- Source checker có positive guard và bốn negative fixtures: gộp configured/connected, gộp trust/enabled, mất Pending approval và mất history status.
+
+**Giới hạn:** chưa có Windows runtime/Narrator kiểm chứng các kết hợp trạng thái thật. Đây là source/UI copy change, không đổi backend permissions, trust rules, enablement requirements hoặc approval execution.

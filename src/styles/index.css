@@ -1273,7 +1273,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .mcp-server-icon { width: 29px; height: 29px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; border-radius: 8px; background: var(--accent-soft); color: var(--accent-strong); }
 .mcp-server-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .mcp-server-copy strong { overflow: hidden; color: var(--text); font-size: var(--type-metadata); text-overflow: ellipsis; white-space: nowrap; }
-.mcp-server-copy small { color: var(--text-faint); font-size: var(--type-metadata); }
+.mcp-server-copy small { color: var(--text-faint); font-size: var(--type-metadata); line-height: 1.45; }
+.mcp-server-copy small + small { color: var(--text-muted); }
 .extension-state-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--text-faint); }
 .extension-state-dot.enabled { background: var(--status-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-success) 12%, transparent); }
 .extension-state-dot.trusted { background: var(--status-warning); }

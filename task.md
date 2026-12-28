@@ -147,7 +147,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [~] Evolve the existing search into a Ctrl+K command palette. Page/project/conversation search, three contextual actions, ArrowUp/Down, Home/End, Enter, Escape and titlebar shortcut discoverability are implemented; fuzzy ranking and page-specific commands remain open.
 - [ ] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states.
 - [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
-- [ ] Ensure MCP UI never merges configured/connected/trusted/enabled/approved states.
+- [~] MCP server cards now show Configured + Connected/Disconnected separately from Trusted/Not trusted + Tools enabled/disabled; per-call Pending/approved/completed states remain in the approval/history view. Source guards cover these distinct labels; Windows keyboard/runtime review remains open.
 
 ### P3 — Motion system
 - [ ] Define duration/easing/distance tokens and use CSS first for simple hover, focus, pressed, menu, toast and panel transitions.
@@ -1902,3 +1902,12 @@ Acceptance:
 - [!] Restore panel width/layout remains open; no conversation content, credentials or other message data is stored in WebView preferences.
 
 - [x] Stop the async startup restore from marking workspace restoration complete after the App effect has been cleaned up/unmounted.
+
+
+### P2 — MCP server and approval state clarity — 28/12/2026
+- [x] Show configured state separately from live connection (Connected/Disconnected).
+- [x] Show trust (Trusted/Not trusted) separately from tool enablement (Tools enabled/disabled).
+- [x] Keep the colored status dot decorative to screen readers; the textual state pair is the accessible summary.
+- [x] Keep per-call approval Pending and history statuses distinct from server trust/enablement.
+- [x] Add source guards and negative fixtures that reject merged/missing state labels.
+- [!] Verify state combinations and screen-reader output in the Windows UI with connected, disconnected, trusted-only, enabled and pending approval fixtures.

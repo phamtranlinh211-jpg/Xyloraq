@@ -558,8 +558,12 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
                 {servers.map((server) => (
                   <button type="button" key={server.id} className={`mcp-server-card ${selectedServerId === server.id ? "selected" : ""}`} onClick={() => { setSelectedServerId(server.id); setPendingApproval(null); }}>
                     <span className="mcp-server-icon"><Plug size={17} /></span>
-                    <span className="mcp-server-copy"><strong>{server.name}</strong><small>{server.toolCount} tools · {server.connected ? "Connected" : "Disconnected"}</small></span>
-                    <span className={`extension-state-dot ${server.enabled ? "enabled" : server.trusted ? "trusted" : "disabled"}`} />
+                    <span className="mcp-server-copy">
+                      <strong>{server.name}</strong>
+                      <small>Configured · {server.connected ? "Connected" : "Disconnected"}</small>
+                      <small>{server.trusted ? "Trusted" : "Not trusted"} · Tools {server.enabled ? "enabled" : "disabled"}</small>
+                    </span>
+                    <span className={`extension-state-dot ${server.enabled ? "enabled" : server.trusted ? "trusted" : "disabled"}`} aria-hidden="true" />
                     <ChevronRight size={14} />
                   </button>
                 ))}
