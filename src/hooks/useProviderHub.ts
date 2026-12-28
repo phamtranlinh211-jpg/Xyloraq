@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { AiModel, ProviderAccount, SaveProviderAccountInput } from "../lib/types";
+import { loadNativeBridge } from "../lib/nativeBridge";
 
 interface UseProviderHubOptions {
   showToast: (message: string) => void;
@@ -34,13 +35,13 @@ export function useProviderHub({
   }, []);
 
   const refreshProviderModels = useCallback(async (account: ProviderAccount): Promise<number> => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Provider model refresh requires the native Xyloraq desktop app.");
     const generation = nextProviderCatalogGeneration(account.id);
     setModelsLoadingByAccount((current) => ({ ...current, [account.id]: true }));
     setModelErrorsByAccount((current) => ({ ...current, [account.id]: "" }));
     try {
-      const catalog = await invoke<AiModel[]>("fetch_provider_models", {
+      const catalog = await invoke("fetch_provider_models", {
         provider: account.provider,
         accountId: account.id,
       });
@@ -69,7 +70,7 @@ export function useProviderHub({
   }, [nextProviderCatalogGeneration]);
 
   const refreshProviderAccounts = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) {
       setProviderAccountsLoading(false);
       return [] as ProviderAccount[];
@@ -78,7 +79,7 @@ export function useProviderHub({
     setProviderAccountsError(null);
     let accounts: ProviderAccount[];
     try {
-      accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+      accounts = await invoke("list_provider_accounts");
     } catch (error) {
       setProviderAccountsError(errorText(error));
       throw error;
@@ -106,7 +107,7 @@ export function useProviderHub({
     });
     const results = await Promise.all(configured.map(async (account) => {
       try {
-        const catalog = await invoke<AiModel[]>("fetch_provider_models", {
+        const catalog = await invoke("fetch_provider_models", {
           provider: account.provider,
           accountId: account.id,
         });
@@ -137,10 +138,10 @@ export function useProviderHub({
   }, [refreshProviderAccounts, showToast]);
 
   const saveProviderAccount = useCallback(async (input: SaveProviderAccountInput): Promise<ProviderAccount> => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Provider credentials can only be managed inside the native desktop app.");
-    const saved = await invoke<ProviderAccount>("save_provider_account", { input });
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    const saved = await invoke("save_provider_account", { input });
+    const accounts = await invoke("list_provider_accounts");
     setProviderAccounts(accounts);
     try {
       await refreshProviderModels(saved);
@@ -151,10 +152,10 @@ export function useProviderHub({
   }, [refreshProviderModels, showToast]);
 
   const removeProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
-    const { invoke } = await import("@tauri-apps/api/core");
+    const { invoke } = await loadNativeBridge();
     nextProviderCatalogGeneration(account.id);
-    await invoke<void>("remove_provider_account", { provider: account.provider, accountId: account.id });
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    await invoke("remove_provider_account", { provider: account.provider, accountId: account.id });
+    const accounts = await invoke("list_provider_accounts");
     setProviderAccounts(accounts);
     setModels((current) => current.filter((model) => model.accountId !== account.id));
     setModelErrorsByAccount((current) => {
@@ -171,9 +172,9 @@ export function useProviderHub({
   }, [nextProviderCatalogGeneration, selectedModel, setSelectedModel]);
 
   const setDefaultProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke<void>("set_default_provider_account", { provider: account.provider, accountId: account.id });
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    const { invoke } = await loadNativeBridge();
+    await invoke("set_default_provider_account", { provider: account.provider, accountId: account.id });
+    const accounts = await invoke("list_provider_accounts");
     setProviderAccounts(accounts);
   }, []);
 
