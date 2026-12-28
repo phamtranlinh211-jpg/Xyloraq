@@ -1563,3 +1563,8 @@ Quality checks #294 passed the normal UI/source consistency check but failed its
 - UI checker có assertion/negative fixtures để bắt việc Stop lại thừa hưởng transition hoặc hover transform.
 
 **Giới hạn:** source contract đã có; thời gian hủy request/backend cancellation vẫn do provider/runtime quyết định và chưa được đo bằng UI test. Windows click/keyboard latency cần kiểm thử thực tế.
+
+
+### Filled Danger style checker scope correction — 28/12/2026
+
+Quality checks #296 exposed a false-negative in the older filled-danger negative fixture. It downgraded the .danger-button rule, but the checker searched for Danger colors anywhere in the entire stylesheet; the separate Stop button legitimately uses the same Danger tokens, so it masked the broken rule. Đã giới hạn assertion vào nội dung riêng của .danger-button block và đổi negative fixture để chỉ mutate đúng block này. Stop response vẫn giữ màu Danger nhưng không thể làm test giả-pass.

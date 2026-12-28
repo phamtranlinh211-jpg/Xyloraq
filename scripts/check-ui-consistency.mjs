@@ -169,9 +169,9 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && styles.includes('.feature-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }')
     && secondaryPage.includes('<h3 title={project.name}>{project.name}</h3>'),
     'The 980–1050 px desktop layout must prevent long context/project labels and card metadata from overflowing.');
-  requireCheck(styles.includes('.danger-button {')
-    && styles.includes('background: var(--action-stop-bg);')
-    && styles.includes('color: var(--action-stop-text);')
+  const filledDangerRule = styles.match(/\.danger-button\s*\{([^}]*)\}/)?.[1] ?? "";
+  requireCheck(filledDangerRule.includes('background: var(--action-stop-bg);')
+    && filledDangerRule.includes('color: var(--action-stop-text);')
     && styles.includes('.secondary-button.danger-outline {')
     && styles.includes('border-color: var(--action-danger-border);')
     && styles.includes('color: var(--action-danger-text);')
@@ -381,7 +381,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['unnamed skip-step icon action', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-label="Skip step"', 'title="Skip step"') }],
     ['unnamed Terminal refresh icon action', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('aria-label="Refresh project checks"', '') }],
     ['undersized Agent task icon target', { ...fixture, styles: fixture.styles.replace('.icon-action-button { min-width: 24px; min-height: 24px;', '.icon-action-button { min-width: 18px; min-height: 18px;') }],
-    ['unstyled filled-danger action', { ...fixture, styles: fixture.styles.replace('background: var(--action-stop-bg); color: var(--action-stop-text);', 'background: var(--action-primary-bg); color: var(--action-primary-text);') }],
+    ['unstyled filled-danger action', { ...fixture, styles: fixture.styles.replace('.danger-button { border: 1px solid var(--action-stop-bg); background: var(--action-stop-bg); color: var(--action-stop-text); }', '.danger-button { border: 1px solid var(--border); background: var(--action-primary-bg); color: var(--action-primary-text); }') }],
     ['unstyled outlined-danger action', { ...fixture, styles: fixture.styles.replace('.secondary-button.danger-outline { border-color: var(--action-danger-border); background: transparent; color: var(--action-danger-text); }', '.secondary-button.danger-outline { border-color: var(--border); background: transparent; color: var(--text); }') }],
     ['nullable search-dialog capture', { ...fixture, app: fixture.app.replace('const activeDialog: HTMLElement = dialog;', 'const activeDialog = searchDialogRef.current;') }],
     ['nullable Terminal-dialog capture', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('const activeDialog: HTMLDivElement = dialog;', 'const activeDialog = approvalDialogRef.current;') }],
