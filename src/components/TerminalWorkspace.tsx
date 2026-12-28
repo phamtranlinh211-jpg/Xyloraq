@@ -167,6 +167,14 @@ export default function TerminalWorkspace({
   const visibleRef = useRef(visible);
 
   const sessionRunning = session?.status === "running";
+  const selectedProjectName = projects.find((project) => project.id === selectedProjectId)?.name
+    ?? (selectedProjectId ? "Unknown project" : "No project selected");
+  const sessionStatusClass = !session
+    ? "idle"
+    : sessionRunning
+      ? "running"
+      : /^(failed|error)/i.test(session.status) ? "error" : "stopped";
+  const sessionStatusLabel = session?.status ?? "Idle";
 
   const updateTerminalPanelHeight = (height: number) => {
     const nextHeight = clampTerminalPanelHeight(height);
@@ -609,10 +617,15 @@ export default function TerminalWorkspace({
 
       <div id="terminal-session-panel" className="terminal-card" style={{ height: `${terminalPanelHeight}px` }}>
         <div className="terminal-card-header">
-          <div className="terminal-card-title"><TerminalSquare size={15} /><strong>{session ? `${session.shell === "cmd" ? "Command Prompt" : "PowerShell"} · ${session.status}` : "Terminal session"}</strong></div>
+          <div className="terminal-card-title">
+            <TerminalSquare size={15} />
+            <strong>{session ? (session.shell === "cmd" ? "Command Prompt" : "PowerShell") : "Terminal session"}</strong>
+            <span className="terminal-card-project" title={session?.workingDirectory ?? selectedProjectName}>{selectedProjectName}</span>
+          </div>
           <div className="terminal-card-meta">
+            <span className={`terminal-session-state terminal-session-state-${sessionStatusClass}`}>{sessionStatusLabel}</span>
+            <span className={`terminal-session-indicator ${sessionStatusClass}`} aria-hidden="true" />
             {session && <><span>PID {session.processId}</span><span><Clock3 size={12} /> {(session.maxLifetimeSeconds / 3600).toFixed(session.maxLifetimeSeconds % 3600 ? 1 : 0)}h max</span></>}
-            <span className={`terminal-session-indicator ${sessionRunning ? "running" : "idle"}`} />
           </div>
         </div>
         <div ref={terminalHostRef} className="terminal-xterm-host" aria-label="Interactive terminal" />
