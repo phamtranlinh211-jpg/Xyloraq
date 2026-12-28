@@ -186,7 +186,6 @@ fn now_ms() -> i64 {
         .min(i64::MAX as u128) as i64
 }
 
-
 use crate::{mcp::McpState, storage::DatabaseState};
 use tauri::State;
 
@@ -260,12 +259,11 @@ async fn build_preview(
         .fetch_one(pool)
         .await
         .ok();
-        storage.applied_migrations = sqlx::query_scalar::<_, i64>(
-            "SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1",
-        )
-        .fetch_one(pool)
-        .await
-        .ok();
+        storage.applied_migrations =
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1")
+                .fetch_one(pool)
+                .await
+                .ok();
 
         counts.provider_accounts =
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM provider_accounts")
@@ -364,8 +362,9 @@ pub async fn export_diagnostics(
     let Some(destination) = destination else {
         return Ok(None);
     };
-    std::fs::write(&destination, content)
-        .map_err(|_| "Could not write the diagnostics report to the selected location.".to_string())?;
+    std::fs::write(&destination, content).map_err(|_| {
+        "Could not write the diagnostics report to the selected location.".to_string()
+    })?;
 
     let operation_id = Uuid::new_v4().to_string();
     diagnostics.record(&operation_id, "diagnostics", "export", "succeeded", None);
