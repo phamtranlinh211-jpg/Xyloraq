@@ -883,3 +883,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 theme-aware accessibility follow-up (29/12/2026):** each of the six Settings screenshot states (Light/Dark × 980×660, 1000×680, 1024×720) is now run through the scoped axe WCAG A/AA scan before the screenshot is saved. This ties visual review artifacts to a corresponding automated accessibility report. It remains authored but unexecuted, so no contrast or responsive pass is claimed.
+
+
+**P5 motion accessibility follow-up (29/12/2026):** the Motion E2E journey now checks the computed `transition-duration` of the title-bar Search control. Explicit Reduced and System+Windows-reduced must clamp to ≤0.01 ms; Full and System+normal must restore a normal nonzero transition. This verifies the CSS effect rather than relying only on `data-motion-preference`. No test was executed.

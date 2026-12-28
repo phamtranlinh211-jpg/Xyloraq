@@ -2531,3 +2531,13 @@ Acceptance:
 - [!] Do not execute the suite. Contrast and responsive accessibility remain unmeasured until the manual Windows workflow is explicitly run and its artifact/report is reviewed.
 
 **Boundary:** audits inspect rendered Settings DOM only; they do not alter settings beyond the already-restored theme selection and do not interact with database/updater controls.
+
+
+#### P5 slice 21 — Reduced Motion computed-style E2E — 29/12/2026
+- [x] Extend the Motion preference journey to read the actual computed `transition-duration` from a visible title-bar control.
+- [x] Assert explicit Reduced and system-reduced states clamp transitions to 0.01 ms or less.
+- [x] Assert explicit Full and system-normal states restore a nonzero normal transition duration, including when Windows requests reduced motion but the user explicitly selects Full.
+- [x] Add source-checker coverage and a negative fixture so the test must inspect computed CSS, not only a root data attribute.
+- [!] Do not execute the E2E suite; computed CSS behavior remains unverified on Windows WebView2 until the manual workflow is run.
+
+**Boundary:** the test only inspects computed CSS on a title-bar button; it does not trigger an animation, desktop action or native command. Original user preferences continue to be restored by the surrounding `finally` block.

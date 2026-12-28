@@ -116,6 +116,31 @@ describe("Xyloraq desktop shell", () => {
           const actual = await browser.execute(() => document.documentElement.dataset.motionPreference);
           return actual === value;
         }, { timeout: 5_000, timeoutMsg: `Motion preference did not apply: ${value}` });
+
+        const motionProbe = await browser.execute(() => {
+          const target = document.querySelector('button[aria-label="Search"]');
+          if (!target) throw new Error("Search control is missing for the motion-style probe.");
+          const duration = window.getComputedStyle(target).transitionDuration.split(",")[0].trim();
+          const parsedDuration = Number.parseFloat(duration);
+          return {
+            transitionDuration: duration,
+            durationMs: duration.endsWith("ms") ? parsedDuration : parsedDuration * 1000,
+            systemPrefersReducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          };
+        });
+        const shouldReduceMotion = value === "reduced"
+          || (value === "system" && motionProbe.systemPrefersReducedMotion);
+        if (shouldReduceMotion) {
+          assert.ok(
+            motionProbe.durationMs <= 0.01,
+            `Reduced Motion should clamp transitions to 0.01ms or less; got ${motionProbe.transitionDuration}.`,
+          );
+        } else {
+          assert.ok(
+            motionProbe.durationMs > 0.01,
+            `Full Motion should restore normal transition timing; got ${motionProbe.transitionDuration}.`,
+          );
+        }
       }
 
       await expectNoAxeViolations(".settings-section", "Settings Appearance section");

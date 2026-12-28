@@ -2386,3 +2386,10 @@ Không nhập API key, không submit form, không gọi provider callback hoặc
 Đã gắn axe audit cho `.settings-layout` ngay trong vòng lặp capture, sau khi mỗi theme Light/Dark đã được áp dụng ở từng kích thước 980×660, 1000×680, 1024×720. Như vậy từng ảnh visual review có một lần kiểm tra WCAG A/AA tương ứng với cùng theme và viewport, thay vì chỉ audit appearance một lần ở system theme.
 
 Checker có guard và fixture âm nếu bỏ lời gọi axe theo từng theme/size. Không chạy test/workflow; chưa có kết quả contrast/responsive thật để kết luận pass.
+
+
+### P5 — Reduced Motion computed-style E2E — 29/12/2026
+
+Đã mở rộng kiểm tra Motion từ DOM attribute sang CSS đã tính toán: sau mỗi lựa chọn `reduced`, `full`, `system`, WebDriver đọc `getComputedStyle()` của nút Search trên title bar và chuyển `transition-duration` về milliseconds. Reduced hoặc System khi Windows đang bật `prefers-reduced-motion` phải ≤0.01 ms; Full hoặc System khi Windows không yêu cầu giảm motion phải có duration bình thường lớn hơn 0.01 ms. Điều này cũng kiểm tra explicit Full override khi OS yêu cầu reduced.
+
+Checker có guard và fixture âm nếu chỉ còn kiểm tra data attribute mà bỏ computed style. Không chạy test/workflow; kết quả CSS thực tế chưa được xác nhận trên WebView2.
