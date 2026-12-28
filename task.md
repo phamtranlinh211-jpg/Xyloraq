@@ -2142,3 +2142,10 @@ Acceptance:
 - [x] Normalize search and MCP dialog sizing with shared tokens and responsive page-header/state wrapping.
 - [x] Add page-scoped Ctrl+K commands for Provider Hub setup, MCP server form, Skills scan, Terminal session start, one-time desktop capture and Emergency Stop. Existing handlers and Computer Control approval remain authoritative.
 - [!] Windows runtime, Narrator, focus restoration, DPI and screenshot acceptance remains in the single consolidated test pass; this is the remaining P2 exit gate, not an unfinished source implementation.
+
+### P3 — Page entry motion and reduced-motion contract — 28/12/2026
+- [x] Add one brief page-entry animation to the active page root when navigating between Chat, Computer Control, Tasks and secondary pages.
+- [x] Keep the entrance effect limited to opacity and a small transform using shared duration, easing and distance tokens; no layout-property animation or dependency.
+- [x] Preserve OS Follow system behavior, explicit Reduced mode, and explicit Full opt-out; the existing global overrides suppress the new animation automatically.
+- [x] Extend source consistency checks and negative fixtures for page-entry motion and the explicit Reduced preference path.
+- [!] Exit transitions are not added: route components are conditionally replaced and there is no presence/lifecycle layer to safely retain outgoing content. Avoid delayed unmount or a new animation dependency solely for exit effects.
