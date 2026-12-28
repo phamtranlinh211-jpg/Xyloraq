@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, errorTextUtil, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, errorTextUtil, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -202,6 +202,21 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && toastHook.includes('window.setTimeout(() => setToast(null), 4200)')
     && toastHook.includes('return () => window.clearTimeout(timeout)'),
     'Toast state, timeout cleanup and dismissal must be owned by the isolated notification hook.');
+  requireCheck(app.includes('import { useNativeRuntime } from "./lib/useNativeRuntime";')
+    && app.includes('import { mapPersistedMessages } from "./lib/mapPersistedMessages";')
+    && app.includes('useNativeRuntime({')
+    && !app.includes('async function initializeNativeRuntime()')
+    && !app.includes('function mapPersistedMessages(data: ConversationData)')
+    && nativeRuntimeHook.includes('export function useNativeRuntime({')
+    && nativeRuntimeHook.includes('invoke<NativeRuntimeInfo>("get_runtime_info")')
+    && nativeRuntimeHook.includes('invoke<StorageStatus>("get_storage_status")')
+    && nativeRuntimeHook.includes('invoke<ConversationData>("load_conversation"')
+    && nativeRuntimeHook.includes('invoke<void>("recover_agent_runtime")') === false
+    && nativeRuntimeHook.includes('invoke<ProviderStatus>("get_provider_status")')
+    && nativeRuntimeHook.includes('return () => { active = false; }')
+    && persistedMessageMapper.includes('export function mapPersistedMessages(data: ConversationData): ChatMessage[]')
+    && persistedMessageMapper.includes('message.status === "streaming" ? "error" : message.status'),
+    'Native startup, interrupted-run recovery and saved-workspace hydration must live in the runtime hook, using a shared persisted-message mapper.');
   requireCheck(app.includes('import { useChatStreaming } from "./lib/useChatStreaming";')
     && app.includes('} = useChatStreaming({')
     && !app.includes('const sendMessage = useCallback(')
@@ -576,6 +591,8 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    nativeRuntimeHook: `export function useNativeRuntime({}) { const initializeNativeRuntime = async () => { invoke<NativeRuntimeInfo>("get_runtime_info"); invoke<StorageStatus>("get_storage_status"); invoke("recover_agent_runtime"); invoke<ConversationData>("load_conversation"); invoke<ProviderStatus>("get_provider_status"); }; return () => { active = false; }; }`,
+    persistedMessageMapper: `export function mapPersistedMessages(data: ConversationData): ChatMessage[] { return data.messages.map((message) => ({ status: message.status === "streaming" ? "error" : message.status })); }`,
     chatStreaming: `export function useChatStreaming({}) { const streamContentRef = useRef(new Map()); const persistTimersRef = useRef(new Map()); const persistWritesRef = useRef(new Map()); if (event.payload.requestId !== requestId) return; await eventApi.listen("assistant-stream-delta", callback); await eventApi.listen("assistant-stream-complete", callback); const previousWrite = persistWritesRef.current.get(assistantId); setTimeout(callback, 450); unlistenDelta?.(); unlistenComplete?.(); setActiveRequestId((current) => current === requestId ? null : current); }`,
     errorTextUtil: `export function errorText(error: unknown): string { if (typeof error === "string") return error; if (error instanceof Error) return error.message; return String(error); }`,
     libraryActions: `export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryActionsOptions) { const importLibraryFiles = useCallback(async () => invoke<AttachmentRecord[]>("import_library_files", { projectId: null }), [refreshAttachments]); const removeLibraryAttachment = useCallback(async (attachmentId) => { await invoke<void>("remove_attachment", { attachmentId }); await refreshAttachments(); }, [refreshAttachments]); }`,
@@ -837,6 +854,8 @@ const errors = validateUiConsistency({
   projectActions: read('src/lib/useProjectActions.ts'),
   libraryActions: read('src/lib/useLibraryActions.ts'),
   chatStreaming: read('src/lib/useChatStreaming.ts'),
+  nativeRuntimeHook: read('src/lib/useNativeRuntime.ts'),
+  persistedMessageMapper: read('src/lib/mapPersistedMessages.ts'),
   errorTextUtil: read('src/lib/errorText.ts'),
   workspacePersistence: read('src/lib/useWorkspacePersistence.ts'),
   paletteSearch: read('src/lib/paletteSearch.mjs'),
