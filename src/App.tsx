@@ -145,7 +145,7 @@ export default function App() {
 
 
 
-  const { chooseProjectFolder, createProject, openProject } = useProjectActions({
+  const { chooseProjectFolder, createProject, openProject, openProjectInTerminal } = useProjectActions({
     activeRequestId,
     openConversation,
     refreshConversations,
@@ -204,8 +204,7 @@ export default function App() {
     startNewChat,
     setSidebarCollapsed,
     stopMessage,
-    openProject,
-    setActivePage,
+    openProjectInTerminal,
     returnToPersonalWorkspace,
     navigate,
     importLibraryFiles,
@@ -341,10 +340,7 @@ export default function App() {
             <TerminalWorkspace
               projects={projects}
               activeProjectId={activeProjectId}
-              onSelectProject={async (projectId) => {
-                await openProject(projectId);
-                setActivePage("terminal");
-              }}
+              onSelectProject={openProjectInTerminal}
               dark={dark}
               visible={activePage === "terminal"}
               runtimeReady={runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true}
