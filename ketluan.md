@@ -941,3 +941,27 @@ Các giá trị là tính toán WCAG contrast ratio trên cặp màu token/nền
 ### P1 — Page heading token migration — 28/12/2026
 
 Welcome/chat and SecondaryPage heading rules now use the shared `--type-page-title` token rather than separate hard-coded clamp/29 px values. The actual size range remains the established 24–32 px. Body copy, section headings and micro-metadata are intentionally left for later role-specific migration rather than changing all text sizes in one pass.
+
+
+### P1 — Status badges, tabs, overlays and empty states — 28/12/2026
+
+Đã tiếp tục chuẩn hóa các control còn lại trong `src/styles/index.css`:
+
+- **Status badges:** `.status-chip` từ 8 px lên 11 px, min-height 24 px; Success/Warning/Danger dùng semantic foreground/background tokens. Dark palette và forced-colors cũng có mapping riêng. Danger override muộn trong stylesheet cũng đã được đổi sang tokens để không ghi đè ngược giá trị semantic.
+- **Extension tabs:** tab label từ 10 px lên 12 px, count từ 9 px sang 11 px; spacing/radius/height/motion dùng token hiện có. Markup đã khai báo `role=tablist`, `role=tab` và `aria-selected`.
+- **Provider default badge:** từ 8 px lên 11 px, có border và dùng accent semantic tokens.
+- **Search/MCP dialogs:** shared border/surface/text/radius/elevation tokens; giữ nguyên width, max-height, padding và từng layout riêng.
+- **Model/mode popovers:** dùng chung semantic surface/border, spacing, radius, elevation và motion tokens.
+- **Toast và empty states:** tăng nội dung chính lên 11 px metadata token; provider/extension/general empty state dùng text semantic token. MCP consent supporting text cũng tăng sang metadata token, riêng JSON/argv code vẫn giữ monospace compact để dễ đọc cấu trúc.
+
+Tỷ lệ contrast tính trên cặp token mặc định sau thay đổi:
+- Light Success #28694f / #eaf6f0: 5.87:1.
+- Light Warning #7c5a27 / #f7f1e7: 5.58:1.
+- Light Danger #a94444 / #faeeee: 5.15:1.
+- Light Info #315caa / #edf3ff: 5.82:1.
+- Dark Success #79cba8 / #1e3a32: 6.40:1.
+- Dark Warning #e7b66b / #3b3023: 6.92:1.
+- Dark Danger #ff9b9f / #442a2d: 6.47:1.
+- Dark Info #9bbaff / #243654: 6.28:1.
+
+Các con số là tính toán cho palette badge token, không phải audit mọi màu status riêng hoặc tất cả UI states. Skeleton component và custom tooltip implementation vẫn chưa có trong app; chưa thêm component giả/dùng thử chỉ để đánh dấu checklist. Các điểm này tiếp tục để mở trong task tracker.
