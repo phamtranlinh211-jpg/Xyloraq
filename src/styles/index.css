@@ -785,8 +785,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .task-steps-section { padding: 15px; margin-bottom: 14px; }
 .task-step-row { display: grid; grid-template-columns: 25px minmax(0, 1fr) auto auto auto; align-items: center; gap: 9px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .task-step-number { width: 23px; height: 23px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--surface-hover); color: var(--text-muted); font-size: var(--type-metadata); font-weight: 800; }
-.task-step-number.step-completed { background: rgba(45, 155, 115, .12); color: var(--green); }
-.task-step-result { color: var(--green) !important; }
+.task-step-number.step-completed { background: var(--status-success-background); color: var(--status-success-foreground); }
+.task-step-result { color: var(--status-success-foreground) !important; }
 .task-empty-steps { padding: 17px 0; color: var(--text-faint); font-size: var(--type-metadata); }
 .task-add-step-form { display: flex; gap: 8px; padding-top: 12px; }
 .task-journal-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px; margin-top: 8px; }
@@ -1344,15 +1344,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .computer-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .computer-prepare-button { width: 100%; margin-top: 2px; }
 .computer-handoff-note { color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; margin-top: -3px; }
-.computer-approval-card { display: flex; flex-direction: column; gap: 9px; padding: 12px; margin-top: 14px; border: 1px solid rgba(71,120,220,.28); border-radius: 8px; background: var(--accent-soft); }
-.computer-approval-top { display: flex; align-items: center; justify-content: space-between; color: var(--accent-strong); font-size: var(--type-metadata); font-weight: 800; }
+.computer-approval-card { display: flex; flex-direction: column; gap: 9px; padding: 12px; margin-top: 14px; border: 1px solid color-mix(in srgb, var(--status-warning-foreground) 30%, var(--border)); border-radius: var(--radius-md); background: var(--status-warning-background); }
+.computer-approval-top { display: flex; align-items: center; justify-content: space-between; color: var(--status-warning-foreground); font-size: var(--type-metadata); font-weight: 800; }
 .computer-approval-top span { display: flex; align-items: center; gap: 5px; }
 .computer-approval-top button { display: inline-flex; padding: 2px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
 .computer-approval-card > strong { color: var(--text-strong); font-size: var(--type-label); line-height: 1.55; overflow-wrap: anywhere; }
 .computer-approval-preview { max-height: 220px; overflow: auto; margin: 0; padding: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: 500 10px/1.55 'Segoe UI Variable','Segoe UI',sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
 .computer-approval-card > small { color: var(--text-muted); font-size: var(--type-metadata); }
 .computer-approval-card .primary-button { width: 100%; }
-.computer-result { display: flex; flex-direction: column; gap: 5px; padding: 10px 11px; margin-top: 11px; border: 1px solid rgba(45,155,115,.23); border-radius: 8px; background: rgba(45,155,115,.07); }
+.computer-result { display: flex; flex-direction: column; gap: 5px; padding: 10px 11px; margin-top: 11px; border: 1px solid color-mix(in srgb, var(--status-success-foreground) 28%, var(--border)); border-radius: var(--radius-md); background: var(--status-success-background); }
 .computer-result > div { display: flex; align-items: center; gap: 6px; color: var(--status-success-foreground); font-size: var(--type-metadata); }
 .computer-result > span, .computer-result > small { color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; }
 .computer-tree-card { margin-top: 13px; }
