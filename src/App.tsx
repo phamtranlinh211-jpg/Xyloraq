@@ -207,6 +207,14 @@ export default function App() {
     recordUiEvent("chat_submit");
     sendMessage(message, model);
   };
+  const handleRetryMessage = (message: string, assistantMessageId: string) => {
+    if (!selectedModel) {
+      showToast("Choose a connected model before retrying this response.");
+      return Promise.resolve();
+    }
+    recordUiEvent("chat_submit");
+    return sendMessage(message, selectedModel, assistantMessageId);
+  };
   const handleStopMessage = () => {
     recordUiEvent("stop_generation");
     stopMessage();
@@ -262,6 +270,7 @@ export default function App() {
     motionPreference,
     onModeChange: setMode,
     onSend: handleSendMessage,
+    onRetry: handleRetryMessage,
     onAttach: () => {
       handleNavigate("library");
       void importLibraryFiles().catch((error) => showToast(errorText(error)));
