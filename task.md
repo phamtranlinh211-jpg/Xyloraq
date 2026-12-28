@@ -248,7 +248,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Keep async native initialization and conversation loading in `App.tsx`; the hook does not own Tauri lifecycle or perform I/O commands.
 - [!] Verify restore order, corrupt/missing saved IDs and storage-denied behavior in the single deferred test pass.
 
-- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications and provider accounts/model catalog are isolated; chat/project domain controllers remain to be separated.
+- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog and project/library collection state are isolated; chat and project actions remain to be separated.
 - [~] Split the 1,650-line stylesheet into four consolidated layers (tokens/base, shell/shared components, feature styles, motion/accessibility); `index.css` remains the entrypoint and preserves import/cascade order. Runtime visual verification remains pending.
 
 #### P4 slice 3 — Consolidated CSS layers — 28/12/2026
@@ -270,6 +270,12 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Retain per-account generation guards so stale refreshes cannot repopulate a removed account or replace a newer catalog.
 - [x] Keep the existing `showToast` contract for post-save catalog errors; App continues to expose the same props to Accounts and Chat.
 - [!] Validate overlapping refresh, save/remove races and selected-model clearing in the single deferred test pass.
+
+#### P4 slice 6 — Workspace collections — 28/12/2026
+- [x] Move project, conversation and Library attachment list state into `useWorkspaceCollections`.
+- [x] Move list refresh callbacks into the hook while preserving the existing Tauri command names, arguments and return values.
+- [x] Keep `openProject`, `createProject`, `openConversation` and startup sequencing in `App.tsx`; these actions coordinate request cancellation and multiple domains.
+- [!] Verify initial hydration and refresh-after-mutation behavior in the single deferred test pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
 - [ ] Audit async commands, background/blocking work, progress events, cancellation/request IDs, event cleanup and lock scope.
