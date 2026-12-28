@@ -636,6 +636,9 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && styles.includes('.composer-library-status')
     && styles.includes('.composer-icon-button:disabled'),
     'Chat Library import must stay in the composer, use the active project and disclose that references are not attached to the prompt.');
+  const hardCodedMotionTimings = styles.match(/(?:transition(?:-duration)?|animation(?:-duration)?)\\s*:[^;}]*\\b\\d+(?:\\.\\d+)?m?s\\b/g) ?? [];
+  requireCheck(hardCodedMotionTimings.every((timing) => timing.includes('0.01ms')),
+    'Motion durations must use shared tokens; only the explicit reduced-motion near-zero override may use a literal duration.');
   requireCheck(styles.includes('--motion-fast: 120ms;')
     && styles.includes('--motion-normal: 160ms;')
     && styles.includes('--motion-slow: 220ms;')
@@ -890,6 +893,7 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     ['task progress JSX changes layout width', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('style={{ transform: `scaleX(${progress / 100})` }}', 'style={{ width: `${progress}%` }}') }],
     ['sidebar nav press feedback removed', { ...fixture, styles: fixture.styles.replace('.sidebar-nav-item:active, .sidebar-project:active { transform: scale(.985); }', '') }],
     ['new chat press feedback removed', { ...fixture, styles: fixture.styles.replace('.new-chat-button:active:not(:disabled) { transform: scale(.985); }', '') }],
+    ['hard-coded animation duration reintroduced', { ...fixture, styles: fixture.styles + '.motion-regression { transition: opacity .2s ease; }' }],
     ['duplicate spinner keyframe reintroduced', { ...fixture, styles: fixture.styles + '@keyframes computer-spin { to { transform: rotate(360deg); } }' }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
