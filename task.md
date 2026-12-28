@@ -133,7 +133,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
-- [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Panel layout/width and last workspace restore remain open; these need explicit restore-order and stale-record handling.
+- [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
 - [~] Evolve the existing search into a Ctrl+K command palette. Page/project/conversation search, three contextual actions, ArrowUp/Down, Home/End, Enter, Escape and titlebar shortcut discoverability are implemented; fuzzy ranking and page-specific commands remain open.
 - [ ] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states.
 - [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
@@ -1879,3 +1879,12 @@ Acceptance:
 - [x] Persist theme changes and expanded/collapsed sidebar state across app restarts using namespaced WebView local preferences.
 - [x] Catch unavailable/blocked storage access and retain the in-memory default rather than crashing.
 - [!] Panel layout/width and last project/conversation restore remain unimplemented; defer until startup restore ordering and deleted/stale workspace-record behavior are explicitly defined.
+
+
+### P2 — Last workspace restore — 28/12/2026
+- [x] Store only the last active project ID and conversation ID in namespaced local preferences.
+- [x] On startup, validate the saved conversation against the current SQLite list; otherwise choose the most recent conversation in the saved project, then fall back to the globally latest conversation.
+- [x] If there is no valid conversation, restore the saved project only when it still exists.
+- [x] Gate persistence writes until native workspace initialization and restore have completed, preventing startup defaults from overwriting a valid saved workspace.
+- [x] Extend UI consistency guards and negative fixtures for stale/deleted IDs and premature writes.
+- [!] Restore panel width/layout remains open; no conversation content, credentials or other message data is stored in WebView preferences.

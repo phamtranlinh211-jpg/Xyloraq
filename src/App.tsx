@@ -52,6 +52,8 @@ function errorText(error: unknown): string {
 
 const THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";
+const LAST_PROJECT_STORAGE_KEY = "xyloraq.last-project-id";
+const LAST_CONVERSATION_STORAGE_KEY = "xyloraq.last-conversation-id";
 
 function readThemePreference(): ThemePreference {
   try {
@@ -67,6 +69,15 @@ function readSidebarCollapsed(): boolean {
     return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true";
   } catch {
     return false;
+  }
+}
+
+function readLastWorkspaceIdentifier(storageKey: string): string | null {
+  try {
+    const stored = window.localStorage.getItem(storageKey);
+    return stored?.trim() ? stored : null;
+  } catch {
+    return null;
   }
 }
 
@@ -111,6 +122,7 @@ export default function App() {
   const [attachments, setAttachments] = useState<AttachmentRecord[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false);
   const streamContentRef = useRef<Map<string, string>>(new Map());
   const persistTimersRef = useRef<Map<string, number>>(new Map());
   const persistWritesRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -158,6 +170,24 @@ export default function App() {
       // Keep the in-memory sidebar state when browser storage is unavailable.
     }
   }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    if (!workspaceRestoreComplete) return;
+    try {
+      if (activeProjectId) {
+        window.localStorage.setItem(LAST_PROJECT_STORAGE_KEY, activeProjectId);
+      } else {
+        window.localStorage.removeItem(LAST_PROJECT_STORAGE_KEY);
+      }
+      if (activeConversationId) {
+        window.localStorage.setItem(LAST_CONVERSATION_STORAGE_KEY, activeConversationId);
+      } else {
+        window.localStorage.removeItem(LAST_CONVERSATION_STORAGE_KEY);
+      }
+    } catch {
+      // Keep the current workspace active when browser storage is unavailable.
+    }
+  }, [workspaceRestoreComplete, activeProjectId, activeConversationId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -386,9 +416,18 @@ export default function App() {
         setConversations(conversationList);
         setAttachments(attachmentList);
 
-        const latest = conversationList[0];
-        if (latest) {
-          const conversation = await invoke<ConversationData>("load_conversation", { conversationId: latest.id });
+        const preferredConversationId = readLastWorkspaceIdentifier(LAST_CONVERSATION_STORAGE_KEY);
+        const preferredProjectId = readLastWorkspaceIdentifier(LAST_PROJECT_STORAGE_KEY);
+        const savedConversation = preferredConversationId
+          ? conversationList.find((conversation) => conversation.id === preferredConversationId)
+          : undefined;
+        const savedProjectConversation = !savedConversation && preferredProjectId
+          ? conversationList.find((conversation) => conversation.projectId === preferredProjectId)
+          : undefined;
+        const initialConversation = savedConversation ?? savedProjectConversation ?? conversationList[0];
+
+        if (initialConversation) {
+          const conversation = await invoke<ConversationData>("load_conversation", { conversationId: initialConversation.id });
           if (!active) return;
           const restored = mapPersistedMessages(conversation);
           setActiveConversationId(conversation.conversation.id);
@@ -403,7 +442,13 @@ export default function App() {
               errorMessage: "Xyloraq was closed before this response finished. The saved partial output is preserved.",
             }).catch(() => undefined);
           }
+        } else {
+          const savedProject = preferredProjectId
+            ? projectList.find((project) => project.id === preferredProjectId)
+            : undefined;
+          if (savedProject) setActiveProjectId(savedProject.id);
         }
+        setWorkspaceRestoreComplete(true);
       } catch (error) {
         if (active) {
           setStorageStatus(null);

@@ -86,6 +86,17 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference)')
     && app.includes('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))'),
     'Theme preference and collapsed-sidebar state must be restored/validated and persisted using safe local preferences.');
+  requireCheck(app.includes('function readLastWorkspaceIdentifier(storageKey: string): string | null')
+    && app.includes('const preferredConversationId = readLastWorkspaceIdentifier(LAST_CONVERSATION_STORAGE_KEY)')
+    && app.includes('const preferredProjectId = readLastWorkspaceIdentifier(LAST_PROJECT_STORAGE_KEY)')
+    && app.includes('conversationList.find((conversation) => conversation.id === preferredConversationId)')
+    && app.includes('conversationList.find((conversation) => conversation.projectId === preferredProjectId)')
+    && app.includes('savedConversation ?? savedProjectConversation ?? conversationList[0]')
+    && app.includes('projectList.find((project) => project.id === preferredProjectId)')
+    && app.includes('if (!workspaceRestoreComplete) return;')
+    && app.includes('window.localStorage.setItem(LAST_PROJECT_STORAGE_KEY, activeProjectId)')
+    && app.includes('window.localStorage.setItem(LAST_CONVERSATION_STORAGE_KEY, activeConversationId)'),
+    'Last workspace restore must validate saved IDs against live project/conversation records and delay writes until startup restoration finishes.');
   requireCheck(app.includes('const activeDialog: HTMLElement = dialog;')
     && app.includes('activeDialog.querySelectorAll') && app.includes('activeDialog.addEventListener("keydown", keepFocusInside)'),
     'The search dialog focus trap must capture a non-null HTMLElement before registering its keyboard callback.');
@@ -207,7 +218,17 @@ if (process.argv.includes('--self-test')) {
     version: '1.0.0',
     computerControl: '<button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button>',
-    app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";\nconst SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";\nfunction readThemePreference(): ThemePreference { try { const stored = window.localStorage.getItem(THEME_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "light" || stored === "dark" ? stored : "light"; } catch { return "light"; } }\nfunction readSidebarCollapsed(): boolean { try { return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true"; } catch { return false; } }\nuseState<boolean>(readSidebarCollapsed); useState<ThemePreference>(readThemePreference);\nwindow.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference);\nwindow.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed));\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);
+    app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";\nconst SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";\nfunction readThemePreference(): ThemePreference { try { const stored = window.localStorage.getItem(THEME_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "light" || stored === "dark" ? stored : "light"; } catch { return "light"; } }\nfunction readSidebarCollapsed(): boolean { try { return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true"; } catch { return false; } }\nuseState<boolean>(readSidebarCollapsed); useState<ThemePreference>(readThemePreference);\nwindow.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference);\nwindow.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed));
+function readLastWorkspaceIdentifier(storageKey) { try { const stored = window.localStorage.getItem(storageKey); return stored?.trim() ? stored : null; } catch { return null; } }
+const preferredConversationId = readLastWorkspaceIdentifier(LAST_CONVERSATION_STORAGE_KEY);
+const preferredProjectId = readLastWorkspaceIdentifier(LAST_PROJECT_STORAGE_KEY);
+const savedConversation = preferredConversationId ? conversationList.find((conversation) => conversation.id === preferredConversationId) : undefined;
+const savedProjectConversation = !savedConversation && preferredProjectId ? conversationList.find((conversation) => conversation.projectId === preferredProjectId) : undefined;
+const initialConversation = savedConversation ?? savedProjectConversation ?? conversationList[0];
+const savedProject = preferredProjectId ? projectList.find((project) => project.id === preferredProjectId) : undefined;
+if (!workspaceRestoreComplete) return;
+window.localStorage.setItem(LAST_PROJECT_STORAGE_KEY, activeProjectId);
+window.localStorage.setItem(LAST_CONVERSATION_STORAGE_KEY, activeConversationId);\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);
 const results = Array.from(activeDialog.querySelectorAll<HTMLButtonElement>('button[data-search-result="true"]:not([disabled])'));
 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
   const nextIndex = 0;
@@ -260,6 +281,9 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['unsafe unvalidated theme preference', { ...fixture, app: fixture.app.replace('stored === "system" || stored === "light" || stored === "dark" ? stored : "light"', 'stored as ThemePreference') }],
     ['theme preference not persisted', { ...fixture, app: fixture.app.replace('window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference)', 'window.localStorage.setItem("theme", themePreference)') }],
     ['sidebar state not persisted', { ...fixture, app: fixture.app.replace('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))', 'window.localStorage.setItem("sidebar", String(sidebarCollapsed))') }],
+    ['last conversation restore not validated', { ...fixture, app: fixture.app.replace('conversationList.find((conversation) => conversation.id === preferredConversationId)', 'conversationList[0]') }],
+    ['last project restore not validated', { ...fixture, app: fixture.app.replace('projectList.find((project) => project.id === preferredProjectId)', 'projectList[0]') }],
+    ['workspace IDs written before restore completes', { ...fixture, app: fixture.app.replace('if (!workspaceRestoreComplete) return;', 'if (false) return;') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['conversation search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchConversations =', 'const missingSearchConversations =') }],
     ['project result cannot open project', { ...fixture, app: fixture.app.replace('void openProject(project.id).catch', 'void navigate("projects")') }],

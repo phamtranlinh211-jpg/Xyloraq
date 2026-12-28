@@ -1463,3 +1463,15 @@ Commit `73a5954` passed Quality checks #283 (including UI consistency check/self
 - UI consistency checker có positive assertions và negative fixtures cho restore, validation và persistence của cả hai preference.
 
 **Giới hạn:** đây là preference ở WebView-local scope; chưa đồng bộ qua nhiều Windows user profiles/webview origins. Panel layout/width và last project/conversation restore vẫn mở vì cần xác định thứ tự startup với native DB/runtime và cách xử lý project/conversation đã bị xóa hoặc stale.
+
+
+### P2 — Safe last workspace restore — 28/12/2026
+
+Đã bổ sung phục hồi workspace cuối cùng dựa trên ID đã lưu, không lưu message content:
+- Ghi `xyloraq.last-project-id` và `xyloraq.last-conversation-id` khi workspace state thay đổi, nhưng chỉ sau khi native database list/restore startup hoàn tất.
+- Khi mở app: tìm conversation ID còn tồn tại trong danh sách SQLite; nếu không còn, tìm conversation mới nhất trong project ID đã lưu; nếu vẫn không có thì dùng conversation mới nhất toàn cục.
+- Nếu không có conversation hợp lệ, project ID chỉ được restore khi nó còn nằm trong project list hiện tại.
+- Saved IDs thiếu/stale bị bỏ qua; effect sẽ ghi state hợp lệ sau startup, tránh truy cập bản ghi đã xóa.
+- Mọi lần đọc/ghi localStorage được try/catch; khi storage không khả dụng, app vẫn dùng startup fallback và state trong memory.
+
+**Giới hạn:** chỉ lưu ID project/conversation, không lưu content, credentials hay message previews. Chưa lưu panel width/layout; chưa có đồng bộ giữa nhiều Windows profiles/WebView origins. Runtime restore cần kiểm thử trên Windows với workspace có conversation, project rỗng, project/conversation bị xóa và localStorage unavailable.
