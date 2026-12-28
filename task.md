@@ -316,7 +316,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Preserve active-request cancellation, interrupted partial-message recovery, saved-message mapping, conversation create/refresh and Chat navigation.
 - [!] Verify switching conversations during a live stream and interrupted conversation recovery in the single deferred verification pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
-- [~] Normalize frontend error text through shared `src/lib/errorText.ts` (App, chat and provider domains). A typed command registry/wrapper or generated bindings is still pending; do not add a generic wrapper that only renames `invoke` without improving argument/result guarantees.
+- [~] Add `src/lib/tauriCommands.ts`: an explicit command/argument/result map and typed `invokeTyped` adapter now covers extracted runtime, workspace, provider, project, Library and chat hooks. Remaining direct/dynamic IPC calls in App and less common feature components still need migration; generated bindings are deferred.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
 - [ ] Profile before adding React memoization; virtualize long histories/logs only when measured.
 - [ ] Benchmark WebView2 CPU/memory and UI latency on clean Windows 10/11 machines.
