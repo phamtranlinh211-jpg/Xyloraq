@@ -2379,3 +2379,10 @@ Checker có source guards/negative fixtures cho cả hai nhóm giá trị và y�
 Đã thêm journey Accounts không phá dữ liệu: điều hướng đến Provider Hub, chạy axe cho `.provider-config-card`, xác nhận `#provider-api-key` mặc định `type=password`, chỉ hiện thành `text` sau thao tác Show, rồi trở về `password` sau Hide. Nút submit phải disabled khi trường key rỗng trước/sau toggling.
 
 Không nhập API key, không submit form, không gọi provider callback hoặc network. Checker có guard và fixture âm cho mask ban đầu và empty-submit prevention. Không chạy workflow/test; credential persistence và kết nối provider thật vẫn là native integration QA.
+
+
+### P5 — Theme-aware axe checks for visual matrix — 29/12/2026
+
+Đã gắn axe audit cho `.settings-layout` ngay trong vòng lặp capture, sau khi mỗi theme Light/Dark đã được áp dụng ở từng kích thước 980×660, 1000×680, 1024×720. Như vậy từng ảnh visual review có một lần kiểm tra WCAG A/AA tương ứng với cùng theme và viewport, thay vì chỉ audit appearance một lần ở system theme.
+
+Checker có guard và fixture âm nếu bỏ lời gọi axe theo từng theme/size. Không chạy test/workflow; chưa có kết quả contrast/responsive thật để kết luận pass.

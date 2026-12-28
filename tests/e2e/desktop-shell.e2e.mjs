@@ -188,6 +188,8 @@ describe("Xyloraq desktop shell", () => {
             return actual === value;
           }, { timeout: 5_000, timeoutMsg: `Theme was not applied before screenshot: ${value}` });
 
+          await expectNoAxeViolations(".settings-layout", `Settings in ${value} theme at ${size.width}x${size.height}`);
+
           await browser.saveScreenshot(path.join(
             screenshotDirectory,
             `settings-${value}-${size.width}x${size.height}.png`,

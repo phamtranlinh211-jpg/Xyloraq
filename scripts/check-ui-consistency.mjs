@@ -850,6 +850,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('browser.getWindowSize()')
     && wdioE2eSpec.includes('test-results/screenshots')
     && wdioE2eSpec.includes('browser.saveScreenshot')
+    && wdioE2eSpec.includes('expectNoAxeViolations(".settings-layout", `Settings in ${value} theme at ${size.width}x${size.height}`)')
     && wdioE2eSpec.includes('settings-light-${size.width}x${size.height}.png')
     && wdioE2eSpec.includes('settings-dark-${size.width}x${size.height}.png')
     && wdioE2eSpec.includes('await browser.setWindowSize(originalWindow.width, originalWindow.height)')
@@ -1593,6 +1594,7 @@ if (!active) return null;
     ['Tauri E2E no longer checks initial API-key masking', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('apiKey.type === "password"', '') }],
     ['Tauri E2E no longer prevents empty provider-key submission', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('submit.isEnabled() === false', '') }],
     ['Tauri E2E stops saving visual review screenshots', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('browser.saveScreenshot', '') }],
+    ['Tauri E2E no longer audits Settings contrast in both themes and sizes', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations(".settings-layout",', 'skipAxeAudit("settings",') }],
     ['Tauri E2E visual captures are not uploaded as artifacts', { ...fixture, wdioE2eWorkflow: fixture.wdioE2eWorkflow.replace('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9', '') }],
   ];
   const validFixtureErrors = validateUiConsistency(fixture);

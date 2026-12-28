@@ -2522,3 +2522,12 @@ Acceptance:
 - [!] Do not run E2E. No API key is entered, no provider callback is called, and no account is saved; actual credential storage/provider connectivity remain separate native integration checks.
 
 **Boundary:** this journey touches only the Accounts form UI and its password visibility control. It does not inspect credential values, write account records or make network calls to providers.
+
+
+#### P5 slice 20 — Theme-aware axe checks across visual matrix — 29/12/2026
+- [x] Run the scoped axe WCAG A/AA audit on the complete `.settings-layout` after each Light/Dark theme selection at each of the three screenshot sizes.
+- [x] Keep screenshots and audits in the same state loop so each artifact corresponds to an audited theme/viewport pair.
+- [x] Add source consistency guards and a negative fixture for removing the theme/viewport audit.
+- [!] Do not execute the suite. Contrast and responsive accessibility remain unmeasured until the manual Windows workflow is explicitly run and its artifact/report is reviewed.
+
+**Boundary:** audits inspect rendered Settings DOM only; they do not alter settings beyond the already-restored theme selection and do not interact with database/updater controls.

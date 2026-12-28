@@ -880,3 +880,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 provider safety E2E follow-up (29/12/2026):** add a non-destructive Accounts journey that audits the provider credential form with axe, asserts the API key begins as `password`, explicitly toggles to `text` and back to `password`, and verifies the submit button remains disabled while empty. The test never types a secret or submits the form; no provider callbacks/network calls are involved.
+
+
+**P5 theme-aware accessibility follow-up (29/12/2026):** each of the six Settings screenshot states (Light/Dark × 980×660, 1000×680, 1024×720) is now run through the scoped axe WCAG A/AA scan before the screenshot is saved. This ties visual review artifacts to a corresponding automated accessibility report. It remains authored but unexecuted, so no contrast or responsive pass is claimed.
