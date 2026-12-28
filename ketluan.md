@@ -2103,3 +2103,19 @@ P3 source implementation đã khép lại:
 Đã tạo `src/hooks/useToast.ts` để quản lý toast state, tạo notification, dismiss thủ công và auto-dismiss sau 4,2 giây. `App.tsx` chỉ nhận `toast`, `showToast` và `dismissToast`; các call site hiện tại vẫn dùng cùng `showToast(message)` và giữ nguyên nội dung/thời gian hiển thị. Đã bổ sung source checks và negative fixtures cho hook boundary/auto-dismiss.
 
 **Giới hạn:** không thêm notification queue và không đổi timeout semantics. Đây là refactor ownership, không phải bằng chứng giảm render count. Runtime keyboard/visual timing tiếp tục chờ đợt kiểm thử tổng hợp.
+
+
+## P4 — Provider Hub state ownership extraction (28/12/2026)
+
+Đã tạo src/hooks/useProviderHub.ts và chuyển trách nhiệm domain Provider Hub ra khỏi App.tsx:
+
+- Hook sở hữu provider-account list, danh sách model, loading/error theo từng account và catalog-generation ref.
+- Chuyển các thao tác refresh accounts, retry accounts, refresh catalog, save, remove và set default vào cùng hook.
+- Giữ nguyên Tauri command, arguments/payload, thông báo lỗi, thứ tự model, điều kiện account có credential và hành vi giữ lại danh sách account thành công gần nhất khi lần refresh sau thất bại.
+- Giữ generation guard cho từng account: request model cũ không thể ghi đè catalog sau khi account bị refresh/xóa. Xóa account vẫn loại model/error/loading liên quan; nếu model đó đang được chọn thì selection được reset.
+- selectedModel vẫn do App.tsx sở hữu vì Chat Composer và retry cũng dùng state này; hook nhận value/setter, không tạo selection state thứ hai.
+- App.tsx hiện chỉ composition hook và chuyển kết quả xuống Accounts/Chat/Tasks. Đã mở rộng check-ui-consistency.mjs để kiểm tra boundary và các invariant bất đồng bộ quan trọng, kèm negative fixtures.
+
+**Ranh giới:** thay đổi này chỉ tái phân chia quyền sở hữu state/callback; không đổi contract backend, credential storage, lệnh Tauri hoặc UI. Không khẳng định giảm render, memory hay thời gian khởi động.
+
+**Kiểm thử:** không chạy checker, self-test, TypeScript/Vite build, CI hoặc Windows build theo yêu cầu gom vào một lượt cuối. Các source guards mới chưa được thực thi; runtime/provider-account race scenarios sẽ được xác nhận trong lượt kiểm thử tổng hợp.
