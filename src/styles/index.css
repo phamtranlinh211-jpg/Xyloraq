@@ -662,7 +662,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .navigation-option { cursor: pointer; }
 .navigation-option:hover { background: var(--surface-hover); }
 .planned-tag { padding: 3px 5px; border-radius: 4px; background: var(--surface-hover); color: var(--text-faint); font-size: var(--type-metadata); font-weight: 700; }
-.message-streaming-label { display: inline-flex; align-items: center; gap: 5px; margin-left: 9px; color: var(--accent); font-size: 9px; font-weight: 600; }
+.message-streaming-label { display: inline-flex; align-items: center; gap: 5px; margin-left: 9px; color: var(--accent); font-size: var(--type-metadata); font-weight: 600; }
 .message-streaming-label svg, .spin { animation: xyloraq-spin 1s linear infinite; }
 @keyframes xyloraq-spin { to { transform: rotate(360deg); } }
 .message-error { color: #b64e4e !important; }
@@ -727,7 +727,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .project-instructions-input { width: 100%; min-height: 66px; margin-top: 6px; padding: 9px 10px; resize: vertical; border: 1px solid var(--border-strong); border-radius: 7px; outline: 0; background: var(--surface-soft); color: var(--text); font: inherit; font-size: var(--type-label); line-height: 1.5; }
 .project-instructions-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(80,121,207,.09); }
 .project-instructions-input::placeholder { color: var(--text-faint); }
-.project-instructions-preview { display: -webkit-box; overflow: hidden; margin: 8px 0 0; color: var(--text-muted); font-size: 9px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.project-instructions-preview { display: -webkit-box; overflow: hidden; margin: 8px 0 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .project-open-button { margin-top: 11px; }
 
 /* Agent runtime and project-scoped approval surfaces. */
