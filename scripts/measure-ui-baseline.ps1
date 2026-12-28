@@ -177,6 +177,9 @@ try {
     $cpuNames = @($processorInfo | ForEach-Object { $_.Name } | Sort-Object -Unique)
     $physicalCoreCount = ($processorInfo | Measure-Object -Property NumberOfCores -Sum).Sum
     $logicalProcessorCount = ($processorInfo | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
+    if ($null -eq $logicalProcessorCount -or [int]$logicalProcessorCount -lt 1) {
+        $logicalProcessorCount = [Environment]::ProcessorCount
+    }
     $installedMemoryBytes = [double]$computerInfo.TotalPhysicalMemory
     $manufacturer = $computerInfo.Manufacturer
     $model = $computerInfo.Model
