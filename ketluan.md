@@ -1349,3 +1349,8 @@ Giữ nguyên kích thước/scroll cap/wrapping của approval preview; không 
 
 Đã sửa lỗi cú pháp trong helper tương phản do marker thay thế cũ khớp nhầm chuỗi nằm bên trong phần helper lỗi. Helper hiện được thay đến đúng marker `\nexport function validateUiConsistency({`, và dùng selector Light/Dark cố định. Đồng thời bỏ fixture eyebrow trùng lặp; negative fixture giờ thay đúng toàn bộ rule eyebrow đã token hóa, nên việc bỏ token 11 px không còn bị rule khác che khuất.
 
+
+
+### Eyebrow typography fixture tightening — 28/12/2026
+
+Quality checks #271 exposed a false-negative in the UI consistency self-test: the eyebrow typography assertion checked for the selector and metadata token independently, so the remaining token elsewhere could mask a 9 px regression. Đã siết assertion để yêu cầu đúng chuỗi selector hoàn chỉnh `.eyebrow { ... font-size: var(--type-metadata); }`; negative fixture thay đúng selector đó về 9 px. Đây là sửa regression checker, không thay đổi CSS giao diện.

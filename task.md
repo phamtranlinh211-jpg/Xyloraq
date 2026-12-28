@@ -92,6 +92,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 ### P1 — Light/Dark semantic text contrast tokens — 28/12/2026
 - [x] Fix the contrast-checker helper boundary and ensure the eyebrow negative fixture mutates the actual full selector rule.
+- [x] Tighten the typography assertion to require the metadata token in the same complete eyebrow selector, so the negative 9 px fixture is genuinely rejected.
 - [x] Parse the Light and Dark root token blocks explicitly so the contrast checker evaluates both palettes.
 - [x] Darken Light muted/faint text tokens and brighten Dark muted/faint tokens so normal text remains readable across canvas, surface, soft, hover, selected and sidebar surfaces.
 - [x] Add a WCAG contrast calculator to `check-ui-consistency.mjs`; validate text, emphasis, muted, faint and accent-strong foreground tokens against all six theme surfaces for Light and Dark.
