@@ -1774,3 +1774,8 @@ Quality checks #319 passed `check:ui-consistency` after the syntax repair but th
 Ba action dùng chung cơ chế fuzzy ranking/focus/Enter của Ctrl+K; cap kết quả Actions tăng từ 5 lên 6 để không ẩn action khi cả ba trạng thái context cùng có mặt. UI checker có guards và negative fixtures cho action id, route Terminal và route Library.
 
 **Giới hạn:** command set hiện tập trung vào workspace-level; chưa thêm destructive project delete, backup restore hay Computer Control actions vào palette. Những thao tác rủi ro/approval-sensitive vẫn nằm trong UI chuyên dụng.
+
+
+### Ctrl+K mixed-result keyboard hint — 28/12/2026
+
+Đã sửa footer palette từ `Enter Run` thành `Enter Open / Run` vì cùng danh sách kết quả có Page/Project/Conversation cần mở và Action cần chạy. UI checker positive guard, valid fixture và negative fixture đều dùng wording mới. Không đổi keyboard handler hoặc hành vi Enter.

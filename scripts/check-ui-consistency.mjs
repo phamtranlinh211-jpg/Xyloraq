@@ -144,7 +144,7 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('event.key === "End"')
     && app.includes('results[nextIndex].focus()')
     && app.includes('data-search-result="true" onClick={() => navigate(page)}')
-    && app.includes('↑ ↓ Move · Home/End Jump · Enter Run · Esc Close'),
+    && app.includes('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
   requireCheck(app.includes('function normalizePaletteText(value: string): string')
     && app.includes('.normalize("NFD")')
@@ -406,7 +406,7 @@ if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 }
 if (event.key === "Home" || event.key === "End") results[0].focus();
 <button type="button" data-search-result="true" onClick={() => navigate(page)} />
-↑ ↓ Move · Home/End Jump · Enter Run · Esc Close
+↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close
 function normalizePaletteText(value: string): string { return value.normalize("NFD").replace(/[đĐ]/g, "d"); }
 function scorePaletteMatch(query: string, values: string[]): number { const token = query; const field = values[0] ?? ""; if (field === token) return 100; if (field.startsWith(token)) return 88; if (token.length >= 3) return 20; return 0; }
 function rankPaletteItems<T>(items: T[], getSearchFields: (item: T) => string[], query: string): T[] { const normalizedQuery = normalizePaletteText(query); if (!normalizedQuery) return items; return items.map((item, index) => ({ item, index, score: scorePaletteMatch(normalizedQuery, getSearchFields(item)) })).filter((entry) => entry.score > 0).sort((left, right) => right.score - left.score || left.index - right.index).map((entry) => entry.item); }
@@ -461,7 +461,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Terminal page description is undersized', { ...fixture, styles: fixture.styles.replace('font-size: 12px; line-height: 1.7; }\\n.local-tag', 'font-size: 11px; line-height: 1.55; }\\n.local-tag') }],
     ['search ArrowDown navigation missing', { ...fixture, app: fixture.app.replace('event.key === "ArrowDown"', 'event.key === "ArrowRight"') }],
     ['search result selector missing', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
-    ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Run · Esc Close', 'ESC to close') }],
+    ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['new conversation command missing', { ...fixture, app: fixture.app.replace('id: "new-conversation"', 'id: "missing-new-conversation"') }],
     ['sidebar toggle command missing', { ...fixture, app: fixture.app.replace('id: "toggle-sidebar"', 'id: "missing-toggle-sidebar"') }],
     ['stop response command missing', { ...fixture, app: fixture.app.replace('id: "stop-response"', 'id: "missing-stop-response"') }],

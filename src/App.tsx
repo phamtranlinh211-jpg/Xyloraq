@@ -1302,7 +1302,7 @@ export default function App() {
                 <div className="search-no-results">No matching pages, projects, conversations or actions.</div>
               )}
             </div>
-            <div className="search-modal-footer"><span>↑ ↓ Move · Home/End Jump · Enter Run · Esc Close</span><span>Workspace palette · local only</span></div>
+            <div className="search-modal-footer"><span>↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close</span><span>Workspace palette · local only</span></div>
           </section>
         </div>
       )}
