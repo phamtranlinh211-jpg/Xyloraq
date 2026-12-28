@@ -1835,3 +1835,10 @@ Các action gọi setter hiện có; preference tiếp tục được lưu qua e
 Đã thêm early guard trong keydown handler của search dialog: `event.isComposing || event.keyCode === 229` thì không xử lý Escape/Arrow/Home/End/Enter của palette. Điều này để IME dùng Enter xác nhận chữ đang soạn (ví dụ bộ gõ tiếng Việt) mà không vô tình mở/chạy kết quả đầu tiên. Không đổi xử lý sau khi composition kết thúc.
 
 UI checker yêu cầu guard này và có negative fixture để bắt trường hợp bị xóa. Cần keyboard walkthrough thực tế với bộ gõ Windows tiếng Việt/Narrator trước khi nghiệm thu cuối.
+
+
+### Ctrl+K Enter-result fixture targeting — 28/12/2026
+
+Quality checks #329 và #330 trên commit `ecd37f4` failed vì negative fixture `Enter from input does not select search result` dùng `String.replace` trên chuỗi selector chung. Nó thay occurrence đầu tiên của ArrowUp/Down, không phải selector của biến `firstResult`, nên test không làm thay đổi nhánh Enter.
+
+Đã siết source guard để xác nhận chính dòng `const firstResult = activeDialog.querySelector<HTMLButtonElement>(...data-search-result...)` và sửa negative fixture để mutate đúng dòng đó thành `button:not([disabled])`. Không đổi app behavior.

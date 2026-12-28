@@ -144,6 +144,7 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('event.key === "End"')
     && app.includes('results[nextIndex].focus()')
     && app.includes('event.key === "Enter" && document.activeElement === searchInputRef.current')
+    && app.includes("const firstResult = activeDialog.querySelector<HTMLButtonElement>('button[data-search-result=\"true\"]:not([disabled])');")
     && app.includes('firstResult.click()')
     && app.includes('if (event.isComposing || event.keyCode === 229) return;')
     && app.includes('data-search-result="true" onClick={() => navigate(page)}')
@@ -482,7 +483,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Terminal page description is undersized', { ...fixture, styles: fixture.styles.replace('.secondary-page-heading p, .terminal-page-header p { max-width: 650px; margin: 0; color: var(--text-muted); font-size: var(--type-label); line-height: 1.7; }', '.secondary-page-heading p, .terminal-page-header p { max-width: 650px; margin: 0; color: var(--text-muted); font-size: 10px; line-height: 1.4; }') }],
     ['search ArrowDown navigation missing', { ...fixture, app: fixture.app.replace('event.key === "ArrowDown"', 'event.key === "ArrowRight"') }],
     ['Enter from input does not activate first result', { ...fixture, app: fixture.app.replace('firstResult.click()', 'firstResult.focus()') }],
-    ['Enter from input does not select search result', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
+    ['Enter from input does not select search result', { ...fixture, app: fixture.app.replace("const firstResult = activeDialog.querySelector<HTMLButtonElement>('button[data-search-result=\"true\"]:not([disabled])');", "const firstResult = activeDialog.querySelector<HTMLButtonElement>('button:not([disabled])');") }],
     ['search result selector missing', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['search keyboard handling interrupts IME composition', { ...fixture, app: fixture.app.replace('if (event.isComposing || event.keyCode === 229) return;', '') }],
