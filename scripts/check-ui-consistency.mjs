@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, toastHook, providerHubHook, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
+export function validateUiConsistency({ version, app, appPreferences, toastHook, providerHubHook, workspaceHook, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -247,7 +247,7 @@ export function validateUiConsistency({ version, app, appPreferences, toastHook,
     && app.includes('conversationList.find((conversation) => conversation.projectId === preferredProjectId)')
     && app.includes('savedConversation ?? savedProjectConversation ?? conversationList[0]')
     && app.includes('projectList.find((project) => project.id === preferredProjectId)')
-    && app.includes('if (!active) return;\n        setWorkspaceRestoreComplete(true);')
+    && app.includes('if (!active) return;\n        completeWorkspaceRestore();')
     && app.includes('if (!workspaceRestoreComplete) return;')
     && app.includes('window.localStorage.setItem(LAST_PROJECT_STORAGE_KEY, activeProjectId)')
     && app.includes('window.localStorage.setItem(LAST_CONVERSATION_STORAGE_KEY, activeConversationId)'),
