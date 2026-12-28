@@ -48,7 +48,7 @@ export interface SaveMcpServerInput {
 export interface PrepareMcpToolCallInput {
   serverId: string;
   toolName: string;
-  arguments: Record<string, unknown>;
+  arguments: unknown;
 }
 
 export interface SkillRecord {
