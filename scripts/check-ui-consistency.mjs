@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, toastHook, providerHubHook, workspaceHook, nativeBridge, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, projectPermissionPanel, terminalTypes, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
+export function validateUiConsistency({ version, app, appPreferences, toastHook, providerHubHook, workspaceHook, nativeBridge, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, projectPermissionPanel, terminalTypes, computerTypes, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -546,6 +546,14 @@ export function validateUiConsistency({ version, app, appPreferences, toastHook,
     && nativeBridge.includes('inspect_project_git: NativeCommandContract<{ projectId: string; operation: "status" | "diff" | "log" }, DeveloperCommandResult>;')
     && nativeBridge.includes('prepare_project_check: NativeCommandContract<{ projectId: string; action: string }, ProjectCheckProposal>;')
     && nativeBridge.includes('run_prepared_project_check: NativeCommandContract<{ proposalId: string }, DeveloperCommandResult>;')
+    && nativeBridge.includes('computer_get_status: NativeCommandContract<undefined, ComputerStatus>;')
+    && nativeBridge.includes('computer_set_enabled: NativeCommandContract<{ enabled: boolean; expectedGeneration: number }, ComputerStatus>;')
+    && nativeBridge.includes('computer_emergency_stop: NativeCommandContract<undefined, ComputerStatus>;')
+    && nativeBridge.includes('computer_discard_action: NativeCommandContract<{ actionId: string }, ComputerStatus>;')
+    && nativeBridge.includes('computer_capture_screen: NativeCommandContract<{ expectedGeneration: number }, ScreenCapture>;')
+    && nativeBridge.includes('computer_inspect_ui_tree: NativeCommandContract<{ expectedGeneration: number }, UiTreeSnapshot>;')
+    && nativeBridge.includes('computer_prepare_action: NativeCommandContract<{ action: ComputerAction; expectedGeneration: number }, PreparedComputerAction>;')
+    && nativeBridge.includes('computer_approve_action: NativeCommandContract<{ actionId: string }, ComputerActionResult>;')
     && nativeBridge.includes('export async function loadNativeBridge(): Promise<NativeBridge>')
     && nativeBridge.includes('const core = await import("@tauri-apps/api/core");'),
     'Native bridge must bind command names, argument/result contracts and the lazy Tauri core loader in one typed map.');
@@ -556,6 +564,7 @@ export function validateUiConsistency({ version, app, appPreferences, toastHook,
     && secondaryPage.includes('import { loadNativeBridge } from "../lib/nativeBridge";')
     && secondaryPage.includes('invoke("install_signed_update", { expectedVersion: availableUpdate.version })')
     && !secondaryPage.includes('import { invoke } from "@tauri-apps/api/core";'),
+    'Project permissions and signed-update installation must use the typed native bridge.');
   requireCheck(terminalWorkspace.includes('import { invokeNative } from "../lib/nativeBridge";')
     && terminalWorkspace.includes('from "../lib/terminalTypes"')
     && terminalWorkspace.includes('invokeNative("write_terminal_input"')
@@ -574,7 +583,34 @@ export function validateUiConsistency({ version, app, appPreferences, toastHook,
     && terminalTypes.includes('export interface ProjectCheckProposal')
     && terminalTypes.includes('export interface TerminalEvent'),
     'Terminal IPC request/response/event DTOs must be defined once in the shared terminal types module.');
-    "Project permissions and signed-update installation must use the typed native bridge.");
+  requireCheck(computerControl.includes('import { loadNativeBridge, type NativeCommandName, type NativeCommandResult, type NativeInvokeArgs } from "../lib/nativeBridge";')
+    && computerControl.includes('from "../lib/computerTypes"')
+    && computerControl.includes('type ComputerControlCommand = Extract<NativeCommandName,')
+    && computerControl.includes('if (!bridge.isTauri()) throw new Error("This action is available only in the native Windows desktop app.")')
+    && computerControl.includes('return bridge.invoke(command, ...args);')
+    && computerControl.includes('const action: ComputerAction =')
+    && computerControl.includes('invoke("computer_emergency_stop")')
+    && computerControl.includes('invoke("computer_prepare_action", { action, expectedGeneration })')
+    && computerControl.includes('invoke("computer_approve_action", { actionId: prepared.id })')
+    && computerControl.includes('invoke("computer_discard_action", { actionId: prepared.id })')
+    && computerControl.includes('controlEpochRef.current += 1')
+    && computerControl.includes('statusRequestRef.current += 1')
+    && computerControl.includes('preparedRef.current = null')
+    && !computerControl.includes('@tauri-apps/api/core')
+    && !computerControl.includes('invoke<'),
+    'Computer Control must use command-scoped typed IPC while preserving its generation guards, one-time approval and emergency-stop invalidation.');
+  requireCheck(computerTypes.includes('export interface ComputerStatus')
+    && computerTypes.includes('export interface ScreenCapture')
+    && computerTypes.includes('export interface UiElementSummary')
+    && computerTypes.includes('export interface UiTreeSnapshot')
+    && computerTypes.includes('export interface PreparedComputerAction')
+    && computerTypes.includes('export interface ComputerActionResult')
+    && computerTypes.includes('export type ComputerAction =')
+    && computerTypes.includes('{ kind: "click"; x: number; y: number; button: string }')
+    && computerTypes.includes('{ kind: "typeText"; text: string }')
+    && computerTypes.includes('{ kind: "pressKey"; key: string }')
+    && computerTypes.includes('{ kind: "scroll"; x: number; y: number; delta: number }'),
+    'Computer Control DTOs and input variants must be explicitly typed in one shared module.');
   requireCheck(/role="tablist"[^>]*onKeyDown=\{handleExtensionTabKeyDown\}/.test(pluginsPanel)
     && pluginsPanel.includes('ArrowRight') && pluginsPanel.includes('ArrowLeft')
     && pluginsPanel.includes('Home') && pluginsPanel.includes('End')
@@ -950,6 +986,7 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.workspaceHook += 'import { loadNativeBridge } from "../lib/nativeBridge"; const bridge = await loadNativeBridge();';
   fixture.nativeBridge = 'export interface NativeCommandMap { send_provider_message: NativeCommandContract<{ request: NativeProviderMessageInput }, void>; cancel_provider_request: NativeCommandContract<{ requestId: string }, boolean>; update_message: NativeCommandContract<{ messageId: string; content: string; status: "streaming" | "complete" | "error" | "cancelled" }, void>; get_project_permissions: NativeCommandContract<{ projectId: string }, ProjectPermissions>; set_project_permissions: NativeCommandContract<{ projectId: string; readAccess: boolean; writeAccess: boolean }, ProjectPermissions>; install_signed_update: NativeCommandContract<{ expectedVersion: string }, void>; write_terminal_input: NativeCommandContract<{ sessionId: string; data: string }, void>; resize_terminal_session: NativeCommandContract<{ sessionId: string; cols: number; rows: number }, void>; list_available_project_checks: NativeCommandContract<{ projectId: string }, AvailableProjectCheck[]>; create_terminal_session: NativeCommandContract<{ request: CreateTerminalRequest }, TerminalSessionInfo>; inspect_project_git: NativeCommandContract<{ projectId: string; operation: "status" | "diff" | "log" }, DeveloperCommandResult>; prepare_project_check: NativeCommandContract<{ projectId: string; action: string }, ProjectCheckProposal>; run_prepared_project_check: NativeCommandContract<{ proposalId: string }, DeveloperCommandResult>; } export type NativeCommandName = keyof NativeCommandMap; export type NativeInvoke = <K extends NativeCommandName>(command: K) => Promise<NativeCommandMap[K]["result"]>; export type DatabaseMaintenanceCommand = "backup_database" | "check_database_integrity" | "verify_database_backup" | "stage_database_restore" | "cancel_staged_database_restore"; export async function loadNativeBridge(): Promise<NativeBridge> { const core = await import("@tauri-apps/api/core"); }';
   fixture.terminalWorkspace += 'import { invokeNative } from "../lib/nativeBridge"; import type { TerminalSessionInfo, DeveloperCommandResult } from "../lib/terminalTypes"; await invokeNative("write_terminal_input", { sessionId, data }); await invokeNative("resize_terminal_session", { sessionId, cols, rows }); await invokeNative("list_available_project_checks", { projectId }); await invokeNative("create_terminal_session", { request }); await invokeNative("inspect_project_git", { projectId, operation }); await invokeNative("prepare_project_check", { projectId, action }); await invokeNative("run_prepared_project_check", { proposalId });';
+  fixture.computerControl += 'import { loadNativeBridge, type NativeCommandName, type NativeCommandResult, type NativeInvokeArgs } from "../lib/nativeBridge"; import type { ComputerAction } from "../lib/computerTypes"; type ComputerControlCommand = Extract<NativeCommandName, "computer_get_status" | "computer_emergency_stop">; const invoke = async <K extends ComputerControlCommand>(command: K, ...args: NativeInvokeArgs<K>): Promise<NativeCommandResult<K>> => { const bridge = await loadNativeBridge(); if (!bridge.isTauri()) throw new Error("This action is available only in the native Windows desktop app."); return bridge.invoke(command, ...args); }; const action: ComputerAction = { kind: "click", x: 0, y: 0, button: "left" }; await invoke("computer_emergency_stop"); await invoke("computer_prepare_action", { action, expectedGeneration }); await invoke("computer_approve_action", { actionId: prepared.id }); await invoke("computer_discard_action", { actionId: prepared.id }); controlEpochRef.current += 1; statusRequestRef.current += 1; preparedRef.current = null;';
   fixture.projectPermissionPanel = 'import { loadNativeBridge } from "../lib/nativeBridge"; const { invoke } = await loadNativeBridge(); const result = await invoke("get_project_permissions", { projectId }); await invoke("set_project_permissions", { projectId, readAccess, writeAccess });';
   fixture.secondaryPage += 'import { loadNativeBridge } from "../lib/nativeBridge"; await invoke("install_signed_update", { expectedVersion: availableUpdate.version });';
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
@@ -972,6 +1009,12 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.computerControl += ' captureRequested={captureRequested} captureRequestConsumedRef.current = true statusLoading && !status onRetry={() => void refreshStatus()}';
   fixture.agentTasksPage += ' loadError && ( retryLabel="Retry refresh" context={activeProjectName}';
   const unsafe = [
+    ['Computer Control bypasses the typed native bridge', { ...fixture, computerControl: fixture.computerControl.replace('import { loadNativeBridge, type NativeCommandName, type NativeCommandResult, type NativeInvokeArgs } from "../lib/nativeBridge";', '') }],
+    ['Computer Control loses its Windows runtime guard', { ...fixture, computerControl: fixture.computerControl.replace('if (!bridge.isTauri()) throw new Error("This action is available only in the native Windows desktop app.");', '') }],
+    ['Computer emergency stop response is incorrectly typed void', { ...fixture, nativeBridge: fixture.nativeBridge.replace('computer_emergency_stop: NativeCommandContract<undefined, ComputerStatus>;', 'computer_emergency_stop: NativeCommandContract<undefined, void>;') }],
+    ['Computer action preparation loses the generation token', { ...fixture, nativeBridge: fixture.nativeBridge.replace('computer_prepare_action: NativeCommandContract<{ action: ComputerAction; expectedGeneration: number }, PreparedComputerAction>;', 'computer_prepare_action: NativeCommandContract<{ action: ComputerAction }, PreparedComputerAction>;') }],
+    ['Computer Control approval no longer performs one-time action approval', { ...fixture, computerControl: fixture.computerControl.replace('invoke("computer_approve_action", { actionId: prepared.id })', 'invoke("computer_prepare_action", { actionId: prepared.id })') }],
+
     ['App no longer delegates preferences to the focused hook', { ...fixture, app: fixture.app.replace('} = useAppPreferences();', '} = useLegacyPreferences();') }],
     ['App stores notification state outside the toast hook', { ...fixture, app: fixture.app.replace('const { toast, showToast, dismissToast } = useToast();', 'const [toast, setToast] = useState(null);') }],
     ['toast hook no longer auto-dismisses notifications', { ...fixture, toastHook: fixture.toastHook.replace('window.setTimeout(() => setToast(null), 4200);', '') }],
@@ -1214,6 +1257,7 @@ const errors = validateUiConsistency({
   providerHubPanel: read('src/components/ProviderHubPanel.tsx'),
   projectPermissionPanel: read('src/components/ProjectPermissionPanel.tsx'),
   terminalTypes: read('src/lib/terminalTypes.ts'),
+  computerTypes: read('src/lib/computerTypes.ts'),
   appPreferences: read('src/hooks/useAppPreferences.ts'),
   toastHook: read('src/hooks/useToast.ts'),
   providerHubHook: read('src/hooks/useProviderHub.ts'),
