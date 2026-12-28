@@ -335,7 +335,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .composer-icon-button { width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--surface-soft); color: var(--text-muted); cursor: pointer; }
 .composer-icon-button:hover { background: var(--surface-hover); color: var(--text); }
 .toolbar-divider { width: 1px; height: 19px; background: var(--border); margin: 0 2px; }
-.selector-button { height: 29px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-muted); font-size: 10px; font-weight: 600; cursor: pointer; }
+.selector-button { height: 29px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-muted); font-size: var(--type-label); font-weight: 600; cursor: pointer; }
 .selector-button:hover, .selector-button.selector-open { border-color: var(--border); background: var(--surface-soft); color: var(--text); }
 .model-symbol { color: #6686d1; display: flex; align-items: center; }
 .mode-indicator { width: 7px; height: 7px; border-radius: 50%; background: #6a9c83; box-shadow: 0 0 0 3px rgba(106,156,131,.12); }
@@ -560,7 +560,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .provider-key-form > label { display: block; margin-bottom: 7px; color: var(--text); font-size: 10px; font-weight: 700; }
 .provider-key-input-wrap { min-height: 39px; display: flex; align-items: center; gap: 9px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-soft); color: var(--text-faint); }
 .provider-key-input-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(80, 121, 207, .08); }
-.provider-key-input-wrap input { flex: 1; min-width: 0; height: 37px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 11px; }
+.provider-key-input-wrap input { flex: 1; min-width: 0; height: 37px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--type-label); }
 .provider-key-input-wrap input::placeholder { color: var(--text-faint); }
 .provider-key-input-wrap input:focus-visible { outline: 0; }
 .provider-key-input-wrap button { width: 27px; height: 27px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-faint); cursor: pointer; }
@@ -630,7 +630,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .model-menu { width: min(345px, calc(100vw - 35px)); }
   .accounts-version-label { display: none; }
 }
-.model-search-input { width: calc(100% - 12px); height: 32px; flex: 0 0 auto; margin: 0 6px 5px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; outline: 0; background: var(--surface-soft); color: var(--text); font-size: 9px; }
+.model-search-input { width: calc(100% - 12px); height: 32px; flex: 0 0 auto; margin: 0 6px 5px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; outline: 0; background: var(--surface-soft); color: var(--text); font-size: var(--type-label); }
 .model-search-input::placeholder { color: var(--text-faint); }
 .model-list-scroll { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 
@@ -648,7 +648,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .project-form-heading strong { color: var(--text); font-size: 11px; }
 .project-form-heading small { color: var(--text-faint); font-size: 9px; line-height: 1.5; }
 .project-form-card > label { display: block; margin-bottom: 6px; color: var(--text-muted); font-size: 9px; font-weight: 700; }
-.project-form-card > input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 7px; outline: 0; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 10px; }
+.project-form-card > input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 7px; outline: 0; background: var(--surface-soft); color: var(--text); font: inherit; font-size: var(--type-label); }
 .project-form-card > input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(80,121,207,.09); }
 .project-folder-picker { display: flex; align-items: center; gap: 12px; margin-top: 11px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); }
 .project-folder-picker > div { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
@@ -676,7 +676,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 /* Project notes and workspace actions */
 .sidebar-section-actions { display: inline-flex; align-items: center; gap: 3px; }
-.project-instructions-input { width: 100%; min-height: 66px; margin-top: 6px; padding: 9px 10px; resize: vertical; border: 1px solid var(--border-strong); border-radius: 7px; outline: 0; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 10px; line-height: 1.5; }
+.project-instructions-input { width: 100%; min-height: 66px; margin-top: 6px; padding: 9px 10px; resize: vertical; border: 1px solid var(--border-strong); border-radius: 7px; outline: 0; background: var(--surface-soft); color: var(--text); font: inherit; font-size: var(--type-label); line-height: 1.5; }
 .project-instructions-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(80,121,207,.09); }
 .project-instructions-input::placeholder { color: var(--text-faint); }
 .project-instructions-preview { display: -webkit-box; overflow: hidden; margin: 8px 0 0; color: var(--text-muted); font-size: 9px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -697,7 +697,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .task-create-title small, .task-approval-copy small, .task-step-copy small { color: var(--text-muted); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
 .task-create-card label { color: var(--text-muted); font-size: 10px; font-weight: 700; }
 .task-create-card input, .task-create-card select, .task-create-card textarea, .task-add-step-form input {
-  width: 100%; min-width: 0; border: 1px solid var(--border-strong); border-radius: 8px; padding: 9px 10px; background: var(--surface-soft); color: var(--text); font-size: 11px;
+  width: 100%; min-width: 0; border: 1px solid var(--border-strong); border-radius: 8px; padding: 9px 10px; background: var(--surface-soft); color: var(--text); font-size: var(--type-label);
 }
 .task-create-card textarea { resize: vertical; line-height: 1.55; }
 .task-create-card input:focus, .task-create-card select:focus, .task-create-card textarea:focus, .task-add-step-form input:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -870,7 +870,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   outline: 0;
   background: var(--surface-soft);
   color: var(--text);
-  font-size: 10px;
+  font-size: var(--type-label);
   font-weight: 500;
 }
 .terminal-cwd-field { flex: 1 1 230px; }
@@ -1049,7 +1049,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .provider-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
 .provider-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .provider-field > label { color: var(--text-muted); font-size: 9px; font-weight: 750; }
-.provider-field > input, .provider-field > select { width: 100%; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 7px; outline: 0; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 10px; }
+.provider-field > input, .provider-field > select { width: 100%; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 7px; outline: 0; background: var(--surface-soft); color: var(--text); font: inherit; font-size: var(--type-label); }
 .provider-field > input:focus, .provider-field > select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(80, 121, 207, .08); }
 .provider-field > input::placeholder { color: var(--text-faint); }
 .provider-secret-field { margin-top: 2px; }
@@ -1100,7 +1100,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .extension-form-title strong { color: var(--text); font-size: 11px; }
 .extension-form-title small { color: var(--text-faint); font-size: 9px; }
 .extension-form-card label, .mcp-tool-call-card label { display: flex; flex-direction: column; gap: 5px; color: var(--text-muted); font-size: 9.5px; font-weight: 700; }
-.extension-form-card input, .extension-form-card textarea, .mcp-tool-call-card textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: 7px; outline: 0; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 10px; font-weight: 500; line-height: 1.5; }
+.extension-form-card input, .extension-form-card textarea, .mcp-tool-call-card textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: 7px; outline: 0; background: var(--surface-soft); color: var(--text); font: inherit; font-size: var(--type-label); font-weight: 500; line-height: 1.5; }
 .extension-form-card input:focus, .extension-form-card textarea:focus, .mcp-tool-call-card textarea:focus { border-color: #8aa5dd; box-shadow: 0 0 0 3px rgba(81, 125, 211, .1); }
 .extension-form-card textarea, .mcp-tool-call-card textarea { resize: vertical; min-height: 62px; font-family: 'Cascadia Code', 'Consolas', monospace; font-size: 9px; }
 .extension-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -1144,7 +1144,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .extension-subsection-heading h4 { margin: 0; color: var(--text); font-size: 10px; }
 .extension-subsection-heading small { color: var(--text-faint); font-size: 8px; }
 .extension-search { min-width: 125px; display: flex; align-items: center; gap: 5px; padding: 5px 7px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-soft); color: var(--text-faint); }
-.extension-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 9px; }
+.extension-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--type-label); }
 .extension-search input::placeholder { color: var(--text-faint); }
 .mcp-tool-list { display: flex; flex-direction: column; gap: 4px; }
 .mcp-tool-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 8px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-soft); text-align: left; cursor: pointer; }
