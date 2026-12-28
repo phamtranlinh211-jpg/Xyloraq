@@ -370,6 +370,12 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Compare the set of commands in Rust `generate_handler!` and `TauriCommandMap` in both directions; reject duplicates, missing contracts and extra contracts.
 - [x] Build the synthetic checker fixture from its own typed-map command names and add a negative fixture for an unregistered contract.
 - [!] Do not treat source parity as argument/result type verification; keep the TypeScript build/typecheck in the deferred final pass.
+#### P4 slice 20 — Search Palette result model — 28/12/2026
+- [x] Move query normalization, page/project/conversation/action ranking, result limits and live announcement text into `searchPaletteModel.ts`.
+- [x] Preserve the existing Vietnamese-aware matcher, stable ranking and limits (projects 6, conversations 8, actions 9); no memoization or algorithm change was added.
+- [x] Keep App as the data composer and Search Palette as the view; the model is a pure function of query, entries, projects, conversations and actions.
+- [x] Move source checker assertions and negative fixtures to the pure model.
+- [!] Verify matching order, empty-query page suggestions and result announcements in the final UI/source checker pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
