@@ -7,6 +7,7 @@ import { useToast } from "./lib/useToast";
 import { useProviderAccounts } from "./lib/useProviderAccounts";
 import { useWorkspaceCollections } from "./lib/useWorkspaceCollections";
 import { useProjectActions } from "./lib/useProjectActions";
+import { useLibraryActions } from "./lib/useLibraryActions";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ComputerControlPanel from "./components/ComputerControlPanel";
 import AgentTasksPage from "./components/AgentTasksPage";
@@ -166,6 +167,10 @@ export default function App() {
     setSearchOpen,
     showToast,
   });
+  const { importLibraryFiles, removeLibraryAttachment } = useLibraryActions({
+    refreshAttachments,
+    onToast: showToast,
+  });
 
   useEffect(() => {
     let active = true;
@@ -306,20 +311,6 @@ export default function App() {
     setActivePage("chat");
     setSearchOpen(false);
   }, []);
-
-  const importLibraryFiles = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) throw new Error("Library import requires the native desktop app.");
-    const imported = await invoke<AttachmentRecord[]>("import_library_files", { projectId: null });
-    await refreshAttachments();
-    if (imported.length) showToast(`${imported.length} file reference${imported.length === 1 ? "" : "s"} added to Library. File contents were not copied or uploaded.`);
-  }, [refreshAttachments, showToast]);
-
-  const removeLibraryAttachment = useCallback(async (attachmentId: string) => {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke<void>("remove_attachment", { attachmentId });
-    await refreshAttachments();
-  }, [refreshAttachments]);
 
   const sendMessage = useCallback(async (content: string, modelKey: string) => {
     const selected = models.find((item) => item.key === modelKey);
