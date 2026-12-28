@@ -186,6 +186,7 @@ export interface DiagnosticsPreview {
     ready: boolean;
     schemaVersion: number | null;
     appliedMigrations: number | null;
+    integrityCheck: "not_run";
   };
   counts: {
     providerAccounts: number;
@@ -193,6 +194,7 @@ export interface DiagnosticsPreview {
     enabledMcpServers: number;
     connectedMcpServers: number;
   };
+  providerConnectivity: "not_probed";
   recentEvents: SafeDiagnosticEvent[];
   privacy: {
     userContentIncluded: boolean;
