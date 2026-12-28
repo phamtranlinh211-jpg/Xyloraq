@@ -11,7 +11,7 @@
 - Search dialog: now has explicit Tab/Shift+Tab containment, Escape dismissal and focus return to the opener; shortcut keys are ignored while focus is in editable controls. Runtime keyboard/screen-reader verification is still pending.
 - Terminal project-check approval: now focuses Cancel on open, contains Tab/Shift+Tab, treats Escape as cancel (never run), and restores focus to the Review & run trigger; real Windows keyboard/screen-reader walkthrough remains pending.
 - Chat streaming: unconditional smooth-scroll on every messages update may pull readers away from older content.
-- Model/mode popovers: missing `aria-expanded` / `aria-controls`; Escape/dismiss/focus-return behavior needs testing.
+- Model/mode popovers: triggers now expose `aria-expanded` / `aria-controls`; menus focus the model search/first available option, Escape dismisses and returns focus, and model/Ask selections return to their trigger. Runtime keyboard announcement/dismissal checks remain pending.
 - Typography hotspots: task/Computer Control labels and metadata contain many 8–10 px declarations.
 - Terminal is mounted and initializes xterm while hidden; benchmark its startup/idle footprint before changing mount strategy.
 
