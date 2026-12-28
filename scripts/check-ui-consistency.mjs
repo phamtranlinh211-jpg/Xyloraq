@@ -1168,12 +1168,13 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatWorkspace.includes('const lastAssistantMessageId = [...messages].reverse().find')
     && chatWorkspace.includes('message.status === "error" || message.status === "cancelled"')
     && chatWorkspace.includes('message.id === lastAssistantMessageId')
+    && chatWorkspace.includes('messageIndex === messages.length - 1')
     && chatWorkspace.includes('onRetry(content, assistantMessageId)')
     && app.includes('onRetry: handleRetryMessage')
     && app.includes('sendMessage(message, selectedModel, assistantMessageId)')
     && chatStreaming.includes('buildProviderHistory(messages, content, retryAssistantId)')
     && chatHistory.includes('messages.slice(userIndex, assistantIndex + 1)')
-    && chatHistory.includes('assistantIndex !== latestAssistantIndex')
+    && chatHistory.includes('assistantIndex !== messages.length - 1')
     && chatHistory.includes('targetAssistant.status !== "error"')
     && chatHistory.includes('originalUserMessage.content !== content')
     && chatHistory.includes('.slice(-48)')
@@ -1451,8 +1452,8 @@ if (!active) return null;
       behavior: reduceMotion ? "auto" : "smooth";
       { name: "Plan", description: "Create a task and plan", available: false, actionPage: "tasks" },
       { name: "Agent", description: "Run a bounded task", available: false, actionPage: "tasks" },
-      const lastAssistantMessageId = [...messages].reverse().find((message) => message.role === "assistant")?.id ?? null; message.id === lastAssistantMessageId; await window.navigator.clipboard.writeText(content); aria-label="Copy your message"; aria-label="Retry response"; message.status === "error" || message.status === "cancelled"; onRetry(content, assistantMessageId); <button className="send-button stop-send-button" aria-label="Stop response" /><button aria-label="AI model: selected" aria-expanded={modelMenuOpen} aria-controls="xyloraq-model-menu" /><button aria-label="Work mode: Ask" aria-expanded={modeMenuOpen} aria-controls="xyloraq-mode-menu" />`,
-    chatHistory: `export function buildProviderHistory(messages, content, retryAssistantId) { const retriedTurnIds = new Set(); if (retryAssistantId && !foundAssistant) return null; const latestAssistantIndex = messages.length - 1; if (assistantIndex !== latestAssistantIndex) return null; const targetAssistant = messages[assistantIndex]; if (!targetAssistant || (targetAssistant.status !== "error" && targetAssistant.status !== "cancelled")) return null; const originalUserMessage = messages[userIndex]; if (!originalUserMessage || originalUserMessage.content !== content) return null; messages.slice(userIndex, assistantIndex + 1).forEach((message) => retriedTurnIds.add(message.id)); return messages.filter((message) => !retriedTurnIds.has(message.id)).slice(-48).map((message) => ({ role: message.role, content: message.content })).concat({ role: "user", content }); }`,
+      const lastAssistantMessageId = [...messages].reverse().find((message) => message.role === "assistant")?.id ?? null; message.id === lastAssistantMessageId; messageIndex === messages.length - 1; await window.navigator.clipboard.writeText(content); aria-label="Copy your message"; aria-label="Retry response"; message.status === "error" || message.status === "cancelled"; onRetry(content, assistantMessageId); <button className="send-button stop-send-button" aria-label="Stop response" /><button aria-label="AI model: selected" aria-expanded={modelMenuOpen} aria-controls="xyloraq-model-menu" /><button aria-label="Work mode: Ask" aria-expanded={modeMenuOpen} aria-controls="xyloraq-mode-menu" />`,
+    chatHistory: `export function buildProviderHistory(messages, content, retryAssistantId) { const retriedTurnIds = new Set(); if (retryAssistantId && !foundAssistant) return null; if (assistantIndex !== messages.length - 1) return null; const targetAssistant = messages[assistantIndex]; if (!targetAssistant || (targetAssistant.status !== "error" && targetAssistant.status !== "cancelled")) return null; const originalUserMessage = messages[userIndex]; if (!originalUserMessage || originalUserMessage.content !== content) return null; messages.slice(userIndex, assistantIndex + 1).forEach((message) => retriedTurnIds.add(message.id)); return messages.filter((message) => !retriedTurnIds.has(message.id)).slice(-48).map((message) => ({ role: message.role, content: message.content })).concat({ role: "user", content }); }`,
     searchPalette: `export default function SearchPalette({}) {
 <section className="search-modal" role="dialog" aria-describedby="search-result-announcement search-keyboard-help" />
 <input aria-controls="search-modal-result-list" aria-describedby="search-result-announcement search-keyboard-help" />
@@ -1640,7 +1641,9 @@ if (!active) return null;
     ['Chat retry accepts an unknown assistant target', { ...fixture, chatHistory: fixture.chatHistory.replace('if (retryAssistantId && !foundAssistant) return null;', '') }],
     ['Chat retry accepts a completed assistant response', { ...fixture, chatHistory: fixture.chatHistory.replace('targetAssistant.status !== "error" && targetAssistant.status !== "cancelled"', 'false') }],
     ['Chat retry accepts a mismatched prompt', { ...fixture, chatHistory: fixture.chatHistory.replace('originalUserMessage.content !== content', 'false') }],
-    ['Chat retry accepts a stale assistant target', { ...fixture, chatHistory: fixture.chatHistory.replace('assistantIndex !== latestAssistantIndex', 'false') }],
+    ['Chat retry accepts a stale assistant target', { ...fixture, chatHistory: fixture.chatHistory.replace('assistantIndex !== messages.length - 1', 'false') }],
+    ['Chat retry remains visible after a newer user request', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('messageIndex === messages.length - 1', 'true') }],
+    ['Chat provider history accepts a retry before a newer prompt', { ...fixture, chatHistory: fixture.chatHistory.replace('assistantIndex !== messages.length - 1', 'false') }],
     ['Chat retry bypasses retry-safe history helper', { ...fixture, chatStreaming: fixture.chatStreaming.replace('buildProviderHistory(messages, content, retryAssistantId)', 'buildProviderHistory(messages, content)') }],
     ['stable ranked ordering unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.sort((left, right) => right.score - left.score || left.index - right.index)', '.sort((left, right) => left.index - right.index)') }],
     ['projects bypass ranked matcher', { ...fixture, app: fixture.app.replace('rankPaletteItems(projects,', 'projects.filter(') }],
