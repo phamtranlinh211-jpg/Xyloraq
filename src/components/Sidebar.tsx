@@ -14,7 +14,6 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { ConversationSummary, Page, ProjectRecord } from "../lib/types";
 
@@ -69,8 +68,6 @@ export default function Sidebar({
   conversations,
   projects,
 }: SidebarProps) {
-  const resizeDragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
-
   const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (collapsed) return;
     let nextWidth: number | null = null;
@@ -88,25 +85,30 @@ export default function Sidebar({
     if (collapsed || event.button !== 0) return;
     const sidebarElement = event.currentTarget.previousElementSibling;
     if (!(sidebarElement instanceof HTMLElement)) return;
-    resizeDragRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startWidth: expandedWidth,
-    };
+    event.currentTarget.dataset.resizePointerId = String(event.pointerId);
+    event.currentTarget.dataset.resizeStartX = String(event.clientX);
+    event.currentTarget.dataset.resizeStartWidth = String(expandedWidth);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = resizeDragRef.current;
-    if (collapsed || !drag || drag.pointerId !== event.pointerId || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const target = event.currentTarget;
+    const pointerId = Number(target.dataset.resizePointerId);
+    const startX = Number(target.dataset.resizeStartX);
+    const startWidth = Number(target.dataset.resizeStartWidth);
+    if (collapsed || pointerId !== event.pointerId || !Number.isFinite(startX) || !Number.isFinite(startWidth) || !target.hasPointerCapture(event.pointerId)) return;
     onExpandedWidthChange(Math.min(
       MAX_SIDEBAR_WIDTH,
-      Math.max(MIN_SIDEBAR_WIDTH, drag.startWidth + event.clientX - drag.startX),
+      Math.max(MIN_SIDEBAR_WIDTH, startWidth + event.clientX - startX),
     ));
   };
 
   const handleResizePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (resizeDragRef.current?.pointerId === event.pointerId) resizeDragRef.current = null;
+    if (Number(event.currentTarget.dataset.resizePointerId) === event.pointerId) {
+      delete event.currentTarget.dataset.resizePointerId;
+      delete event.currentTarget.dataset.resizeStartX;
+      delete event.currentTarget.dataset.resizeStartWidth;
+    }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
