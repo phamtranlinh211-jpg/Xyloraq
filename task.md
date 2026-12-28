@@ -150,6 +150,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [~] MCP server cards now show Configured + Connected/Disconnected separately from Trusted/Not trusted + Tools enabled/disabled; per-call Pending/approved/completed states remain in the approval/history view. Source guards cover these distinct labels; Windows keyboard/runtime review remains open.
 
 ### P3 — Shared motion tokens and transitions — 28/12/2026
+- [x] Keep the response Stop action immediate: no inherited send-button transition or hover transform; its semantic Danger color remains unchanged.
 - [x] Add 5 px/8 px motion-distance tokens alongside the existing 120/160/220 ms duration and standard-easing tokens.
 - [x] Move TitleBar controls, starter cards, composer, Agent task cards/progress, Search/MCP dialogs, toast and MCP server cards to the shared duration/easing/distance tokens.
 - [x] Keep status spinners as continuous status indicators; this slice does not change their timing.
@@ -160,7 +161,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 ### P3 — Motion system
 - [~] Define duration/easing/distance tokens and use CSS first for simple hover, focus, pressed, menu, toast and panel transitions. Core titlebar, cards, composer, tasks, progress, dialogs, toast and MCP server interactions are tokenized; remaining feature-specific literals and profiling remain open.
-- [ ] Add subtle purposeful transitions for navigation, dialog, sidebar, task progress and status changes; keep Emergency Stop immediate.
+- [~] Add subtle purposeful transitions for navigation, dialog, sidebar, task progress and status changes. Core interactions now use shared tokens; Emergency Stop has an explicit no-transition/no-hover-lift override. Feature profiling and runtime review remain open.
 - [~] Add OS and user motion preferences: Follow system honors Windows reduced motion, Reduced always minimizes animation, and explicit Full may override the OS setting. The selector is persisted; transition profiling and remaining feature-specific motion cleanup remain open.
 - [ ] Profile animated properties; prefer transform/opacity, avoid permanent particles/parallax/blur and avoid per-token chat animation.
 - [ ] Only evaluate Motion for React if shared-layout/gesture cases cannot be handled cleanly with CSS.
