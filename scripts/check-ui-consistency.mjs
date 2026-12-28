@@ -829,6 +829,14 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes("focusedLabel")
     && wdioE2eSpec.includes("returnedFocusLabel")
     && wdioE2eSpec.includes('document.activeElement?.getAttribute("aria-label")')
+    && wdioE2eSpec.includes('select[aria-label="Theme preference"]')
+    && wdioE2eSpec.includes('select[aria-label="Motion preference"]')
+    && wdioE2eSpec.includes('for (const value of ["light", "dark", "system"])')
+    && wdioE2eSpec.includes('for (const value of ["reduced", "full", "system"])')
+    && wdioE2eSpec.includes('document.documentElement.dataset.theme ?? "system"')
+    && wdioE2eSpec.includes('document.documentElement.dataset.motionPreference')
+    && wdioE2eSpec.includes('const originalTheme = await theme.getValue();')
+    && wdioE2eSpec.includes('const originalMotion = await motion.getValue();')
     && wdioE2eWorkflow.includes("workflow_dispatch:")
     && !wdioE2eWorkflow.includes("push:")
     && !wdioE2eWorkflow.includes("pull_request:")
@@ -1133,7 +1141,7 @@ if (process.argv.includes('--self-test')) {
     e2eInstallCommand: "npm install --no-save --package-lock=false @wdio/cli@10.2.0 @wdio/local-runner@10.2.0 @wdio/mocha-framework@10.2.0 @wdio/spec-reporter@10.2.0 @wdio/tauri-service@2.0.0 axe-core@4.14.1",
     e2eRunCommand: "npm run test:e2e:install && npm exec --no -- wdio run wdio.tauri.conf.mjs",
     wdioE2eConfig: "export const config = { services: [[\"@wdio/tauri-service\", { driverProvider: \"official\", autoInstallTauriDriver: true, autoDownloadEdgeDriver: true, appBinaryPath: process.env.XYLORAQ_E2E_APP_BINARY }]] };",
-    wdioE2eSpec: 'import { createRequire } from "node:module"; const axe = require("axe-core"); const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]; browser.execute(axe.source); window.axe.run(root, { runOnly: { type: "tag", values: tags } }); expectNoAxeViolations("#main-sidebar"); expectNoAxeViolations("#project-create-form"); focusedLabel = document.activeElement?.getAttribute("aria-label"); returnedFocusLabel = document.activeElement?.getAttribute("aria-label"); button[aria-label="Search"]; section[role="dialog"][aria-label="Search Xyloraq"]; button[aria-label="Projects"]; #project-create-form',
+    wdioE2eSpec: 'import { createRequire } from "node:module"; const axe = require("axe-core"); const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]; browser.execute(axe.source); window.axe.run(root, { runOnly: { type: "tag", values: tags } }); expectNoAxeViolations("#main-sidebar"); expectNoAxeViolations("#project-create-form"); focusedLabel = document.activeElement?.getAttribute("aria-label"); returnedFocusLabel = document.activeElement?.getAttribute("aria-label"); select[aria-label="Theme preference"]; select[aria-label="Motion preference"]; for (const value of ["light", "dark", "system"]); for (const value of ["reduced", "full", "system"]); document.documentElement.dataset.theme ?? "system"; document.documentElement.dataset.motionPreference; const originalTheme = await theme.getValue(); const originalMotion = await motion.getValue(); finally { restorePreferences(); } button[aria-label="Search"]; section[role="dialog"][aria-label="Search Xyloraq"]; button[aria-label="Projects"]; #project-create-form',
     wdioE2eWorkflow: "on:\\n  workflow_dispatch:\\nrun: npm ci; npm run build; cargo build --locked --manifest-path src-tauri/Cargo.toml; npm run test:e2e",
     dialogKeyboard: 'export function dismissDialogOnEscape(event) { if (event.key !== "Escape") return false; event.preventDefault(); event.stopPropagation(); return true; } export function trapDialogTab(event, dialog, activeElement) { if (event.key !== "Tab") return false; return dialog.querySelectorAll("button:not([disabled])"); }',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
@@ -1561,6 +1569,8 @@ if (!active) return null;
     ['Tauri E2E no longer executes axe in the WebView', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('window.axe.run', 'window.axe.disabled') }],
     ['Tauri E2E drops initial Search Palette focus assertion', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('focusedLabel', '') }],
     ['Tauri E2E drops Search Palette focus restoration assertion', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('returnedFocusLabel', '') }],
+    ['Tauri E2E drops Theme preference coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('select[aria-label="Theme preference"]', '') }],
+    ['Tauri E2E no longer restores original appearance preferences', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('finally { restorePreferences(); }', '') }],
   ];
   const validFixtureErrors = validateUiConsistency(fixture);
   if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);

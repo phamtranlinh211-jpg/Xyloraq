@@ -2358,3 +2358,10 @@ Không chạy workflow hoặc test E2E. Axe scans hiện mới là source/config
 Đã mở rộng journey Search Palette trong manual Tauri E2E: sau khi mở dialog, WebDriver chờ và xác nhận `document.activeElement` là input được gắn nhãn Search pages/projects/conversations/actions; sau Escape, dialog phải đóng và focus phải trở về button `Search` trên title bar. Checker có thêm source guard và hai fixture âm nếu bỏ một trong hai khẳng định.
 
 Đây là hành vi focus thật trong WebView, không chỉ SSR. Không chạy workflow/test; chưa có kết quả Windows thực tế.
+
+
+### P5 — Theme/Motion preference E2E — 29/12/2026
+
+Đã thêm journey trên Windows WebView2 cho Theme (`light`, `dark`, `system`) và Motion (`reduced`, `full`, `system`). Mỗi lần chọn đều chờ và kiểm tra trạng thái tương ứng trên `document.documentElement.dataset.theme` / `dataset.motionPreference`, sau đó chạy axe cho Appearance section. Giá trị ban đầu được lưu và khôi phục trong `finally`, kèm wait xác nhận đã restore.
+
+Checker có source guards/negative fixtures cho cả hai nhóm giá trị và yêu cầu restore. Không chạy test hoặc workflow; thao tác DOM, theme rendering và preference persistence chưa có kết quả runtime.

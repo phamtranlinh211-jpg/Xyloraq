@@ -871,3 +871,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 keyboard E2E follow-up (29/12/2026):** the manual desktop shell journey now asserts that Search Palette moves focus to its search field on open and restores focus to the title-bar Search button after Escape. It checks actual `document.activeElement` through WebDriver in the WebView, complementing SSR contracts and static focus-helper tests. No E2E or workflow was executed.
+
+
+**P5 appearance E2E follow-up (29/12/2026):** the manual Windows WebView suite now cycles Light/Dark/System themes and Reduced/Full/System motion preferences, checking the root DOM state after each selection, scanning the Appearance section with axe and restoring the original values in `finally`. This tests the real preference UI without leaving user settings altered; no E2E workflow was executed.

@@ -86,6 +86,48 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(returnedFocusLabel, "Search");
   });
 
+  it("applies Theme and Motion preferences and restores the original values", async () => {
+    const settingsButton = await $('button[aria-label="Local profile and settings"]');
+    await settingsButton.waitForClickable();
+    await settingsButton.click();
+
+    const theme = await $('select[aria-label="Theme preference"]');
+    const motion = await $('select[aria-label="Motion preference"]');
+    await theme.waitForDisplayed();
+    await motion.waitForDisplayed();
+
+    const originalTheme = await theme.getValue();
+    const originalMotion = await motion.getValue();
+
+    try {
+      for (const value of ["light", "dark", "system"]) {
+        await theme.selectByAttribute("value", value);
+        await browser.waitUntil(async () => {
+          const actual = await browser.execute(() => document.documentElement.dataset.theme ?? "system");
+          return actual === value;
+        }, { timeout: 5_000, timeoutMsg: `Theme preference did not apply: ${value}` });
+      }
+
+      for (const value of ["reduced", "full", "system"]) {
+        await motion.selectByAttribute("value", value);
+        await browser.waitUntil(async () => {
+          const actual = await browser.execute(() => document.documentElement.dataset.motionPreference);
+          return actual === value;
+        }, { timeout: 5_000, timeoutMsg: `Motion preference did not apply: ${value}` });
+      }
+
+      await expectNoAxeViolations(".settings-section", "Settings Appearance section");
+    } finally {
+      await theme.selectByAttribute("value", originalTheme);
+      await motion.selectByAttribute("value", originalMotion);
+      await browser.waitUntil(async () => {
+        const actualTheme = await browser.execute(() => document.documentElement.dataset.theme ?? "system");
+        const actualMotion = await browser.execute(() => document.documentElement.dataset.motionPreference);
+        return actualTheme === originalTheme && actualMotion === originalMotion;
+      }, { timeout: 5_000, timeoutMsg: "Original Theme/Motion preferences were not restored." });
+    }
+  });
+
   it("keeps project creation closed until the user explicitly opens it", async () => {
     const projectsNavigation = await $('button[aria-label="Projects"]');
     await projectsNavigation.waitForClickable();

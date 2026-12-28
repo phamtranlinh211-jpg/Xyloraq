@@ -2492,3 +2492,13 @@ Acceptance:
 - [!] Do not run the manual E2E workflow; focus behavior remains unverified on Windows WebView2 until a requested QA pass.
 
 **Boundary:** this journey only opens/closes Search Palette and inspects `document.activeElement`; it does not run actions or change workspace data.
+
+
+#### P5 slice 17 — Theme and Motion preference Windows E2E — 29/12/2026
+- [x] Add a manual desktop journey for Light, Dark and System Theme preferences and verify the actual root `data-theme` state.
+- [x] Exercise Reduced, Full and System Motion preferences and verify the actual root `data-motion-preference` state.
+- [x] Preserve the original selected values and restore both settings in `finally`, including when an assertion fails.
+- [x] Run the scoped axe check against the Settings Appearance section and add source/negative guards for state coverage and restoration.
+- [!] Do not execute the E2E workflow; native appearance changes and restoration remain unverified on Windows WebView2.
+
+**Boundary:** the journey changes only Theme/Motion preferences and restores their initial values before leaving Settings. It does not invoke database/updater operations or persist project data.
