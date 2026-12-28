@@ -1343,3 +1343,9 @@ Giữ nguyên kích thước/scroll cap/wrapping của approval preview; không 
 ### Contrast checker implementation detail — 28/12/2026
 
 Đã hoàn chỉnh helper trích xuất màu theo hai selector root Light/Dark cố định, không phụ thuộc dynamic regex escape. Checker đọc các custom properties dạng hex và tính WCAG relative luminance/contrast trên sáu surface cho năm nhóm foreground. CSS system colors của forced-colors không bị đưa vào phép tính hex; mode này vẫn được kiểm tra riêng qua source guard và cần runtime acceptance.
+
+
+### Contrast checker source-boundary repair — 28/12/2026
+
+Đã sửa lỗi cú pháp trong helper tương phản do marker thay thế cũ khớp nhầm chuỗi nằm bên trong phần helper lỗi. Helper hiện được thay đến đúng marker `\nexport function validateUiConsistency({`, và dùng selector Light/Dark cố định. Đồng thời bỏ fixture eyebrow trùng lặp; negative fixture giờ thay đúng toàn bộ rule eyebrow đã token hóa, nên việc bỏ token 11 px không còn bị rule khác che khuất.
+

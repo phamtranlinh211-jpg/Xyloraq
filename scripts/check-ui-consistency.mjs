@@ -56,52 +56,6 @@ function hasReadableThemeTokens(styles) {
   });
 }
 
-export function validateUiConsistency(");
-  const match = styles.match(new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^{}]*)\\}`));
-  if (!match) return null;
-  const block = match[1];
-  const readColor = (name) => block.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{3}(?:[0-9a-f]{3})?)\\s*;`, "i"))?.[1] ?? null;
-  return { readColor };
-}
-
-function relativeLuminance(hex) {
-  const raw = hex.replace("#", "");
-  const expanded = raw.length === 3 ? [...raw].map((value) => value + value).join("") : raw;
-  if (!/^[0-9a-f]{6}$/i.test(expanded)) return null;
-  const [red, green, blue] = [0, 2, 4].map((index) => parseInt(expanded.slice(index, index + 2), 16) / 255);
-  const linear = (value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
-}
-
-function contrastRatio(foreground, background) {
-  const foregroundLuminance = relativeLuminance(foreground);
-  const backgroundLuminance = relativeLuminance(background);
-  if (foregroundLuminance === null || backgroundLuminance === null) return 0;
-  const lighter = Math.max(foregroundLuminance, backgroundLuminance);
-  const darker = Math.min(foregroundLuminance, backgroundLuminance);
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
-function hasReadableThemeTokens(styles) {
-  const themes = [
-    { name: "light", selector: ":root" },
-    { name: "dark", selector: ':root[data-theme="dark"]' },
-  ];
-  const foregroundNames = ["text", "text-strong", "text-muted", "text-faint", "accent-strong"];
-  const surfaceNames = ["app-bg", "surface", "surface-soft", "surface-hover", "surface-active", "sidebar-bg"];
-
-  return themes.every((theme) => {
-    const tokens = extractThemeTokens(styles, theme.selector);
-    if (!tokens) return false;
-    const foregrounds = foregroundNames.map((name) => tokens.readColor(name));
-    const surfaces = surfaceNames.map((name) => tokens.readColor(name));
-    if (foregrounds.some((value) => value === null) || surfaces.some((value) => value === null)) return false;
-    return foregrounds.every((foreground) =>
-      surfaces.every((surface) => contrastRatio(foreground, surface) >= 4.5),
-    );
-  });
-}
-
 export function validateUiConsistency({ version, app, terminalWorkspace, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
@@ -205,7 +159,7 @@ if (process.argv.includes('--self-test')) {
     pluginsPanel: `<div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
       const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" />`,
-    styles: ':root { --app-bg: #f3f5f9; --surface: #ffffff; --surface-soft: #f8f9fc; --surface-hover: #f1f3f8; --surface-active: #eaf0fb; --sidebar-bg: #fbfcfe; --text: #202735; --text-strong: #151c29; --text-muted: #596679; --text-faint: #5f6d80; --accent-strong: #3568d0; --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n:root[data-theme="dark"] { --app-bg: #111720; --surface: #19222e; --surface-soft: #1d2835; --surface-hover: #273343; --surface-active: #263a58; --sidebar-bg: #151d28; --text: #d9e0e9; --text-strong: #f4f6fa; --text-muted: #a3b0c2; --text-faint: #9aaabe; --accent-strong: #8bb0fa; }\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\n.status-dot.active { background: var(--status-success); }\\n.extension-state-dot.enabled { background: var(--status-success); }\\n.extension-state-dot.trusted { background: var(--status-warning); }\\n.computer-state-dot.active { background: var(--status-success); }\\n.developer-approval-icon { background: var(--status-warning-background); color: var(--status-warning-foreground); }\\n.version-pill { font: 600 var(--type-metadata) var(--font-family-sans); }\\n.eyebrow { font-size: var(--type-metadata); }\\n.eyebrow { display: inline-block; color: var(--text); font-size: var(--type-metadata); }\\n.local-tag { padding: 3px 5px; border-radius: 4px; color: var(--accent-strong); background: var(--accent-soft); font-size: var(--type-metadata); }\\n.computer-approval-preview { font: 500 var(--type-metadata)/1.55 var(--font-family-sans); }\\n.computer-approval-top button { display: inline-flex; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
+    styles: ':root { --app-bg: #f3f5f9; --surface: #ffffff; --surface-soft: #f8f9fc; --surface-hover: #f1f3f8; --surface-active: #eaf0fb; --sidebar-bg: #fbfcfe; --text: #202735; --text-strong: #151c29; --text-muted: #596679; --text-faint: #5f6d80; --accent-strong: #3568d0; --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n:root[data-theme="dark"] { --app-bg: #111720; --surface: #19222e; --surface-soft: #1d2835; --surface-hover: #273343; --surface-active: #263a58; --sidebar-bg: #151d28; --text: #d9e0e9; --text-strong: #f4f6fa; --text-muted: #a3b0c2; --text-faint: #9aaabe; --accent-strong: #8bb0fa; }\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\n.status-dot.active { background: var(--status-success); }\\n.extension-state-dot.enabled { background: var(--status-success); }\\n.extension-state-dot.trusted { background: var(--status-warning); }\\n.computer-state-dot.active { background: var(--status-success); }\\n.developer-approval-icon { background: var(--status-warning-background); color: var(--status-warning-foreground); }\\n.version-pill { font: 600 var(--type-metadata) var(--font-family-sans); }\\n.eyebrow { display: inline-block; color: var(--text); font-size: var(--type-metadata); }\\n.local-tag { padding: 3px 5px; border-radius: 4px; color: var(--accent-strong); background: var(--accent-soft); font-size: var(--type-metadata); }\\n.computer-approval-preview { font: 500 var(--type-metadata)/1.55 var(--font-family-sans); }\\n.computer-approval-top button { display: inline-flex; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
     credentials: 'Add one in Accounts.',
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
@@ -226,7 +180,7 @@ if (process.argv.includes('--self-test')) {
     ['light theme text token below AA contrast', { ...fixture, styles: fixture.styles.replace('--text-faint: #5f6d80;', '--text-faint: #a4acb9;') }],
     ['dark theme text token below AA contrast', { ...fixture, styles: fixture.styles.replace('--text-muted: #a3b0c2;', '--text-muted: #728096;') }],
     ['hard-coded LOCAL badge contrast color', { ...fixture, styles: fixture.styles.replace('color: var(--accent-strong); background: var(--accent-soft); font-size: var(--type-metadata);', 'color: #5d83c9; background: var(--accent-soft); font-size: var(--type-metadata);') }],
-    ['undersized eyebrow label', { ...fixture, styles: fixture.styles.replace('.eyebrow { font-size: var(--type-metadata); }', '.eyebrow { font-size: 9px; }') }],
+    ['undersized eyebrow label', { ...fixture, styles: fixture.styles.replace('.eyebrow { display: inline-block; color: var(--text); font-size: var(--type-metadata); }', '.eyebrow { display: inline-block; color: var(--text); font-size: 9px; }') }],
     ['undersized Computer Control approval preview', { ...fixture, styles: fixture.styles.replace('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);', 'font: 500 10px/1.55 var(--font-family-sans);') }],
     ['undersized Computer Control discard target', { ...fixture, styles: fixture.styles.replace('min-width: 24px; min-height: 24px;', 'min-width: 18px; min-height: 18px;') }],
     ['unnamed Computer Control discard action', { ...fixture, computerControl: fixture.computerControl.replace('aria-label="Discard prepared action"', '') }],
