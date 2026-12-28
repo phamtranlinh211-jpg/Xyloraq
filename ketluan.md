@@ -1702,3 +1702,16 @@ Quality #312 identified that the negative fixture `Terminal loading status is no
 - Nếu có tool execution `unknown`, chỉ hiển thị alert “Uncertain action outcome”; alert “Manual recovery required” chỉ xuất hiện cho task interrupted **không** có unknown outcome.
 - Không thay điều kiện chặn Run/Resume, pending approval checks, backend recovery hoặc nguyên tắc không tự replay side effect.
 - Checker yêu cầu hai nhánh mutually exclusive; negative fixtures làm mất điều kiện `!unknown` và thử khôi phục duplicate inline message.
+
+
+### P2 — Agent execution journal status clarity — 28/12/2026
+
+Đã chuẩn hóa thị giác cho execution journal theo trạng thái thực được lưu trong SQLite:
+- `proposed` và `awaiting_approval`: Warning (cần chú ý/đợi phê duyệt).
+- `approved` và `running`: Info (đã được chấp thuận/đang thực thi).
+- `succeeded`: Success; `failed`: Danger.
+- `denied` và `cancelled`: Neutral; `unknown`: Warning.
+- Cả dot và status text dùng cùng semantic state tokens. Dot có `aria-hidden="true"` vì status label bên cạnh đã cung cấp văn bản cho assistive technology.
+- UI checker có positive assertions và negative fixtures để bắt thiếu trạng thái Running/Info, failed status text bị neutral hóa hoặc dot bị expose như một thông báo độc lập.
+
+**Giới hạn:** không thay đổi trạng thái backend, sắp xếp lịch sử, timestamp, retry, approvals hay recovery behavior. Việc nhóm journal theo run/turn và xem history chi tiết hơn vẫn còn mở.
