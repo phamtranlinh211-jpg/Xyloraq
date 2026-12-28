@@ -143,6 +143,45 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(returnedFocusLabel, "Search");
   });
 
+  it("changes Motion through Ctrl+K commands and restores the original preference", async () => {
+    const originalMotion = await browser.execute(() => document.documentElement.dataset.motionPreference ?? "system");
+    const actions = [
+      { label: "Reduce motion", value: "reduced" },
+      { label: "Use full motion", value: "full" },
+      { label: "Follow system motion preference", value: "system" },
+    ];
+
+    const runMotionCommand = async (label, expectedValue) => {
+      const search = await $('button[aria-label="Search"]');
+      await search.waitForClickable();
+      await search.click();
+
+      const dialog = await $('section[role="dialog"][aria-label="Search Xyloraq"]');
+      await dialog.waitForDisplayed();
+      const input = await dialog.$('input[aria-label="Search pages, projects, conversations and actions"]');
+      await input.setValue(label);
+
+      const command = await $(`//button[.//strong[normalize-space()="${label}"]]`);
+      await command.waitForClickable();
+      await command.click();
+      await dialog.waitForDisplayed({ reverse: true });
+      await browser.waitUntil(async () => {
+        const actual = await browser.execute(() => document.documentElement.dataset.motionPreference ?? "system");
+        return actual === expectedValue;
+      }, { timeout: 5_000, timeoutMsg: `Ctrl+K did not apply Motion command: ${label}` });
+    };
+
+    const originalLabel = actions.find((item) => item.value === originalMotion)?.label
+      ?? "Follow system motion preference";
+    try {
+      for (const action of actions) {
+        await runMotionCommand(action.label, action.value);
+      }
+    } finally {
+      await runMotionCommand(originalLabel, originalMotion);
+    }
+  });
+
   it("applies Theme and Motion preferences and restores the original values", async () => {
     const settingsButton = await $('button[aria-label="Local profile and settings"]');
     await settingsButton.waitForClickable();
