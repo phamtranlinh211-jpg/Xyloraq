@@ -59,7 +59,7 @@ export default function Sidebar({
   projects,
 }: SidebarProps) {
   return (
-    <aside id="main-sidebar" className={`sidebar ${collapsed ? "sidebar-collapsed" : ""}`}>
+    <aside id="main-sidebar" className={`sidebar ${collapsed ? "sidebar-collapsed" : ""}`} aria-label="Application sidebar">
       <div className="sidebar-scroll-area">
         <div className="sidebar-top-brand">
           <span className="brand-mark">X</span>
@@ -71,7 +71,7 @@ export default function Sidebar({
           )}
         </div>
 
-        <button className="new-chat-button" type="button" onClick={onNewChat} title="New chat">
+        <button className="new-chat-button" type="button" onClick={onNewChat} aria-label="New chat" title="New chat">
           <SquarePen size={17} strokeWidth={1.8} />
           {!collapsed && <span>New chat</span>}
           {!collapsed && <span className="shortcut-hint">Ctrl ⇧ N</span>}
@@ -85,6 +85,7 @@ export default function Sidebar({
               className={`sidebar-nav-item ${activePage === page ? "active" : ""}`}
               aria-current={activePage === page ? "page" : undefined}
               onClick={() => onNavigate(page)}
+              aria-label={label}
               title={label}
             >
               <Icon size={17} strokeWidth={1.8} />
@@ -95,7 +96,7 @@ export default function Sidebar({
 
         <div className="sidebar-divider" />
 
-        <section className="sidebar-section">
+        <section className="sidebar-section" aria-label="Projects">
           <div className="sidebar-section-heading">
             {!collapsed && <span>Projects</span>}
             <div className="sidebar-section-actions">
@@ -122,6 +123,7 @@ export default function Sidebar({
               type="button"
               aria-pressed={activeProjectId === project.id}
               onClick={() => onSelectProject(project.id)}
+              aria-label={`Open project ${project.name}`}
               title={`${project.name}\n${project.rootPath}`}
             >
               <Folder size={16} strokeWidth={1.8} />
@@ -136,7 +138,7 @@ export default function Sidebar({
 
         <div className="sidebar-divider" />
 
-        <section className="sidebar-section recent-section">
+        <section className="sidebar-section recent-section" aria-label="Recent conversations">
           {!collapsed && (
             <div className="sidebar-section-heading recent-heading">
               <span>Recents</span>
@@ -150,6 +152,7 @@ export default function Sidebar({
               className={`sidebar-conversation ${activeConversationId === conversation.id ? "active" : ""}`}
               aria-pressed={activeConversationId === conversation.id}
               onClick={() => onSelectConversation(conversation.id)}
+              aria-label={`Open conversation ${conversation.title}`}
               title={conversation.title}
             >
               <MessageSquare size={15} strokeWidth={1.8} />
@@ -169,6 +172,7 @@ export default function Sidebar({
           className="profile-button"
           type="button"
           onClick={() => onNavigate("settings")}
+          aria-label="Local profile and settings"
           title="Local profile and settings"
         >
           <span className="profile-avatar">X</span>

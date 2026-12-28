@@ -140,6 +140,7 @@
   background: var(--surface);
 }
 .task-create-card { display: flex; flex-direction: column; gap: 9px; padding: 16px; margin-bottom: 18px; box-shadow: var(--shadow-soft); }
+.task-create-card[hidden], .extension-form-card[hidden] { display: none !important; }
 .task-create-title { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 3px; }
 .task-create-title > svg { color: var(--accent); margin-top: 2px; }
 .task-create-title > div, .task-approval-copy, .task-step-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

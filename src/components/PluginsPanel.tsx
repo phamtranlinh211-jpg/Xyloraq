@@ -406,7 +406,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
         <section className="extension-panel">
           <div className="extension-panel-heading">
             <div><h2>MCP servers</h2><p>Connect local MCP servers, inspect their tools, then trust and enable them individually.</p></div>
-            <button type="button" className="primary-button" onClick={() => setShowServerForm((value) => !value)}><Plus size={15} /> Add server</button>
+            <button type="button" className="primary-button" onClick={() => setShowServerForm((value) => !value)} aria-expanded={showServerForm} aria-controls="mcp-server-config-form"><Plus size={15} /> Add server</button>
           </div>
 
           <div className="extension-security-note warning">
@@ -414,8 +414,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
             <p><strong>Starting an MCP server runs a local process.</strong> It runs with your Windows account permissions. Xyloraq never starts saved servers automatically; connect only commands you understand and trust.</p>
           </div>
 
-          {showServerForm && (
-            <form className="extension-form-card" onSubmit={(event) => void createServer(event)}>
+          <form id="mcp-server-config-form" className="extension-form-card" onSubmit={(event) => void createServer(event)} hidden={!showServerForm}>
               <div className="extension-form-title"><TerminalSquare size={16} /><div><strong>New local MCP server</strong><small>Stdio only in this release. Xyloraq calls a native executable (.exe) directly, such as node.exe with a server script path; it does not automatically invoke a shell for .cmd/.bat aliases.</small></div></div>
               <div className="extension-form-grid">
                 <label>Display name<input value={serverName} onChange={(event) => setServerName(event.target.value)} maxLength={80} placeholder="Filesystem tools" required /></label>
@@ -426,16 +425,15 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
               <label>Environment variables <span className="field-optional">(optional; one KEY=value per line)</span><textarea rows={3} value={serverEnvironment} onChange={(event) => setServerEnvironment(event.target.value)} spellCheck={false} placeholder="GITHUB_TOKEN=your-token&#10;SERVICE_URL=https://example.invalid" /></label>
               <div className="extension-form-footnote"><ShieldCheck size={14} /> Environment values are stored in the Windows credential store. Only variable names are saved in SQLite.</div>
               <div className="extension-form-actions"><button type="button" className="secondary-button" onClick={() => setShowServerForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={savingServer}>{savingServer ? <LoaderCircle size={14} className="spinning" /> : <Plus size={14} />} Save configuration</button></div>
-            </form>
-          )}
+          </form>
 
           {!servers.length && !busy ? (
-            <div className="extension-empty-state compact"><Plug size={22} /><h3>No MCP servers configured</h3><p>Add a local stdio MCP server. Its tools will remain unavailable until you inspect, trust and enable the server.</p><button type="button" className="secondary-button" onClick={() => setShowServerForm(true)}><Plus size={14} /> Add your first server</button></div>
+            <div className="extension-empty-state compact"><Plug size={22} /><h3>No MCP servers configured</h3><p>Add a local stdio MCP server. Its tools will remain unavailable until you inspect, trust and enable the server.</p><button type="button" className="secondary-button" onClick={() => setShowServerForm(true)} aria-expanded={showServerForm} aria-controls="mcp-server-config-form"><Plus size={14} /> Add your first server</button></div>
           ) : (
             <div className="mcp-layout">
               <div className="mcp-server-list">
                 {servers.map((server) => (
-                  <button type="button" key={server.id} className={`mcp-server-card ${selectedServerId === server.id ? "selected" : ""}`} onClick={() => { setSelectedServerId(server.id); setPendingApproval(null); }}>
+                  <button type="button" key={server.id} className={`mcp-server-card ${selectedServerId === server.id ? "selected" : ""}`} aria-pressed={selectedServerId === server.id} onClick={() => { setSelectedServerId(server.id); setPendingApproval(null); }}>
                     <span className="mcp-server-icon"><Plug size={17} /></span>
                     <span className="mcp-server-copy">
                       <strong>{server.name}</strong>
@@ -466,7 +464,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
                   </div>
 
                   <div className="extension-subsection-heading"><div><h4>Discovered tools</h4><small>{tools.length} tool(s) from this server</small></div><div className="extension-search"><Search size={13} /><input value={toolQuery} onChange={(event) => setToolQuery(event.target.value)} placeholder="Filter tools" aria-label="Filter MCP tools" /></div></div>
-                  {filteredTools.length ? <div className="mcp-tool-list">{filteredTools.map((tool) => <button type="button" key={tool.id} className={`mcp-tool-row ${selectedToolId === tool.id ? "selected" : ""}`} onClick={() => { setSelectedToolId(tool.id); setToolArguments("{}"); }}><span><strong>{tool.title || tool.toolName}</strong><small>{tool.toolName}{tool.description ? ` · ${tool.description}` : ""}</small></span><ChevronDown size={14} /></button>)}</div> : <p className="extension-muted">Connect the server to discover tools. Discovery does not execute them.</p>}
+                  {filteredTools.length ? <div className="mcp-tool-list">{filteredTools.map((tool) => <button type="button" key={tool.id} className={`mcp-tool-row ${selectedToolId === tool.id ? "selected" : ""}`} aria-pressed={selectedToolId === tool.id} onClick={() => { setSelectedToolId(tool.id); setToolArguments("{}"); }}><span><strong>{tool.title || tool.toolName}</strong><small>{tool.toolName}{tool.description ? ` · ${tool.description}` : ""}</small></span><ChevronDown size={14} /></button>)}</div> : <p className="extension-muted">Connect the server to discover tools. Discovery does not execute them.</p>}
 
                   {selectedTool && (
                     <form className="mcp-tool-call-card" onSubmit={(event) => void prepareToolCall(event)}>

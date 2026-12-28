@@ -404,7 +404,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               <div className="toolbar-label"><ListTodo size={14} /> {tasks.length} saved task{tasks.length === 1 ? "" : "s"} · {approvals.length} pending approval{approvals.length === 1 ? "" : "s"}</div>
               <div className="task-toolbar-actions">
                 <button className="secondary-button" type="button" onClick={() => void refresh()} disabled={loading}><RefreshCw size={14} className={loading ? "spin" : ""} /> Refresh</button>
-                <button className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)}><Plus size={15} /> New task</button>
+                <button className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)} aria-expanded={showCreate} aria-controls="agent-task-create-form"><Plus size={15} /> New task</button>
               </div>
             </div>
 
@@ -415,9 +415,8 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               </div>
             )}
 
-            {showCreate && (
-              <form className="task-create-card" onSubmit={(event) => void createTask(event)}>
-                <div className="task-create-title"><ListTodo size={17} /><div><strong>Create a task record</strong><small>Choose a project workspace. This creates a persistent plan record, not an autonomous run.</small></div></div>
+            <form id="agent-task-create-form" className="task-create-card" aria-labelledby="agent-task-create-title" onSubmit={(event) => void createTask(event)} hidden={!showCreate}>
+                <div className="task-create-title"><ListTodo size={17} /><div><strong id="agent-task-create-title">Create a task record</strong><small>Choose a project workspace. This creates a persistent plan record, not an autonomous run.</small></div></div>
                 <label htmlFor="agent-task-project">Project workspace</label>
                 <select id="agent-task-project" value={selectedProject} onChange={(event) => setSelectedProject(event.target.value)} required>
                   <option value="">Select a project</option>
@@ -432,8 +431,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                   <button className="secondary-button" type="button" onClick={() => setShowCreate(false)}>Cancel</button>
                   <button className="primary-button" type="submit" disabled={busyAction === "create" || !selectedProject || !title.trim() || !goal.trim()}>{busyAction === "create" ? "Saving..." : "Create task"}</button>
                 </div>
-              </form>
-            )}
+            </form>
 
             {approvals.length > 0 && (
               <section className="task-approval-section">
