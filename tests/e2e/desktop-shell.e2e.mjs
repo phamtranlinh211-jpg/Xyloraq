@@ -73,8 +73,10 @@ describe("Xyloraq desktop shell", () => {
         timeoutMsg: "Sidebar width did not return to its original value.",
       });
 
-      const persistedWidth = await browser.execute(() => window.localStorage.getItem("xyloraq.sidebar-width"));
-      assert.equal(Number(persistedWidth), originalWidth);
+      await browser.waitUntil(async () => {
+        const persistedWidth = await browser.execute(() => window.localStorage.getItem("xyloraq.sidebar-width"));
+        return Number(persistedWidth) === originalWidth;
+      }, { timeout: 5_000, timeoutMsg: "Sidebar width was not persisted to local preferences." });
       assert.equal(await resizeHandle.getAttribute("aria-valuemin"), "224");
       assert.equal(await resizeHandle.getAttribute("aria-valuemax"), "360");
     } finally {
