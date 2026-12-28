@@ -773,7 +773,7 @@ Không có phiên Windows đang chạy trong môi trường thao tác repository
 
 - Chụp ảnh cửa sổ Xyloraq đang hiển thị theo nhãn do người dùng đặt; không tự động click, điều hướng hoặc thay đổi nội dung.
 - Ghi kích thước/địa chỉ cửa sổ, vùng monitor chứa cửa sổ (cả monitor/work area) và DPI của cửa sổ, từ đó tính tỷ lệ scale.
-- Ghi OS/build, phiên bản app, tình trạng Authenticode và PID chính.
+- Ghi OS/build, phiên bản app, tình trạng Authenticode, PID chính, hãng/model máy, tên CPU, số core/thread và RAM vật lý cài đặt.
 - Mỗi giây lấy mẫu process tree bắt đầu từ PID Xyloraq: số tiến trình, tổng Working Set, tổng Private Memory và CPU quy đổi theo tổng số logical processors của máy.
 - Ghi kết quả vào `session.json`, `performance-samples.csv` và PNG trong thư mục local dưới `%LOCALAPPDATA%\Xyloraq\P0-Baseline\...`. Script không upload dữ liệu.
 
