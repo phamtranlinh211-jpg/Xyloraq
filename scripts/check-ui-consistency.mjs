@@ -494,7 +494,7 @@ export function validateUiConsistency({ version, app, appPreferences, toastHook,
     && providerHubHook.includes('const configured = accounts.filter((account) => account.credentialConfigured)')
     && providerHubHook.includes('nextProviderCatalogGeneration(account.id);\n    await invoke<void>("remove_provider_account"')
     && providerHubHook.includes('if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel("");')
-    && /return\\s*\\{\\s*providerAccounts,\\s*providerAccountsLoading/.test(providerHubHook),
+    && /return\s*\{\s*providerAccounts,\s*providerAccountsLoading/.test(providerHubHook),
     'Provider Hub hook must preserve per-account catalog generations, credential filtering, removal invalidation and selected-model cleanup.');
   requireCheck(/role="tablist"[^>]*onKeyDown=\{handleExtensionTabKeyDown\}/.test(pluginsPanel)
     && pluginsPanel.includes('ArrowRight') && pluginsPanel.includes('ArrowLeft')
