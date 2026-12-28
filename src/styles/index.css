@@ -1514,3 +1514,25 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   cursor: not-allowed;
   box-shadow: none;
 }
+
+
+/* Shared disabled state for editable form controls; keep native checkbox/radio rendering. */
+input:not([type="checkbox"]):not([type="radio"]):disabled,
+textarea:disabled,
+select:disabled {
+  border-color: var(--border);
+  background: var(--surface-hover);
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  input:not([type="checkbox"]):not([type="radio"]):disabled,
+  textarea:disabled,
+  select:disabled {
+    border-color: GrayText;
+    background: Canvas;
+    color: GrayText;
+    opacity: 1;
+  }
+}
