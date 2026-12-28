@@ -2238,3 +2238,13 @@ Acceptance:
 - [x] Extend the UI consistency source guard to require the bridge imports, central lazy loader and critical typed command contracts; add negative fixtures for bypassing the bridge and omitting the provider-message command.
 
 **Scope:** this establishes typed contracts for the app shell and the two extracted domain hooks. It does not yet migrate every Tauri call in feature components or Rust submodules. No Rust command, IPC name, payload shape or runtime behavior was intentionally changed. The source checker and TypeScript build have not been run.
+
+
+### P4 — Feature-level typed IPC expansion (2026-12-28)
+- [x] Move ProjectPermissionPanel get/set permission commands to the typed native bridge.
+- [x] Move SecondaryPage signed-update installation to the typed native bridge while keeping the updater plugin's download/progress listener unchanged.
+- [x] Add command contracts for get_project_permissions, set_project_permissions and install_signed_update.
+- [x] Extend source consistency checks and negative fixtures for these two component boundaries.
+- [ ] Migrate the remaining command-heavy feature components only after their domain argument/result types are reconciled: AgentTasksPage, ComputerControlPanel, PluginsPanel and TerminalWorkspace.
+
+**Current sweep result:** the remaining four feature components still import Tauri core directly. Their command sets are intentionally not represented as guessed contracts in the app-level bridge yet.
