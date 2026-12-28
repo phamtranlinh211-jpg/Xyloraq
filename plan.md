@@ -778,6 +778,7 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 
 
 **Implementation sequence:** extract UI preferences first, then workspace selection/persistence, then provider and chat controllers. Keep native startup orchestration in the shell until cancellation, event ownership and request lifetimes have explicit boundaries. Do not introduce a global state library solely to reduce file length.
+CSS layer order is source order: `tokens-base.css` → `shell-components.css` → `feature-styles.css` → `motion-accessibility.css`. Keep one `index.css` entrypoint and avoid introducing a separate file for every component.
 **Exit:** each optimization has before/after measurements, no lost state or duplicated side effects, and no security boundary has been weakened to gain speed.
 
 #### P5 — Establish UI, accessibility and native integration tests
