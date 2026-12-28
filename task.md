@@ -2149,3 +2149,9 @@ Acceptance:
 - [x] Preserve OS Follow system behavior, explicit Reduced mode, and explicit Full opt-out; the existing global overrides suppress the new animation automatically.
 - [x] Extend source consistency checks and negative fixtures for page-entry motion and the explicit Reduced preference path.
 - [!] Exit transitions are not added: route components are conditionally replaced and there is no presence/lifecycle layer to safely retain outgoing content. Avoid delayed unmount or a new animation dependency solely for exit effects.
+
+
+### P3 — Secondary-page route remount for entry motion — 28/12/2026
+- [x] Key the shared `SecondaryPage` renderer by `activePage` so moving between Projects, Library, Plugins, and Settings remounts the page surface and reliably replays the entry animation.
+- [x] Add a source guard and negative fixture for removal of the route key.
+- [!] Keep exit animation deferred: no outgoing-page presence lifecycle exists in the current conditional renderer.
