@@ -57,6 +57,7 @@ jobs:
       - name: Build, sign and verify release artifacts
         shell: pwsh
         env:
+          XYLORAQ_RELEASE_CHANNEL: stable
           XYLORAQ_UPDATER_PUBLIC_KEY: ${{ vars.XYLORAQ_UPDATER_PUBLIC_KEY }}
           XYLORAQ_UPDATER_ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
           XYLORAQ_RELEASE_ASSET_BASE_URL: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}
