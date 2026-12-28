@@ -3,7 +3,7 @@ import type { ChangeEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
-import type { AvailableProjectCheck, CreateTerminalRequest, DeveloperCommandResult, ProjectCheckProposal, TerminalEvent, TerminalSessionInfo } from "../lib/ipcTypes";
+import type { AvailableProjectCheck, DeveloperCommandResult, ProjectCheckProposal, TerminalEvent, TerminalSessionInfo } from "../lib/ipcTypes";
 import { listen } from "@tauri-apps/api/event";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
