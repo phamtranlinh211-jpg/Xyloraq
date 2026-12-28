@@ -1428,3 +1428,15 @@ Quality checks #279 on commit `97a37e5` reached `check:ui-consistency` and faile
 ### Ctrl+K result subtitle typography token correction — 28/12/2026
 
 Đã sửa CSS search result subtitle từ `--weight-normal` (không được khai báo trong design tokens) về `--weight-regular` (400, token hiện có). Không đổi layout hoặc nội dung kết quả.
+
+
+### P2 — Ctrl+K contextual workspace actions — 28/12/2026
+
+Đã mở rộng Ctrl+K với ba hành động workspace dùng lại handler/state hiện có:
+- **Start new conversation**: gọi `startNewChat()`, tạo conversation trong project hiện tại (nếu có), đóng palette trước khi thực thi và báo lỗi bằng toast.
+- **Expand/Collapse sidebar**: cập nhật state `sidebarCollapsed`, nhãn kết quả thay đổi theo trạng thái đang hiện hành.
+- **Stop current response**: chỉ xuất hiện khi `activeRequestId` đang có giá trị; gọi `stopMessage()` để hủy response hiện tại.
+- Actions nằm cùng danh sách result button nên dùng chung ArrowUp/Down, Home/End và Enter. Tooltip trên TitleBar nêu rõ `Ctrl+K / ⌘K`; footer đổi Enter Open thành Enter Run.
+- UI consistency checker có source guard và negative fixtures cho thiếu từng command, action không route qua handler và thiếu tooltip shortcut.
+
+**Giới hạn:** command catalog hiện có ba lệnh, chưa có fuzzy ranking, command tùy trang hay cấu hình phím tắt. Runtime keyboard/Narrator cần nghiệm thu trên Windows.

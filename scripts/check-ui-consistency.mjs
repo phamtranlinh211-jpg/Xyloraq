@@ -75,6 +75,8 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     'The notification action must disclose that the notification center is unavailable.');
   requireCheck(!/notification-dot/.test(`${titleBar}\n${styles}`),
     'The notification button must not show a false unread indicator.');
+  requireCheck(titleBar.includes('title="Search (Ctrl+K / ⌘K)"'),
+    'The title-bar Search action must disclose the Ctrl/Cmd+K shortcut.');
   requireCheck(app.includes('const activeDialog: HTMLElement = dialog;')
     && app.includes('activeDialog.querySelectorAll') && app.includes('activeDialog.addEventListener("keydown", keepFocusInside)'),
     'The search dialog focus trap must capture a non-null HTMLElement before registering its keyboard callback.');
@@ -95,8 +97,18 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('void openProject(project.id).catch')
     && app.includes('void openConversation(conversation.id).catch')
     && app.includes('PROJECTS') && app.includes('CONVERSATIONS')
-    && app.includes('No matching pages, projects or conversations.'),
+    && app.includes('No matching pages, projects, conversations or actions.'),
     'The Ctrl+K workspace search must find and open projects and conversations using existing loaded records.');
+  requireCheck(app.includes('id: "new-conversation"')
+    && app.includes('id: "toggle-sidebar"')
+    && app.includes('...(activeRequestId ? [{')
+    && app.includes('id: "stop-response"')
+    && app.includes('void startNewChat().catch')
+    && app.includes('setSidebarCollapsed((current) => !current)')
+    && app.includes('void stopMessage()')
+    && app.includes('onClick={() => runSearchAction(action.id)}')
+    && app.includes('ACTIONS'),
+    'The Ctrl+K palette must expose working contextual actions for conversation creation, sidebar visibility and response cancellation.');
   requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
     && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
     'The Terminal approval focus trap must capture a non-null HTMLDivElement before registering its keyboard callback.');
@@ -200,10 +212,14 @@ const filteredSearchProjects = normalizedSearchQuery ? projects.filter((project)
 const filteredSearchConversations = normalizedSearchQuery ? conversations.filter((conversation) => [conversation.title, conversation.preview ?? "", projects.find((project) => project.id === conversation.projectId)?.name ?? ""].some((value) => value.toLowerCase().includes(normalizedSearchQuery))).slice(0, 8) : [];
 <button data-search-result="true" onClick={() => void openProject(project.id).catch((error) => showToast(errorText(error)))} />
 <button data-search-result="true" onClick={() => void openConversation(conversation.id).catch((error) => showToast(errorText(error)))} />
-<div>PROJECTS</div><div>CONVERSATIONS</div><div>No matching pages, projects or conversations.</div>`,
+<div>PROJECTS</div><div>CONVERSATIONS</div><div>ACTIONS</div><div>No matching pages, projects, conversations or actions.</div>
+const searchActions = [{id: "new-conversation"}, {id: "toggle-sidebar"}, ...(activeRequestId ? [{id: "stop-response"}] : [])];
+const filteredSearchActions = searchActions.filter((action) => action.label.toLowerCase().includes(normalizedSearchQuery));
+function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); }
+<button data-search-result="true" onClick={() => runSearchAction(action.id)} />`,
     terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button>`, 
     secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }`,
-    titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button>',
+    titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
     sidebar: '<aside id="main-sidebar"><button aria-current={activePage === page ? "page" : undefined} aria-pressed={activeProjectId === project.id} aria-pressed={activeConversationId === conversation.id}>Accounts</button></aside>',
     chatWorkspace: `Connect an account in Accounts.
       { name: "Plan", description: "Create a task and plan", available: false, actionPage: "tasks" },
@@ -225,6 +241,11 @@ const filteredSearchConversations = normalizedSearchQuery ? conversations.filter
     ['search ArrowDown navigation missing', { ...fixture, app: fixture.app.replace('event.key === "ArrowDown"', 'event.key === "ArrowRight"') }],
     ['search result selector missing', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open · Esc Close', 'ESC to close') }],
+    ['new conversation command missing', { ...fixture, app: fixture.app.replace('id: "new-conversation"', 'id: "missing-new-conversation"') }],
+    ['sidebar toggle command missing', { ...fixture, app: fixture.app.replace('id: "toggle-sidebar"', 'id: "missing-toggle-sidebar"') }],
+    ['stop response command missing', { ...fixture, app: fixture.app.replace('id: "stop-response"', 'id: "missing-stop-response"') }],
+    ['action result cannot run', { ...fixture, app: fixture.app.replace('onClick={() => runSearchAction(action.id)}', 'onClick={() => navigate("chat")}') }],
+    ['search shortcut not disclosed', { ...fixture, titleBar: fixture.titleBar.replace('title="Search (Ctrl+K / ⌘K)"', 'title="Search"') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['conversation search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchConversations =', 'const missingSearchConversations =') }],
     ['project result cannot open project', { ...fixture, app: fixture.app.replace('void openProject(project.id).catch', 'void navigate("projects")') }],

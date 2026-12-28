@@ -129,7 +129,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Search projects by name/root path and conversations by title/preview/linked project; route selection through the existing open handlers.
 - [x] Use the existing `--weight-regular` token for search-result subtitles; avoid introducing an undefined font-weight alias.
 
-**Scope boundary:** page, project and conversation search now work over the current in-memory workspace records. Action/command search, contextual commands and shortcut discoverability remain open in P2.
+**Scope boundary:** page, project and conversation search now work over the current in-memory workspace records. A small set of contextual workspace commands is being added next; richer action groups, fuzzy ranking and page-specific commands remain open in P2.
 
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
@@ -1850,3 +1850,10 @@ Acceptance:
 - [x] Format Rust sources #239 passed.
 - [x] Windows build #281 completed successfully, including Rust unit/integration tests, Clippy, frontend build, NSIS/MSI installer build/package and artifact upload.
 - [!] Installer artifact still requires installation/launch and updater checks on clean Windows 10/11 VMs; no Stable release/tag is implied by the workflow artifact.
+
+
+### CI verification — current Ctrl+K search baseline — 28/12/2026
+- [x] Quality checks #281 on commit `1ebb311` passed, including UI consistency tests, release/source checks and TypeScript/Vite build.
+- [x] Format Rust sources #242 passed.
+- [x] Windows build #284 completed successfully: Rust tests, Clippy, frontend build, NSIS/MSI build/package and installer bundle upload.
+- [!] Installer artifact still needs installation and first-run verification on clean Windows 10/11 VMs.

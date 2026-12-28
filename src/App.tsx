@@ -843,6 +843,43 @@ export default function App() {
       );
     }).slice(0, 8)
     : [];
+  const searchActions = [
+    {
+      id: "new-conversation",
+      label: "Start new conversation",
+      detail: "Create a fresh chat in the current workspace",
+      keywords: "new chat fresh conversation",
+    },
+    {
+      id: "toggle-sidebar",
+      label: sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar",
+      detail: "Show or hide the workspace navigation",
+      keywords: "toggle sidebar navigation",
+    },
+    ...(activeRequestId ? [{
+      id: "stop-response",
+      label: "Stop current response",
+      detail: "Cancel the response currently being generated",
+      keywords: "stop cancel response generation",
+    }] : []),
+  ];
+  const filteredSearchActions = normalizedSearchQuery
+    ? searchActions.filter((action) =>
+      [action.label, action.detail, action.keywords].some((value) =>
+        value.toLowerCase().includes(normalizedSearchQuery),
+      ),
+    ).slice(0, 5)
+    : [];
+  const runSearchAction = (actionId: string) => {
+    setSearchOpen(false);
+    if (actionId === "new-conversation") {
+      void startNewChat().catch((error) => showToast(`Could not start a new conversation: ${errorText(error)}`));
+    } else if (actionId === "toggle-sidebar") {
+      setSidebarCollapsed((current) => !current);
+    } else if (actionId === "stop-response") {
+      void stopMessage();
+    }
+  };
   const activeConversationTitle = conversations.find((item) => item.id === activeConversationId)?.title ?? "New conversation";
   const activeProjectName = projects.find((item) => item.id === activeProjectId)?.name ?? null;
 
@@ -977,12 +1014,25 @@ export default function App() {
                 autoFocus
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search pages, projects, conversations..."
-                aria-label="Search pages, projects and conversations"
+                placeholder="Search pages, projects, conversations, actions..."
+                aria-label="Search pages, projects, conversations and actions"
               />
               <button type="button" className="search-close" onClick={() => setSearchOpen(false)} aria-label="Close search"><X size={17} /></button>
             </div>
             <div className="search-modal-result-list">
+              {filteredSearchActions.length > 0 && (
+                <div className="search-results-group">
+                  <div className="search-modal-label">ACTIONS</div>
+                  <div className="search-results">
+                    {filteredSearchActions.map((action) => (
+                      <button type="button" key={action.id} data-search-result="true" onClick={() => runSearchAction(action.id)}>
+                        <span className="search-result-copy"><strong>{action.label}</strong><small>{action.detail}</small></span>
+                        <span className="search-result-kind">Action ↵</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {filteredSearchPages.length > 0 && (
                 <div className="search-results-group">
                   <div className="search-modal-label">PAGES</div>
@@ -1035,11 +1085,11 @@ export default function App() {
                   </div>
                 </div>
               )}
-              {normalizedSearchQuery && !filteredSearchPages.length && !filteredSearchProjects.length && !filteredSearchConversations.length && (
-                <div className="search-no-results">No matching pages, projects or conversations.</div>
+              {normalizedSearchQuery && !filteredSearchActions.length && !filteredSearchPages.length && !filteredSearchProjects.length && !filteredSearchConversations.length && (
+                <div className="search-no-results">No matching pages, projects, conversations or actions.</div>
               )}
             </div>
-            <div className="search-modal-footer"><span>↑ ↓ Move · Home/End Jump · Enter Open · Esc Close</span><span>Workspace search · local only</span></div>
+            <div className="search-modal-footer"><span>↑ ↓ Move · Home/End Jump · Enter Run · Esc Close</span><span>Workspace palette · local only</span></div>
           </section>
         </div>
       )}
