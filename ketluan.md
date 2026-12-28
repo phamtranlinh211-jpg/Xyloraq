@@ -2043,3 +2043,8 @@ Rà soát React reconciliation cho thấy Projects, Library, Plugins và Setting
 ## P3 — Chuyển động nội dung tab Extensions (28/12/2026)
 
 Đã thêm entry transition ngắn cho nội dung hai tab MCP servers và Skills khi tab tương ứng được mount. Hiệu ứng chỉ dùng opacity và translateY nhỏ, chia sẻ token thời lượng/easing/distance với toàn hệ thống; chế độ Reduced và Windows reduced-motion tiếp tục tắt animation thông qua override chung. Checker có assertion và negative fixtures cho selector, keyframe và distance. Chưa chạy checker/build/test/CI; chưa nghiệm thu bàn phím và reduced-motion trên Windows.
+
+
+## P3 — Sidebar resize không animate đuổi theo con trỏ (28/12/2026)
+
+Sidebar trước đó transition `width/min-width` kể cả khi người dùng đang kéo resize handle và state width được cập nhật liên tục theo pointer movement. Đã thêm state `sidebarResizing`; trong lúc giữ pointer capture, class `sidebar-resizing` tắt transition width để sidebar theo sát vị trí con trỏ. State được xóa ở pointer-up, pointer-cancel và lost pointer capture. Transition tiêu chuẩn vẫn giữ cho collapse/expand và thay đổi bằng bàn phím. Đã thêm source guard cùng negative fixtures. Cần kiểm tra cảm giác kéo thực tế trên Windows/WebView2 trong đợt nghiệm thu tổng hợp; chưa có số đo hiệu năng.
