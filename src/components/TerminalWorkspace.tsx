@@ -152,7 +152,7 @@ export default function TerminalWorkspace({
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        if (!checkBusy) setProposal(null);
+        setProposal(null);
         return;
       }
       if (event.key !== "Tab") return;
@@ -185,7 +185,7 @@ export default function TerminalWorkspace({
       approvalReturnFocusRef.current = null;
       if (returnTarget?.isConnected) returnTarget.focus();
     };
-  }, [proposal, checkBusy]);
+  }, [proposal]);
 
   useEffect(() => {
     if (!sessionRunning && activeProjectId) setSelectedProjectId(activeProjectId);
