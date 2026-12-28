@@ -71,7 +71,8 @@ export default function ChatWorkspace({
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
-  const messageEndRef = useRef<HTMLDivElement>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const shouldAutoScrollRef = useRef(true);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const modelSelectorRef = useRef<HTMLButtonElement>(null);
   const modeSelectorRef = useRef<HTMLButtonElement>(null);
@@ -119,8 +120,22 @@ export default function ChatWorkspace({
   }, [modelMenuOpen, modeMenuOpen]);
 
   useEffect(() => {
-    messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+    const container = chatScrollRef.current;
+    if (!container) return;
+
+    if (!hasMessages) {
+      container.scrollTo({ top: 0, behavior: "auto" });
+      shouldAutoScrollRef.current = true;
+      return;
+    }
+
+    if (!shouldAutoScrollRef.current) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [messages, hasMessages]);
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -160,7 +175,15 @@ export default function ChatWorkspace({
         </div>
       </div>
 
-      <div className={`chat-scroll ${hasMessages ? "chat-scroll-with-messages" : ""}`}>
+      <div
+        ref={chatScrollRef}
+        className={`chat-scroll ${hasMessages ? "chat-scroll-with-messages" : ""}`}
+        onScroll={(event) => {
+          const container = event.currentTarget;
+          const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+          shouldAutoScrollRef.current = distanceFromBottom <= 120;
+        }}
+      >
         {!hasMessages ? (
           <div className="welcome-state">
             <div className="welcome-emblem">
@@ -216,7 +239,6 @@ export default function ChatWorkspace({
                 </div>
               </article>
             ))}
-            <div ref={messageEndRef} />
           </div>
         )}
       </div>
