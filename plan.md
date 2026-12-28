@@ -826,3 +826,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 accessibility follow-up (28/12/2026):** the MCP local-process launch confirmation now supports Escape dismissal while retaining its existing Tab focus loop and focus-return effect. This only dismisses the pending review; it does not change process startup or consent policy.
+
+
+**P5 accessibility follow-up (28/12/2026):** Search Palette now links its dialog/input descriptions to the existing live result announcement and keyboard-help text, identifies the results region, labels each result domain as an accessible group, and semantically marks the no-result explanation as a note. Existing result matching and keyboard/focus behavior are unchanged.

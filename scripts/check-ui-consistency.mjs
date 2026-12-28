@@ -551,7 +551,18 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && workspacePersistence.includes('window.localStorage.removeItem(LAST_PROJECT_STORAGE_KEY)')
     && workspacePersistence.includes('window.localStorage.removeItem(LAST_CONVERSATION_STORAGE_KEY)'),
     'Workspace selection must validate saved IDs inside the runtime hook and persist only after startup restoration completes.');
-  requireCheck(app.includes('import { useSearchPaletteActions } from "./lib/useSearchPaletteActions";')
+
+  requireCheck(searchPalette.includes('aria-describedby="search-result-announcement search-keyboard-help"')
+    && searchPalette.includes('aria-controls="search-modal-result-list"')
+    && searchPalette.includes('id="search-modal-result-list"')
+    && searchPalette.includes('role="group" aria-labelledby="search-actions-heading"')
+    && searchPalette.includes('role="group" aria-labelledby="search-pages-heading"')
+    && searchPalette.includes('role="group" aria-labelledby="search-projects-heading"')
+    && searchPalette.includes('role="group" aria-labelledby="search-conversations-heading"')
+    && searchPalette.includes('className="search-no-results" role="note"')
+    && searchPalette.includes('id="search-keyboard-help"'),
+    'Search Palette must describe its dialog/input, label every result group, and expose keyboard help and no-result context.');
+  requireCheck(app.includes('import { useSearchPaletteActions }  requireCheck(app.includes('import { useSearchPaletteActions } from "./lib/useSearchPaletteActions";')
     && app.includes('const { searchActions, runSearchAction } = useSearchPaletteActions({')
     && !app.includes('const searchActions = [')
     && !app.includes('const runSearchAction = (actionId: string) =>')
@@ -1179,15 +1190,16 @@ if (!active) return null;
       { name: "Agent", description: "Run a bounded task", available: false, actionPage: "tasks" },
       <button className="send-button stop-send-button" aria-label="Stop response" /><button aria-label="AI model: selected" aria-expanded={modelMenuOpen} aria-controls="xyloraq-model-menu" /><button aria-label="Work mode: Ask" aria-expanded={modeMenuOpen} aria-controls="xyloraq-mode-menu" />`,
     searchPalette: `export default function SearchPalette({}) {
-<section className="search-modal" role="dialog" />
+<section className="search-modal" role="dialog" aria-describedby="search-result-announcement search-keyboard-help" />
+<input aria-controls="search-modal-result-list" aria-describedby="search-result-announcement search-keyboard-help" />
 <div className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
-<div className="search-modal-label">ACTIONS</div><div className="search-modal-label">PAGES</div><div className="search-modal-label">PROJECTS</div><div className="search-modal-label">CONVERSATIONS</div>
+<div id="search-modal-result-list" aria-label="Search results"><div role="group" aria-labelledby="search-actions-heading"><div id="search-actions-heading" className="search-modal-label">ACTIONS</div></div><div role="group" aria-labelledby="search-pages-heading"><div id="search-pages-heading" className="search-modal-label">PAGES</div></div><div role="group" aria-labelledby="search-projects-heading"><div id="search-projects-heading" className="search-modal-label">PROJECTS</div></div><div role="group" aria-labelledby="search-conversations-heading"><div id="search-conversations-heading" className="search-modal-label">CONVERSATIONS</div></div></div>
 <button data-search-result="true" onClick={() => onRunAction(action.id)} />
 <button data-search-result="true" onClick={() => onNavigate(page)} />
 <button data-search-result="true" onClick={() => onOpenProject(project.id)} />
 <button data-search-result="true" onClick={() => onOpenConversation(conversation.id)} />
-<div className="search-no-results">No matching pages, projects, conversations or actions.</div>
-<span>↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close</span>
+<div className="search-no-results" role="note">No matching pages, projects, conversations or actions.</div>
+<span id="search-keyboard-help">↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close</span>
 }`,
     pluginsPanel: `import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; import SkillsPanel from "./SkillsPanel"; import { useSkillsCatalog } from "../lib/useSkillsCatalog"; import type { McpServerRecord } from "../lib/ipcTypes"; void invokeTyped(invoke, "save_mcp_server", { input }); const { skills, busy: skillsBusy, refreshSkills } = useSkillsCatalog({ runtimeReady, activeProjectId, onToast }); const busy = mcpBusy || skillsBusy; await Promise.all([refreshServers(), refreshSkills()]); <div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
       const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
@@ -1271,6 +1283,9 @@ if (!active) return null;
     ['Search action dispatcher loses theme action', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('setThemePreference("system");', '') }],
     ['global shortcuts listener lacks cleanup', { ...fixture, globalShortcutsHook: fixture.globalShortcutsHook.replace('return () => window.removeEventListener("keydown", handleShortcuts);', '') }],
     ['search keyboard hint missing', { ...fixture, searchPalette: fixture.searchPalette.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
+    ['Search Palette result groups lose accessible labels', { ...fixture, searchPalette: fixture.searchPalette.replace('aria-labelledby="search-actions-heading"', '') }],
+    ['Search Palette dialog no longer describes keyboard help', { ...fixture, searchPalette: fixture.searchPalette.replace('aria-describedby="search-result-announcement search-keyboard-help"', '') }],
+    ['Search Palette input loses its result relationship', { ...fixture, searchPalette: fixture.searchPalette.replace('aria-controls="search-modal-result-list"', '') }],
     ['palette result count not announced', { ...fixture, app: fixture.app.replace('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true"', 'className="search-result-announcement"') }],
     ['palette result count omits conversations', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replace('filteredSearchProjects.length + filteredSearchConversations.length', 'filteredSearchProjects.length') }],
     ['palette empty result not announced', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replace('No results for " + query + ".', '"No matches."') }],

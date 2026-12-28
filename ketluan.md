@@ -2241,3 +2241,10 @@ Source consistency checker có thêm các điều kiện/negative fixtures cho a
 Đã bổ sung nhánh `Escape` cho hộp thoại review tiến trình MCP: nhấn Escape gọi preventDefault, đóng trạng thái `pendingConnectServer` và thoát handler; nhánh Tab/Shift+Tab hiện có vẫn giữ nguyên. Effect cleanup tiếp tục trả focus về control đã mở dialog, hoặc vùng chi tiết server nếu invoker không còn khả dụng. Không có hành động start/stop process khi dismiss.
 
 Đã thêm source guard và fixture âm cho hồi quy bỏ Escape handler. Chưa chạy checker, test hay build; keyboard behavior và return-focus cần xác minh ở lượt kiểm tra tổng hợp.
+
+
+### P5 — Search Palette accessible relationships — 28/12/2026
+
+Đã bổ sung `aria-describedby` cho dialog và ô nhập tìm kiếm, trỏ tới live result announcement và keyboard help. Ô tìm kiếm liên kết với vùng kết quả qua `aria-controls`. Bốn nhóm Actions/Pages/Projects/Conversations được đặt `role="group"` và `aria-labelledby` trỏ đến heading tương ứng; thông báo no-result có `role="note"`. Live region và bàn phím điều hướng hiện có được giữ nguyên.
+
+Đã cập nhật fixture, source assertions và negative fixtures cho việc mất mô tả dialog/input hoặc nhãn nhóm. Chưa chạy checker/test/build; screen-reader announcements và keyboard flow sẽ xác minh ở lượt tổng hợp.

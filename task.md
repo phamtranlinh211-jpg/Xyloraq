@@ -2336,3 +2336,14 @@ Acceptance:
 - [!] Browser keyboard interaction and focus-restoration behavior remain unexecuted for the consolidated test pass.
 
 **Boundary:** Escape dismisses only the pre-launch confirmation; it does not start, stop, or otherwise affect an MCP process. User consent, exact command/argv review and explicit Start action remain unchanged.
+
+
+#### P5 slice 3 — Search Palette accessible relationships — 28/12/2026
+- [x] Describe the Search Palette dialog using its live result announcement and visible keyboard-help text.
+- [x] Link the search input to the results container and the same result/help descriptions.
+- [x] Expose Actions, Pages, Projects and Conversations as separately named result groups.
+- [x] Mark the empty-state explanation as a note while retaining the existing polite live result-count announcement.
+- [x] Extend source consistency assertions and negative fixtures for missing dialog/input relationships and unnamed groups.
+- [!] Screen-reader announcements and keyboard interaction remain unexecuted; keep them for the consolidated validation pass.
+
+**Boundary:** result ordering, query matching, callbacks, arrow-key navigation, Enter activation, Escape dismissal and focus restoration remain unchanged.
