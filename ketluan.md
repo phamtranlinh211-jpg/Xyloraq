@@ -763,3 +763,42 @@ Không thay đổi UI, không thêm dependency và không tối ưu hiệu năng
 ### Giới hạn
 
 Không có phiên Windows đang chạy trong môi trường thao tác repository nên chưa thể chụp màn hình, đo CPU/RAM, xác nhận hành vi WebView2 hoặc kết luận các rủi ro trên tái hiện ở runtime. P0 tiếp tục mở cho đến khi hoàn thành các bước này.
+
+
+## P0 — Windows baseline collector — 28/12/2026
+
+Đã bổ sung `scripts/measure-ui-baseline.ps1` để biến bước thu thập runtime thành quy trình có thể lặp lại trên Windows.
+
+### Công cụ ghi nhận
+
+- Chụp ảnh cửa sổ Xyloraq đang hiển thị theo nhãn do người dùng đặt; không tự động click, điều hướng hoặc thay đổi nội dung.
+- Ghi kích thước/địa chỉ cửa sổ và DPI của cửa sổ, từ đó tính tỷ lệ scale.
+- Ghi OS/build, phiên bản app, tình trạng Authenticode và PID chính.
+- Mỗi giây lấy mẫu process tree bắt đầu từ PID Xyloraq: số tiến trình, tổng Working Set, tổng Private Memory và CPU quy đổi theo tổng số logical processors của máy.
+- Ghi kết quả vào `session.json`, `performance-samples.csv` và PNG trong thư mục local dưới `%LOCALAPPDATA%\Xyloraq\P0-Baseline\...`. Script không upload dữ liệu.
+
+### Cách chạy trên máy Windows
+
+1. Lấy đường dẫn executable khi app đang mở:
+   ```powershell
+   $exe = (Get-Process -Name Xyloraq | Select-Object -First 1 -ExpandProperty Path)
+   ```
+2. Đóng app, mở PowerShell tại thư mục source Xyloraq rồi chạy:
+   ```powershell
+   .\scripts\measure-ui-baseline.ps1 -ExecutablePath $exe -Launch -SampleSeconds 30
+   ```
+3. Khi script hỏi, đợi giao diện thực sự sẵn sàng rồi xác nhận. Với mỗi ảnh, chuyển Xyloraq đến trang/theme/kích thước mong muốn trước khi nhập nhãn, ví dụ `Chat-Light-1440x920`. Trong thời gian đo 30 giây, có thể tiếp tục thao tác để ghi nhận workload.
+4. Nhập `Q` để kết thúc. Xem lại ảnh và loại bỏ nội dung cá nhân trước khi gửi kết quả.
+
+Có thể dùng `-SampleSeconds 60` cho lượt đo dài hơn hoặc `-OutputDirectory` để chọn nơi lưu khác. Chạy riêng từng session khi thay đổi cấu hình máy, Windows scale hoặc phiên bản app.
+
+### Giới hạn đo
+
+- Cold-start được ghi từ lúc tạo process đến khi người dùng xác nhận UI thực sự sẵn sàng; đây là phép đo có mốc xác nhận thủ công, không phải phép đo tự động từ first-paint.
+- CPU là phần trăm tổng năng lực logical processors của máy; Working Set và Private Memory là tổng tiến trình root cùng các descendant được phát hiện qua Windows process parent IDs. Tiến trình liên quan nhưng không thuộc cây descendant có thể không được tính.
+- Sampling process tree và screenshot là công cụ baseline, không phải profiler/benchmark chuyên dụng; dùng cùng máy, cùng phiên bản Windows, DPI và workload khi so sánh.
+- Chưa có runtime screenshot/metrics thực tế trong commit này. P0 vẫn mở cho đến khi collector được chạy trên máy Windows.
+
+### Kiểm chứng source
+
+Windows build workflow có bước parse PowerShell bằng `System.Management.Automation.Language.Parser`; xác nhận cú pháp sẽ được thực hiện trên Windows runner. Chưa tuyên bố script đã chạy thành công trên desktop người dùng.
