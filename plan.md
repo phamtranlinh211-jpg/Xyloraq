@@ -752,7 +752,9 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 9. Keep Computer Control deliberately utilitarian: disabled-by-default state, clear Stop control, screen-capture status, exact prepared action, approval and result. Never delay or decorate Emergency Stop with animation.
 10. Keep MCP server state visibly separate: configured, connected, trusted, enabled and tool-approved are different facts and must not collapse into one green “connected” badge.
 
-**Exit:** every page shares the same shell and component language; a user can reach primary actions with mouse or keyboard; the 980 px minimum window has no clipped or overlapping controls.
+**Source exit:** every implemented page uses the shared shell/header, active project context where relevant, page states and responsive toolbar/modal rules; existing primary actions are reachable through the mouse and the Ctrl+K palette.
+
+**Final acceptance gate:** verify every page at 980 px and relevant DPI/theme combinations, then confirm mouse/keyboard reachability, no clipping/overlap, focus return and Narrator/screen-reader announcements on the Windows runtime. This remains intentionally unverified until the consolidated test pass.
 
 #### P3 — Add a motion system, not decorative motion everywhere
 
