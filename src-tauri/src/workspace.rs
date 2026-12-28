@@ -10,7 +10,7 @@ use sqlx::FromRow;
 use tauri::State;
 use uuid::Uuid;
 
-use crate::storage::DatabaseState;
+use crate::{diagnostics::DiagnosticsLogState, storage::DatabaseState};
 
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_PROJECT_NAME_CHARS: usize = 120;
@@ -226,7 +226,8 @@ pub async fn get_storage_status(db: State<'_, DatabaseState>) -> Result<StorageS
 }
 
 #[tauri::command]
-pub async fn backup_database(db: State<'_, DatabaseState>) -> Result<String, String> {
+pub async fn backup_database(db: State<'_, DatabaseState>, diagnostics: State<'_, DiagnosticsLogState>) -> Result<String, String> {
+    diagnostics.track_async("database", "backup", async {
     let selected = tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
             .set_title("Save Xyloraq database backup")
@@ -342,10 +343,12 @@ pub async fn backup_database(db: State<'_, DatabaseState>) -> Result<String, Str
         backup_size,
         destination.display()
     ))
+    }).await
 }
 
 #[tauri::command]
-pub async fn check_database_integrity(db: State<'_, DatabaseState>) -> Result<String, String> {
+pub async fn check_database_integrity(db: State<'_, DatabaseState>, diagnostics: State<'_, DiagnosticsLogState>) -> Result<String, String> {
+    diagnostics.track_async("database", "integrity_check", async {
     db.pool().await?;
     let report = crate::storage::inspect_database_file(db.database_path()).await?;
     if report.ok {
@@ -360,10 +363,12 @@ pub async fn check_database_integrity(db: State<'_, DatabaseState>) -> Result<St
             report.foreign_key_violations
         ))
     }
+    }).await
 }
 
 #[tauri::command]
-pub async fn verify_database_backup() -> Result<String, String> {
+pub async fn verify_database_backup(diagnostics: State<'_, DiagnosticsLogState>) -> Result<String, String> {
+    diagnostics.track_async("database", "backup_verify", async {
     let selected = tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
             .set_title("Verify a Xyloraq database backup")
@@ -386,10 +391,12 @@ pub async fn verify_database_backup() -> Result<String, String> {
             report.foreign_key_violations
         ))
     }
+    }).await
 }
 
 #[tauri::command]
-pub async fn stage_database_restore(db: State<'_, DatabaseState>) -> Result<String, String> {
+pub async fn stage_database_restore(db: State<'_, DatabaseState>, diagnostics: State<'_, DiagnosticsLogState>) -> Result<String, String> {
+    diagnostics.track_async("database", "restore_stage", async {
     let selected = tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
             .set_title("Choose a verified Xyloraq database backup")
@@ -407,18 +414,21 @@ pub async fn stage_database_restore(db: State<'_, DatabaseState>) -> Result<Stri
         "Restore staged successfully from schema v{}. Close and reopen Xyloraq to apply it. Changes made after the selected backup will be replaced by the snapshot; a pre-restore safety copy of the current database will be retained.",
         schema_version
     ))
+    }).await
 }
 
 #[tauri::command]
 pub async fn cancel_staged_database_restore(
-    db: State<'_, DatabaseState>,
+    db: State<'_, DatabaseState>, diagnostics: State<'_, DiagnosticsLogState>,
 ) -> Result<String, String> {
+    diagnostics.track_async("database", "restore_cancel", async {
     let changed = crate::storage::cancel_staged_database_restore(db.database_path()).await?;
     if changed {
         Ok("The staged database restore was cancelled or its interrupted transition was rolled back. The active database was not overwritten.".to_string())
     } else {
         Ok("There is no staged database restore to cancel.".to_string())
     }
+    }).await
 }
 
 #[tauri::command]
