@@ -1731,9 +1731,14 @@ pub async fn execute_approved_mcp_tool(
 pub(crate) async fn execute_agent_mcp_tool(
     database: &DatabaseState,
     state: &McpState,
+    diagnostics: &DiagnosticsLogState,
     execution_id: &str,
 ) -> Result<McpToolApprovalRecord, String> {
-    execute_approved_mcp_tool_inner(database, state, execution_id, true).await
+    diagnostics
+        .track_async("mcp", "agent_tool_execute", async {
+            execute_approved_mcp_tool_inner(database, state, execution_id, true).await
+        })
+        .await
 }
 
 async fn execute_approved_mcp_tool_inner(
