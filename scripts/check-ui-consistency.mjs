@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
+export function validateUiConsistency({ version, app, appPreferences, toastHook, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -166,6 +166,17 @@ export function validateUiConsistency({ version, app, appPreferences, styleEntry
     && appPreferences.includes('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))')
     && appPreferences.includes('resetSidebarPreferredWidth'),
     'App must delegate theme, motion and sidebar preference state/persistence to the focused preferences hook.');
+  requireCheck(app.includes('import { useToast } from "./hooks/useToast";')
+    && app.includes('const { toast, showToast, dismissToast } = useToast();')
+    && !app.includes('setToast(')
+    && !app.includes('interface ToastMessage')
+    && toastHook.includes('export function useToast()')
+    && toastHook.includes('const [toast, setToast] = useState<ToastMessage | null>(null)')
+    && toastHook.includes('const showToast = useCallback((text: string)')
+    && toastHook.includes('const dismissToast = useCallback(() =>')
+    && toastHook.includes('window.setTimeout(() => setToast(null), 4200)')
+    && toastHook.includes('return { toast, showToast, dismissToast };'),
+    'App must delegate notification state, dismissal and auto-expiry to the focused toast hook.');
   requireCheck((app.match(/versionLabel=\{runtimeInfo\?\.appVersion \?\? "([^"]+)"\}/g) ?? []).length === 1
     && app.includes(`versionLabel={runtimeInfo?.appVersion ?? "${version}"}`),
   'The title-bar version fallback must match package.json.');
@@ -834,6 +845,8 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.appPreferences = 'function readThemePreference(): ThemePreference; function readMotionPreference(): MotionPreference; function readSidebarCollapsed(): boolean; function readSidebarWidth(): number | null; window.matchMedia("(prefers-color-scheme: dark)"); window.addEventListener("resize", updateViewportWidth, { passive: true }); window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference); document.documentElement.dataset.motionPreference = motionPreference; window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed)); resetSidebarPreferredWidth';
   fixture.app += 'import { useAppPreferences } from "./hooks/useAppPreferences"; const { dark, themePreference, setThemePreference, motionPreference, setMotionPreference } = useAppPreferences();';
   fixture.styleEntry = '@import "./tokens-base.css";\n@import "./shell-layout.css";\n@import "./feature-styles.css";\n@import "./shared-components.css";';
+  fixture.toastHook = 'export function useToast() { const [toast, setToast] = useState<ToastMessage | null>(null); const showToast = useCallback((text: string) => setToast({ id: Date.now(), text }), []); const dismissToast = useCallback(() => setToast(null), []); window.setTimeout(() => setToast(null), 4200); return { toast, showToast, dismissToast }; }';
+  fixture.app += 'import { useToast } from "./hooks/useToast"; const { toast, showToast, dismissToast } = useToast();';
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
   fixture.providerHubPanel = 'runtimeReady && accountsLoading; runtimeReady && accountsError; runtimeReady && !accountsLoading && !accountsError && accounts.length === 0; onRetry={onRetryAccounts}; !runtimeReady ? "Available in the native desktop app."';
@@ -855,6 +868,8 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.agentTasksPage += ' loadError && ( retryLabel="Retry refresh" context={activeProjectName}';
   const unsafe = [
     ['App no longer delegates preferences to the focused hook', { ...fixture, app: fixture.app.replace('} = useAppPreferences();', '} = useLegacyPreferences();') }],
+    ['App stores notification state outside the toast hook', { ...fixture, app: fixture.app.replace('const { toast, showToast, dismissToast } = useToast();', 'const [toast, setToast] = useState(null);') }],
+    ['toast hook no longer auto-dismisses notifications', { ...fixture, toastHook: fixture.toastHook.replace('window.setTimeout(() => setToast(null), 4200);', '') }],
     ['stylesheet imports layers in a different cascade order', { ...fixture, styleEntry: fixture.styleEntry.replace('@import "./feature-styles.css";\n@import "./shared-components.css";', '@import "./shared-components.css";\n@import "./feature-styles.css";') }],
     ['motion preference persistence removed from preferences hook', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)', 'window.localStorage.setItem("motion", motionPreference)') }],
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
@@ -1077,6 +1092,7 @@ const errors = validateUiConsistency({
   pluginsPanel: read('src/components/PluginsPanel.tsx'),
   providerHubPanel: read('src/components/ProviderHubPanel.tsx'),
   appPreferences: read('src/hooks/useAppPreferences.ts'),
+  toastHook: read('src/hooks/useToast.ts'),
   styleEntry: read('src/styles/index.css'),
   styles: [
     'tokens-base.css',
