@@ -15,6 +15,8 @@ import {
   X,
 } from "lucide-react";
 import type { AiModel, ProjectRecord } from "../lib/types";
+import PageHeading from "./PageHeading";
+import PageStateNotice from "./PageStateNotice";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
 import type {
   AgentStepRecord,
@@ -72,6 +74,7 @@ export default function AgentTasksPage({
   const [showCreate, setShowCreate] = useState(false);
   const taskProjectSelectRef = useRef<HTMLSelectElement | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [planInFlight, setPlanInFlight] = useState(false);
   const [toolTurnInFlight, setToolTurnInFlight] = useState(false);
@@ -98,6 +101,7 @@ export default function AgentTasksPage({
   const refresh = useCallback(async () => {
     if (!runtimeReady) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       const [taskList, approvalList] = await Promise.all([
@@ -106,8 +110,11 @@ export default function AgentTasksPage({
       ]);
       setTasks(taskList);
       setApprovals(approvalList);
+      setLoadError(null);
     } catch (error) {
-      onToast(`Could not refresh agent tasks: ${errorText(error)}`);
+      const message = errorText(error);
+      setLoadError(message);
+      onToast(`Could not refresh agent tasks: ${message}`);
     } finally {
       setLoading(false);
     }
@@ -427,11 +434,7 @@ export default function AgentTasksPage({
   return (
     <div className="secondary-page">
       <div className="secondary-page-scroll">
-        <div className="secondary-page-heading">
-          <span className="eyebrow">AGENT RUNTIME</span>
-          <h1>Tasks</h1>
-          <p>Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation always requires explicit approval.</p>
-        </div>
+        <PageHeading className="secondary-page-heading" eyebrow="AGENT RUNTIME" title="Tasks" description="Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation always requires explicit approval." />
 
         {!selectedTask ? (
           <>
@@ -442,6 +445,10 @@ export default function AgentTasksPage({
                 <button className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)}><Plus size={15} /> New task</button>
               </div>
             </div>
+
+            {loadError && (
+              <PageStateNotice kind="error" title="Task records could not be refreshed" description={loadError} onRetry={() => void refresh()} retryLabel="Retry refresh" />
+            )}
 
             {loading && (
               <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
@@ -501,7 +508,7 @@ export default function AgentTasksPage({
                   );
                 })}
               </div>
-            ) : loading ? null : (
+            ) : loading || loadError ? null : (
               <div className="empty-page-card"><div className="empty-page-icon"><ListTodo size={23} /></div><h3>No tasks yet</h3><p>Create a task under a project to start recording its goal, plan steps and tool approvals.</p><button className="secondary-button" type="button" onClick={() => setShowCreate(true)}><Plus size={14} /> Create first task</button></div>
             )}
           </>
