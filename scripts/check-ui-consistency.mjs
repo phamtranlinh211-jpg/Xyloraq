@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -202,6 +202,20 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && toastHook.includes('window.setTimeout(() => setToast(null), 4200)')
     && toastHook.includes('return () => window.clearTimeout(timeout)'),
     'Toast state, timeout cleanup and dismissal must be owned by the isolated notification hook.');
+  requireCheck(tauriCommands.includes('export interface TauriCommandMap {')
+    && tauriCommands.includes('get_runtime_info: { args: NoArgs; result: NativeRuntimeInfo }')
+    && tauriCommands.includes('list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] }')
+    && tauriCommands.includes('save_message:')
+    && tauriCommands.includes('send_provider_message: { args: { request: ProviderChatRequest }; result: void }')
+    && tauriCommands.includes('export function invokeTyped<K extends TauriCommandName>(')
+    && nativeRuntimeHook.includes('invokeTyped(invoke, "recover_agent_runtime", {})')
+    && workspaceCollections.includes('invokeTyped(invoke, "list_projects", {})')
+    && providerAccountsHook.includes('invokeTyped(invoke, "fetch_provider_models", {')
+    && projectActions.includes('invokeTyped(invoke, "mark_project_opened", {')
+    && libraryActions.includes('invokeTyped(invoke, "import_library_files", {')
+    && conversationActions.includes('invokeTyped(invoke, "load_conversation", {')
+    && chatStreaming.includes('invokeTyped(invoke, "send_provider_message", {'),
+    'High-traffic workspace, provider and chat IPC calls must use the typed command map and shared invoke adapter.');
   requireCheck(app.includes('import { useConversationActions } from "./lib/useConversationActions";')
     && app.includes('const { openConversation, startNewChat } = useConversationActions({')
     && !app.includes('const openConversation = useCallback(')
@@ -603,6 +617,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    tauriCommands: `export interface TauriCommandMap { get_runtime_info: { args: NoArgs; result: NativeRuntimeInfo }; list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] }; save_message: { args: SaveMessageInput; result: void }; send_provider_message: { args: { request: ProviderChatRequest }; result: void }; } export function invokeTyped<K extends TauriCommandName>(invoke, command, args) { return invoke(command, args); }`,
     conversationActions: `export function useConversationActions({ activeRequestId, activeProjectId }) { const openConversation = async (conversationId) => { await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }); const data = await invoke<ConversationData>("load_conversation", { conversationId }); mapPersistedMessages(data); setActiveRequestId(null); }; const startNewChat = async () => { const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId }); await refreshConversations(); setActiveRequestId(null); }; }`,
     nativeRuntimeHook: `import { mapPersistedMessages } from "./mapPersistedMessages"; export function useNativeRuntime({}) { const initializeNativeRuntime = async () => { invoke<NativeRuntimeInfo>("get_runtime_info"); invoke<StorageStatus>("get_storage_status"); invoke<{ interruptedTasks: number }>("recover_agent_runtime"); invoke<ConversationData>("load_conversation"); resolveInitialWorkspaceSelection(projectList, conversationList); if (!active) return; setWorkspaceRestoreComplete(true); invoke<ProviderStatus>("get_provider_status"); }; return () => { active = false; }; }`,
     persistedMessageMapper: `export function mapPersistedMessages(data: ConversationData): ChatMessage[] { return data.messages.map((message) => ({ status: message.status === "streaming" ? "error" : message.status })); }`,
@@ -872,6 +887,7 @@ const errors = validateUiConsistency({
   nativeRuntimeHook: read('src/lib/useNativeRuntime.ts'),
   persistedMessageMapper: read('src/lib/mapPersistedMessages.ts'),
   conversationActions: read('src/lib/useConversationActions.ts'),
+  tauriCommands: read('src/lib/tauriCommands.ts'),
   errorTextUtil: read('src/lib/errorText.ts'),
   workspacePersistence: read('src/lib/useWorkspacePersistence.ts'),
   paletteSearch: read('src/lib/paletteSearch.mjs'),
