@@ -56,6 +56,7 @@ function errorText(error: unknown): string {
 const THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";
 const MOTION_PREFERENCE_STORAGE_KEY = "xyloraq.motion-preference";
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";
+const SIDEBAR_WIDTH_STORAGE_KEY = "xyloraq.sidebar-width";
 const LAST_PROJECT_STORAGE_KEY = "xyloraq.last-project-id";
 const LAST_CONVERSATION_STORAGE_KEY = "xyloraq.last-conversation-id";
 
@@ -85,6 +86,33 @@ function readSidebarCollapsed(): boolean {
   }
 }
 
+function readSidebarWidth(): number | null {
+  try {
+    const stored = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
+    if (stored === null || stored.trim() === "") return null;
+    const width = Number(stored);
+    return Number.isSafeInteger(width) && width >= 224 && width <= 360 ? width : null;
+  } catch {
+    return null;
+  }
+}
+function getSidebarWidthBounds(viewportWidth: number): { min: number; max: number } {
+  if (viewportWidth <= 1050) return { min: 224, max: 256 };
+  if (viewportWidth <= 1280) return { min: 224, max: 300 };
+  return { min: 224, max: 360 };
+}
+
+function defaultSidebarWidth(viewportWidth: number): number {
+  if (viewportWidth <= 1050) return 224;
+  if (viewportWidth <= 1280) return 242;
+  return 258;
+}
+
+function clampSidebarWidth(width: number, viewportWidth: number): number {
+  const bounds = getSidebarWidthBounds(viewportWidth);
+  return Math.min(bounds.max, Math.max(bounds.min, Math.round(width)));
+}
+
 function readLastWorkspaceIdentifier(storageKey: string): string | null {
   try {
     const stored = window.localStorage.getItem(storageKey);
@@ -100,6 +128,7 @@ function mapPersistedMessages(data: ConversationData): ChatMessage[] {
     role: message.role,
     content: message.content,
     createdAt: message.createdAt,
+    model: message.model ?? undefined,
     status: message.status === "streaming" ? "error" : message.status,
     errorMessage: message.status === "streaming"
       ? "Xyloraq was closed before this response finished. The saved partial output is preserved."
@@ -110,6 +139,44 @@ function mapPersistedMessages(data: ConversationData): ChatMessage[] {
 export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
+  const [sidebarPreferredWidth, setSidebarPreferredWidth] = useState<number | null>(readSidebarWidth);
+  const sidebarPreferredWidthRef = useRef<number | null>(sidebarPreferredWidth);
+  const [viewportWidth, setViewportWidth] = useState<number>(() => window.innerWidth);
+  const sidebarWidthBounds = getSidebarWidthBounds(viewportWidth);
+  const compactSidebarWidth = viewportWidth <= 620 ? 58 : 70;
+  const preferredSidebarWidth = viewportWidth <= 820
+    ? compactSidebarWidth
+    : sidebarPreferredWidth === null
+      ? defaultSidebarWidth(viewportWidth)
+      : clampSidebarWidth(sidebarPreferredWidth, viewportWidth);
+  const sidebarWidth = viewportWidth <= 820
+    ? compactSidebarWidth
+    : sidebarCollapsed ? 70 : preferredSidebarWidth;
+  const sidebarCanResize = viewportWidth > 820 && !sidebarCollapsed;
+  const updateSidebarPreferredWidth = (width: number) => {
+    const nextWidth = clampSidebarWidth(width, viewportWidth);
+    sidebarPreferredWidthRef.current = nextWidth;
+    setSidebarPreferredWidth(nextWidth);
+  };
+  const persistSidebarPreferredWidth = () => {
+    const width = sidebarPreferredWidthRef.current;
+    if (width === null) return;
+    try {
+      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(width));
+    } catch {
+      // Keep the in-memory sidebar width when browser storage is unavailable.
+    }
+  };
+  const resetSidebarPreferredWidth = () => {
+    const nextWidth = defaultSidebarWidth(viewportWidth);
+    sidebarPreferredWidthRef.current = nextWidth;
+    setSidebarPreferredWidth(nextWidth);
+    try {
+      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(nextWidth));
+    } catch {
+      // Keep the in-memory sidebar width when browser storage is unavailable.
+    }
+  };
   const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
   const [motionPreference, setMotionPreference] = useState<MotionPreference>(readMotionPreference);
   const [systemPrefersDark, setSystemPrefersDark] = useState(false);
@@ -119,12 +186,21 @@ export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [createTaskRequested, setCreateTaskRequested] = useState(false);
+  const [openProjectCreateRequested, setOpenProjectCreateRequested] = useState(false);
+  const [focusProviderSetupRequested, setFocusProviderSetupRequested] = useState(false);
+  const [openMcpServerRequested, setOpenMcpServerRequested] = useState(false);
+  const [scanSkillsRequested, setScanSkillsRequested] = useState(false);
+  const [startTerminalRequested, setStartTerminalRequested] = useState(false);
+  const [captureComputerRequested, setCaptureComputerRequested] = useState(false);
   const searchDialogRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchReturnFocusRef = useRef<HTMLElement | null>(null);
   const [runtimeInfo, setRuntimeInfo] = useState<NativeRuntimeInfo | null>(null);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([]);
+  const [providerAccountsLoading, setProviderAccountsLoading] = useState(true);
+  const [providerAccountsError, setProviderAccountsError] = useState<string | null>(null);
   const [models, setModels] = useState<AiModel[]>([]);
   const [modelsLoadingByAccount, setModelsLoadingByAccount] = useState<Record<string, boolean>>({});
   const [modelErrorsByAccount, setModelErrorsByAccount] = useState<Record<string, string>>({});
@@ -137,6 +213,7 @@ export default function App() {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false);
+  const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null);
   const streamContentRef = useRef<Map<string, string>>(new Map());
   const persistTimersRef = useRef<Map<string, number>>(new Map());
   const persistWritesRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -145,6 +222,20 @@ export default function App() {
   const showToast = useCallback((text: string) => {
     setToast({ id: Date.now(), text });
   }, []);
+
+  const acknowledgeTaskCreateRequest = useCallback(() => {
+    setCreateTaskRequested(false);
+  }, []);
+
+  const acknowledgeProjectCreateRequest = useCallback(() => {
+    setOpenProjectCreateRequested(false);
+  }, []);
+
+  const acknowledgeProviderSetupRequest = useCallback(() => setFocusProviderSetupRequested(false), []);
+  const acknowledgeMcpServerRequest = useCallback(() => setOpenMcpServerRequested(false), []);
+  const acknowledgeSkillScanRequest = useCallback(() => setScanSkillsRequested(false), []);
+  const acknowledgeTerminalStartRequest = useCallback(() => setStartTerminalRequested(false), []);
+  const acknowledgeComputerCaptureRequest = useCallback(() => setCaptureComputerRequested(false), []);
 
   const nextProviderCatalogGeneration = useCallback((accountId: string) => {
     const next = (providerCatalogGenerationRef.current.get(accountId) ?? 0) + 1;
@@ -168,6 +259,12 @@ export default function App() {
       root.dataset.theme = themePreference;
     }
   }, [themePreference]);
+
+  useEffect(() => {
+    const updateViewportWidth = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", updateViewportWidth, { passive: true });
+    return () => window.removeEventListener("resize", updateViewportWidth);
+  }, []);
 
   useEffect(() => {
     try {
@@ -245,6 +342,20 @@ export default function App() {
     return list;
   }, []);
 
+  const retryWorkspaceLoad = useCallback(() => {
+    void Promise.all([refreshProjects(), refreshConversations(), refreshAttachments()])
+      .then(() => {
+        setWorkspaceLoadError(null);
+        setWorkspaceRestoreComplete(true);
+        showToast("Local workspace records refreshed.");
+      })
+      .catch((error) => {
+        const message = errorText(error);
+        setWorkspaceLoadError(message);
+        showToast(`Workspace refresh failed: ${message}`);
+      });
+  }, [refreshProjects, refreshConversations, refreshAttachments, showToast]);
+
   const invokeDatabaseAction = useCallback(async (command: string): Promise<string> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Database backup and recovery require the native Xyloraq desktop app.");
@@ -294,8 +405,22 @@ export default function App() {
 
   const refreshProviderAccounts = useCallback(async () => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) return [] as ProviderAccount[];
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    if (!isTauri()) {
+      setProviderAccountsLoading(false);
+      return [] as ProviderAccount[];
+    }
+    setProviderAccountsLoading(true);
+    setProviderAccountsError(null);
+    let accounts: ProviderAccount[];
+    try {
+      accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    } catch (error) {
+      setProviderAccountsError(errorText(error));
+      throw error;
+    } finally {
+      setProviderAccountsLoading(false);
+    }
+    // Keep the last successful list visible if a later refresh fails.
     setProviderAccounts(accounts);
 
     // Invalidate older refreshes so a late response cannot repopulate a removed account.
@@ -339,6 +464,12 @@ export default function App() {
     }
     return accounts;
   }, [nextProviderCatalogGeneration]);
+
+  const retryProviderAccounts = useCallback(() => {
+    void refreshProviderAccounts().catch((error) => {
+      showToast(`Provider accounts could not be loaded: ${errorText(error)}`);
+    });
+  }, [refreshProviderAccounts, showToast]);
 
   const saveProviderAccount = useCallback(async (input: SaveProviderAccountInput): Promise<ProviderAccount> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
@@ -475,10 +606,12 @@ export default function App() {
           if (savedProject) setActiveProjectId(savedProject.id);
         }
         if (!active) return;
+        setWorkspaceLoadError(null);
         setWorkspaceRestoreComplete(true);
       } catch (error) {
         if (active) {
           setStorageStatus(null);
+          setWorkspaceLoadError(errorText(error));
           setToast({ id: Date.now(), text: `Local storage could not be initialized: ${errorText(error)}` });
         }
       }
@@ -601,10 +734,13 @@ export default function App() {
   const importLibraryFiles = useCallback(async () => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Library import requires the native desktop app.");
-    const imported = await invoke<AttachmentRecord[]>("import_library_files", { projectId: null });
+    const imported = await invoke<AttachmentRecord[]>("import_library_files", { projectId: activeProjectId });
     await refreshAttachments();
-    if (imported.length) showToast(`${imported.length} file reference${imported.length === 1 ? "" : "s"} added to Library. File contents were not copied or uploaded.`);
-  }, [refreshAttachments, showToast]);
+    if (imported.length) {
+      const scope = activeProjectId ? "the active project" : "your personal Library";
+      showToast(`${imported.length} file reference${imported.length === 1 ? "" : "s"} added to ${scope}. File contents were not copied or uploaded.`);
+    }
+  }, [activeProjectId, refreshAttachments, showToast]);
 
   const removeLibraryAttachment = useCallback(async (attachmentId: string) => {
     const { invoke } = await import("@tauri-apps/api/core");
@@ -612,7 +748,11 @@ export default function App() {
     await refreshAttachments();
   }, [refreshAttachments]);
 
-  const sendMessage = useCallback(async (content: string, modelKey: string) => {
+  const sendMessage = useCallback(async (
+    content: string,
+    modelKey: string,
+    retryContext?: { assistantMessageId: string; userMessageId: string },
+  ) => {
     const selected = models.find((item) => item.key === modelKey);
     if (!runtimeInfo?.nativeRuntime || !storageStatus?.ready) {
       showToast("The native desktop runtime and local storage must be ready before sending a real request.");
@@ -628,24 +768,58 @@ export default function App() {
       return;
     }
 
+    const retryAssistant = retryContext
+      ? messages.find((message) => message.id === retryContext.assistantMessageId)
+      : undefined;
+    const retryUser = retryContext
+      ? messages.find((message) => message.id === retryContext.userMessageId)
+      : undefined;
+    const retryAssistantIndex = retryContext
+      ? messages.findIndex((message) => message.id === retryContext.assistantMessageId)
+      : -1;
+    const retryUserIndex = retryContext
+      ? messages.findIndex((message) => message.id === retryContext.userMessageId)
+      : -1;
+    if (retryContext && (
+      !activeConversationId
+      || retryAssistant?.role !== "assistant"
+      || retryUser?.role !== "user"
+      || retryAssistantIndex !== messages.length - 1
+      || retryAssistantIndex !== retryUserIndex + 1
+      || (retryAssistant.status !== "error" && retryAssistant.status !== "cancelled")
+    )) {
+      showToast("Only the latest failed or stopped response can be retried.");
+      return;
+    }
+
     const requestId = globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    const userId = `user-${requestId}`;
-    const assistantId = `assistant-${requestId}`;
+    const userId = retryUser?.id ?? `user-${requestId}`;
+    const assistantId = retryAssistant?.id ?? `assistant-${requestId}`;
     const now = Date.now();
-    const userMessage: ChatMessage = {
+    const userMessage: ChatMessage = retryUser ?? {
       id: userId,
       role: "user",
       content,
       createdAt: now,
+      model: modelKey,
       status: "complete",
     };
-    const assistantMessage: ChatMessage = {
-      id: assistantId,
-      role: "assistant",
-      content: "",
-      createdAt: now + 1,
-      status: "streaming",
-    };
+    const assistantMessage: ChatMessage = retryAssistant
+      ? {
+          ...retryAssistant,
+          content: "",
+          model: modelKey,
+          errorMessage: undefined,
+          status: "streaming",
+        }
+      : {
+          id: assistantId,
+          role: "assistant",
+          content: "",
+          createdAt: now + 1,
+          model: modelKey,
+          status: "streaming",
+        };
 
     let conversationId = activeConversationId;
     let invoke: typeof import("@tauri-apps/api/core").invoke;
@@ -658,42 +832,66 @@ export default function App() {
         setActiveConversationId(conversationId);
       }
 
-      await invoke<void>("save_message", {
-        input: {
-          id: userId,
-          conversationId,
-          role: "user",
-          content,
-          status: "complete",
-          model: modelKey,
-          createdAt: now,
-        },
-      });
-      await invoke<void>("save_message", {
-        input: {
-          id: assistantId,
-          conversationId,
-          role: "assistant",
+      if (retryAssistant) {
+        await invoke<void>("save_message", {
+          input: {
+            id: assistantId,
+            conversationId,
+            role: "assistant",
+            content: "",
+            status: "streaming",
+            model: modelKey,
+            createdAt: retryAssistant.createdAt,
+          },
+        });
+        await invoke<void>("update_message", {
+          messageId: assistantId,
           content: "",
           status: "streaming",
-          model: modelKey,
-          createdAt: now + 1,
-        },
-      });
+          errorMessage: null,
+        });
+      } else {
+        await invoke<void>("save_message", {
+          input: {
+            id: userId,
+            conversationId,
+            role: "user",
+            content,
+            status: "complete",
+            model: modelKey,
+            createdAt: now,
+          },
+        });
+        await invoke<void>("save_message", {
+          input: {
+            id: assistantId,
+            conversationId,
+            role: "assistant",
+            content: "",
+            status: "streaming",
+            model: modelKey,
+            createdAt: now + 1,
+          },
+        });
+      }
     } catch (error) {
       showToast(`Could not save this message locally: ${errorText(error)}`);
       return;
     }
 
-    const history = [
-      ...messages
-        .filter((message) => message.content.trim() && message.status !== "error" && message.status !== "cancelled")
-        .slice(-48)
-        .map((message) => ({ role: message.role, content: message.content })),
-      { role: "user", content },
-    ];
+    const historyEnd = retryUser ? retryUserIndex + 1 : messages.length;
+    const history = messages
+      .slice(0, historyEnd)
+      .filter((message) => message.content.trim() && message.status !== "error" && message.status !== "cancelled")
+      .slice(-48)
+      .map((message) => ({ role: message.role, content: message.content }));
+    if (!retryUser) history.push({ role: "user", content });
 
-    setMessages((current) => [...current, userMessage, assistantMessage]);
+    if (retryAssistant) {
+      setMessages((current) => current.map((message) => message.id === assistantId ? assistantMessage : message));
+    } else {
+      setMessages((current) => [...current, userMessage, assistantMessage]);
+    }
     setActiveRequestId(requestId);
     streamContentRef.current.set(assistantId, "");
 
@@ -797,6 +995,26 @@ export default function App() {
       void refreshConversations().catch((error) => console.error("Could not refresh recent conversations:", error));
     }
   }, [activeConversationId, activeProjectId, messages, models, providerAccounts, refreshConversations, runtimeInfo, showToast, storageStatus]);
+
+  const retryMessage = useCallback((assistantMessage: ChatMessage, userMessage: ChatMessage) => {
+    if (activeRequestId) {
+      showToast("Stop the current response before retrying another message.");
+      return;
+    }
+    const originalModelAvailable = Boolean(assistantMessage.model && models.some((model) => model.key === assistantMessage.model));
+    const retryModel = originalModelAvailable ? assistantMessage.model! : selectedModel;
+    if (!retryModel) {
+      showToast("Choose a model in the composer before retrying this response.");
+      return;
+    }
+    if (assistantMessage.model && !originalModelAvailable) {
+      showToast("The original model is no longer available. Retrying with the model currently selected in the composer.");
+    }
+    void sendMessage(userMessage.content, retryModel, {
+      assistantMessageId: assistantMessage.id,
+      userMessageId: userMessage.id,
+    });
+  }, [activeRequestId, models, selectedModel, sendMessage, showToast]);
 
   const stopMessage = useCallback(async () => {
     if (!activeRequestId) return;
@@ -991,6 +1209,38 @@ export default function App() {
         keywords: "personal workspace clear project",
       },
     ] : []),
+    ...(activePage === "projects" ? [{
+      id: "create-project",
+      label: "Create a project",
+      detail: "Open the project form and choose an existing local folder",
+      keywords: "new project workspace folder register",
+    }] : []),
+    ...(activePage === "tasks" ? [{
+      id: "create-task",
+      label: "Create a task",
+      detail: "Open the task record form in the current workspace",
+      keywords: "new task goal plan record",
+    }] : []),
+    ...(activePage === "accounts" && runtimeInfo?.nativeRuntime ? [{
+      id: "focus-provider-setup",
+      label: "Add or configure a provider account",
+      detail: "Focus the existing Provider Hub setup form",
+      keywords: "provider API key credentials account connect",
+    }] : []),
+    ...(activePage === "plugins" && runtimeInfo?.nativeRuntime ? [
+      { id: "open-mcp-server-form", label: "Add an MCP server", detail: "Open local server configuration; does not start the process", keywords: "mcp server add configure command" },
+      { id: "scan-skills", label: "Scan Skills folders", detail: "Refresh local Skills discovery for this project", keywords: "skills scan discover refresh folders" },
+    ] : []),
+    ...(activePage === "terminal" && runtimeInfo?.nativeRuntime ? [{
+      id: "start-terminal-session",
+      label: "Start Terminal session",
+      detail: "Start the selected project shell using current Terminal settings",
+      keywords: "start shell powershell cmd terminal",
+    }] : []),
+    ...(activePage === "computer" && runtimeInfo?.nativeRuntime ? [
+      { id: "capture-desktop", label: "Capture desktop", detail: "Take a one-time capture only while Computer Control is enabled", keywords: "screen screenshot observe capture" },
+      { id: "stop-computer", label: "Emergency Stop Computer Control", detail: "Stop control and discard pending approvals", keywords: "stop emergency disable cancel" },
+    ] : []),
     {
       id: "import-library-files",
       label: "Import files to Library",
@@ -1039,8 +1289,32 @@ export default function App() {
         .catch((error) => showToast(`Could not open the current project in Terminal: ${errorText(error)}`));
     } else if (actionId === "return-personal-workspace") {
       returnToPersonalWorkspace();
+    } else if (actionId === "create-project") {
+      setActivePage("projects");
+      setOpenProjectCreateRequested(true);
+    } else if (actionId === "create-task") {
+      setActivePage("tasks");
+      setCreateTaskRequested(true);
+    } else if (actionId === "focus-provider-setup") {
+      setFocusProviderSetupRequested(true);
+    } else if (actionId === "open-mcp-server-form") {
+      setOpenMcpServerRequested(true);
+    } else if (actionId === "scan-skills") {
+      setScanSkillsRequested(true);
+    } else if (actionId === "start-terminal-session") {
+      setStartTerminalRequested(true);
+    } else if (actionId === "capture-desktop") {
+      setCaptureComputerRequested(true);
+    } else if (actionId === "stop-computer") {
+      void (async () => {
+        const { invoke, isTauri } = await import("@tauri-apps/api/core");
+        if (!isTauri()) throw new Error("Emergency Stop requires the native desktop runtime.");
+        await invoke("computer_emergency_stop");
+        window.dispatchEvent(new Event("xyloraq-computer-stop"));
+        showToast("Emergency stop active. Pending approvals were discarded.");
+      })().catch((error) => showToast(`Emergency Stop failed: ${errorText(error)}`));
     } else if (actionId === "import-library-files") {
-      navigate("library");
+      if (activePage !== "library") navigate("library");
       void importLibraryFiles().catch((error) => showToast(`Could not import files to Library: ${errorText(error)}`));
     } else if (actionId === "theme-light") {
       setThemePreference("light");
@@ -1068,6 +1342,7 @@ export default function App() {
         <Sidebar
           activePage={activePage}
           collapsed={sidebarCollapsed}
+          width={sidebarWidth}
           onNavigate={navigate}
           onNewChat={() => void startNewChat()}
           onSelectConversation={(conversationId) => void openConversation(conversationId).catch((error) => showToast(`Could not open conversation: ${errorText(error)}`))}
@@ -1077,6 +1352,63 @@ export default function App() {
           activeProjectId={activeProjectId}
           conversations={conversations}
           projects={projects}
+        />
+        <div
+          className="sidebar-resize-handle"
+          role="separator"
+          aria-label="Resize sidebar"
+          aria-orientation="vertical"
+          aria-controls="main-sidebar"
+          aria-valuemin={sidebarCanResize ? sidebarWidthBounds.min : sidebarWidth}
+          aria-valuemax={sidebarCanResize ? sidebarWidthBounds.max : sidebarWidth}
+          aria-valuenow={sidebarWidth}
+          aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Home End"
+          aria-valuetext={`${sidebarWidth} pixels`}
+          aria-disabled={!sidebarCanResize}
+          tabIndex={sidebarCanResize ? 0 : -1}
+          title={sidebarCanResize
+            ? "Drag or use arrow keys to resize; double-click to reset"
+            : sidebarCollapsed
+              ? "Expand the sidebar to resize it"
+              : "Sidebar resizing is unavailable at this window width"}
+          onPointerDown={(event) => {
+            if (!sidebarCanResize) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (!sidebarCanResize || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            const sidebar = event.currentTarget.previousElementSibling;
+            if (!(sidebar instanceof HTMLElement)) return;
+            updateSidebarPreferredWidth(
+              event.clientX - sidebar.getBoundingClientRect().left,
+            );
+          }}
+          onPointerUp={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+            persistSidebarPreferredWidth();
+          }}
+          onPointerCancel={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+            persistSidebarPreferredWidth();
+          }}
+          onKeyDown={(event) => {
+            if (!sidebarCanResize) return;
+            let nextWidth = sidebarWidth;
+            if (event.key === "ArrowLeft") nextWidth -= event.shiftKey ? 32 : 16;
+            else if (event.key === "ArrowRight") nextWidth += event.shiftKey ? 32 : 16;
+            else if (event.key === "Home") nextWidth = sidebarWidthBounds.min;
+            else if (event.key === "End") nextWidth = sidebarWidthBounds.max;
+            else return;
+            event.preventDefault();
+            updateSidebarPreferredWidth(nextWidth);
+            persistSidebarPreferredWidth();
+          }}
+          onDoubleClick={resetSidebarPreferredWidth}
         />
 
         <main className="main-panel">
@@ -1092,10 +1424,9 @@ export default function App() {
                 mode={mode}
                 onModeChange={setMode}
                 onSend={sendMessage}
-                onAttach={() => {
-                  navigate("library");
-                  void importLibraryFiles().catch((error) => showToast(errorText(error)));
-                }}
+                onRetry={retryMessage}
+                libraryItemCount={attachments.length}
+                onImportLibraryFiles={importLibraryFiles}
                 onNavigate={navigate}
                 onToast={showToast}
                 runtimeReady={runtimeInfo?.nativeRuntime === true}
@@ -1108,6 +1439,8 @@ export default function App() {
             ) : activePage === "computer" ? (
               <ComputerControlPanel
                 runtimeReady={runtimeInfo?.nativeRuntime === true}
+                captureRequested={captureComputerRequested}
+                onCaptureRequestHandled={acknowledgeComputerCaptureRequest}
                 onToast={showToast}
               />
             ) : activePage === "tasks" ? (
@@ -1116,6 +1449,9 @@ export default function App() {
                 models={models}
                 selectedModel={selectedModel}
                 runtimeReady={runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true}
+                activeProjectId={activeProjectId}
+                createTaskRequested={createTaskRequested}
+                onCreateTaskRequestHandled={acknowledgeTaskCreateRequest}
                 onToast={showToast}
               />
             ) : activePage !== "terminal" ? (
@@ -1130,9 +1466,24 @@ export default function App() {
                 updaterConfigured={runtimeInfo?.updaterConfigured === true}
                 appVersion={runtimeInfo?.appVersion ?? "1.0.0"}
                 activeProjectId={activeProjectId}
+                activeProjectName={activeProjectName}
+                openProjectCreateRequested={openProjectCreateRequested}
+                onProjectCreateRequestHandled={acknowledgeProjectCreateRequest}
+                workspaceReady={workspaceRestoreComplete}
+                workspaceLoadError={workspaceLoadError}
+                onRetryWorkspace={retryWorkspaceLoad}
+                focusProviderSetupRequested={focusProviderSetupRequested}
+                onProviderSetupRequestHandled={acknowledgeProviderSetupRequest}
+                openMcpServerRequested={openMcpServerRequested}
+                onMcpServerRequestHandled={acknowledgeMcpServerRequest}
+                scanSkillsRequested={scanSkillsRequested}
+                onScanSkillsRequestHandled={acknowledgeSkillScanRequest}
                 onToast={showToast}
                 providerStatus={providerStatus}
                 providerAccounts={providerAccounts}
+                providerAccountsLoading={providerAccountsLoading}
+                providerAccountsError={providerAccountsError}
+                onRetryProviderAccounts={retryProviderAccounts}
                 models={models}
                 providerModelsLoading={modelsLoadingByAccount}
                 providerCatalogErrors={modelErrorsByAccount}
@@ -1170,6 +1521,8 @@ export default function App() {
               dark={dark}
               visible={activePage === "terminal"}
               runtimeReady={runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true}
+              startSessionRequested={startTerminalRequested}
+              onStartSessionRequestHandled={acknowledgeTerminalStartRequest}
               onToast={showToast}
             />
           </div>
@@ -1200,7 +1553,7 @@ export default function App() {
                     {filteredSearchActions.map((action) => (
                       <button type="button" key={action.id} data-search-result="true" onClick={() => runSearchAction(action.id)}>
                         <span className="search-result-copy"><strong>{action.label}</strong><small>{action.detail}</small></span>
-                        <span className="search-result-kind">Action ↵</span>
+                        <span className="search-result-kind">{action.id === "stop-computer" ? "F12" : "Enter ↵"}</span>
                       </button>
                     ))}
                   </div>

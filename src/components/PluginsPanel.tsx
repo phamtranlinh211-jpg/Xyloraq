@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import PageStateNotice from "./PageStateNotice";
 import {
   AlertTriangle,
   Check,
@@ -84,6 +85,10 @@ interface SkillContent {
 interface PluginsPanelProps {
   runtimeReady: boolean;
   activeProjectId: string | null;
+  openServerFormRequested: boolean;
+  onOpenServerFormRequestHandled: () => void;
+  scanSkillsRequested: boolean;
+  onScanSkillsRequestHandled: () => void;
   onToast: (message: string) => void;
 }
 
@@ -136,9 +141,20 @@ function parseEnvironment(raw: string): Record<string, string> {
   return output;
 }
 
-export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }: PluginsPanelProps) {
+export default function PluginsPanel({
+  runtimeReady,
+  activeProjectId,
+  openServerFormRequested,
+  onOpenServerFormRequestHandled,
+  scanSkillsRequested,
+  onScanSkillsRequestHandled,
+  onToast,
+}: PluginsPanelProps) {
   const [tab, setTab] = useState<ExtensionTab>("mcp");
   const [busy, setBusy] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [serverLoadError, setServerLoadError] = useState<string | null>(null);
+  const [skillsLoadError, setSkillsLoadError] = useState<string | null>(null);
   const [servers, setServers] = useState<McpServerRecord[]>([]);
   const [skills, setSkills] = useState<SkillRecord[]>([]);
   const [selectedServerId, setSelectedServerId] = useState("");
@@ -161,6 +177,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   const [skillSearch, setSkillSearch] = useState("");
   const [scanWarnings, setScanWarnings] = useState<string[]>([]);
   const mcpServerDetailRef = useRef<HTMLDivElement | null>(null);
+  const serverNameInputRef = useRef<HTMLInputElement | null>(null);
   const mcpLaunchCancelRef = useRef<HTMLButtonElement | null>(null);
   const mcpLaunchReturnFocusRef = useRef<HTMLElement | null>(null);
 
@@ -238,14 +255,30 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   }, []);
 
   const refreshAll = useCallback(async () => {
-    if (!runtimeReady || !isTauri()) return;
+    if (!runtimeReady || !isTauri()) {
+      setInitialLoading(false);
+      return;
+    }
     setBusy(true);
+    setServerLoadError(null);
+    setSkillsLoadError(null);
     try {
-      await Promise.all([refreshServers(), refreshSkills()]);
-    } catch (error) {
-      onToast(`Could not load extensions: ${errorText(error)}`);
+      const [serverResult, skillsResult] = await Promise.allSettled([refreshServers(), refreshSkills()]);
+      const errors: string[] = [];
+      if (serverResult.status === "rejected") {
+        const message = errorText(serverResult.reason);
+        setServerLoadError(message);
+        errors.push(`MCP servers: ${message}`);
+      }
+      if (skillsResult.status === "rejected") {
+        const message = errorText(skillsResult.reason);
+        setSkillsLoadError(message);
+        errors.push(`Skills: ${message}`);
+      }
+      if (errors.length) onToast(`Could not load extensions — ${errors.join(" · ")}`);
     } finally {
       setBusy(false);
+      setInitialLoading(false);
     }
   }, [runtimeReady, refreshServers, refreshSkills, onToast]);
 
@@ -502,6 +535,24 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
     return skills.filter((skill) => `${skill.name} ${skill.description} ${skill.scope}`.toLowerCase().includes(query));
   }, [skills, skillSearch]);
 
+  useEffect(() => {
+    if (!openServerFormRequested) return;
+    onOpenServerFormRequestHandled();
+    setTab("mcp");
+    setShowServerForm(true);
+  }, [openServerFormRequested, onOpenServerFormRequestHandled]);
+
+  useEffect(() => {
+    if (showServerForm) serverNameInputRef.current?.focus();
+  }, [showServerForm]);
+
+  useEffect(() => {
+    if (!scanSkillsRequested) return;
+    onScanSkillsRequestHandled();
+    setTab("skills");
+    void scanSkills();
+  }, [scanSkillsRequested, onScanSkillsRequestHandled]);
+
   if (!runtimeReady || !isTauri()) {
     return (
       <div className="extension-empty-state">
@@ -530,6 +581,12 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
             <button type="button" className="primary-button" onClick={() => setShowServerForm((value) => !value)}><Plus size={15} /> Add server</button>
           </div>
 
+          {(initialLoading || (busy && !servers.length)) && !servers.length ? (
+            <PageStateNotice kind="loading" title="Loading MCP servers" description="Reading local server configuration and discovered extension records." />
+          ) : serverLoadError ? (
+            <PageStateNotice kind="error" title="MCP server data could not be refreshed" description={serverLoadError} onRetry={() => void refreshAll()} retryLabel="Retry loading" />
+          ) : null}
+
           <div className="extension-security-note warning">
             <AlertTriangle size={17} />
             <p><strong>Starting an MCP server runs a local process.</strong> It runs with your Windows account permissions. Xyloraq never starts saved servers automatically; connect only commands you understand and trust.</p>
@@ -539,7 +596,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
             <form className="extension-form-card" onSubmit={(event) => void createServer(event)}>
               <div className="extension-form-title"><TerminalSquare size={16} /><div><strong>New local MCP server</strong><small>Stdio only in this release. Xyloraq calls a native executable (.exe) directly, such as node.exe with a server script path; it does not automatically invoke a shell for .cmd/.bat aliases.</small></div></div>
               <div className="extension-form-grid">
-                <label>Display name<input value={serverName} onChange={(event) => setServerName(event.target.value)} maxLength={80} placeholder="Filesystem tools" required /></label>
+                <label>Display name<input ref={serverNameInputRef} value={serverName} onChange={(event) => setServerName(event.target.value)} maxLength={80} placeholder="Filesystem tools" required /></label>
                 <label>Executable / command<input value={serverCommand} onChange={(event) => setServerCommand(event.target.value)} maxLength={512} placeholder="C:\\Program Files\\nodejs\\node.exe or C:\\Tools\\server.exe" required /></label>
               </div>
               <label>Arguments as JSON array<textarea rows={3} value={serverArgs} onChange={(event) => setServerArgs(event.target.value)} spellCheck={false} placeholder='["C:\\\\Path\\\\to\\\\server\\\\dist\\\\index.js"]' /></label>
@@ -550,9 +607,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
             </form>
           )}
 
-          {!servers.length && !busy ? (
-            <div className="extension-empty-state compact"><Plug size={22} /><h3>No MCP servers configured</h3><p>Add a local stdio MCP server. Its tools will remain unavailable until you inspect, trust and enable the server.</p><button type="button" className="secondary-button" onClick={() => setShowServerForm(true)}><Plus size={14} /> Add your first server</button></div>
-          ) : (
+          {servers.length ? (
             <div className="mcp-layout">
               <div className="mcp-server-list">
                 {servers.map((server) => (
@@ -614,7 +669,9 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
                 <div className="extension-empty-state compact"><Plug size={22} /><h3>Select an MCP server</h3><p>Choose a server to inspect its configuration, tools and permission state.</p></div>
               )}
             </div>
-          )}
+          ) : !initialLoading && !serverLoadError && !busy ? (
+            <div className="extension-empty-state compact"><Plug size={22} /><h3>No MCP servers configured</h3><p>Add a local stdio MCP server. Its tools will remain unavailable until you inspect, trust and enable the server.</p><button type="button" className="secondary-button" onClick={() => setShowServerForm(true)}><Plus size={14} /> Add your first server</button></div>
+          ) : null}
         </section>
       )}
       </div>
@@ -630,10 +687,15 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
           <div className="skills-location-card"><FolderOpen size={15} /><span><strong>User:</strong> ~/.agents/skills</span><span><strong>Project:</strong> .agents/skills</span><span><strong>App:</strong> Local app-data/skills</span></div>
           {scanWarnings.length > 0 && <div className="extension-warning-list"><strong>Scan warnings</strong>{scanWarnings.slice(0, 8).map((warning, index) => <small key={`${index}-${warning}`}>{warning}</small>)}{scanWarnings.length > 8 && <small>And {scanWarnings.length - 8} more warning(s).</small>}</div>}
           <div className="skills-list-toolbar"><div className="extension-search"><Search size={13} /><input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search skills" aria-label="Search skills" /></div><span>{skills.length} skill(s)</span></div>
+          {(initialLoading || (busy && !skills.length)) && !skills.length ? (
+            <PageStateNotice kind="loading" title="Loading Skills" description="Reading the registered local Skills catalog." />
+          ) : skillsLoadError ? (
+            <PageStateNotice kind="error" title="Skills could not be refreshed" description={skillsLoadError} onRetry={() => void refreshAll()} retryLabel="Retry loading" />
+          ) : null}
           {filteredSkills.length ? <div className="skills-list">{filteredSkills.map((skill) => <article className="skill-card" key={skill.id}>
             <div className="skill-card-main"><span className="skill-card-icon"><FileCode2 size={18} /></span><div><strong>{skill.name}</strong><small>{skill.description}</small><span className="skill-meta">{skill.scope} scope{skill.compatibility ? ` · ${skill.compatibility}` : ""}</span></div></div>
             <div className="skill-card-actions"><span className={`status-chip ${skill.enabled ? "ready" : skill.trusted ? "pending" : "danger"}`}>{skill.enabled ? "Enabled" : skill.trusted ? "Trusted · Off" : "Untrusted"}</span><button type="button" className="secondary-button" onClick={() => void previewSkill(skill)}>Preview</button>{!skill.trusted ? <button type="button" className="primary-button" onClick={() => void setSkillPermissions(skill, true, false)}>Trust</button> : <><button type="button" className="secondary-button" onClick={() => void setSkillPermissions(skill, false, false)}>Revoke</button><button type="button" className={skill.enabled ? "secondary-button" : "primary-button"} onClick={() => void setSkillPermissions(skill, true, !skill.enabled)}>{skill.enabled ? "Disable" : "Enable"}</button></>}<button type="button" className="icon-danger-button" onClick={() => void removeSkill(skill)} aria-label={`Remove ${skill.name} from catalog`} title="Remove from catalog"><Trash2 size={14} /></button></div>
-          </article>)}</div> : <div className="extension-empty-state compact"><Sparkles size={23} /><h3>No skills discovered</h3><p>Place a folder containing a valid SKILL.md in one of the supported locations, then scan again.</p><button type="button" className="secondary-button" onClick={() => void scanSkills()} disabled={busy}><RefreshCw size={14} /> Scan skill folders</button></div>}
+          </article>)}</div> : !initialLoading && !skillsLoadError && !busy ? <div className="extension-empty-state compact"><Sparkles size={23} /><h3>{skills.length ? "No matching skills" : "No skills discovered"}</h3><p>{skills.length ? "Try a different search term to find another skill." : "Place a folder containing a valid SKILL.md in one of the supported locations, then scan again."}</p><button type="button" className="secondary-button" onClick={() => void scanSkills()} disabled={busy}><RefreshCw size={14} /> Scan skill folders</button></div> : null}
           {skillPreview && <div className="skill-preview-card"><div className="skill-preview-header"><div><strong>{skillPreview.skill.name}</strong><small>{skillPreview.skill.trusted ? "Trusted skill" : "Untrusted preview · instructions are not activated"}</small></div><button type="button" className="icon-button" onClick={() => setSkillPreview(null)} aria-label="Close skill preview"><X size={15} /></button></div><pre>{skillPreview.content}</pre></div>}
         </section>
       )}

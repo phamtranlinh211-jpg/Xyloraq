@@ -14,11 +14,13 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import type { CSSProperties } from "react";
 import type { ConversationSummary, Page, ProjectRecord } from "../lib/types";
 
 interface SidebarProps {
   activePage: Page;
   collapsed: boolean;
+  width: number;
   onNavigate: (page: Page) => void;
   onNewChat: () => void;
   onSelectConversation: (conversationId: string) => void;
@@ -48,6 +50,7 @@ const mainNavigation: NavEntry[] = [
 export default function Sidebar({
   activePage,
   collapsed,
+  width,
   onNavigate,
   onNewChat,
   onSelectConversation,
@@ -59,7 +62,11 @@ export default function Sidebar({
   projects,
 }: SidebarProps) {
   return (
-    <aside id="main-sidebar" className={`sidebar ${collapsed ? "sidebar-collapsed" : ""}`}>
+    <aside
+      id="main-sidebar"
+      className={`sidebar ${collapsed ? "sidebar-collapsed" : ""}`}
+      style={{ "--sidebar-width": `${width}px` } as CSSProperties}
+    >
       <div className="sidebar-scroll-area">
         <div className="sidebar-top-brand">
           <span className="brand-mark">X</span>

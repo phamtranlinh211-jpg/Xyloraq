@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowUp,
+  ArrowDown,
+  Copy,
+  RefreshCw,
+  FileText,
   Bot,
   LoaderCircle,
   Square,
@@ -25,7 +29,9 @@ interface ChatWorkspaceProps {
   mode: WorkMode;
   onModeChange: (mode: WorkMode) => void;
   onSend: (message: string, model: string) => void;
-  onAttach: () => void;
+  onRetry: (assistantMessage: ChatMessage, userMessage: ChatMessage) => void;
+  libraryItemCount: number;
+  onImportLibraryFiles: () => Promise<void>;
   onNavigate: (page: Page) => void;
   onToast: (message: string) => void;
   runtimeReady: boolean;
@@ -57,7 +63,9 @@ export default function ChatWorkspace({
   mode,
   onModeChange,
   onSend,
-  onAttach,
+  onRetry,
+  libraryItemCount,
+  onImportLibraryFiles,
   onNavigate,
   onToast,
   runtimeReady,
@@ -68,9 +76,11 @@ export default function ChatWorkspace({
   onStop,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
+  const [libraryImportBusy, setLibraryImportBusy] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [showScrollToLatest, setShowScrollToLatest] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollRef = useRef(true);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -126,16 +136,50 @@ export default function ChatWorkspace({
     if (!hasMessages) {
       container.scrollTo({ top: 0, behavior: "auto" });
       shouldAutoScrollRef.current = true;
+      setShowScrollToLatest(false);
       return;
     }
 
-    if (!shouldAutoScrollRef.current) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    container.scrollTo({
-      top: container.scrollHeight,
-      behavior: reduceMotion ? "auto" : "smooth",
-    });
+    if (!shouldAutoScrollRef.current) {
+      setShowScrollToLatest(true);
+      return;
+    }
+
+    // Streaming updates arrive frequently. Instant follow avoids repeatedly
+    // restarting a smooth animation and preserves the user's scroll intent.
+    container.scrollTo({ top: container.scrollHeight, behavior: "auto" });
+    setShowScrollToLatest(false);
   }, [messages, hasMessages]);
+
+  function scrollToLatest() {
+    const container = chatScrollRef.current;
+    if (!container) return;
+    shouldAutoScrollRef.current = true;
+    setShowScrollToLatest(false);
+    container.scrollTo({ top: container.scrollHeight, behavior: "auto" });
+  }
+
+  async function importLibraryReferences() {
+    if (libraryImportBusy) return;
+    setLibraryImportBusy(true);
+    try {
+      await onImportLibraryFiles();
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : String(error));
+    } finally {
+      setLibraryImportBusy(false);
+    }
+  }
+
+  async function copyMessage(content: string) {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
+      await navigator.clipboard.writeText(content);
+      onToast("Message copied to clipboard.");
+    } catch {
+      onToast("Could not access the clipboard. Select the message text and copy it manually.");
+    }
+  }
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -181,7 +225,9 @@ export default function ChatWorkspace({
         onScroll={(event) => {
           const container = event.currentTarget;
           const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
-          shouldAutoScrollRef.current = distanceFromBottom <= 120;
+          const isAwayFromLatest = distanceFromBottom > 64;
+          shouldAutoScrollRef.current = !isAwayFromLatest;
+          setShowScrollToLatest((visible) => visible === isAwayFromLatest ? visible : isAwayFromLatest);
         }}
       >
         {!hasMessages ? (
@@ -226,20 +272,45 @@ export default function ChatWorkspace({
           </div>
         ) : (
           <div className="message-list">
-            {messages.map((message) => (
-              <article key={message.id} className={`message-row ${message.role}`}>
-                <div className={`message-avatar ${message.role}`}>
-                  {message.role === "user" ? "B" : <Sparkles size={15} />}
-                </div>
-                <div className="message-body">
-                  <div className="message-author">{message.role === "user" ? "You" : "Xyloraq"}{message.status === "streaming" && <span className="message-streaming-label"><LoaderCircle size={11} /> Generating</span>}</div>
-                  <div className={`message-text ${message.status === "error" ? "message-error" : ""}`}>{message.content || (message.status === "streaming" ? "Thinking..." : "")}</div>
-                  {message.status === "cancelled" && <div className="message-status-note">Response stopped by you. Partial output is preserved.</div>}
-                  {message.status === "error" && <div className="message-status-note error">{message.errorMessage || "The response did not complete successfully."}</div>}
-                </div>
-              </article>
-            ))}
+            {messages.map((message, index) => {
+              const previousMessage = index > 0 ? messages[index - 1] : undefined;
+              const canRetry = index === messages.length - 1
+                && (message.status === "error" || message.status === "cancelled");
+              const canCopy = Boolean(message.content.trim()) && message.status !== "streaming";
+              return (
+                <article key={message.id} className={`message-row ${message.role}`}>
+                  <div className={`message-avatar ${message.role}`}>
+                    {message.role === "user" ? "B" : <Sparkles size={15} />}
+                  </div>
+                  <div className="message-body">
+                    <div className="message-author">{message.role === "user" ? "You" : "Xyloraq"}{message.status === "streaming" && <span className="message-streaming-label"><LoaderCircle size={11} /> Generating</span>}</div>
+                    <div className={`message-text ${message.status === "error" ? "message-error" : ""}`}>{message.content || (message.status === "streaming" ? "Thinking..." : "")}</div>
+                    {message.status === "cancelled" && <div className="message-status-note">Response stopped by you. Partial output is preserved.</div>}
+                    {message.status === "error" && <div className="message-status-note error">{message.errorMessage || "The response did not complete successfully."}</div>}
+                    {(canCopy || (message.role === "assistant" && canRetry && previousMessage?.role === "user")) && (
+                      <div className="message-actions">
+                        {canCopy && (
+                          <button type="button" className="message-action-button" aria-label="Copy message" title="Copy message" onClick={() => void copyMessage(message.content)}>
+                            <Copy size={13} /> Copy
+                          </button>
+                        )}
+                        {message.role === "assistant" && canRetry && previousMessage?.role === "user" && (
+                          <button type="button" className="message-action-button" aria-label="Retry response" title="Retry the latest response" onClick={() => onRetry(message, previousMessage)}>
+                            <RefreshCw size={13} /> Retry
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
+        )}
+        {hasMessages && showScrollToLatest && (
+          <button type="button" className="chat-jump-to-latest" onClick={scrollToLatest}>
+            <ArrowDown size={14} /> Jump to latest
+          </button>
         )}
       </div>
 
@@ -261,11 +332,13 @@ export default function ChatWorkspace({
               <button
                 type="button"
                 className="composer-icon-button"
-                aria-label="Open Library and add files"
-                title="Open Library and manage local file references; files are not attached to this chat"
-                onClick={onAttach}
+                aria-label="Add local files to Library"
+                title="Choose files to add to the local Library. File contents are not attached to this message or sent to a model."
+                onClick={() => void importLibraryReferences()}
+                disabled={libraryImportBusy}
+                aria-busy={libraryImportBusy}
               >
-                <Plus size={18} />
+                {libraryImportBusy ? <LoaderCircle size={16} /> : <Plus size={18} />}
               </button>
               <span className="toolbar-divider" />
 
@@ -392,6 +465,10 @@ export default function ChatWorkspace({
             </div>
           </div>
         </form>
+        <div className="composer-library-status" role="status" aria-live="polite" aria-atomic="true">
+          <FileText size={13} />
+          <span>Library · {libraryItemCount.toLocaleString()} local reference{libraryItemCount === 1 ? "" : "s"} · Not attached to this message</span>
+        </div>
         <div className="composer-disclaimer">AI responses may be inaccurate. Review important actions before applying them.</div>
       </div>
     </div>

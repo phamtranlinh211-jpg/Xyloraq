@@ -24,6 +24,33 @@ import {
   X,
 } from "lucide-react";
 import type { ProjectRecord } from "../lib/types";
+import PageHeading from "./PageHeading";
+import PageStateNotice from "./PageStateNotice";
+
+const TERMINAL_PANEL_HEIGHT_STORAGE_KEY = "xyloraq.terminal-panel-height";
+const MIN_TERMINAL_PANEL_HEIGHT = 320;
+const MAX_TERMINAL_PANEL_HEIGHT = 640;
+
+function readTerminalPanelHeight(): number | null {
+  try {
+    const stored = window.localStorage.getItem(TERMINAL_PANEL_HEIGHT_STORAGE_KEY);
+    if (stored === null || stored.trim() === "") return null;
+    const height = Number(stored);
+    return Number.isSafeInteger(height) && height >= MIN_TERMINAL_PANEL_HEIGHT && height <= MAX_TERMINAL_PANEL_HEIGHT
+      ? height
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function clampTerminalPanelHeight(height: number): number {
+  return Math.min(MAX_TERMINAL_PANEL_HEIGHT, Math.max(MIN_TERMINAL_PANEL_HEIGHT, Math.round(height)));
+}
+
+function defaultTerminalPanelHeight(viewportHeight: number): number {
+  return clampTerminalPanelHeight(Math.min(560, Math.max(320, Math.round(viewportHeight * 0.42))));
+}
 
 interface TerminalWorkspaceProps {
   projects: ProjectRecord[];
@@ -32,6 +59,8 @@ interface TerminalWorkspaceProps {
   dark: boolean;
   visible: boolean;
   runtimeReady: boolean;
+  startSessionRequested: boolean;
+  onStartSessionRequestHandled: () => void;
   onToast: (message: string) => void;
 }
 
@@ -109,6 +138,8 @@ export default function TerminalWorkspace({
   dark,
   visible,
   runtimeReady,
+  startSessionRequested,
+  onStartSessionRequestHandled,
   onToast,
 }: TerminalWorkspaceProps) {
   const [selectedProjectId, setSelectedProjectId] = useState(activeProjectId ?? "");
@@ -122,6 +153,12 @@ export default function TerminalWorkspace({
   const [checkBusy, setCheckBusy] = useState(false);
   const [result, setResult] = useState<DeveloperCommandResult | null>(null);
   const [resultBusy, setResultBusy] = useState<string | null>(null);
+  const [terminalPanelPreferredHeight, setTerminalPanelPreferredHeight] = useState<number | null>(readTerminalPanelHeight);
+  const terminalPanelPreferredHeightRef = useRef<number | null>(terminalPanelPreferredHeight);
+  const [viewportHeight, setViewportHeight] = useState<number>(() => window.innerHeight);
+  const terminalPanelHeight = clampTerminalPanelHeight(
+    terminalPanelPreferredHeight ?? defaultTerminalPanelHeight(viewportHeight),
+  );
   const terminalHostRef = useRef<HTMLDivElement | null>(null);
   const approvalDialogRef = useRef<HTMLDivElement | null>(null);
   const approvalCancelRef = useRef<HTMLButtonElement | null>(null);
@@ -136,6 +173,47 @@ export default function TerminalWorkspace({
   const visibleRef = useRef(visible);
 
   const sessionRunning = session?.status === "running";
+  const displayedProjectId = session?.projectId ?? selectedProjectId;
+  const selectedProjectName = projects.find((project) => project.id === displayedProjectId)?.name
+    ?? (displayedProjectId ? "Unknown project" : "No project selected");
+  const sessionStatusClass = !session
+    ? "idle"
+    : sessionRunning
+      ? "running"
+      : /^(failed|error)/i.test(session.status) ? "error" : "stopped";
+  const sessionStatusLabel = session?.status ?? "Idle";
+
+  const updateTerminalPanelHeight = (height: number) => {
+    const nextHeight = clampTerminalPanelHeight(height);
+    terminalPanelPreferredHeightRef.current = nextHeight;
+    setTerminalPanelPreferredHeight(nextHeight);
+  };
+
+  const persistTerminalPanelHeight = () => {
+    const height = terminalPanelPreferredHeightRef.current;
+    if (height === null) return;
+    try {
+      window.localStorage.setItem(TERMINAL_PANEL_HEIGHT_STORAGE_KEY, String(height));
+    } catch {
+      // Keep the in-memory terminal panel height when browser storage is unavailable.
+    }
+  };
+
+  const resetTerminalPanelHeight = () => {
+    terminalPanelPreferredHeightRef.current = null;
+    setTerminalPanelPreferredHeight(null);
+    try {
+      window.localStorage.removeItem(TERMINAL_PANEL_HEIGHT_STORAGE_KEY);
+    } catch {
+      // Keep the in-memory default when browser storage is unavailable.
+    }
+  };
+
+  useEffect(() => {
+    const updateViewportHeight = () => setViewportHeight(window.innerHeight);
+    window.addEventListener("resize", updateViewportHeight, { passive: true });
+    return () => window.removeEventListener("resize", updateViewportHeight);
+  }, []);
 
   useEffect(() => {
     visibleRef.current = visible;
@@ -480,6 +558,31 @@ export default function TerminalWorkspace({
     }
   }
 
+  const startSessionRequestConsumedRef = useRef(false);
+
+  useEffect(() => {
+    if (!startSessionRequested) {
+      startSessionRequestConsumedRef.current = false;
+      return;
+    }
+    if (startSessionRequestConsumedRef.current) return;
+    startSessionRequestConsumedRef.current = true;
+    onStartSessionRequestHandled();
+    if (!selectedProjectId) {
+      onToast("Select a project in the Terminal toolbar before starting a session.");
+      return;
+    }
+    if (!runtimeReady) {
+      onToast("The native desktop runtime is required to start a Terminal session.");
+      return;
+    }
+    if (sessionRunning || sessionBusy) {
+      onToast("A Terminal session is already running or starting.");
+      return;
+    }
+    void startSession();
+  }, [startSessionRequested, selectedProjectId, runtimeReady, sessionRunning, sessionBusy, onStartSessionRequestHandled, onToast, startSession]);
+
   function appendResultToTerminal() {
     if (!result || !terminalRef.current) return;
     terminalRef.current.writeln(`\r\n\x1b[1;36m${result.commandLabel}\x1b[0m`);
@@ -489,17 +592,12 @@ export default function TerminalWorkspace({
 
   return (
     <section className="terminal-workspace">
-      <header className="terminal-page-header">
-        <div>
-          <span className="page-eyebrow">DEVELOPER ENVIRONMENT</span>
-          <h1>Terminal</h1>
-          <p>Interactive Windows shell, Git diagnostics and explicitly approved project checks.</p>
-        </div>
-        <div className="terminal-page-status">
-          <span className={`status-dot ${runtimeReady ? "connected" : "muted"}`} />
-          {runtimeReady ? "Native runtime ready" : "Desktop runtime required"}
-        </div>
-      </header>
+      <PageHeading className="terminal-page-header" eyebrow="DEVELOPER ENVIRONMENT" title="Terminal" description="Interactive Windows shell, Git diagnostics and explicitly approved project checks." context={projects.find((project) => project.id === selectedProjectId)?.name ?? null} contextLabel="WORKSPACE" trailing={<div className="terminal-page-status"><span className={`status-dot ${runtimeReady ? "connected" : "muted"}`} />{runtimeReady ? "Native runtime ready" : "Desktop runtime required"}</div>} />
+      {!runtimeReady ? (
+        <PageStateNotice kind="unavailable" title="Native desktop runtime required" description="Interactive shells and project diagnostics are available only in the installed Windows desktop app." />
+      ) : !projects.length ? (
+        <PageStateNotice kind="empty" title="No project workspace selected" description="Create a project and register an existing local folder before starting a Terminal session." />
+      ) : null}
 
       <div className="terminal-toolbar">
         <label className="terminal-select-wrap">
@@ -544,16 +642,70 @@ export default function TerminalWorkspace({
         </div>
       </div>
 
-      <div className="terminal-card">
+      <div id="terminal-session-panel" className="terminal-card" style={{ height: `${terminalPanelHeight}px` }}>
         <div className="terminal-card-header">
-          <div className="terminal-card-title"><TerminalSquare size={15} /><strong>{session ? `${session.shell === "cmd" ? "Command Prompt" : "PowerShell"} · ${session.status}` : "Terminal session"}</strong></div>
+          <div className="terminal-card-title">
+            <TerminalSquare size={15} />
+            <strong>{session ? (session.shell === "cmd" ? "Command Prompt" : "PowerShell") : "Terminal session"}</strong>
+            <span className="terminal-card-project" title={session?.workingDirectory ?? selectedProjectName}>{selectedProjectName}</span>
+          </div>
           <div className="terminal-card-meta">
+            <span className={`terminal-session-state terminal-session-state-${sessionStatusClass}`}>{sessionStatusLabel}</span>
+            <span className={`terminal-session-indicator ${sessionStatusClass}`} aria-hidden="true" />
             {session && <><span>PID {session.processId}</span><span><Clock3 size={12} /> {(session.maxLifetimeSeconds / 3600).toFixed(session.maxLifetimeSeconds % 3600 ? 1 : 0)}h max</span></>}
-            <span className={`terminal-session-indicator ${sessionRunning ? "running" : "idle"}`} />
           </div>
         </div>
         <div ref={terminalHostRef} className="terminal-xterm-host" aria-label="Interactive terminal" />
       </div>
+      <div
+        className="terminal-resize-handle"
+        role="separator"
+        aria-label="Resize terminal panel"
+        aria-orientation="horizontal"
+        aria-controls="terminal-session-panel"
+        aria-valuemin={MIN_TERMINAL_PANEL_HEIGHT}
+        aria-valuemax={MAX_TERMINAL_PANEL_HEIGHT}
+        aria-valuenow={terminalPanelHeight}
+        aria-valuetext={`${terminalPanelHeight} pixels high`}
+        aria-keyshortcuts="ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown Home End"
+        tabIndex={visible ? 0 : -1}
+        title="Drag or use arrow keys to resize; double-click to reset"
+        onPointerDown={(event) => {
+          if (!visible) return;
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (!visible || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          const panel = event.currentTarget.previousElementSibling;
+          if (!(panel instanceof HTMLElement)) return;
+          updateTerminalPanelHeight(event.clientY - panel.getBoundingClientRect().top);
+        }}
+        onPointerUp={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+          }
+          persistTerminalPanelHeight();
+        }}
+        onPointerCancel={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+          }
+          persistTerminalPanelHeight();
+        }}
+        onKeyDown={(event) => {
+          let nextHeight = terminalPanelHeight;
+          if (event.key === "ArrowUp") nextHeight -= event.shiftKey ? 48 : 16;
+          else if (event.key === "ArrowDown") nextHeight += event.shiftKey ? 48 : 16;
+          else if (event.key === "Home") nextHeight = MIN_TERMINAL_PANEL_HEIGHT;
+          else if (event.key === "End") nextHeight = MAX_TERMINAL_PANEL_HEIGHT;
+          else return;
+          event.preventDefault();
+          updateTerminalPanelHeight(nextHeight);
+          persistTerminalPanelHeight();
+        }}
+        onDoubleClick={resetTerminalPanelHeight}
+      />
 
       <div className="developer-tools-grid">
         <section className="developer-tool-card">

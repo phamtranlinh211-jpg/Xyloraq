@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -15,6 +15,8 @@ import {
   X,
 } from "lucide-react";
 import type { AiModel, ProjectRecord } from "../lib/types";
+import PageHeading from "./PageHeading";
+import PageStateNotice from "./PageStateNotice";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
 import type {
   AgentStepRecord,
@@ -31,6 +33,9 @@ interface AgentTasksPageProps {
   models: AiModel[];
   selectedModel: string;
   runtimeReady: boolean;
+  activeProjectId: string | null;
+  createTaskRequested: boolean;
+  onCreateTaskRequestHandled: () => void;
   onToast: (message: string) => void;
 }
 
@@ -48,7 +53,16 @@ function isTerminal(status: string): boolean {
   return ["completed", "failed", "cancelled", "interrupted"].includes(status);
 }
 
-export default function AgentTasksPage({ projects, models, selectedModel, runtimeReady, onToast }: AgentTasksPageProps) {
+export default function AgentTasksPage({
+  projects,
+  models,
+  selectedModel,
+  runtimeReady,
+  activeProjectId,
+  createTaskRequested,
+  onCreateTaskRequestHandled,
+  onToast,
+}: AgentTasksPageProps) {
   const [tasks, setTasks] = useState<AgentTaskSummary[]>([]);
   const [approvals, setApprovals] = useState<ToolApprovalRecord[]>([]);
   const [selectedTask, setSelectedTask] = useState<AgentTaskDetail | null>(null);
@@ -58,16 +72,37 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
   const [goal, setGoal] = useState("");
   const [stepTitle, setStepTitle] = useState("");
   const [showCreate, setShowCreate] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const taskProjectSelectRef = useRef<HTMLSelectElement | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const activeProjectName = projects.find((project) => project.id === activeProjectId)?.name ?? null;
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [planInFlight, setPlanInFlight] = useState(false);
   const [toolTurnInFlight, setToolTurnInFlight] = useState(false);
   const [toolRunProgress, setToolRunProgress] = useState(0);
   const plannerModel = models.find((model) => model.key === selectedModel) ?? null;
 
+  useEffect(() => {
+    if (!createTaskRequested) return;
+    setSelectedTask(null);
+    setLatestRun(null);
+    setShowCreate(true);
+    if (activeProjectId && projects.some((project) => project.id === activeProjectId)) {
+      setSelectedProject(activeProjectId);
+    } else if (projects.length === 1) {
+      setSelectedProject(projects[0].id);
+    }
+    onCreateTaskRequestHandled();
+  }, [createTaskRequested, activeProjectId, projects, onCreateTaskRequestHandled]);
+
+  useEffect(() => {
+    if (showCreate) taskProjectSelectRef.current?.focus();
+  }, [showCreate]);
+
   const refresh = useCallback(async () => {
     if (!runtimeReady) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       const [taskList, approvalList] = await Promise.all([
@@ -76,8 +111,11 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
       ]);
       setTasks(taskList);
       setApprovals(approvalList);
+      setLoadError(null);
     } catch (error) {
-      onToast(`Could not refresh agent tasks: ${errorText(error)}`);
+      const message = errorText(error);
+      setLoadError(message);
+      onToast(`Could not refresh agent tasks: ${message}`);
     } finally {
       setLoading(false);
     }
@@ -388,8 +426,8 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
   if (!runtimeReady) {
     return (
       <div className="secondary-page"><div className="secondary-page-scroll">
-        <div className="secondary-page-heading"><span className="eyebrow">AGENT RUNTIME</span><h1>Tasks</h1><p>Persistent task records and approval review.</p></div>
-        <div className="empty-page-card"><div className="empty-page-icon"><ListTodo size={23} /></div><h3>Native runtime required</h3><p>Open Xyloraq as a Windows desktop app to create and manage persisted agent tasks.</p></div>
+        <PageHeading className="secondary-page-heading" eyebrow="AGENT RUNTIME" title="Tasks" description="Persistent task records and approval review." context={activeProjectName} />
+        <PageStateNotice kind="unavailable" title="Native runtime required" description="Open Xyloraq as a Windows desktop app to create and manage persisted agent tasks." />
       </div></div>
     );
   }
@@ -397,11 +435,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
   return (
     <div className="secondary-page">
       <div className="secondary-page-scroll">
-        <div className="secondary-page-heading">
-          <span className="eyebrow">AGENT RUNTIME</span>
-          <h1>Tasks</h1>
-          <p>Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation always requires explicit approval.</p>
-        </div>
+        <PageHeading className="secondary-page-heading" eyebrow="AGENT RUNTIME" title="Tasks" description="Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation always requires explicit approval." context={activeProjectName} />
 
         {!selectedTask ? (
           <>
@@ -412,6 +446,10 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                 <button className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)}><Plus size={15} /> New task</button>
               </div>
             </div>
+
+            {loadError && (
+              <PageStateNotice kind="error" title="Task records could not be refreshed" description={loadError} onRetry={() => void refresh()} retryLabel="Retry refresh" />
+            )}
 
             {loading && (
               <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
@@ -424,7 +462,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               <form className="task-create-card" onSubmit={(event) => void createTask(event)}>
                 <div className="task-create-title"><ListTodo size={17} /><div><strong>Create a task record</strong><small>Choose a project workspace. This creates a persistent plan record, not an autonomous run.</small></div></div>
                 <label htmlFor="agent-task-project">Project workspace</label>
-                <select id="agent-task-project" value={selectedProject} onChange={(event) => setSelectedProject(event.target.value)} required>
+                <select ref={taskProjectSelectRef} id="agent-task-project" value={selectedProject} onChange={(event) => setSelectedProject(event.target.value)} required>
                   <option value="">Select a project</option>
                   {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                 </select>
@@ -471,7 +509,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                   );
                 })}
               </div>
-            ) : loading ? null : (
+            ) : loading || loadError ? null : (
               <div className="empty-page-card"><div className="empty-page-icon"><ListTodo size={23} /></div><h3>No tasks yet</h3><p>Create a task under a project to start recording its goal, plan steps and tool approvals.</p><button className="secondary-button" type="button" onClick={() => setShowCreate(true)}><Plus size={14} /> Create first task</button></div>
             )}
           </>
@@ -564,16 +602,54 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
             {selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert"><AlertTriangle size={15} /><div><strong>Manual recovery required</strong><p>This task cannot be resumed automatically. Resolve any uncertain tool outcomes and create a reviewed continuation rather than replaying prior actions.</p></div></div>}
 
             <section className="task-steps-section">
-              <div className="section-subheading"><div><h2>Plan steps</h2><p>Steps are persistent and reviewed manually. A Run Agent request is managed by the Rust runtime and may execute up to five bounded workspace actions for the current step; it pauses for file-write approval and never runs a shell command or grants itself access.</p></div></div>
-              {selectedTask.steps.length > 0 ? selectedTask.steps.map((step) => (
-                <article className="task-step-row" key={step.id}>
-                  <span className={`task-step-number step-${step.status}`}>{step.status === "completed" ? <Check size={13} /> : step.position}</span>
-                  <div className="task-step-copy"><strong>{step.title}</strong>{step.description && <small>{step.description}</small>}{step.resultSummary && <small className="task-step-result">{step.resultSummary}</small>}</div>
-                  <span className={`agent-task-status status-${step.status}`}>{statusLabel(step.status)}</span>
-                  {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" aria-label="Mark step complete" title="Mark step complete" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "completed")}><Check size={14} /></button>}
-                  {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" aria-label="Skip step" title="Skip step" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "skipped")}><X size={14} /></button>}
-                </article>
-              )) : <div className="task-empty-steps">No steps recorded. Generate an AI plan above or add the first step below.</div>}
+              <div className="section-subheading"><div><h2>Plan and execution timeline</h2><p>Each step keeps its recorded workspace actions and outcomes together. Approval and execution records remain read-only here.</p></div></div>
+              {selectedTask.steps.length > 0 ? selectedTask.steps.map((step) => {
+                const stepExecutions = selectedTask.toolExecutions.filter((tool) => tool.stepId === step.id);
+                return (
+                  <article className="task-step-row" key={step.id}>
+                    <span className={`task-step-number step-${step.status}`}>{step.status === "completed" ? <Check size={13} /> : step.position}</span>
+                    <div className="task-step-copy">
+                      <strong>{step.title}</strong>
+                      {step.description && <small>{step.description}</small>}
+                      {step.resultSummary && <small className="task-step-result">{step.resultSummary}</small>}
+                      {stepExecutions.length > 0 && (
+                        <div className="task-step-activity-list" role="group" aria-label={`Recorded actions for step ${step.position}`}>
+                          {stepExecutions.map((tool) => (
+                            <div className="task-step-activity" key={tool.id}>
+                              <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
+                              <div>
+                                <strong>{tool.toolName}</strong>
+                                <small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>
+                                {tool.errorMessage && <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>}
+                                {tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <span className={`agent-task-status status-${step.status}`}>{statusLabel(step.status)}</span>
+                    {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" aria-label="Mark step complete" title="Mark step complete" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "completed")}><Check size={14} /></button>}
+                    {["pending", "running"].includes(step.status) && <button className="icon-action-button" type="button" aria-label="Skip step" title="Skip step" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "skipped")}><X size={14} /></button>}
+                  </article>
+                );
+              }) : <div className="task-empty-steps">No steps recorded. Generate an AI plan above or add the first step below.</div>}
+              {selectedTask.toolExecutions.some((tool) => !tool.stepId || !selectedTask.steps.some((step) => step.id === tool.stepId)) && (
+                <div className="task-unassigned-executions" role="group" aria-label="Other recorded actions">
+                  <div className="task-unassigned-heading">Other recorded actions</div>
+                  {selectedTask.toolExecutions.filter((tool) => !tool.stepId || !selectedTask.steps.some((step) => step.id === tool.stepId)).map((tool) => (
+                    <div className="task-step-activity" key={tool.id}>
+                      <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
+                      <div>
+                        <strong>{tool.toolName}</strong>
+                        <small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>
+                        {tool.errorMessage && <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>}
+                        {tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
               {["queued", "planning", "ready", "running", "paused"].includes(selectedTask.task.status) && (
                 <form className="task-add-step-form" onSubmit={(event) => void addStep(event)}>
                   <input value={stepTitle} onChange={(event) => setStepTitle(event.target.value)} maxLength={180} placeholder="Add a plan step..." aria-label="New plan step title" />
@@ -581,18 +657,6 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                 </form>
               )}
             </section>
-
-            {selectedTask.toolExecutions.length > 0 && (
-              <section className="task-steps-section">
-                <div className="section-subheading"><div><h2>Execution journal</h2><p>Intent and outcome are recorded before and after tool execution.</p></div></div>
-                {selectedTask.toolExecutions.map((tool) => (
-                  <article className="task-journal-row" key={tool.id}>
-                    <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
-                    <div><strong>{tool.toolName}</strong><small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>{tool.errorMessage && <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>}{tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}</div>
-                  </article>
-                ))}
-              </section>
-            )}
           </>
         )}
       </div>

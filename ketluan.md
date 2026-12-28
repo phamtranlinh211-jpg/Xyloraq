@@ -1,3 +1,62 @@
+## P2 — Resizable shell, Terminal panel and contextual command palette (28/12/2026)
+
+Đã triển khai lát cắt P2 đầu tiên trên nhánh `ui/p1-theme-aware-chat-composer-2026-12-28`:
+
+- Sidebar có thể kéo đổi chiều rộng bằng chuột; có thể chỉnh bằng `ArrowLeft`/`ArrowRight`, tăng bước bằng `Shift`, và dùng `Home`/`End` để về giới hạn.
+- Double-click thanh chia để khôi phục chiều rộng mặc định theo breakpoint.
+- Chiều rộng được lưu trong local preference riêng, chỉ lưu số trong khoảng hợp lệ 224–360 px; lỗi/blocked storage không làm hỏng UI.
+- Breakpoint 980–1050 px giới hạn 224–256 px; 1051–1280 px giới hạn 224–300 px; rộng hơn giới hạn 224–360 px. <=820 px giữ sidebar icon-only và tắt resize rail.
+- Thanh resize sidebar dùng vùng thao tác 12 px, semantic accent, role separator, accessible name, aria values và keyboard focus. LocalStorage chỉ được ghi khi kết thúc thao tác kéo hoặc chỉnh bằng phím, không ghi đồng bộ theo từng mousemove.
+- Terminal session panel có chiều cao 320–640 px, lưu preference riêng, kéo bằng chuột, chỉnh bằng ArrowUp/ArrowDown/Home/End, double-click reset; ResizeObserver kích hoạt FitAddon để đồng bộ kích thước shell.
+- Header Terminal thể hiện tên project, shell và trạng thái phiên bằng chữ; Running/Error dùng semantic status colors. Git diagnostics và Project checks tiếp tục tách khỏi shell output.
+- Chat stream-follow dùng ngưỡng 64 px: khi người đọc ở gần cuối danh sách, nội dung mới được theo dõi bằng cuộn tức thời để tránh khởi động lại smooth animation theo từng token; khi người dùng cuộn lên, auto-follow dừng và hiện nút Jump to latest có focus indicator. Nhấn nút sẽ theo lại cuối danh sách.
+- Tasks detail kết hợp Plan steps và Execution history: tool execution được đặt dưới step tương ứng qua `stepId`; execution không có step hoặc step đã bị xóa được đưa vào Other recorded actions. Trạng thái, lỗi, timestamp và result JSON vẫn giữ nguyên; không đổi logic phê duyệt, thực thi hay persistence.
+- Command palette bổ sung action theo trang đang mở: Create project tại Projects và Create task tại Tasks. Hai action chỉ gọi lại state/form/handler đang có; không tạo luồng persistence thứ hai. Task form ưu tiên project hiện tại (hoặc project duy nhất), quay về danh sách nếu đang xem chi tiết task và focus trường chọn project; Project form focus tên project. Component acknowledge request sau khi nhận để tránh mở form ngoài ý muốn ở lần quay lại trang sau.
+- Mở rộng `scripts/check-ui-consistency.mjs` với source guards và negative fixtures cho sidebar/Terminal resizing, keyboard, focus, state identity, breakpoint và contextual action dispatch/form focus.
+- Cập nhật `task.md` và `plan.md`. Không tạo file tiến độ mới.
+
+**Ranh giới:** command palette mới có contextual creation cho Projects và Tasks; các action khác chỉ nên thêm khi có handler nghiệp vụ thực sự và phải bổ sung shortcut hint/keyboard contract cùng lúc. Chat hiện có pause/follow và jump-to-latest nhưng chưa bổ sung retry/copy actions hoặc test runtime cho hội thoại dài. App hiện chưa có right-side inspector/detail panel; không tạo preference rỗng cho panel chưa tồn tại. Terminal resize hiện điều chỉnh chiều cao session panel; Git diagnostics chưa được tách thành inspector độc lập.
+
+**Kiểm thử:** không chạy test script, CI hoặc Windows build theo yêu cầu gom vào một lượt kiểm thử tổng hợp sau P2/P3. Chưa xác nhận thao tác kéo sidebar/Terminal, Chat scroll threshold với lịch sử dài, keyboard, DPI, xterm FitAddon sau resize hoặc khôi phục preference sau restart trên Windows runtime.
+
+---
+
+## Hoàn tất P1 — Design System và shared controls (28/12/2026)
+
+Đã đóng phần triển khai source của P1 trên nhánh `ui/p1-theme-aware-chat-composer-2026-12-28`:
+
+- Hoàn chỉnh thang typography dùng chung: body 14 px, control 13 px, label 12 px và metadata 11 px. Nội dung Chat và mô tả công việc được đưa về body token; code/JSON/argv/terminal output và glyph/avatar giữ kích thước kỹ thuật/nhận diện riêng.
+- Chuẩn hóa semantic colors cho text, status, selected states, action shadows, dialog scrims và icon phụ; Light/Dark/System Dark/forced-colors có mapping tương ứng. Màu logo, provider identity, artwork và terminal surface giữ riêng có chủ đích.
+- Mở rộng spacing tokens theo nhịp 4 px/8 px (có nửa bước 6/10 px); gom radius cho controls/cards/dialogs/composer vào tokens.
+- Chuẩn hóa transition/disabled behavior và hit target tối thiểu 24 px cho các control phụ phổ biến.
+- Giữ nguyên luồng nghiệp vụ Chat, streaming, Agent, MCP và Computer Control.
+- Cập nhật `task.md` để đánh dấu toàn bộ phần P1 implementation là hoàn thành. Không tạo thêm file tiến độ.
+
+**Kiểm thử:** theo yêu cầu, không chạy test scripts, Quality CI hoặc Windows build trong đợt triển khai cuối P1 này. Gom toàn bộ kiểm thử vào một lượt sau, không lấy kết quả CI của commit cũ làm bằng chứng cho CSS mới.
+
+**Còn chờ ở lượt kiểm thử tổng hợp:** screenshot Light/Dark/System/High Contrast, DPI 100/125/150%, responsive 980–1920 px, keyboard/focus/Narrator, rendered contrast, reduced-motion và Windows installer/runtime acceptance. P1 source implementation đã đóng; các mục này là nghiệm thu runtime chứ không phải phần source P1 còn dang dở.
+
+---
+## Cập nhật P1 — Chat composer theme-aware surface và focus (28/12/2026)
+
+Đã đưa phần giao diện Chat composer về cùng hệ token Light/Dark/System/Windows High Contrast:
+
+- Thay bóng đổ viết cứng bằng `--elevation-composer`: palette riêng cho Light, Dark và system-Dark; tắt elevation trong `forced-colors`.
+- Focus của composer dùng `--focus-border` và `--focus-shadow`; placeholder dùng `--color-text-tertiary`.
+- Mở rộng `scripts/check-ui-consistency.mjs` với positive/negative fixtures cho Light/Dark/system-Dark, forced-colors, focus và placeholder.
+- Chuẩn hóa thêm 10 nhóm icon phụ về `--accent-strong` trên Chat, Projects, Plugins và Skills để tránh mỗi màn hình dùng một sắc xanh cố định.
+- Thêm 10 negative fixtures riêng cho từng nhóm icon; không thay đổi logic gửi tin, streaming hoặc state của Chat.
+
+**CI cho source commit `7d139c4d590c408d694b205abbb994f4c696d545` (đầy đủ thay đổi CSS + checker):**
+- Quality checks #347: **passed**. Bao gồm `check:ui-consistency`, `test:ui-consistency` (10 negative fixtures cho icon), installer guards, release-readiness, `verify:v1-source` và `npm run build`: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52264448037
+- Quality checks #348: **passed** trên HEAD `01097cb4c6e1a13c1c60f1baf8578582d4b864a5`, gồm UI consistency/self-test, installer và release-readiness guards, `verify:v1-source` và `npm run build`: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52264506547
+- PR HEAD hiện tại `961404918133b4f56a8e42703d75a02941d9ddce` là cập nhật tài liệu-only cho `ketluan.md` sau lượt CI #348; không có thay đổi source sau các lượt Quality đã pass.
+- Windows build #351 đang chạy trên đúng PR HEAD; chưa xác nhận Rust tests/Clippy, Tauri Windows build, NSIS/MSI packaging hoặc artifact upload thành công: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52264506531
+
+**Giới hạn nghiệm thu:** CI kiểm tra source không thay thế screenshot/keyboard walkthrough trên Windows. Light/Dark/High Contrast, hit target, focus order và Narrator vẫn cần kiểm tra runtime. PR #8 vẫn là Draft và chưa merge vào `main`.
+
+---
+
 ## Cập nhật triển khai — CI, lockfiles và SQLx security (27/12/2026)
 
 Đã khôi phục luồng CI trực tiếp trên `main`, sửa TypeScript/source guards và chuyển SQLite dependency sang nhánh SQLx mới hơn để xử lý advisory của SQLite bundled.
@@ -1899,3 +1958,52 @@ Quality #335 passed `check:ui-consistency` and all 11 behavior tests for the imp
 ### Ctrl+K screen-reader status fixture correction — 28/12/2026
 
 Quality #337 reported `Valid UI consistency fixture rejected` at the new live-region guard. App markup, real CSS and the source guard were aligned; only the valid synthetic `styles` fixture omitted the newly added `.search-result-announcement` visually-hidden rule. Đã thêm đúng rule (including clip/overflow/border behavior) to the valid fixture. The three negative live-region fixtures remain unchanged. This is test-fixture-only; no app behavior changed.
+
+
+### P2 — Chat message Copy and safe Retry — 28/12/2026
+
+Đã bổ sung hai thao tác ngay dưới mỗi tin nhắn:
+- **Copy:** sao chép phần nội dung văn bản hiện có (không lấy metadata hoặc thông báo trạng thái). Thành công/thất bại được phản hồi bằng toast; thao tác có tên truy cập và focus indicator.
+- **Retry:** chỉ xuất hiện với câu trả lời assistant mới nhất có trạng thái `error` hoặc `cancelled`, khi ngay trước đó là tin nhắn user tương ứng. Hệ thống dùng model key đã lưu nếu model còn trong catalog; nếu không, dùng model đang chọn trong composer và thông báo rõ.
+
+Retry cập nhật chính bản ghi assistant cũ (`messageId` giữ nguyên), giữ nguyên tin nhắn user ban đầu và lịch sử trước lượt đó; không chèn thêm một user message trùng lặp. Trước khi chạy vẫn kiểm tra runtime, local storage, model catalog và credential như luồng gửi bình thường. Khi bắt đầu retry, bản ghi assistant được chuyển về `streaming` và xóa error cũ; provider request vẫn đi qua cùng đường gửi/stream hiện tại.
+
+**Giới hạn:** không có retry cho câu trả lời đã hoàn tất hoặc các lượt cũ nằm giữa lịch sử; không tự động retry khi lỗi. Cần kiểm tra thực tế quyền Clipboard, trạng thái lỗi/hủy, model bị gỡ khỏi catalog và keyboard focus trên Windows ở đợt nghiệm thu tổng hợp. Không chạy test script, CI hoặc Windows build trong lát triển khai này theo yêu cầu giữ một đợt test cuối.
+
+
+### P2 — Chat composer: truthful Library reference state — 28/12/2026
+
+Đã chỉnh nút cộng trong Chat thành luồng thêm file vào Library ngay tại composer:
+- Mở native file picker trực tiếp, không chuyển người dùng khỏi Chat.
+- Nếu đang ở trong project, file reference được gắn với project đó; ở personal workspace thì thêm vào Library cá nhân.
+- Có trạng thái đang mở file picker và khóa nút trong lúc thao tác.
+- Composer hiển thị số lượng local references hiện có và ghi rõ **“Not attached to this message”**.
+
+Đây là quản lý Library reference chứ chưa phải prompt attachment. Backend chỉ lưu file path và metadata; Chat chưa đọc nội dung file, chưa thêm file vào provider message và không upload file. Giữ rõ ranh giới này để giao diện không tạo cảm giác model đã nhận được tài liệu. Để hỗ trợ đính kèm thật cần thiết kế riêng về quyền đọc file, giới hạn dung lượng/type, trích xuất an toàn và khả năng file input của từng provider/model.
+
+**Giới hạn:** count đang phản ánh danh sách tối đa 500 record mà lệnh list_attachments trả về; không phải chỉ số attachment của riêng cuộc trò chuyện. Prompt attachment thật và nghiệm thu Windows file picker vẫn chưa hoàn tất. Không chạy test script, CI hoặc Windows build trong lát này theo kế hoạch kiểm thử tổng hợp.
+
+### P2 — Shared page consistency and contextual actions — 28/12/2026
+
+Đã hoàn thiện phần source cho các màn hình hiện có:
+
+- PageHeading gom eyebrow, tiêu đề, mô tả, trailing context và active project/workspace chip; context hiển thị đúng trên Library, Plugins, Tasks và Terminal.
+- PageStateNotice phân biệt loading, unavailable, empty và error; lỗi có thông báo accessible và nút retry khi có handler an toàn.
+- Projects và Library không hiển thị empty state trước khi native workspace restore xong. Lỗi truy vấn dữ liệu được hiển thị và có thể thử tải lại các bản ghi local.
+- Tasks, Plugins và Computer Control có trạng thái lỗi tải riêng; Computer Control không giả định control đã disabled khi status chưa được đọc, có nút refresh status.
+- Search dialog và MCP launch dialog dùng token chiều rộng chung; header và state notice wrap ở viewport nhỏ. Toolbars hiện có giữ cơ chế wrap theo không gian sẵn có.
+- Ctrl+K bổ sung lệnh theo trang: focus Provider Hub setup, mở form cấu hình MCP (không tự chạy process), scan Skills, start Terminal session theo project đang chọn, capture một lần chỉ khi Computer Control status đã xác nhận enabled, và Emergency Stop gọi native command đã có rồi báo sự kiện cho panel hiện tại. Các bước approval hiện hữu vẫn giữ nguyên.
+
+**Phần được giữ ngoài phạm vi P2 source:** Library chỉ lưu local file path + metadata, không đọc/trích xuất nội dung và không đính kèm nội dung vào model prompt; chưa có provider-native file-input contract. Right-side inspector chưa có surface/selection detail hiện hữu để triển khai, nên layout preference được giữ lại đến khi có panel thật.
+
+**P2 Exit còn chờ nghiệm thu Windows:** kiểm tra đủ các page, keyboard/Narrator/focus return, clipping/overlap ở 980 px, các breakpoint và DPI/theme thực tế. Không chạy test script, CI hay Windows build trong giai đoạn triển khai này theo kế hoạch test tổng hợp.
+
+### P2 — Provider Hub, extension and first-load state closure — 28/12/2026
+
+Provider Hub separates the provider-account list request from per-account model-catalog requests. Accounts now shows loading, a retryable error when the local account-list command fails, and a true empty state only after a successful empty response. A failed refresh retains the last successfully loaded list; model-catalog errors remain scoped to each account.
+
+Tasks starts in an initial loading state before the first data response. Computer Control derives an initial pending status from native runtime readiness so an unknown state is not presented as disabled.
+
+Plugins tracks MCP server and Skills catalog failures independently. A refresh failure in one tab no longer marks the other tab broken; existing busy guards suppress false empty states during refresh or Skills scanning.
+
+**P2 implementation status:** source implementation for currently implemented desktop surfaces is closed. The remaining P2 exit gate is consolidated Windows runtime, responsive/DPI, keyboard/focus, Narrator and visual acceptance. Actual prompt-file attachment/content extraction and the non-existent right-side inspector remain explicitly deferred. Regression guards are updated but were not run; no tests, CI or Windows builds were run in this implementation phase.

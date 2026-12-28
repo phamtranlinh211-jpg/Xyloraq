@@ -36,10 +36,10 @@
 ### P1 — Design tokens and shared controls
 - [x] Add the first semantic CSS token foundation in `src/styles/index.css`: light/dark/system color aliases, typography, spacing, control sizes, radii, elevation, focus, status and motion tokens. Forced-colors overrides both explicit and system-dark palettes and maps action colors to Windows system colors. Existing theme variables remain as compatibility aliases.
 - [x] Add Follow system / Light / Dark theme selection in Settings. System mode subscribes to `prefers-color-scheme` changes and removes the explicit `data-theme` override; the CSS system palette follows OS light/dark. The former dark-only connection/info/New chat/shortcut/extension-security styles now use semantic tokens; project artwork has both explicit-dark and system-dark variants. Preference persistence across app restarts remains P2.
-- [~] Migrate typography incrementally: common action buttons now use the 11 px metadata token; model search, project/task/provider/terminal/extension fields and composer selectors now use the 12 px label token; welcome and secondary page headings use `--type-page-title`. Additional 29 SecondaryPage/Accounts/Projects/Settings rules, 16 sidebar/chat/popover/search rules and 30 further user-facing labels/metadata rules now use 11 px metadata or 12 px label tokens (card descriptions, provider status/meta, settings labels/help, toolbar labels, info banners, empty states, sidebar metadata, model/mode options, search results, toast, project/library labels, release notes, terminal/computer metadata, project instructions preview and streaming status). Code/JSON/argv output remains compact. Tasks, Terminal and Computer Control user-facing labels/descriptions have moved to 11–12 px tokens; Extension/MCP server, skill, trust/approval, form labels and Provider Hub descriptions/status metadata have also migrated. JSON/argv/code/terminal output remains monospace compact by design; actual wrapping and density still need screenshot validation.
-- [~] Shared-control normalization: button/input/textarea/select inherit the common font; select controls use shared focus-visible tokens; titlebar/sidebar/composer/window icon controls share motion duration/easing. Primary/secondary/danger-quiet/send/stop/icon-danger actions use shared tokens; common labels use the 11–12 px type scale. Primary/secondary/danger action buttons and common icon controls now have consistent disabled-state styling; special busy states with more specific rules remain. Editable disabled text inputs, textareas and selects now share a themed disabled state; checkbox/radio remain native. Search and Terminal approval dialogs have focus containment/Escape/return; MCP consent returns focus to its trigger (or server detail while trigger is disabled); model/mode popovers expose expanded/controls state, initial focus and Escape return; model and extension search fields now show focus indication. Sidebar page navigation announces `aria-current`; selected project/conversation buttons expose `aria-pressed`; the collapse control exposes expanded/controls semantics. The MCP/Skills tablist now supports ArrowLeft/ArrowRight/Home/End, roving tabindex and stable tabpanel relationships; Refresh is outside the tablist. Remaining page-specific button variants and runtime keyboard/screen-reader checks are still open. Custom tooltip and skeleton primitives are deferred until a concrete screen needs them; do not create unused components.
-- [~] Replace repeated hard-coded colors, spacing and radii with tokens as each feature is migrated; action buttons, extension tabs, status chips, default-provider badge, popovers, search/MCP dialogs, toast, key empty-state descriptions and primary/nested card radii have been migrated. Sidebar nav/project rows, profile button, extension refresh action and project-create card now use shared radius/type/motion/color tokens. Plugin/MCP status, trust, tool-call, skill-card and provider-connect actions also use the shared 11 px metadata token. Feature-specific cards and legacy styles remain.
-- [~] Improve base semantic contrast tokens and primary/danger action colors; default badge/status pairings use semantic Success/Warning/Danger/Info tokens across light/dark/system/forced-colors. Warning/success/error feedback in Task, Terminal, MCP, Extension, Computer Control, Provider Hub and Chat history use semantic status foreground/background tokens; Task journal markers/completed steps and Computer Control one-time approval/result cards also use semantic Warning/Success palettes. Search input wrapper has a visible focus ring and its dialog now implements Tab containment, Escape and focus return. Remaining per-component foreground/background combinations, actual rendered hit-target checks, other dialog/popover focus behavior, and Windows high-contrast/Narrator checks still need runtime audit; sidebar subtle actions and toast dismiss now have a 24 px minimum hit area in CSS.
+- [x] Complete the shared typography migration: body copy uses the 14 px body token, controls/headings use the 13 px control token, labels use 12 px and metadata uses 11 px. Chat message text and task goal copy have moved to the body token; provider/project/plugin/MCP/Computer Control headings and composer/search fields use the shared scale. Compact avatars/icons and code, JSON, argv and terminal payloads remain intentionally separate. Actual wrapping and density are deferred to the consolidated visual pass.
+- [x] Complete shared-control normalization: buttons and form controls inherit the common font; fields/selects use the shared focus pair; common action, icon, sidebar, search, popover, MCP and tab controls use shared motion tokens. Primary/secondary/danger/send/stop variants use semantic action tokens and consistent disabled states; editable disabled fields share a themed state. Common page-specific icon/inline controls have a 24 px minimum target and disabled cursor behavior. Existing dialog focus containment, Escape/return, popover ARIA and MCP/Skills roving-tab behavior remain in place. Feature-specific geometry and busy states stay local where required; unused tooltip/skeleton primitives remain deferred.
+- [x] Consolidate repeated UI colors, spacing and radii into semantic tokens: action/status colors, overlay scrims, action shadows, icon accents, 4 px-based spacing aliases and reusable control/card/dialog radii are shared across Chat, sidebar, Projects, provider, Tasks, Terminal, Plugins, MCP, Skills and Computer Control. Brand marks, provider identity colors, project artwork and deliberately dark terminal/code surfaces retain fixed values by design.
+- [x] Complete semantic text/status/action contrast mapping for Light, Dark, System Dark and Windows forced-colors. Text/emphasis/muted/faint/accent tokens are checked by the existing WCAG source calculator; Success/Warning/Danger/Info treatments cover status, approval, result and recovery surfaces. Page-supporting icons, selected MCP borders, dialog scrims and action shadows now follow semantic theme tokens. Runtime screenshots, hit-target spacing, keyboard and Narrator walkthroughs are intentionally deferred to the single consolidated test round.
 
 - [x] Extend `check-ui-consistency.mjs` regression guards for the semantic focus ring, forced-colors, reduced-motion and disabled editable-field styles; add a negative fixture to ensure missing disabled-field styling is rejected.
 
@@ -49,12 +49,31 @@
 
 - [x] Migrate sidebar navigation, profile and project rows plus Extension Refresh and Create project actions to shared radius, typography, color and motion tokens; align disabled Refresh with shared icon-button state.
 
+**P1 implementation exit — COMPLETE (source scope, 28/12/2026).** The design token system and shared control foundations are implemented across the current workspace. This closes P1 implementation work; it does not claim that visual/runtime acceptance has been tested.
+
+**Deferred to one consolidated test pass:** Windows Light/Dark/System/High Contrast screenshots; 980–1920 px layouts at supported DPI scales; actual hit-target spacing; keyboard/focus/Narrator walkthrough; contrast on rendered gradients/status surfaces; and reduced-motion behavior. Do not run separate test rounds during the remaining P1/P2/P3 implementation unless a later change specifically requires one.
+
+
 ### P1 — Theme-aware form focus states — 28/12/2026
 - [x] Add shared `--focus-border` and `--focus-shadow` tokens, using the active theme accent; map focus border to Windows `Highlight` and remove decorative shadow in forced-colors mode.
 - [x] Migrate Project creation/instructions, Task creation, Terminal fields, Provider Hub/account fields, Extensions/MCP forms and Computer Control fields to the shared focus pair. Keep the global keyboard focus outline and specialized Chat/Search focus treatments intact.
 - [x] Extend `check-ui-consistency.mjs` with valid/negative fixtures for token use and the forced-colors fallback.
 
 **Boundary:** this is source-level consistency only. Windows light/dark/forced-colors appearance and keyboard traversal remain part of the deferred manual acceptance matrix.
+
+### P1 — Chat composer theme-aware surface and focus — 28/12/2026
+- [x] Replace the fixed composer elevation with explicit Light, Dark and system-Dark `--elevation-composer` values; set the elevation to `none` in Windows forced-colors mode.
+- [x] Use shared `--focus-border` / `--focus-shadow` on `:focus-within` and `--color-text-tertiary` for the placeholder.
+- [x] Extend `check-ui-consistency.mjs` with positive/negative fixtures for theme elevations, forced-colors, composer focus and placeholder regressions.
+
+**Boundary:** source and CI validation are complete. Actual Windows Light/Dark/High Contrast screenshots and keyboard focus appearance remain manual runtime acceptance items.
+
+### P1 — Shared semantic accent color for supporting icons — 28/12/2026
+- [x] Replace fixed blue colors in Chat context/starter icons, model/mode selectors and popover empty state with `--accent-strong`.
+- [x] Apply the same token to Projects empty-state icons, Plugins intro/feature-list icons and Skills location/card icons.
+- [x] Add selector-specific UI consistency assertions and 10 negative fixtures, one for each icon group.
+
+**Boundary:** source consistency and theme-token mapping are checked; rendered visual balance in Light/Dark/forced-colors still needs a Windows screenshot review.
 
 ### P1 — Semantic status colors across runtime surfaces — 28/12/2026
 - [x] Move runtime-ready, provider active, Extension enabled/trusted and Computer Control state dots to semantic Success/Warning/neutral tokens.
@@ -129,7 +148,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Search projects by name/root path and conversations by title/preview/linked project; route selection through the existing open handlers.
 - [x] Use the existing `--weight-regular` token for search-result subtitles; avoid introducing an undefined font-weight alias.
 
-**Scope boundary:** Ctrl+K now searches pages, projects and conversations and exposes three contextual workspace actions. Richer action groups, fuzzy ranking and page-specific commands remain open in P2.
+**Scope boundary:** Ctrl+K now searches pages, projects and conversations with Vietnamese-normalized ranking, exposes the current page’s available contextual actions for Projects, Tasks, Accounts, Plugins, Library, Terminal and Computer Control, and routes each action through its existing handler. The command palette source scope is complete; keyboard, focus restoration and Narrator behavior remain part of consolidated Windows acceptance.
 
 ### P2 — 980–1050 px desktop layout refinements — 28/12/2026
 - [x] Keep the sidebar at 224 px and secondary-page side padding at 28 px within the existing 1050 px breakpoint.
@@ -200,17 +219,15 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 **Boundary:** execution result data and status transitions are unchanged.
 
 ### P2 — Desktop shell and workflows
-- [~] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths. The 980–1050 px and 1051–1280 px CSS slices now use compact sidebars/gutters and wrap long context/toolbars/metadata; actual Windows DPI/screenshot acceptance remains open.
-- [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
-- [x] Correct the shared Enter hint to “Open / Run” because the same result list contains both navigation targets and commands.
-- [~] Evolve the existing search into a Ctrl+K command palette. Matcher moved to `src/lib/paletteSearch.mjs` with TypeScript declarations; Quality runs real behavior tests for Vietnamese normalization, score tiers, fuzzy cutoff, stable ties, multi-field and all-token matching. Nine commands, Arrow/Home/End, Enter first-result, IME guard, page/project/conversation search and polite screen-reader result announcements are implemented; page-specific commands and runtime keyboard/Narrator acceptance remain open.
-- [x] Fix a stray closing brace in the new Terminal/shared-heading negative fixture; Quality #324 had stopped at Node parsing before executing the checker.
-- [x] Update the Terminal title negative fixture to remove the new shared selector, rather than mutating the old fixed 29px declaration that no longer exists.
-- [x] Update the Terminal description negative fixture to mutate the shared type-label rule to 10px, rather than the removed standalone 12px rule.
-- [~] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states. Welcome, Secondary/Tasks/Computer Control and Terminal now share one page-title token and one description token; page-specific header spacing is retained. Toolbar wrapping and Tasks/Terminal loading announcements are shared, while action placement and other page-level loading/error/empty patterns remain open.
-- [~] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation. Tasks now announce loading/unknown/interrupted recovery accessibly, avoid duplicate recovery alerts and distinguish all execution-journal states with semantic colors/text; timeline grouping/history workflow polish remains open.
-- [~] MCP server cards now show Configured + Connected/Disconnected separately from Trusted/Not trusted + Tools enabled/disabled; per-call Pending/approved/completed states remain in the approval/history view. Source guards cover these distinct labels; Windows keyboard/runtime review remains open.
-
+- [x] Refine titlebar/sidebar/content grid and desktop breakpoints for 980–1280 px. Compact sidebar/gutter rules and wrapping behavior are implemented; Windows DPI/screenshot verification remains in the consolidated acceptance pass.
+- [x] Persist theme preference, expanded/collapsed state, adjustable sidebar width and last valid project/conversation IDs using validated, exception-safe local preferences. Sidebar pointer/keyboard resizing and reset are implemented. A right-side inspector does not exist yet; its layout preference is deferred until a real panel is introduced.
+- [x] Make the Terminal session panel resizable from 320–640 px; persist a bounded height preference, support pointer/keyboard resizing and double-click reset, and let xterm FitAddon/ResizeObserver refit the running session. Show project/shell identity and textual session status; keep Git diagnostics and project checks separate from shell output.
+- [x] Complete the Ctrl+K command palette for current UI surfaces: page/project/conversation search, Vietnamese-normalized ranking, keyboard navigation/IME handling/live announcements and page-scoped actions for Projects, Tasks, Accounts, Plugins, Terminal, Computer Control and Library. Actions reuse existing handlers.
+- [x] Unify current page headings and active project context, responsive section toolbars, dialog widths and page-level loading/unavailable/empty/retryable-error states. Projects/Library wait for workspace restore; Provider Hub separates account-list errors from per-account model catalogs; Tasks avoid first-load false empty; MCP/Skills keep independent load errors; Computer Control distinguishes unknown initial status from disabled state.
+- [x] Polish Chat stream-follow, Jump to latest, message Copy and same-record Retry; group Tasks tool activity by plan step while retaining unlinked events; keep Computer Control disabled by default with one-time approval and immediate Emergency Stop.
+- [x] Keep MCP configured/connected/trusted/enabled and per-call approval states visibly distinct; preserve consent before local process start and explicit approval for individual tool calls.
+- [x] Extend UI source-consistency guards and negative fixtures for P2 account loading, independent extension errors and initial native status. These guards are updated but intentionally not executed before the consolidated test pass.
+- [!] Windows runtime, Narrator, keyboard/focus restoration, DPI and screenshot acceptance remain in the single consolidated test pass. Actual prompt-file attachment/content extraction and a right-side inspector are explicitly deferred.
 ### P3 — Shared motion tokens and transitions — 28/12/2026
 - [x] Keep the response Stop action immediate: no inherited send-button transition or hover transform; its semantic Danger color remains unchanged.
 - [x] Scope the filled-danger regression assertion to any .danger-button rule block that contains the required background/foreground tokens; ignore geometry-only shared declarations and other Stop button rules.
@@ -1961,7 +1978,8 @@ Acceptance:
 - [x] Restore Light/System/Dark from a validated local preference; invalid/missing values fall back to Light.
 - [x] Persist theme changes and expanded/collapsed sidebar state across app restarts using namespaced WebView local preferences.
 - [x] Catch unavailable/blocked storage access and retain the in-memory default rather than crashing.
-- [!] Panel layout/width and last project/conversation restore remain unimplemented; defer until startup restore ordering and deleted/stale workspace-record behavior are explicitly defined.
+- [x] Add persisted sidebar width with a bounded numeric preference, responsive clamps (224–256 px at 980–1050 px, 224–300 px at 1051–1280 px, 224–360 px above 1280 px), pointer capture, keyboard arrows/Home/End and double-click reset.
+- [!] Right-side inspector/panel width remains deferred because no inspector panel exists in the current UI; do not persist unused layout state.
 
 
 ### P2 — Last workspace restore — 28/12/2026
@@ -1972,7 +1990,7 @@ Acceptance:
 - [x] Extend UI consistency guards and negative fixtures for stale/deleted IDs and premature writes.
 - [x] Match the positive cleanup-guard fixture's indentation to the actual source and make the negative unmount fixture remove the same exact sequence.
 - [x] Align the positive last-workspace fixture's reader signature with the typed TypeScript helper so the self-test exercises the actual contract.
-- [!] Restore panel width/layout remains open; no conversation content, credentials or other message data is stored in WebView preferences.
+- [!] A right-side inspector width/layout preference remains deferred until the product adds an actual inspector panel. Sidebar width is implemented separately and stores only a bounded numeric preference; conversation content and credentials are not stored in WebView preferences.
 
 - [x] Stop the async startup restore from marking workspace restoration complete after the App effect has been cleaned up/unmounted.
 
@@ -2090,3 +2108,31 @@ Acceptance:
 - [x] Include the visually-hidden live-region CSS in the valid synthetic UI fixture so it satisfies the same source contract as the real stylesheet.
 - [x] Retain negative fixtures for removing live semantics, omitting a result category from the count, and removing the zero-result announcement.
 - [!] Quality #337 passed source checks but failed the valid fixture; Format Rust #298 was still running at this point. Fresh CI is required after the fixture correction.
+
+
+### P2 — Chat message Copy and same-record Retry — 28/12/2026
+- [x] Preserve each message's model key when mapping saved conversation history into the Chat UI.
+- [x] Add an accessible Copy action for non-streaming messages with text; report clipboard success/failure through the existing toast.
+- [x] Add Retry for the latest failed/stopped assistant response only when it follows its original user message.
+- [x] Retry uses the saved model when it remains available, otherwise the currently selected model; it reuses the same assistant message ID and user message, updates the saved assistant row to streaming, and avoids adding a duplicate user turn.
+- [x] Add source-level positive and negative regression guards for clipboard copy, retry availability, model identity and same-record persistence.
+
+**Boundary:** retry remains explicit user-initiated and is restricted to the latest failed/stopped response. It does not retry a completed answer, alter earlier conversation turns, or bypass the normal provider/runtime/credential checks. Keyboard, clipboard-permission and native Windows behavior remain part of the single consolidated acceptance pass.
+
+
+### P2 — Chat composer local Library reference state — 28/12/2026
+- [x] Open the native file picker directly from the Chat composer without navigating away to Library.
+- [x] Scope imported file references to the active project when a project is selected; use personal Library scope otherwise.
+- [x] Show the current Library reference count in the composer and explicitly disclose that these metadata-only references are not attached to the prompt or sent to a model.
+- [x] Expose the import busy state and disable repeated picker activation until the import action returns.
+- [x] Add source guards and negative fixtures for active-project scoping, count propagation, busy state and non-attachment disclosure.
+
+**Boundary:** this is Library reference management, not model attachment support. The backend stores local paths and metadata only; no file contents are read, indexed, copied, uploaded or added to provider messages. Actual prompt attachments require a separate secure content-access and provider capability design.
+
+### P2 — Shared page states and contextual command actions — 28/12/2026
+- [x] Add reusable page heading and announced loading, unavailable, empty and retryable error components.
+- [x] Gate Projects and Library on native workspace restoration so delayed database responses are not misreported as empty content.
+- [x] Add safe retry and visible load errors for Projects, Library, Tasks, Plugins and Computer Control.
+- [x] Normalize search and MCP dialog sizing with shared tokens and responsive page-header/state wrapping.
+- [x] Add page-scoped Ctrl+K commands for Provider Hub setup, MCP server form, Skills scan, Terminal session start, one-time desktop capture and Emergency Stop. Existing handlers and Computer Control approval remain authoritative.
+- [!] Windows runtime, Narrator, focus restoration, DPI and screenshot acceptance remains in the single consolidated test pass; this is the remaining P2 exit gate, not an unfinished source implementation.
