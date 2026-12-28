@@ -1,9 +1,10 @@
 use std::{
     fs::{self, File, OpenOptions},
+    future::Future,
     io::{Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,54 @@ impl DiagnosticsLogState {
             path: Arc::new(log_path),
             write_lock: Arc::new(Mutex::new(())),
         }
+    }
+
+    /// Record a bounded operation lifecycle without serializing arguments,
+    /// result payloads, error strings or user-controlled values.
+    pub async fn track_async<T, F>(
+        &self,
+        subsystem: &str,
+        operation: &str,
+        action: F,
+    ) -> Result<T, String>
+    where
+        F: Future<Output = Result<T, String>>,
+    {
+        let operation_id = Uuid::new_v4().to_string();
+        let started = Instant::now();
+        self.record(&operation_id, subsystem, operation, "started", None);
+        let result = action.await;
+        self.record(
+            &operation_id,
+            subsystem,
+            operation,
+            if result.is_ok() { "succeeded" } else { "failed" },
+            Some(started.elapsed().as_millis().min(u64::MAX as u128) as u64),
+        );
+        result
+    }
+
+    pub fn track_sync<T, F>(
+        &self,
+        subsystem: &str,
+        operation: &str,
+        action: F,
+    ) -> Result<T, String>
+    where
+        F: FnOnce() -> Result<T, String>,
+    {
+        let operation_id = Uuid::new_v4().to_string();
+        let started = Instant::now();
+        self.record(&operation_id, subsystem, operation, "started", None);
+        let result = action();
+        self.record(
+            &operation_id,
+            subsystem,
+            operation,
+            if result.is_ok() { "succeeded" } else { "failed" },
+            Some(started.elapsed().as_millis().min(u64::MAX as u128) as u64),
+        );
+        result
     }
 
     /// Append one bounded JSONL event. Invalid identifiers and I/O failures
