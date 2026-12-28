@@ -182,6 +182,10 @@ export interface DiagnosticsPreview {
   webviewVersion: string | null;
   updaterConfigured: boolean;
   updaterTarget: string;
+  providerCredentialStore: {
+    available: boolean;
+    legacyOpenaiConfigured: boolean;
+  };
   storage: {
     ready: boolean;
     schemaVersion: number | null;
