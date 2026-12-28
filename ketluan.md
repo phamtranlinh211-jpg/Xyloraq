@@ -2048,19 +2048,20 @@ Sau khi tách `useNativeRuntime` và `useConversationActions`, `App.tsx` còn 66
 Các ghi chú P4 ở slice 2/6/7 trong `task.md` được đánh dấu là trạng thái lịch sử và chỉ rõ slice mới đã thay thế các ownership boundary cũ.
 
 
-### P4 — Typed Tauri IPC contract and frontend coverage — 28/12/2026
+### P4 — Typed Tauri IPC contract and full registered-handler coverage — 28/12/2026
 
-Đã mở rộng `src/lib/tauriCommands.ts` thành command map gồm **81 command entries**, kèm `invokeTyped` để ràng buộc tên lệnh, args và result. Các kiểu dữ liệu chuyên biệt được gom vào `src/lib/ipcTypes.ts`; `AgentRecoveryReport` hiện có trường `interruptedRuns` đúng với struct Rust.
+Đã mở rộng `src/lib/tauriCommands.ts` thành command map bao phủ **toàn bộ 96 handler** trong `tauri::generate_handler!`. `src/lib/ipcTypes.ts` chứa các DTO chuyên biệt; `AgentRecoveryReport.interruptedRuns` đã được đồng bộ với struct Rust.
 
-Đã migrate các call-site đang dùng trong frontend:
-- App: database maintenance và Computer Emergency Stop.
-- Agent Tasks/Approvals, Computer Control, Project Permissions.
-- MCP servers/tool approvals, Skills catalog, Terminal/PTY và bounded Developer Checks.
-- Signed updater, cùng các hook runtime/workspace/provider/project/Library/conversation/chat đã chuyển ở các lát trước.
-- DTO trùng lặp của Computer Control, MCP/Skills, Terminal và DevTools chuyển về `ipcTypes.ts`.
+Nhóm contract được bổ sung ở lát này gồm 13 lệnh chưa có map trước đó:
+- Legacy OpenAI compatibility: rank fallback, save/remove API key, fetch models, send/cancel message.
+- Workspace lifecycle: delete project, rename/delete conversation.
+- Task checkpoints: save/load/delete.
+- Agent workspace tool catalog.
 
-Đã rà soát 30 file `.ts`/`.tsx` trong `src/`: không phát hiện call-site Tauri nào gọi thẳng qua `invoke` để bỏ qua adapter. Các component còn import `invoke` chỉ truyền hàm này vào `invokeTyped` hoặc wrapper typed cục bộ; lời gọi generic thực sự duy nhất nằm bên trong adapter.
+Những command compatibility/ít dùng này hiện không có call-site UI trực tiếp trong `src/`, nhưng vẫn có type contract để giữ đầy đủ bề mặt IPC được đăng ký. `get_workspace_tool_catalog` trả `unknown[]` có chủ ý vì Rust trả `Vec<serde_json::Value>` và chưa công bố schema ổn định.
 
-Checker được mở rộng để kiểm tra shared IPC types, command-map entries và call-sites của Agent, Computer Control, MCP/Skills, Terminal/DevTools, Project Permissions, updater và database maintenance. Có thêm fixture âm để phát hiện Agent call-site quay lại untyped `invoke`.
+**Frontend source sweep:** đã rà soát toàn bộ 30 file `.ts`/`.tsx` trong `src/`; không phát hiện call-site Tauri nào bỏ qua `invokeTyped`. Computer Control dùng wrapper generic cục bộ nhưng wrapper đó gọi adapter; các component khác truyền `invoke` vào `invokeTyped` thay vì gọi trực tiếp.
 
-**Giới hạn:** đây là typed contract viết tay, chưa phải generated bindings. Chưa chạy `tsc`, build, Cargo check hay source-consistency self-test; chưa xác nhận compiler compatibility của toàn bộ 81 contract. Các bước đó vẫn giữ cho lượt kiểm tra tổng hợp duy nhất theo kế hoạch.
+Checker hiện kiểm tra các command map đại diện, DTO dùng chung, nhiều call-site theo từng feature và một regex guard ngăn raw `invoke(...)` ở các call-site domains. Có fixture âm để phát hiện Agent call-site quay lại untyped IPC.
+
+**Giới hạn:** command map là handwritten contract, chưa phải codegen. Chưa chạy TypeScript typecheck/build, Rust Cargo check hay checker self-test; chưa được coi là compiler-verified cho tới lượt xác minh tổng hợp cuối.
