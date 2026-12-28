@@ -504,7 +504,7 @@ export default function AgentTasksPage({
                       <strong>{task.title}</strong>
                       <p>{task.goal}</p>
                       <div className="agent-task-card-bottom"><span>{task.projectName} · {task.stepCount} steps · {task.pendingApprovals} approvals</span><span>{progress}%</span></div>
-                      <div className="agent-progress-track"><span style={{ width: `${progress}%` }} /></div>
+                      <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div>
                     </button>
                   );
                 })}

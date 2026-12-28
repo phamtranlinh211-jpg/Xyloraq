@@ -2007,3 +2007,67 @@ Tasks starts in an initial loading state before the first data response. Compute
 Plugins tracks MCP server and Skills catalog failures independently. A refresh failure in one tab no longer marks the other tab broken; existing busy guards suppress false empty states during refresh or Skills scanning.
 
 **P2 implementation status:** source implementation for currently implemented desktop surfaces is closed. The remaining P2 exit gate is consolidated Windows runtime, responsive/DPI, keyboard/focus, Narrator and visual acceptance. Actual prompt-file attachment/content extraction and the non-existent right-side inspector remain explicitly deferred. Regression guards are updated but were not run; no tests, CI or Windows builds were run in this implementation phase.
+
+## Cập nhật triển khai — P3 Shared Status Spinner Motion (28/12/2026)
+
+Đã chuẩn hóa các animation spinner dùng để biểu thị trạng thái đang chạy:
+
+- Streaming label, Extensions refresh/scan và Computer Control loading dùng chung keyframe `xyloraq-spin`.
+- Thanh tiến độ Agent Tasks dùng `transform: scaleX(...)` và `transform-origin: left center` thay cho animation `width`, ưu tiên composited transform để tránh layout recalculation theo từng frame.
+- Sidebar navigation, project entries và New chat có pressed feedback nhẹ bằng `transform: scale(.985)` với shared fast motion tokens; không thêm thư viện animation.
+- Source guard quét các khai báo transition/animation để từ chối duration hard-coded; chỉ giữ literal `0.01ms` trong Reduced Motion/OS reduced-motion override.
+- Thời lượng được quản lý bằng token `--motion-status-spin: 900ms`, thay cho các giá trị rời rạc 1s, 0.9s và 0.8s.
+- Xóa các keyframe spinner trùng lặp `extension-spin` và `computer-spin`; giữ spinner là chỉ báo trạng thái liên tục, không biến thành hiệu ứng trang trí.
+- Mở rộng `check-ui-consistency.mjs` để yêu cầu đúng token, selector/keyframe dùng chung và có negative fixtures bắt hard-coded duration hoặc keyframe trùng.
+
+**Giới hạn:** mới hoàn thành chuẩn hóa source và regression-guard source. Theo yêu cầu hiện tại, chưa chạy checker, build, test hay CI; chưa có đo frame time/CPU/GPU và chưa nghiệm thu cảm nhận chuyển động trên Windows. Các hạng mục profiling và kiểm thử reduced-motion vẫn nằm trong đợt kiểm thử tổng hợp sau này.
+
+
+## Cập nhật triển khai — P3 Page Entry Motion (28/12/2026)
+
+Đã bổ sung chuyển cảnh khi điều hướng giữa các trang:
+- Các component trang trực tiếp trong `.main-page-layer` nhận một hiệu ứng vào trang ngắn, dùng opacity và translateY nhỏ.
+- Animation dùng `--motion-normal`, `--ease-standard` và `--motion-distance-sm`; không animate width/height/position và không thêm thư viện.
+- Chat, Computer Control, Tasks và các SecondaryPage được bao phủ khi component trang được thay thế trong luồng điều hướng.
+- Follow system và Reduced tiếp tục tắt animation theo CSS override hiện có; Full là lựa chọn duy nhất bỏ qua thiết lập reduced-motion của Windows.
+- Regression checker có positive checks và negative fixtures cho page-entry animation và explicit Reduced preference.
+
+**Giới hạn:** chưa thêm exit transition vì router hiện conditional-replace component, không có presence lifecycle để giữ trang cũ trong lúc thoát. Không trì hoãn unmount bằng timer hoặc thêm dependency chỉ để tạo hiệu ứng. Chưa chạy checker/build/test/CI theo yêu cầu kiểm thử tổng hợp; chưa nghiệm thu chuyển cảnh thực tế trên Windows.
+
+
+## P3 — Sửa bảo đảm animation khi chuyển giữa các trang phụ (28/12/2026)
+
+Rà soát React reconciliation cho thấy Projects, Library, Plugins và Settings cùng render qua một component `SecondaryPage`; khi chỉ đổi prop `page`, React có thể tái sử dụng instance nên CSS entry animation không tự phát lại. Đã thêm `key={activePage}` để mỗi route có lifecycle riêng, đồng thời thêm source guard và negative fixture kiểm tra key này. Không đổi dữ liệu, handler hoặc luồng điều hướng. Exit animation vẫn được hoãn vì renderer hiện không có presence lifecycle để giữ trang cũ trong lúc thoát.
+
+
+## P3 — Chuyển động nội dung tab Extensions (28/12/2026)
+
+Đã thêm entry transition ngắn cho nội dung hai tab MCP servers và Skills khi tab tương ứng được mount. Hiệu ứng chỉ dùng opacity và translateY nhỏ, chia sẻ token thời lượng/easing/distance với toàn hệ thống; chế độ Reduced và Windows reduced-motion tiếp tục tắt animation thông qua override chung. Checker có assertion và negative fixtures cho selector, keyframe và distance. Chưa chạy checker/build/test/CI; chưa nghiệm thu bàn phím và reduced-motion trên Windows.
+
+
+## P3 — Sidebar resize không animate đuổi theo con trỏ (28/12/2026)
+
+Sidebar trước đó transition `width/min-width` kể cả khi người dùng đang kéo resize handle và state width được cập nhật liên tục theo pointer movement. Đã thêm state `sidebarResizing`; trong lúc giữ pointer capture, class `sidebar-resizing` tắt transition width để sidebar theo sát vị trí con trỏ. State được xóa ở pointer-up, pointer-cancel và lost pointer capture. Transition tiêu chuẩn vẫn giữ cho collapse/expand và thay đổi bằng bàn phím. Đã thêm source guard cùng negative fixtures. Cần kiểm tra cảm giác kéo thực tế trên Windows/WebView2 trong đợt nghiệm thu tổng hợp; chưa có số đo hiệu năng.
+
+
+## P3 — Đồng bộ entrance motion cho các màn hình phê duyệt (28/12/2026)
+
+Đã đồng bộ hiệu ứng xuất hiện cho các approval surface:
+- Developer approval: backdrop chỉ fade opacity; nội dung hộp thoại dùng pop-in ngắn.
+- Agent Tasks, MCP và Computer Control: thẻ approval dùng cùng pop-in ngắn khi được mount.
+- Không thay đổi callback, thứ tự xác nhận, điều kiện phê duyệt, native invocation hay thời điểm thao tác. Motion chỉ là phản hồi thị giác.
+- Các chế độ Follow system/Reduced tiếp tục tắt animation qua global override; checker có guard và negative fixtures cho markup/selector/keyframe.
+
+**Giới hạn:** cần xác nhận thao tác phê duyệt vẫn tức thời và Reduced Motion trên Windows/WebView2 trong đợt nghiệm thu cuối. Chưa chạy checker/build/test/CI.
+
+
+## P3 — Chốt source implementation và bàn giao P4 (28/12/2026)
+
+P3 source implementation đã khép lại:
+- Đã audit declarations về animation/keyframes/transitions trong stylesheet. Thời lượng và khoảng dịch chuyển thông thường dùng shared tokens; `0.01ms` chỉ dùng trong Reduced Motion override; Emergency Stop giữ `transition: none`.
+- Các keyframe đều được global explicit Reduced và Windows/browser `prefers-reduced-motion` vô hiệu hóa.
+- Đã có entrance feedback cho page, route phụ, tab MCP/Skills, popover, Search/MCP dialog, toast và approval surface.
+- Đã bỏ transition `width/min-width` của sidebar vì đây là layout animation chưa có số đo chứng minh cần thiết. Collapse/resize chuyển tức thời; feedback nút và resize handle vẫn có.
+- Không thêm exit animation vì route renderer conditional-unmount, chưa có presence lifecycle; không thêm timer/dependency chỉ để trì hoãn unmount.
+
+**Chưa hoàn tất runtime acceptance:** CPU/GPU/frame-time profiling trên Windows WebView2; kiểm tra Follow system/Reduced/Full, keyboard/Narrator và độ tức thời của thao tác approval. Đây là gate kiểm thử tổng hợp, không được ghi nhận là đã pass. P4 source work có thể bắt đầu độc lập với gate này.

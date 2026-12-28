@@ -817,3 +817,53 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 - PageHeading surfaces active project/workspace context only on Library, Plugins, Tasks and Terminal. Search and MCP confirmation dialogs use shared width tokens; headings/notices and existing section toolbars wrap on narrower viewports.
 - Ctrl+K includes contextual Accounts, Plugins, Terminal and Computer Control actions alongside Projects/Tasks/Library commands. Actions route through existing handlers and preserve session, consent and approval checks.
 - P2 source implementation is complete for currently implemented UI. Library stores local paths/metadata only; actual prompt file-content access/extraction/provider input is not implemented. A right-side inspector has no existing panel surface and its layout preference remains deferred. Windows runtime, keyboard, Narrator and visual acceptance remain the consolidated P2 exit gate.
+
+### P3 source implementation — shared motion increment (2026-12-28)
+
+- Shared duration/easing/distance tokens remain the foundation; status spinners now share one `xyloraq-spin` keyframe and the `--motion-status-spin` duration token.
+- Agent Tasks progress now animates `transform: scaleX(...)` instead of changing the fill width. Sidebar navigation, project entries and New chat have restrained pressed feedback using the fast motion tokens.
+- The source consistency guard rejects hard-coded transition/animation durations, duplicate status spinner keyframes, layout-width task progress and missing sidebar press feedback. The only intentional literal timing is `0.01ms` in reduced-motion overrides.
+- No animation library was added: current hover, pressed, toast and dialog cases remain CSS-first. Motion should explain state and must not become decoration.
+
+**P3 source implementation is closed.** The stylesheet and implemented page/tab/dialog/approval/status motion paths have been audited; durations/distances use shared tokens, entrances use opacity/transform, and the unprofiled sidebar width/min-width transition was removed. Exit transitions remain intentionally absent because the current conditional renderer has no presence lifecycle. Runtime acceptance is still pending: Windows WebView2 CPU/GPU/frame-time profile, Follow system/Reduced/Full keyboard walkthrough, and immediate approval usability. No performance gain or runtime acceptance is claimed until measured.
+
+
+### P3 page-entry motion increment (2026-12-28)
+
+- Added a single short page-entry effect to direct children of the main page layer, covering Chat, Computer Control, Tasks and secondary pages when navigation replaces the active page component.
+- The effect uses only opacity and a small transform with shared motion tokens; the global Follow system / Reduced overrides disable it, while Full remains the explicit OS reduced-motion opt-out.
+- Added source-level positive and negative checks for the page-entry contract and explicit Reduced preference.
+
+**Still open:** outgoing-page exit animation is deferred because the current route layer conditionally replaces components without an exit-presence lifecycle. Do not add timers or a dependency just to delay unmount. Windows visual/keyboard acceptance and profiling remain for the consolidated test pass.
+
+
+### P3 route-key correction (2026-12-28)
+
+Source audit found that the shared `SecondaryPage` component type is reused across secondary routes, so a CSS animation on its root is not guaranteed to replay when only the `page` prop changes. Added `key={activePage}` to force a route-specific remount and added a checker assertion/negative fixture for that contract. This does not change route data or loading behavior; runtime acceptance remains deferred.
+
+
+### P3 Extensions tab motion (2026-12-28)
+
+- MCP and Skills panel content now enters with one brief opacity/translate transition when its tab content mounts.
+- The transition uses shared fast duration, standard easing and small-distance tokens; global Reduced/OS overrides continue to suppress it.
+- The source checker now requires the tab panel motion contract and has negative fixtures for missing animation and hard-coded distance.
+
+
+### P3 sidebar drag transition correction (2026-12-28)
+
+The sidebar's width/min-width transition was also active during pointer resizing, even though the width is updated on pointer movement. Added a short-lived `sidebar-resizing` state for pointer capture; while that state is active, the sidebar transition is disabled. Pointer-up, pointer-cancel and lost pointer capture all clear the state. Collapse/expand and keyboard resizing retain the normal tokenized transition. Runtime responsiveness still needs Windows acceptance; no measured performance claim is made.
+
+
+### P3 approval surface motion (2026-12-28)
+
+- Added a brief opacity-only entrance to the full-screen Developer approval backdrop and a tokenized pop-in to its inner dialog content.
+- Agent Tasks, MCP and Computer Control approval cards use the same short pop-in when mounted.
+- No approval callback, confirmation requirement, native invocation or action timing changed. The global OS/explicit Reduced overrides suppress these animations.
+- Added source checks and negative fixtures for each approval surface. Runtime operability and reduced-motion acceptance remain deferred to the consolidated Windows pass.
+
+
+### P3 source closure and handoff (2026-12-28)
+
+The P3 source implementation is complete. All implemented motion uses the shared token system; global explicit/OS Reduced overrides suppress every keyframe; status spinners share one keyframe; page, tab, toast, popover, dialog and approval entrances are covered. Emergency Stop remains immediate. The unprofiled sidebar width/min-width transition was removed to avoid layout animation without measurement. Outgoing-page exit motion is intentionally not introduced: conditional React page replacement has no presence lifecycle, and delaying unmount or adding a dependency solely for exit motion would add complexity without proven value.
+
+**P3 runtime acceptance remains pending** and must be performed in the consolidated Windows pass: CPU/GPU/frame-time baseline, reduced-motion/keyboard/Narrator behavior and approval operability. P4 source work may proceed without treating this acceptance gate as passed.

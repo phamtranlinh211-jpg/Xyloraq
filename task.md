@@ -240,11 +240,17 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 **Boundary:** this is source-token consistency, not a frame-time or CPU/GPU profile. Reduced-motion selector and OS behavior are covered separately; runtime Windows motion perception and emergency-stop immediacy still require manual review.
 
 ### P3 — Motion system
-- [~] Define duration/easing/distance tokens and use CSS first for simple hover, focus, pressed, menu, toast and panel transitions. Core titlebar, cards, composer, tasks, progress, dialogs, toast and MCP server interactions are tokenized; remaining feature-specific literals and profiling remain open.
-- [~] Add subtle purposeful transitions for navigation, dialog, sidebar, task progress and status changes. Core interactions now use shared tokens; Emergency Stop has an explicit no-transition/no-hover-lift override. Feature profiling and runtime review remain open.
-- [~] Add OS and user motion preferences: Follow system honors Windows reduced motion, Reduced always minimizes animation, and explicit Full may override the OS setting. The selector is persisted; transition profiling and remaining feature-specific motion cleanup remain open.
-- [ ] Profile animated properties; prefer transform/opacity, avoid permanent particles/parallax/blur and avoid per-token chat animation.
+- [x] Define duration/easing/distance tokens and use CSS first for simple hover, focus, pressed, menu, toast, page, tab and approval transitions; audit the full stylesheet for un-tokenized durations/distance. Keep immediate Stop actions unanimated.
+- [x] Add purposeful navigation, dialog, tab, approval, toast, popover, task-progress and status-indicator motion. Use transform/opacity for entrances; outgoing-page exit motion is intentionally omitted because the current renderer has no presence lifecycle.
+- [x] Add persisted OS/user motion preferences: Follow system honors Windows reduced motion, Reduced suppresses animation, and Full is the explicit OS override.
+- [x] Audit animated properties: entrances use opacity/transform; remove the unprofiled sidebar width/min-width transition; do not animate every streamed token or add decorative continuous effects.
 - [ ] Only evaluate Motion for React if shared-layout/gesture cases cannot be handled cleanly with CSS.
+- [x] Consolidate streaming, Extensions and Computer Control status spinners behind one `--motion-status-spin` token and one shared keyframe; remove duplicate hard-coded 1s/0.9s/0.8s spinner animations and extend the UI source guard with positive/negative fixtures.
+- [x] Change Agent Tasks progress fill from animated `width` to a full-width bar using `transform: scaleX(progress)` with a left transform origin, so progress updates animate a composited property instead of repeatedly changing layout.
+- [x] Add subtle pressed-state feedback to sidebar navigation, project entries and New chat using the shared fast duration/easing tokens; no extra animation library or layout-affecting property is introduced.
+- [x] Add a source guard that rejects hard-coded transition/animation durations; retain only the explicit `0.01ms` reduced-motion override while all normal motion uses shared tokens.
+
+**P3 source implementation:** complete. Runtime acceptance remains pending: consolidated Windows profiling (CPU/GPU/frame time), reduced-motion keyboard walkthrough and verification of approval operability. No performance claim is made before those measurements. Shared-layout/exit transitions are intentionally omitted until a presence lifecycle is justified; CSS remains sufficient for current entry and state feedback.
 
 ### P4 — Architecture and performance
 - [ ] Split App orchestration from chat/provider/project/preference/notification domain state.
@@ -2136,3 +2142,47 @@ Acceptance:
 - [x] Normalize search and MCP dialog sizing with shared tokens and responsive page-header/state wrapping.
 - [x] Add page-scoped Ctrl+K commands for Provider Hub setup, MCP server form, Skills scan, Terminal session start, one-time desktop capture and Emergency Stop. Existing handlers and Computer Control approval remain authoritative.
 - [!] Windows runtime, Narrator, focus restoration, DPI and screenshot acceptance remains in the single consolidated test pass; this is the remaining P2 exit gate, not an unfinished source implementation.
+
+### P3 — Page entry motion and reduced-motion contract — 28/12/2026
+- [x] Add one brief page-entry animation to the active page root when navigating between Chat, Computer Control, Tasks and secondary pages.
+- [x] Keep the entrance effect limited to opacity and a small transform using shared duration, easing and distance tokens; no layout-property animation or dependency.
+- [x] Preserve OS Follow system behavior, explicit Reduced mode, and explicit Full opt-out; the existing global overrides suppress the new animation automatically.
+- [x] Extend source consistency checks and negative fixtures for page-entry motion and the explicit Reduced preference path.
+- [!] Exit transitions are not added: route components are conditionally replaced and there is no presence/lifecycle layer to safely retain outgoing content. Avoid delayed unmount or a new animation dependency solely for exit effects.
+
+
+### P3 — Secondary-page route remount for entry motion — 28/12/2026
+- [x] Key the shared `SecondaryPage` renderer by `activePage` so moving between Projects, Library, Plugins, and Settings remounts the page surface and reliably replays the entry animation.
+- [x] Add a source guard and negative fixture for removal of the route key.
+- [!] Keep exit animation deferred: no outgoing-page presence lifecycle exists in the current conditional renderer.
+
+
+### P3 — Extensions tab content transition — 28/12/2026
+- [x] Add a restrained entry transition to the MCP and Skills panel content when the tab changes.
+- [x] Reuse the fast motion/easing/distance tokens and animate only opacity + transform.
+- [x] Extend source consistency checks and negative fixtures for the tab panel class, keyframe and tokenized distance.
+- [!] Windows keyboard and reduced-motion behavior remains in the consolidated acceptance pass.
+
+
+### P3 — Sidebar resize motion responsiveness — 28/12/2026
+- [x] Track the pointer-drag lifecycle for the sidebar resize handle, including pointer-up, pointer-cancel and lost pointer capture.
+- [x] Remove the sidebar width/min-width transition entirely: collapse and resize are immediate instead of animating a layout property without measurement.
+- [x] Preserve the regular tokenized transition for collapse/expand and keyboard-driven width changes.
+- [x] Add source checks and negative fixtures for drag state cleanup and the no-transition drag rule.
+- [!] Pointer behavior and Windows WebView2 feel remain to be confirmed in the consolidated acceptance pass.
+
+
+### P3 — Approval surface entry consistency — 28/12/2026
+- [x] Add a short opacity-only entrance for the Developer approval backdrop and a tokenized pop-in for its dialog content.
+- [x] Add the same brief pop-in to Agent Tasks, MCP and Computer Control approval cards when they appear.
+- [x] Keep approval handlers, confirmation order, buttons and action timing unchanged; motion is visual only.
+- [x] Add source guards and negative fixtures for the approval surface markup and motion rules.
+- [!] Verify Windows Reduced Motion and ensure the approval UI remains immediately operable during the visual entrance.
+
+
+### P3 source closure — 28/12/2026
+- [x] Audit all CSS animation/keyframe/transition declarations: normal durations and travel distances use shared tokens; only the explicit reduced-motion override retains `0.01ms`, and immediate Stop actions retain `transition: none`.
+- [x] Ensure each implemented keyframe is disabled by explicit Reduced and OS `prefers-reduced-motion`; Full remains the only OS override.
+- [x] Add page, secondary-route, MCP/Skills tab, Developer/Agent/MCP/Computer approval entrance feedback and source guards.
+- [x] Remove the sidebar `width/min-width` transition rather than relying on an unmeasured layout animation; collapse/resizing is immediate, while button/handle feedback remains tokenized.
+- [!] Windows WebView2 CPU/GPU/frame-time profile, keyboard/Narrator/reduced-motion and approval interaction are runtime acceptance tasks for the consolidated pass. Source implementation is closed; do not represent runtime acceptance as passed.
