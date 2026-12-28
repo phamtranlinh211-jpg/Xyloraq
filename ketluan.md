@@ -2290,3 +2290,10 @@ Chưa chạy test. Các case này chỉ xác nhận markup; không kiểm tra cr
 Đã đổi form tạo Project từ conditional mount sang luôn giữ một target `project-create-form` và dùng `[hidden]` khi đóng. Nút New project ở toolbar và Create your first project ở empty state cùng khai báo `aria-expanded` + `aria-controls` trỏ đến form. Form có `aria-labelledby`/`aria-describedby` nối đến heading và mô tả. CSS thêm `[hidden]` rule rõ ràng để style author không làm form hiện ra khi đóng.
 
 Đã thêm render test (mock ProjectPermissionPanel vì empty state không render panel đó) cùng source guard/negative fixtures. Chưa chạy test; tương tác toggle, folder picker và native project creation còn đợi nghiệm thu tổng hợp.
+
+
+### P5 — Agent Tasks initial-state render coverage — 28/12/2026
+
+Bổ sung test render Agent Tasks với `projects=[]`, `models=[]`, `runtimeReady=false`. Test giữ các điều kiện: heading Tasks, nút New task có `aria-expanded="false"`/`aria-controls`, form target `agent-task-create-form` tồn tại nhưng hidden và được label từ heading, empty state “No tasks yet” nhắc task luôn gắn với project. Test loader nhận mapping tường minh tới `tauriCommands.ts` và `errorText.ts`.
+
+Đã cập nhật source guard và negative fixtures. Chưa chạy test; không xác minh các trạng thái loading/error, thao tác tạo task, approval, Agent events hay IPC.

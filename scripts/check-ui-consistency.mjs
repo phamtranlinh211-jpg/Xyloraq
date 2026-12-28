@@ -750,6 +750,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, p
     && componentRenderTests.includes('loadTsxComponent(componentPath("ChatWorkspace.tsx"))')
     && componentRenderTests.includes('loadTsxComponent(componentPath("ProviderHubPanel.tsx"))')
     && componentRenderTests.includes('loadTsxComponent(componentPath("ProjectsPage.tsx"))')
+    && componentRenderTests.includes('loadTsxComponent(componentPath("AgentTasksPage.tsx"))')
+    && componentRenderTests.includes('"../lib/tauriCommands": fileURLToPath')
+    && componentRenderTests.includes('"../lib/errorText": fileURLToPath')
+    && componentRenderTests.includes('aria-controls="agent-task-create-form"')
+    && componentRenderTests.includes("No tasks yet")
     && componentRenderTests.includes('"./ProjectPermissionPanel": fileURLToPath')
     && componentRenderTests.includes('project-create-form')
     && componentRenderTests.includes('id="provider-api-key" type="password"')
@@ -1065,7 +1070,7 @@ if (process.argv.includes('--self-test')) {
     version: '1.0.0',
     packageJson: { scripts: { "test:components": "node --test tests/components" } },
     componentTestLoader: 'ts.transpileModule(source); dependencies = {}; component dependency; await import(pathToFileURL(temporaryPath).href); rmSync(filePath, { force: true });',
-    componentRenderTests: 'renderToStaticMarkup; loadTsxComponent(componentPath("SearchPalette.tsx")); loadTsxComponent(componentPath("TitleBar.tsx")); loadTsxComponent(componentPath("Sidebar.tsx")); loadTsxComponent(componentPath("LibraryPage.tsx")); loadTsxComponent(componentPath("SkillsPanel.tsx")); loadTsxComponent(componentPath("ChatWorkspace.tsx")); loadTsxComponent(componentPath("ProviderHubPanel.tsx")); loadTsxComponent(componentPath("ProjectsPage.tsx")); "./ProjectPermissionPanel": fileURLToPath; project-create-form; id="provider-api-key" type="password"; API keys are never returned to the UI after saving; Provider credentials require the native Xyloraq desktop app; "../lib/data": fileURLToPath; aria-label="Message Xyloraq"; files are not copied, indexed or uploaded to an AI provider; Untrusted preview · instructions are not activated;',
+    componentRenderTests: 'renderToStaticMarkup; loadTsxComponent(componentPath("SearchPalette.tsx")); loadTsxComponent(componentPath("TitleBar.tsx")); loadTsxComponent(componentPath("Sidebar.tsx")); loadTsxComponent(componentPath("LibraryPage.tsx")); loadTsxComponent(componentPath("SkillsPanel.tsx")); loadTsxComponent(componentPath("ChatWorkspace.tsx")); loadTsxComponent(componentPath("ProviderHubPanel.tsx")); loadTsxComponent(componentPath("ProjectsPage.tsx")); loadTsxComponent(componentPath("AgentTasksPage.tsx")); "../lib/tauriCommands": fileURLToPath; "../lib/errorText": fileURLToPath; aria-controls="agent-task-create-form"; No tasks yet; "./ProjectPermissionPanel": fileURLToPath; project-create-form; id="provider-api-key" type="password"; API keys are never returned to the UI after saving; Provider credentials require the native Xyloraq desktop app; "../lib/data": fileURLToPath; aria-label="Message Xyloraq"; files are not copied, indexed or uploaded to an AI provider; Untrusted preview · instructions are not activated;',
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
 <div className="terminal-page-layer" style={{ display: activePage === "terminal" ? "flex" : "none" }}><TerminalWorkspace {...terminal} /></div>`,
@@ -1335,6 +1340,8 @@ if (!active) return null;
     ['global shortcuts listener lacks cleanup', { ...fixture, globalShortcutsHook: fixture.globalShortcutsHook.replace('return () => window.removeEventListener("keydown", handleShortcuts);', '') }],
     ['search keyboard hint missing', { ...fixture, searchPalette: fixture.searchPalette.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['Chat composer render coverage is removed', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('loadTsxComponent(componentPath("ChatWorkspace.tsx"))', '') }],
+    ['Agent Tasks initial-state render coverage is removed', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('loadTsxComponent(componentPath("AgentTasksPage.tsx"))', '') }],
+    ['Agent Tasks creation relationship loses render coverage', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('aria-controls="agent-task-create-form"', '') }],
     ['Projects form disclosure loses expanded state', { ...fixture, projectsPage: fixture.projectsPage.replace('aria-expanded={projectFormOpen}', '') }],
     ['Projects form disclosure target is removed', { ...fixture, projectsPage: fixture.projectsPage.replace('id="project-create-form"', 'id="project-form"') }],
     ['Projects hidden state can be overridden by author styles', { ...fixture, styles: fixture.styles.replace('.project-form-card[hidden], .task-create-card[hidden], .extension-form-card[hidden] { display: none !important; }', '') }],

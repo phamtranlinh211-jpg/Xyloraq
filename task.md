@@ -2400,3 +2400,11 @@ Acceptance:
 - [x] Ensure the project form honors `[hidden]` even with author styles present.
 - [x] Add static render coverage and source/negative guards for the disclosure relationship and hidden state.
 - [!] The render test is not executed; button toggling, folder picker, validation and successful project creation remain interaction/native acceptance items.
+
+
+#### P5 slice 10 — Agent Tasks initial-state render coverage — 28/12/2026
+- [x] Add an Agent Tasks SSR render case for the empty initial state with no project/model/runtime dependencies activated.
+- [x] Assert the New task disclosure exposes its collapsed state, stable form ID and heading relationship while the form is hidden.
+- [x] Assert the empty-state copy makes the project-scoped task requirement visible.
+- [x] Extend source guards and negative fixtures for the Agent Tasks test and control relationship.
+- [!] Render test is authored but not executed; task creation, loading/error state transitions, approval controls, Agent events and native IPC remain unverified.

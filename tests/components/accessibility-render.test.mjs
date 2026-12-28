@@ -316,3 +316,27 @@ test("Projects page keeps its create form target mounted and labelled while clos
   assert.match(markup, /No projects yet/);
   assert.match(markup, /Create your first project/);
 });
+
+test("Agent Tasks initial state exposes a named creation disclosure and empty state", async () => {
+  const { default: AgentTasksPage } = await loadTsxComponent(
+    componentPath("AgentTasksPage.tsx"),
+    {
+      "../lib/tauriCommands": fileURLToPath(new URL("../../src/lib/tauriCommands.ts", import.meta.url)),
+      "../lib/errorText": fileURLToPath(new URL("../../src/lib/errorText.ts", import.meta.url)),
+    },
+  );
+  const markup = renderToStaticMarkup(createElement(AgentTasksPage, {
+    projects: [],
+    models: [],
+    selectedModel: "",
+    runtimeReady: false,
+    onToast: noop,
+  }));
+
+  assert.match(markup, /<h1>Tasks<\/h1>/);
+  assert.match(markup, /aria-expanded="false" aria-controls="agent-task-create-form"/);
+  assert.match(markup, /id="agent-task-create-form"[^>]*aria-labelledby="agent-task-create-title"[^>]*hidden=""/);
+  assert.match(markup, /id="agent-task-create-title">Create a task record/);
+  assert.match(markup, /No tasks yet/);
+  assert.match(markup, /tasks are always scoped to a project/);
+});

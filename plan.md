@@ -847,3 +847,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 accessibility follow-up (28/12/2026):** Projects' New project and empty-state actions now control one persistently mounted, labelled form through `aria-expanded`/`aria-controls`. The `[hidden]` state is explicitly enforced in feature CSS and included in render/source guard coverage.
+
+
+**P5 component render follow-up (28/12/2026):** add Agent Tasks initial-state markup coverage for the collapsed New task disclosure, its persistently mounted labelled form target and the empty-state requirement that each task belongs to a project. Local Tauri command/error modules are explicitly mapped to the test loader; React effects are not executed by SSR.
