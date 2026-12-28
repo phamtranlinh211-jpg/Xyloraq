@@ -1979,3 +1979,7 @@ Acceptance:
 
 ### UI consistency self-test diagnostics — 28/12/2026
 - [x] Make valid-fixture failures report the exact failed assertions instead of a generic rejection, so CI logs identify missing fixture data or broken source contracts directly.
+
+
+### Shared page-header valid-fixture coverage correction — 28/12/2026
+- [x] Add the actual Terminal, Computer Control and Tasks eyebrow classes/copy to the valid UI fixture, preserving the shared heading/eyebrow assertions and negative cases.

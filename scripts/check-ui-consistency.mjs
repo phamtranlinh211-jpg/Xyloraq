@@ -321,8 +321,8 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
-    computerControl: '<button type="button" aria-label="Discard prepared action"><XCircle /></button>',
-    agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div>',
+    computerControl: '<div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
+    agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span>',
     app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";\nconst SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";\nfunction readMotionPreference(): MotionPreference { try { const stored = window.localStorage.getItem(MOTION_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"; } catch { return "system"; } }
 const motionPreference = useState<MotionPreference>(readMotionPreference);
 document.documentElement.dataset.motionPreference = motionPreference;
@@ -358,7 +358,7 @@ const searchActions = [{id: "new-conversation"}, {id: "toggle-sidebar"}, ...(act
 const filteredSearchActions = searchActions.filter((action) => action.label.toLowerCase().includes(normalizedSearchQuery));
 function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); }
 <button data-search-result="true" onClick={() => runSearchAction(action.id)} />`,
-    terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div>`, 
+    terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span>`, 
     secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
 <div className="section-toolbar"></div>
 <strong>Motion</strong><small>Full motion overrides the Windows reduced-motion preference.</small>

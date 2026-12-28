@@ -1650,3 +1650,10 @@ Quality #306 passed source check but rejected the valid synthetic fixture. The s
 ### UI consistency self-test diagnostics — 28/12/2026
 
 The valid UI fixture currently returns a generic self-test failure without revealing which source assertion rejected it. Đã đổi self-test để include toàn bộ messages trả về từ `validateUiConsistency(fixture)` trong thrown error. Không nới lỏng guard, không thay giao diện; mục tiêu là để CI log xác định đúng các điều kiện còn thiếu nếu fixture vẫn không hợp lệ.
+
+
+### Page-header valid-fixture coverage correction — 28/12/2026
+
+Quality checks #308 reported the precise remaining valid-fixture error: the page-header contract expected the Terminal `.page-eyebrow`, Computer Control `.eyebrow-label` and Tasks `.eyebrow` class names in their component inputs. These classes exist in the real components but were absent from the synthetic fixture. Đã thêm các markup representative cùng nội dung thực tế vào fixture; không nới lỏng source assertions hoặc negative tests.
+
+Windows #311 state at time of this change: `in_progress` / `in progress`; its final result must be checked separately.
