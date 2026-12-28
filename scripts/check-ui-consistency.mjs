@@ -167,7 +167,7 @@ function extractRegisteredTauriCommands(source) {
     .filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
 }
 
-export function validateUiConsistency({ version, rustLib, app, searchPalette, searchPaletteHook, globalShortcutsHook, databaseMaintenanceHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, searchPalette, searchPaletteHook, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -452,6 +452,28 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, se
     && searchPalette.includes('data-search-result="true" onClick={() => onNavigate(page)}')
     && searchPalette.includes('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
+  requireCheck(app.includes('import { useWindowActions } from "./lib/useWindowActions";')
+    && app.includes('const { handleWindowAction } = useWindowActions({ onToast: showToast });')
+    && !app.includes('async function handleWindowAction(')
+    && windowActionsHook.includes('export function useWindowActions({ onToast }: UseWindowActionsOptions)')
+    && windowActionsHook.includes('getCurrentWindow()')
+    && windowActionsHook.includes('await appWindow.minimize()')
+    && windowActionsHook.includes('await appWindow.toggleMaximize()')
+    && windowActionsHook.includes('await appWindow.close()')
+    && windowActionsHook.includes('Window controls are available when Xyloraq runs as a native Tauri desktop app.'),
+    'Native window controls must be isolated behind a hook with a safe browser-preview fallback.');
+  requireCheck(app.includes('import { useAppNavigation } from "./lib/useAppNavigation";')
+    && app.includes('const { navigate, returnToPersonalWorkspace } = useAppNavigation({')
+    && !app.includes('const navigate = useCallback((page: Page)')
+    && !app.includes('const returnToPersonalWorkspace = useCallback(')
+    && appNavigationHook.includes('export function useAppNavigation({')
+    && appNavigationHook.includes('setActivePage(page)')
+    && appNavigationHook.includes('setActiveProjectId(null)')
+    && appNavigationHook.includes('setActiveConversationId(null)')
+    && appNavigationHook.includes('setMessages([])')
+    && appNavigationHook.includes('setActivePage("chat")')
+    && appNavigationHook.includes('setSearchOpen(false)'),
+    'App navigation must share one focused boundary for page changes and clearing project/conversation context.');
   requireCheck(app.includes('import { useDatabaseMaintenance } from "./lib/useDatabaseMaintenance";')
     && app.includes('} = useDatabaseMaintenance();')
     && !app.includes('const invokeDatabaseAction = useCallback(')
@@ -751,6 +773,8 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, se
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    windowActionsHook: `export function useWindowActions({ onToast }: UseWindowActionsOptions) { const handleWindowAction = async (action) => { const appWindow = getCurrentWindow(); if (action === "minimize") await appWindow.minimize(); if (action === "maximize") await appWindow.toggleMaximize(); if (action === "close") await appWindow.close(); onToast("Window controls are available when Xyloraq runs as a native Tauri desktop app."); }; }`,
+    appNavigationHook: `export function useAppNavigation({ setActivePage, setActiveProjectId, setActiveConversationId, setMessages, setSearchOpen }) { const navigate = (page) => { setActivePage(page); setSearchOpen(false); }; const returnToPersonalWorkspace = () => { setActiveProjectId(null); setActiveConversationId(null); setMessages([]); setActivePage("chat"); setSearchOpen(false); }; }`,
     databaseMaintenanceHook: `export function useDatabaseMaintenance() { const invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); const backupDatabase = () => invokeDatabaseAction("backup_database"); const checkDatabaseIntegrity = () => invokeDatabaseAction("check_database_integrity"); const verifyDatabaseBackup = () => invokeDatabaseAction("verify_database_backup"); const stageDatabaseRestore = () => invokeDatabaseAction("stage_database_restore"); const cancelDatabaseRestore = () => invokeDatabaseAction("cancel_staged_database_restore"); }`,
     globalShortcutsHook: `export function useGlobalShortcuts({ openSearch, startNewChat, nativeRuntimeReady }) { function handleShortcuts(event) { if (event.key.toLowerCase() === "k") openSearch(); if (event.key.toLowerCase() === "n") startNewChat(); if (event.key === "F12") invokeTyped(invoke, "computer_emergency_stop", {}); } window.addEventListener("keydown", handleShortcuts); return () => window.removeEventListener("keydown", handleShortcuts); }`,
     searchPaletteHook: `export function useSearchPalette() { const searchReturnFocusRef = useRef(null); searchReturnFocusRef.current = activeElement; searchInputRef.current?.focus(); function keepFocusInside(event) { if (event.key === "Escape") setSearchOpen(false); if (event.key === "ArrowDown") results[0].focus(); if (event.key === "ArrowUp") results[0].focus(); if (event.key === "Home") results[0].focus(); if (event.key === "End") results[0].focus(); if (event.key === "Enter") firstResult.click(); if (event.key !== "Tab") return; } activeDialog.addEventListener("keydown", keepFocusInside); activeDialog.removeEventListener("keydown", keepFocusInside); if (returnTarget?.isConnected) returnTarget.focus(); }`,
@@ -805,6 +829,8 @@ import SearchPalette from "./components/SearchPalette";
 import { useSearchPalette } from "./lib/useSearchPalette";
 import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
 import { useDatabaseMaintenance } from "./lib/useDatabaseMaintenance";
+import { useWindowActions } from "./lib/useWindowActions";
+import { useAppNavigation } from "./lib/useAppNavigation";
 import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";\nimport { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
@@ -816,6 +842,7 @@ const { activeRequestId, setActiveRequestId, sendMessage, stopMessage } = useCha
 const { openConversation, startNewChat } = useConversationActions({ activeRequestId, activeProjectId, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setActiveProjectId, setMessages, setActivePage, setActiveRequestId, setMode, setSearchOpen, onToast: showToast });
 useGlobalShortcuts({ openSearch, startNewChat, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, onToast: showToast });
 const { backupDatabase, checkDatabaseIntegrity, verifyDatabaseBackup, stageDatabaseRestore, cancelDatabaseRestore } = useDatabaseMaintenance();
+const { handleWindowAction } = useWindowActions({ onToast: showToast }); const { navigate, returnToPersonalWorkspace } = useAppNavigation({ setActivePage, setActiveProjectId, setActiveConversationId, setMessages, setSearchOpen });
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();
 const { chooseProjectFolder, createProject, openProject } = useProjectActions({ activeRequestId, openConversation, refreshConversations, refreshProjects, setActiveRequestId, setActiveProjectId, setActiveConversationId, setMessages, setActivePage, setSearchOpen, showToast });
@@ -1046,6 +1073,8 @@ const errors = validateUiConsistency({
   searchPaletteHook: read('src/lib/useSearchPalette.ts'),
   globalShortcutsHook: read('src/lib/useGlobalShortcuts.ts'),
   databaseMaintenanceHook: read('src/lib/useDatabaseMaintenance.ts'),
+  windowActionsHook: read('src/lib/useWindowActions.ts'),
+  appNavigationHook: read('src/lib/useAppNavigation.ts'),
   appPreferences: read('src/lib/useAppPreferences.ts'),
   toastHook: read('src/lib/useToast.ts'),
   providerAccountsHook: read('src/lib/useProviderAccounts.ts'),
