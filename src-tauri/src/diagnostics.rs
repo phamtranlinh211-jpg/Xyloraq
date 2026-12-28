@@ -61,18 +61,17 @@ impl DiagnosticsLogState {
             &operation_id,
             subsystem,
             operation,
-            if result.is_ok() { "succeeded" } else { "failed" },
+            if result.is_ok() {
+                "succeeded"
+            } else {
+                "failed"
+            },
             Some(started.elapsed().as_millis().min(u64::MAX as u128) as u64),
         );
         result
     }
 
-    pub fn track_sync<T, F>(
-        &self,
-        subsystem: &str,
-        operation: &str,
-        action: F,
-    ) -> Result<T, String>
+    pub fn track_sync<T, F>(&self, subsystem: &str, operation: &str, action: F) -> Result<T, String>
     where
         F: FnOnce() -> Result<T, String>,
     {
@@ -84,7 +83,11 @@ impl DiagnosticsLogState {
             &operation_id,
             subsystem,
             operation,
-            if result.is_ok() { "succeeded" } else { "failed" },
+            if result.is_ok() {
+                "succeeded"
+            } else {
+                "failed"
+            },
             Some(started.elapsed().as_millis().min(u64::MAX as u128) as u64),
         );
         result

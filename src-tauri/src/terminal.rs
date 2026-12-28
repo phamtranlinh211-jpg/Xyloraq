@@ -797,17 +797,19 @@ pub async fn create_terminal_session(
     diagnostics: State<'_, DiagnosticsLogState>,
     request: CreateTerminalRequest,
 ) -> Result<TerminalSessionInfo, String> {
-    diagnostics.track_async("terminal", "session_start", async {
-    let pool = db.pool().await?;
-    let root = project_root(pool, &request.project_id).await?;
-    let app_handle = app.clone();
-    let state = terminal_state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        create_session_sync(app_handle, state, request, root)
-    })
-    .await
-    .map_err(|error| format!("Terminal startup worker failed: {error}"))?
-    }).await
+    diagnostics
+        .track_async("terminal", "session_start", async {
+            let pool = db.pool().await?;
+            let root = project_root(pool, &request.project_id).await?;
+            let app_handle = app.clone();
+            let state = terminal_state.inner().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                create_session_sync(app_handle, state, request, root)
+            })
+            .await
+            .map_err(|error| format!("Terminal startup worker failed: {error}"))?
+        })
+        .await
 }
 
 #[tauri::command]
@@ -898,25 +900,27 @@ pub async fn stop_terminal_session(
     diagnostics: State<'_, DiagnosticsLogState>,
     session_id: String,
 ) -> Result<bool, String> {
-    diagnostics.track_async("terminal", "session_stop", async {
-    let session = terminal_state
-        .sessions
-        .lock()
-        .map_err(|_| "Terminal session registry is unavailable.".to_string())?
-        .get(&session_id)
-        .cloned();
-    let Some(session) = session else {
-        return Ok(false);
-    };
-    if session.info()?.status != "running" {
-        return Ok(false);
-    }
-    let session_for_stop = session.clone();
-    tauri::async_runtime::spawn_blocking(move || terminate_session(&session_for_stop))
+    diagnostics
+        .track_async("terminal", "session_stop", async {
+            let session = terminal_state
+                .sessions
+                .lock()
+                .map_err(|_| "Terminal session registry is unavailable.".to_string())?
+                .get(&session_id)
+                .cloned();
+            let Some(session) = session else {
+                return Ok(false);
+            };
+            if session.info()?.status != "running" {
+                return Ok(false);
+            }
+            let session_for_stop = session.clone();
+            tauri::async_runtime::spawn_blocking(move || terminate_session(&session_for_stop))
+                .await
+                .map_err(|error| format!("Terminal stop worker failed: {error}"))??;
+            Ok(true)
+        })
         .await
-        .map_err(|error| format!("Terminal stop worker failed: {error}"))??;
-    Ok(true)
-    }).await
 }
 
 #[tauri::command]

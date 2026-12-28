@@ -582,16 +582,19 @@ pub fn computer_set_enabled(
     expected_generation: u64,
 ) -> Result<ComputerStatus, String> {
     diagnostics.track_sync("computer", "control_toggle", || {
-    set_enabled(&state, enabled, expected_generation)?;
-    computer_get_status(state)
+        set_enabled(&state, enabled, expected_generation)?;
+        computer_get_status(state)
     })
 }
 
 #[tauri::command]
-pub fn computer_emergency_stop(state: State<'_, ComputerState>, diagnostics: State<'_, DiagnosticsLogState>) -> Result<ComputerStatus, String> {
+pub fn computer_emergency_stop(
+    state: State<'_, ComputerState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+) -> Result<ComputerStatus, String> {
     diagnostics.track_sync("computer", "emergency_stop", || {
-    disable_and_clear(&state, true)?;
-    computer_get_status(state)
+        disable_and_clear(&state, true)?;
+        computer_get_status(state)
     })
 }
 
@@ -617,53 +620,55 @@ pub async fn computer_capture_screen(
     diagnostics: State<'_, DiagnosticsLogState>,
     expected_generation: u64,
 ) -> Result<ScreenCapture, String> {
-    diagnostics.track_async("computer", "screen_capture", async {
-    validate_control_generation(&state, expected_generation)?;
-    let enabled = state.enabled.clone();
-    let stopped = state.stopped.clone();
-    let shutting_down = state.shutting_down.clone();
-    let generation = state.generation.clone();
-    #[cfg(windows)]
-    {
-        let dispatch_gate = state.dispatch_gate.clone();
-        let capture = tauri::async_runtime::spawn_blocking(move || {
-            // Share the same native-operation gate as input dispatch. Stop now
-            // waits for an active capture and prevents a capture from starting
-            // after the stop transition has completed.
-            let _operation_guard = acquire_dispatch_guard(
-                &dispatch_gate,
-                &enabled,
-                &stopped,
-                &shutting_down,
-                &generation,
-                expected_generation,
-            )?;
-            let result = capture_screen_impl()?;
-            ensure_active(
-                &enabled,
-                &stopped,
-                &shutting_down,
-                &generation,
-                expected_generation,
-            )?;
-            Ok::<ScreenCapture, String>(result)
+    diagnostics
+        .track_async("computer", "screen_capture", async {
+            validate_control_generation(&state, expected_generation)?;
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            #[cfg(windows)]
+            {
+                let dispatch_gate = state.dispatch_gate.clone();
+                let capture = tauri::async_runtime::spawn_blocking(move || {
+                    // Share the same native-operation gate as input dispatch. Stop now
+                    // waits for an active capture and prevents a capture from starting
+                    // after the stop transition has completed.
+                    let _operation_guard = acquire_dispatch_guard(
+                        &dispatch_gate,
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let result = capture_screen_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    Ok::<ScreenCapture, String>(result)
+                })
+                .await
+                .map_err(|error| format!("Screen capture worker failed: {error}"))??;
+                Ok(capture)
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    expected_generation,
+                );
+                Err("Computer control is supported only in the Windows desktop build.".to_string())
+            }
         })
         .await
-        .map_err(|error| format!("Screen capture worker failed: {error}"))??;
-        Ok(capture)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (
-            enabled,
-            stopped,
-            shutting_down,
-            generation,
-            expected_generation,
-        );
-        Err("Computer control is supported only in the Windows desktop build.".to_string())
-    }
-    }).await
 }
 
 #[tauri::command]
@@ -672,52 +677,57 @@ pub async fn computer_inspect_ui_tree(
     diagnostics: State<'_, DiagnosticsLogState>,
     expected_generation: u64,
 ) -> Result<UiTreeSnapshot, String> {
-    diagnostics.track_async("computer", "ui_inspect", async {
-    validate_control_generation(&state, expected_generation)?;
-    let enabled = state.enabled.clone();
-    let stopped = state.stopped.clone();
-    let shutting_down = state.shutting_down.clone();
-    let generation = state.generation.clone();
-    #[cfg(windows)]
-    {
-        let dispatch_gate = state.dispatch_gate.clone();
-        let snapshot = tauri::async_runtime::spawn_blocking(move || {
-            // UI inspection is a native desktop read just like screenshot
-            // capture; serialize its lifetime with Stop to avoid late reads.
-            let _operation_guard = acquire_dispatch_guard(
-                &dispatch_gate,
-                &enabled,
-                &stopped,
-                &shutting_down,
-                &generation,
-                expected_generation,
-            )?;
-            let result = inspect_ui_tree_impl()?;
-            ensure_active(
-                &enabled,
-                &stopped,
-                &shutting_down,
-                &generation,
-                expected_generation,
-            )?;
-            Ok::<UiTreeSnapshot, String>(result)
+    diagnostics
+        .track_async("computer", "ui_inspect", async {
+            validate_control_generation(&state, expected_generation)?;
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            #[cfg(windows)]
+            {
+                let dispatch_gate = state.dispatch_gate.clone();
+                let snapshot = tauri::async_runtime::spawn_blocking(move || {
+                    // UI inspection is a native desktop read just like screenshot
+                    // capture; serialize its lifetime with Stop to avoid late reads.
+                    let _operation_guard = acquire_dispatch_guard(
+                        &dispatch_gate,
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let result = inspect_ui_tree_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    Ok::<UiTreeSnapshot, String>(result)
+                })
+                .await
+                .map_err(|error| format!("UI inspection worker failed: {error}"))??;
+                Ok(snapshot)
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    expected_generation,
+                );
+                Err(
+                    "Windows UI Automation is available only in the Windows desktop build."
+                        .to_string(),
+                )
+            }
         })
         .await
-        .map_err(|error| format!("UI inspection worker failed: {error}"))??;
-        Ok(snapshot)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (
-            enabled,
-            stopped,
-            shutting_down,
-            generation,
-            expected_generation,
-        );
-        Err("Windows UI Automation is available only in the Windows desktop build.".to_string())
-    }
-    }).await
 }
 
 #[tauri::command]
@@ -750,59 +760,64 @@ pub async fn computer_approve_action(
     diagnostics: State<'_, DiagnosticsLogState>,
     action_id: String,
 ) -> Result<ComputerActionResult, String> {
-    diagnostics.track_async("computer", "approved_input", async {
-    ensure_enabled(&state)?;
-    if action_id.is_empty() || action_id.len() > 64 {
-        return Err("Invalid prepared action ID.".to_string());
-    }
-    let (prepared, expected_generation) = {
-        let mut pending = state
-            .pending
-            .lock()
-            .map_err(|_| "Computer action registry is unavailable.".to_string())?;
-        ensure_enabled(&state)?;
-        let expected_generation = state.generation.load(Ordering::SeqCst);
-        let action = take_pending_action(&mut pending, &action_id, expected_generation)?;
-        (action, expected_generation)
-    };
-    let enabled = state.enabled.clone();
-    let stopped = state.stopped.clone();
-    let shutting_down = state.shutting_down.clone();
-    let generation = state.generation.clone();
-    let execution = state.execution.clone();
-    let dispatch_gate = state.dispatch_gate.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let _execution_guard = execution
-            .lock()
-            .map_err(|_| "Computer action executor is unavailable.".to_string())?;
-        ensure_active(
-            &enabled,
-            &stopped,
-            &shutting_down,
-            &generation,
-            expected_generation,
-        )?;
-        #[cfg(windows)]
-        {
-            execute_action_impl(
-                prepared,
-                &enabled,
-                &stopped,
-                &shutting_down,
-                &generation,
-                expected_generation,
-                &dispatch_gate,
-            )
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = prepared;
-            Err("Computer control is supported only in the Windows desktop build.".to_string())
-        }
-    })
-    .await
-    .map_err(|error| format!("Computer action worker failed: {error}"))?
-    }).await
+    diagnostics
+        .track_async("computer", "approved_input", async {
+            ensure_enabled(&state)?;
+            if action_id.is_empty() || action_id.len() > 64 {
+                return Err("Invalid prepared action ID.".to_string());
+            }
+            let (prepared, expected_generation) = {
+                let mut pending = state
+                    .pending
+                    .lock()
+                    .map_err(|_| "Computer action registry is unavailable.".to_string())?;
+                ensure_enabled(&state)?;
+                let expected_generation = state.generation.load(Ordering::SeqCst);
+                let action = take_pending_action(&mut pending, &action_id, expected_generation)?;
+                (action, expected_generation)
+            };
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            let execution = state.execution.clone();
+            let dispatch_gate = state.dispatch_gate.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let _execution_guard = execution
+                    .lock()
+                    .map_err(|_| "Computer action executor is unavailable.".to_string())?;
+                ensure_active(
+                    &enabled,
+                    &stopped,
+                    &shutting_down,
+                    &generation,
+                    expected_generation,
+                )?;
+                #[cfg(windows)]
+                {
+                    execute_action_impl(
+                        prepared,
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                        &dispatch_gate,
+                    )
+                }
+                #[cfg(not(windows))]
+                {
+                    let _ = prepared;
+                    Err(
+                        "Computer control is supported only in the Windows desktop build."
+                            .to_string(),
+                    )
+                }
+            })
+            .await
+            .map_err(|error| format!("Computer action worker failed: {error}"))?
+        })
+        .await
 }
 
 #[cfg(windows)]

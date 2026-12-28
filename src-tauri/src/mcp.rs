@@ -947,39 +947,42 @@ pub async fn connect_mcp_server(
     diagnostics: State<'_, DiagnosticsLogState>,
     server_id: String,
 ) -> Result<Vec<McpToolRecord>, String> {
-    diagnostics.track_async("mcp", "connect", async {
-    validate_server_id(&server_id)?;
-    state.ensure_recovered(&database).await?;
-    // Acquire the per-server lock before loading persisted configuration, so a
-    // concurrent remove cannot leave this command holding a stale server row.
-    let lifecycle = state.lifecycle_lock(&server_id).await;
-    let _lifecycle_guard = lifecycle.lock().await;
-    state.ensure_active()?;
-    let row = load_server(&database, &server_id).await?;
-    if row.transport != "stdio" {
-        return Err("This build supports local MCP stdio servers only.".to_string());
-    }
-    if state.sessions.lock().await.contains_key(&server_id) {
-        return Err("This MCP server is already connected.".to_string());
-    }
-    let client = start_stdio_client(&row).await?;
-    if let Err(error) = state.ensure_active() {
-        drop(client);
-        return Err(error);
-    }
-    let session = Arc::new(McpSession::new(client));
-    let tools = match refresh_tools_for_session(&database, &state, &server_id, &session).await {
-        Ok(tools) => tools,
-        Err(error) => {
-            session.mark_retired();
-            let mut client = session.client.lock().await;
-            let _ = client.close_with_timeout(Duration::from_secs(2)).await;
-            return Err(error);
-        }
-    };
-    state.sessions.lock().await.insert(server_id, session);
-    Ok(tools)
-    }).await
+    diagnostics
+        .track_async("mcp", "connect", async {
+            validate_server_id(&server_id)?;
+            state.ensure_recovered(&database).await?;
+            // Acquire the per-server lock before loading persisted configuration, so a
+            // concurrent remove cannot leave this command holding a stale server row.
+            let lifecycle = state.lifecycle_lock(&server_id).await;
+            let _lifecycle_guard = lifecycle.lock().await;
+            state.ensure_active()?;
+            let row = load_server(&database, &server_id).await?;
+            if row.transport != "stdio" {
+                return Err("This build supports local MCP stdio servers only.".to_string());
+            }
+            if state.sessions.lock().await.contains_key(&server_id) {
+                return Err("This MCP server is already connected.".to_string());
+            }
+            let client = start_stdio_client(&row).await?;
+            if let Err(error) = state.ensure_active() {
+                drop(client);
+                return Err(error);
+            }
+            let session = Arc::new(McpSession::new(client));
+            let tools =
+                match refresh_tools_for_session(&database, &state, &server_id, &session).await {
+                    Ok(tools) => tools,
+                    Err(error) => {
+                        session.mark_retired();
+                        let mut client = session.client.lock().await;
+                        let _ = client.close_with_timeout(Duration::from_secs(2)).await;
+                        return Err(error);
+                    }
+                };
+            state.sessions.lock().await.insert(server_id, session);
+            Ok(tools)
+        })
+        .await
 }
 
 async fn disconnect_mcp_locked(
@@ -1108,9 +1111,11 @@ pub async fn disconnect_mcp_server(
     diagnostics: State<'_, DiagnosticsLogState>,
     server_id: String,
 ) -> Result<(), String> {
-    diagnostics.track_async("mcp", "disconnect", async {
-    disconnect_mcp_inner(&database, &state, &server_id).await
-    }).await
+    diagnostics
+        .track_async("mcp", "disconnect", async {
+            disconnect_mcp_inner(&database, &state, &server_id).await
+        })
+        .await
 }
 
 #[tauri::command]
@@ -1716,9 +1721,11 @@ pub async fn execute_approved_mcp_tool(
     diagnostics: State<'_, DiagnosticsLogState>,
     approval_id: String,
 ) -> Result<McpToolApprovalRecord, String> {
-    diagnostics.track_async("mcp", "tool_execute", async {
-    execute_approved_mcp_tool_inner(&database, &state, &approval_id, false).await
-    }).await
+    diagnostics
+        .track_async("mcp", "tool_execute", async {
+            execute_approved_mcp_tool_inner(&database, &state, &approval_id, false).await
+        })
+        .await
 }
 
 pub(crate) async fn execute_agent_mcp_tool(
