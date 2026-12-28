@@ -1790,3 +1790,8 @@ Ba action dùng chung cơ chế fuzzy ranking/focus/Enter của Ctrl+K; cap kế
 - UI checker yêu cầu shared selectors/token; negative fixtures bắt title fixed 29px, description fixed 12px hoặc Terminal tách khỏi selector chung.
 
 **CI evidence trước lát này:** Quality checks #322 trên commit `c274ed8` PASS, Format Rust #283 PASS. Windows build #325 vẫn đang chạy khi bắt đầu thay đổi; commit header mới cần CI độc lập.
+
+
+### Shared page-header checker syntax repair — 28/12/2026
+
+Quality checks #324 on commit `72ab0b7` failed before running UI validation because the newly added negative fixture `Terminal title leaves shared page-title selector` had one extra closing brace, producing `SyntaxError: Unexpected token '}'` in `scripts/check-ui-consistency.mjs`. Đã sửa object/array closure để fixture parse đúng; không đổi CSS hoặc component.
