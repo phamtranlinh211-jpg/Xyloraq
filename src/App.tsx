@@ -5,6 +5,7 @@ import { useAppPreferences } from "./hooks/useAppPreferences";
 import { useToast } from "./hooks/useToast";
 import { useProviderHub } from "./hooks/useProviderHub";
 import { useWorkspaceRecords } from "./hooks/useWorkspaceRecords";
+import { loadNativeBridge, type DatabaseMaintenanceCommand, type NativeInvoke } from "./lib/nativeBridge";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ComputerControlPanel from "./components/ComputerControlPanel";
 import AgentTasksPage from "./components/AgentTasksPage";
@@ -176,10 +177,10 @@ export default function App() {
     }
   }, [workspaceRestoreComplete, activeProjectId, activeConversationId]);
 
-  const invokeDatabaseAction = useCallback(async (command: string): Promise<string> => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+  const invokeDatabaseAction = useCallback(async (command: DatabaseMaintenanceCommand): Promise<string> => {
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Database backup and recovery require the native Xyloraq desktop app.");
-    return invoke<string>(command);
+    return invoke(command);
   }, []);
 
   const backupDatabase = useCallback(() => invokeDatabaseAction("backup_database"), [invokeDatabaseAction]);
@@ -189,16 +190,16 @@ export default function App() {
   const cancelDatabaseRestore = useCallback(() => invokeDatabaseAction("cancel_staged_database_restore"), [invokeDatabaseAction]);
 
   const openConversation = useCallback(async (conversationId: string) => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) return;
     if (activeRequestId) {
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+      await invoke("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
     }
-    const data = await invoke<ConversationData>("load_conversation", { conversationId });
+    const data = await invoke("load_conversation", { conversationId });
     const loadedMessages = mapPersistedMessages(data);
     const interrupted = data.messages.filter((message) => message.status === "streaming");
     for (const message of interrupted) {
-      await invoke<void>("update_message", {
+      await invoke("update_message", {
         messageId: message.id,
         content: message.content,
         status: "error",
@@ -218,12 +219,12 @@ export default function App() {
     let active = true;
 
     async function initializeNativeRuntime() {
-      let invoke: typeof import("@tauri-apps/api/core").invoke;
+      let invoke: NativeInvoke;
       try {
-        const core = await import("@tauri-apps/api/core");
+        const core = await loadNativeBridge();
         if (!core.isTauri()) return;
         invoke = core.invoke;
-        const info = await invoke<NativeRuntimeInfo>("get_runtime_info");
+        const info = await invoke("get_runtime_info");
         if (!active) return;
         setRuntimeInfo(info);
       } catch {
@@ -232,17 +233,17 @@ export default function App() {
       }
 
       try {
-        const status = await invoke<StorageStatus>("get_storage_status");
+        const status = await invoke("get_storage_status");
         if (!active) return;
         setStorageStatus(status);
-        const recovery = await invoke<{ interruptedTasks: number; interruptedSteps: number; unknownToolOutcomes: number; unstartedActionsCancelled: number; pendingApprovalsCancelled: number }>("recover_agent_runtime");
+        const recovery = await invoke("recover_agent_runtime");
         if (recovery.interruptedTasks > 0 || recovery.interruptedSteps > 0 || recovery.unknownToolOutcomes > 0 || recovery.unstartedActionsCancelled > 0 || recovery.pendingApprovalsCancelled > 0) {
           showToast(`Agent recovery: ${recovery.interruptedTasks} interrupted tasks, ${recovery.unknownToolOutcomes} uncertain outcomes, ${recovery.unstartedActionsCancelled} unclaimed actions cancelled, ${recovery.pendingApprovalsCancelled} pending approvals cancelled. Review before continuing.`);
         }
         const [projectList, conversationList, attachmentList] = await Promise.all([
-          invoke<ProjectRecord[]>("list_projects"),
-          invoke<ConversationSummary[]>("list_conversations", { projectId: null }),
-          invoke<AttachmentRecord[]>("list_attachments"),
+          invoke("list_projects"),
+          invoke("list_conversations", { projectId: null }),
+          invoke("list_attachments"),
         ]);
         if (!active) return;
         replaceWorkspaceRecords(projectList, conversationList, attachmentList);
@@ -258,7 +259,7 @@ export default function App() {
         const initialConversation = savedConversation ?? savedProjectConversation ?? conversationList[0];
 
         if (initialConversation) {
-          const conversation = await invoke<ConversationData>("load_conversation", { conversationId: initialConversation.id });
+          const conversation = await invoke("load_conversation", { conversationId: initialConversation.id });
           if (!active) return;
           const restored = mapPersistedMessages(conversation);
           setActiveConversationId(conversation.conversation.id);
@@ -266,7 +267,7 @@ export default function App() {
           setMessages(restored);
           const interrupted = conversation.messages.filter((message) => message.status === "streaming");
           for (const message of interrupted) {
-            await invoke<void>("update_message", {
+            await invoke("update_message", {
               messageId: message.id,
               content: message.content,
               status: "error",
@@ -290,7 +291,7 @@ export default function App() {
       }
 
       try {
-        const status = await invoke<ProviderStatus>("get_provider_status");
+        const status = await invoke("get_provider_status");
         if (!active) return;
         setProviderStatus(status);
       } catch (error) {
@@ -316,14 +317,14 @@ export default function App() {
 
   const startNewChat = useCallback(async () => {
     if (activeRequestId) {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+      const { invoke } = await loadNativeBridge();
+      await invoke("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
     }
 
     try {
-      const { invoke, isTauri } = await import("@tauri-apps/api/core");
+      const { invoke, isTauri } = await loadNativeBridge();
       if (isTauri() && storageStatus?.ready) {
-        const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId });
+        const conversation = await invoke("create_conversation", { projectId: activeProjectId });
         setActiveConversationId(conversation.id);
         await refreshConversations();
       } else {
@@ -365,37 +366,37 @@ export default function App() {
   }, []);
 
   const chooseProjectFolder = useCallback(async (): Promise<WorkspaceFolder | null> => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Folder selection requires the native desktop app.");
-    return invoke<WorkspaceFolder | null>("choose_project_folder");
+    return invoke("choose_project_folder");
   }, []);
 
   const createProject = useCallback(async (name: string, rootPath: string, instructions: string): Promise<ProjectRecord> => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Project creation requires the native desktop app.");
-    const project = await invoke<ProjectRecord>("create_project", { name, rootPath, instructions });
+    const project = await invoke("create_project", { name, rootPath, instructions });
     await refreshProjects();
     showToast(`Project “${name}” was added. Project files remain in their original folder.`);
     return project;
   }, [refreshProjects, showToast]);
 
   const openProject = useCallback(async (projectId: string) => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Opening a project requires the native desktop app.");
     if (activeRequestId) {
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+      await invoke("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
       setActiveRequestId(null);
     }
 
-    await invoke<void>("mark_project_opened", { projectId });
+    await invoke("mark_project_opened", { projectId });
     setActiveProjectId(projectId);
-    const projectConversations = await invoke<ConversationSummary[]>("list_conversations", { projectId });
+    const projectConversations = await invoke("list_conversations", { projectId });
     await refreshProjects();
 
     if (projectConversations.length) {
       await openConversation(projectConversations[0].id);
     } else {
-      const conversation = await invoke<ConversationSummary>("create_conversation", { projectId });
+      const conversation = await invoke("create_conversation", { projectId });
       setActiveConversationId(conversation.id);
       setMessages([]);
       await refreshConversations();
@@ -405,9 +406,9 @@ export default function App() {
   }, [activeRequestId, openConversation, refreshConversations, refreshProjects]);
 
   const importLibraryFiles = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) throw new Error("Library import requires the native desktop app.");
-    const imported = await invoke<AttachmentRecord[]>("import_library_files", { projectId: activeProjectId });
+    const imported = await invoke("import_library_files", { projectId: activeProjectId });
     await refreshAttachments();
     if (imported.length) {
       const scope = activeProjectId ? "the active project" : "your personal Library";
@@ -416,8 +417,8 @@ export default function App() {
   }, [activeProjectId, refreshAttachments, showToast]);
 
   const removeLibraryAttachment = useCallback(async (attachmentId: string) => {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke<void>("remove_attachment", { attachmentId });
+    const { invoke } = await loadNativeBridge();
+    await invoke("remove_attachment", { attachmentId });
     await refreshAttachments();
   }, [refreshAttachments]);
 
@@ -495,18 +496,18 @@ export default function App() {
         };
 
     let conversationId = activeConversationId;
-    let invoke: typeof import("@tauri-apps/api/core").invoke;
+    let invoke: NativeInvoke;
     try {
-      const core = await import("@tauri-apps/api/core");
+      const core = await loadNativeBridge();
       invoke = core.invoke;
       if (!conversationId) {
-        const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId });
+        const conversation = await invoke("create_conversation", { projectId: activeProjectId });
         conversationId = conversation.id;
         setActiveConversationId(conversationId);
       }
 
       if (retryAssistant) {
-        await invoke<void>("save_message", {
+        await invoke("save_message", {
           input: {
             id: assistantId,
             conversationId,
@@ -517,14 +518,14 @@ export default function App() {
             createdAt: retryAssistant.createdAt,
           },
         });
-        await invoke<void>("update_message", {
+        await invoke("update_message", {
           messageId: assistantId,
           content: "",
           status: "streaming",
           errorMessage: null,
         });
       } else {
-        await invoke<void>("save_message", {
+        await invoke("save_message", {
           input: {
             id: userId,
             conversationId,
@@ -535,7 +536,7 @@ export default function App() {
             createdAt: now,
           },
         });
-        await invoke<void>("save_message", {
+        await invoke("save_message", {
           input: {
             id: assistantId,
             conversationId,
@@ -576,7 +577,7 @@ export default function App() {
       const previousWrite = persistWritesRef.current.get(assistantId) ?? Promise.resolve();
       const nextWrite = previousWrite
         .catch(() => undefined)
-        .then(() => invoke<void>("update_message", {
+        .then(() => invoke("update_message", {
           messageId: assistantId,
           content: nextContent,
           status,
@@ -621,7 +622,7 @@ export default function App() {
         if (event.payload.requestId !== requestId) return;
       });
 
-      await invoke<void>("send_provider_message", {
+      await invoke("send_provider_message", {
         request: {
           requestId,
           provider: selected.provider,
@@ -692,8 +693,8 @@ export default function App() {
   const stopMessage = useCallback(async () => {
     if (!activeRequestId) return;
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId });
+      const { invoke } = await loadNativeBridge();
+      await invoke("cancel_provider_request", { requestId: activeRequestId });
     } catch (error) {
       showToast(`Could not stop the response: ${errorText(error)}`);
     }
@@ -731,7 +732,7 @@ export default function App() {
         event.preventDefault();
         void (async () => {
           try {
-            const { invoke, isTauri } = await import("@tauri-apps/api/core");
+            const { invoke, isTauri } = await loadNativeBridge();
             if (isTauri()) {
               await invoke("computer_emergency_stop");
               window.dispatchEvent(new Event("xyloraq-computer-stop"));
@@ -980,7 +981,7 @@ export default function App() {
       setCaptureComputerRequested(true);
     } else if (actionId === "stop-computer") {
       void (async () => {
-        const { invoke, isTauri } = await import("@tauri-apps/api/core");
+        const { invoke, isTauri } = await loadNativeBridge();
         if (!isTauri()) throw new Error("Emergency Stop requires the native desktop runtime.");
         await invoke("computer_emergency_stop");
         window.dispatchEvent(new Event("xyloraq-computer-stop"));
