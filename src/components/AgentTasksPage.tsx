@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { AiModel, ProjectRecord } from "../lib/types";
 import PageHeading from "./PageHeading";
+import PageEmptyState from "./PageEmptyState";
 import { groupToolExecutionsByStep } from "../lib/agentJournal";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
@@ -470,7 +471,9 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                 })}
               </div>
             ) : loading ? null : (
-              <div className="empty-page-card"><div className="empty-page-icon"><ListTodo size={23} /></div><h3>No tasks yet</h3><p>Create a task under a project to start recording its goal, plan steps and tool approvals.</p><button className="secondary-button" type="button" onClick={() => setShowCreate(true)}><Plus size={14} /> Create first task</button></div>
+              <PageEmptyState icon={<ListTodo size={23} />} title="No tasks yet" description="Create a task under a project to start recording its goal, plan steps and tool approvals.">
+                <button className="secondary-button" type="button" onClick={() => setShowCreate(true)}><Plus size={14} /> Create first task</button>
+              </PageEmptyState>
             )}
           </>
         ) : (
