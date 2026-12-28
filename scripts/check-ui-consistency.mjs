@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, toastHook, providerHubHook, workspaceHook, nativeBridge, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
+export function validateUiConsistency({ version, app, appPreferences, toastHook, providerHubHook, workspaceHook, nativeBridge, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, projectPermissionPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -536,10 +536,20 @@ export function validateUiConsistency({ version, app, appPreferences, toastHook,
     && nativeBridge.includes('export type DatabaseMaintenanceCommand =')
     && nativeBridge.includes('send_provider_message: NativeCommandContract<{ request: NativeProviderMessageInput }, void>;')
     && nativeBridge.includes('cancel_provider_request: NativeCommandContract<{ requestId: string }, boolean>;')
-    && nativeBridge.includes('update_message: NativeCommandContract<{')
+    && nativeBridge.includes('update_message: NativeCommandContract<{')    && nativeBridge.includes('get_project_permissions: NativeCommandContract<{ projectId: string }, ProjectPermissions>;')
+    && nativeBridge.includes('set_project_permissions: NativeCommandContract<{ projectId: string; readAccess: boolean; writeAccess: boolean }, ProjectPermissions>;')
+    && nativeBridge.includes('install_signed_update: NativeCommandContract<{ expectedVersion: string }, void>;')
     && nativeBridge.includes('export async function loadNativeBridge(): Promise<NativeBridge>')
     && nativeBridge.includes('const core = await import("@tauri-apps/api/core");'),
     'Native bridge must bind command names, argument/result contracts and the lazy Tauri core loader in one typed map.');
+  requireCheck(projectPermissionPanel.includes('import { loadNativeBridge } from "../lib/nativeBridge";')
+    && projectPermissionPanel.includes('invoke("get_project_permissions", { projectId })')
+    && projectPermissionPanel.includes('invoke("set_project_permissions", {')
+    && !projectPermissionPanel.includes('import("@tauri-apps/api/core")')
+    && secondaryPage.includes('import { loadNativeBridge } from "../lib/nativeBridge";')
+    && secondaryPage.includes('invoke("install_signed_update", { expectedVersion: availableUpdate.version })')
+    && !secondaryPage.includes('import { invoke } from "@tauri-apps/api/core";'),
+    "Project permissions and signed-update installation must use the typed native bridge.");
   requireCheck(/role="tablist"[^>]*onKeyDown=\{handleExtensionTabKeyDown\}/.test(pluginsPanel)
     && pluginsPanel.includes('ArrowRight') && pluginsPanel.includes('ArrowLeft')
     && pluginsPanel.includes('Home') && pluginsPanel.includes('End')
@@ -913,7 +923,9 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.app += 'import { loadNativeBridge, type DatabaseMaintenanceCommand, type NativeInvoke } from "./lib/nativeBridge"; let invoke: NativeInvoke; const nativeCore = await loadNativeBridge(); const invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => nativeCore.invoke(command);';
   fixture.providerHubHook += 'import { loadNativeBridge } from "../lib/nativeBridge"; const bridge = await loadNativeBridge();';
   fixture.workspaceHook += 'import { loadNativeBridge } from "../lib/nativeBridge"; const bridge = await loadNativeBridge();';
-  fixture.nativeBridge = 'export interface NativeCommandMap { send_provider_message: NativeCommandContract<{ request: NativeProviderMessageInput }, void>; cancel_provider_request: NativeCommandContract<{ requestId: string }, boolean>; update_message: NativeCommandContract<{ messageId: string; content: string; status: "streaming" | "complete" | "error" | "cancelled" }, void>; } export type NativeCommandName = keyof NativeCommandMap; export type NativeInvoke = <K extends NativeCommandName>(command: K) => Promise<NativeCommandMap[K]["result"]>; export type DatabaseMaintenanceCommand = "backup_database" | "check_database_integrity" | "verify_database_backup" | "stage_database_restore" | "cancel_staged_database_restore"; export async function loadNativeBridge(): Promise<NativeBridge> { const core = await import("@tauri-apps/api/core"); }';
+  fixture.nativeBridge = 'export interface NativeCommandMap { send_provider_message: NativeCommandContract<{ request: NativeProviderMessageInput }, void>; cancel_provider_request: NativeCommandContract<{ requestId: string }, boolean>; update_message: NativeCommandContract<{ messageId: string; content: string; status: "streaming" | "complete" | "error" | "cancelled" }, void>; get_project_permissions: NativeCommandContract<{ projectId: string }, ProjectPermissions>; set_project_permissions: NativeCommandContract<{ projectId: string; readAccess: boolean; writeAccess: boolean }, ProjectPermissions>; install_signed_update: NativeCommandContract<{ expectedVersion: string }, void>; } export type NativeCommandName = keyof NativeCommandMap; export type NativeInvoke = <K extends NativeCommandName>(command: K) => Promise<NativeCommandMap[K]["result"]>; export type DatabaseMaintenanceCommand = "backup_database" | "check_database_integrity" | "verify_database_backup" | "stage_database_restore" | "cancel_staged_database_restore"; export async function loadNativeBridge(): Promise<NativeBridge> { const core = await import("@tauri-apps/api/core"); }';
+  fixture.projectPermissionPanel = 'import { loadNativeBridge } from "../lib/nativeBridge"; const { invoke } = await loadNativeBridge(); const result = await invoke("get_project_permissions", { projectId }); await invoke("set_project_permissions", { projectId, readAccess, writeAccess });';
+  fixture.secondaryPage += 'import { loadNativeBridge } from "../lib/nativeBridge"; await invoke("install_signed_update", { expectedVersion: availableUpdate.version });';
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
   fixture.providerHubPanel = 'runtimeReady && accountsLoading; runtimeReady && accountsError; runtimeReady && !accountsLoading && !accountsError && accounts.length === 0; onRetry={onRetryAccounts}; !runtimeReady ? "Available in the native desktop app."';
@@ -939,6 +951,9 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     ['toast hook no longer auto-dismisses notifications', { ...fixture, toastHook: fixture.toastHook.replace('window.setTimeout(() => setToast(null), 4200);', '') }],
     ['App bypasses the Provider Hub state hook', { ...fixture, app: fixture.app.replace('import { useProviderHub } from "./hooks/useProviderHub";', '') }],
     ['App bypasses the workspace records hook', { ...fixture, app: fixture.app.replace('import { useWorkspaceRecords } from "./hooks/useWorkspaceRecords";', '') }],
+    ['project permission panel bypasses typed native bridge', { ...fixture, projectPermissionPanel: fixture.projectPermissionPanel.replace('import { loadNativeBridge } from "../lib/nativeBridge";', 'const core = await import("@tauri-apps/api/core");') }],
+    ['signed updater bypasses typed native bridge', { ...fixture, secondaryPage: fixture.secondaryPage.replace('import { loadNativeBridge } from "../lib/nativeBridge";', 'import { invoke } from "@tauri-apps/api/core";') }],
+    ['native command map omits project permission setter', { ...fixture, nativeBridge: fixture.nativeBridge.replace('set_project_permissions: NativeCommandContract<{ projectId: string; readAccess: boolean; writeAccess: boolean }, ProjectPermissions>;', '') }],
     ['App bypasses the typed native bridge', { ...fixture, app: fixture.app.replace('import { loadNativeBridge, type DatabaseMaintenanceCommand, type NativeInvoke } from "./lib/nativeBridge";', '') }],
     ['Provider hook imports Tauri core outside the native bridge', { ...fixture, providerHubHook: fixture.providerHubHook.replace('import { loadNativeBridge } from "../lib/nativeBridge";', 'const core = await import("@tauri-apps/api/core");') }],
     ['Workspace hook imports Tauri core outside the native bridge', { ...fixture, workspaceHook: fixture.workspaceHook.replace('import { loadNativeBridge } from "../lib/nativeBridge";', 'const core = await import("@tauri-apps/api/core");') }],
@@ -1169,6 +1184,7 @@ const errors = validateUiConsistency({
   chatWorkspace: read('src/components/ChatWorkspace.tsx'),
   pluginsPanel: read('src/components/PluginsPanel.tsx'),
   providerHubPanel: read('src/components/ProviderHubPanel.tsx'),
+  projectPermissionPanel: read('src/components/ProjectPermissionPanel.tsx'),
   appPreferences: read('src/hooks/useAppPreferences.ts'),
   toastHook: read('src/hooks/useToast.ts'),
   providerHubHook: read('src/hooks/useProviderHub.ts'),
