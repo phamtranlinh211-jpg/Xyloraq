@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { AiModel, ProjectRecord } from "../lib/types";
 import { invokeTyped } from "../lib/tauriCommands";
+import { errorText } from "../lib/errorText";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
 import type {
   AgentStepRecord,
@@ -33,12 +34,6 @@ interface AgentTasksPageProps {
   selectedModel: string;
   runtimeReady: boolean;
   onToast: (message: string) => void;
-}
-
-function errorText(error: unknown): string {
-  if (typeof error === "string") return error;
-  if (error instanceof Error) return error.message;
-  return String(error);
 }
 
 function statusLabel(status: string): string {
