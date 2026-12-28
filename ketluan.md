@@ -1964,3 +1964,13 @@ Chưa chạy test/build; checker có thêm guard bảo đảm timeout vẫn đư
 - Giữ API `showToast` cho trường hợp save thành công nhưng model catalog không tải được; props phía Accounts và Chat vẫn giữ nguyên.
 
 Chưa chạy build/test; cần xác minh concurrency, save/remove và selected-model cleanup trong lượt xác minh tổng hợp theo yêu cầu.
+
+
+### P4 — Workspace collections — 28/12/2026
+
+Đã thêm `src/lib/useWorkspaceCollections.ts`:
+- Hook sở hữu state của project, conversation và Library attachments.
+- Ba callback `refreshConversations`, `refreshProjects`, `refreshAttachments` giữ nguyên Tauri command, tham số và return value.
+- `App.tsx` tiếp tục nắm các hành động `createProject`, `openProject`, `openConversation`, import/remove attachment và khởi tạo native; chỉ list state/refresh được chuyển đi.
+
+Chưa chạy build/test. Cần kiểm tra startup hydration, refresh sau mutation và việc các trang nhận đủ collection state trong lượt kiểm tra tổng hợp.
