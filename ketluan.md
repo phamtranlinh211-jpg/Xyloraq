@@ -979,3 +979,14 @@ Các con số là tính toán cho palette badge token, không phải audit mọi
 - 12 px label cho settings section/setting labels, feature-strip headings, empty-state headings và info-banner emphasis.
 
 Không thay đổi chiều cao row/card, padding, grid hay width trong lần này. Các phần Tasks, Computer Control, Terminal và chi tiết extension/MCP tiếp tục là nhóm riêng vì mật độ và loại dữ liệu (argv, file path, tool metadata) khác với phần mô tả thông thường.
+
+
+### P1 — Tasks, Terminal and Computer Control typography — 28/12/2026
+
+Đã migrate thêm 48 rule trong nhóm thao tác tác vụ, terminal và computer:
+
+- **Tasks:** labels/form copy, card descriptions, task status badges, approval summaries, task detail metadata, journal, project-permission descriptions và warning text dùng 11–12 px tokens. Agent task status badges chuyển sang semantic Success/Warning/Danger color/background tokens, áp dụng tự động cho Light/Dark/System và forced-colors.
+- **Terminal:** status label, project/working-directory labels, warning descriptions, terminal card title, developer tool/check/empty/approval copy, truncated-note và footer note dùng type tokens.
+- **Computer Control:** state description, safety strip, card headings, empty-preview description, action form labels và fields, handoff/approval/result/tree/callout text dùng 11–12 px tokens.
+
+Giữ nguyên chiều cao/padding/grid của các panel. Command, JSON/argv, code snippets, terminal output và các dữ liệu có tính kỹ thuật vẫn giữ monospace compact; các con số, bounds và technical metadata không bị tăng đồng loạt. Chưa có screenshot Windows mới để xác nhận không phát sinh wrap/clipping ở 980×660, nên đây vẫn là source-level typography migration chứ chưa phải visual acceptance.
