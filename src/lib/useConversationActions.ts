@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import type { ChatMessage, ConversationData, ConversationSummary, Page, WorkMode } from "./types";
+import type { ChatMessage, ConversationSummary, Page, WorkMode } from "./types";
 import { mapPersistedMessages } from "./mapPersistedMessages";
 import { errorText } from "./errorText";
 import { invokeTyped } from "./tauriCommands";
