@@ -1546,6 +1546,6 @@ select:disabled {
 
 
 /* Hidden extension panels stay mounted as tab relationships targets, not visible content. */
-.extension-panel[hidden] {
+.extensions-workspace [role="tabpanel"][hidden] {
   display: none;
 }
