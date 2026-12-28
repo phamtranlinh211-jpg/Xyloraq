@@ -2096,3 +2096,10 @@ P3 source implementation đã khép lại:
 `src/styles/index.css` vẫn là entry stylesheet duy nhất và chỉ import bốn layer theo đúng thứ tự cascade cũ. Đã ghép nội dung bốn layer và đối chiếu với stylesheet gốc: khớp byte-for-byte, không rewrite selector/declaration. UI consistency checker hiện đọc đủ bốn file, kiểm tra import order và có negative fixture.
 
 **Giới hạn:** chưa chạy Vite/Tauri production build hoặc kiểm tra rendering WebView2 theo yêu cầu giữ một đợt test cuối. Đây là refactor tổ chức source, không phải tối ưu hiệu năng đã đo.
+
+
+## P4 — Tách notification/toast lifecycle (28/12/2026)
+
+Đã tạo `src/hooks/useToast.ts` để quản lý toast state, tạo notification, dismiss thủ công và auto-dismiss sau 4,2 giây. `App.tsx` chỉ nhận `toast`, `showToast` và `dismissToast`; các call site hiện tại vẫn dùng cùng `showToast(message)` và giữ nguyên nội dung/thời gian hiển thị. Đã bổ sung source checks và negative fixtures cho hook boundary/auto-dismiss.
+
+**Giới hạn:** không thêm notification queue và không đổi timeout semantics. Đây là refactor ownership, không phải bằng chứng giảm render count. Runtime keyboard/visual timing tiếp tục chờ đợt kiểm thử tổng hợp.
