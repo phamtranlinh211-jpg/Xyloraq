@@ -10,7 +10,7 @@ import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";
 import { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
-import { mapPersistedMessages } from "./lib/mapPersistedMessages";
+import { useConversationActions } from "./lib/useConversationActions";
 import { errorText } from "./lib/errorText";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ComputerControlPanel from "./components/ComputerControlPanel";
@@ -21,8 +21,6 @@ import TitleBar from "./components/TitleBar";
 import TerminalWorkspace from "./components/TerminalWorkspace";
 import type {
   ChatMessage,
-  ConversationData,
-  ConversationSummary,
   NativeRuntimeInfo,
   Page,
   ProviderStatus,
@@ -111,6 +109,20 @@ export default function App() {
     setMessages,
     onToast: showToast,
   });
+  const { openConversation, startNewChat } = useConversationActions({
+    activeRequestId,
+    activeProjectId,
+    storageReady: storageStatus?.ready === true,
+    refreshConversations,
+    setActiveConversationId,
+    setActiveProjectId,
+    setMessages,
+    setActivePage,
+    setActiveRequestId,
+    setMode,
+    setSearchOpen,
+    onToast: showToast,
+  });
   const invokeDatabaseAction = useCallback(async (command: string): Promise<string> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Database backup and recovery require the native Xyloraq desktop app.");
@@ -123,31 +135,7 @@ export default function App() {
   const stageDatabaseRestore = useCallback(() => invokeDatabaseAction("stage_database_restore"), [invokeDatabaseAction]);
   const cancelDatabaseRestore = useCallback(() => invokeDatabaseAction("cancel_staged_database_restore"), [invokeDatabaseAction]);
 
-  const openConversation = useCallback(async (conversationId: string) => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) return;
-    if (activeRequestId) {
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
-    }
-    const data = await invoke<ConversationData>("load_conversation", { conversationId });
-    const loadedMessages = mapPersistedMessages(data);
-    const interrupted = data.messages.filter((message) => message.status === "streaming");
-    for (const message of interrupted) {
-      await invoke<void>("update_message", {
-        messageId: message.id,
-        content: message.content,
-        status: "error",
-        errorMessage: "Xyloraq was closed before this response finished. The saved partial output is preserved.",
-      }).catch(() => undefined);
-    }
-    setActiveConversationId(data.conversation.id);
-    setActiveProjectId(data.conversation.projectId);
-    setMessages(loadedMessages);
-    setActivePage("chat");
-    setActiveRequestId(null);
-    setMode("Ask");
-    setSearchOpen(false);
-  }, [activeRequestId]);
+
 
   const { chooseProjectFolder, createProject, openProject } = useProjectActions({
     activeRequestId,
@@ -182,32 +170,7 @@ export default function App() {
     onToast: showToast,
   });
 
-  const startNewChat = useCallback(async () => {
-    if (activeRequestId) {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
-    }
 
-    try {
-      const { invoke, isTauri } = await import("@tauri-apps/api/core");
-      if (isTauri() && storageStatus?.ready) {
-        const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId });
-        setActiveConversationId(conversation.id);
-        await refreshConversations();
-      } else {
-        setActiveConversationId(null);
-      }
-    } catch (error) {
-      showToast(`Could not create a conversation: ${errorText(error)}`);
-      return;
-    }
-
-    setMessages([]);
-    setMode("Ask");
-    setActivePage("chat");
-    setSearchOpen(false);
-    setActiveRequestId(null);
-  }, [activeProjectId, activeRequestId, refreshConversations, showToast, storageStatus]);
 
   const openSearch = useCallback(() => {
     if (searchOpen) return;
