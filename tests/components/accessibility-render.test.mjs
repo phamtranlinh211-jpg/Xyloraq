@@ -291,3 +291,28 @@ test("Provider form is withheld outside the native desktop runtime", async () =>
   assert.match(markup, /Provider credentials require the native Xyloraq desktop app/);
   assert.doesNotMatch(markup, /id="provider-api-key"/);
 });
+
+test("Projects page keeps its create form target mounted and labelled while closed", async () => {
+  const { default: ProjectsPage } = await loadTsxComponent(
+    componentPath("ProjectsPage.tsx"),
+    {
+      "./ProjectPermissionPanel": fileURLToPath(new URL("../fixtures/project-permission-stub.tsx", import.meta.url)),
+    },
+  );
+  const markup = renderToStaticMarkup(createElement(ProjectsPage, {
+    active: true,
+    projects: [],
+    runtimeReady: false,
+    onToast: noop,
+    onChooseProjectFolder: async () => null,
+    onCreateProject: async () => { throw new Error("not used in render"); },
+    onSelectProject: async () => {},
+  }));
+
+  assert.match(markup, /aria-expanded="false" aria-controls="project-create-form"/);
+  assert.match(markup, /id="project-create-form"[^>]*aria-labelledby="project-create-title"[^>]*aria-describedby="project-create-description"[^>]*hidden=""/);
+  assert.match(markup, /id="project-create-title">Create a project/);
+  assert.match(markup, /id="project-create-description">Register a folder on this computer/);
+  assert.match(markup, /No projects yet/);
+  assert.match(markup, /Create your first project/);
+});

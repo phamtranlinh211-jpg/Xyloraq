@@ -2392,3 +2392,11 @@ Acceptance:
 - [x] Add a browser-preview render test requiring the provider key-entry form to remain absent until the native desktop runtime is ready.
 - [x] Extend source guards and negative fixtures for key masking and runtime gating.
 - [!] Static render tests are not executed and do not inspect OS credential-store behavior, click-to-reveal interaction, save/replace/remove callbacks or secret redaction in native logs.
+
+
+#### P5 slice 9 — Projects create-form disclosure — 28/12/2026
+- [x] Expose the toolbar and empty-state Create project buttons as the same expanded/collapsed disclosure.
+- [x] Keep the create form mounted behind a stable `project-create-form` ID and label it with the form heading and short description.
+- [x] Ensure the project form honors `[hidden]` even with author styles present.
+- [x] Add static render coverage and source/negative guards for the disclosure relationship and hidden state.
+- [!] The render test is not executed; button toggling, folder picker, validation and successful project creation remain interaction/native acceptance items.

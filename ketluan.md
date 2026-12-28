@@ -2283,3 +2283,10 @@ Checker có guard/negative fixtures cho dependency mapping và Chat coverage. Ch
 Bổ sung hai render tests cho Accounts/Provider: (1) khi runtime desktop sẵn sàng, trường API key có label, mặc định `type="password"`, có nút Show API key và thông báo credential isolation; (2) khi chạy browser preview, form API key không được render và người dùng được thông báo cần native desktop app. Có source guard và negative fixtures cho hai điều kiện.
 
 Chưa chạy test. Các case này chỉ xác nhận markup; không kiểm tra credential store của Windows, thao tác reveal, save/replace/remove, hay việc secret bị redact ở native logs.
+
+
+### P5 — Projects create-form disclosure — 28/12/2026
+
+Đã đổi form tạo Project từ conditional mount sang luôn giữ một target `project-create-form` và dùng `[hidden]` khi đóng. Nút New project ở toolbar và Create your first project ở empty state cùng khai báo `aria-expanded` + `aria-controls` trỏ đến form. Form có `aria-labelledby`/`aria-describedby` nối đến heading và mô tả. CSS thêm `[hidden]` rule rõ ràng để style author không làm form hiện ra khi đóng.
+
+Đã thêm render test (mock ProjectPermissionPanel vì empty state không render panel đó) cùng source guard/negative fixtures. Chưa chạy test; tương tác toggle, folder picker và native project creation còn đợi nghiệm thu tổng hợp.
