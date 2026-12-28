@@ -228,7 +228,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     nativeRuntimeHook, workspaceCollections, providerAccountsHook, projectActions, libraryActions,
     conversationActions, chatStreaming,
   ];
-  const untypedInvokePattern = /(?:^|[^\\w])invoke(?:<[^>]+>)?\\s*\\(/;
+  const untypedInvokePattern = /(?:^|[^\w])invoke(?:<[^>]+>)?\s*\(/;
   requireCheck(ipcTypes.includes('export interface ComputerStatus')
     && ipcTypes.includes('export interface ComputerActionInput')
     && ipcTypes.includes('export interface McpServerRecord')
