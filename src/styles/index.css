@@ -295,7 +295,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .orbit-two { width: 88px; height: 60px; transform: rotate(45deg); border-color: rgba(131, 119, 202, .14); }
 .welcome-copy { text-align: center; max-width: 590px; }
 .eyebrow { display: inline-block; color: #8190a8; font-size: 9px; font-weight: 800; letter-spacing: 1.45px; }
-.welcome-copy h1, .secondary-page-heading h1 { margin: 9px 0 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: clamp(24px, 3vw, 32px); letter-spacing: -1.2px; line-height: 1.2; font-weight: 800; }
+.welcome-copy h1, .secondary-page-heading h1 { margin: 9px 0 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: var(--type-page-title); letter-spacing: -1.2px; line-height: 1.2; font-weight: 800; }
 .welcome-copy p { margin: 0 auto; max-width: 515px; color: var(--text-muted); font-size: 12px; line-height: 1.7; }
 .starter-grid { width: min(640px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 28px; }
 .starter-card { min-height: 66px; display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); text-align: left; cursor: pointer; box-shadow: var(--shadow-soft); transition: border .15s ease, transform .15s ease, background .15s ease; }
