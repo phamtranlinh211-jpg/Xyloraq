@@ -290,4 +290,43 @@ describe("Xyloraq desktop shell", () => {
     await terminalHost.waitForDisplayed();
     assert.equal(await terminalHost.getAttribute("aria-label"), "Interactive terminal");
   });
+
+  
+  it("passes axe WCAG A/AA checks for the Tasks page without creating a task", async () => {
+    const tasksNavigation = await $('button[aria-label="Tasks"]');
+    await tasksNavigation.waitForClickable();
+    await tasksNavigation.click();
+
+    const tasksPage = await $(".secondary-page");
+    await tasksPage.waitForDisplayed();
+    await expectNoAxeViolations(".secondary-page", "Tasks page");
+
+    const createTask = await $("button=New task");
+    if (await createTask.isExisting()) {
+      assert.equal(await createTask.getAttribute("aria-expanded"), "false");
+      assert.equal(await createTask.getAttribute("aria-controls"), "agent-task-create-form");
+      assert.equal(await $("#agent-task-create-form").isDisplayed(), false);
+    }
+  });
+
+  it("keeps Computer Control disabled by default and passes its axe audit", async () => {
+    const computerNavigation = await $('button[aria-label="Computer Control"]');
+    await computerNavigation.waitForClickable();
+    await computerNavigation.click();
+
+    const computerPage = await $(".computer-page");
+    await computerPage.waitForDisplayed();
+    await expectNoAxeViolations(".computer-page", "Computer Control default state");
+
+    const controlState = await $(".computer-control-state strong");
+    assert.equal(await controlState.getText(), "Control disabled");
+
+    const capture = await $(".computer-screen-card button");
+    const prepare = await $("button=Prepare for approval");
+    const inspect = await $("button=Inspect UI");
+    assert.equal(await capture.isEnabled(), false);
+    assert.equal(await prepare.isEnabled(), false);
+    assert.equal(await inspect.isEnabled(), false);
+    assert.equal(await $(".computer-empty-preview").isDisplayed(), true);
+  });
 });
