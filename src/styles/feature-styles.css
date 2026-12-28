@@ -831,3 +831,45 @@
 @media (max-width: 600px) { .mcp-launch-backdrop { padding: 10px; } .mcp-launch-dialog { width: 100%; padding: 13px; } .mcp-launch-metadata { grid-template-columns: 1fr; } .mcp-launch-argv { max-height: 30vh; } }
 
 
+
+
+.diagnostics-preview-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+
+.diagnostics-preview-meta,
+.diagnostics-preview-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.diagnostics-preview-meta {
+  color: var(--text-muted);
+  font-size: var(--type-metadata);
+}
+
+.diagnostics-preview-json {
+  max-height: 260px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-family-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre;
+  overflow-wrap: normal;
+}
