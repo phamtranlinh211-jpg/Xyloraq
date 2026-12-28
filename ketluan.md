@@ -1922,3 +1922,13 @@ Quality #337 reported `Valid UI consistency fixture rejected` at the new live-re
 - `App.tsx` chỉ nhận state/setter từ hook; các page, title bar, sidebar và Chat vẫn dùng cùng props/state như trước. Last-project/last-conversation restore chưa chuyển, để tách riêng thành workspace controller ở lát tiếp theo.
 
 **Giới hạn:** chưa chạy test/build theo yêu cầu gom kiểm tra một lần sau. Cần xác nhận typecheck và các thao tác đổi theme, motion, sidebar persistence trong lượt kiểm tra tổng hợp.
+
+
+### P4 — Workspace persistence boundary — 28/12/2026
+
+Đã thêm `src/lib/useWorkspacePersistence.ts`:
+- `resolveInitialWorkspaceSelection` đọc các ID đã lưu an toàn, xác minh chúng tồn tại trong danh sách project/conversation mới tải, ưu tiên conversation đã lưu, sau đó conversation thuộc project đã lưu, cuối cùng mới dùng conversation đầu tiên.
+- `useWorkspacePersistence` sở hữu thao tác set/remove hai ID và chỉ ghi sau `restoreComplete`; nếu localStorage bị chặn, workspace đang hoạt động vẫn tiếp tục như trước.
+- `App.tsx` vẫn chịu trách nhiệm khởi tạo Tauri, tải dữ liệu và gọi `load_conversation`; chưa chuyển async lifecycle vào hook để không làm thay đổi thứ tự startup.
+
+**Giới hạn:** chưa chạy typecheck/build hoặc checker trong lượt này theo yêu cầu gom test một lần. Cần kiểm tra startup restore và các trường hợp localStorage không dùng được trong lượt xác minh tổng hợp.
