@@ -358,7 +358,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .local-status span, .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: var(--text-faint); }
 .local-status span { background: var(--status-warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-warning) 12%, transparent); }
 .local-status.runtime-ready span { background: var(--status-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-success) 12%, transparent); }
-.chat-scroll { display: flex; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 30px 28px 15px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.chat-scroll { position: relative; display: flex; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 30px 28px 15px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.chat-jump-to-latest { position: absolute; right: 24px; bottom: 14px; z-index: 2; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); box-shadow: var(--elevation-card); font: 650 var(--type-label) var(--font-family-sans); cursor: pointer; transition: border-color var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
+.chat-jump-to-latest:hover { border-color: var(--accent); background: var(--surface-hover); color: var(--accent-strong); }
+.chat-jump-to-latest:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .welcome-state { width: min(760px, 100%); margin: auto; padding: var(--space-5) 0 26px; display: flex; flex-direction: column; align-items: center; }
 .welcome-emblem { width: 78px; height: 78px; display: flex; align-items: center; justify-content: center; position: relative; margin-bottom: var(--space-6); }
 .welcome-emblem-inner { width: 58px; height: 58px; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; border-radius: 19px; color: #fff; background: linear-gradient(145deg, #91b0ef, #517bd9 62%, #7772d7); box-shadow: 0 10px 22px rgba(80, 119, 207, .22), inset 0 1px 0 rgba(255,255,255,.35); }
@@ -668,6 +671,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .composer-hint { display: none; }
 }
 @media (max-width: 620px) {
+  .chat-jump-to-latest { right: 12px; bottom: 8px; }
   .sidebar { width: 58px; min-width: 58px; }
   .sidebar-scroll-area { padding-left: 7px; padding-right: 7px; }
   .sidebar-footer { padding-left: 5px; padding-right: 5px; }
