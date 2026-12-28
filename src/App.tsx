@@ -139,6 +139,7 @@ export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
   const [sidebarPreferredWidth, setSidebarPreferredWidth] = useState<number | null>(readSidebarWidth);
+  const sidebarPreferredWidthRef = useRef<number | null>(sidebarPreferredWidth);
   const [viewportWidth, setViewportWidth] = useState<number>(() => window.innerWidth);
   const sidebarWidthBounds = getSidebarWidthBounds(viewportWidth);
   const preferredSidebarWidth = viewportWidth <= 820
@@ -148,6 +149,30 @@ export default function App() {
       : clampSidebarWidth(sidebarPreferredWidth, viewportWidth);
   const sidebarWidth = sidebarCollapsed ? 70 : preferredSidebarWidth;
   const sidebarCanResize = viewportWidth > 820 && !sidebarCollapsed;
+  const updateSidebarPreferredWidth = (width: number) => {
+    const nextWidth = clampSidebarWidth(width, viewportWidth);
+    sidebarPreferredWidthRef.current = nextWidth;
+    setSidebarPreferredWidth(nextWidth);
+  };
+  const persistSidebarPreferredWidth = () => {
+    const width = sidebarPreferredWidthRef.current;
+    if (width === null) return;
+    try {
+      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(width));
+    } catch {
+      // Keep the in-memory sidebar width when browser storage is unavailable.
+    }
+  };
+  const resetSidebarPreferredWidth = () => {
+    const nextWidth = defaultSidebarWidth(viewportWidth);
+    sidebarPreferredWidthRef.current = nextWidth;
+    setSidebarPreferredWidth(nextWidth);
+    try {
+      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(nextWidth));
+    } catch {
+      // Keep the in-memory sidebar width when browser storage is unavailable.
+    }
+  };
   const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
   const [motionPreference, setMotionPreference] = useState<MotionPreference>(readMotionPreference);
   const [systemPrefersDark, setSystemPrefersDark] = useState(false);
@@ -212,15 +237,6 @@ export default function App() {
     window.addEventListener("resize", updateViewportWidth, { passive: true });
     return () => window.removeEventListener("resize", updateViewportWidth);
   }, []);
-
-  useEffect(() => {
-    if (sidebarPreferredWidth === null) return;
-    try {
-      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(sidebarPreferredWidth));
-    } catch {
-      // Keep the in-memory sidebar width when browser storage is unavailable.
-    }
-  }, [sidebarPreferredWidth]);
 
   useEffect(() => {
     try {
@@ -1155,20 +1171,21 @@ export default function App() {
             if (!sidebarCanResize || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
             const sidebar = event.currentTarget.previousElementSibling;
             if (!(sidebar instanceof HTMLElement)) return;
-            setSidebarPreferredWidth(clampSidebarWidth(
+            updateSidebarPreferredWidth(
               event.clientX - sidebar.getBoundingClientRect().left,
-              viewportWidth,
-            ));
+            );
           }}
           onPointerUp={(event) => {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) {
               event.currentTarget.releasePointerCapture(event.pointerId);
             }
+            persistSidebarPreferredWidth();
           }}
           onPointerCancel={(event) => {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) {
               event.currentTarget.releasePointerCapture(event.pointerId);
             }
+            persistSidebarPreferredWidth();
           }}
           onKeyDown={(event) => {
             if (!sidebarCanResize) return;
@@ -1179,9 +1196,10 @@ export default function App() {
             else if (event.key === "End") nextWidth = sidebarWidthBounds.max;
             else return;
             event.preventDefault();
-            setSidebarPreferredWidth(clampSidebarWidth(nextWidth, viewportWidth));
+            updateSidebarPreferredWidth(nextWidth);
+            persistSidebarPreferredWidth();
           }}
-          onDoubleClick={() => setSidebarPreferredWidth(defaultSidebarWidth(viewportWidth))}
+          onDoubleClick={resetSidebarPreferredWidth}
         />
 
         <main className="main-panel">
