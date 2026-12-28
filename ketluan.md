@@ -2095,3 +2095,12 @@ Checker được chuyển từ xác minh focus handlers nằm trong App sang xá
 - Hook cleanup global listener khi dependencies thay đổi hoặc App unmount; App chỉ phối hợp `openSearch`, `startNewChat`, runtime readiness và `showToast`.
 
 Chưa chạy test/typecheck/build; macOS/Windows key modifiers và F12 stop event để cho lượt xác minh runtime cuối.
+
+
+### P4 — Database maintenance action boundary — 28/12/2026
+
+Đã thêm `src/lib/useDatabaseMaintenance.ts`, chuyển năm callback backup/check/verify/stage/cancel khỏi `App.tsx`.
+- Hook giữ native Tauri guard, `DatabaseMaintenanceCommand` và `invokeTyped`; return value vẫn là `Promise<string>` như callback cũ.
+- App chỉ nhận năm callback rồi truyền xuống `SecondaryPage`/Settings, không còn tự dựng dynamic command wrapper.
+
+Chưa chạy test/build; cần kiểm tra result string, lỗi khi không ở native runtime và luồng stage/cancel restore trong lượt xác minh cuối.
