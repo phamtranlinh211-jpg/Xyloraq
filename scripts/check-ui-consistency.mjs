@@ -167,6 +167,55 @@ function extractRegisteredTauriCommands(source) {
     .filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
 }
 
+function extractTypedTauriCommands(source) {
+  const marker = source.indexOf("export interface TauriCommandMap");
+  const open = marker >= 0 ? source.indexOf("{", marker) : -1;
+  if (open < 0) return [];
+
+  const commands = [];
+  let depth = 1;
+  let memberStart = open + 1;
+  let quote = "";
+  let escaped = false;
+
+  const appendMember = (end) => {
+    const member = source.slice(memberStart, end).trim();
+    const match = member.match(/^([a-z][a-z0-9_]*):\\s*\\{/);
+    if (match) commands.push(match[1]);
+  };
+
+  for (let index = open + 1; index < source.length; index += 1) {
+    const character = source[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (character === "\\\\") escaped = true;
+      else if (character === quote) quote = "";
+      continue;
+    }
+    if (character === "\"" || character === "'" || character === "`") {
+      quote = character;
+      continue;
+    }
+    if (character === "{") {
+      depth += 1;
+      continue;
+    }
+    if (character === "}") {
+      if (depth === 1) {
+        appendMember(index);
+        break;
+      }
+      depth -= 1;
+      continue;
+    }
+    if (depth === 1 && (character === ";" || character === "\\n")) {
+      appendMember(index);
+      memberStart = index + 1;
+    }
+  }
+  return commands;
+}
+
 export function validateUiConsistency({ version, rustLib, app, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
@@ -232,13 +281,16 @@ export function validateUiConsistency({ version, rustLib, app, agentTypes, searc
     && toastHook.includes('return () => window.clearTimeout(timeout)'),
     'Toast state, timeout cleanup and dismissal must be owned by the isolated notification hook.');
   const registeredTauriCommands = extractRegisteredTauriCommands(rustLib);
-  const typedTauriCommands = new Set(
-    Array.from(tauriCommands.matchAll(/^  ([a-z][a-z0-9_]*):/gm), (match) => match[1]),
-  );
+  const typedTauriCommandNames = extractTypedTauriCommands(tauriCommands);
+  const registeredTauriCommandSet = new Set(registeredTauriCommands);
+  const typedTauriCommands = new Set(typedTauriCommandNames);
   requireCheck(registeredTauriCommands.length > 0
-    && new Set(registeredTauriCommands).size === registeredTauriCommands.length
-    && registeredTauriCommands.every((command) => typedTauriCommands.has(command)),
-    'Every command registered in Rust generate_handler! must have a unique argument/result contract in TauriCommandMap.');
+    && registeredTauriCommandSet.size === registeredTauriCommands.length
+    && typedTauriCommandNames.length === typedTauriCommands.size
+    && registeredTauriCommandSet.size === typedTauriCommands.size
+    && [...registeredTauriCommandSet].every((command) => typedTauriCommands.has(command))
+    && [...typedTauriCommands].every((command) => registeredTauriCommandSet.has(command)),
+    'Rust generate_handler! and TauriCommandMap must contain the same unique command names in both directions.');
   requireCheck(tauriCommands.includes('export interface TauriCommandMap {')
     && tauriCommands.includes('get_runtime_info: { args: NoArgs; result: NativeRuntimeInfo }')
     && tauriCommands.includes('list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] }')
@@ -958,6 +1010,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
   };
+  fixture.rustLib = `tauri::generate_handler![\\n${extractTypedTauriCommands(fixture.tauriCommands).join(",\\n")}\\n]`;
   const unsafe = [
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
     ['stale global page name', { ...fixture, app: fixture.app.replace('accounts: "Accounts"', 'accounts: "List Account"') }],
@@ -1041,7 +1094,8 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['stylesheet feature layer import missing', { ...fixture, stylesEntry: fixture.stylesEntry.replace('@import "./feature-styles.css";\n', '') }],
     ['toast timeout lacks cleanup', { ...fixture, toastHook: fixture.toastHook.replace('return () => window.clearTimeout(timeout);', '') }],
     ['Agent task bypasses typed IPC', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('invokeTyped(invoke, "start_agent_run", {', 'invoke("start_agent_run", {') }],
-    ['Rust handler lacks typed contract', { ...fixture, rustLib: fixture.rustLib.replace('workspace::list_projects', 'workspace::unmapped_command') }],
+    ['Rust handler lacks typed contract', { ...fixture, rustLib: fixture.rustLib.replace('list_projects', 'unmapped_command') }],
+    ['Tauri map has an unregistered extra command', { ...fixture, tauriCommands: fixture.tauriCommands.replace('export interface TauriCommandMap {', 'export interface TauriCommandMap { unregistered_extra_command: { args: NoArgs; result: void };') }],
     ['provider catalog stale-response guard missing', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;', '') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
