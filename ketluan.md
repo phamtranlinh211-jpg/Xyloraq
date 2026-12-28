@@ -737,3 +737,29 @@ Các tỷ lệ được tính từ màu CSS gốc và bề mặt mặc định: 
 **Còn thiếu để đóng P0:** ảnh chụp app chạy thật theo ma trận light/dark/kích thước/DPI; đo startup/navigation/streaming/CPU/RAM trên Windows; kiểm tra bằng bàn phím và đánh giá overflow/focus/empty/error/loading từ ảnh và runtime.
 
 Không thay đổi UI, không thêm dependency và không tối ưu hiệu năng chỉ dựa trên suy đoán ở bước này. Tiếp tục giữ P0 mở cho đến khi có bằng chứng Windows runtime.
+
+## P0 — Keyboard and interaction source audit — 28/12/2026
+
+Đã đọc trực tiếp các component và CSS liên quan trên nhánh `main`. Đây là kiểm toán source, không phải kết quả kiểm thử trực tiếp bằng bàn phím trên Windows.
+
+### Các phát hiện
+
+1. **Search / Ctrl+K:** shortcut đã hoạt động và mở trang tìm kiếm cục bộ. Danh sách hiện lọc các tên trang; chưa tìm project, conversation hoặc command/action. Modal có `role=dialog`, `aria-modal=true`, `autoFocus`, nhưng chưa thấy focus trap hoặc phục hồi focus về nút mở Search sau khi đóng.
+2. **Terminal approval:** hộp duyệt project-check khai báo dialog/modal nhưng chưa thấy Tab loop, initial focus hoặc Escape handler trong component. Hộp MCP launch-consent có Tab loop và initial focus, vì vậy hiện tồn tại cách xử lý focus không đồng nhất giữa các dialog.
+3. **Chat scroll:** `ChatWorkspace` gọi `scrollIntoView({ behavior: "smooth" })` trên mỗi lần `messages` thay đổi. Khi streaming, state có thể thay đổi nhiều lần; chưa có kiểm tra xem người dùng có đang cuộn lên đọc nội dung cũ không.
+4. **Chat selector popovers:** nút chọn model và work mode chưa khai báo `aria-expanded` / `aria-controls`; component không có xử lý Escape riêng cho hai popover. Cần kiểm tra dismiss, focus return và điều hướng bằng bàn phím.
+5. **Typography hotspots:** Task card, status, approval details và Computer Control metadata/form/tree/result có nhiều cỡ chữ 8–10 px. Đây là điểm cần ưu tiên đối chiếu bằng ảnh ở cửa sổ nhỏ và DPI scaling.
+6. **Terminal hidden mount:** TerminalWorkspace vẫn được mount trong page layer ẩn. xterm instance và event listener được tạo khi app mount; việc fit/resize terminal chỉ chạy khi trang visible. Cần đo startup/idle trước khi quyết định lazy mount.
+7. **Shortcut interaction:** Ctrl+K và Ctrl+Shift+N được đăng ký ở mức window. Chưa có guard tổng quát để phân biệt khi focus nằm trong input/textarea; cần kiểm tra việc shortcut có xung đột thao tác nhập liệu hay không.
+
+### Ưu tiên kiểm thử
+
+- **P0-UX-01:** Search và Terminal dialog — Tab/Shift+Tab không thoát khỏi dialog; Escape/Cancel đóng đúng; focus trở về trigger; screen reader nhận tên và nội dung dialog.
+- **P0-UX-02:** Chat streaming — cuộn lên trong lúc model đang trả lời, gửi message tiếp, kiểm tra auto-follow chỉ khi người dùng vẫn ở gần cuối.
+- **P0-UX-03:** Model/mode popover — mở bằng bàn phím, state được thông báo, Escape đóng, focus quay lại trigger.
+- **P0-UX-04:** Typography/contrast — kiểm tra Task/Computer Control ở 980×660 với 100%, 125%, 150%; đối chiếu từng màu thực tế.
+- **P0-UX-05:** Startup — so sánh process-group CPU/RAM khi Terminal workspace chưa mở và sau lần đầu mở.
+
+### Giới hạn
+
+Không có phiên Windows đang chạy trong môi trường thao tác repository nên chưa thể chụp màn hình, đo CPU/RAM, xác nhận hành vi WebView2 hoặc kết luận các rủi ro trên tái hiện ở runtime. P0 tiếp tục mở cho đến khi hoàn thành các bước này.

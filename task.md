@@ -7,10 +7,20 @@
 
 **Status: static source audit complete; P0 remains open until Windows runtime evidence is captured.**
 
+**Static interaction issue inventory (source-confirmed; runtime verification still required):**
+- Search dialog: dialog semantics and initial focus exist, but no focus loop/restore was found.
+- Terminal project-check approval: modal semantics exist, but no focus loop/initial focus/Escape handler was found in the component.
+- Chat streaming: unconditional smooth-scroll on every messages update may pull readers away from older content.
+- Model/mode popovers: missing `aria-expanded` / `aria-controls`; Escape/dismiss/focus-return behavior needs testing.
+- Typography hotspots: task/Computer Control labels and metadata contain many 8–10 px declarations.
+- Terminal is mounted and initializes xterm while hidden; benchmark its startup/idle footprint before changing mount strategy.
+
+
 - [x] Inventory the nine implemented pages and map their primary workspace components.
 - [x] Record source baseline: native window size, title bar/sidebar geometry, App/CSS size, px-form font-size declarations, responsive breakpoints, keyframes/transitions and test-tooling coverage.
 - [x] Calculate preliminary contrast ratios for the light/dark semantic text and accent tokens; flag pairings that need rendered-use verification.
 - [x] Verify the existing CI baseline on the current source head: Windows build #105, Quality checks #102 and Format Rust sources #65 passed on `600b2e9`.
+- [x] Inspect keyboard shortcuts, dialog focus handling, custom popovers, Chat scroll-follow logic, page-specific text-size hotspots and hidden Terminal initialization; record source-confirmed risks.
 - [ ] Capture light/dark screenshots for all nine pages at the standard 1440×920 window size.
 - [ ] Capture focused layout screenshots at 980×660, 1280×800 and 1920×1080 for Chat, Tasks, Terminal and Computer Control; inspect 100%, 125% and 150% display scaling.
 - [ ] Measure cold start, page switching, chat streaming, idle/active CPU, full WebView2 process-group memory and large-history/log rendering on a documented Windows 10/11 test machine.

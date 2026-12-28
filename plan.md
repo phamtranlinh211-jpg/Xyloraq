@@ -700,6 +700,19 @@ Do not migrate wholesale to Fluent UI, shadcn/ui or Tailwind just to obtain a ne
 - **Quality coverage:** package.json defines 14 test scripts, primarily custom Node checks/self-tests. It does not declare a React component-testing framework or a Tauri E2E framework. Existing source checks remain useful but do not replace live UI/native acceptance.
 - **CI baseline:** on source head 600b2e92, Windows build #105, Quality checks #102 and Format Rust sources #65 all completed successfully. This verifies the current source/build pipeline, not visual correctness or runtime performance.
 
+### Static interaction audit — source-confirmed risks
+
+The following items are code-level findings and should be verified in a live keyboard/visual walkthrough before being treated as user-impacting defects:
+
+1. **Search dialog focus management:** Ctrl+K already opens a local page-navigation search (not yet a full command palette). The search surface has `role="dialog"`, `aria-modal="true"` and `autoFocus`, but no focus loop or explicit focus restoration was found. Verify whether keyboard users can tab behind the open overlay.
+2. **Terminal project-check approval dialog:** it declares `role="dialog"` and `aria-modal="true"`, but unlike the MCP launch-consent dialog it has no visible Tab-loop, initial-focus or Escape handler in this component. Check focus entry, containment, Escape/cancel and return to the initiating control.
+3. **Chat scroll-follow behavior:** Chat calls `scrollIntoView({ behavior: "smooth" })` whenever the `messages` array changes. Streaming updates can change that array repeatedly; there is no source-level “user is reading older messages” guard. Reproduce while scrolling upward during a long response.
+4. **Model/mode selectors:** the two Chat selector buttons toggle custom popovers but do not expose `aria-expanded` / `aria-controls`; no Escape handling was found in ChatWorkspace. Test keyboard opening, selection, dismissal and focus return.
+5. **Typography hotspots:** task cards/status labels and approval details use 8–10 px declarations; Computer Control metadata, form labels, tree rows and result summaries also use 8–10 px. Inspect real text density and contrast at 980×660 and 125%/150% scaling.
+6. **Terminal startup footprint:** TerminalWorkspace remains mounted in a hidden page layer. Its xterm instance and event listener are initialized while hidden; resize fitting is deferred until it becomes visible. Measure the idle process-group and first-open impact before deciding whether lazy mounting is worthwhile.
+
+The MCP launch-consent dialog already contains a local Tab-cycle and initial focus, making it a useful in-repository comparison pattern. Do not copy that implementation blindly; include focus restoration and appropriate handling of non-button focusable elements where required.
+
 These observations establish a static baseline only. Screenshots, Windows scaling behavior, runtime contrast/focus, startup latency, page latency, CPU and complete WebView2 process-group memory still require a live Windows run.
 
 ### Ordered workstreams
