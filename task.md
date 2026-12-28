@@ -2347,3 +2347,14 @@ Acceptance:
 - [!] Screen-reader announcements and keyboard interaction remain unexecuted; keep them for the consolidated validation pass.
 
 **Boundary:** result ordering, query matching, callbacks, arrow-key navigation, Enter activation, Escape dismissal and focus restoration remain unchanged.
+
+
+#### P5 slice 4 — Shared dialog focus restoration — 28/12/2026
+- [x] Add a shared focus-restoration helper that rejects detached, disabled, hidden, inert and aria-hidden targets.
+- [x] Use an explicitly labelled Project checks region as the Terminal approval fallback when the initiating Review & run button becomes disabled during execution.
+- [x] Use the selected MCP server detail as the fallback when the launch-dialog invoker is no longer focusable.
+- [x] Use the stable title-bar Search button as the Search Palette fallback when its original invoker cannot receive focus.
+- [x] Add source guards and negative fixtures for disabled-target and missing-fallback regressions.
+- [!] Runtime focus behavior across WebView2, route visibility changes and screen readers remains unexecuted for the consolidated acceptance pass.
+
+**Boundary:** the helper only restores keyboard focus; it does not change dialog dismissal, command execution, MCP consent, or project-check approval semantics.

@@ -829,3 +829,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 accessibility follow-up (28/12/2026):** Search Palette now links its dialog/input descriptions to the existing live result announcement and keyboard-help text, identifies the results region, labels each result domain as an accessible group, and semantically marks the no-result explanation as a note. Existing result matching and keyboard/focus behavior are unchanged.
+
+
+**P5 accessibility follow-up (28/12/2026):** a shared focus-restoration helper now validates that the original target remains connected, enabled and outside hidden/inert/aria-hidden ancestors before focusing it. Terminal, MCP and Search Palette each supply a stable, labelled fallback when the original invoker is unavailable.

@@ -2248,3 +2248,10 @@ Source consistency checker có thêm các điều kiện/negative fixtures cho a
 Đã bổ sung `aria-describedby` cho dialog và ô nhập tìm kiếm, trỏ tới live result announcement và keyboard help. Ô tìm kiếm liên kết với vùng kết quả qua `aria-controls`. Bốn nhóm Actions/Pages/Projects/Conversations được đặt `role="group"` và `aria-labelledby` trỏ đến heading tương ứng; thông báo no-result có `role="note"`. Live region và bàn phím điều hướng hiện có được giữ nguyên.
 
 Đã cập nhật fixture, source assertions và negative fixtures cho việc mất mô tả dialog/input hoặc nhãn nhóm. Chưa chạy checker/test/build; screen-reader announcements và keyboard flow sẽ xác minh ở lượt tổng hợp.
+
+
+### P5 — Shared focus restoration — 28/12/2026
+
+Đã thêm `src/lib/focusManagement.ts` với `canReceiveFocus` và `restoreFocus`. Helper không focus phần tử đã bị tháo khỏi DOM, bị disable, hoặc nằm trong ancestor `[hidden]`, `[inert]`, `[aria-hidden="true"]`; nếu target gốc không hợp lệ thì thử fallback.
+
+Terminal approval dialog dùng region Project checks đã có heading và `tabIndex={-1}` làm fallback — xử lý trường hợp nút Review & run bị disable trong lúc command chạy. MCP dùng vùng chi tiết server. Search Palette dùng nút Search của title bar. Checker/negative fixtures đã được bổ sung; không chạy checker, tests, build hoặc typecheck.

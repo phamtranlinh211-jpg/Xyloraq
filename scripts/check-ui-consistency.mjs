@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -735,7 +735,19 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && searchPalette.includes('onClick={() => onRunAction(action.id)}')
     && searchPalette.includes('ACTIONS'),
     'The Ctrl+K palette must expose context-aware actions through its dedicated action hook.');
-  requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
+
+  requireCheck(focusManagement.includes('!element?.isConnected')
+    && focusManagement.includes('element.matches(":disabled")')
+    && focusManagement.includes('[hidden], [inert], [aria-hidden="true"]')
+    && focusManagement.includes('canReceiveFocus(fallback)')
+    && focusManagement.includes('destination?.focus();')
+    && terminalWorkspace.includes('restoreFocus(returnTarget, projectChecksFallbackRef.current)')
+    && terminalWorkspace.includes('aria-labelledby="project-checks-heading"')
+    && pluginsPanel.includes('restoreFocus(returnTarget, mcpServerDetailRef.current)')
+    && searchPaletteHook.includes('restoreFocus(returnTarget, document.getElementById("titlebar-search-button"))')
+    && titleBar.includes('id="titlebar-search-button"'),
+    'Dialog focus restoration must skip detached, disabled or hidden controls and use a stable per-dialog fallback.');
+  requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')  requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
     && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
     'The Terminal approval focus trap must capture a non-null HTMLDivElement before registering its keyboard callback.');
   requireCheck(sidebar.includes('aria-label="New chat"')
@@ -1021,6 +1033,7 @@ if (process.argv.includes('--self-test')) {
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
 <div className="terminal-page-layer" style={{ display: activePage === "terminal" ? "flex" : "none" }}><TerminalWorkspace {...terminal} /></div>`,
+    focusManagement: `export function canReceiveFocus(element) { if (!element?.isConnected || element.matches(":disabled")) return false; return element.closest('[hidden], [inert], [aria-hidden="true"]') === null; } export function restoreFocus(target, fallback = null) { const destination = canReceiveFocus(target) ? target : canReceiveFocus(fallback) ? fallback : null; destination?.focus(); }`,
     searchPaletteModel: `export function buildSearchPaletteResults({ query, pageEntries, projects, conversations, actions }) {
 const normalizedSearchQuery = normalizePaletteText(query);
 const filteredSearchPages = rankPaletteItems(pageEntries, ([, label]) => [label], normalizedSearchQuery);
@@ -1035,7 +1048,7 @@ const searchResultAnnouncement = normalizedSearchQuery ? searchResultCount === 0
     appNavigationHook: `export function useAppNavigation({ setActivePage, setActiveProjectId, setActiveConversationId, setMessages, setSearchOpen }) { const navigate = (page) => { setActivePage(page); setSearchOpen(false); }; const returnToPersonalWorkspace = () => { setActiveProjectId(null); setActiveConversationId(null); setMessages([]); setActivePage("chat"); setSearchOpen(false); }; }`,
     databaseMaintenanceHook: `export function useDatabaseMaintenance() { const invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); const backupDatabase = () => invokeDatabaseAction("backup_database"); const checkDatabaseIntegrity = () => invokeDatabaseAction("check_database_integrity"); const verifyDatabaseBackup = () => invokeDatabaseAction("verify_database_backup"); const stageDatabaseRestore = () => invokeDatabaseAction("stage_database_restore"); const cancelDatabaseRestore = () => invokeDatabaseAction("cancel_staged_database_restore"); }`,
     globalShortcutsHook: `export function useGlobalShortcuts({ openSearch, startNewChat, nativeRuntimeReady }) { function handleShortcuts(event) { if (event.key.toLowerCase() === "k") openSearch(); if (event.key.toLowerCase() === "n") startNewChat(); if (event.key === "F12") invokeTyped(invoke, "computer_emergency_stop", {}); } window.addEventListener("keydown", handleShortcuts); return () => window.removeEventListener("keydown", handleShortcuts); }`,
-    searchPaletteHook: `export function useSearchPalette() { const searchReturnFocusRef = useRef(null); searchReturnFocusRef.current = activeElement; searchInputRef.current?.focus(); function keepFocusInside(event) { if (event.key === "Escape") setSearchOpen(false); if (event.key === "ArrowDown") results[0].focus(); if (event.key === "ArrowUp") results[0].focus(); if (event.key === "Home") results[0].focus(); if (event.key === "End") results[0].focus(); if (event.key === "Enter") firstResult.click(); if (event.key !== "Tab") return; } activeDialog.addEventListener("keydown", keepFocusInside); activeDialog.removeEventListener("keydown", keepFocusInside); if (returnTarget?.isConnected) returnTarget.focus(); }`,
+    searchPaletteHook: `export function useSearchPalette() { const searchReturnFocusRef = useRef(null); searchReturnFocusRef.current = activeElement; searchInputRef.current?.focus(); function keepFocusInside(event) { if (event.key === "Escape") setSearchOpen(false); if (event.key === "ArrowDown") results[0].focus(); if (event.key === "ArrowUp") results[0].focus(); if (event.key === "Home") results[0].focus(); if (event.key === "End") results[0].focus(); if (event.key === "Enter") firstResult.click(); if (event.key !== "Tab") return; } activeDialog.addEventListener("keydown", keepFocusInside); activeDialog.removeEventListener("keydown", keepFocusInside); restoreFocus(returnTarget, document.getElementById("titlebar-search-button")); }`,
     rustLib: 'tauri::generate_handler![\n get_runtime_info,\n workspace::list_projects,\n]',
     agentTypes: `export interface WorkspaceToolCatalogEntry { name: string; description: string; requiresApproval: boolean; inputSchema: Record<string, unknown>; }`,
     ipcTypes: `export interface ComputerStatus {} export interface ComputerActionInput {} export interface McpServerRecord {} export interface SkillRecord {} export interface TerminalSessionInfo {} export interface DeveloperCommandResult {} export interface FallbackCandidate {} export interface LegacyOpenAIModel {} export interface LegacyOpenAIChatRequest {}`,
@@ -1142,7 +1155,7 @@ const searchResultAnnouncement = normalizedSearchQuery ? (searchResultCount === 
 <div className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">{searchResultAnnouncement}</div>
 function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); else if (actionId === "open-project-terminal" && activeProjectId) void openProjectInTerminal(activeProjectId).catch(() => {}); else if (actionId === "return-personal-workspace") returnToPersonalWorkspace(); else if (actionId === "import-library-files") { navigate("library"); void importLibraryFiles().catch((error) => showToast(errorText(error))); } else if (actionId === "theme-light") setThemePreference("light"); else if (actionId === "theme-dark") setThemePreference("dark"); else if (actionId === "theme-system") setThemePreference("system"); }
 <button data-search-result="true" onClick={() => runSearchAction(action.id)} />`,
-    terminalWorkspace: `import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "create_terminal_session", { request }); void invokeTyped(invoke, "run_prepared_project_check", { proposalId }); const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span><section className="developer-tool-card" aria-busy={checksBusy}><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">Inspecting project...</div><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div></section>`, 
+    terminalWorkspace: `import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "create_terminal_session", { request }); void invokeTyped(invoke, "run_prepared_project_check", { proposalId }); const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside); restoreFocus(returnTarget, projectChecksFallbackRef.current); <section tabIndex={-1} aria-labelledby="project-checks-heading"><strong id="project-checks-heading">Project checks</strong></section>\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span><section className="developer-tool-card" aria-busy={checksBusy}><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">Inspecting project...</div><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div></section>`, 
     secondaryPage: `import ProjectsPage, { type ProjectsPageProps } from "./ProjectsPage"; import LibraryPage, { type LibraryPageProps } from "./LibraryPage"; import SettingsPage, { type SettingsPageProps } from "./SettingsPage"; accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
 interface SecondaryPageProps { projectsPage: Omit<ProjectsPageProps, "active">; libraryPage: Omit<LibraryPageProps, "active">; settingsPage: Omit<SettingsPageProps, "active">; }
 <ProjectsPage active={page === "projects"} {...projectsPage} />
@@ -1179,7 +1192,7 @@ if (!active) return null;
 <button onClick={() => void importFiles()} disabled={libraryBusy} />
 }`,
     projectPermissionPanel: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "get_project_permissions", { projectId }); void invokeTyped(invoke, "set_project_permissions", { projectId, readAccess, writeAccess });`,
-    titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
+    titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button id="titlebar-search-button" className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
     sidebar: '<aside id="main-sidebar" aria-label="Application sidebar"><button aria-label="New chat" /><nav><button aria-label={label}>Accounts</button></nav><section aria-label="Projects"><button aria-label="Open project" aria-pressed={activeProjectId === project.id} /></section><section aria-label="Recent conversations"><button aria-label="Open conversation" aria-pressed={activeConversationId === conversation.id} /></section><button aria-label="Local profile and settings" /></aside>',
     chatWorkspace: `Connect an account in Accounts.
       motionPreference: MotionPreference;
@@ -1208,7 +1221,7 @@ if (!active) return null;
           active={tab === "skills"}
       <small>Configured · {server.connected ? "Connected" : "Disconnected"}</small>
       <small>{server.trusted ? "Trusted" : "Not trusted"} · Tools {server.enabled ? "enabled" : "disabled"}</small>
-      <span className="extension-state-dot" aria-hidden="true" />
+      <span className="extension-state-dot" aria-hidden="true" />restoreFocus(returnTarget, mcpServerDetailRef.current);
       <span className="status-chip pending">Pending</span>{entry.status}<div className="extension-panel-heading"></div><div className="extension-subsection-heading"></div><button aria-expanded={showServerForm} aria-controls="mcp-server-config-form">Add server</button><form id="mcp-server-config-form" hidden={!showServerForm}></form><button aria-pressed={selectedServerId === server.id}></button><button aria-pressed={selectedToolId === tool.id}></button><section role="dialog" aria-modal="true" aria-labelledby="mcp-launch-dialog-title" aria-describedby="mcp-launch-dialog-warning" onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setPendingConnectServer(null); return; } if (event.key !== "Tab") return; }}><button>Cancel</button></section><div>mcpLaunchReturnFocusRef.current = null; returnTarget.focus();</div>`,
     skillsCatalog: `import { errorText } from "./errorText"; import { invokeTyped } from "./tauriCommands";
 export function useSkillsCatalog({ runtimeReady, activeProjectId, onToast }) {
@@ -1283,6 +1296,10 @@ if (!active) return null;
     ['Search action dispatcher loses theme action', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('setThemePreference("system");', '') }],
     ['global shortcuts listener lacks cleanup', { ...fixture, globalShortcutsHook: fixture.globalShortcutsHook.replace('return () => window.removeEventListener("keydown", handleShortcuts);', '') }],
     ['search keyboard hint missing', { ...fixture, searchPalette: fixture.searchPalette.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
+    ['focus restoration accepts disabled controls', { ...fixture, focusManagement: fixture.focusManagement.replace('element.matches(":disabled")', 'false') }],
+    ['Terminal dialog has no stable focus fallback', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('restoreFocus(returnTarget, projectChecksFallbackRef.current)', 'returnTarget?.focus()') }],
+    ['MCP dialog has no stable focus fallback', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('restoreFocus(returnTarget, mcpServerDetailRef.current)', 'returnTarget?.focus()') }],
+    ['Search dialog has no title-bar fallback', { ...fixture, searchPaletteHook: fixture.searchPaletteHook.replace('titlebar-search-button', 'missing-search-button') }],
     ['Search Palette result groups lose accessible labels', { ...fixture, searchPalette: fixture.searchPalette.replace('aria-labelledby="search-actions-heading"', '') }],
     ['Search Palette dialog no longer describes keyboard help', { ...fixture, searchPalette: fixture.searchPalette.replace('aria-describedby="search-result-announcement search-keyboard-help"', '') }],
     ['Search Palette input loses its result relationship', { ...fixture, searchPalette: fixture.searchPalette.replace('aria-controls="search-modal-result-list"', '') }],
@@ -1425,6 +1442,7 @@ const errors = validateUiConsistency({
   rustLib: read('src-tauri/src/lib.rs'),
   app: read('src/App.tsx'),
   appPageContent: read('src/components/AppPageContent.tsx'),
+  focusManagement: read('src/lib/focusManagement.ts'),
   searchPalette: read('src/components/SearchPalette.tsx'),
   searchPaletteActionsHook: read('src/lib/useSearchPaletteActions.ts'),
   searchPaletteModel: read('src/lib/searchPaletteModel.ts'),
