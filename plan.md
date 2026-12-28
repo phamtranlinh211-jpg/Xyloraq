@@ -923,7 +923,7 @@ This increment is intentionally bounded: feature components and native commands 
 
 The typed bridge now also covers ProjectPermissionPanel and SecondaryPage's signed-update install command. Keep the plugin-updater package's own download/progress event API separate; only the Tauri install command is routed through the native bridge.
 
-The remaining direct Tauri-core component users are AgentTasksPage and PluginsPanel. ComputerControlPanel has now been migrated through the typed bridge. TerminalWorkspace has been migrated to invokeNative with shared terminal DTOs. Each has a broader command family and feature-owned records/results. Before moving them, reconcile their exact Rust argument/result structs and error/approval lifecycle rather than widening NativeCommandMap with guessed any/unknown payloads. Keep the next migration bounded by feature domain and add source-guard coverage.
+The direct component users AgentTasksPage, ComputerControlPanel, PluginsPanel and TerminalWorkspace have now been migrated through the typed bridge. TerminalWorkspace has been migrated to invokeNative with shared terminal DTOs. Each has a broader command family and feature-owned records/results. Before moving them, reconcile their exact Rust argument/result structs and error/approval lifecycle rather than widening NativeCommandMap with guessed any/unknown payloads. Keep the next migration bounded by feature domain and add source-guard coverage.
 
 
 ### P4 — Terminal and Developer Tools bridge migration (2026-12-28)
@@ -934,3 +934,10 @@ Move TerminalWorkspace's terminal session and developer-check commands onto invo
 ### P4 — Computer Control typed bridge (2026-12-28)
 
 Move the Computer Control command family onto the typed bridge with dedicated camelCase DTOs aligned to src-tauri/src/computer.rs. Keep ComputerControlPanel's Windows runtime guard, generation-based stale-response protection, observation invalidation, action preflight and explicit one-time approval flow. Emergency Stop remains immediate in the UI, clears local pending approval/observation state before awaiting the native result, and the map now reflects the Rust ComputerStatus result. Add source-contract and negative-fixture coverage. The native action safety lifecycle itself is not refactored in this increment.
+
+
+### P4 — MCP and Skills bridge migration (2026-12-28)
+
+Migrate the combined Plugins panel onto the typed native bridge while keeping MCP and Skills domains distinct. MCP command contracts model server records, discovered tools, approval-history records and the save/prepare input payloads. Skills contracts model scan warnings, scoped SkillRecord values, SkillContent preview/read and trusted/enabled state. Preserve all current call arguments, null project IDs, approval prepare → decide → execute sequencing, server trust/enabled checks, and Skills trust-before-enable behavior. The render gate remains controlled by App's runtimeReady; asynchronous native operations retain an explicit isTauri check through the centralized bridge.
+
+**Remaining architecture work:** inspect the full src tree for any direct Tauri-core use outside nativeBridge, complete async/lock-scope review, then gather Windows/WebView2 performance/accessibility evidence in the consolidated validation pass. Do not describe the bridge migration as tested until compiler/build/CI has run.
