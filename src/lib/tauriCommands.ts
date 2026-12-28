@@ -8,6 +8,7 @@ import type {
   ProjectPermissions,
   ToolApprovalRecord,
   ToolExecutionResult,
+  WorkspaceToolCatalogEntry,
 } from "./agentTypes";
 import type {
   AvailableProjectCheck,
@@ -197,7 +198,7 @@ export interface TauriCommandMap {
   save_task_checkpoint: { args: { taskId: string; conversationId: string | null; status: string; stateJson: string }; result: void };
   load_task_checkpoint: { args: { taskId: string }; result: string | null };
   delete_task_checkpoint: { args: { taskId: string }; result: void };
-  get_workspace_tool_catalog: { args: { projectId: string }; result: unknown[] };
+  get_workspace_tool_catalog: { args: { projectId: string }; result: WorkspaceToolCatalogEntry[] };
 }
 
 export type TauriCommandName = keyof TauriCommandMap;
