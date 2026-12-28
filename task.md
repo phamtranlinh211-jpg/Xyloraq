@@ -455,7 +455,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [!] Keep the single consolidated verification pass open: UI consistency self-test, TypeScript/Vite build, test suite and native Windows interaction checks have not been executed in this editing round.
 - [!] Keep the measured-performance exit gate open: no clean Windows WebView2 baseline, production bundle/cold-start trace, React Profiler recording or CPU/RAM/GPU profile has been collected. Lazy loading, memoization and virtualization remain gated rather than implemented speculatively.
 
-**P4 status:** source implementation is complete; runtime verification and evidence-based performance acceptance are not yet complete. Do not call P4 release-verified until those gates have real results.
+**P4 status:** P4 implementation is complete and the project has moved to P5. Runtime verification and evidence-based performance acceptance are deliberately deferred to the later consolidated verification pass; do not report them as passed before real results exist.
 
 ### P5 — Automated tests and accessibility
 - [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.
@@ -2315,3 +2315,15 @@ Acceptance:
 - [x] Update the synthetic App fixture to compose the same nested `settingsPage` prop object and maintenance callbacks as the real App.
 - [x] Move the project-card tooltip assertion/negative fixture to `ProjectsPage`; move the Motion settings negative fixture to `SettingsPage` after the feature extraction.
 - [!] No checker or test was run; retain this for the single deferred verification pass.
+
+
+#### P5 slice 1 — Accessible control names and disclosure state — 28/12/2026
+- [x] Add explicit accessible names to Sidebar controls that become icon-only in collapsed mode; label the sidebar landmark and project/recent regions.
+- [x] Expose task creation as an expanded/collapsed disclosure, keep its controlled form target mounted but hidden when closed, and associate it with its heading.
+- [x] Expose MCP Add server disclosure relationships, keep its form target mounted while closed, and expose selected server/tool state with `aria-pressed`.
+- [x] Include current model and work mode in selector accessible names while preserving existing expanded/controls relationships and focus behavior.
+- [x] Add a hidden-state CSS guard so author display rules cannot override the hidden state.
+- [x] Extend source consistency checks and negative fixtures for missing names, state, controls references and hidden display regressions.
+- [!] React component/browser accessibility scans, keyboard walkthroughs and Windows Narrator review are deferred; no test command was executed in this slice.
+
+**Boundary:** these are additive accessibility semantics and disclosure relationships; no IPC, permission, routing, provider, project, or MCP approval behavior is changed. Automated axe/DOM coverage and Tauri E2E infrastructure remain subsequent P5 slices.

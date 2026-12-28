@@ -820,3 +820,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P4 implementation boundary (28/12/2026):** source-level extraction and ownership work is complete, including the Settings feature boundary. Runtime verification remains a single deferred pass; measured performance is intentionally not accepted until a clean Windows WebView2 baseline, production bundle/cold-start trace and React Profiler evidence exist. Do not add route-level lazy loading, memoization or virtualization without those measurements.
+
+
+**P5 work started (28/12/2026):** the initial accessibility source pass adds explicit names for collapsed Sidebar controls, stable task/MCP disclosure relationships, selected-state announcements for MCP list buttons and explicit current selections for model/work-mode selectors. The hidden disclosure targets have an explicit `display:none !important` rule so existing flex layout styles cannot reveal them. Automated DOM/component tests, axe scans, visual regression and native WebdriverIO E2E remain separate P5 work; execution is deferred until the consolidated verification stage requested by the project owner.

@@ -2227,3 +2227,10 @@ Các nhánh Chat, Computer Control, Tasks và SecondaryPage giữ nguyên dữ l
 ### P4 — Source-checker fixture reconciliation — 28/12/2026
 
 Sau khi tách `SettingsPage`, đã cập nhật App synthetic fixture để dùng nested `settingsPage` props và đủ năm database maintenance callbacks, cùng updater version fallback. Đồng thời chuyển project-name tooltip guard/fixture sang `ProjectsPage` và Motion control negative fixture sang `SettingsPage`, khớp với ownership source hiện tại. Không chạy checker/test theo yêu cầu hoãn xác minh; chỉ đối chiếu và sửa fixture bằng source inspection.
+
+
+### P5 — Accessible controls and disclosure semantics — 28/12/2026
+
+P5 đã bắt đầu. Slice 1 cải thiện tên accessible ở Sidebar khi collapsed (New chat, điều hướng, Projects, Recents, profile), đặt tên cho Sidebar landmark/regions, thêm `aria-expanded` + `aria-controls` + stable hidden form target cho tạo Agent task và thêm server MCP, expose trạng thái selected của MCP server/tool bằng `aria-pressed`, đồng thời để model/work-mode selector đọc được lựa chọn hiện tại qua accessible name. CSS bổ sung quy tắc `display:none !important` cho hai target form `[hidden]` để style flex hiện có không vô tình làm lộ form khi đóng.
+
+Source consistency checker có thêm các điều kiện/negative fixtures cho accessible names, expanded state, controls relationship, selected state và hidden display. Không thay đổi quyền project, policy MCP, IPC hoặc command flow. Không chạy checker, tests, build hay typecheck. Axe/DOM tests, component tests, Tauri WebdriverIO E2E, visual regression và Windows Narrator vẫn là các hạng mục P5 tiếp theo; sẽ gom chạy/đánh giá theo yêu cầu test sau.
