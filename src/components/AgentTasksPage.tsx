@@ -7,6 +7,7 @@ import {
   CirclePlay,
   Clock3,
   ListTodo,
+  LoaderCircle,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -412,6 +413,13 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               </div>
             </div>
 
+            {loading && (
+              <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
+                <LoaderCircle size={15} className="spin" aria-hidden="true" />
+                {tasks.length ? "Refreshing saved tasks…" : "Loading saved tasks…"}
+              </div>
+            )}
+
             {showCreate && (
               <form className="task-create-card" onSubmit={(event) => void createTask(event)}>
                 <div className="task-create-title"><ListTodo size={17} /><div><strong>Create a task record</strong><small>Choose a project workspace. This creates a persistent plan record, not an autonomous run.</small></div></div>
@@ -449,7 +457,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
             )}
 
             {tasks.length > 0 ? (
-              <div className="agent-task-list">
+              <div className="agent-task-list" aria-busy={loading}>
                 {tasks.map((task) => {
                   const progress = task.stepCount > 0 ? Math.round((task.completedSteps / task.stepCount) * 100) : 0;
                   return (
@@ -463,7 +471,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                   );
                 })}
               </div>
-            ) : (
+            ) : loading ? null : (
               <div className="empty-page-card"><div className="empty-page-icon"><ListTodo size={23} /></div><h3>No tasks yet</h3><p>Create a task under a project to start recording its goal, plan steps and tool approvals.</p><button className="secondary-button" type="button" onClick={() => setShowCreate(true)}><Plus size={14} /> Create first task</button></div>
             )}
           </>

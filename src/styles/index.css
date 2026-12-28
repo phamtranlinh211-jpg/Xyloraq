@@ -1091,7 +1091,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .developer-check-row code,
 .developer-approval-copy code { color: var(--accent-strong); font: 9px 'Cascadia Code', Consolas, monospace; overflow-wrap: anywhere; }
 .developer-check-row .secondary-button { flex: 0 0 auto; }
-.developer-empty { display: flex; align-items: center; gap: 7px; min-height: 43px; color: var(--text-faint); font-size: var(--type-metadata); }
+.inline-loading-status, .developer-empty { display: flex; align-items: center; gap: 7px; min-height: 43px; color: var(--text-muted); font-size: var(--type-metadata); }
 .developer-approval-card {
   position: fixed;
   z-index: 70;

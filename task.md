@@ -167,11 +167,20 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** this is the layout/wrapping contract; visual screenshots and focus-order walkthroughs of wrapped action groups remain Windows acceptance items.
 
+### P2 — Tasks/Terminal loading-state accessibility — 28/12/2026
+- [x] Add a polite live status for initial/refresh Task loads; keep existing task cards visible while refreshing.
+- [x] Suppress “No tasks yet” while the first task/approval load is still in progress, avoiding a false empty-state announcement.
+- [x] Mark the Agent task list busy while its records refresh.
+- [x] Mark Terminal Project checks busy while scanning and expose both “Inspecting project…” and the no-supported-script state as polite status messages.
+- [x] Reuse one inline loading/empty status style and add UI consistency guards plus negative fixtures for missing announcements/busy state/initial-empty suppression.
+
+**Boundary:** this covers Tasks list refresh and Terminal Project checks only; it does not change backend loading/error behavior, retry policy or other page states.
+
 ### P2 — Desktop shell and workflows
 - [~] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths. The 980–1050 px and 1051–1280 px CSS slices now use compact sidebars/gutters and wrap long context/toolbars/metadata; actual Windows DPI/screenshot acceptance remains open.
 - [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
 - [~] Evolve the existing search into a Ctrl+K command palette. Page/project/conversation search, three contextual actions, ArrowUp/Down, Home/End, Enter, Escape and titlebar shortcut discoverability are implemented; fuzzy ranking and page-specific commands remain open.
-- [~] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states. Page header type and toolbar wrapping are now shared; header action placement, project context and per-page loading/error/empty patterns remain open.
+- [~] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states. Page header type and toolbar wrapping are shared; Tasks/Terminal now announce their loading states, while header action placement and other page-level loading/error/empty patterns remain open.
 - [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
 - [~] MCP server cards now show Configured + Connected/Disconnected separately from Trusted/Not trusted + Tools enabled/disabled; per-call Pending/approved/completed states remain in the approval/history view. Source guards cover these distinct labels; Windows keyboard/runtime review remains open.
 

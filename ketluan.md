@@ -1662,3 +1662,14 @@ Windows #311 state at time of this change: `in_progress` / `in progress`; its fi
 ### Terminal page-description negative-fixture anchor correction — 28/12/2026
 
 Quality #309 identified that the negative fixture `Terminal page description is undersized` did not mutate anything: it searched for an unrelated `input:not([type="checkbox"])` marker after the Terminal paragraph, while the valid fixture actually places `.local-tag` next. The fixture was therefore accepted and correctly flagged by the self-test harness. Đã đổi marker đích sang `.local-tag`, giữ đúng replacement font size/line-height; now it genuinely mutates the Terminal description from 12 px/1.7 to 11 px/1.55.
+
+
+### P2 — Tasks/Terminal loading-state accessibility — 28/12/2026
+
+Đã cải thiện trạng thái tải ở hai luồng:
+- **Tasks:** khi danh sách đang tải/refresh, có live status “Loading saved tasks…” hoặc “Refreshing saved tasks…” dùng `role=status`, `aria-live=polite`, `aria-atomic=true`; danh sách hiện có vẫn được giữ trong lúc refresh và có `aria-busy`. Khi chưa có bản ghi và lần tải đầu tiên chưa xong, không hiển thị “No tasks yet” sớm.
+- **Terminal Project checks:** card có `aria-busy={checksBusy}`; cả “Inspecting project…” và trạng thái “No supported test/build script…” đều là polite status, spinner được đánh dấu decorative cho screen reader.
+- Hai luồng dùng shared `.inline-loading-status, .developer-empty` typography/layout rule theo 11 px metadata và text-muted token.
+- UI checker có positive assertions và negative fixtures cho live announcement, aria-busy và việc không phát empty-state giả khi còn loading.
+
+**Giới hạn:** không đổi dữ liệu/backend, cách retry hoặc toast error hiện có; các page khác chưa được chuẩn hóa loading/error/empty trong lát này.

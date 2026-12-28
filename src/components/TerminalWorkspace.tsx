@@ -564,9 +564,9 @@ export default function TerminalWorkspace({
             <button type="button" className="secondary-button" onClick={() => void runGit("log")} disabled={!selectedProjectId || resultBusy !== null}><History size={13} /> Log</button>
           </div>
         </section>
-        <section className="developer-tool-card">
+        <section className="developer-tool-card" aria-busy={checksBusy}>
           <div className="developer-tool-heading"><FileCode2 size={16} /><div><strong>Project checks</strong><span>Detected from project files</span></div><button type="button" className="subtle-icon-button" onClick={() => void refreshChecks(selectedProjectId)} disabled={!selectedProjectId || checksBusy} aria-label="Refresh project checks" title="Refresh project checks"><RefreshCw size={13} className={checksBusy ? "spin" : ""} /></button></div>
-          {checksBusy ? <div className="developer-empty"><LoaderCircle size={15} className="spin" /> Inspecting project...</div> : checks.length ? (
+          {checksBusy ? <div className="developer-empty" role="status" aria-live="polite" aria-atomic="true"><LoaderCircle size={15} className="spin" aria-hidden="true" /> Inspecting project...</div> : checks.length ? (
             <div className="developer-check-list">
               {checks.map((check) => (
                 <div className="developer-check-row" key={check.id}>
@@ -575,7 +575,7 @@ export default function TerminalWorkspace({
                 </div>
               ))}
             </div>
-          ) : <div className="developer-empty">No supported test/build script was detected for this project.</div>}
+          ) : <div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div>}
         </section>
       </div>
 
