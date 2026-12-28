@@ -349,13 +349,11 @@ while ($true) {
             $previousCpu[$cpuKey] = $cpuSeconds
         }
 
-        if ($null -eq $previousSampleAt) {
-            $elapsedSeconds = [double]$SampleIntervalSeconds
-        }
-        else {
+        $cpuPercentMachine = $null
+        if ($null -ne $previousSampleAt) {
             $elapsedSeconds = [Math]::Max(0.001, ($sampleAt - $previousSampleAt).TotalSeconds)
+            $cpuPercentMachine = ($cpuDeltaSeconds / $elapsedSeconds / $logicalProcessorCount) * 100
         }
-        $cpuPercentMachine = ($cpuDeltaSeconds / $elapsedSeconds / $logicalProcessorCount) * 100
 
         $rows.Add([pscustomobject]@{
             CaptureLabel = $safeLabel
@@ -363,7 +361,7 @@ while ($true) {
             ProcessCount = $processes.Count
             WorkingSetMB = [Math]::Round($workingSetBytes / 1MB, 2)
             PrivateMemoryMB = [Math]::Round($privateBytes / 1MB, 2)
-            CpuPercentMachine = [Math]::Round($cpuPercentMachine, 2)
+            CpuPercentMachine = if ($null -eq $cpuPercentMachine) { $null } else { [Math]::Round($cpuPercentMachine, 2) }
             ProcessIds = (@($processes | ForEach-Object { $_.Id } | Sort-Object) -join ";")
             ProcessNames = (@($processes | ForEach-Object { $_.ProcessName } | Sort-Object -Unique) -join ";")
         })
@@ -383,7 +381,7 @@ while ($true) {
         }
     }
 
-    $cpuValues = @($rows | ForEach-Object { [double]$_.CpuPercentMachine })
+    $cpuValues = @($rows | Where-Object { $null -ne $_.CpuPercentMachine } | ForEach-Object { [double]$_.CpuPercentMachine })
     $workingSetValues = @($rows | ForEach-Object { [double]$_.WorkingSetMB })
     $privateValues = @($rows | ForEach-Object { [double]$_.PrivateMemoryMB })
     $processCountValues = @($rows | ForEach-Object { [int]$_.ProcessCount })
