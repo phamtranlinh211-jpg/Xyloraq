@@ -1113,3 +1113,20 @@ Model và mode popovers giờ đóng khi pointerdown ở ngoài trigger và vùn
 - Search result shortcut hint dùng 11 px metadata; result labels và phần còn lại theo label token đã có.
 
 Giữ nguyên chiều cao/padding của sidebar, composer và popovers. Version pill, code snippets và technical payload không migrate ở lượt này.
+
+
+### P1 — Remaining user-facing metadata typography — 28/12/2026
+
+Đã migrate thêm 28 rule:
+- Starter card helper copy, About app name, toast body, provider-config summary/labels.
+- Chat message status notes.
+- Project creation title/description/form labels, selected folder name/path.
+- Library filename/path/size rows (path vẫn có ellipsis để bảo vệ chiều rộng).
+- Terminal PID/runtime metadata và developer result metadata.
+- Computer Control screenshot metadata và callout headings.
+- Release notes, update progress, Settings inline note.
+- MCP launch metadata labels, model list heading, planned/local tags và sidebar empty/conversation labels.
+
+Tất cả dùng 11 px metadata hoặc 12 px label token; geometry/row heights không thay đổi. Computer Control warning callout được đưa về semantic Warning foreground/background tokens và nested radius 8 px, nên Follow system/forced-colors nhận cùng palette.
+
+Command/JSON/argv previews, terminal output, result payloads và skill previews vẫn giữ monospace nhỏ theo mục đích kỹ thuật; đây không phải chữ mô tả thông thường.
