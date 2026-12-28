@@ -29,6 +29,7 @@ import {
 import type { ProjectRecord } from "../lib/types";
 import { dismissDialogOnEscape, trapDialogTab } from "../lib/dialogKeyboard";
 import { restoreFocus } from "../lib/focusManagement";
+import PageHeading from "./PageHeading";
 
 interface TerminalWorkspaceProps {
   projects: ProjectRecord[];
@@ -415,17 +416,19 @@ export default function TerminalWorkspace({
 
   return (
     <section className="terminal-workspace">
-      <header className="terminal-page-header">
-        <div>
-          <span className="page-eyebrow">DEVELOPER ENVIRONMENT</span>
-          <h1>Terminal</h1>
-          <p>Interactive Windows shell, Git diagnostics and explicitly approved project checks.</p>
-        </div>
+      <PageHeading
+        className="terminal-page-header"
+        contentClassName="terminal-page-heading"
+        eyebrow="DEVELOPER ENVIRONMENT"
+        eyebrowClassName="page-eyebrow"
+        title="Terminal"
+        description="Interactive Windows shell, Git diagnostics and explicitly approved project checks."
+      >
         <div className="terminal-page-status">
           <span className={`status-dot ${runtimeReady ? "connected" : "muted"}`} />
           {runtimeReady ? "Native runtime ready" : "Desktop runtime required"}
         </div>
-      </header>
+      </PageHeading>
 
       <div className="terminal-toolbar">
         <label className="terminal-select-wrap">
