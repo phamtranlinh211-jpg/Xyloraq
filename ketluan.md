@@ -1314,3 +1314,13 @@ Giữ nguyên kích thước/scroll cap/wrapping của approval preview; không 
 - UI consistency checker đọc `ComputerControlPanel.tsx`, kiểm tra accessible name và 24×24 CSS px, đồng thời có negative fixtures bắt thiếu tên hoặc giảm hit target xuống 18 px.
 
 **Giới hạn:** source-level contract đã có; pointer spacing, clickability thực tế và forced-colors vẫn cần kiểm tra trên Windows.
+
+
+### P1 — Theme-aware contrast for small visible labels — 28/12/2026
+
+Đã thay hai màu chữ hard-code có độ tương phản thấp:
+- Welcome eyebrow: `#8190a8` (khoảng 3.24:1 trên trắng) chuyển sang `var(--text)`; với canvas token hiện tại, phép tính source cho kết quả khoảng 13.71:1 ở Light và 13.53:1 ở Dark.
+- Project tag “LOCAL”: `#5d83c9` chuyển sang `var(--accent-strong)` trên `var(--accent-soft)`; phép tính từ cặp token là khoảng 4.67:1 ở Light và 5.60:1 ở Dark.
+- UI consistency checker có assertion và negative fixtures để bắt hai màu cố định quay trở lại.
+
+**Giới hạn:** các tỷ lệ là phép tính theo giá trị token hiện có và nền dự kiến của từng thành phần; chưa phải phép đo screenshot/computed style thực tế trên Windows, và không thay thế contrast acceptance ở forced-colors.

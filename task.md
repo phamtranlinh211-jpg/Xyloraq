@@ -83,6 +83,13 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** CSS minimum and source accessible name are checked. Actual pointer hit area, spacing from the neighboring action and forced-colors appearance remain Windows runtime acceptance items.
 
+### P1 — Theme-aware contrast for small visible labels — 28/12/2026
+- [x] Replace the fixed muted blue on the welcome eyebrow with the theme's primary text token.
+- [x] Replace the fixed blue on the LOCAL project tag with the theme accent-strong token over the semantic accent-soft surface.
+- [x] Extend UI consistency checks with valid and negative fixtures that reject fixed low-contrast colors for both labels.
+
+**Token calculation:** eyebrow text/canvas pairing is approximately 13.71:1 in Light and 13.53:1 in Dark; LOCAL badge foreground/background is approximately 4.67:1 in Light and 5.60:1 in Dark. These are calculations from source token values, not screenshots or runtime contrast measurements.
+
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
 - [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.

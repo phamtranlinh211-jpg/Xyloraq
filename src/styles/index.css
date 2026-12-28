@@ -330,7 +330,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .orbit-one { width: 77px; height: 46px; }
 .orbit-two { width: 88px; height: 60px; transform: rotate(45deg); border-color: rgba(131, 119, 202, .14); }
 .welcome-copy { text-align: center; max-width: 590px; }
-.eyebrow { display: inline-block; color: #8190a8; font-size: var(--type-metadata); font-weight: 800; letter-spacing: 1.45px; }
+.eyebrow { display: inline-block; color: var(--text); font-size: var(--type-metadata); font-weight: 800; letter-spacing: 1.45px; }
 .welcome-copy h1, .secondary-page-heading h1 { margin: 9px 0 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: var(--type-page-title); letter-spacing: -1.2px; line-height: 1.2; font-weight: 800; }
 .welcome-copy p { margin: 0 auto; max-width: 515px; color: var(--text-muted); font-size: 12px; line-height: 1.7; }
 .starter-grid { width: min(640px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 28px; }
@@ -463,7 +463,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .project-art-glow { position: absolute; width: 165px; height: 165px; border: 1px solid rgba(255,255,255,.17); border-radius: 50%; transform: translate(55px, 65px); }
 .project-card-content { padding: 13px; }
 .project-card-title { display: flex; align-items: center; gap: 8px; }
-.local-tag { padding: 3px 5px; border-radius: 4px; color: #5d83c9; background: var(--accent-soft); font-size: var(--type-metadata); font-weight: 800; letter-spacing: .5px; }
+.local-tag { padding: 3px 5px; border-radius: 4px; color: var(--accent-strong); background: var(--accent-soft); font-size: var(--type-metadata); font-weight: 800; letter-spacing: .5px; }
 .project-card-content p { margin: 0 0 13px; color: var(--text-faint); font-size: var(--type-metadata); }
 .project-card-meta { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text-faint); font-size: var(--type-metadata); }
 .project-card-meta span { display: flex; align-items: center; gap: 5px; }
