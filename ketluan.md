@@ -1953,3 +1953,14 @@ Quality #337 reported `Valid UI consistency fixture rejected` at the new live-re
 - Các thông báo hiện có (provider, Agent recovery, lỗi khởi tạo storage, thao tác project/chat/library) giữ nguyên nội dung và API gọi `showToast`.
 
 Chưa chạy test/build; checker có thêm guard bảo đảm timeout vẫn được cleanup. Cần xác minh notification nhanh liên tiếp và dismiss thủ công trong lượt chạy tổng hợp cuối.
+
+
+### P4 — Provider account/catalog domain — 28/12/2026
+
+Đã thêm `src/lib/useProviderAccounts.ts` và chuyển provider-specific state/actions ra khỏi `App.tsx`:
+- Hook sở hữu danh sách provider account, model catalog, loading/errors theo account và selected model.
+- Các action list/save/remove/set-default/refresh dùng lại tên Tauri commands và payload cũ.
+- Giữ per-account generation token. Refresh đơn lẻ và refresh tất cả đều kiểm tra generation trước khi ghi catalog; remove/invalidate chặn response cũ hồi sinh account đã xóa.
+- Giữ API `showToast` cho trường hợp save thành công nhưng model catalog không tải được; props phía Accounts và Chat vẫn giữ nguyên.
+
+Chưa chạy build/test; cần xác minh concurrency, save/remove và selected-model cleanup trong lượt xác minh tổng hợp theo yêu cầu.
