@@ -295,9 +295,16 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Preserve request-ID filtering, 450 ms persistence throttle, ordered message updates, cancellation status mapping and event listener cleanup.
 - [x] Consolidate shared `errorText` handling in `src/lib/errorText.ts` for App, provider and chat domains.
 - [!] Verify stream completion/error/cancel races, rapid conversation switching and cleanup in the single deferred test pass.
+#### P4 source audit notes — 28/12/2026
+- Agent registry uses short synchronous mutex scopes; LLM waits observe `CancellationToken`, while an already-dispatched workspace side effect is allowed to settle before the run records cancellation/interruption.
+- MCP clones the global session map before per-session inspection and uses a per-server lifecycle lock for connect/disconnect. Its per-session async client mutex intentionally spans schema revalidation and the RPC so a refresh cannot publish a new schema between validation and execution. Tool RPCs are bounded; uncertain outcomes are journaled and the session is retired rather than replayed.
+- Computer Control moves screen capture, UI inspection and approved native actions into `spawn_blocking`. A read/write dispatch gate lets Stop wait for an active native operation and blocks new operations; exit cleanup remains non-blocking.
+- Terminal PTY work is isolated in reader/monitor threads or `spawn_blocking`; inspected synchronous mutex sections do not cross async suspension points. Storage startup recovery and report mutexes are short-scoped.
+- Provider SSE loops select between the stream and cancellation token. Agent progress is persisted and emitted at turn/action boundaries.
+- No `std::sync::MutexGuard` was found held across `.await` in the reviewed scopes. This is a source review, not proof of runtime deadlock-freedom or a benchmark. Keep the deferred concurrency and Windows verification items open.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
-- [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
-- [ ] Audit async commands, background/blocking work, progress events, cancellation/request IDs, event cleanup and lock scope.
+- [~] Normalize frontend error text through shared `src/lib/errorText.ts` (App, chat and provider domains). A typed command registry/wrapper or generated bindings is still pending; do not add a generic wrapper that only renames `invoke` without improving argument/result guarantees.
+- [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
 - [ ] Profile before adding React memoization; virtualize long histories/logs only when measured.
 - [ ] Benchmark WebView2 CPU/memory and UI latency on clean Windows 10/11 machines.
 
