@@ -442,6 +442,7 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     'MCP configured, connected, trusted, tools-enabled and per-call approval states must remain explicitly distinct.');
   requireCheck(pageHeading.includes('className={`page-heading ${className}`.trim()}')
     && pageHeading.includes('<h1>{title}</h1>')
+    && pageHeading.includes('page-heading-context')
     && pageStateNotice.includes('role={kind === "error" ? "alert" : "status"}')
     && pageStateNotice.includes('aria-live={kind === "error" ? "assertive" : "polite"}')
     && styles.includes('.page-heading {')
@@ -457,6 +458,9 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && app.includes('id: "stop-computer"')
     && secondaryPage.includes('focusSetupRequested={focusProviderSetupRequested}')
     && secondaryPage.includes('openServerFormRequested={openMcpServerRequested}')
+    && secondaryPage.includes('context={page === "library" || page === "plugins" ? activeProjectName : null}')
+    && agentTasksPage.includes('context={activeProjectName}')
+    && terminalWorkspace.includes('contextLabel="WORKSPACE"')
     && pluginsPanel.includes('scanSkillsRequested={scanSkillsRequested}')
     && terminalWorkspace.includes('startSessionRequested={startSessionRequested}')
     && computerControl.includes('captureRequested={captureRequested}'),
@@ -726,15 +730,15 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
   };
-  fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1>';
+  fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
   fixture.styles += '.page-heading { display: flex; } .page-state-notice { display: flex; } :root { --dialog-width-search: 560px; --dialog-width-wide: 720px; } .search-modal { width: min(var(--dialog-width-search), calc(100vw - 34px)); } .mcp-launch-dialog { width: min(var(--dialog-width-wide), calc(100vw - 32px)); }';
   fixture.app += ' id: "focus-provider-setup" id: "open-mcp-server-form" id: "scan-skills" id: "start-terminal-session" id: "capture-desktop" id: "stop-computer" setWorkspaceLoadError(errorText(error)) await invoke("computer_emergency_stop") window.dispatchEvent(new Event("xyloraq-computer-stop"))';
-  fixture.secondaryPage += ' focusSetupRequested={focusProviderSetupRequested} openServerFormRequested={openMcpServerRequested} workspaceLoadError ?? "Restoring local project records';
+  fixture.secondaryPage += ' focusSetupRequested={focusProviderSetupRequested} openServerFormRequested={openMcpServerRequested} context={page === "library" || page === "plugins" ? activeProjectName : null} workspaceLoadError ?? "Restoring local project records';
   fixture.pluginsPanel += ' scanSkillsRequested={scanSkillsRequested} initialLoading || (busy && !servers.length) onRetry={() => void refreshAll()}';
-  fixture.terminalWorkspace += ' startSessionRequested={startSessionRequested} startSessionRequestConsumedRef.current = true';
+  fixture.terminalWorkspace += ' startSessionRequested={startSessionRequested} startSessionRequestConsumedRef.current = true contextLabel="WORKSPACE"';
   fixture.computerControl += ' captureRequested={captureRequested} captureRequestConsumedRef.current = true statusLoading && !status onRetry={() => void refreshStatus()}';
-  fixture.agentTasksPage += ' loadError && ( retryLabel="Retry refresh"';
+  fixture.agentTasksPage += ' loadError && ( retryLabel="Retry refresh" context={activeProjectName}';
   const unsafe = [
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
     ['stale global page name', { ...fixture, app: fixture.app.replace('accounts: "Accounts"', 'accounts: "List Account"') }],
