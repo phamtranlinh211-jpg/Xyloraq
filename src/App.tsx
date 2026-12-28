@@ -139,6 +139,7 @@ function mapPersistedMessages(data: ConversationData): ChatMessage[] {
 export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
+  const [sidebarResizing, setSidebarResizing] = useState(false);
   const [sidebarPreferredWidth, setSidebarPreferredWidth] = useState<number | null>(readSidebarWidth);
   const sidebarPreferredWidthRef = useRef<number | null>(sidebarPreferredWidth);
   const [viewportWidth, setViewportWidth] = useState<number>(() => window.innerWidth);
@@ -1328,7 +1329,7 @@ export default function App() {
   const activeProjectName = projects.find((item) => item.id === activeProjectId)?.name ?? null;
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${sidebarResizing ? " sidebar-resizing" : ""}`}>
       <TitleBar
         sidebarCollapsed={sidebarCollapsed}
         versionLabel={runtimeInfo?.appVersion ?? "1.0.0"}
@@ -1375,6 +1376,7 @@ export default function App() {
             if (!sidebarCanResize) return;
             event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
+            setSidebarResizing(true);
           }}
           onPointerMove={(event) => {
             if (!sidebarCanResize || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
@@ -1388,12 +1390,14 @@ export default function App() {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) {
               event.currentTarget.releasePointerCapture(event.pointerId);
             }
+            setSidebarResizing(false);
             persistSidebarPreferredWidth();
           }}
           onPointerCancel={(event) => {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) {
               event.currentTarget.releasePointerCapture(event.pointerId);
             }
+            setSidebarResizing(false);
             persistSidebarPreferredWidth();
           }}
           onKeyDown={(event) => {
@@ -1408,6 +1412,7 @@ export default function App() {
             updateSidebarPreferredWidth(nextWidth);
             persistSidebarPreferredWidth();
           }}
+          onLostPointerCapture={() => setSidebarResizing(false)}
           onDoubleClick={resetSidebarPreferredWidth}
         />
 
