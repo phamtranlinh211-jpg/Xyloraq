@@ -923,4 +923,9 @@ This increment is intentionally bounded: feature components and native commands 
 
 The typed bridge now also covers ProjectPermissionPanel and SecondaryPage's signed-update install command. Keep the plugin-updater package's own download/progress event API separate; only the Tauri install command is routed through the native bridge.
 
-The remaining direct Tauri-core component users are AgentTasksPage, ComputerControlPanel, PluginsPanel and TerminalWorkspace. Each has a broader command family and feature-owned records/results. Before moving them, reconcile their exact Rust argument/result structs and error/approval lifecycle rather than widening NativeCommandMap with guessed any/unknown payloads. Keep the next migration bounded by feature domain and add source-guard coverage.
+The remaining direct Tauri-core component users are AgentTasksPage, ComputerControlPanel and PluginsPanel. TerminalWorkspace has been migrated to invokeNative with shared terminal DTOs. Each has a broader command family and feature-owned records/results. Before moving them, reconcile their exact Rust argument/result structs and error/approval lifecycle rather than widening NativeCommandMap with guessed any/unknown payloads. Keep the next migration bounded by feature domain and add source-guard coverage.
+
+
+### P4 — Terminal and Developer Tools bridge migration (2026-12-28)
+
+Move TerminalWorkspace's terminal session and developer-check commands onto invokeNative. Share request, response and event DTOs from src/lib/terminalTypes.ts, aligned with terminal.rs and devtools.rs. Preserve the existing @tauri-apps/api/event listener, terminal queue, resize notifications, proposal approval and result lifecycle. The next component migrations are AgentTasksPage, ComputerControlPanel and PluginsPanel; do not collapse these state machines into one generic API.
