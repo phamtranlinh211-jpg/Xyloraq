@@ -80,6 +80,8 @@ export default function AgentTasksPage({
 
   useEffect(() => {
     if (!createTaskRequested) return;
+    setSelectedTask(null);
+    setLatestRun(null);
     setShowCreate(true);
     if (activeProjectId && projects.some((project) => project.id === activeProjectId)) {
       setSelectedProject(activeProjectId);
