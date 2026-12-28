@@ -2124,3 +2124,12 @@ Chưa chạy typecheck/build; cần xác minh window controls trong Tauri và c�
 - App vẫn giữ việc chuẩn hóa query, ranking pages/projects/conversations/actions và live result count.
 
 Chưa chạy typecheck/build; cần xác minh action availability và side effects/toasts theo state thay đổi trong lượt kiểm thử UI cuối.
+
+
+### P4 — Strict IPC DTO audit — 28/12/2026
+
+- `ComputerControlPanel` dùng `ComputerActionInput` thay `Record<string, unknown>` khi dựng payload `computer_prepare_action`; các trường x/y/button/text/key/delta tiếp tục được gán theo loại action.
+- `get_workspace_tool_catalog` dùng `WorkspaceToolCatalogEntry[]` thay `unknown[]`. DTO gồm `name`, `description`, `requiresApproval`, `inputSchema`; khớp các key được `workspace_tool_catalog_for_permissions` dựng trong Rust.
+- Checker có guard và negative fixtures để phát hiện việc quay lại kiểu payload lỏng hoặc catalog không cấu trúc.
+
+Chưa chạy TypeScript build/typecheck hoặc checker theo kế hoạch hoãn test; đây mới là source-level contract refinement.
