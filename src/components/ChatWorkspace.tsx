@@ -16,13 +16,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { starterPrompts } from "../lib/data";
-import type { AiModel, ChatMessage, Page, WorkMode } from "../lib/types";
+import type { AiModel, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
 
 interface ChatWorkspaceProps {
   messages: ChatMessage[];
   conversationTitle: string;
   projectName: string | null;
   mode: WorkMode;
+  motionPreference: MotionPreference;
   onModeChange: (mode: WorkMode) => void;
   onSend: (message: string, model: string) => void;
   onAttach: () => void;
@@ -55,6 +56,7 @@ export default function ChatWorkspace({
   conversationTitle,
   projectName,
   mode,
+  motionPreference,
   onModeChange,
   onSend,
   onAttach,
@@ -130,7 +132,7 @@ export default function ChatWorkspace({
     }
 
     if (!shouldAutoScrollRef.current) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion = motionPreference === "reduced" || (motionPreference !== "full" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     container.scrollTo({
       top: container.scrollHeight,
       behavior: reduceMotion ? "auto" : "smooth",
