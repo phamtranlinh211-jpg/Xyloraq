@@ -1,0 +1,181 @@
+import fs from "node:fs";
+import path from "node:path";
+import process from "node:process";
+
+const root = process.cwd();
+const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
+
+function validate(source) {
+  const failures = [];
+  const requireCheck = (condition, message) => {
+    if (!condition) failures.push(message);
+  };
+
+  const eventFields = [
+    "timestamp_ms",
+    "operation_id",
+    "subsystem",
+    "operation",
+    "outcome",
+    "duration_ms",
+  ];
+  const eventBlock = source.diagnostics.match(
+    /pub struct SafeDiagnosticEvent\s*\{([\s\S]*?)\n\}/,
+  )?.[1] ?? "";
+  const eventFieldNames = [...eventBlock.matchAll(/^\s*pub\s+([a-z_]+):/gm)].map((entry) => entry[1]);
+
+  requireCheck(eventFields.every((field) => eventFieldNames.includes(field))
+    && eventFieldNames.length === eventFields.length,
+  "Safe diagnostic events must contain only timestamp, UUID, bounded operation identifiers, outcome and duration.");
+  requireCheck(source.diagnostics.includes("Uuid::parse_str(operation_id).is_err()")
+    && source.diagnostics.includes("is_safe_identifier(subsystem, 32)")
+    && source.diagnostics.includes("is_safe_identifier(operation, 48)")
+    && source.diagnostics.includes('"started" | "succeeded" | "failed" | "cancelled"'),
+  "The operation logger must validate UUIDs, bounded identifiers and the closed outcome vocabulary.");
+  requireCheck(source.diagnostics.includes("const MAX_LOG_BYTES: u64 = 1024 * 1024;")
+    && source.diagnostics.includes("const MAX_LOG_FILES: usize = 3;")
+    && source.diagnostics.includes("const MAX_RECENT_EVENTS: usize = 120;")
+    && source.diagnostics.includes("line.len() > 1024")
+    && source.diagnostics.includes("self.rotate_if_needed()"),
+  "The local operation log must retain its line, file, rotation and recent-event bounds.");
+  requireCheck(source.diagnostics.includes("pub async fn track_async")
+    && source.diagnostics.includes("pub fn track_sync")
+    && source.diagnostics.includes('if result.is_ok() { "succeeded" } else { "failed" }'),
+  "Async and sync operations must share the redacted lifecycle tracker.");
+
+  const preview = source.diagnostics.match(/async fn build_preview\([\s\S]*?\n\}\n\n#\[tauri::command\]/)?.[0] ?? "";
+  requireCheck(preview.includes("database.existing_pool()")
+    && !preview.includes("database.pool().await")
+    && preview.includes('integrity_check: "not_run"')
+    && preview.includes('provider_connectivity: "not_probed"'),
+  "A diagnostics preview must not initialize/migrate storage or claim to have run integrity/provider connectivity checks.");
+  requireCheck(preview.includes("credentials::get_status")
+    && preview.includes("credential_store_available")
+    && preview.includes("openai_configured")
+    && preview.includes("mcp.connected_count()")
+    && preview.includes("tauri::webview_version()"),
+  "The diagnostics preview must expose only credential-store availability, runtime versions and MCP state.");
+  requireCheck(preview.includes("user_content_included: false")
+    && preview.includes("credentials_included: false")
+    && preview.includes("filesystem_paths_included: false")
+    && preview.includes("automatic_upload_enabled: false"),
+  "The diagnostics privacy declaration must exclude user content, credentials, paths and automatic uploads.");
+  requireCheck(source.diagnostics.includes("if !confirmed")
+    && source.diagnostics.includes("rfd::FileDialog::new()")
+    && source.diagnostics.includes("if content.len() > 512 * 1024"),
+  "Diagnostics export must require explicit confirmation, use a native save dialog and enforce a report size limit.");
+  requireCheck(source.settings.includes('window.confirm(')
+    && source.settings.includes('"get_diagnostics_preview"')
+    && source.settings.includes('"export_diagnostics"')
+    && source.settings.includes("Diagnostics report preview"),
+  "Settings must preview the report and request a separate explicit confirmation before export.");
+  requireCheck(source.commands.includes("get_diagnostics_preview:")
+    && source.commands.includes("export_diagnostics:")
+    && source.types.includes("export interface DiagnosticsPreview"),
+  "Diagnostics preview/export must remain represented in the typed frontend IPC contract.");
+
+  requireCheck(source.app.includes('"application",\n                "startup",\n                "started"')
+    && source.app.includes('"application",\n                "startup",\n                "succeeded"')
+    && source.app.includes('"application", "shutdown", "succeeded"')
+    && source.app.includes('"provider", "chat_stream"')
+    && source.app.includes('"agent",\n                "run_start"'),
+  "Application startup/shutdown, provider streaming and Agent start must be recorded without request payloads.");
+  requireCheck(source.mcp.includes('track_async("mcp", "connect"')
+    && source.mcp.includes('track_async("mcp", "disconnect"')
+    && source.mcp.includes('track_async("mcp", "trust_change"')
+    && source.mcp.includes('track_async("mcp", "enabled_change"')
+    && source.mcp.includes('track_async("mcp", "agent_tool_execute"')
+    && source.mcp.includes('track_async("mcp", "tool_execute"'),
+  "Direct and Agent-triggered MCP lifecycle/tool operations must use the same redacted tracker.");
+  requireCheck(source.terminal.includes('track_async("terminal", "session_start"')
+    && source.terminal.includes('track_async("terminal", "session_stop"'),
+  "Terminal session lifecycle events must be tracked without shell data.");
+  requireCheck(source.computer.includes('track_sync("computer", "control_toggle"')
+    && source.computer.includes('track_sync("computer", "emergency_stop"')
+    && source.computer.includes('track_async("computer", "screen_capture"')
+    && source.computer.includes('track_async("computer", "ui_inspect"')
+    && source.computer.includes('track_async("computer", "approved_input"'),
+  "Computer Control lifecycle, capture, UI inspection and approved input must be tracked without action payloads.");
+
+  requireCheck(source.windowsWorkflow.includes("XYLORAQ_RELEASE_CHANNEL: preview")
+    && source.e2eWorkflow.includes("XYLORAQ_RELEASE_CHANNEL: preview")
+    && source.releaseWorkflow.includes("XYLORAQ_RELEASE_CHANNEL: stable"),
+  "Preview and Stable build workflows must set explicit, distinct release channels.");
+  requireCheck(source.releaseScript.includes('$env:XYLORAQ_RELEASE_CHANNEL = "stable"')
+    && source.buildScript.includes("XYLORAQ_RELEASE_CHANNEL"),
+  "Release channel changes must trigger a native rebuild and Stable signing must explicitly set the channel.");
+  requireCheck(source.syft.includes("spdx-json")
+    && source.syft.includes("./node_modules/**")
+    && source.syft.includes("./src-tauri/target/**")
+    && source.syft.includes("./release-artifacts/**"),
+  "The SPDX SBOM configuration must exclude generated dependency/build/release output trees.");
+  requireCheck(source.checksum.includes("createHash(\"sha256\")")
+    && source.checksum.includes("lstat")
+    && source.checksum.includes("isSymbolicLink")
+    && source.checksum.includes("SHA256SUMS.txt"),
+  "The checksum finalizer must hash regular non-symlink artifacts and refresh SHA256SUMS.txt.");
+  requireCheck(source.windowsWorkflow.includes("anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c")
+    && source.windowsWorkflow.includes("actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8")
+    && source.windowsWorkflow.includes("actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6"),
+  "The Windows Preview workflow must generate an SPDX SBOM and attest installer provenance.");
+  requireCheck(source.releaseWorkflow.includes("anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c")
+    && source.releaseWorkflow.includes("actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8")
+    && source.releaseWorkflow.includes("actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6")
+    && source.releaseWorkflow.includes("gh attestation verify")
+    && source.releaseWorkflow.includes("attestations: read"),
+  "Stable release must attest the signed files/SBOM and verify provenance before draft publication.");
+
+  return failures;
+}
+
+const source = {
+  diagnostics: read("src-tauri/src/diagnostics.rs"),
+  app: read("src-tauri/src/lib.rs"),
+  mcp: read("src-tauri/src/mcp.rs"),
+  terminal: read("src-tauri/src/terminal.rs"),
+  computer: read("src-tauri/src/computer.rs"),
+  settings: read("src/components/SettingsPage.tsx"),
+  commands: read("src/lib/tauriCommands.ts"),
+  types: read("src/lib/types.ts"),
+  releaseScript: read("scripts/build-release.ps1"),
+  buildScript: read("src-tauri/build.rs"),
+  syft: read(".syft.yaml"),
+  checksum: read("scripts/finalize-installer-checksums.mjs"),
+  windowsWorkflow: read(".github/workflows/windows-build.yml"),
+  e2eWorkflow: read(".github/workflows/tauri-e2e.yml"),
+  releaseWorkflow: read(".github/workflows/release-windows.yml"),
+};
+
+if (process.argv.includes("--self-test")) {
+  const fixtures = [
+    ["diagnostics event accepts arbitrary payload fields", { ...source, diagnostics: source.diagnostics.replace("pub operation: String,", "pub operation: String,\n    pub raw_payload: String,") }],
+    ["diagnostics logger removes bounded rotation", { ...source, diagnostics: source.diagnostics.replace("const MAX_LOG_FILES: usize = 3;", "const MAX_LOG_FILES: usize = usize::MAX;") }],
+    ["preview initializes the database", { ...source, diagnostics: source.diagnostics.replace("database.existing_pool()", "database.pool().await") }],
+    ["preview reports provider connectivity without probing", { ...source, diagnostics: source.diagnostics.replace('provider_connectivity: "not_probed"', 'provider_connectivity: "connected"') }],
+    ["diagnostics export bypasses explicit confirmation", { ...source, diagnostics: source.diagnostics.replace("if !confirmed", "if false && !confirmed") }],
+    ["Settings exports without user confirmation", { ...source, settings: source.settings.replace("window.confirm(", "window.alert(") }],
+    ["Agent MCP tool events are not tracked", { ...source, mcp: source.mcp.replace('track_async("mcp", "agent_tool_execute"', 'track_async("mcp", "agent_tool_call"') }],
+    ["Computer Control input tracking is removed", { ...source, computer: source.computer.replace('track_async("computer", "approved_input"', 'track_async("computer", "input"') }],
+    ["Preview build is mislabelled Stable", { ...source, windowsWorkflow: source.windowsWorkflow.replace("XYLORAQ_RELEASE_CHANNEL: preview", "XYLORAQ_RELEASE_CHANNEL: stable") }],
+    ["Stable release omits SBOM generation", { ...source, releaseWorkflow: source.releaseWorkflow.replace("anchore/sbom-action@", "attacker/sbom-action@") }],
+    ["Stable release skips provenance verification", { ...source, releaseWorkflow: source.releaseWorkflow.replace("gh attestation verify", "echo skipped") }],
+    ["Checksum finalizer omits SHA-256", { ...source, checksum: source.checksum.replace('createHash("sha256")', 'createHash("md5")') }],
+  ];
+  for (const [label, candidate] of fixtures) {
+    if (validate(candidate).length === 0) {
+      throw new Error(`Unsafe diagnostics/release fixture was accepted: ${label}`);
+    }
+  }
+  const failures = validate(source);
+  if (failures.length) throw new Error(`Current diagnostics/release source rejected: ${failures.join(" | ")}`);
+  console.log(`Diagnostics/release source contracts passed; ${fixtures.length} unsafe fixtures were rejected.`);
+  process.exit(0);
+}
+
+const failures = validate(source);
+if (failures.length) {
+  console.error("Diagnostics/release source checks failed:");
+  for (const failure of failures) console.error(`- ${failure}`);
+  process.exit(1);
+}
+console.log("Diagnostics and release source contracts passed.");
