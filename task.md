@@ -38,7 +38,7 @@
 - [~] Migrate typography incrementally: common action buttons now use the 11 px metadata token; model search, project/task/provider/terminal/extension fields and composer selectors now use the 12 px label token. Remaining body copy, page-specific labels and secondary metadata require separate role/layout review.
 - [~] Shared-control normalization: button/input/textarea/select inherit the common font; select controls use the shared focus-visible token; titlebar/sidebar/composer/window icon controls use common motion duration/easing. Primary/secondary/danger-quiet/send/stop/icon-danger buttons now use shared action tokens; primary/secondary/danger and compact database/provider action labels use the 11 px metadata token. Remaining page-specific button variants, tabs, badges, menus, dialogs, tooltips, toasts, empty states and skeletons still need migration.
 - [ ] Replace repeated hard-coded colors, spacing and radii with tokens as each feature is migrated.
-- [ ] Audit contrast, pointer target size, focus visibility, icon accessible names and high-contrast behavior.
+- [~] Improve base semantic contrast tokens and primary/danger action colors; default token pairings now exceed 4.5:1 in the documented calculations. Remaining per-component foreground/background combinations, target sizes, focus behavior and Windows high-contrast/Narrator checks still need runtime audit.
 
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
