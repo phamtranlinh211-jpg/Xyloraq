@@ -1678,3 +1678,8 @@ Quality #309 identified that the negative fixture `Terminal page description is 
 ### Tasks loading-copy fixture completeness — 28/12/2026
 
 Quality #311 reported that the valid Agent Tasks fixture contained the initial-load announcement but not the separate refresh announcement. The real component uses both messages in a conditional expression based on whether saved tasks already exist. Đã thêm `Refreshing saved tasks…` vào valid fixture; source assertion and negative accessibility fixtures remain unchanged.
+
+
+### Terminal live-region negative-fixture correction — 28/12/2026
+
+Quality #312 identified that the negative fixture `Terminal loading status is not announced` only changed the first `aria-live="polite"` occurrence. Terminal has two distinct status messages (inspection in progress and no supported checks found), so the second one kept the source guard satisfied. Đã nâng guard để yêu cầu tối thiểu hai polite status regions và đổi negative fixture sang `replaceAll`, vô hiệu hóa cả hai để test chắc chắn thất bại khi live announcements bị bỏ.

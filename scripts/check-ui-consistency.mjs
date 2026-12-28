@@ -181,7 +181,7 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && agentTasksPage.includes(': loading ? null : ('),
     'Agent Tasks loading must be announced, mark the list busy, and not show an empty state before the initial load completes.');
   requireCheck(terminalWorkspace.includes('<section className="developer-tool-card" aria-busy={checksBusy}>')
-    && terminalWorkspace.includes('role="status" aria-live="polite" aria-atomic="true"')
+    && (terminalWorkspace.match(/role="status" aria-live="polite" aria-atomic="true"/g) ?? []).length >= 2
     && terminalWorkspace.includes('Inspecting project...')
     && terminalWorkspace.includes('No supported test/build script was detected for this project.')
     && styles.includes('.inline-loading-status, .developer-empty { display: flex; align-items: center; gap: 7px; min-height: 43px; color: var(--text-muted); font-size: var(--type-metadata); }'),
@@ -455,7 +455,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['unnamed Terminal refresh icon action', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('aria-label="Refresh project checks"', '') }],
     ['Tasks loading status is not announced', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-live="polite"', 'aria-live="off"') }],
     ['Tasks empty state appears while loading', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace(': loading ? null : (', ': (') }],
-    ['Terminal loading status is not announced', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('aria-live="polite"', 'aria-live="off"') }],
+    ['Terminal loading status is not announced', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replaceAll('aria-live="polite"', 'aria-live="off"') }],
     ['Terminal checks omit busy state', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('aria-busy={checksBusy}', 'aria-busy={false}') }],
     ['inline loading status style missing', { ...fixture, styles: fixture.styles.replace('.inline-loading-status, .developer-empty { display: flex; align-items: center; gap: 7px; min-height: 43px; color: var(--text-muted); font-size: var(--type-metadata); }', '.developer-empty { display: flex; align-items: center; gap: 7px; min-height: 43px; color: var(--text-muted); font-size: var(--type-metadata); }') }],
     ['undersized Agent task icon target', { ...fixture, styles: fixture.styles.replace('.icon-action-button { min-width: 24px; min-height: 24px;', '.icon-action-button { min-width: 18px; min-height: 18px;') }],

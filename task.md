@@ -2000,3 +2000,7 @@ Acceptance:
 
 ### Tasks loading-copy fixture completeness — 28/12/2026
 - [x] Include both initial-load and refresh status copy in the valid fixture; the component selects between these two messages based on whether task records already exist.
+
+
+### Terminal live-region negative-fixture correction — 28/12/2026
+- [x] Require both polite status regions and make the negative fixture disable every Terminal `aria-live` attribute, preventing one remaining status from masking a regression.
