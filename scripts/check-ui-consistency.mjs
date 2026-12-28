@@ -25,6 +25,13 @@ export function validateUiConsistency({ version, app, secondaryPage, titleBar, s
     'The notification action must disclose that the notification center is unavailable.');
   requireCheck(!/notification-dot/.test(`${titleBar}\n${styles}`),
     'The notification button must not show a false unread indicator.');
+  requireCheck(titleBar.includes('aria-expanded={!sidebarCollapsed}')
+    && titleBar.includes('aria-controls="main-sidebar"') && sidebar.includes('id="main-sidebar"'),
+    'The sidebar toggle must expose its expanded state and controlled navigation region.');
+  requireCheck(sidebar.includes('aria-current={activePage === page ? "page" : undefined}')
+    && sidebar.includes('aria-pressed={activeProjectId === project.id}')
+    && sidebar.includes('aria-pressed={activeConversationId === conversation.id}'),
+    'Sidebar navigation and selected project/conversation states must be announced semantically.');
   requireCheck(/description:\s*"Connect AI provider accounts, manage credentials and refresh the models available to each account\."/.test(secondaryPage),
     'The Accounts description must describe its current capabilities.');
   requireCheck(/role="tablist"[^>]*onKeyDown=\{handleExtensionTabKeyDown\}/.test(pluginsPanel)
@@ -59,8 +66,8 @@ if (process.argv.includes('--self-test')) {
     version: '1.0.0',
     app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}`, 
     secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }`,
-    titleBar: '<button aria-label="Notifications"><Bell /></button>',
-    sidebar: 'Accounts',
+    titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button>',
+    sidebar: '<aside id="main-sidebar"><button aria-current={activePage === page ? "page" : undefined} aria-pressed={activeProjectId === project.id} aria-pressed={activeConversationId === conversation.id}>Accounts</button></aside>',
     chatWorkspace: `Connect an account in Accounts.
       { name: "Plan", description: "Create a task and plan", available: false, actionPage: "tasks" },
       { name: "Agent", description: "Run a bounded task", available: false, actionPage: "tasks" },`,
@@ -78,6 +85,8 @@ if (process.argv.includes('--self-test')) {
     ['stale sidebar name', { ...fixture, sidebar: 'List Account' }],
     ['stale provider sub-version', { ...fixture, secondaryPage: fixture.secondaryPage.replace('title: "Accounts"', 'title: "Accounts", label: "Provider Hub · 0.7.0"') }],
     ['false unread indicator', { ...fixture, titleBar: `${fixture.titleBar}<span className="notification-dot" />` }],
+    ['sidebar toggle state missing', { ...fixture, titleBar: fixture.titleBar.replace('aria-expanded={!sidebarCollapsed}', '') }],
+    ['current sidebar page unannounced', { ...fixture, sidebar: fixture.sidebar.replace('aria-current={activePage === page ? "page" : undefined}', '') }],
     ['missing shared disabled field state', { ...fixture, styles: fixture.styles.replace('textarea:disabled', '') }],
     ['extension tabs lack keyboard navigation', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('ArrowLeft', 'ArrowDown') }],
     ['Plan mode not routed to Tasks', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('actionPage: "tasks"', 'available: false') }],
