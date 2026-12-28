@@ -777,7 +777,7 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 8. Profile WebView2 memory/CPU and animation paint costs on a clean Windows machine. Do not add will-change globally or disable GPU features as a blanket optimization.
 
 
-**Implementation sequence:** extract UI preferences first, then workspace selection/persistence, then provider and chat controllers. Keep native startup orchestration in the shell until cancellation, event ownership and request lifetimes have explicit boundaries. Do not introduce a global state library solely to reduce file length.
+**Implementation sequence:** extract UI preferences, workspace selection/persistence and toast notifications first; then move provider and chat controllers. Keep native startup orchestration in the shell until cancellation, event ownership and request lifetimes have explicit boundaries. Keep native startup orchestration in the shell until cancellation, event ownership and request lifetimes have explicit boundaries. Do not introduce a global state library solely to reduce file length.
 CSS layer order is source order: `tokens-base.css` → `shell-components.css` → `feature-styles.css` → `motion-accessibility.css`. Keep one `index.css` entrypoint and avoid introducing a separate file for every component.
 **Exit:** each optimization has before/after measurements, no lost state or duplicated side effects, and no security boundary has been weakened to gain speed.
 
