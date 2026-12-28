@@ -80,7 +80,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
     });
     const results = await Promise.all(configured.map(async (account) => {
       try {
-        const catalog = await invoke<AiModel[]>("fetch_provider_models", {
+        const catalog = await invokeTyped(invoke, "fetch_provider_models", {
           provider: account.provider,
           accountId: account.id,
         });
@@ -108,7 +108,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Provider credentials can only be managed inside the native desktop app.");
     const saved = await invokeTyped(invoke, "save_provider_account", { input });
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
     setProviderAccounts(accounts);
     try {
       await refreshProviderModels(saved);
@@ -122,7 +122,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
     const { invoke } = await import("@tauri-apps/api/core");
     nextProviderCatalogGeneration(account.id);
     await invokeTyped(invoke, "remove_provider_account", { provider: account.provider, accountId: account.id });
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
     setProviderAccounts(accounts);
     setModels((current) => current.filter((model) => model.accountId !== account.id));
     setModelErrorsByAccount((current) => {
@@ -141,7 +141,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
   const setDefaultProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
     const { invoke } = await import("@tauri-apps/api/core");
     await invokeTyped(invoke, "set_default_provider_account", { provider: account.provider, accountId: account.id });
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
     setProviderAccounts(accounts);
   }, []);
 
