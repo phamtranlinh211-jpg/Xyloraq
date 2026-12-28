@@ -256,6 +256,7 @@ pub struct DiagnosticsStorage {
     pub ready: bool,
     pub schema_version: Option<i64>,
     pub applied_migrations: Option<i64>,
+    pub integrity_check: &'static str,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -280,6 +281,7 @@ pub struct DiagnosticsPreview {
     pub updater_target: String,
     pub storage: DiagnosticsStorage,
     pub counts: DiagnosticsCounts,
+    pub provider_connectivity: &'static str,
     pub recent_events: Vec<SafeDiagnosticEvent>,
     pub privacy: DiagnosticsPrivacy,
 }
@@ -293,6 +295,7 @@ async fn build_preview(
         ready: false,
         schema_version: None,
         applied_migrations: None,
+        integrity_check: "not_run",
     };
     let mut counts = DiagnosticsCounts {
         provider_accounts: 0,
@@ -367,6 +370,7 @@ async fn build_preview(
         updater_target,
         storage,
         counts,
+        provider_connectivity: "not_probed",
         recent_events: diagnostics.recent_events(),
         privacy: DiagnosticsPrivacy {
             user_content_included: false,
