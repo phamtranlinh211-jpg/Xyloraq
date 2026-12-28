@@ -56,6 +56,7 @@ function errorText(error: unknown): string {
 const THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";
 const MOTION_PREFERENCE_STORAGE_KEY = "xyloraq.motion-preference";
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";
+const SIDEBAR_WIDTH_STORAGE_KEY = "xyloraq.sidebar-width";
 const LAST_PROJECT_STORAGE_KEY = "xyloraq.last-project-id";
 const LAST_CONVERSATION_STORAGE_KEY = "xyloraq.last-conversation-id";
 
@@ -85,6 +86,34 @@ function readSidebarCollapsed(): boolean {
   }
 }
 
+function readSidebarWidth(): number | null {
+  try {
+    const stored = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
+    if (stored === null || !/^\\d+$/.test(stored)) return null;
+    const width = Number(stored);
+    return Number.isFinite(width) && width >= 224 && width <= 360 ? Math.round(width) : null;
+  } catch {
+    return null;
+  }
+}
+
+function getSidebarWidthBounds(viewportWidth: number): { min: number; max: number } {
+  if (viewportWidth <= 1050) return { min: 224, max: 256 };
+  if (viewportWidth <= 1280) return { min: 224, max: 300 };
+  return { min: 224, max: 360 };
+}
+
+function defaultSidebarWidth(viewportWidth: number): number {
+  if (viewportWidth <= 1050) return 224;
+  if (viewportWidth <= 1280) return 242;
+  return 258;
+}
+
+function clampSidebarWidth(width: number, viewportWidth: number): number {
+  const bounds = getSidebarWidthBounds(viewportWidth);
+  return Math.min(bounds.max, Math.max(bounds.min, Math.round(width)));
+}
+
 function readLastWorkspaceIdentifier(storageKey: string): string | null {
   try {
     const stored = window.localStorage.getItem(storageKey);
@@ -110,6 +139,15 @@ function mapPersistedMessages(data: ConversationData): ChatMessage[] {
 export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
+  const [sidebarPreferredWidth, setSidebarPreferredWidth] = useState<number | null>(readSidebarWidth);
+  const [viewportWidth, setViewportWidth] = useState<number>(() => window.innerWidth);
+  const sidebarWidthBounds = getSidebarWidthBounds(viewportWidth);
+  const sidebarWidth = viewportWidth <= 820
+    ? 70
+    : sidebarPreferredWidth === null
+      ? defaultSidebarWidth(viewportWidth)
+      : clampSidebarWidth(sidebarPreferredWidth, viewportWidth);
+  const sidebarCanResize = viewportWidth > 820 && !sidebarCollapsed;
   const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
   const [motionPreference, setMotionPreference] = useState<MotionPreference>(readMotionPreference);
   const [systemPrefersDark, setSystemPrefersDark] = useState(false);
@@ -168,6 +206,21 @@ export default function App() {
       root.dataset.theme = themePreference;
     }
   }, [themePreference]);
+
+  useEffect(() => {
+    const updateViewportWidth = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", updateViewportWidth, { passive: true });
+    return () => window.removeEventListener("resize", updateViewportWidth);
+  }, []);
+
+  useEffect(() => {
+    if (sidebarPreferredWidth === null) return;
+    try {
+      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(sidebarPreferredWidth));
+    } catch {
+      // Keep the in-memory sidebar width when browser storage is unavailable.
+    }
+  }, [sidebarPreferredWidth]);
 
   useEffect(() => {
     try {
@@ -1068,6 +1121,7 @@ export default function App() {
         <Sidebar
           activePage={activePage}
           collapsed={sidebarCollapsed}
+          width={sidebarWidth}
           onNavigate={navigate}
           onNewChat={() => void startNewChat()}
           onSelectConversation={(conversationId) => void openConversation(conversationId).catch((error) => showToast(`Could not open conversation: ${errorText(error)}`))}
@@ -1077,6 +1131,56 @@ export default function App() {
           activeProjectId={activeProjectId}
           conversations={conversations}
           projects={projects}
+        />
+        <div
+          className="sidebar-resize-handle"
+          role="separator"
+          aria-label="Resize sidebar"
+          aria-orientation="vertical"
+          aria-controls="main-sidebar"
+          aria-valuemin={sidebarWidthBounds.min}
+          aria-valuemax={sidebarWidthBounds.max}
+          aria-valuenow={sidebarWidth}
+          aria-valuetext={`${sidebarWidth} pixels`}
+          aria-disabled={!sidebarCanResize}
+          tabIndex={sidebarCanResize ? 0 : -1}
+          title={sidebarCanResize ? "Drag or use arrow keys to resize; double-click to reset" : "Expand the sidebar to resize it"}
+          onPointerDown={(event) => {
+            if (!sidebarCanResize) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (!sidebarCanResize || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            const sidebar = event.currentTarget.previousElementSibling;
+            if (!(sidebar instanceof HTMLElement)) return;
+            setSidebarPreferredWidth(clampSidebarWidth(
+              event.clientX - sidebar.getBoundingClientRect().left,
+              viewportWidth,
+            ));
+          }}
+          onPointerUp={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+          }}
+          onPointerCancel={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (!sidebarCanResize) return;
+            let nextWidth = sidebarWidth;
+            if (event.key === "ArrowLeft") nextWidth -= event.shiftKey ? 32 : 16;
+            else if (event.key === "ArrowRight") nextWidth += event.shiftKey ? 32 : 16;
+            else if (event.key === "Home") nextWidth = sidebarWidthBounds.min;
+            else if (event.key === "End") nextWidth = sidebarWidthBounds.max;
+            else return;
+            event.preventDefault();
+            setSidebarPreferredWidth(clampSidebarWidth(nextWidth, viewportWidth));
+          }}
+          onDoubleClick={() => setSidebarPreferredWidth(defaultSidebarWidth(viewportWidth))}
         />
 
         <main className="main-panel">
