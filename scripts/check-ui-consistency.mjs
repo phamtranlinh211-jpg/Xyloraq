@@ -831,6 +831,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('document.activeElement?.getAttribute("aria-label")')
     && wdioE2eSpec.includes('select[aria-label="Theme preference"]')
     && wdioE2eSpec.includes('select[aria-label="Motion preference"]')
+    && wdioE2eSpec.includes('button[aria-label="Accounts"]')
+    && wdioE2eSpec.includes('$("#provider-api-key")')
+    && wdioE2eSpec.includes('button[aria-label="Show API key"]')
+    && wdioE2eSpec.includes('button[aria-label="Hide API key"]')
+    && wdioE2eSpec.includes('await apiKey.getAttribute("type"), "password"')
+    && wdioE2eSpec.includes('await apiKey.getAttribute("type"), "text"')
+    && wdioE2eSpec.includes('assert.equal(await submit.isEnabled(), false)')
+    && wdioE2eSpec.includes('expectNoAxeViolations(".provider-config-card"')
+    && wdioE2eSpec.includes('keeps provider API keys masked and prevents empty-key submission')
     && wdioE2eSpec.includes('for (const value of ["light", "dark", "system"])')
     && wdioE2eSpec.includes('for (const value of ["reduced", "full", "system"])')
     && wdioE2eSpec.includes('document.documentElement.dataset.theme ?? "system"')
@@ -1151,7 +1160,7 @@ if (process.argv.includes('--self-test')) {
     e2eInstallCommand: "npm install --no-save --package-lock=false @wdio/cli@10.2.0 @wdio/local-runner@10.2.0 @wdio/mocha-framework@10.2.0 @wdio/spec-reporter@10.2.0 @wdio/tauri-service@2.0.0 axe-core@4.14.1",
     e2eRunCommand: "npm run test:e2e:install && npm exec --no -- wdio run wdio.tauri.conf.mjs",
     wdioE2eConfig: "export const config = { services: [[\"@wdio/tauri-service\", { driverProvider: \"official\", autoInstallTauriDriver: true, autoDownloadEdgeDriver: true, appBinaryPath: process.env.XYLORAQ_E2E_APP_BINARY }]] };",
-    wdioE2eSpec: 'import { createRequire } from "node:module"; const axe = require("axe-core"); const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]; browser.execute(axe.source); window.axe.run(root, { runOnly: { type: "tag", values: tags } }); expectNoAxeViolations("#main-sidebar"); expectNoAxeViolations("#project-create-form"); focusedLabel = document.activeElement?.getAttribute("aria-label"); returnedFocusLabel = document.activeElement?.getAttribute("aria-label"); select[aria-label="Theme preference"]; select[aria-label="Motion preference"]; for (const value of ["light", "dark", "system"]); for (const value of ["reduced", "full", "system"]); document.documentElement.dataset.theme ?? "system"; document.documentElement.dataset.motionPreference; const originalTheme = await theme.getValue(); const originalMotion = await motion.getValue(); finally { restorePreferences(); } button[aria-label="Search"]; section[role="dialog"][aria-label="Search Xyloraq"]; button[aria-label="Projects"]; #project-create-form',
+    wdioE2eSpec: 'import { createRequire } from "node:module"; const axe = require("axe-core"); const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]; browser.execute(axe.source); window.axe.run(root, { runOnly: { type: "tag", values: tags } }); expectNoAxeViolations("#main-sidebar"); expectNoAxeViolations("#project-create-form"); expectNoAxeViolations(".provider-config-card"); button[aria-label="Accounts"]; $("#provider-api-key"); button[aria-label="Show API key"]; button[aria-label="Hide API key"]; apiKey.type === "password"; apiKey.type === "text"; submit.isEnabled() === false; focusedLabel = document.activeElement?.getAttribute("aria-label"); returnedFocusLabel = document.activeElement?.getAttribute("aria-label"); select[aria-label="Theme preference"]; select[aria-label="Motion preference"]; for (const value of ["light", "dark", "system"]); for (const value of ["reduced", "full", "system"]); document.documentElement.dataset.theme ?? "system"; document.documentElement.dataset.motionPreference; const originalTheme = await theme.getValue(); const originalMotion = await motion.getValue(); finally { restorePreferences(); } button[aria-label="Search"]; section[role="dialog"][aria-label="Search Xyloraq"]; button[aria-label="Projects"]; #project-create-form',
     wdioE2eWorkflow: "on:\\n  workflow_dispatch:\\nrun: npm ci; npm run build; cargo build --locked --manifest-path src-tauri/Cargo.toml; npm run test:e2e; uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; name: Xyloraq-P5-Visual-Captures-; path: test-results/screenshots/",
     dialogKeyboard: 'export function dismissDialogOnEscape(event) { if (event.key !== "Escape") return false; event.preventDefault(); event.stopPropagation(); return true; } export function trapDialogTab(event, dialog, activeElement) { if (event.key !== "Tab") return false; return dialog.querySelectorAll("button:not([disabled])"); }',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
@@ -1581,6 +1590,8 @@ if (!active) return null;
     ['Tauri E2E drops Search Palette focus restoration assertion', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('returnedFocusLabel', '') }],
     ['Tauri E2E drops Theme preference coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('select[aria-label="Theme preference"]', '') }],
     ['Tauri E2E no longer restores original appearance preferences', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('finally { restorePreferences(); }', '') }],
+    ['Tauri E2E no longer checks initial API-key masking', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('apiKey.type === "password"', '') }],
+    ['Tauri E2E no longer prevents empty provider-key submission', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('submit.isEnabled() === false', '') }],
     ['Tauri E2E stops saving visual review screenshots', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('browser.saveScreenshot', '') }],
     ['Tauri E2E visual captures are not uploaded as artifacts', { ...fixture, wdioE2eWorkflow: fixture.wdioE2eWorkflow.replace('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9', '') }],
   ];

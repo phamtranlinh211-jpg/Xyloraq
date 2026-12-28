@@ -130,6 +130,32 @@ describe("Xyloraq desktop shell", () => {
     }
   });
 
+  it("keeps provider API keys masked and prevents empty-key submission", async () => {
+    const accountsNavigation = await $('button[aria-label="Accounts"]');
+    await accountsNavigation.waitForClickable();
+    await accountsNavigation.click();
+
+    const providerCard = await $(".provider-config-card");
+    await providerCard.waitForDisplayed();
+    await expectNoAxeViolations(".provider-config-card", "Provider credential form");
+
+    const apiKey = await $("#provider-api-key");
+    const submit = await providerCard.$('button[type="submit"]');
+    const showKey = await $('button[aria-label="Show API key"]');
+
+    assert.equal(await apiKey.getAttribute("type"), "password");
+    assert.equal(await submit.isEnabled(), false);
+
+    await showKey.click();
+    assert.equal(await apiKey.getAttribute("type"), "text");
+    assert.equal(await $('button[aria-label="Hide API key"]').isDisplayed(), true);
+
+    await $('button[aria-label="Hide API key"]').click();
+    assert.equal(await apiKey.getAttribute("type"), "password");
+    assert.equal(await $('button[aria-label="Show API key"]').isDisplayed(), true);
+    assert.equal(await submit.isEnabled(), false);
+  });
+
   it("captures a Light/Dark visual review matrix at supported minimum window sizes", async () => {
     const settingsButton = await $('button[aria-label="Local profile and settings"]');
     await settingsButton.waitForClickable();

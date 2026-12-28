@@ -2512,3 +2512,13 @@ Acceptance:
 - [!] Do not run the workflow. These are review captures, not pixel-diff regression baselines; Windows display scaling/125%/150% matrix remains unimplemented until a suitable dedicated runner is available.
 
 **Boundary:** screenshots are created only on manual workflow dispatch and uploaded as temporary workflow artifacts; no screenshot or user data is automatically collected during normal app usage.
+
+
+#### P5 slice 19 — Provider credential UI safety E2E — 29/12/2026
+- [x] Add a non-destructive Windows journey that navigates to Accounts and audits the provider credential form with axe.
+- [x] Assert the API-key field is masked by default, toggles to visible only after the explicit Show action, and returns to masked after Hide.
+- [x] Assert the Add/Replace submit action remains disabled while the key is empty, both before and after visibility toggles.
+- [x] Add source consistency guards and negative fixtures for masked-by-default and empty-submit prevention.
+- [!] Do not run E2E. No API key is entered, no provider callback is called, and no account is saved; actual credential storage/provider connectivity remain separate native integration checks.
+
+**Boundary:** this journey touches only the Accounts form UI and its password visibility control. It does not inspect credential values, write account records or make network calls to providers.

@@ -2372,3 +2372,10 @@ Checker có source guards/negative fixtures cho cả hai nhóm giá trị và y�
 Đã thêm capture Settings ở hai theme Light/Dark và ba kích thước cửa sổ 980×660, 1000×680, 1024×720 trong E2E thủ công. Test lưu PNG vào `test-results/screenshots/`, khôi phục Theme/window size ban đầu trong `finally`, workflow upload thư mục này thành artifact 14 ngày kể cả khi bước test trước đó fail.
 
 Đây mới là visual review evidence, chưa phải pixel-diff regression: chưa có golden baseline và comparator. Ma trận display scaling 100/125/150% cũng chưa làm vì workflow hiện dùng GitHub-hosted Windows runner, chưa thiết lập runner/host quản lý DPI. Không dispatch workflow hoặc chạy test.
+
+
+### P5 — Provider credential UI safety E2E — 29/12/2026
+
+Đã thêm journey Accounts không phá dữ liệu: điều hướng đến Provider Hub, chạy axe cho `.provider-config-card`, xác nhận `#provider-api-key` mặc định `type=password`, chỉ hiện thành `text` sau thao tác Show, rồi trở về `password` sau Hide. Nút submit phải disabled khi trường key rỗng trước/sau toggling.
+
+Không nhập API key, không submit form, không gọi provider callback hoặc network. Checker có guard và fixture âm cho mask ban đầu và empty-submit prevention. Không chạy workflow/test; credential persistence và kết nối provider thật vẫn là native integration QA.
