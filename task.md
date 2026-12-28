@@ -2473,3 +2473,11 @@ Acceptance:
 - [x] Cover persisted error messages and cancelled status without replacing their existing explanations.
 - [x] Extend checker assertions and negative fixtures for interrupted-stream recovery coverage.
 - [!] Tests are authored but not executed; database load order, real conversation reload and UI rendering of the recovered status remain unverified.
+
+
+#### P5 slice 19 — Toggle control state semantics — 28/12/2026
+- [x] Expose Show/Hide API key state through `aria-pressed` while preserving the password-by-default input.
+- [x] Expose MCP server trust/revoke state and tool enable/disable state through `aria-pressed`.
+- [x] Expose Agent Skills Enable/Disable state through `aria-pressed`.
+- [x] Extend Provider/Skills render assertions and checker source/negative fixtures for missing pressed state.
+- [!] Click transitions and native MCP/credential side effects are not executed or browser-tested in this slice.

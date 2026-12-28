@@ -874,3 +874,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 unit-test follow-up (28/12/2026):** add pure tests for mapping persisted chat messages into UI messages, including the explicit interrupted-stream recovery rule that converts `streaming` to `error` while preserving partial content and adding a close-interruption explanation.
+
+
+**P5 accessibility follow-up (28/12/2026):** credential visibility, MCP trust/tool availability and Agent Skill enablement toggles now expose their current state through `aria-pressed`; render and source guards cover the Provider and Skill states.

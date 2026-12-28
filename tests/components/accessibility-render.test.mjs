@@ -269,6 +269,7 @@ test("Provider API key remains masked and credential isolation is disclosed", as
   assert.match(markup, /<label for="provider-api-key">API key/);
   assert.match(markup, /id="provider-api-key" type="password"/);
   assert.match(markup, /aria-label="Show API key"/);
+  assert.match(markup, /aria-pressed="false"/);
   assert.match(markup, /Credential isolation\./);
   assert.match(markup, /API keys are never returned to the UI after saving/);
   assert.doesNotMatch(markup, /sk-live-secret/);
@@ -402,4 +403,35 @@ test("Settings initial state labels preferences and disables native operations",
   assert.match(markup, /no updater public key and HTTPS feed configured/);
   assert.doesNotMatch(markup, /role="status" aria-live="polite" aria-atomic="true"/);
   assert.doesNotMatch(markup, /<progress/);
+});
+
+test("Agent Skills enable toggle exposes its current pressed state", async () => {
+  const { default: SkillsPanel } = await loadTsxComponent(componentPath("SkillsPanel.tsx"));
+  const skill = {
+    id: "skill-toggle",
+    name: "Review helper",
+    description: "A review instruction set",
+    scope: "project",
+    projectId: "project-1",
+    sourcePath: "C:\\Projects\\Workspace\\.agents\\skills\\review",
+    trusted: true,
+    enabled: false,
+    compatibility: null,
+    lastScannedAt: 1,
+  };
+  const renderSkill = (enabled) => renderToStaticMarkup(createElement(SkillsPanel, {
+    active: true,
+    skills: [{ ...skill, enabled }],
+    busy: false,
+    scanWarnings: [],
+    preview: null,
+    onScan: async () => {},
+    onPreview: async () => {},
+    onSetPermissions: async () => {},
+    onRemove: async () => {},
+    onClosePreview: noop,
+  }));
+
+  assert.match(renderSkill(false), /aria-pressed="false"[^>]*>Enable</);
+  assert.match(renderSkill(true), /aria-pressed="true"[^>]*>Disable</);
 });

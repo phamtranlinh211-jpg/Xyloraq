@@ -453,11 +453,11 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
                   </div>
                   <div className="mcp-trust-row">
                     <div><strong>{selectedServer.trusted ? "Trusted server" : "Not trusted"}</strong><small>{selectedServer.trusted ? "Reviewed by the user." : "Inspect the command and discovered tool list before trusting."}</small></div>
-                    <button type="button" className={selectedServer.trusted ? "secondary-button" : "primary-button"} onClick={() => void trustServer(selectedServer, !selectedServer.trusted)} disabled={!selectedServer.connected && !selectedServer.trusted}>{selectedServer.trusted ? "Revoke trust" : "Trust server"}</button>
+                    <button type="button" className={selectedServer.trusted ? "secondary-button" : "primary-button"} aria-pressed={selectedServer.trusted} onClick={() => void trustServer(selectedServer, !selectedServer.trusted)} disabled={!selectedServer.connected && !selectedServer.trusted}>{selectedServer.trusted ? "Revoke trust" : "Trust server"}</button>
                   </div>
                   <div className="mcp-trust-row">
                     <div><strong>{selectedServer.enabled ? "Tools enabled" : "Tools disabled"}</strong><small>Only trusted, connected and enabled servers can have tools invoked.</small></div>
-                    <button type="button" className={selectedServer.enabled ? "secondary-button" : "primary-button"} onClick={() => void toggleServer(selectedServer, !selectedServer.enabled)} disabled={!selectedServer.connected || !selectedServer.trusted}>{selectedServer.enabled ? "Disable" : "Enable tools"}</button>
+                    <button type="button" className={selectedServer.enabled ? "secondary-button" : "primary-button"} aria-pressed={selectedServer.enabled} onClick={() => void toggleServer(selectedServer, !selectedServer.enabled)} disabled={!selectedServer.connected || !selectedServer.trusted}>{selectedServer.enabled ? "Disable" : "Enable tools"}</button>
                   </div>
 
                   <div className="extension-subsection-heading"><div><h4>Discovered tools</h4><small>{tools.length} tool(s) from this server</small></div><div className="extension-search"><Search size={13} /><input value={toolQuery} onChange={(event) => setToolQuery(event.target.value)} placeholder="Filter tools" aria-label="Filter MCP tools" /></div></div>

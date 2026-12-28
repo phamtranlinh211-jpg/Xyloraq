@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, packageJson, componentTestLoader, componentRenderTests, focusBehaviorTests, paletteSearchUnitTests, errorTextUnitTests, messageMappingTests, focusManagement, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, packageJson, componentTestLoader, componentRenderTests, focusBehaviorTests, paletteSearchUnitTests, errorTextUnitTests, messageMappingTests, focusManagement, providerHubPanel, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -777,6 +777,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, p
     && componentRenderTests.includes('"./ProjectPermissionPanel": fileURLToPath')
     && componentRenderTests.includes('project-create-form')
     && componentRenderTests.includes('id="provider-api-key" type="password"')
+    && componentRenderTests.includes('aria-pressed="false"')
+    && componentRenderTests.includes('Agent Skills enable toggle exposes its current pressed state')
     && componentRenderTests.includes("API keys are never returned to the UI after saving")
     && componentRenderTests.includes("Provider credentials require the native Xyloraq desktop app")
     && componentRenderTests.includes('"../lib/data": fileURLToPath')
@@ -1054,6 +1056,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, p
     'Terminal, Computer Control, Tasks and Secondary pages must use one shared title/description scale and eyebrow styles.');
   requireCheck(styles.includes('@media (forced-colors: active)'),
     'The shared UI styles must retain Windows forced-colors support.');
+  requireCheck(providerHubPanel.includes('aria-pressed={visible}')
+    && pluginsPanel.includes('aria-pressed={selectedServer.trusted}')
+    && pluginsPanel.includes('aria-pressed={selectedServer.enabled}')
+    && skillsPanel.includes('aria-pressed={skill.enabled}'),
+    'Credential reveal, MCP trust/tools and Skill enable controls must expose their current toggle state through aria-pressed.');
   requireCheck(computerControl.includes('aria-pressed={status?.enabled === true && !status.stopped}'),
     'The Computer Control enable/disable toggle must expose its active state through aria-pressed.');
   requireCheck(chatWorkspace.includes('className="send-button stop-send-button"')
@@ -1296,6 +1303,7 @@ if (!active) return null;
 <button onClick={() => void importFiles()} disabled={libraryBusy} />
 }`,
     projectPermissionPanel: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "get_project_permissions", { projectId }); void invokeTyped(invoke, "set_project_permissions", { projectId, readAccess, writeAccess });`,
+    providerHubPanel: '<button type="button" aria-pressed={visible} aria-label={visible ? "Hide API key" : "Show API key"} />',
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button id="titlebar-search-button" className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
     sidebar: '<aside id="main-sidebar" aria-label="Application sidebar"><button aria-label="New chat" /><nav><button aria-label={label}>Accounts</button></nav><section aria-label="Projects"><button aria-label="Open project" aria-pressed={activeProjectId === project.id} /></section><section aria-label="Recent conversations"><button aria-label="Open conversation" aria-pressed={activeConversationId === conversation.id} /></section><button aria-label="Local profile and settings" /></aside>',
     chatWorkspace: `Connect an account in Accounts.
@@ -1325,7 +1333,7 @@ if (!active) return null;
           active={tab === "skills"}
       <small>Configured · {server.connected ? "Connected" : "Disconnected"}</small>
       <small>{server.trusted ? "Trusted" : "Not trusted"} · Tools {server.enabled ? "enabled" : "disabled"}</small>
-      <span className="extension-state-dot" aria-hidden="true" />restoreFocus(returnTarget, mcpServerDetailRef.current);
+      <span className="extension-state-dot" aria-hidden="true" />restoreFocus(returnTarget, mcpServerDetailRef.current); <button aria-pressed={selectedServer.trusted}>Trust server</button><button aria-pressed={selectedServer.enabled}>Enable tools</button>
       <span className="status-chip pending">Pending</span>{entry.status}<div className="extension-panel-heading"></div><div className="extension-subsection-heading"></div><button aria-expanded={showServerForm} aria-controls="mcp-server-config-form">Add server</button><form id="mcp-server-config-form" hidden={!showServerForm}></form><button aria-pressed={selectedServerId === server.id}></button><button aria-pressed={selectedToolId === tool.id}></button><section role="dialog" aria-modal="true" aria-labelledby="mcp-launch-dialog-title" aria-describedby="mcp-launch-dialog-warning" onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setPendingConnectServer(null); return; } if (event.key !== "Tab") return; }}><button>Cancel</button></section><div>mcpLaunchReturnFocusRef.current = null; returnTarget.focus();</div>`,
     skillsCatalog: `import { errorText } from "./errorText"; import { invokeTyped } from "./tauriCommands";
 export function useSkillsCatalog({ runtimeReady, activeProjectId, onToast }) {
@@ -1346,7 +1354,7 @@ if (!active) return null;
 <button onClick={() => void onPreview(skill)}>Preview</button>
 <button onClick={() => void onSetPermissions(skill, true, false)}>Trust</button>
 <button onClick={() => void onSetPermissions(skill, false, false)}>Revoke</button>
-<button onClick={() => void onSetPermissions(skill, true, !skill.enabled)}>Enable</button>
+<button aria-pressed={skill.enabled} onClick={() => void onSetPermissions(skill, true, !skill.enabled)}>Enable</button>
 <button onClick={() => void onRemove(skill)}>Remove</button>
 <button onClick={onClosePreview}>Close preview</button>
 {preview && <pre>{preview.content}</pre>}
@@ -1403,6 +1411,10 @@ if (!active) return null;
     ['Chat composer render coverage is removed', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('loadTsxComponent(componentPath("ChatWorkspace.tsx"))', '') }],
     ['Settings initial-state render coverage is removed', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('loadTsxComponent(componentPath("SettingsPage.tsx"))', '') }],
     ['Settings motion preference loses render coverage', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('aria-label="Motion preference"', '') }],
+    ['Provider API-key visibility toggle loses pressed state', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('aria-pressed={visible}', '') }],
+    ['MCP trust toggle loses pressed state', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-pressed={selectedServer.trusted}', '') }],
+    ['MCP tools toggle loses pressed state', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-pressed={selectedServer.enabled}', '') }],
+    ['Skill enable toggle loses pressed state', { ...fixture, skillsPanel: fixture.skillsPanel.replace('aria-pressed={skill.enabled}', '') }],
     ['Computer Control disabled-by-default render coverage is removed', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('loadTsxComponent(componentPath("ComputerControlPanel.tsx"))', '') }],
     ['Computer Control safety default is not asserted', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('disabled by default on startup', '') }],
     ['Computer Control toggle active state is not exposed', { ...fixture, computerControl: fixture.computerControl.replace('aria-pressed={status?.enabled === true && !status.stopped}', '') }],
@@ -1612,6 +1624,7 @@ const errors = validateUiConsistency({
   agentTasksPage: read('src/components/AgentTasksPage.tsx'),
   computerControl: read('src/components/ComputerControlPanel.tsx'),
   projectPermissionPanel: read('src/components/ProjectPermissionPanel.tsx'),
+  providerHubPanel: read('src/components/ProviderHubPanel.tsx'),
   secondaryPage: read('src/components/SecondaryPage.tsx'),
   settingsPage: read('src/components/SettingsPage.tsx'),
   projectsPage: read('src/components/ProjectsPage.tsx'),

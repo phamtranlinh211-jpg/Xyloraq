@@ -2351,3 +2351,10 @@ Bổ sung `tests/components/error-text.test.mjs` để kiểm tra `errorText` gi
 Bổ sung `tests/components/persisted-message-mapping.test.mjs` với ba case: user + assistant complete giữ nguyên id/role/content/createdAt/status; message `streaming` được chuyển thành `error` nhưng partial content vẫn còn và có recovery message; error/cancelled giữ status/message riêng, null errorMessage thành undefined. Đây là test cho pure mapper `mapPersistedMessages.ts`, không truy cập database hay provider.
 
 Checker có guard và negative fixtures. Chưa chạy test; thứ tự load từ SQLite và UI render sau khi reload conversation vẫn phải kiểm tra trong lượt tổng hợp.
+
+
+### P5 — Toggle state semantics — 28/12/2026
+
+Đã thêm `aria-pressed` cho nút Show/Hide API key (`visible`), Trust/Revoke MCP server (`selectedServer.trusted`), Enable/Disable MCP tools (`selectedServer.enabled`) và Enable/Disable Skill (`skill.enabled`). Không đổi callback hoặc quyền; label động hiện có vẫn được giữ. Provider render test kiểm tra key visibility ban đầu là false; Skills render test kiểm tra cả disabled/false và enabled/true. Checker có source guard và negative fixtures cho từng toggle.
+
+Chưa chạy tests hoặc thao tác click; actual visibility transition, MCP trust and Skills permission changes cần nghiệm thu runtime sau.
