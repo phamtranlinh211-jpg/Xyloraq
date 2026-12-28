@@ -1286,33 +1286,38 @@ pub async fn set_mcp_server_enabled(
 #[tauri::command]
 pub async fn remove_mcp_server(
     database: State<'_, DatabaseState>,
-    state: State<'_, McpState>, diagnostics: State<'_, DiagnosticsLogState>,
+    state: State<'_, McpState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     server_id: String,
 ) -> Result<(), String> {
-    diagnostics.track_async("mcp", "remove", async {
-    validate_server_id(&server_id)?;
-    let lifecycle = state.lifecycle_lock(&server_id).await;
-    let _lifecycle_guard = lifecycle.lock().await;
-    disconnect_mcp_locked(&database, &state, &server_id).await?;
-    let row = load_server(&database, &server_id).await?;
-    let env_keys: Vec<String> = serde_json::from_str(&row.env_keys_json).unwrap_or_default();
-    for key in env_keys {
-        credentials::remove_mcp_environment_value(&server_id, &key)?;
-    }
-    let pool = database.pool().await?;
-    sqlx::query("DELETE FROM mcp_servers WHERE id = ?")
-        .bind(server_id)
-        .execute(pool)
+    diagnostics
+        .track_async("mcp", "remove", async {
+            validate_server_id(&server_id)?;
+            let lifecycle = state.lifecycle_lock(&server_id).await;
+            let _lifecycle_guard = lifecycle.lock().await;
+            disconnect_mcp_locked(&database, &state, &server_id).await?;
+            let row = load_server(&database, &server_id).await?;
+            let env_keys: Vec<String> =
+                serde_json::from_str(&row.env_keys_json).unwrap_or_default();
+            for key in env_keys {
+                credentials::remove_mcp_environment_value(&server_id, &key)?;
+            }
+            let pool = database.pool().await?;
+            sqlx::query("DELETE FROM mcp_servers WHERE id = ?")
+                .bind(server_id)
+                .execute(pool)
+                .await
+                .map_err(|error| format!("Could not remove MCP server: {error}"))?;
+            Ok(())
+        })
         .await
-        .map_err(|error| format!("Could not remove MCP server: {error}"))?;
-    Ok(())
-    }).await
 }
 
 #[tauri::command]
 pub async fn prepare_mcp_tool_call(
     database: State<'_, DatabaseState>,
-    state: State<'_, McpState>, diagnostics: State<'_, DiagnosticsLogState>,
+    state: State<'_, McpState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     input: PrepareMcpToolCallInput,
 ) -> Result<McpToolApprovalRecord, String> {
     diagnostics.track_async("mcp", "approval_prepare", async {
@@ -1377,7 +1382,8 @@ pub async fn prepare_mcp_tool_call(
 #[tauri::command]
 pub async fn decide_mcp_tool_approval(
     database: State<'_, DatabaseState>,
-    state: State<'_, McpState>, diagnostics: State<'_, DiagnosticsLogState>,
+    state: State<'_, McpState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     approval_id: String,
     approved: bool,
 ) -> Result<(), String> {

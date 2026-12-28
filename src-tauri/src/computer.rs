@@ -600,19 +600,20 @@ pub fn computer_emergency_stop(
 
 #[tauri::command]
 pub fn computer_discard_action(
-    state: State<'_, ComputerState>, diagnostics: State<'_, DiagnosticsLogState>,
+    state: State<'_, ComputerState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     action_id: String,
 ) -> Result<ComputerStatus, String> {
     diagnostics.track_sync("computer", "prepared_action_discard", || {
-    if action_id.is_empty() || action_id.len() > 64 {
-        return Err("Invalid prepared action ID.".to_string());
-    }
-    state
-        .pending
-        .lock()
-        .map_err(|_| "Computer action registry is unavailable.".to_string())?
-        .remove(&action_id);
-    computer_get_status(state)
+        if action_id.is_empty() || action_id.len() > 64 {
+            return Err("Invalid prepared action ID.".to_string());
+        }
+        state
+            .pending
+            .lock()
+            .map_err(|_| "Computer action registry is unavailable.".to_string())?
+            .remove(&action_id);
+        computer_get_status(state)
     })
 }
 
@@ -734,27 +735,28 @@ pub async fn computer_inspect_ui_tree(
 
 #[tauri::command]
 pub fn computer_prepare_action(
-    state: State<'_, ComputerState>, diagnostics: State<'_, DiagnosticsLogState>,
+    state: State<'_, ComputerState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     action: ComputerAction,
     expected_generation: u64,
 ) -> Result<PreparedComputerAction, String> {
     diagnostics.track_sync("computer", "action_prepare", || {
-    // Reject stale UI requests before performing even the native preflight.
-    validate_control_generation(&state, expected_generation)?;
-    action_summary(&action)?;
-    #[cfg(windows)]
-    validate_action_coordinates(&action)?;
-    #[cfg(not(windows))]
-    return Err("Computer control is supported only in the Windows desktop build.".to_string());
+        // Reject stale UI requests before performing even the native preflight.
+        validate_control_generation(&state, expected_generation)?;
+        action_summary(&action)?;
+        #[cfg(windows)]
+        validate_action_coordinates(&action)?;
+        #[cfg(not(windows))]
+        return Err("Computer control is supported only in the Windows desktop build.".to_string());
 
-    let action_id = Uuid::new_v4().to_string();
-    store_pending_action(
-        &state,
-        action_id,
-        action,
-        Instant::now() + PREPARED_ACTION_TTL,
-        expected_generation,
-    )
+        let action_id = Uuid::new_v4().to_string();
+        store_pending_action(
+            &state,
+            action_id,
+            action,
+            Instant::now() + PREPARED_ACTION_TTL,
+            expected_generation,
+        )
     })
 }
 

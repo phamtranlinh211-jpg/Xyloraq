@@ -108,72 +108,78 @@ async fn install_signed_update(
     diagnostics: State<'_, diagnostics::DiagnosticsLogState>,
     expected_version: String,
 ) -> Result<(), String> {
-    diagnostics.track_async("updater", "install", async {
-    if expected_version.trim().is_empty() || expected_version.len() > 64 {
-        return Err("The expected update version is invalid.".to_string());
-    }
+    diagnostics
+        .track_async("updater", "install", async {
+            if expected_version.trim().is_empty() || expected_version.len() > 64 {
+                return Err("The expected update version is invalid.".to_string());
+            }
 
-    #[cfg(windows)]
-    {
-        use tauri_plugin_updater::UpdaterExt;
+            #[cfg(windows)]
+            {
+                use tauri_plugin_updater::UpdaterExt;
 
-        let shutdown_handle = app.clone();
-        if !updater_target_is_supported(updater_target()) {
-            return Err("This build has an unsupported updater target.".to_string());
-        }
-        let updater = app
-            .updater_builder()
-            .target(updater_target())
-            .on_before_exit(move || shutdown_native_resources(&shutdown_handle))
-            .build()
-            .map_err(|error| format!("Could not initialize the signed updater: {error}"))?;
+                let shutdown_handle = app.clone();
+                if !updater_target_is_supported(updater_target()) {
+                    return Err("This build has an unsupported updater target.".to_string());
+                }
+                let updater = app
+                    .updater_builder()
+                    .target(updater_target())
+                    .on_before_exit(move || shutdown_native_resources(&shutdown_handle))
+                    .build()
+                    .map_err(|error| format!("Could not initialize the signed updater: {error}"))?;
 
-        let update = updater
-            .check()
-            .await
-            .map_err(|error| format!("Could not verify the update manifest: {error}"))?
-            .ok_or_else(|| "The previously selected update is no longer available.".to_string())?;
+                let update = updater
+                    .check()
+                    .await
+                    .map_err(|error| format!("Could not verify the update manifest: {error}"))?
+                    .ok_or_else(|| {
+                        "The previously selected update is no longer available.".to_string()
+                    })?;
 
-        if update.version.to_string() != expected_version {
-            return Err(
-                "The update version changed since it was checked. Check for updates again."
-                    .to_string(),
-            );
-        }
-
-        let progress_app = app.clone();
-        let finished_app = app.clone();
-        update
-            .download_and_install(
-                move |chunk_length, content_length| {
-                    let _ = progress_app.emit(
-                        "xyloraq-update-progress",
-                        serde_json::json!({
-                            "event": "Progress",
-                            "chunkLength": chunk_length,
-                            "contentLength": content_length
-                        }),
+                if update.version.to_string() != expected_version {
+                    return Err(
+                        "The update version changed since it was checked. Check for updates again."
+                            .to_string(),
                     );
-                },
-                move || {
-                    let _ = finished_app.emit(
-                        "xyloraq-update-progress",
-                        serde_json::json!({ "event": "Finished" }),
-                    );
-                },
-            )
-            .await
-            .map_err(|error| format!("Could not download or install the signed update: {error}"))?;
+                }
 
-        Ok(())
-    }
+                let progress_app = app.clone();
+                let finished_app = app.clone();
+                update
+                    .download_and_install(
+                        move |chunk_length, content_length| {
+                            let _ = progress_app.emit(
+                                "xyloraq-update-progress",
+                                serde_json::json!({
+                                    "event": "Progress",
+                                    "chunkLength": chunk_length,
+                                    "contentLength": content_length
+                                }),
+                            );
+                        },
+                        move || {
+                            let _ = finished_app.emit(
+                                "xyloraq-update-progress",
+                                serde_json::json!({ "event": "Finished" }),
+                            );
+                        },
+                    )
+                    .await
+                    .map_err(|error| {
+                        format!("Could not download or install the signed update: {error}")
+                    })?;
 
-    #[cfg(not(windows))]
-    {
-        let _ = app;
-        Err("The signed updater is configured for Windows builds only.".to_string())
-    }
-    }).await
+                Ok(())
+            }
+
+            #[cfg(not(windows))]
+            {
+                let _ = app;
+                Err("The signed updater is configured for Windows builds only.".to_string())
+            }
+        })
+        .await
 }
 
 #[tauri::command]
@@ -189,9 +195,11 @@ async fn save_provider_account(
     diagnostics: State<'_, diagnostics::DiagnosticsLogState>,
     input: SaveProviderAccountInput,
 ) -> Result<ProviderAccount, String> {
-    diagnostics.track_async("provider", "account_save", async {
-    providers::save_account(&database, input).await
-    }).await
+    diagnostics
+        .track_async("provider", "account_save", async {
+            providers::save_account(&database, input).await
+        })
+        .await
 }
 
 #[tauri::command]
@@ -201,9 +209,11 @@ async fn remove_provider_account(
     provider: String,
     account_id: String,
 ) -> Result<(), String> {
-    diagnostics.track_async("provider", "account_remove", async {
-    providers::remove_account(&database, &provider, &account_id).await
-    }).await
+    diagnostics
+        .track_async("provider", "account_remove", async {
+            providers::remove_account(&database, &provider, &account_id).await
+        })
+        .await
 }
 
 #[tauri::command]
@@ -213,9 +223,11 @@ async fn set_default_provider_account(
     provider: String,
     account_id: String,
 ) -> Result<(), String> {
-    diagnostics.track_async("provider", "account_default", async {
-    providers::set_default_account(&database, &provider, &account_id).await
-    }).await
+    diagnostics
+        .track_async("provider", "account_default", async {
+            providers::set_default_account(&database, &provider, &account_id).await
+        })
+        .await
 }
 
 #[tauri::command]

@@ -226,7 +226,10 @@ pub async fn get_storage_status(db: State<'_, DatabaseState>) -> Result<StorageS
 }
 
 #[tauri::command]
-pub async fn backup_database(db: State<'_, DatabaseState>, diagnostics: State<'_, DiagnosticsLogState>) -> Result<String, String> {
+pub async fn backup_database(
+    db: State<'_, DatabaseState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+) -> Result<String, String> {
     diagnostics.track_async("database", "backup", async {
     let selected = tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
@@ -347,7 +350,10 @@ pub async fn backup_database(db: State<'_, DatabaseState>, diagnostics: State<'_
 }
 
 #[tauri::command]
-pub async fn check_database_integrity(db: State<'_, DatabaseState>, diagnostics: State<'_, DiagnosticsLogState>) -> Result<String, String> {
+pub async fn check_database_integrity(
+    db: State<'_, DatabaseState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+) -> Result<String, String> {
     diagnostics.track_async("database", "integrity_check", async {
     db.pool().await?;
     let report = crate::storage::inspect_database_file(db.database_path()).await?;
@@ -367,7 +373,9 @@ pub async fn check_database_integrity(db: State<'_, DatabaseState>, diagnostics:
 }
 
 #[tauri::command]
-pub async fn verify_database_backup(diagnostics: State<'_, DiagnosticsLogState>) -> Result<String, String> {
+pub async fn verify_database_backup(
+    diagnostics: State<'_, DiagnosticsLogState>,
+) -> Result<String, String> {
     diagnostics.track_async("database", "backup_verify", async {
     let selected = tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
@@ -395,7 +403,10 @@ pub async fn verify_database_backup(diagnostics: State<'_, DiagnosticsLogState>)
 }
 
 #[tauri::command]
-pub async fn stage_database_restore(db: State<'_, DatabaseState>, diagnostics: State<'_, DiagnosticsLogState>) -> Result<String, String> {
+pub async fn stage_database_restore(
+    db: State<'_, DatabaseState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+) -> Result<String, String> {
     diagnostics.track_async("database", "restore_stage", async {
     let selected = tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
@@ -419,7 +430,8 @@ pub async fn stage_database_restore(db: State<'_, DatabaseState>, diagnostics: S
 
 #[tauri::command]
 pub async fn cancel_staged_database_restore(
-    db: State<'_, DatabaseState>, diagnostics: State<'_, DiagnosticsLogState>,
+    db: State<'_, DatabaseState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
 ) -> Result<String, String> {
     diagnostics.track_async("database", "restore_cancel", async {
     let changed = crate::storage::cancel_staged_database_restore(db.database_path()).await?;
