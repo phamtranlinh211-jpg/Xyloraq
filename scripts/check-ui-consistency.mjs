@@ -472,8 +472,9 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     'Native data pages must distinguish loading, unavailable and failed loads, with safe retry paths.');
   requireCheck(terminalWorkspace.includes('startSessionRequestConsumedRef.current = true')
     && computerControl.includes('captureRequestConsumedRef.current = true')
-    && computerControl.includes('void emergencyStop()') === false,
-    'One-shot quick actions must be consumed once; the command palette must not create a second Emergency Stop execution path.');
+    && app.includes('await invoke("computer_emergency_stop")')
+    && app.includes('window.dispatchEvent(new Event("xyloraq-computer-stop"))'),
+    'Terminal and capture requests must be one-shot; Emergency Stop must use the native stop command and notify the existing control panel.');
   requireCheck(hasReadableThemeTokens(styles),
     'Light and dark primary, muted, faint and accent-strong text tokens must achieve at least 4.5:1 against all six configured application surfaces.');
   requireCheck(styles.includes('var(--focus-ring)') && styles.includes(':focus-visible'),
@@ -728,7 +729,7 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1>';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
   fixture.styles += '.page-heading { display: flex; } .page-state-notice { display: flex; } :root { --dialog-width-search: 560px; --dialog-width-wide: 720px; } .search-modal { width: min(var(--dialog-width-search), calc(100vw - 34px)); } .mcp-launch-dialog { width: min(var(--dialog-width-wide), calc(100vw - 32px)); }';
-  fixture.app += ' id: "focus-provider-setup" id: "open-mcp-server-form" id: "scan-skills" id: "start-terminal-session" id: "capture-desktop" id: "stop-computer" setWorkspaceLoadError(errorText(error))';
+  fixture.app += ' id: "focus-provider-setup" id: "open-mcp-server-form" id: "scan-skills" id: "start-terminal-session" id: "capture-desktop" id: "stop-computer" setWorkspaceLoadError(errorText(error)) await invoke("computer_emergency_stop") window.dispatchEvent(new Event("xyloraq-computer-stop"))';
   fixture.secondaryPage += ' focusSetupRequested={focusProviderSetupRequested} openServerFormRequested={openMcpServerRequested} workspaceLoadError ?? "Restoring local project records';
   fixture.pluginsPanel += ' scanSkillsRequested={scanSkillsRequested} initialLoading || (busy && !servers.length) onRetry={() => void refreshAll()}';
   fixture.terminalWorkspace += ' startSessionRequested={startSessionRequested} startSessionRequestConsumedRef.current = true';
