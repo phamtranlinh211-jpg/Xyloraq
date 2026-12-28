@@ -894,3 +894,10 @@ The P3 source implementation is complete. All implemented motion uses the shared
 - Added source checks and negative fixtures for the hook boundary and auto-dismiss lifecycle.
 
 This is a state-ownership refactor. It does not add a notification queue, change timeout semantics or claim fewer React renders.
+
+
+### P4 — Provider Hub domain hook (2026-12-28)
+
+Extract provider account/model state and its domain operations from App.tsx into src/hooks/useProviderHub.ts. Keep chat's selected model in the app composition layer because it is shared with Chat Composer and retry, and inject only its value/setter into the provider hook. Preserve the per-account catalog-generation invalidation guard, credential-configured filter, retained last-successful account list on list failure, and selected-model reset after account removal. Add source-level guard coverage and negative fixtures. No behavior, command, payload or visual changes are intended.
+
+**Not claimed:** lower render count, lower memory, faster startup or improved runtime performance. The consolidated Windows test/build/CI pass remains deferred.
