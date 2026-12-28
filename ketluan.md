@@ -1338,3 +1338,8 @@ Giữ nguyên kích thước/scroll cap/wrapping của approval preview; không 
 Đã thêm contrast calculator vào `check-ui-consistency.mjs`. Checker đọc token màu trong Light/Dark root, tính relative luminance theo WCAG và yêu cầu 5 nhóm foreground (`text`, `text-strong`, `text-muted`, `text-faint`, `accent-strong`) đạt tối thiểu 4.5:1 trên 6 bề mặt mỗi theme. Negative fixtures chủ động hạ Light faint và Dark muted để xác minh test fail.
 
 **Kết quả tính từ token source:** Light muted 5.10:1, Light faint 4.61:1, Light accent-strong 4.54:1; Dark muted 5.22:1, Dark faint 4.85:1, Dark accent-strong 5.30:1. Đây là kiểm tra màu token tĩnh, không phải ảnh chụp thực tế hoặc chứng nhận toàn bộ trạng thái có alpha/gradient/status/forced-colors.
+
+
+### Contrast checker implementation detail — 28/12/2026
+
+Đã hoàn chỉnh helper trích xuất màu theo hai selector root Light/Dark cố định, không phụ thuộc dynamic regex escape. Checker đọc các custom properties dạng hex và tính WCAG relative luminance/contrast trên sáu surface cho năm nhóm foreground. CSS system colors của forced-colors không bị đưa vào phép tính hex; mode này vẫn được kiểm tra riêng qua source guard và cần runtime acceptance.

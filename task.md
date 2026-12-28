@@ -91,6 +91,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 **Token calculation:** eyebrow text/canvas pairing is approximately 13.71:1 in Light and 13.53:1 in Dark; LOCAL badge foreground/background is approximately 4.67:1 in Light and 5.60:1 in Dark. These are calculations from source token values, not screenshots or runtime contrast measurements.
 
 ### P1 — Light/Dark semantic text contrast tokens — 28/12/2026
+- [x] Parse the Light and Dark root token blocks explicitly so the contrast checker evaluates both palettes.
 - [x] Darken Light muted/faint text tokens and brighten Dark muted/faint tokens so normal text remains readable across canvas, surface, soft, hover, selected and sidebar surfaces.
 - [x] Add a WCAG contrast calculator to `check-ui-consistency.mjs`; validate text, emphasis, muted, faint and accent-strong foreground tokens against all six theme surfaces for Light and Dark.
 - [x] Add negative fixtures proving that low-contrast Light and Dark tokens are rejected.

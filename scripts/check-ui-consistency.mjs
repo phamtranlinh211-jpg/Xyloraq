@@ -6,8 +6,57 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
-function extractThemeTokens(styles, selector) {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\export function validateUiConsistency(");
+function extractThemeTokens(styles, dark) {
+  const match = dark
+    ? styles.match(/:root\[data-theme=['"]dark['"]\]\s*\{([^{}]*)\}/)
+    : styles.match(/:root\s*\{([^{}]*)\}/);
+  if (!match) return null;
+  const values = Object.fromEntries(
+    [...match[1].matchAll(/--([a-z-]+):\s*(#[0-9a-f]{3}(?:[0-9a-f]{3})?)\s*;/gi)]
+      .map((entry) => [entry[1], entry[2]]),
+  );
+  return { readColor: (name) => values[name] ?? null };
+}
+
+function relativeLuminance(hex) {
+  const raw = hex.replace("#", "");
+  const expanded = raw.length === 3 ? [...raw].map((value) => value + value).join("") : raw;
+  if (!/^[0-9a-f]{6}$/i.test(expanded)) return null;
+  const [red, green, blue] = [0, 2, 4].map((index) => parseInt(expanded.slice(index, index + 2), 16) / 255);
+  const linear = (value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+}
+
+function contrastRatio(foreground, background) {
+  const foregroundLuminance = relativeLuminance(foreground);
+  const backgroundLuminance = relativeLuminance(background);
+  if (foregroundLuminance === null || backgroundLuminance === null) return 0;
+  const lighter = Math.max(foregroundLuminance, backgroundLuminance);
+  const darker = Math.min(foregroundLuminance, backgroundLuminance);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function hasReadableThemeTokens(styles) {
+  const themes = [
+    { name: "light", dark: false },
+    { name: "dark", dark: true },
+  ];
+  const foregroundNames = ["text", "text-strong", "text-muted", "text-faint", "accent-strong"];
+  const surfaceNames = ["app-bg", "surface", "surface-soft", "surface-hover", "surface-active", "sidebar-bg"];
+
+  return themes.every((theme) => {
+    const tokens = extractThemeTokens(styles, theme.dark);
+    if (!tokens) return false;
+    const foregrounds = foregroundNames.map((name) => tokens.readColor(name));
+    const surfaces = surfaceNames.map((name) => tokens.readColor(name));
+    if (foregrounds.some((value) => value === null) || surfaces.some((value) => value === null)) return false;
+    return foregrounds.every((foreground) =>
+      surfaces.every((surface) => contrastRatio(foreground, surface) >= 4.5),
+    );
+  });
+}
+
+export function validateUiConsistency(");
   const match = styles.match(new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^{}]*)\\}`));
   if (!match) return null;
   const block = match[1];
