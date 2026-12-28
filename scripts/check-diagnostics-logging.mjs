@@ -90,6 +90,26 @@ function validate(source) {
   requireCheck(source.terminal.includes('track_async("terminal", "session_start"')
     && source.terminal.includes('track_async("terminal", "session_stop"'),
   "Terminal session lifecycle events must be tracked without shell data.");
+  requireCheck(source.workspace.includes('track_async("database", "backup"')
+    && source.workspace.includes('track_async("database", "integrity_check"')
+    && source.workspace.includes('track_async("database", "backup_verify"')
+    && source.workspace.includes('track_async("database", "restore_stage"')
+    && source.workspace.includes('track_async("database", "restore_cancel"'),
+  "Database backup, integrity and restore operations must be tracked without recording file paths.");
+  requireCheck(source.agent.includes('track_async("agent", "approval_decision"'),
+    "Agent approval/denial decisions must be tracked without action arguments.");
+  requireCheck(source.mcp.includes('track_async("mcp", "remove"')
+    && source.mcp.includes('track_async("mcp", "approval_prepare"')
+    && source.mcp.includes('track_async("mcp", "approval_decision"'),
+  "MCP removal and the prepare/decide approval lifecycle must be tracked.");
+  requireCheck(source.computer.includes('track_sync("computer", "action_prepare"')
+    && source.computer.includes('track_sync("computer", "prepared_action_discard"'),
+  "Computer Control preparation/discard must be tracked without logging proposed input.");
+  requireCheck(source.app.includes('track_async("provider", "account_save"')
+    && source.app.includes('track_async("provider", "account_remove"')
+    && source.app.includes('track_async("provider", "account_default"')
+    && source.app.includes('track_async("updater", "install"'),
+  "Provider account-management and signed-updater operations must be tracked without logging credentials or update URLs.");
   requireCheck(source.computer.includes('track_sync("computer", "control_toggle"')
     && source.computer.includes('track_sync("computer", "emergency_stop"')
     && source.computer.includes('track_async("computer", "screen_capture"')
@@ -130,6 +150,8 @@ function validate(source) {
 
 const source = {
   diagnostics: read("src-tauri/src/diagnostics.rs"),
+  agent: read("src-tauri/src/agent.rs"),
+  workspace: read("src-tauri/src/workspace.rs"),
   app: read("src-tauri/src/lib.rs"),
   mcp: read("src-tauri/src/mcp.rs"),
   terminal: read("src-tauri/src/terminal.rs"),
@@ -156,6 +178,11 @@ if (process.argv.includes("--self-test")) {
     ["Settings exports without user confirmation", { ...source, settings: source.settings.replace("window.confirm(", "window.alert(") }],
     ["Agent MCP tool events are not tracked", { ...source, mcp: source.mcp.replace('track_async("mcp", "agent_tool_execute"', 'track_async("mcp", "agent_tool_call"') }],
     ["Computer Control input tracking is removed", { ...source, computer: source.computer.replace('track_async("computer", "approved_input"', 'track_async("computer", "input"') }],
+    ["database restore lifecycle tracking is removed", { ...source, workspace: source.workspace.replace('track_async("database", "restore_stage"', 'track_async("database", "restore")') }],
+    ["Agent approval decisions are not logged", { ...source, agent: source.agent.replace('track_async("agent", "approval_decision"', 'track_async("agent", "approval"') }],
+    ["MCP approval decisions are not logged", { ...source, mcp: source.mcp.replace('track_async("mcp", "approval_decision"', 'track_async("mcp", "approval_result"') }],
+    ["provider account save is not logged", { ...source, app: source.app.replace('track_async("provider", "account_save"', 'track_async("provider", "save")') }],
+    ["signed updater install is not logged", { ...source, app: source.app.replace('track_async("updater", "install"', 'track_async("updater", "apply")') }],
     ["Preview build is mislabelled Stable", { ...source, windowsWorkflow: source.windowsWorkflow.replace("XYLORAQ_RELEASE_CHANNEL: preview", "XYLORAQ_RELEASE_CHANNEL: stable") }],
     ["Stable release omits SBOM generation", { ...source, releaseWorkflow: source.releaseWorkflow.replace("anchore/sbom-action@", "attacker/sbom-action@") }],
     ["Stable release skips provenance verification", { ...source, releaseWorkflow: source.releaseWorkflow.replace("gh attestation verify", "echo skipped") }],
