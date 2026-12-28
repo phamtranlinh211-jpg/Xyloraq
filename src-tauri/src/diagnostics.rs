@@ -268,7 +268,7 @@ fn is_allowed_operation(subsystem: &str, operation: &str) -> bool {
             "chat_stream" | "legacy_chat_stream" | "account_save" | "account_remove"
                 | "account_default"
         ),
-        "agent" => matches!("run_start" | "approval_decision", operation),
+        "agent" => matches!(operation, "run_start" | "approval_decision"),
         "mcp" => matches!(
             operation,
             "connect" | "disconnect" | "trust_change" | "enabled_change" | "tool_execute"
