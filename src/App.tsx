@@ -361,11 +361,8 @@ export default function App() {
               errorMessage: "Xyloraq was closed before this response finished. The saved partial output is preserved.",
             }).catch(() => undefined);
           }
-        } else {
-          const savedProject = preferredProjectId
-            ? projectList.find((project) => project.id === preferredProjectId)
-            : undefined;
-          if (savedProject) setActiveProjectId(savedProject.id);
+        } else if (savedProject) {
+          setActiveProjectId(savedProject.id);
         }
         if (!active) return;
         setWorkspaceRestoreComplete(true);
