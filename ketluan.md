@@ -2029,3 +2029,13 @@ Chưa chạy test/build theo yêu cầu. Các trường hợp cần xác minh �
 - Giữ active/unmount guard và trình tự gọi Tauri command cũ; App hiện tập trung vào shell/page routing, keyboard shortcut, search palette và điều phối các action domain.
 
 Chưa chạy build/test; cần xác minh Tauri initialization, browser-preview fallback, interrupted Agent recovery và unmount khi đang restore trong lượt kiểm tra tổng hợp.
+
+
+### P4 — Conversation action boundary — 28/12/2026
+
+Đã thêm `src/lib/useConversationActions.ts`, chuyển `openConversation` và `startNewChat` khỏi `App.tsx`.
+- Hook dùng chung active request ID từ `useChatStreaming`, hủy request trước khi đổi conversation/tạo chat mới và giữ nguyên fallback khi không chạy trong native Tauri hoặc storage chưa sẵn sàng.
+- Mở conversation vẫn map persisted messages, đánh dấu các message còn streaming là interrupted/error nhưng giữ partial output, ghi trạng thái error lại xuống DB rồi mới cập nhật active workspace/chat.
+- `messages` state tiếp tục nằm tại App; ProjectActions dùng `openConversation` callback từ hook nên không tạo bản sao message list.
+
+Chưa chạy build/test; cần kiểm tra đổi conversation khi đang stream, Tauri preview và create conversation khi storage chưa sẵn sàng trong lượt tổng hợp cuối.
