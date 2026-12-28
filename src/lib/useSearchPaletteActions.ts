@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import type { Page, SearchPaletteAction, ThemePreference } from "./types";
+import type { MotionPreference, Page, SearchPaletteAction, ThemePreference } from "./types";
 import { errorText } from "./errorText";
 
 interface UseSearchPaletteActionsOptions {
@@ -15,6 +15,7 @@ interface UseSearchPaletteActionsOptions {
   navigate: (page: Page) => void;
   importLibraryFiles: () => Promise<void>;
   setThemePreference: Dispatch<SetStateAction<ThemePreference>>;
+  setMotionPreference: Dispatch<SetStateAction<MotionPreference>>;
   closeSearch: () => void;
   onToast: (message: string) => void;
 }
@@ -31,6 +32,7 @@ export function useSearchPaletteActions({
   navigate,
   importLibraryFiles,
   setThemePreference,
+  setMotionPreference,
   closeSearch,
   onToast,
 }: UseSearchPaletteActionsOptions) {
@@ -91,6 +93,24 @@ export function useSearchPaletteActions({
       detail: "Use the Windows light or dark preference",
       keywords: "theme system automatic windows appearance",
     },
+    {
+      id: "motion-reduced",
+      label: "Reduce motion",
+      detail: "Turn off decorative animations and transitions",
+      keywords: "motion reduced accessibility animation less movement",
+    },
+    {
+      id: "motion-full",
+      label: "Use full motion",
+      detail: "Use the full interface transition effects",
+      keywords: "motion full animation transitions",
+    },
+    {
+      id: "motion-system",
+      label: "Follow system motion preference",
+      detail: "Respect the Windows reduced-motion setting",
+      keywords: "motion system windows accessibility automatic",
+    },
   ];
 
   const runSearchAction = useCallback((actionId: string) => {
@@ -115,6 +135,12 @@ export function useSearchPaletteActions({
       setThemePreference("dark");
     } else if (actionId === "theme-system") {
       setThemePreference("system");
+    } else if (actionId === "motion-reduced") {
+      setMotionPreference("reduced");
+    } else if (actionId === "motion-full") {
+      setMotionPreference("full");
+    } else if (actionId === "motion-system") {
+      setMotionPreference("system");
     }
   }, [
     closeSearch,
@@ -127,6 +153,7 @@ export function useSearchPaletteActions({
     navigate,
     importLibraryFiles,
     setThemePreference,
+    setMotionPreference,
     onToast,
   ]);
 
