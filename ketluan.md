@@ -1039,3 +1039,17 @@ Sau rà soát, selector dark-only còn lại ngoài phần khai báo palette là
 `.search-modal-input-wrap` hiện có `:focus-within` state: border-bottom chuyển sang accent-strong và khung input hiện inset 2 px ring bằng token accent-strong. Input bên trong trước đó tắt outline riêng để tránh viền native chồng nhau; ring ở wrapper giờ cung cấp chỉ báo focus nhìn thấy được. Giữ nguyên chiều cao 52 px, padding và layout.
 
 Đây là source fix cho độ hiển thị focus của ô Search, không phải xác nhận keyboard acceptance. Focus trap, Escape và trả focus về trigger vẫn là hạng mục cần walkthrough thật; phần đó đã được ghi ở P0 interaction inventory và tiếp tục hoãn kiểm chứng runtime.
+
+
+### P1 — Search dialog keyboard focus management — 28/12/2026
+
+Đã xử lý focus behavior ở source `src/App.tsx`:
+
+- Khi mở Search, lưu phần tử đang focus (nếu không phải body) làm nơi trả focus.
+- Focus thẳng vào ô tìm kiếm khi dialog mở.
+- Tab/Shift+Tab được giữ trong tập focusable controls của Search dialog; nếu focus lạc ra ngoài dialog thì lần Tab tiếp theo đưa focus về phần tử đầu.
+- Escape đóng dialog; đóng qua Escape, nút Close, click backdrop hoặc điều hướng đều trả focus về opener nếu opener vẫn còn trong DOM.
+- Ctrl+K và Ctrl+Shift+N không chiếm phím khi target hiện tại là input, textarea, select hoặc contenteditable, tránh chặn thao tác nhập liệu.
+- Search dialog có `tabIndex=-1` để có fallback focus; Search input giữ accessible name hiện có.
+
+**Không tuyên bố đã xác nhận runtime:** chưa chạy keyboard walkthrough, Narrator hoặc kiểm tra dialog với mọi tổ hợp page/theme/DPI trên Windows. Terminal project-check dialog vẫn còn mục focus containment/return riêng cần xử lý sau; các model/mode popovers cũng vẫn cần kiểm tra Escape, state announcement và focus return.
