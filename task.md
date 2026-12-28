@@ -242,6 +242,12 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Keep last-project/last-conversation restoration separate for a later workspace-domain extraction.
 - [!] Runtime persistence and theme-follow-system checks remain part of the deferred single verification pass.
 
+#### P4 slice 2 — Workspace persistence boundary — 28/12/2026
+- [x] Move saved project/conversation ID resolution and fallback selection into `resolveInitialWorkspaceSelection`.
+- [x] Move localStorage write/remove behavior into `useWorkspacePersistence`, gated by `restoreComplete`.
+- [x] Keep async native initialization and conversation loading in `App.tsx`; the hook does not own Tauri lifecycle or perform I/O commands.
+- [!] Verify restore order, corrupt/missing saved IDs and storage-denied behavior in the single deferred test pass.
+
 - [~] Split App orchestration from chat/provider/project/preference/notification domain state. First slice: theme, motion and sidebar preference ownership moved into `src/lib/useAppPreferences.ts`; chat/provider/project/notification controllers remain to be separated.
 - [ ] Split the large stylesheet into a few consolidated layers without creating dozens of tiny CSS files.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
