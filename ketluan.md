@@ -1188,3 +1188,16 @@ Không đổi `disabled` conditions hoặc logic chức năng của các nút. C
 ### P1 — Tooltip/skeleton scope decision — 28/12/2026
 
 Rà soát JSX/CSS hiện tại không tìm thấy call site nào đang yêu cầu một shared tooltip hoặc skeleton primitive riêng. Các control hiện dùng native title/accessible labels; trạng thái chờ được xử lý bằng busy/disabled labels, spinner và progress cụ thể theo workflow. Vì vậy không tạo component dùng thử hoặc skeleton giả chỉ để hoàn tất checklist. Hai primitive này được hoãn cho tới khi có màn hình/case thực tế cần tái sử dụng; đây là quyết định phạm vi có chủ đích, không phải công việc quên làm. Page-specific button variants và kiểm tra runtime vẫn tiếp tục mở.
+
+
+### P1 — Disabled form controls and UI regression guards — 28/12/2026
+
+Đã thêm shared disabled state cho text inputs, textareas và selects:
+
+- Dùng border/surface/text semantic tokens và cursor not-allowed.
+- Selector loại checkbox/radio khỏi quy tắc chung để giữ native rendering.
+- Trong Windows forced-colors, disabled editable fields dùng GrayText/Canvas và opacity 1 để không bị làm mờ lần thứ hai.
+
+Đã mở rộng `scripts/check-ui-consistency.mjs` để bảo vệ bốn nền tảng: semantic focus ring, Windows forced-colors, reduced-motion policy và disabled input/textarea/select state. Self-test fixture hợp lệ chứa các style contract; negative fixture cố ý loại bỏ `textarea:disabled` để xác minh checker từ chối thiếu sót này.
+
+Giới hạn: không có local checkout/runtime trong phiên thao tác GitHub nên chưa chạy trực tiếp Node self-test tại máy làm việc. Workflow Quality mới sẽ chạy check/self-test trên runner; kết quả chưa có trước khi workflow kết thúc. Disabled state vẫn cần xem trên Windows Light/Dark/forced-colors thực tế.
