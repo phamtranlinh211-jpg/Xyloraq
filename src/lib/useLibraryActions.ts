@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { AttachmentRecord } from "./types";
+import { invokeTyped } from "./tauriCommands";
 
 interface UseLibraryActionsOptions {
   refreshAttachments: () => Promise<AttachmentRecord[]>;
@@ -10,7 +11,7 @@ export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryAct
   const importLibraryFiles = useCallback(async () => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Library import requires the native desktop app.");
-    const imported = await invoke<AttachmentRecord[]>("import_library_files", { projectId: null });
+    const imported = await invokeTyped(invoke, "import_library_files", { projectId: null });
     await refreshAttachments();
     if (imported.length) {
       onToast(`${imported.length} file reference${imported.length === 1 ? "" : "s"} added to Library. File contents were not copied or uploaded.`);
@@ -19,7 +20,7 @@ export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryAct
 
   const removeLibraryAttachment = useCallback(async (attachmentId: string) => {
     const { invoke } = await import("@tauri-apps/api/core");
-    await invoke<void>("remove_attachment", { attachmentId });
+    await invokeTyped(invoke, "remove_attachment", { attachmentId });
     await refreshAttachments();
   }, [refreshAttachments]);
 
