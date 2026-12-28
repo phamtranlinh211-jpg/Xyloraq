@@ -558,8 +558,15 @@ export default function TerminalWorkspace({
     }
   }
 
+  const startSessionRequestConsumedRef = useRef(false);
+
   useEffect(() => {
-    if (!startSessionRequested) return;
+    if (!startSessionRequested) {
+      startSessionRequestConsumedRef.current = false;
+      return;
+    }
+    if (startSessionRequestConsumedRef.current) return;
+    startSessionRequestConsumedRef.current = true;
     onStartSessionRequestHandled();
     if (!selectedProjectId) {
       onToast("Select a project in the Terminal toolbar before starting a session.");
