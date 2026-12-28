@@ -990,3 +990,17 @@ Không thay đổi chiều cao row/card, padding, grid hay width trong lần nà
 - **Computer Control:** state description, safety strip, card headings, empty-preview description, action form labels và fields, handoff/approval/result/tree/callout text dùng 11–12 px tokens.
 
 Giữ nguyên chiều cao/padding/grid của các panel. Command, JSON/argv, code snippets, terminal output và các dữ liệu có tính kỹ thuật vẫn giữ monospace compact; các con số, bounds và technical metadata không bị tăng đồng loạt. Chưa có screenshot Windows mới để xác nhận không phát sinh wrap/clipping ở 980×660, nên đây vẫn là source-level typography migration chứ chưa phải visual acceptance.
+
+
+### P1 — Warning, approval and feedback palettes — 28/12/2026
+
+Đã thay một số màu warning/success/error hard-coded trong Task, Terminal, MCP, Extension và Computer Control bằng semantic tokens dùng chung:
+
+- Task approval icon và recovery warning.
+- Terminal warning block.
+- MCP launch warning, approval card/heading.
+- Extension warning list.
+- Computer Control safety strip và success result label.
+- Provider success/error feedback.
+
+Đã bỏ các dark-only overrides riêng cho MCP approval và Extension warning list. Nhờ vậy những bề mặt này theo đúng Light/Dark/System token palette; Forced colors nhận mapping status tokens đã khai báo. Kích thước/padding và logic yêu cầu consent/approval không thay đổi.
