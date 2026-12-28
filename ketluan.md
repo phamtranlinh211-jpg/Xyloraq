@@ -1,4 +1,4 @@
-## P2 — Sidebar resizing and persisted layout preference (28/12/2026)
+## P2 — Resizable shell, Terminal panel and contextual command palette (28/12/2026)
 
 Đã triển khai lát cắt P2 đầu tiên trên nhánh `ui/p1-theme-aware-chat-composer-2026-12-28`:
 
@@ -9,10 +9,11 @@
 - Thanh resize sidebar dùng vùng thao tác 12 px, semantic accent, role separator, accessible name, aria values và keyboard focus. LocalStorage chỉ được ghi khi kết thúc thao tác kéo hoặc chỉnh bằng phím, không ghi đồng bộ theo từng mousemove.
 - Terminal session panel có chiều cao 320–640 px, lưu preference riêng, kéo bằng chuột, chỉnh bằng ArrowUp/ArrowDown/Home/End, double-click reset; ResizeObserver kích hoạt FitAddon để đồng bộ kích thước shell.
 - Header Terminal thể hiện tên project, shell và trạng thái phiên bằng chữ; Running/Error dùng semantic status colors. Git diagnostics và Project checks tiếp tục tách khỏi shell output.
-- Mở rộng `scripts/check-ui-consistency.mjs` với source guards và negative fixtures cho sidebar/Terminal resizing, keyboard, focus, state identity và breakpoint.
+- Command palette bổ sung action theo trang đang mở: Create project tại Projects và Create task tại Tasks. Hai action chỉ gọi lại state/form/handler đang có; không tạo luồng persistence thứ hai. Task form ưu tiên project hiện tại (hoặc project duy nhất), quay về danh sách nếu đang xem chi tiết task và focus trường chọn project; Project form focus tên project. Component acknowledge request sau khi nhận để tránh mở form ngoài ý muốn ở lần quay lại trang sau.
+- Mở rộng `scripts/check-ui-consistency.mjs` với source guards và negative fixtures cho sidebar/Terminal resizing, keyboard, focus, state identity, breakpoint và contextual action dispatch/form focus.
 - Cập nhật `task.md` và `plan.md`. Không tạo file tiến độ mới.
 
-**Ranh giới:** app hiện chưa có right-side inspector/detail panel; không tạo preference rỗng cho panel chưa tồn tại. Khi panel được triển khai, bổ sung layout persistence theo đúng component thực tế. Terminal resize hiện điều chỉnh chiều cao session panel; chưa tạo một inspector giả cho Git diagnostics.
+**Ranh giới:** command palette mới có contextual creation cho Projects và Tasks; các action khác chỉ nên thêm khi có handler nghiệp vụ thực sự và phải bổ sung shortcut hint/keyboard contract cùng lúc. App hiện chưa có right-side inspector/detail panel; không tạo preference rỗng cho panel chưa tồn tại. Terminal resize hiện điều chỉnh chiều cao session panel; Git diagnostics chưa được tách thành inspector độc lập.
 
 **Kiểm thử:** không chạy test script, CI hoặc Windows build theo yêu cầu gom vào một lượt kiểm thử tổng hợp sau P2/P3. Chưa xác nhận thao tác kéo sidebar/Terminal, keyboard, DPI, xterm FitAddon sau resize hoặc khôi phục preference sau restart trên Windows runtime.
 
