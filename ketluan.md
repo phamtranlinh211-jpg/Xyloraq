@@ -2161,10 +2161,24 @@ P3 source implementation đã khép lại:
 
 Đã bổ sung ba contracts tương ứng vào NativeCommandMap và source guard/negative fixtures cho hai component.
 
-**Rà soát phạm vi còn lại:** bốn component vẫn import Tauri core trực tiếp và còn nhiều command đặc thù:
+**Rà soát phạm vi còn lại:** ba component vẫn import Tauri core trực tiếp và còn nhiều command đặc thù:
 - AgentTasksPage.tsx: task/plan/run/action/approval commands.
 - ComputerControlPanel.tsx: status, enable/disable, capture, inspect, prepare/approve/discard và emergency stop.
 - PluginsPanel.tsx: MCP server/tool/approval và Skills discovery/state.
-- TerminalWorkspace.tsx: terminal session/input/resize và project checks/Git inspection.
+- TerminalWorkspace.tsx đã chuyển sang typed bridge; DTO request/response/event được dùng chung trong src/lib/terminalTypes.ts.
 
 Không gom các lệnh này vào map bằng any/unknown chỉ để tạo cảm giác đã typed. Cần đối chiếu từng feature type và Rust payload/result trước khi migration. Đây là phần còn mở trong P4.
+
+
+## P4 — Terminal/Developer Tools typed IPC (28/12/2026)
+
+Đã chuyển TerminalWorkspace.tsx sang invokeNative và bổ sung các command contract cho:
+- write_terminal_input, resize_terminal_session, list_available_project_checks;
+- create/stop/close terminal session;
+- inspect_project_git, prepare_project_check, run_prepared_project_check.
+
+Đã chuyển TerminalSessionInfo, TerminalEvent, DeveloperCommandResult, AvailableProjectCheck và ProjectCheckProposal ra src/lib/terminalTypes.ts, đồng thời thêm CreateTerminalRequest. Các field được đối chiếu với serde camelCase DTO trong terminal.rs/devtools.rs; kiểu bool/void/result theo lệnh Rust tương ứng. Event listener xterm vẫn dùng @tauri-apps/api/event như trước. Không thay đổi lifecycle session, queue input, resize notification hoặc approval flow.
+
+Sau đợt này, các component đã dùng typed native bridge gồm App, Provider Hub, Workspace records, ProjectPermissionPanel, SecondaryPage updater và TerminalWorkspace. Còn AgentTasksPage, ComputerControlPanel, PluginsPanel với nhóm command riêng vẫn chưa chuyển.
+
+**Kiểm thử:** không chạy checker/self-test, TypeScript/Vite build, CI hoặc Windows build. Các type contracts/guards mới chưa được compiler hay runtime xác nhận.
