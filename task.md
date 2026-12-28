@@ -249,7 +249,13 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [!] Verify restore order, corrupt/missing saved IDs and storage-denied behavior in the single deferred test pass.
 
 - [~] Split App orchestration from chat/provider/project/preference/notification domain state. First slice: theme, motion and sidebar preference ownership moved into `src/lib/useAppPreferences.ts`; chat/provider/project/notification controllers remain to be separated.
-- [ ] Split the large stylesheet into a few consolidated layers without creating dozens of tiny CSS files.
+- [~] Split the 1,650-line stylesheet into four consolidated layers (tokens/base, shell/shared components, feature styles, motion/accessibility); `index.css` remains the entrypoint and preserves import/cascade order. Runtime visual verification remains pending.
+
+#### P4 slice 3 — Consolidated CSS layers — 28/12/2026
+- [x] Move the source in contiguous ranges into four files without reordering selectors or media queries.
+- [x] Keep `src/styles/index.css` as the single app entrypoint; import tokens/base, shell/shared components, feature styles, then motion/accessibility.
+- [x] Update source validation to concatenate layer files in the same order and verify the entrypoint list.
+- [!] Visual regression across light/dark themes, window widths and display scaling remains part of the deferred verification pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
 - [ ] Audit async commands, background/blocking work, progress events, cancellation/request IDs, event cleanup and lock scope.
