@@ -172,6 +172,8 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
   requireCheck(agentTasksPage.includes('aria-label="Mark step complete"')
     && agentTasksPage.includes('aria-label="Skip step"'),
     'Agent task step icon actions must expose explicit accessible names.');
+  requireCheck((agentTasksPage.match(/className="task-recovery-warning" role="alert"/g) ?? []).length >= 2,
+    'Uncertain outcomes and interrupted-run recovery warnings must be announced as assertive alerts.');
   requireCheck(terminalWorkspace.includes('aria-label="Refresh project checks"'),
     'The Terminal project-check refresh icon must expose an accessible name.');
   requireCheck(agentTasksPage.includes('role="status" aria-live="polite" aria-atomic="true"')
@@ -334,7 +336,7 @@ if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
     computerControl: '<div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
-    agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div>: loading ? null : (',
+    agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div>: loading ? null : (',
     app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";\nconst SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";\nfunction readMotionPreference(): MotionPreference { try { const stored = window.localStorage.getItem(MOTION_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"; } catch { return "system"; } }
 const motionPreference = useState<MotionPreference>(readMotionPreference);
 document.documentElement.dataset.motionPreference = motionPreference;
@@ -454,6 +456,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['unnamed skip-step icon action', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-label="Skip step"', 'title="Skip step"') }],
     ['unnamed Terminal refresh icon action', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('aria-label="Refresh project checks"', '') }],
     ['Tasks loading status is not announced', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-live="polite"', 'aria-live="off"') }],
+    ['Task recovery warnings are not assertive', { ...fixture, agentTasksPage: fixture.agentTasksPage.replaceAll('role="alert"', 'role="note"') }],
     ['Tasks empty state appears while loading', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace(': loading ? null : (', ': (') }],
     ['Terminal loading status is not announced', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replaceAll('aria-live="polite"', 'aria-live="off"') }],
     ['Terminal checks omit busy state', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('aria-busy={checksBusy}', 'aria-busy={false}') }],

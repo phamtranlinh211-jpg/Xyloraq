@@ -1683,3 +1683,12 @@ Quality #311 reported that the valid Agent Tasks fixture contained the initial-l
 ### Terminal live-region negative-fixture correction — 28/12/2026
 
 Quality #312 identified that the negative fixture `Terminal loading status is not announced` only changed the first `aria-live="polite"` occurrence. Terminal has two distinct status messages (inspection in progress and no supported checks found), so the second one kept the source guard satisfied. Đã nâng guard để yêu cầu tối thiểu hai polite status regions và đổi negative fixture sang `replaceAll`, vô hiệu hóa cả hai để test chắc chắn thất bại khi live announcements bị bỏ.
+
+
+### Tasks unknown-outcome recovery announcements — 28/12/2026
+
+Đã tăng khả năng nhận biết các cảnh báo an toàn trong Agent Tasks:
+- Warning `Uncertain action outcome` khi một tool execution có trạng thái `unknown` được gắn `role="alert"`.
+- Warning `Manual recovery required` khi Task bị interrupted cũng được gắn `role="alert"`.
+- Không thay đổi việc chặn Run/Resume khi có outcome không chắc chắn, không tự replay side effect, không thay quyền approval.
+- UI consistency checker yêu cầu cả hai recovery panels có alert semantics; negative fixture đổi toàn bộ `role="alert"` thành `role="note"` để bảo vệ regression.

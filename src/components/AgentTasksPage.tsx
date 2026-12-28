@@ -536,7 +536,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
             </section>
 
             {selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (
-              <div className="task-recovery-warning"><AlertTriangle size={16} /><div><strong>Uncertain action outcome</strong><p>An action was running when Xyloraq closed. Verify whether its side effect occurred before proposing or running another action. Xyloraq will not replay it automatically.</p></div></div>
+              <div className="task-recovery-warning" role="alert"><AlertTriangle size={16} /><div><strong>Uncertain action outcome</strong><p>An action was running when Xyloraq closed. Verify whether its side effect occurred before proposing or running another action. Xyloraq will not replay it automatically.</p></div></div>
             )}
 
             {toolTurnInFlight && <div className="task-inline-warning"><RefreshCw size={14} className="spin" /> The Rust Agent runtime is running up to five model/tool turns (turn {toolRunProgress}/{MAX_AGENT_ACTIONS_PER_RUN}). It can execute permitted read tools, but pauses for explicit approval before file creation and never runs shell commands or grants itself permissions.</div>}
@@ -564,7 +564,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               && ["ready", "running", "paused"].includes(selectedTask.task.status)
               && <div className="task-complete-row"><span>All recorded plan steps are resolved. Review the result before closing this task.</span><button className="primary-button" type="button" disabled={!!busyAction} onClick={() => void taskAction("complete")}><Check size={14} /> Mark task complete</button></div>}
 
-            {selectedTask.task.status === "interrupted" && <div className="task-recovery-warning"><AlertTriangle size={15} /><div><strong>Manual recovery required</strong><p>This task cannot be resumed automatically. Resolve any uncertain tool outcomes and create a reviewed continuation rather than replaying prior actions.</p></div></div>}
+            {selectedTask.task.status === "interrupted" && <div className="task-recovery-warning" role="alert"><AlertTriangle size={15} /><div><strong>Manual recovery required</strong><p>This task cannot be resumed automatically. Resolve any uncertain tool outcomes and create a reviewed continuation rather than replaying prior actions.</p></div></div>}
 
             <section className="task-steps-section">
               <div className="section-subheading"><div><h2>Plan steps</h2><p>Steps are persistent and reviewed manually. A Run Agent request is managed by the Rust runtime and may execute up to five bounded workspace actions for the current step; it pauses for file-write approval and never runs a shell command or grants itself access.</p></div></div>

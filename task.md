@@ -2004,3 +2004,8 @@ Acceptance:
 
 ### Terminal live-region negative-fixture correction — 28/12/2026
 - [x] Require both polite status regions and make the negative fixture disable every Terminal `aria-live` attribute, preventing one remaining status from masking a regression.
+
+
+### Tasks unknown-outcome recovery announcements — 28/12/2026
+- [x] Mark both “Uncertain action outcome” and “Manual recovery required” recovery panels as assertive alerts for assistive technology; keep the existing resume/run blocking logic unchanged.
+- [x] Add a source assertion and negative fixture that rejects either warning losing alert semantics.
