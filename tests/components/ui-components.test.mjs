@@ -225,7 +225,7 @@ test("Search result model ranks all domains, applies result caps and announces e
     messageCount: 1,
     projectId: projects[index % projects.length].id,
   }));
-  const actions = Array.from({ length: 11 }, (_, index) => ({
+  const actions = Array.from({ length: 15 }, (_, index) => ({
     id: "action-" + index,
     label: "Task action " + index,
     detail: "Open task workspace",
@@ -243,9 +243,23 @@ test("Search result model ranks all domains, applies result caps and announces e
   assert.deepEqual(result.filteredSearchPages.map(([, label]) => label), ["Tasks"]);
   assert.equal(result.filteredSearchProjects.length, 6);
   assert.equal(result.filteredSearchConversations.length, 8);
-  assert.equal(result.filteredSearchActions.length, 9);
-  assert.equal(result.searchResultCount, 24);
-  assert.equal(result.searchResultAnnouncement, "24 results for task.");
+  assert.equal(result.filteredSearchActions.length, 12);
+  assert.equal(result.searchResultCount, 27);
+  assert.equal(result.searchResultAnnouncement, "27 results for task.");
+
+  const motionActions = [
+    { id: "motion-reduced", label: "Reduce motion", detail: "Disable decorative transitions", keywords: "motion reduced accessibility" },
+    { id: "motion-full", label: "Use full motion", detail: "Enable interface transitions", keywords: "motion full" },
+    { id: "motion-system", label: "Follow system motion preference", detail: "Respect Windows motion settings", keywords: "motion system" },
+  ];
+  const motionResult = buildSearchPaletteResults({
+    query: "reduced motion",
+    pageEntries: [],
+    projects: [],
+    conversations: [],
+    actions: motionActions,
+  });
+  assert.equal(motionResult.filteredSearchActions[0]?.id, "motion-reduced");
 
   const accentResult = buildSearchPaletteResults({
     query: "DANG",
