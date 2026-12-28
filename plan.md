@@ -923,9 +923,14 @@ This increment is intentionally bounded: feature components and native commands 
 
 The typed bridge now also covers ProjectPermissionPanel and SecondaryPage's signed-update install command. Keep the plugin-updater package's own download/progress event API separate; only the Tauri install command is routed through the native bridge.
 
-The remaining direct Tauri-core component users are AgentTasksPage, ComputerControlPanel and PluginsPanel. TerminalWorkspace has been migrated to invokeNative with shared terminal DTOs. Each has a broader command family and feature-owned records/results. Before moving them, reconcile their exact Rust argument/result structs and error/approval lifecycle rather than widening NativeCommandMap with guessed any/unknown payloads. Keep the next migration bounded by feature domain and add source-guard coverage.
+The remaining direct Tauri-core component users are AgentTasksPage and PluginsPanel. ComputerControlPanel has now been migrated through the typed bridge. TerminalWorkspace has been migrated to invokeNative with shared terminal DTOs. Each has a broader command family and feature-owned records/results. Before moving them, reconcile their exact Rust argument/result structs and error/approval lifecycle rather than widening NativeCommandMap with guessed any/unknown payloads. Keep the next migration bounded by feature domain and add source-guard coverage.
 
 
 ### P4 — Terminal and Developer Tools bridge migration (2026-12-28)
 
 Move TerminalWorkspace's terminal session and developer-check commands onto invokeNative. Share request, response and event DTOs from src/lib/terminalTypes.ts, aligned with terminal.rs and devtools.rs. Preserve the existing @tauri-apps/api/event listener, terminal queue, resize notifications, proposal approval and result lifecycle. The next component migrations are AgentTasksPage, ComputerControlPanel and PluginsPanel; do not collapse these state machines into one generic API.
+
+
+### P4 — Computer Control typed bridge (2026-12-28)
+
+Move the Computer Control command family onto the typed bridge with dedicated camelCase DTOs aligned to src-tauri/src/computer.rs. Keep ComputerControlPanel's Windows runtime guard, generation-based stale-response protection, observation invalidation, action preflight and explicit one-time approval flow. Emergency Stop remains immediate in the UI, clears local pending approval/observation state before awaiting the native result, and the map now reflects the Rust ComputerStatus result. Add source-contract and negative-fixture coverage. The native action safety lifecycle itself is not refactored in this increment.
