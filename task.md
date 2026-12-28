@@ -2358,3 +2358,13 @@ Acceptance:
 - [!] Runtime focus behavior across WebView2, route visibility changes and screen readers remains unexecuted for the consolidated acceptance pass.
 
 **Boundary:** the helper only restores keyboard focus; it does not change dialog dismissal, command execution, MCP consent, or project-check approval semantics.
+
+
+#### P5 slice 5 — Dependency-free frontend component test foundation — 28/12/2026
+- [x] Add `npm run test:components` using the Node.js built-in `node:test` runner; retain the repository's existing TypeScript dependency for TSX transpilation without introducing new packages or lockfile churn.
+- [x] Add a temporary, self-cleaning TSX-to-ESM loader that keeps generated files inside an ignored runtime directory and removes them after the suite.
+- [x] Add component contract tests for TitleBar window/sidebar callbacks and labels, Sidebar collapsed navigation/selected states/actions, and Search Palette dialog/input/result groups/result routing/backdrop/no-result behavior.
+- [x] Extend `check-ui-consistency` to require the new runner and component coverage; fix a malformed duplicated Terminal focus-trap checker expression found during source review.
+- [!] Do not run this suite, checker, build or typecheck yet. It is intentionally not added to the CI workflow until the owner requests the consolidated test pass.
+
+**Boundary:** these first component tests invoke the three pure presentation components and inspect React elements/SSR output. Hook lifecycle, DOM focus traps, browser accessibility scans and native Tauri journeys remain future test layers; the initial suite does not claim to cover them.

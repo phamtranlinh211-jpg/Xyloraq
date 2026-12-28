@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -747,9 +747,20 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && searchPaletteHook.includes('restoreFocus(returnTarget, document.getElementById("titlebar-search-button"))')
     && titleBar.includes('id="titlebar-search-button"'),
     'Dialog focus restoration must skip detached, disabled or hidden controls and use a stable per-dialog fallback.');
-  requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')  requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
+  requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
     && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
     'The Terminal approval focus trap must capture a non-null HTMLDivElement before registering its keyboard callback.');
+  requireCheck(componentTestCommand === "node --test tests/components/*.test.mjs"
+    && componentTestRuntime.includes('import * as ts from "typescript"')
+    && componentTestRuntime.includes("ts.transpileModule")
+    && componentTestRuntime.includes("mkdtemp")
+    && componentTestRuntime.includes("await rm(runtimeRoot")
+    && componentTests.includes('test("TitleBar exposes named window controls')
+    && componentTests.includes('test("Sidebar keeps collapsed navigation names')
+    && componentTests.includes('test("Search Palette labels its dialog')
+    && componentTests.includes('test("Search Palette handles closed and no-result states')
+    && componentTests.includes("renderToStaticMarkup"),
+    'The dependency-free Node component suite must render TitleBar, Sidebar and Search Palette and exercise their presentation callbacks.');
   requireCheck(sidebar.includes('aria-label="New chat"')
     && sidebar.includes('aria-label="Application sidebar"')
     && sidebar.includes('aria-label={label}')
@@ -1030,6 +1041,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    componentTestCommand: 'node --test tests/components/*.test.mjs',
+    componentTestRuntime: 'import * as ts from "typescript"; await mkdtemp(); ts.transpileModule(source); await rm(runtimeRoot);',
+    componentTests: 'test("TitleBar exposes named window controls"); test("Sidebar keeps collapsed navigation names"); test("Search Palette labels its dialog"); test("Search Palette handles closed and no-result states"); renderToStaticMarkup();',
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
 <div className="terminal-page-layer" style={{ display: activePage === "terminal" ? "flex" : "none" }}><TerminalWorkspace {...terminal} /></div>`,
@@ -1439,6 +1453,9 @@ if (!active) return null;
 const pkg = JSON.parse(read('package.json'));
 const errors = validateUiConsistency({
   version: pkg.version,
+  componentTestCommand: pkg.scripts["test:components"] ?? "",
+  componentTestRuntime: read('tests/helpers/tsxRuntime.mjs'),
+  componentTests: read('tests/components/ui-components.test.mjs'),
   rustLib: read('src-tauri/src/lib.rs'),
   app: read('src/App.tsx'),
   appPageContent: read('src/components/AppPageContent.tsx'),

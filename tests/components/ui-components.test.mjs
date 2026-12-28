@@ -1,0 +1,196 @@
+import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { after, test } from "node:test";
+import { createTsxRuntime } from "../helpers/tsxRuntime.mjs";
+
+const runtime = await createTsxRuntime();
+after(() => runtime.dispose());
+
+const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }] = await Promise.all([
+  runtime.load("src/components/TitleBar.tsx"),
+  runtime.load("src/components/Sidebar.tsx"),
+  runtime.load("src/components/SearchPalette.tsx"),
+]);
+
+function collectElements(node, output = []) {
+  if (Array.isArray(node)) {
+    for (const child of node) collectElements(child, output);
+    return output;
+  }
+  if (!React.isValidElement(node)) return output;
+  output.push(node);
+  collectElements(node.props.children, output);
+  return output;
+}
+
+function findElement(tree, predicate, description) {
+  const element = collectElements(tree).find(predicate);
+  assert.ok(element, `Expected to find ${description}`);
+  return element;
+}
+
+function findButton(tree, accessibleName) {
+  return findElement(
+    tree,
+    (element) => element.type === "button" && element.props["aria-label"] === accessibleName,
+    `button named "${accessibleName}"`,
+  );
+}
+
+test("TitleBar exposes named window controls and dispatches their callbacks", () => {
+  const calls = { sidebar: 0, search: 0, notifications: 0, window: [] };
+  const props = {
+    sidebarCollapsed: true,
+    versionLabel: "1.0.0",
+    onToggleSidebar: () => { calls.sidebar += 1; },
+    onSearch: () => { calls.search += 1; },
+    onNotify: () => { calls.notifications += 1; },
+    onWindowAction: (action) => { calls.window.push(action); },
+  };
+  const tree = TitleBar(props);
+  const sidebarToggle = findButton(tree, "Expand sidebar");
+
+  assert.equal(sidebarToggle.props["aria-expanded"], false);
+  assert.equal(sidebarToggle.props["aria-controls"], "main-sidebar");
+  sidebarToggle.props.onClick();
+  findButton(tree, "Search").props.onClick();
+  findButton(tree, "Notifications").props.onClick();
+  findButton(tree, "Minimize").props.onClick();
+  findButton(tree, "Maximize or restore").props.onClick();
+  findButton(tree, "Close").props.onClick();
+
+  assert.deepEqual(calls, {
+    sidebar: 1,
+    search: 1,
+    notifications: 1,
+    window: ["minimize", "maximize", "close"],
+  });
+  assert.match(renderToStaticMarkup(React.createElement(TitleBar, props)), /aria-label="Expand sidebar"/);
+});
+
+test("Sidebar keeps collapsed navigation names and selection state accessible", () => {
+  const calls = { navigated: [], projects: [], conversations: [], cleared: 0, newChats: 0 };
+  const props = {
+    activePage: "accounts",
+    collapsed: true,
+    activeConversationId: "conversation-1",
+    activeProjectId: "project-1",
+    conversations: [{ id: "conversation-1", title: "Release review" }],
+    projects: [{ id: "project-1", name: "Xyloraq", rootPath: "C:\\Work\\Xyloraq" }],
+    onNavigate: (page) => { calls.navigated.push(page); },
+    onNewChat: () => { calls.newChats += 1; },
+    onSelectConversation: (id) => { calls.conversations.push(id); },
+    onSelectProject: (id) => { calls.projects.push(id); },
+    onClearProject: () => { calls.cleared += 1; },
+  };
+  const tree = Sidebar(props);
+
+  assert.equal(findButton(tree, "Accounts").props["aria-current"], "page");
+  assert.equal(findButton(tree, "Open project Xyloraq").props["aria-pressed"], true);
+  assert.equal(findButton(tree, "Open conversation Release review").props["aria-pressed"], true);
+  assert.ok(findElement(tree, (element) => element.type === "aside" && element.props["aria-label"] === "Application sidebar", "named sidebar landmark"));
+
+  findButton(tree, "New chat").props.onClick();
+  findButton(tree, "Tasks").props.onClick();
+  findButton(tree, "Open project Xyloraq").props.onClick();
+  findButton(tree, "Open conversation Release review").props.onClick();
+  findButton(tree, "Return to personal workspace").props.onClick();
+  findButton(tree, "Create project").props.onClick();
+  findButton(tree, "Local profile and settings").props.onClick();
+
+  assert.deepEqual(calls, {
+    navigated: ["tasks", "projects", "settings"],
+    projects: ["project-1"],
+    conversations: ["conversation-1"],
+    cleared: 1,
+    newChats: 1,
+  });
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, props)), /aria-label="Open project Xyloraq"/);
+});
+
+const searchProps = {
+  open: true,
+  query: "xyl",
+  announcement: "4 results for xyl.",
+  hasQuery: true,
+  dialogRef: { current: null },
+  inputRef: { current: null },
+  actions: [{ id: "settings", label: "Open settings", detail: "Go to settings" }],
+  pages: [["accounts", "Accounts"]],
+  projects: [{ id: "project-1", name: "Xyloraq", rootPath: "C:\\Work\\Xyloraq" }],
+  conversations: [{ id: "conversation-1", title: "Xyloraq review", preview: "Project notes", messageCount: 2, projectId: "project-1" }],
+  onQueryChange: (query) => { searchProps.queryChanges.push(query); },
+  onClose: () => { searchProps.closed += 1; },
+  onRunAction: (id) => { searchProps.actionsRun.push(id); },
+  onNavigate: (page) => { searchProps.pagesOpened.push(page); },
+  onOpenProject: (id) => { searchProps.projectsOpened.push(id); },
+  onOpenConversation: (id) => { searchProps.conversationsOpened.push(id); },
+  queryChanges: [],
+  closed: 0,
+  actionsRun: [],
+  pagesOpened: [],
+  projectsOpened: [],
+  conversationsOpened: [],
+};
+
+test("Search Palette labels its dialog, input, results and groups and routes selections", () => {
+  const tree = SearchPalette(searchProps);
+  const elements = collectElements(tree);
+  const dialog = findElement(tree, (element) => element.props.role === "dialog", "Search Palette dialog");
+  const input = findElement(tree, (element) => element.type === "input", "Search Palette input");
+  const status = findElement(tree, (element) => element.props.role === "status", "polite search result announcement");
+  const results = elements.filter((element) => element.type === "button" && element.props["data-search-result"] === true);
+
+  assert.equal(dialog.props["aria-modal"], true);
+  assert.match(dialog.props["aria-describedby"], /search-result-announcement/);
+  assert.equal(input.props["aria-label"], "Search pages, projects, conversations and actions");
+  assert.match(input.props["aria-describedby"], /search-keyboard-help/);
+  assert.equal(status.props["aria-live"], "polite");
+  assert.equal(results.length, 4);
+  assert.equal(elements.filter((element) => element.props.role === "group").length, 4);
+
+  input.props.onChange({ target: { value: "project" } });
+  results[0].props.onClick();
+  results[1].props.onClick();
+  results[2].props.onClick();
+  results[3].props.onClick();
+
+  const backdrop = findElement(tree, (element) => element.type === "div" && element.props.className === "modal-backdrop", "Search Palette backdrop");
+  const insideTarget = {};
+  backdrop.props.onMouseDown({ target: insideTarget, currentTarget: {} });
+  const backdropTarget = {};
+  backdrop.props.onMouseDown({ target: backdropTarget, currentTarget: backdropTarget });
+
+  assert.deepEqual(searchProps.queryChanges, ["project"]);
+  assert.deepEqual(searchProps.actionsRun, ["settings"]);
+  assert.deepEqual(searchProps.pagesOpened, ["accounts"]);
+  assert.deepEqual(searchProps.projectsOpened, ["project-1"]);
+  assert.deepEqual(searchProps.conversationsOpened, ["conversation-1"]);
+  assert.equal(searchProps.closed, 1);
+  assert.match(renderToStaticMarkup(React.createElement(SearchPalette, searchProps)), /role="dialog"/);
+});
+
+test("Search Palette handles closed and no-result states", () => {
+  assert.equal(SearchPalette({ ...searchProps, open: false }), null);
+  const tree = SearchPalette({
+    ...searchProps,
+    actions: [],
+    pages: [],
+    projects: [],
+    conversations: [],
+    hasQuery: true,
+    announcement: "No results for missing.",
+  });
+  const note = findElement(tree, (element) => element.props.role === "note", "no-result note");
+  assert.equal(note.props.children, "No matching pages, projects, conversations or actions.");
+  assert.match(renderToStaticMarkup(React.createElement(SearchPalette, {
+    ...searchProps,
+    actions: [],
+    pages: [],
+    projects: [],
+    conversations: [],
+    hasQuery: true,
+    announcement: "No results for missing.",
+  })), /No matching pages, projects, conversations or actions\./);
+});

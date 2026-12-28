@@ -2255,3 +2255,12 @@ Source consistency checker có thêm các điều kiện/negative fixtures cho a
 Đã thêm `src/lib/focusManagement.ts` với `canReceiveFocus` và `restoreFocus`. Helper không focus phần tử đã bị tháo khỏi DOM, bị disable, hoặc nằm trong ancestor `[hidden]`, `[inert]`, `[aria-hidden="true"]`; nếu target gốc không hợp lệ thì thử fallback.
 
 Terminal approval dialog dùng region Project checks đã có heading và `tabIndex={-1}` làm fallback — xử lý trường hợp nút Review & run bị disable trong lúc command chạy. MCP dùng vùng chi tiết server. Search Palette dùng nút Search của title bar. Checker/negative fixtures đã được bổ sung; không chạy checker, tests, build hoặc typecheck.
+
+
+### P5 — Dependency-free component test foundation — 28/12/2026
+
+Đã thêm `npm run test:components` dùng `node:test` có sẵn của Node.js. Helper dùng TypeScript transpile TSX sang ESM trong thư mục `.component-test-runtime-*` tạm, tự xóa sau suite; thư mục này đã được ignore. Không thêm dependency mới và không đổi `package-lock.json`.
+
+Suite component kiểm tra TitleBar (nút sidebar/window/search/notification và callback), Sidebar (accessible names khi collapsed, current/pressed state, callback điều hướng/project/conversation), Search Palette (dialog/input descriptions, live status, 4 result groups, callback mở action/page/project/conversation, backdrop dismissal và empty/closed states). Các component này là presentation components không dùng hook; callback props được gọi trực tiếp trên React elements và SSR markup được kiểm tra để xác nhận output.
+
+Trong lúc rà source, phát hiện và sửa một biểu thức `requireCheck` bị lặp ở Terminal focus-trap guard trong `scripts/check-ui-consistency.mjs`. Đã mở rộng checker để bảo vệ runner/test coverage. Không chạy bất kỳ checker, component test, build hoặc typecheck nào; component suite cũng chưa đưa vào CI cho đến lượt xác minh tổng hợp theo yêu cầu.

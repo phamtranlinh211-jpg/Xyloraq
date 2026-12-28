@@ -1,0 +1,49 @@
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import * as ts from "typescript";
+
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+export async function createTsxRuntime() {
+  const runtimeRoot = await mkdtemp(join(repositoryRoot, ".component-test-runtime-"));
+  let disposed = false;
+
+  async function load(relativePath) {
+    if (!relativePath.startsWith("src/components/") || !relativePath.endsWith(".tsx") || relativePath.includes("..")) {
+      throw new Error(`Only application component TSX modules can be loaded: ${relativePath}`);
+    }
+
+    const sourcePath = join(repositoryRoot, relativePath);
+    const source = await readFile(sourcePath, "utf8");
+    const outputPath = join(runtimeRoot, relativePath.replace(/\.tsx$/, ".mjs"));
+    const result = ts.transpileModule(source, {
+      fileName: sourcePath,
+      reportDiagnostics: true,
+      compilerOptions: {
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+        verbatimModuleSyntax: true,
+      },
+    });
+    const errors = (result.diagnostics ?? []).filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error);
+    if (errors.length) {
+      const messages = errors.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+      throw new Error(`Could not transpile ${relativePath}:\n${messages.join("\n")}`);
+    }
+
+    await mkdir(dirname(outputPath), { recursive: true });
+    await writeFile(outputPath, result.outputText, "utf8");
+    return import(pathToFileURL(outputPath).href);
+  }
+
+  return {
+    load,
+    async dispose() {
+      if (disposed) return;
+      disposed = true;
+      await rm(runtimeRoot, { recursive: true, force: true });
+    },
+  };
+}

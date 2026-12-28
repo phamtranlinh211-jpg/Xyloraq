@@ -832,3 +832,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 accessibility follow-up (28/12/2026):** a shared focus-restoration helper now validates that the original target remains connected, enabled and outside hidden/inert/aria-hidden ancestors before focusing it. Terminal, MCP and Search Palette each supply a stable, labelled fallback when the original invoker is unavailable.
+
+
+**P5 component-test foundation (28/12/2026):** start with Node's built-in test runner and the already-installed TypeScript transpiler, avoiding added dependencies while the package lock stays unchanged. Component contracts exercise TitleBar, Sidebar and Search Palette presentation callbacks/ARIA semantics through React elements plus server-rendered markup. Keep hook lifecycle, actual DOM focus, axe scans and native Tauri E2E in distinct later layers. The new command is not wired into CI until the consolidated verification pass is authorized.

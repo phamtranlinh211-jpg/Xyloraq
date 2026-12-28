@@ -26,3 +26,6 @@ apikey.txt
 
 # Temporary same-volume release publication staging
 .xyloraq-release-publish-*/
+
+# Temporary TypeScript-to-ESM output used by the dependency-free component test runner
+.component-test-runtime-*/
