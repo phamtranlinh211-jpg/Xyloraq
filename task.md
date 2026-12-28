@@ -2281,3 +2281,14 @@ Acceptance:
 - [x] Remove component-local DTO copies and add source guard/negative fixtures for all 18 UI call sites and the shared DTO module.
 
 **Feature migration status:** App, Provider Hub, Workspace records, Project permissions, updater install, Terminal/Developer tools, Computer Control, Agent Tasks, and Plugins/Skills now use the typed bridge in source. Full repository sweep and compiler/runtime validation remain outstanding.
+
+
+### P4 — Native async/lock-scope review (2026-12-28)
+- [x] Review AgentRunManager registry locking: critical sections only perform short synchronous map operations; no await is held under the active-run mutex.
+- [x] Review Computer Control synchronization: generation, transition and dispatch gates intentionally serialize enable/disable/stop against in-flight native input; capture/UI-tree work is dispatched through spawn_blocking.
+- [x] Review MCP session locking: global session map is cloned/modified in short scopes; per-server lifecycle and per-session client locks remain around connect/disconnect, discovery, schema revalidation and RPC where serialization protects replacement/session/schema safety.
+- [x] Release MCP stale-session client lock after close and before the database cleanup update.
+- [x] Release TerminalState.sessions registry mutex while opening PTY and spawning the shell; add a shared creation_gate so concurrent creates still reserve capacity serially.
+- [ ] Measure lock contention, terminal creation latency, MCP RPC wait and Computer Control dispatch latency on Windows/WebView2. Source inspection alone cannot establish runtime performance.
+
+**Review boundary:** source-level lock lifetime/ownership review only; no runtime measurements, stress tests, Rust build or concurrency tests executed.
