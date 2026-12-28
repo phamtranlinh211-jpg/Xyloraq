@@ -68,7 +68,16 @@ export interface ProviderChatRequest {
   messages: Array<{ role: "user" | "assistant"; content: string }>;
 }
 
+export type UiDiagnosticAction =
+  | "navigate"
+  | "new_chat"
+  | "chat_submit"
+  | "stop_generation"
+  | "search_open"
+  | "diagnostics_preview";
+
 export interface TauriCommandMap {
+  record_ui_event: { args: { action: UiDiagnosticAction }; result: void };
   get_diagnostics_preview: { args: NoArgs; result: DiagnosticsPreview };
   export_diagnostics: { args: { confirmed: boolean }; result: string | null };
   get_runtime_info: { args: NoArgs; result: NativeRuntimeInfo };
