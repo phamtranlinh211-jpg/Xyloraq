@@ -1889,3 +1889,5 @@ Acceptance:
 - [x] Extend UI consistency guards and negative fixtures for stale/deleted IDs and premature writes.
 - [x] Align the positive last-workspace fixture's reader signature with the typed TypeScript helper so the self-test exercises the actual contract.
 - [!] Restore panel width/layout remains open; no conversation content, credentials or other message data is stored in WebView preferences.
+
+- [x] Stop the async startup restore from marking workspace restoration complete after the App effect has been cleaned up/unmounted.

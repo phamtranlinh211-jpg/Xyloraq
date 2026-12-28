@@ -448,6 +448,7 @@ export default function App() {
             : undefined;
           if (savedProject) setActiveProjectId(savedProject.id);
         }
+        if (!active) return;
         setWorkspaceRestoreComplete(true);
       } catch (error) {
         if (active) {

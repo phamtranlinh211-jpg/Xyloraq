@@ -1480,3 +1480,8 @@ Commit `73a5954` passed Quality checks #283 (including UI consistency check/self
 ### Last-workspace restore fixture signature correction — 28/12/2026
 
 Quality checks #286 passed the source checker but the UI consistency self-test rejected its valid fixture. The new fixture modeled `readLastWorkspaceIdentifier(storageKey)` without the explicit TypeScript types, while the source contract checks for `readLastWorkspaceIdentifier(storageKey: string): string | null`. Đã khớp chữ ký fixture với source helper; không thay đổi restore logic.
+
+
+### Last workspace startup cleanup guard — 28/12/2026
+
+Đã thêm `if (!active) return` ngay trước `setWorkspaceRestoreComplete(true)`. Nếu App bị unmount trong lúc load conversation hoặc đánh dấu interrupted messages, startup effect sẽ không cập nhật completion state sau cleanup. UI checker có assertion và negative fixture cho trường hợp bỏ guard này.
