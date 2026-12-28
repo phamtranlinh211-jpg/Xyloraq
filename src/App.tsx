@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
 import { useAppPreferences } from "./lib/useAppPreferences";
-import { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";
+import { useWorkspacePersistence } from "./lib/useWorkspacePersistence";
 import { useToast } from "./lib/useToast";
 import { useProviderAccounts } from "./lib/useProviderAccounts";
 import { useWorkspaceCollections } from "./lib/useWorkspaceCollections";
 import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";
 import { useChatStreaming } from "./lib/useChatStreaming";
+import { useNativeRuntime } from "./lib/useNativeRuntime";
+import { mapPersistedMessages } from "./lib/mapPersistedMessages";
 import { errorText } from "./lib/errorText";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ComputerControlPanel from "./components/ComputerControlPanel";
@@ -42,19 +44,6 @@ const pageLabels: Record<Page, string> = {
   terminal: "Terminal",
 };
 
-
-function mapPersistedMessages(data: ConversationData): ChatMessage[] {
-  return data.messages.map((message) => ({
-    id: message.id,
-    role: message.role,
-    content: message.content,
-    createdAt: message.createdAt,
-    status: message.status === "streaming" ? "error" : message.status,
-    errorMessage: message.status === "streaming"
-      ? "Xyloraq was closed before this response finished. The saved partial output is preserved."
-      : message.errorMessage ?? undefined,
-  }));
-}
 
 export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
@@ -180,95 +169,20 @@ export default function App() {
     onToast: showToast,
   });
 
-  useEffect(() => {
-    let active = true;
-
-    async function initializeNativeRuntime() {
-      let invoke: typeof import("@tauri-apps/api/core").invoke;
-      try {
-        const core = await import("@tauri-apps/api/core");
-        if (!core.isTauri()) return;
-        invoke = core.invoke;
-        const info = await invoke<NativeRuntimeInfo>("get_runtime_info");
-        if (!active) return;
-        setRuntimeInfo(info);
-      } catch {
-        if (active) setRuntimeInfo(null);
-        return;
-      }
-
-      try {
-        const status = await invoke<StorageStatus>("get_storage_status");
-        if (!active) return;
-        setStorageStatus(status);
-        const recovery = await invoke<{ interruptedTasks: number; interruptedSteps: number; unknownToolOutcomes: number; unstartedActionsCancelled: number; pendingApprovalsCancelled: number }>("recover_agent_runtime");
-        if (recovery.interruptedTasks > 0 || recovery.interruptedSteps > 0 || recovery.unknownToolOutcomes > 0 || recovery.unstartedActionsCancelled > 0 || recovery.pendingApprovalsCancelled > 0) {
-          showToast(`Agent recovery: ${recovery.interruptedTasks} interrupted tasks, ${recovery.unknownToolOutcomes} uncertain outcomes, ${recovery.unstartedActionsCancelled} unclaimed actions cancelled, ${recovery.pendingApprovalsCancelled} pending approvals cancelled. Review before continuing.`);
-        }
-        const [projectList, conversationList, attachmentList] = await Promise.all([
-          invoke<ProjectRecord[]>("list_projects"),
-          invoke<ConversationSummary[]>("list_conversations", { projectId: null }),
-          invoke<AttachmentRecord[]>("list_attachments"),
-        ]);
-        if (!active) return;
-        setProjects(projectList);
-        setConversations(conversationList);
-        setAttachments(attachmentList);
-
-        const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);
-
-        if (initialConversation) {
-          const conversation = await invoke<ConversationData>("load_conversation", { conversationId: initialConversation.id });
-          if (!active) return;
-          const restored = mapPersistedMessages(conversation);
-          setActiveConversationId(conversation.conversation.id);
-          setActiveProjectId(conversation.conversation.projectId);
-          setMessages(restored);
-          const interrupted = conversation.messages.filter((message) => message.status === "streaming");
-          for (const message of interrupted) {
-            await invoke<void>("update_message", {
-              messageId: message.id,
-              content: message.content,
-              status: "error",
-              errorMessage: "Xyloraq was closed before this response finished. The saved partial output is preserved.",
-            }).catch(() => undefined);
-          }
-        } else if (savedProject) {
-          setActiveProjectId(savedProject.id);
-        }
-        if (!active) return;
-        setWorkspaceRestoreComplete(true);
-      } catch (error) {
-        if (active) {
-          setStorageStatus(null);
-          showToast(`Local storage could not be initialized: ${errorText(error)}`);
-        }
-      }
-
-      try {
-        const status = await invoke<ProviderStatus>("get_provider_status");
-        if (!active) return;
-        setProviderStatus(status);
-      } catch (error) {
-        if (active) {
-          setProviderStatus({
-            credentialStoreAvailable: false,
-            openaiConfigured: false,
-            credentialError: errorText(error),
-          });
-        }
-      }
-
-      try {
-        await refreshProviderAccounts();
-      } catch (error) {
-        if (active) showToast(`Provider accounts could not be loaded: ${errorText(error)}`);
-      }
-    }
-
-    void initializeNativeRuntime();
-    return () => { active = false; };
-  }, [refreshProviderAccounts, showToast]);
+  useNativeRuntime({
+    refreshProviderAccounts,
+    setRuntimeInfo,
+    setProviderStatus,
+    setStorageStatus,
+    setProjects,
+    setConversations,
+    setAttachments,
+    setActiveConversationId,
+    setActiveProjectId,
+    setMessages,
+    setWorkspaceRestoreComplete,
+    onToast: showToast,
+  });
 
   const startNewChat = useCallback(async () => {
     if (activeRequestId) {
