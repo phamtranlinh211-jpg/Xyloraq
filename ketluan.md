@@ -1987,11 +1987,13 @@ Retry cập nhật chính bản ghi assistant cũ (`messageId` giữ nguyên), g
 
 Đã hoàn thiện phần source cho các màn hình hiện có:
 
-- PageHeading gom eyebrow, tiêu đề, mô tả và vùng trailing context; sử dụng trên Secondary pages, Tasks, Terminal và Computer Control.
+- PageHeading gom eyebrow, tiêu đề, mô tả, trailing context và active project/workspace chip; context hiển thị đúng trên Library, Plugins, Tasks và Terminal.
 - PageStateNotice phân biệt loading, unavailable, empty và error; lỗi có thông báo accessible và nút retry khi có handler an toàn.
 - Projects và Library không hiển thị empty state trước khi native workspace restore xong. Lỗi truy vấn dữ liệu được hiển thị và có thể thử tải lại các bản ghi local.
 - Tasks, Plugins và Computer Control có trạng thái lỗi tải riêng; Computer Control không giả định control đã disabled khi status chưa được đọc, có nút refresh status.
-- Search dialog và MCP launch dialog dùng token chiều rộng chung; header và state notice wrap ở viewport nhỏ.
-- Ctrl+K bổ sung lệnh theo trang: focus Provider Hub setup, mở form cấu hình MCP (không tự chạy process), scan Skills, start Terminal session theo project đang chọn, capture một lần chỉ khi Computer Control status đã xác nhận enabled, và Emergency Stop gọi native command đã có. Các bước approval hiện hữu vẫn giữ nguyên.
+- Search dialog và MCP launch dialog dùng token chiều rộng chung; header và state notice wrap ở viewport nhỏ. Toolbars hiện có giữ cơ chế wrap theo không gian sẵn có.
+- Ctrl+K bổ sung lệnh theo trang: focus Provider Hub setup, mở form cấu hình MCP (không tự chạy process), scan Skills, start Terminal session theo project đang chọn, capture một lần chỉ khi Computer Control status đã xác nhận enabled, và Emergency Stop gọi native command đã có rồi báo sự kiện cho panel hiện tại. Các bước approval hiện hữu vẫn giữ nguyên.
 
-**Phần chưa thể tuyên bố hoàn tất:** Library hiện mới lưu local file path + metadata; chưa đọc/trích xuất nội dung và chưa đính kèm nội dung vào model prompt. Chưa có right-side inspector/selection detail surface để triển khai hợp lý. Windows runtime, Narrator, screen-reader, focus restore, DPI và visual acceptance cần được thực hiện ở đợt test tổng hợp. Không chạy test script, CI hay Windows build trong giai đoạn triển khai này.
+**Phần được giữ ngoài phạm vi P2 source:** Library chỉ lưu local file path + metadata, không đọc/trích xuất nội dung và không đính kèm nội dung vào model prompt; chưa có provider-native file-input contract. Right-side inspector chưa có surface/selection detail hiện hữu để triển khai, nên layout preference được giữ lại đến khi có panel thật.
+
+**P2 Exit còn chờ nghiệm thu Windows:** kiểm tra đủ các page, keyboard/Narrator/focus return, clipping/overlap ở 980 px, các breakpoint và DPI/theme thực tế. Không chạy test script, CI hay Windows build trong giai đoạn triển khai này theo kế hoạch test tổng hợp.
