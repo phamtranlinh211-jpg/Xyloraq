@@ -255,7 +255,7 @@ export default function SettingsPage({
               <div className="setting-row">
                 <div className="setting-row-label">
                   <strong>Local diagnostics</strong>
-                  <small>Includes app/WebView2 versions, migration version, aggregate provider/MCP counts and redacted operation events. Prompts, file contents, API keys and filesystem paths are excluded.</small>
+                  <small>Includes app/WebView2 versions, migration version, aggregate provider/MCP counts and redacted operation events. Provider connectivity is not probed, and database integrity is not scanned by this preview. Prompts, file contents, API keys and filesystem paths are excluded.</small>
                 </div>
                 <button className="secondary-button" type="button" onClick={() => void loadDiagnosticsPreview()} disabled={!runtimeReady || diagnosticsBusy !== null}>
                   <RefreshCw size={13} className={diagnosticsBusy === "preview" ? "spin" : ""} />
@@ -268,6 +268,8 @@ export default function SettingsPage({
                     <span>Generated {new Date(diagnosticsPreview.generatedAtMs).toLocaleString()}</span>
                     <span>{diagnosticsPreview.recentEvents.length} recent events</span>
                     <span>{diagnosticsPreview.storage.ready ? `Database schema ${diagnosticsPreview.storage.schemaVersion ?? "unknown"}` : "Database not initialized"}</span>
+                    <span>Integrity check: not run</span>
+                    <span>Provider connection: not probed</span>
                   </div>
                   <pre className="diagnostics-preview-json">{JSON.stringify(diagnosticsPreview, null, 2)}</pre>
                   <div className="diagnostics-preview-actions">
