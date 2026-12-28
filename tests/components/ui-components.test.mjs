@@ -89,10 +89,12 @@ test("TitleBar exposes named window controls and dispatches their callbacks", ()
 });
 
 test("Sidebar keeps collapsed navigation names and selection state accessible", () => {
-  const calls = { navigated: [], projects: [], conversations: [], cleared: 0, newChats: 0 };
+  const calls = { navigated: [], projects: [], conversations: [], cleared: 0, newChats: 0, widths: [] };
   const props = {
     activePage: "accounts",
     collapsed: true,
+    expandedWidth: 256,
+    onExpandedWidthChange: (width) => { calls.widths.push(width); },
     activeConversationId: "conversation-1",
     activeProjectId: "project-1",
     conversations: [{ id: "conversation-1", title: "Release review" }],
@@ -109,6 +111,21 @@ test("Sidebar keeps collapsed navigation names and selection state accessible", 
   assert.equal(findButton(tree, "Open project Xyloraq").props["aria-pressed"], true);
   assert.equal(findButton(tree, "Open conversation Release review").props["aria-pressed"], true);
   assert.ok(findElement(tree, (element) => element.type === "aside" && element.props["aria-label"] === "Application sidebar", "named sidebar landmark"));
+  const collapsedResizeHandle = findElement(tree, (element) => element.props.role === "separator", "sidebar resize separator");
+  assert.equal(collapsedResizeHandle.props["aria-controls"], "main-sidebar");
+  assert.equal(collapsedResizeHandle.props["aria-valuemin"], 224);
+  assert.equal(collapsedResizeHandle.props["aria-valuemax"], 360);
+  assert.equal(collapsedResizeHandle.props.tabIndex, -1);
+
+  const expandedTree = Sidebar({ ...props, collapsed: false });
+  const resizeHandle = findElement(expandedTree, (element) => element.props.role === "separator", "expanded sidebar resize separator");
+  assert.equal(resizeHandle.props["aria-valuenow"], 256);
+  assert.equal(resizeHandle.props.tabIndex, 0);
+  resizeHandle.props.onKeyDown({ key: "ArrowRight", shiftKey: false, preventDefault() {} });
+  resizeHandle.props.onKeyDown({ key: "ArrowLeft", shiftKey: true, preventDefault() {} });
+  resizeHandle.props.onKeyDown({ key: "Home", shiftKey: false, preventDefault() {} });
+  resizeHandle.props.onKeyDown({ key: "End", shiftKey: false, preventDefault() {} });
+  assert.deepEqual(calls.widths, [264, 232, 224, 360]);
 
   findButton(tree, "New chat").props.onClick();
   findButton(tree, "Tasks").props.onClick();
