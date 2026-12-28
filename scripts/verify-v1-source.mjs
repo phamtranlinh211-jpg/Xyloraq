@@ -35,6 +35,8 @@ function validateSnapshot({ packageVersion, cargoVersion, tauriVersion, npmVersi
   requireCheck(/^permissions:\s*\{\s*\}\s*$/m.test(workflow),
     'Workflow token permissions must default to none.');
   requireCheck(workflow.includes('draft: true'), 'Stable publication must remain draft-only.');
+  requireCheck(workflow.includes('XYLORA_RELEASE_CHANNEL: stable'),
+    'Signed release builds must be labelled stable.');
 
   return errors;
 }
@@ -96,6 +98,7 @@ for (const required of [
   'scripts/check-ui-consistency.mjs', 'scripts/check-provider-credential-flow.mjs', 'scripts/check-agent-planner.mjs', 'scripts/check-agent-tool-calling.mjs', 'scripts/check-tool-gateway.mjs', 'scripts/check-skill-runtime.mjs',
   'scripts/check-skill-reference-runtime.mjs', 'scripts/check-agent-evaluations.mjs', 'tests/agent-evaluation-cases.json', 'scripts/check-github-actions-pinning.mjs', 'scripts/verify-release-artifacts.mjs',
   'scripts/build-release.ps1', 'scripts/package-windows-installers.ps1', 'scripts/check-windows-installer.mjs',
+  'src-tauri/src/diagnostics.rs',
 ]) {
   if (!fs.existsSync(path.join(root, required))) errors.push(`Required source/release file is missing: ${required}.`);
 }
