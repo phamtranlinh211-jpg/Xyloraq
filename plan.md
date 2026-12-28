@@ -717,14 +717,17 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 
 ### Ordered workstreams
 
-#### P0 — Measure and establish the visual baseline
+#### P0 — Establish the source and measurement baseline
 
-1. Capture all nine implemented pages—Chat, Projects, Library, Plugins, Accounts, Settings, Tasks, Computer Control and Terminal—in light and dark themes at 1440×920.
-2. Capture focused layout screenshots for Chat, Tasks, Terminal and Computer Control at 980×660, 1280×800 and 1920×1080; inspect at Windows display scaling 100%, 125% and 150%.
-3. Use `scripts/measure-ui-baseline.ps1` on the target Windows PC to capture labelled screenshots, DPI/monitor and hardware metadata, cold-start-to-user-ready timing, and one-second CPU/working-set/private-memory samples for the Xyloraq process tree. Record page-switch latency, chat streaming responsiveness and large-history/log behavior during the labelled capture windows. Keep output local and review/redact screenshots before sharing.
-4. Create a small issue inventory for truncation, overflow, clipped dialogs, focus visibility, inconsistent spacing, loading/error/empty states and keyboard navigation. For memory comparisons, include the whole WebView2 process group when reviewing process measurements.
+1. Inventory all nine implemented pages and identify the primary workspace components and shared page surfaces.
+2. Record the native window geometry, sidebar/title-bar dimensions, stylesheet/type declaration counts, responsive breakpoints, motion declarations, theme-token contrast triage and current test-tooling coverage.
+3. Audit the relevant source paths for keyboard shortcuts, dialog focus handling, popovers, Chat scroll-follow behavior, typography hotspots and hidden Terminal initialization. Keep source-confirmed risks separate from runtime-confirmed defects.
+4. Provide a repeatable Windows collector at `scripts/measure-ui-baseline.ps1` for labelled screenshots, monitor/DPI and hardware metadata, user-confirmed startup-ready timing, and process-tree CPU/memory samples. Validate PowerShell syntax and the Win32 interop declarations in Windows CI.
+5. Record the exact runtime checks that cannot be performed from repository access alone, together with collector limitations, in `ketluan.md`. Do not invent screenshots, measurements, accessibility results or performance targets.
 
-**Exit:** the screenshots and metrics exist, and every later visual/performance change can be compared with the same baseline. Do not set a memory target from Reddit anecdotes or compare only the main Xyloraq process while ignoring WebView2 child processes.
+**Exit — repository scope:** the nine-page/source inventory, static metrics, contrast triage, source-level interaction risk list and available CI baseline are documented; the collector is committed; Windows CI validates its PowerShell syntax and native interop declarations; the remaining machine-specific checks and their limitations are explicitly recorded in `ketluan.md`.
+
+**Deferred validation — not a repository P0 blocker:** screenshots across light/dark themes, window sizes and Windows scaling; real keyboard/screen-reader walkthroughs; startup/navigation/streaming responsiveness; CPU/RAM for the full WebView2 process group; and large-history/log behavior require an interactive Windows desktop and a representative workload. Revisit these when that environment is available and before claiming measured performance or final UI accessibility acceptance. P1 may proceed from the documented source baseline, with changes kept incremental and later checked against the real UI.
 
 #### P1 — Build the Xyloraq design system
 
