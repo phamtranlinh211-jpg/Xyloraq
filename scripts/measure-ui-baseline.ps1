@@ -55,6 +55,15 @@ namespace Xyloraq.Baseline
         public int Bottom;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
     public static class NativeMethods
     {
         [DllImport("user32.dll", SetLastError = true)]
@@ -63,11 +72,14 @@ namespace Xyloraq.Baseline
         [DllImport("user32.dll")]
         public static extern bool SetForegroundWindow(IntPtr hWnd);
 
-        [DllImport("user32.dll")]
-        public static extern IntPtr GetConsoleWindow();
-
         [DllImport("user32.dll", SetLastError = true)]
         public static extern uint GetDpiForWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);
     }
 }
 "@
@@ -160,7 +172,6 @@ catch {
     $osBuild = $null
 }
 
-$consoleHandle = [Xyloraq.Baseline.NativeMethods]::GetConsoleWindow()
 $captures = [System.Collections.Generic.List[object]]::new()
 $logicalProcessorCount = [Math]::Max(1, [Environment]::ProcessorCount)
 $sessionCreatedAt = [DateTime]::UtcNow.ToString("o")
@@ -258,6 +269,25 @@ while ($true) {
     }
     if ($dpi -lt 72) { $dpi = 96 }
     $displayScalePercent = [Math]::Round(($dpi / 96.0) * 100, 1)
+
+    $monitorBounds = $null
+    $monitorHandle = [Xyloraq.Baseline.NativeMethods]::MonitorFromWindow($windowHandle, 2)
+    if ($monitorHandle -ne [IntPtr]::Zero) {
+        $monitorInfo = New-Object Xyloraq.Baseline.MONITORINFO
+        $monitorInfo.cbSize = [System.Runtime.InteropServices.Marshal]::SizeOf($monitorInfo)
+        if ([Xyloraq.Baseline.NativeMethods]::GetMonitorInfo($monitorHandle, [ref]$monitorInfo)) {
+            $monitorBounds = [ordered]@{
+                left = $monitorInfo.rcMonitor.Left
+                top = $monitorInfo.rcMonitor.Top
+                right = $monitorInfo.rcMonitor.Right
+                bottom = $monitorInfo.rcMonitor.Bottom
+                width = $monitorInfo.rcMonitor.Right - $monitorInfo.rcMonitor.Left
+                height = $monitorInfo.rcMonitor.Bottom - $monitorInfo.rcMonitor.Top
+                workAreaWidth = $monitorInfo.rcWork.Right - $monitorInfo.rcWork.Left
+                workAreaHeight = $monitorInfo.rcWork.Bottom - $monitorInfo.rcWork.Top
+            }
+        }
+    }
 
     $captureNumber++
     $captureStamp = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -380,16 +410,15 @@ while ($true) {
         }
         windowDpi = [int]$dpi
         displayScalePercent = $displayScalePercent
+        monitor = $monitorBounds
         performance = $summary
     })
 
     Save-SessionIndex
     Write-Host ("Finished {0}: avg CPU {1}% of machine, peak working set {2} MB, peak private memory {3} MB." -f $safeLabel, $summary.averageCpuPercentMachine, $summary.peakWorkingSetMB, $summary.peakPrivateMemoryMB)
 
-    if ($consoleHandle -ne [IntPtr]::Zero) {
-        [void][Xyloraq.Baseline.NativeMethods]::SetForegroundWindow($consoleHandle)
-    }
-}
+    Write-Host "Sampling finished. Switch back to this PowerShell terminal for the next label."
+    try { [Console]::Beep(880, 180) } catch { }
 
 Save-SessionIndex
 Write-Host ""

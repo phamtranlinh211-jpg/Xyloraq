@@ -772,7 +772,7 @@ Không có phiên Windows đang chạy trong môi trường thao tác repository
 ### Công cụ ghi nhận
 
 - Chụp ảnh cửa sổ Xyloraq đang hiển thị theo nhãn do người dùng đặt; không tự động click, điều hướng hoặc thay đổi nội dung.
-- Ghi kích thước/địa chỉ cửa sổ và DPI của cửa sổ, từ đó tính tỷ lệ scale.
+- Ghi kích thước/địa chỉ cửa sổ, vùng monitor chứa cửa sổ (cả monitor/work area) và DPI của cửa sổ, từ đó tính tỷ lệ scale.
 - Ghi OS/build, phiên bản app, tình trạng Authenticode và PID chính.
 - Mỗi giây lấy mẫu process tree bắt đầu từ PID Xyloraq: số tiến trình, tổng Working Set, tổng Private Memory và CPU quy đổi theo tổng số logical processors của máy.
 - Ghi kết quả vào `session.json`, `performance-samples.csv` và PNG trong thư mục local dưới `%LOCALAPPDATA%\Xyloraq\P0-Baseline\...`. Script không upload dữ liệu.
@@ -788,7 +788,7 @@ Không có phiên Windows đang chạy trong môi trường thao tác repository
    .\scripts\measure-ui-baseline.ps1 -ExecutablePath $exe -Launch -SampleSeconds 30
    ```
 3. Khi script hỏi, đợi giao diện thực sự sẵn sàng rồi xác nhận. Với mỗi ảnh, chuyển Xyloraq đến trang/theme/kích thước mong muốn trước khi nhập nhãn, ví dụ `Chat-Light-1440x920`. Trong thời gian đo 30 giây, có thể tiếp tục thao tác để ghi nhận workload.
-4. Nhập `Q` để kết thúc. Xem lại ảnh và loại bỏ nội dung cá nhân trước khi gửi kết quả.
+4. Khi mỗi lượt lấy mẫu kết thúc, script phát một tiếng beep; chuyển về PowerShell để nhập nhãn tiếp theo. Nhập `Q` để kết thúc. Xem lại ảnh và loại bỏ nội dung cá nhân trước khi gửi kết quả.
 
 Có thể dùng `-SampleSeconds 60` cho lượt đo dài hơn hoặc `-OutputDirectory` để chọn nơi lưu khác. Chạy riêng từng session khi thay đổi cấu hình máy, Windows scale hoặc phiên bản app.
 
