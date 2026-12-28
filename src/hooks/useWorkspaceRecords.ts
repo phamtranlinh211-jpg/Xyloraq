@@ -4,6 +4,7 @@ import type {
   ConversationSummary,
   ProjectRecord,
 } from "../lib/types";
+import { loadNativeBridge } from "../lib/nativeBridge";
 
 interface UseWorkspaceRecordsOptions {
   showToast: (message: string) => void;
@@ -17,25 +18,25 @@ export function useWorkspaceRecords({ showToast }: UseWorkspaceRecordsOptions) {
   const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null);
 
   const refreshConversations = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) return [] as ConversationSummary[];
-    const list = await invoke<ConversationSummary[]>("list_conversations", { projectId: null });
+    const list = await invoke("list_conversations", { projectId: null });
     setConversations(list);
     return list;
   }, []);
 
   const refreshProjects = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) return [] as ProjectRecord[];
-    const list = await invoke<ProjectRecord[]>("list_projects");
+    const list = await invoke("list_projects");
     setProjects(list);
     return list;
   }, []);
 
   const refreshAttachments = useCallback(async () => {
-    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    const { invoke, isTauri } = await loadNativeBridge();
     if (!isTauri()) return [] as AttachmentRecord[];
-    const list = await invoke<AttachmentRecord[]>("list_attachments");
+    const list = await invoke("list_attachments");
     setAttachments(list);
     return list;
   }, []);
