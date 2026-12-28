@@ -151,7 +151,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 ### P3 — Shared motion tokens and transitions — 28/12/2026
 - [x] Keep the response Stop action immediate: no inherited send-button transition or hover transform; its semantic Danger color remains unchanged.
-- [x] Scope the filled-danger regression assertion to its own .danger-button rule block so other legitimate Danger buttons (such as Stop response) cannot mask a style regression.
+- [x] Scope the filled-danger regression assertion to any .danger-button rule block that contains the required background/foreground tokens; ignore geometry-only shared declarations and other Stop button rules.
 - [x] Add 5 px/8 px motion-distance tokens alongside the existing 120/160/220 ms duration and standard-easing tokens.
 - [x] Move TitleBar controls, starter cards, composer, Agent task cards/progress, Search/MCP dialogs, toast and MCP server cards to the shared duration/easing/distance tokens.
 - [x] Keep status spinners as continuous status indicators; this slice does not change their timing.

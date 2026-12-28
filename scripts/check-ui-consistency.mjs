@@ -169,9 +169,11 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && styles.includes('.feature-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }')
     && secondaryPage.includes('<h3 title={project.name}>{project.name}</h3>'),
     'The 980–1050 px desktop layout must prevent long context/project labels and card metadata from overflowing.');
-  const filledDangerRule = styles.match(/\.danger-button\s*\{([^}]*)\}/)?.[1] ?? "";
-  requireCheck(filledDangerRule.includes('background: var(--action-stop-bg);')
-    && filledDangerRule.includes('color: var(--action-stop-text);')
+  const filledDangerRules = [...styles.matchAll(/\.danger-button\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  requireCheck(filledDangerRules.some((rule) =>
+    rule.includes('background: var(--action-stop-bg);')
+    && rule.includes('color: var(--action-stop-text);')
+  )
     && styles.includes('.secondary-button.danger-outline {')
     && styles.includes('border-color: var(--action-danger-border);')
     && styles.includes('color: var(--action-danger-text);')
