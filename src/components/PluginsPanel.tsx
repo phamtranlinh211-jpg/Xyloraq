@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import type { McpApprovalRecord, McpServerRecord, McpToolRecord, SkillContent, SkillRecord } from "../lib/ipcTypes";
 import { invokeTyped } from "../lib/tauriCommands";
 import {
   AlertTriangle,
@@ -24,63 +25,6 @@ import {
 } from "lucide-react";
 
 type ExtensionTab = "mcp" | "skills";
-
-interface McpServerRecord {
-  id: string;
-  name: string;
-  transport: string;
-  command: string;
-  args: string[];
-  workingDirectory: string | null;
-  envKeys: string[];
-  enabled: boolean;
-  trusted: boolean;
-  connected: boolean;
-  toolCount: number;
-  createdAt: number;
-  updatedAt: number;
-}
-
-interface McpToolRecord {
-  id: string;
-  serverId: string;
-  toolName: string;
-  title: string | null;
-  description: string | null;
-  inputSchema: Record<string, unknown>;
-  annotations: Record<string, unknown> | null;
-  discoveredAt: number;
-}
-
-interface McpApprovalRecord {
-  id: string;
-  serverId: string;
-  toolName: string;
-  argumentsJson: string;
-  status: string;
-  resultJson: string | null;
-  errorMessage: string | null;
-  createdAt: number;
-  updatedAt: number;
-}
-
-interface SkillRecord {
-  id: string;
-  name: string;
-  description: string;
-  scope: "user" | "project" | "app";
-  projectId: string | null;
-  sourcePath: string;
-  trusted: boolean;
-  enabled: boolean;
-  compatibility: string | null;
-  lastScannedAt: number;
-}
-
-interface SkillContent {
-  skill: SkillRecord;
-  content: string;
-}
 
 interface PluginsPanelProps {
   runtimeReady: boolean;
