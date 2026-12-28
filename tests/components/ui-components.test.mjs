@@ -7,11 +7,15 @@ import { createTsxRuntime } from "../helpers/tsxRuntime.mjs";
 const runtime = await createTsxRuntime();
 after(() => runtime.dispose());
 
-const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }] = await Promise.all([
+await runtime.copy("src/lib/paletteSearch.mjs");
+const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
   runtime.load("src/components/TitleBar.tsx"),
   runtime.load("src/components/Sidebar.tsx"),
   runtime.load("src/components/SearchPalette.tsx"),
+  runtime.load("src/lib/searchPaletteModel.ts"),
+  runtime.load("src/lib/focusManagement.ts"),
 ]);
+const { canReceiveFocus, restoreFocus } = focusManagement;
 
 function collectElements(node, output = []) {
   if (Array.isArray(node)) {
@@ -193,4 +197,112 @@ test("Search Palette handles closed and no-result states", () => {
     hasQuery: true,
     announcement: "No results for missing.",
   })), /No matching pages, projects, conversations or actions\./);
+});
+
+
+test("Search result model ranks all domains, applies result caps and announces empty states", () => {
+  const projects = Array.from({ length: 8 }, (_, index) => ({
+    id: "project-" + index,
+    name: "Task workspace " + index,
+    rootPath: "C:\\Work\\Task-" + index,
+  }));
+  const conversations = Array.from({ length: 10 }, (_, index) => ({
+    id: "conversation-" + index,
+    title: "Task conversation " + index,
+    preview: "Task review",
+    messageCount: 1,
+    projectId: projects[index % projects.length].id,
+  }));
+  const actions = Array.from({ length: 11 }, (_, index) => ({
+    id: "action-" + index,
+    label: "Task action " + index,
+    detail: "Open task workspace",
+    keywords: "task planner",
+  }));
+  const result = buildSearchPaletteResults({
+    query: "task",
+    pageEntries: [["tasks", "Tasks"], ["accounts", "Accounts"]],
+    projects,
+    conversations,
+    actions,
+  });
+
+  assert.equal(result.normalizedSearchQuery, "task");
+  assert.deepEqual(result.filteredSearchPages.map(([, label]) => label), ["Tasks"]);
+  assert.equal(result.filteredSearchProjects.length, 6);
+  assert.equal(result.filteredSearchConversations.length, 8);
+  assert.equal(result.filteredSearchActions.length, 9);
+  assert.equal(result.searchResultCount, 24);
+  assert.equal(result.searchResultAnnouncement, "24 results for task.");
+
+  const accentResult = buildSearchPaletteResults({
+    query: "DANG",
+    pageEntries: [],
+    projects: [{ id: "accent", name: "Đặng Tools", rootPath: "C:\\Work\\Dang" }],
+    conversations: [],
+    actions: [],
+  });
+  assert.deepEqual(accentResult.filteredSearchProjects.map((project) => project.id), ["accent"]);
+
+  const emptyQuery = buildSearchPaletteResults({
+    query: "  ",
+    pageEntries: [["tasks", "Tasks"], ["accounts", "Accounts"]],
+    projects,
+    conversations,
+    actions,
+  });
+  assert.equal(emptyQuery.searchResultCount, 2);
+  assert.equal(emptyQuery.searchResultAnnouncement, "Search ready. 2 pages available. Type to search projects, conversations and actions.");
+
+  const noResults = buildSearchPaletteResults({
+    query: "missing",
+    pageEntries: [["tasks", "Tasks"]],
+    projects: [],
+    conversations: [],
+    actions: [],
+  });
+  assert.equal(noResults.searchResultCount, 0);
+  assert.equal(noResults.searchResultAnnouncement, "No results for missing.");
+});
+
+test("Focus restoration rejects invalid targets and uses a valid fallback", () => {
+  function makeTarget({ connected = true, disabled = false, hidden = false } = {}) {
+    return {
+      isConnected: connected,
+      focusCount: 0,
+      matches(selector) {
+        assert.equal(selector, ":disabled");
+        return disabled;
+      },
+      closest(selector) {
+        assert.equal(selector, '[hidden], [inert], [aria-hidden="true"]');
+        return hidden ? {} : null;
+      },
+      focus() {
+        this.focusCount += 1;
+      },
+    };
+  }
+
+  const active = makeTarget();
+  assert.equal(canReceiveFocus(active), true);
+  restoreFocus(active);
+  assert.equal(active.focusCount, 1);
+
+  for (const invalid of [
+    makeTarget({ connected: false }),
+    makeTarget({ disabled: true }),
+    makeTarget({ hidden: true }),
+  ]) {
+    assert.equal(canReceiveFocus(invalid), false);
+    const fallback = makeTarget();
+    restoreFocus(invalid, fallback);
+    assert.equal(invalid.focusCount, 0);
+    assert.equal(fallback.focusCount, 1);
+  }
+
+  const disabledFallback = makeTarget({ disabled: true });
+  restoreFocus(makeTarget({ connected: false }), disabledFallback);
+  assert.equal(disabledFallback.focusCount, 0);
+  assert.equal(canReceiveFocus(null), false);
 });

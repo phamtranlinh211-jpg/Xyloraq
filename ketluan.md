@@ -2264,3 +2264,10 @@ Terminal approval dialog dùng region Project checks đã có heading và `tabIn
 Suite component kiểm tra TitleBar (nút sidebar/window/search/notification và callback), Sidebar (accessible names khi collapsed, current/pressed state, callback điều hướng/project/conversation), Search Palette (dialog/input descriptions, live status, 4 result groups, callback mở action/page/project/conversation, backdrop dismissal và empty/closed states). Các component này là presentation components không dùng hook; callback props được gọi trực tiếp trên React elements và SSR markup được kiểm tra để xác nhận output.
 
 Trong lúc rà source, phát hiện và sửa một biểu thức `requireCheck` bị lặp ở Terminal focus-trap guard trong `scripts/check-ui-consistency.mjs`. Đã mở rộng checker để bảo vệ runner/test coverage. Không chạy bất kỳ checker, component test, build hoặc typecheck nào; component suite cũng chưa đưa vào CI cho đến lượt xác minh tổng hợp theo yêu cầu.
+
+
+### P5 — Search model and focus utility tests — 28/12/2026
+
+Bổ sung component-test helper để load `.ts` trong `src/lib` và copy file `.mjs` cục bộ được allow-list vào cây temp, sau đó xóa khi suite kết thúc. Test Search Palette model kiểm tra xếp hạng Pages/Projects/Conversations/Actions, các giới hạn 6/8/9, result count và announcement, Vietnamese `đ` normalization, truy vấn rỗng và không có kết quả. Test `focusManagement` kiểm tra target attached hợp lệ, detached/disabled/hidden không hợp lệ, fallback được dùng và fallback không hợp lệ thì không gọi focus.
+
+Source checker có thêm coverage guards và negative fixtures cho việc mất search cap/focus fallback. Các fixture là object logic, chưa phải browser DOM thật. Không chạy `test:components`, checker, build hay typecheck; WebView2 focus, thứ tự Tab thực tế, screen reader và Tauri dialogs vẫn cần xác minh sau.

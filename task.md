@@ -2368,3 +2368,13 @@ Acceptance:
 - [!] Do not run this suite, checker, build or typecheck yet. It is intentionally not added to the CI workflow until the owner requests the consolidated test pass.
 
 **Boundary:** these first component tests invoke the three pure presentation components and inspect React elements/SSR output. Hook lifecycle, DOM focus traps, browser accessibility scans and native Tauri journeys remain future test layers; the initial suite does not claim to cover them.
+
+
+#### P5 slice 6 — Search model and focus helper tests — 28/12/2026
+- [x] Extend the local TSX runtime loader to transpile application library `.ts` modules and copy only the required local `.mjs` helper into its isolated temp tree.
+- [x] Add Search Palette model tests for page/project/conversation/action ranking, 6/8/9 result caps, combined result counts, Vietnamese `đ` normalization, empty query and zero-result announcements.
+- [x] Add focus helper tests for attached, detached, disabled and hidden targets, fallback restoration and invalid fallback rejection.
+- [x] Extend source guards and negative fixtures so the search cap and focus fallback coverage cannot silently disappear.
+- [!] The suite remains unexecuted; no checker, test, build or typecheck command was run.
+
+**Boundary:** tests exercise pure result-model and focus-selection logic with small deterministic object fixtures; they do not simulate browser layout, a real focus order, Windows WebView2 or Native Tauri dialogs.

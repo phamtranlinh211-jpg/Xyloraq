@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as ts from "typescript";
@@ -10,13 +10,15 @@ export async function createTsxRuntime() {
   let disposed = false;
 
   async function load(relativePath) {
-    if (!relativePath.startsWith("src/components/") || !relativePath.endsWith(".tsx") || relativePath.includes("..")) {
+    const isComponent = relativePath.startsWith("src/components/") && relativePath.endsWith(".tsx");
+    const isLibraryModule = relativePath.startsWith("src/lib/") && relativePath.endsWith(".ts");
+    if ((!isComponent && !isLibraryModule) || relativePath.includes("..")) {
       throw new Error(`Only application component TSX modules can be loaded: ${relativePath}`);
     }
 
     const sourcePath = join(repositoryRoot, relativePath);
     const source = await readFile(sourcePath, "utf8");
-    const outputPath = join(runtimeRoot, relativePath.replace(/\.tsx$/, ".mjs"));
+    const outputPath = join(runtimeRoot, relativePath.replace(/\.(?:tsx|ts)$/, ".mjs"));
     const result = ts.transpileModule(source, {
       fileName: sourcePath,
       reportDiagnostics: true,
@@ -38,8 +40,20 @@ export async function createTsxRuntime() {
     return import(pathToFileURL(outputPath).href);
   }
 
+  async function copy(relativePath) {
+    if (!relativePath.startsWith("src/lib/") || !relativePath.endsWith(".mjs") || relativePath.includes("..")) {
+      throw new Error(`Only local library ESM helpers can be copied: ${relativePath}`);
+    }
+    const sourcePath = join(repositoryRoot, relativePath);
+    const outputPath = join(runtimeRoot, relativePath);
+    await mkdir(dirname(outputPath), { recursive: true });
+    await copyFile(sourcePath, outputPath);
+    return outputPath;
+  }
+
   return {
     load,
+    copy,
     async dispose() {
       if (disposed) return;
       disposed = true;

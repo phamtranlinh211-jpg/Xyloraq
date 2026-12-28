@@ -835,3 +835,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 component-test foundation (28/12/2026):** start with Node's built-in test runner and the already-installed TypeScript transpiler, avoiding added dependencies while the package lock stays unchanged. Component contracts exercise TitleBar, Sidebar and Search Palette presentation callbacks/ARIA semantics through React elements plus server-rendered markup. Keep hook lifecycle, actual DOM focus, axe scans and native Tauri E2E in distinct later layers. The new command is not wired into CI until the consolidated verification pass is authorized.
+
+
+**P5 test coverage follow-up (28/12/2026):** extend the dependency-free component suite with direct tests of the Search Palette result model (ranking domains, deterministic caps, counts, accent normalization, empty/no-result announcements) and the shared focus utility (detached/disabled/hidden targets and fallback). The runner can now transpile TS modules from `src/lib` and copy a narrowly allow-listed local ESM helper into its disposable runtime directory. These remain unit-level contracts, not browser focus or screen-reader tests.
