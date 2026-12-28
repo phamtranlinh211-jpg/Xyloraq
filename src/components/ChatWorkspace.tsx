@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import {
   ArrowUp,
   Bot,
+  ClipboardCopy,
   LoaderCircle,
   Square,
   ChevronDown,
   Code2,
   Layers,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -26,6 +28,7 @@ interface ChatWorkspaceProps {
   motionPreference: MotionPreference;
   onModeChange: (mode: WorkMode) => void;
   onSend: (message: string, model: string) => void;
+  onRetry: (message: string, assistantMessageId: string) => Promise<void>;
   onAttach: () => void;
   onNavigate: (page: Page) => void;
   onToast: (message: string) => void;
@@ -59,6 +62,7 @@ export default function ChatWorkspace({
   motionPreference,
   onModeChange,
   onSend,
+  onRetry,
   onAttach,
   onNavigate,
   onToast,
@@ -70,6 +74,7 @@ export default function ChatWorkspace({
   onStop,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
+  const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
@@ -86,6 +91,29 @@ export default function ChatWorkspace({
     [model.id, model.name, model.providerName, model.accountLabel].some((value) => value.toLowerCase().includes(modelSearch.toLowerCase())),
   );
   const selectedModelInfo = models.find((model) => model.key === selectedModel) ?? null;
+  const lastAssistantMessageId = [...messages].reverse().find((message) => message.role === "assistant")?.id ?? null;
+
+  async function copyMessage(content: string) {
+    try {
+      await window.navigator.clipboard.writeText(content);
+      onToast("Message copied to clipboard.");
+    } catch {
+      onToast("Could not access the clipboard. Check Xyloraq's clipboard permission and try again.");
+    }
+  }
+
+  async function retryMessage(content: string, assistantMessageId: string) {
+    if (!selectedModel || isStreaming || retryingMessageId) {
+      if (!selectedModel) onToast("Choose a connected model before retrying this response.");
+      return;
+    }
+    setRetryingMessageId(assistantMessageId);
+    try {
+      await onRetry(content, assistantMessageId);
+    } finally {
+      setRetryingMessageId(null);
+    }
+  }
 
   useEffect(() => {
     if (!modelMenuOpen) return;
@@ -228,7 +256,18 @@ export default function ChatWorkspace({
           </div>
         ) : (
           <div className="message-list">
-            {messages.map((message) => (
+            {messages.map((message, messageIndex) => {
+              const previousUserMessage = message.role === "assistant"
+                ? messages.slice(0, messageIndex).reverse().find((candidate) => candidate.role === "user")
+                : undefined;
+              const canRetry = message.role === "assistant"
+                && message.id === lastAssistantMessageId
+                && ["error", "cancelled"].includes(message.status)
+                && Boolean(previousUserMessage?.content.trim())
+                && Boolean(selectedModel)
+                && !isStreaming;
+
+              return (
               <article key={message.id} className={`message-row ${message.role}`}>
                 <div className={`message-avatar ${message.role}`}>
                   {message.role === "user" ? "B" : <Sparkles size={15} />}
@@ -238,9 +277,22 @@ export default function ChatWorkspace({
                   <div className={`message-text ${message.status === "error" ? "message-error" : ""}`}>{message.content || (message.status === "streaming" ? "Thinking..." : "")}</div>
                   {message.status === "cancelled" && <div className="message-status-note">Response stopped by you. Partial output is preserved.</div>}
                   {message.status === "error" && <div className="message-status-note error">{message.errorMessage || "The response did not complete successfully."}</div>}
+                  {message.content.trim() && message.status !== "streaming" && (
+                    <div className="message-actions">
+                      <button type="button" className="message-action-button" onClick={() => void copyMessage(message.content)} aria-label={`Copy ${message.role === "user" ? "your" : "Xyloraq's"} message`} title="Copy message">
+                        <ClipboardCopy size={13} /> Copy
+                      </button>
+                      {canRetry && previousUserMessage && (
+                        <button type="button" className="message-action-button" onClick={() => void retryMessage(previousUserMessage.content, message.id)} disabled={retryingMessageId !== null || isStreaming} aria-label="Retry response" title="Retry the last failed response">
+                          {retryingMessageId === message.id ? <LoaderCircle size={13} className="spin" /> : <RefreshCw size={13} />} Retry
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
