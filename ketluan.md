@@ -1022,3 +1022,13 @@ Các nhãn và mô tả người dùng đọc được chuyển về 11–12 px 
 ### P1 — Shared card radius scale — 28/12/2026
 
 Đã đưa radius các surface chính về `--radius-lg` (12 px): Settings sections, Provider/Project cards, Agent task cards, Computer cards/control bar, Terminal developer cards, Extension forms, MCP server detail và Skill cards. Các nested surfaces (Skill preview, Provider account row, Project permission subpanel) dùng `--radius-md` (8 px). Border, padding, shadow và layout được giữ nguyên.
+
+
+### P1 — Follow system surface consistency — 28/12/2026
+
+Đã rà các selector dark-only còn sót lại và xử lý các bề mặt chính:
+- New chat, shortcut hint, connection notice, info banner và Extension security note chuyển sang semantic surface/text/status tokens; bỏ các override `:root[data-theme='dark']` riêng, nên System-dark cũng nhận cùng palette.
+- Project artwork vẫn giữ gradient tối riêng ở Dark, đồng thời có selector tương ứng trong `@media (prefers-color-scheme: dark)` khi không có `data-theme`.
+- Các warning/approval panels ở Task, Terminal, MCP, Extension và Computer Control đã dùng status tokens ở mục trước.
+
+Sau rà soát, selector dark-only còn lại ngoài phần khai báo palette là project artwork; nó có cặp System-dark tương ứng. Theme preference vẫn chưa được lưu qua restart (P2). Đây là kiểm tra source selector, không thay thế việc chạy thật trên Windows Light/Dark/System.
