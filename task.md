@@ -353,6 +353,11 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Move page navigation and clearing current project/conversation context into `useAppNavigation` with the existing state setters.
 - [x] Keep the shared message list and page render tree owned by App; the hooks only own action boundaries.
 - [!] Verify close/maximize behavior and project-to-personal-workspace transitions in the final native/UI pass.
+#### P4 slice 19 — Search Palette actions — 28/12/2026
+- [x] Move context-sensitive action availability and dispatch for new chat, sidebar, stop, Terminal, personal workspace, Library and theme into `useSearchPaletteActions`.
+- [x] Promote `SearchPaletteAction` to the shared frontend type used by the action hook and presentation component.
+- [x] Keep query normalization, page/project/conversation ranking and announcement counts in App; only action definitions and dispatch move into the hook.
+- [!] Verify action availability as request/project/sidebar state changes and preserve toast/route side effects in the final UI pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
