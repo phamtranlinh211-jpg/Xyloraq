@@ -2083,3 +2083,16 @@ P3 source implementation đã khép lại:
 `App.tsx` hiện gọi hook và giữ vai trò composition root, nhận các giá trị/setter để truyền xuống shell/page. Giữ nguyên storage keys, giá trị fallback và ngưỡng width hiện có. Đã thêm source consistency guards cùng negative fixtures cho boundary/persistence.
 
 **Giới hạn:** đây là refactor quyền sở hữu state, không tự động đồng nghĩa giảm render, memory hay cold-start. Chưa đo performance và chưa chạy checker/build/test/CI. Các domain hook khác, CSS layers, Tauri IPC chuẩn hóa và profiling còn thuộc P4.
+
+
+## P4 — Chia stylesheet thành bốn layer lớn (28/12/2026)
+
+Đã tách stylesheet thành bốn file theo lớp tổng hợp:
+- `src/styles/tokens-base.css`: design tokens, nền tảng và reset.
+- `src/styles/shell-layout.css`: app shell, layout và các vùng làm việc chính.
+- `src/styles/feature-styles.css`: styles của các feature (Projects, Agent Tasks, Terminal, Provider Hub, Extensions, Computer Control, MCP).
+- `src/styles/shared-components.css`: shared components/overrides, accessibility và motion rules.
+
+`src/styles/index.css` vẫn là entry stylesheet duy nhất và chỉ import bốn layer theo đúng thứ tự cascade cũ. Đã ghép nội dung bốn layer và đối chiếu với stylesheet gốc: khớp byte-for-byte, không rewrite selector/declaration. UI consistency checker hiện đọc đủ bốn file, kiểm tra import order và có negative fixture.
+
+**Giới hạn:** chưa chạy Vite/Tauri production build hoặc kiểm tra rendering WebView2 theo yêu cầu giữ một đợt test cuối. Đây là refactor tổ chức source, không phải tối ưu hiệu năng đã đo.
