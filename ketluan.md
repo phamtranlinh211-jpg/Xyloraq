@@ -1912,3 +1912,13 @@ Quality #337 reported `Valid UI consistency fixture rejected` at the new live-re
 - Giữ spinner cho trạng thái đang xử lý; Stop response không có transition hoặc hover movement.
 
 **Giới hạn / chưa xác minh:** chưa đo frame time, CPU/GPU, WebView2 process memory hoặc paint cost trên máy Windows thật. Các kết quả source guard không chứng minh trải nghiệm mượt ở 100/125/150% scaling hay trên phần cứng yếu. Không thêm Motion for React vì chưa có shared-layout/gesture use case cần thư viện.
+
+
+### P4 — Preference domain extraction — 28/12/2026
+
+Đã tách nhóm state cấu hình giao diện khỏi `App.tsx` sang `src/lib/useAppPreferences.ts`:
+- Hook sở hữu lựa chọn theme (Light/Dark/System), motion (Follow system/Reduced/Full), trạng thái thu gọn sidebar và trạng thái system prefers-dark.
+- Các hàm đọc/validate localStorage, effect theo dõi `prefers-color-scheme`, cập nhật `document.documentElement.dataset` và lưu các preference được chuyển cùng state vào hook.
+- `App.tsx` chỉ nhận state/setter từ hook; các page, title bar, sidebar và Chat vẫn dùng cùng props/state như trước. Last-project/last-conversation restore chưa chuyển, để tách riêng thành workspace controller ở lát tiếp theo.
+
+**Giới hạn:** chưa chạy test/build theo yêu cầu gom kiểm tra một lần sau. Cần xác nhận typecheck và các thao tác đổi theme, motion, sidebar persistence trong lượt kiểm tra tổng hợp.
