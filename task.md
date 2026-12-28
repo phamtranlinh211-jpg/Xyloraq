@@ -245,10 +245,10 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 #### P4 slice 2 — Workspace persistence boundary — 28/12/2026
 - [x] Move saved project/conversation ID resolution and fallback selection into `resolveInitialWorkspaceSelection`.
 - [x] Move localStorage write/remove behavior into `useWorkspacePersistence`, gated by `restoreComplete`.
-- [x] Keep async native initialization and conversation loading in `App.tsx`; the hook does not own Tauri lifecycle or perform I/O commands.
+- [x] Initially kept native initialization in `App.tsx`; subsequently superseded by P4 slice 10, which moved bootstrap, recovery and initial conversation loading into `useNativeRuntime`.
 - [!] Verify restore order, corrupt/missing saved IDs and storage-denied behavior in the single deferred test pass.
 
-- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog, workspace collections, project/Library actions and chat streaming are isolated. App retains native startup, conversation restoration/switching, shared message list and page routing.
+- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog, workspace collections, project/Library actions, chat streaming, native startup and conversation actions are isolated. App retains shared message-list state, page routing, keyboard/search behavior and cross-domain composition.
 - [~] Split the 1,650-line stylesheet into four consolidated layers (tokens/base, shell/shared components, feature styles, motion/accessibility); `index.css` remains the entrypoint and preserves import/cascade order. Runtime visual verification remains pending.
 
 #### P4 slice 3 — Consolidated CSS layers — 28/12/2026
@@ -274,13 +274,13 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 #### P4 slice 6 — Workspace collections — 28/12/2026
 - [x] Move project, conversation and Library attachment list state into `useWorkspaceCollections`.
 - [x] Move list refresh callbacks into the hook while preserving the existing Tauri command names, arguments and return values.
-- [x] Keep `openProject`, `createProject`, `openConversation` and startup sequencing in `App.tsx`; these actions coordinate request cancellation and multiple domains.
+- [x] Keep `openProject` and `createProject` outside the collection hook; `openProject` was subsequently moved into `useProjectActions` (P4 slice 7), while `openConversation` moved into `useConversationActions` (P4 slice 11). Startup bootstrap moved to `useNativeRuntime` (P4 slice 10).
 - [!] Verify initial hydration and refresh-after-mutation behavior in the single deferred test pass.
 
 #### P4 slice 7 — Project actions — 28/12/2026
 - [x] Move folder selection, project creation and project opening into `useProjectActions`.
 - [x] Preserve the exact order: cancel active provider request, mark project opened, set active project, refresh project list, then open the first conversation or create one.
-- [x] Keep App as the owner of underlying UI states and `openConversation` so request lifetimes remain explicit.
+- [x] Keep App as owner of shared UI state/setters; `openConversation` was later moved into `useConversationActions` (P4 slice 11), and `createProject`/`openProject` remain in `useProjectActions` (P4 slice 7).
 - [!] Verify open-project with active generation and empty/non-empty conversation lists in the single deferred test pass.
 
 #### P4 slice 8 — Library actions — 28/12/2026
@@ -314,7 +314,8 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Move open-conversation and new-chat actions into `useConversationActions`.
 - [x] Keep message-list state in App; the hook only receives shared setters, request ID, workspace context and refresh callbacks.
 - [x] Preserve active-request cancellation, interrupted partial-message recovery, saved-message mapping, conversation create/refresh and Chat navigation.
-- [!] Verify switching conversations during a live stream and interrupted conversation recovery in the single deferred verification pass.- [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
+- [!] Verify switching conversations during a live stream and interrupted conversation recovery in the single deferred verification pass.
+- [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [~] Normalize frontend error text through shared `src/lib/errorText.ts` (App, chat and provider domains). A typed command registry/wrapper or generated bindings is still pending; do not add a generic wrapper that only renames `invoke` without improving argument/result guarantees.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
 - [ ] Profile before adding React memoization; virtualize long histories/logs only when measured.
