@@ -1882,3 +1882,21 @@ button:disabled { cursor: not-allowed; }
   from { opacity: 0; transform: translateY(var(--motion-distance-sm)); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+
+/* Approval surfaces enter softly without changing their immediate action semantics. */
+.developer-approval-card {
+  animation: xyloraq-backdrop-enter var(--motion-fast) var(--ease-standard) both;
+}
+.developer-approval-copy {
+  animation: pop-in var(--motion-fast) var(--ease-standard) both;
+}
+.task-approval-card,
+.computer-approval-card,
+.mcp-approval-card {
+  animation: pop-in var(--motion-fast) var(--ease-standard) both;
+}
+@keyframes xyloraq-backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
