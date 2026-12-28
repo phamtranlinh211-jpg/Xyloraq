@@ -970,3 +970,12 @@ Các con số là tính toán cho palette badge token, không phải audit mọi
 ### P1 — Plugin and MCP action controls — 28/12/2026
 
 Đã rà soát các override riêng trong Plugins/MCP còn hạ cỡ chữ xuống 8–9 px dù chúng dùng button variants chung. Đã chuyển Connection notice CTA, Provider connect, MCP status actions, MCP trust actions, MCP tool-call button và Skill card actions sang `--type-metadata` (11 px). Các chiều cao compact 27–29 px và padding hiện có được giữ nguyên để tránh thay đổi cấu trúc hàng thao tác. Đây là thay đổi typography/control consistency; chưa phải kiểm tra trực tiếp việc button wrap ở cửa sổ nhỏ.
+
+
+### P1 — Secondary page typography migration — 28/12/2026
+
+Đã migrate 29 rule typography trong nhóm Projects/Accounts/Plugins/Settings sang thang token:
+- 11 px metadata cho provider status/account metadata, card descriptions, feature-list secondary copy, settings explanations/help, toolbar labels, empty-state descriptions, provider hints/feedback, info-banner body và subtle notes.
+- 12 px label cho settings section/setting labels, feature-strip headings, empty-state headings và info-banner emphasis.
+
+Không thay đổi chiều cao row/card, padding, grid hay width trong lần này. Các phần Tasks, Computer Control, Terminal và chi tiết extension/MCP tiếp tục là nhóm riêng vì mật độ và loại dữ liệu (argv, file path, tool metadata) khác với phần mô tả thông thường.
