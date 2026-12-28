@@ -56,7 +56,7 @@ describe("Xyloraq desktop shell", () => {
       originalWidth = Number(await resizeHandle.getAttribute("aria-valuenow"));
       assert.ok(Number.isInteger(originalWidth) && originalWidth >= 224 && originalWidth <= 360);
 
-      const key = originalWidth < 360 ? "ArrowRight" : "ArrowLeft";
+      const key = originalWidth <= 352 ? "ArrowRight" : "ArrowLeft";
       const inverseKey = key === "ArrowRight" ? "ArrowLeft" : "ArrowRight";
       const changedWidth = originalWidth + (key === "ArrowRight" ? 8 : -8);
       await browser.execute(() => {
