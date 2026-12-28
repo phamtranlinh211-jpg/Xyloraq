@@ -1993,3 +1993,14 @@ Chưa chạy test/build; cần xác minh mở project khi đang streaming và ha
 - Remove vẫn gọi `remove_attachment` rồi refresh list; lỗi được trả lại cho caller để hiện toast như trước.
 
 Chưa chạy test/build; cần xác minh file picker bị cancel, import lỗi và remove attachment lỗi trong lượt kiểm tra tổng hợp.
+
+
+### P4 — Chat streaming controller — 28/12/2026
+
+Đã thêm `src/lib/useChatStreaming.ts` và `src/lib/errorText.ts`:
+- `useChatStreaming` sở hữu active request ID, stream-content buffer, timer autosave 450 ms và queue tuần tự hóa `update_message` writes.
+- Chuyển `sendMessage` và `stopMessage` khỏi App; state `messages` vẫn ở App để `openConversation`, workspace restore và project switching dùng chung.
+- Giữ event request-ID filtering, lưu user/assistant message trước khi dispatch request, mapping cancelled/error/complete, dọn timers và unlisten listeners trong `finally`.
+- `errorText` dùng chung cho App, provider hook và streaming hook, loại bỏ helper trùng lặp.
+
+Chưa chạy test/build theo yêu cầu. Các trường hợp cần xác minh ở lượt duy nhất: stream delta/complete, cancel trong lúc stream, đổi conversation nhanh, lỗi database khi đang ghi và timeout/unlisten cleanup.
