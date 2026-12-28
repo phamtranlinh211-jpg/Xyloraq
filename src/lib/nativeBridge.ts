@@ -1,0 +1,110 @@
+import type {
+  AiModel,
+  AttachmentRecord,
+  ConversationData,
+  ConversationSummary,
+  NativeRuntimeInfo,
+  ProjectRecord,
+  ProviderAccount,
+  ProviderStatus,
+  SaveProviderAccountInput,
+  StorageStatus,
+  WorkspaceFolder,
+} from "./types";
+
+export interface AgentRecoveryReport {
+  interruptedTasks: number;
+  interruptedSteps: number;
+  unknownToolOutcomes: number;
+  unstartedActionsCancelled: number;
+  pendingApprovalsCancelled: number;
+}
+
+interface NativeMessageSaveInput {
+  id: string;
+  conversationId: string;
+  role: "user" | "assistant";
+  content: string;
+  status: "streaming" | "complete" | "error" | "cancelled";
+  model: string;
+  createdAt: number;
+}
+
+interface NativeProviderMessageInput {
+  requestId: string;
+  provider: string;
+  accountId: string;
+  model: string;
+  messages: Array<{ role: "user" | "assistant"; content: string }>;
+}
+
+type NativeCommandContract<Args, Result> = {
+  args: Args;
+  result: Result;
+};
+
+export interface NativeCommandMap {
+  get_runtime_info: NativeCommandContract<undefined, NativeRuntimeInfo>;
+  get_storage_status: NativeCommandContract<undefined, StorageStatus>;
+  recover_agent_runtime: NativeCommandContract<undefined, AgentRecoveryReport>;
+  list_projects: NativeCommandContract<undefined, ProjectRecord[]>;
+  list_conversations: NativeCommandContract<{ projectId: string | null }, ConversationSummary[]>;
+  list_attachments: NativeCommandContract<undefined, AttachmentRecord[]>;
+  load_conversation: NativeCommandContract<{ conversationId: string }, ConversationData>;
+  update_message: NativeCommandContract<{
+    messageId: string;
+    content: string;
+    status: "streaming" | "complete" | "error" | "cancelled";
+    errorMessage?: string | null;
+  }, void>;
+  get_provider_status: NativeCommandContract<undefined, ProviderStatus>;
+  list_provider_accounts: NativeCommandContract<undefined, ProviderAccount[]>;
+  fetch_provider_models: NativeCommandContract<{ provider: string; accountId: string }, AiModel[]>;
+  save_provider_account: NativeCommandContract<{ input: SaveProviderAccountInput }, ProviderAccount>;
+  remove_provider_account: NativeCommandContract<{ provider: string; accountId: string }, void>;
+  set_default_provider_account: NativeCommandContract<{ provider: string; accountId: string }, void>;
+  create_conversation: NativeCommandContract<{ projectId: string | null }, ConversationSummary>;
+  choose_project_folder: NativeCommandContract<undefined, WorkspaceFolder | null>;
+  create_project: NativeCommandContract<{ name: string; rootPath: string; instructions: string }, ProjectRecord>;
+  mark_project_opened: NativeCommandContract<{ projectId: string }, void>;
+  import_library_files: NativeCommandContract<{ projectId: string | null }, AttachmentRecord[]>;
+  remove_attachment: NativeCommandContract<{ attachmentId: string }, void>;
+  save_message: NativeCommandContract<{ input: NativeMessageSaveInput }, void>;
+  send_provider_message: NativeCommandContract<{ request: NativeProviderMessageInput }, void>;
+  cancel_provider_request: NativeCommandContract<{ requestId: string }, boolean>;
+  computer_emergency_stop: NativeCommandContract<undefined, void>;
+  backup_database: NativeCommandContract<undefined, string>;
+  check_database_integrity: NativeCommandContract<undefined, string>;
+  verify_database_backup: NativeCommandContract<undefined, string>;
+  stage_database_restore: NativeCommandContract<undefined, string>;
+  cancel_staged_database_restore: NativeCommandContract<undefined, string>;
+}
+
+export type NativeCommandName = keyof NativeCommandMap;
+
+type NativeCommandArgs<K extends NativeCommandName> = NativeCommandMap[K]["args"];
+type NativeInvokeArgs<K extends NativeCommandName> =
+  NativeCommandArgs<K> extends undefined
+    ? [args?: undefined]
+    : [args: NativeCommandArgs<K>];
+
+export type NativeInvoke = <K extends NativeCommandName>(
+  command: K,
+  ...args: NativeInvokeArgs<K>
+) => Promise<NativeCommandMap[K]["result"]>;
+
+export interface NativeBridge {
+  isTauri: () => boolean;
+  invoke: NativeInvoke;
+}
+
+export async function loadNativeBridge(): Promise<NativeBridge> {
+  const core = await import("@tauri-apps/api/core");
+  const invoke = ((command: NativeCommandName, args?: unknown) =>
+    core.invoke(command, args as never)) as NativeInvoke;
+
+  return {
+    isTauri: core.isTauri,
+    invoke,
+  };
+}
