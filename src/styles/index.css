@@ -55,7 +55,7 @@
 
   /* Shared action variants. These preserve the existing Xyloraq palette. */
   --control-height-action: 33px;
-  --action-primary-bg: #557ed6;
+  --action-primary-bg: #3f70d0;
   --action-primary-hover: #3f6dce;
   --action-primary-border: #4771c5;
   --action-primary-text: #ffffff;
@@ -63,7 +63,7 @@
   --action-secondary-hover: var(--surface-hover);
   --action-secondary-border: var(--border-strong);
   --action-secondary-text: var(--text-muted);
-  --action-danger-text: #bd5a5a;
+  --action-danger-text: #a94444;
   --action-danger-border: rgba(189, 90, 90, .2);
   --action-danger-hover-bg: rgba(189, 90, 90, .07);
   --action-stop-bg: #b55252;
