@@ -309,7 +309,7 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && styles.includes('height: 0;')
     && styles.includes('.terminal-session-state-running { color: var(--status-success-foreground); }')
     && styles.includes('.terminal-session-state-error { color: var(--status-danger-foreground); }')
-    && styles.includes('.terminal-session-indicator.error { background: var(--status-danger); }')),
+    && styles.includes('.terminal-session-indicator.error { background: var(--status-danger); }'),
     'Terminal panel height must be safely persisted and adjustable by pointer/keyboard, with xterm flex sizing and a visible focus affordance.');
   requireCheck(agentTasksPage.includes('aria-label="Mark step complete"')
     && agentTasksPage.includes('aria-label="Skip step"'),
