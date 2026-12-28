@@ -684,10 +684,13 @@ export default function App() {
   const importLibraryFiles = useCallback(async () => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Library import requires the native desktop app.");
-    const imported = await invoke<AttachmentRecord[]>("import_library_files", { projectId: null });
+    const imported = await invoke<AttachmentRecord[]>("import_library_files", { projectId: activeProjectId });
     await refreshAttachments();
-    if (imported.length) showToast(`${imported.length} file reference${imported.length === 1 ? "" : "s"} added to Library. File contents were not copied or uploaded.`);
-  }, [refreshAttachments, showToast]);
+    if (imported.length) {
+      const scope = activeProjectId ? "the active project" : "your personal Library";
+      showToast(`${imported.length} file reference${imported.length === 1 ? "" : "s"} added to ${scope}. File contents were not copied or uploaded.`);
+    }
+  }, [activeProjectId, refreshAttachments, showToast]);
 
   const removeLibraryAttachment = useCallback(async (attachmentId: string) => {
     const { invoke } = await import("@tauri-apps/api/core");
@@ -1334,10 +1337,8 @@ export default function App() {
                 onModeChange={setMode}
                 onSend={sendMessage}
                 onRetry={retryMessage}
-                onAttach={() => {
-                  navigate("library");
-                  void importLibraryFiles().catch((error) => showToast(errorText(error)));
-                }}
+                libraryItemCount={attachments.length}
+                onImportLibraryFiles={importLibraryFiles}
                 onNavigate={navigate}
                 onToast={showToast}
                 runtimeReady={runtimeInfo?.nativeRuntime === true}

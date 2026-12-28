@@ -2121,3 +2121,13 @@ Acceptance:
 - [x] Add source-level positive and negative regression guards for clipboard copy, retry availability, model identity and same-record persistence.
 
 **Boundary:** retry remains explicit user-initiated and is restricted to the latest failed/stopped response. It does not retry a completed answer, alter earlier conversation turns, or bypass the normal provider/runtime/credential checks. Keyboard, clipboard-permission and native Windows behavior remain part of the single consolidated acceptance pass.
+
+
+### P2 — Chat composer local Library reference state — 28/12/2026
+- [x] Open the native file picker directly from the Chat composer without navigating away to Library.
+- [x] Scope imported file references to the active project when a project is selected; use personal Library scope otherwise.
+- [x] Show the current Library reference count in the composer and explicitly disclose that these metadata-only references are not attached to the prompt or sent to a model.
+- [x] Expose the import busy state and disable repeated picker activation until the import action returns.
+- [x] Add source guards and negative fixtures for active-project scoping, count propagation, busy state and non-attachment disclosure.
+
+**Boundary:** this is Library reference management, not model attachment support. The backend stores local paths and metadata only; no file contents are read, indexed, copied, uploaded or added to provider messages. Actual prompt attachments require a separate secure content-access and provider capability design.

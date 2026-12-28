@@ -1969,3 +1969,16 @@ Quality #337 reported `Valid UI consistency fixture rejected` at the new live-re
 Retry cập nhật chính bản ghi assistant cũ (`messageId` giữ nguyên), giữ nguyên tin nhắn user ban đầu và lịch sử trước lượt đó; không chèn thêm một user message trùng lặp. Trước khi chạy vẫn kiểm tra runtime, local storage, model catalog và credential như luồng gửi bình thường. Khi bắt đầu retry, bản ghi assistant được chuyển về `streaming` và xóa error cũ; provider request vẫn đi qua cùng đường gửi/stream hiện tại.
 
 **Giới hạn:** không có retry cho câu trả lời đã hoàn tất hoặc các lượt cũ nằm giữa lịch sử; không tự động retry khi lỗi. Cần kiểm tra thực tế quyền Clipboard, trạng thái lỗi/hủy, model bị gỡ khỏi catalog và keyboard focus trên Windows ở đợt nghiệm thu tổng hợp. Không chạy test script, CI hoặc Windows build trong lát triển khai này theo yêu cầu giữ một đợt test cuối.
+
+
+### P2 — Chat composer: truthful Library reference state — 28/12/2026
+
+Đã chỉnh nút cộng trong Chat thành luồng thêm file vào Library ngay tại composer:
+- Mở native file picker trực tiếp, không chuyển người dùng khỏi Chat.
+- Nếu đang ở trong project, file reference được gắn với project đó; ở personal workspace thì thêm vào Library cá nhân.
+- Có trạng thái đang mở file picker và khóa nút trong lúc thao tác.
+- Composer hiển thị số lượng local references hiện có và ghi rõ **“Not attached to this message”**.
+
+Đây là quản lý Library reference chứ chưa phải prompt attachment. Backend chỉ lưu file path và metadata; Chat chưa đọc nội dung file, chưa thêm file vào provider message và không upload file. Giữ rõ ranh giới này để giao diện không tạo cảm giác model đã nhận được tài liệu. Để hỗ trợ đính kèm thật cần thiết kế riêng về quyền đọc file, giới hạn dung lượng/type, trích xuất an toàn và khả năng file input của từng provider/model.
+
+**Giới hạn:** count đang phản ánh danh sách tối đa 500 record mà lệnh list_attachments trả về; không phải chỉ số attachment của riêng cuộc trò chuyện. Prompt attachment thật và nghiệm thu Windows file picker vẫn chưa hoàn tất. Không chạy test script, CI hoặc Windows build trong lát này theo kế hoạch kiểm thử tổng hợp.

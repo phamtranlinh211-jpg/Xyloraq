@@ -4,6 +4,7 @@ import {
   ArrowDown,
   Copy,
   RefreshCw,
+  FileText,
   Bot,
   LoaderCircle,
   Square,
@@ -29,7 +30,8 @@ interface ChatWorkspaceProps {
   onModeChange: (mode: WorkMode) => void;
   onSend: (message: string, model: string) => void;
   onRetry: (assistantMessage: ChatMessage, userMessage: ChatMessage) => void;
-  onAttach: () => void;
+  libraryItemCount: number;
+  onImportLibraryFiles: () => Promise<void>;
   onNavigate: (page: Page) => void;
   onToast: (message: string) => void;
   runtimeReady: boolean;
@@ -62,7 +64,8 @@ export default function ChatWorkspace({
   onModeChange,
   onSend,
   onRetry,
-  onAttach,
+  libraryItemCount,
+  onImportLibraryFiles,
   onNavigate,
   onToast,
   runtimeReady,
@@ -73,6 +76,7 @@ export default function ChatWorkspace({
   onStop,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
+  const [libraryImportBusy, setLibraryImportBusy] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
@@ -153,6 +157,18 @@ export default function ChatWorkspace({
     shouldAutoScrollRef.current = true;
     setShowScrollToLatest(false);
     container.scrollTo({ top: container.scrollHeight, behavior: "auto" });
+  }
+
+  async function importLibraryReferences() {
+    if (libraryImportBusy) return;
+    setLibraryImportBusy(true);
+    try {
+      await onImportLibraryFiles();
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : String(error));
+    } finally {
+      setLibraryImportBusy(false);
+    }
   }
 
   async function copyMessage(content: string) {
@@ -316,11 +332,13 @@ export default function ChatWorkspace({
               <button
                 type="button"
                 className="composer-icon-button"
-                aria-label="Open Library and add files"
-                title="Open Library and manage local file references; files are not attached to this chat"
-                onClick={onAttach}
+                aria-label="Add local files to Library"
+                title="Choose files to add to the local Library. File contents are not attached to this message or sent to a model."
+                onClick={() => void importLibraryReferences()}
+                disabled={libraryImportBusy}
+                aria-busy={libraryImportBusy}
               >
-                <Plus size={18} />
+                {libraryImportBusy ? <LoaderCircle size={16} /> : <Plus size={18} />}
               </button>
               <span className="toolbar-divider" />
 
@@ -447,6 +465,10 @@ export default function ChatWorkspace({
             </div>
           </div>
         </form>
+        <div className="composer-library-status" role="status" aria-live="polite" aria-atomic="true">
+          <FileText size={13} />
+          <span>Library · {libraryItemCount.toLocaleString()} local reference{libraryItemCount === 1 ? "" : "s"} · Not attached to this message</span>
+        </div>
         <div className="composer-disclaimer">AI responses may be inaccurate. Review important actions before applying them.</div>
       </div>
     </div>
