@@ -1,4 +1,6 @@
 import { useCallback } from "react";
+import type {
+import { invokeTyped } from "./tauriCommands";
 import type { Dispatch, SetStateAction } from "react";
 import type { ChatMessage, ConversationSummary, Page, ProjectRecord, WorkspaceFolder } from "./types";
 
@@ -32,13 +34,13 @@ export function useProjectActions({
   const chooseProjectFolder = useCallback(async (): Promise<WorkspaceFolder | null> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Folder selection requires the native desktop app.");
-    return invoke<WorkspaceFolder | null>("choose_project_folder");
+    return invokeTyped(invoke, "choose_project_folder", {});
   }, []);
 
   const createProject = useCallback(async (name: string, rootPath: string, instructions: string): Promise<ProjectRecord> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Project creation requires the native desktop app.");
-    const project = await invoke<ProjectRecord>("create_project", { name, rootPath, instructions });
+    const project = await invokeTyped(invoke, "create_project", { name, rootPath, instructions });
     await refreshProjects();
     showToast(`Project “${name}” was added. Project files remain in their original folder.`);
     return project;
@@ -48,19 +50,19 @@ export function useProjectActions({
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Opening a project requires the native desktop app.");
     if (activeRequestId) {
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+      await invokeTyped(invoke, "cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
       setActiveRequestId(null);
     }
 
-    await invoke<void>("mark_project_opened", { projectId });
+    await invokeTyped(invoke, "mark_project_opened", { projectId });
     setActiveProjectId(projectId);
-    const projectConversations = await invoke<ConversationSummary[]>("list_conversations", { projectId });
+    const projectConversations = await invokeTyped(invoke, "list_conversations", { projectId });
     await refreshProjects();
 
     if (projectConversations.length) {
       await openConversation(projectConversations[0].id);
     } else {
-      const conversation = await invoke<ConversationSummary>("create_conversation", { projectId });
+      const conversation = await invokeTyped(invoke, "create_conversation", { projectId });
       setActiveConversationId(conversation.id);
       setMessages([]);
       await refreshConversations();
