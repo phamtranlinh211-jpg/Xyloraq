@@ -87,6 +87,7 @@ export default function TerminalWorkspace({
   const [shell, setShell] = useState("powershell");
   const [workingDirectory, setWorkingDirectory] = useState("");
   const [terminalPanelHeight, setTerminalPanelHeightState] = useState<number>(readTerminalPanelHeight);
+  const terminalResizePointerStartRef = useRef<{ pointerId: number; startY: number; startHeight: number } | null>(null);
   const setTerminalPanelHeight = (height: number) => setTerminalPanelHeightState(clampTerminalPanelHeight(height));
 
   const handleTerminalResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -105,18 +106,24 @@ export default function TerminalWorkspace({
     if (event.button !== 0) return;
     const panel = event.currentTarget.previousElementSibling;
     if (!(panel instanceof HTMLElement)) return;
+    const bounds = panel.getBoundingClientRect();
+    terminalResizePointerStartRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startHeight: bounds.height,
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
-    setTerminalPanelHeight(event.clientY - panel.getBoundingClientRect().top);
   };
 
   const handleTerminalResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const panel = event.currentTarget.previousElementSibling;
-    if (!(panel instanceof HTMLElement)) return;
-    setTerminalPanelHeight(event.clientY - panel.getBoundingClientRect().top);
+    const drag = terminalResizePointerStartRef.current;
+    if (!drag || drag.pointerId !== event.pointerId || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    setTerminalPanelHeight(drag.startHeight + event.clientY - drag.startY);
   };
 
   const handleTerminalResizePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = terminalResizePointerStartRef.current;
+    if (drag?.pointerId === event.pointerId) terminalResizePointerStartRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
