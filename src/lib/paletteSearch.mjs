@@ -1,4 +1,4 @@
-export function normalizePaletteText(value: string): string {
+export function normalizePaletteText(value) {
   return value
     .normalize("NFD")
     .replace(/[đĐ]/g, "d")
@@ -7,7 +7,7 @@ export function normalizePaletteText(value: string): string {
     .trim();
 }
 
-export function scorePaletteMatch(query: string, values: string[]): number {
+export function scorePaletteMatch(query, values) {
   const queryTokens = normalizePaletteText(query).split(/[\s/\\._-]+/).filter(Boolean);
   const fields = values.map(normalizePaletteText).filter(Boolean);
   if (!queryTokens.length || !fields.length) return 0;
@@ -63,11 +63,7 @@ export function scorePaletteMatch(query: string, values: string[]): number {
   return totalScore / queryTokens.length;
 }
 
-export function rankPaletteItems<T>(
-  items: T[],
-  getSearchFields: (item: T) => string[],
-  query: string,
-): T[] {
+export function rankPaletteItems(items, getSearchFields, query) {
   const normalizedQuery = normalizePaletteText(query);
   if (!normalizedQuery) return items;
 

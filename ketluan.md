@@ -1855,3 +1855,10 @@ Quality checks #329 và #330 trên commit `ecd37f4` failed vì negative fixture 
 - Thêm IME guard vào actual keydown handler; Quality #331 trước refactor đã xác định guard này thiếu trong App snapshot.
 
 **Giới hạn:** matcher vẫn heuristic, chưa tune bằng relevance dataset thực tế; keyboard/IME/Narrator vẫn cần chạy thử trên Windows.
+
+
+### Palette matcher ESM runtime syntax correction — 28/12/2026
+
+Trong commit `12bc6d1`, phần code TypeScript của matcher đã được chuyển sang `.mjs` nhưng còn giữ type annotations và generic syntax, không hợp lệ với JavaScript runtime. Đã viết lại `src/lib/paletteSearch.mjs` bằng JavaScript thuần, giữ nguyên scoring/normalization/stable ranking. Type signatures vẫn ở `src/lib/paletteSearch.d.mts` để TypeScript kiểm tra App import.
+
+Commit trước có Quality #332 / Windows #335 / Format #293 đang chạy tại thời điểm phát hiện; commit sửa mới cần workflow riêng để xác nhận module import và behavioral tests.

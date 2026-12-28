@@ -2061,3 +2061,7 @@ Acceptance:
 ### CI — Ctrl+K source guard — 28/12/2026
 - [x] Quality checks #331 identified a missing IME-composition guard in the App key handler; it is now included in the refactor commit.
 - [x] Format Rust sources #292 passed on the pre-refactor commit. The module extraction has fresh Quality/Format/Windows workflows pending.
+
+
+### Palette ESM runtime syntax correction — 28/12/2026
+- [x] Keep runtime matcher in plain JavaScript `.mjs`; move all parameter/generic types exclusively to `.d.mts` so Node can import the module directly for behavioral tests.
