@@ -267,7 +267,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .window-close:hover { background: #d94752; color: white; }
 
 .app-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
-.sidebar { width: 258px; min-width: 258px; background: var(--sidebar-bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; transition: width .18s ease, min-width .18s ease; overflow: hidden; }
+.sidebar { width: 258px; min-width: 258px; background: var(--sidebar-bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; transition: width var(--motion-normal) var(--ease-standard), min-width var(--motion-normal) var(--ease-standard); overflow: hidden; }
 .sidebar-collapsed { width: 70px; min-width: 70px; }
 .sidebar-scroll-area { padding: 17px 12px 12px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .sidebar-top-brand { height: 38px; display: flex; gap: 10px; align-items: center; padding: 0 7px; margin-bottom: 17px; white-space: nowrap; }
@@ -281,7 +281,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sidebar-collapsed .sidebar-top-brand { justify-content: center; padding: 0; }
 .sidebar-collapsed .new-chat-button { justify-content: center; padding: 0; }
 .sidebar-nav { display: flex; flex-direction: column; gap: 3px; margin-top: 13px; }
-.sidebar-nav-item, .sidebar-project { height: 36px; width: 100%; border: 0; border-radius: 7px; display: flex; align-items: center; gap: 11px; padding: 0 10px; text-align: left; background: transparent; color: var(--text-muted); font-size: 12px; cursor: pointer; white-space: nowrap; transition: background .14s ease, color .14s ease; }
+.sidebar-nav-item, .sidebar-project { height: 36px; width: 100%; border: 0; border-radius: var(--radius-md); display: flex; align-items: center; gap: 11px; padding: 0 10px; text-align: left; background: transparent; color: var(--text-muted); font-size: var(--type-label); cursor: pointer; white-space: nowrap; transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
 .sidebar-nav-item:hover, .sidebar-project:hover { background: var(--surface-hover); color: var(--text); }
 .sidebar-nav-item.active, .sidebar-project.active { background: var(--surface-active); color: var(--accent-strong); font-weight: 700; }
 .sidebar-collapsed .sidebar-nav-item, .sidebar-collapsed .sidebar-project { justify-content: center; padding: 0; }
@@ -297,7 +297,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .empty-recents svg { flex: 0 0 auto; opacity: .65; }
 .sidebar-collapsed .empty-recents { justify-content: center; padding: 10px 0; }
 .sidebar-footer { border-top: 1px solid var(--border); padding: 10px 11px 12px; }
-.profile-button { display: flex; width: 100%; align-items: center; gap: 9px; border: 0; background: transparent; border-radius: 8px; padding: 6px; text-align: left; cursor: pointer; }
+.profile-button { display: flex; width: 100%; align-items: center; gap: 9px; border: 0; background: transparent; border-radius: var(--radius-md); padding: 6px; text-align: left; cursor: pointer; }
 .profile-button:hover { background: var(--surface-hover); }
 .profile-avatar { width: 30px; height: 30px; display: flex; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 50%; color: #fff; background: linear-gradient(135deg, #bf6c80, #7d5eb4); font-size: 12px; font-weight: 700; }
 .profile-copy { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
@@ -463,7 +463,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .project-card-content p { margin: 0 0 13px; color: var(--text-faint); font-size: var(--type-metadata); }
 .project-card-meta { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text-faint); font-size: var(--type-metadata); }
 .project-card-meta span { display: flex; align-items: center; gap: 5px; }
-.project-create-card { min-height: 185px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border: 1px dashed var(--border-strong); border-radius: 11px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.project-create-card { min-height: 185px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
 .project-create-card:hover { border-color: #a9bee7; background: var(--surface); }
 .project-create-card > span { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; color: var(--accent); background: var(--accent-soft); }
 .project-create-card strong { color: var(--text); font-size: 11px; }
@@ -1175,7 +1175,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-size: var(--type-metadata);
   font-variant-numeric: tabular-nums;
 }
-.extension-refresh { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; margin-left: auto; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text-muted); cursor: pointer; }
+.extension-refresh { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; margin-left: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--color-text-secondary); cursor: pointer; transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
 .extension-refresh:hover { color: var(--text); background: var(--surface-hover); }
 .extension-panel { min-width: 0; display: flex; flex-direction: column; gap: 13px; }
 .extension-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
