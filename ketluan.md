@@ -2418,3 +2418,22 @@ Checker đã thêm source guards và negative fixtures để bắt việc bỏ m
 
 Checker có source guards và negative fixtures cho việc bỏ audit, mất trạng thái đóng của Task form hoặc vô tình bật khả năng chuẩn bị action khi Computer Control đang tắt. Không gửi yêu cầu Planner/Agent, không xử lý approval, không bật Computer Control, không capture màn hình/UIA và không dispatch input. Không chạy checker, component tests, E2E, build, typecheck hoặc workflow; các journey vẫn chờ Windows WebView2 acceptance.
 
+
+
+### P6 — Local operations diagnostics and release trust — source implementation — 29/12/2026
+
+Đã triển khai log vận hành JSONL tại thư mục dữ liệu cục bộ của ứng dụng. Event có UUID, subsystem/operation đã allow-list, outcome và duration; file log xoay vòng ở 1 MiB, giữ tối đa ba file xoay vòng và giới hạn phần đọc gần đây. Không có API nhận prompt, nội dung file, API key, token, biến môi trường, URL, filesystem path, shell input/output, MCP arguments/results hoặc ảnh/UI tree.
+
+Đã gắn operation tracking vào:
+- Startup/shutdown, provider streaming và thao tác quản lý provider accounts.
+- Agent run start, approval decisions, Agent-triggered MCP execution.
+- MCP connect/disconnect/trust/enable/remove, approval preparation/decision và tool execution.
+- Terminal session start/stop.
+- Computer Control enable/stop, capture, UI inspection, prepare/discard và approved input.
+- Database backup/integrity/backup verification/restore stage/cancel và signed updater install.
+
+Settings có phần Diagnostics & support: preview JSON trước, xác nhận riêng rồi mới mở native Save dialog. Export không upload; backend từ chối request chưa có confirmed=true và giới hạn file báo cáo. Preview có version, WebView2, channel, updater status, migration/schema metadata, số lượng provider/MCP, credential-store availability dạng boolean và redacted events. Preview không tự initialize DB, không chạy migration, không kiểm tra integrity hoặc gọi provider network; các trạng thái này hiện rõ not_run / not_probed.
+
+Đã phân biệt Preview và Stable bằng build-time environment. Windows/manual E2E thông thường mang nhãn Preview; release workflow chính xác theo tag v1.0.0 mới mang nhãn Stable. Đã thêm SPDX JSON SBOM, bước cập nhật SHA256SUMS sau SBOM, GitHub provenance cho artifact, SBOM attestations cho NSIS/MSI và gh attestation verify trước khi tạo draft Stable release. Thêm source checker cùng negative fixtures để bảo vệ logger/privacy/export/channel/SBOM/attestation boundaries; đã nối checker vào package scripts, aggregate source verifier, Quality CI và Windows CI.
+
+**Giới hạn/việc để lượt kiểm tra tổng hợp:** chưa chạy checker, self-test, test, cargo fmt/test/Clippy, TypeScript/Vite build, E2E, axe hoặc workflow. Chưa tạo artifact/SBOM/attestation thực tế. Cần Windows WebView2, Narrator/forced-colors/DPI, clean-VM NSIS/MSI, Authenticode/updater signatures, interrupted update recovery và owner-provisioned GitHub signed-release environment/secrets để nghiệm thu. Không được coi Preview build hoặc source-authored workflow là Stable release đã ký/xác minh.
