@@ -14,6 +14,20 @@ export type WorkMode = "Ask" | "Plan" | "Agent" | "Goal";
 export type ThemePreference = "system" | "light" | "dark";
 export type MotionPreference = "system" | "reduced" | "full";
 
+export interface SearchPaletteAction {
+  id: string;
+  label: string;
+  detail: string;
+  keywords: string;
+}
+
+export interface SearchPaletteAction {
+  id: string;
+  label: string;
+  detail: string;
+  keywords: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
