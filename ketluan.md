@@ -1147,3 +1147,8 @@ Project card instruction preview and Chat “Generating” status now use the sh
 - Task recovery warning border dùng color-mix với status-warning foreground và border surface token.
 
 Những bề mặt này giờ theo Light/Dark/System và forced-colors mapping; nội dung thông báo và trạng thái thực tế không thay đổi.
+
+
+### P1 — Minimum icon action hit targets — 28/12/2026
+
+Source inspection estimated effective hit areas for two compact icon actions: sidebar subtle controls had a 14–15 px icon plus 4 px padding (roughly 22–23 px total), and toast dismiss had a 15 px icon plus 2 px padding (roughly 19 px). Both now have min-width/min-height 24 px and centered content. Extension-tab count badges remain 22 px but are display badges, not interactive targets. This verifies CSS minimums only; pointer target placement/spacing and actual rendered dimensions still require Windows UI inspection.
