@@ -254,7 +254,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 ### P4 — Architecture and performance
 - [~] Split App orchestration from domain state incrementally. First extracted theme, motion and sidebar persistence/layout calculations into `src/hooks/useAppPreferences.ts`; chat, provider, project and notification controllers remain for later P4 slices.
-- [ ] Split the large stylesheet into a few consolidated layers without creating dozens of tiny CSS files.
+- [x] Split the large stylesheet into four consolidated layers (`tokens-base.css`, `shell-layout.css`, `feature-styles.css`, `shared-components.css`) while retaining `index.css` as the only application entry point and preserving the original cascade byte-for-byte.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
 - [ ] Audit async commands, background/blocking work, progress events, cancellation/request IDs, event cleanup and lock scope.
@@ -2193,3 +2193,11 @@ Acceptance:
 - [x] Keep App as the composition point and consume a single focused hook return contract; preserve existing storage keys, fallbacks, resize bounds and setter behavior.
 - [x] Extend the UI source-consistency guard with positive checks and negative fixtures for the hook boundary and persistence responsibilities.
 - [!] No performance claim: this is an ownership/architecture refactor. Render counts and cold-start impact must be measured later before further memoization/lazy-loading decisions.
+
+
+### P4 — Consolidated CSS layer split — 28/12/2026
+- [x] Extract the token/base, shell/layout, feature and shared-component sections into four focused stylesheets.
+- [x] Keep `src/styles/index.css` as the application entry and preserve the original import/cascade order.
+- [x] Compare the concatenated layer contents with the pre-split stylesheet; source contents match byte-for-byte.
+- [x] Update the UI consistency checker to aggregate all four layers and validate the ordered import entry, including a negative fixture for reordered layers.
+- [!] The final Vite production build/browser rendering remains in the consolidated test pass; no claim is made until it is built and visually inspected.
