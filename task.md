@@ -248,7 +248,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Keep async native initialization and conversation loading in `App.tsx`; the hook does not own Tauri lifecycle or perform I/O commands.
 - [!] Verify restore order, corrupt/missing saved IDs and storage-denied behavior in the single deferred test pass.
 
-- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog and project/library collection state are isolated; chat and project actions remain to be separated.
+- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog, workspace collections, project/Library actions and chat streaming are isolated. App retains native startup, conversation restoration/switching, shared message list and page routing.
 - [~] Split the 1,650-line stylesheet into four consolidated layers (tokens/base, shell/shared components, feature styles, motion/accessibility); `index.css` remains the entrypoint and preserves import/cascade order. Runtime visual verification remains pending.
 
 #### P4 slice 3 — Consolidated CSS layers — 28/12/2026
