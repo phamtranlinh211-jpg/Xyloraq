@@ -1090,6 +1090,7 @@ export default function App() {
                 conversationTitle={activeConversationTitle}
                 projectName={activeProjectName}
                 mode={mode}
+                motionPreference={motionPreference}
                 onModeChange={setMode}
                 onSend={sendMessage}
                 onAttach={() => {
