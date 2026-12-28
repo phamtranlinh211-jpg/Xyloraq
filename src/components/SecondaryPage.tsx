@@ -1,3 +1,4 @@
+import { invokeTyped } from "../lib/tauriCommands";
 import { useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -245,7 +246,7 @@ export default function SecondaryPage({
           ? Math.min(99, Math.round((downloadedBytes / contentLength) * 100))
           : null);
       });
-      await invoke("install_signed_update", { expectedVersion: availableUpdate.version });
+      await invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version });
       onToast("The signed update installer has been launched.");
     } catch (error) {
       onToast(`Update installation failed: ${error instanceof Error ? error.message : String(error)}`);
