@@ -636,7 +636,7 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && styles.includes('.composer-library-status')
     && styles.includes('.composer-icon-button:disabled'),
     'Chat Library import must stay in the composer, use the active project and disclose that references are not attached to the prompt.');
-  const hardCodedMotionTimings = styles.match(/(?:transition(?:-duration)?|animation(?:-duration)?)\\s*:[^;}]*\\b\\d+(?:\\.\\d+)?m?s\\b/g) ?? [];
+  const hardCodedMotionTimings = styles.match(/(?:transition(?:-duration)?|animation(?:-duration)?)\s*:[^;}]*\b\d+(?:\.\d+)?m?s\b/g) ?? [];
   requireCheck(hardCodedMotionTimings.every((timing) => timing.includes('0.01ms')),
     'Motion durations must use shared tokens; only the explicit reduced-motion near-zero override may use a literal duration.');
   requireCheck(styles.includes('--motion-fast: 120ms;')
