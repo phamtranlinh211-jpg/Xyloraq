@@ -1261,3 +1261,14 @@ Latest CI covering the CSS/action-token changes:
 - Format Rust sources #220: QUEUED; this change set did not modify Rust.
 
 Do not record queued/cancelled runs as PASS. Wait for #259/#262 to complete before confirming the final build/test result.
+
+### P1 — Theme-aware form focus tokens — 28/12/2026
+
+Đã chuẩn hóa focus treatment cho nhóm form dùng chung:
+- Thêm `--focus-border` và `--focus-shadow`, tự lấy màu accent của theme hiện tại.
+- Trong Windows forced-colors, viền focus chuyển sang system color `Highlight`; decorative shadow được tắt để không dựa vào màu/đổ bóng tùy chỉnh.
+- Áp dụng cho Project create/instructions, Task create/add-step, Terminal, Provider Hub/account, Extensions/MCP form và Computer Control fields.
+- Giữ nguyên focus outline bàn phím toàn cục và các treatment chuyên biệt của Chat/Search.
+- Mở rộng `check-ui-consistency.mjs` với fixture hợp lệ và negative fixtures cho việc bỏ token hoặc bỏ fallback forced-colors.
+
+**Giới hạn:** mới cập nhật source và regression guard; chưa xác nhận cách render trên Windows Light/Dark/High Contrast, Narrator hoặc keyboard walkthrough. Không ghi nhận đây là visual acceptance.

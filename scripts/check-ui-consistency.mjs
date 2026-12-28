@@ -43,6 +43,13 @@ export function validateUiConsistency({ version, app, secondaryPage, titleBar, s
     'The Extensions tablist must expose arrow/Home/End navigation, roving focus and linked tab panels.');
   requireCheck(styles.includes('var(--focus-ring)') && styles.includes(':focus-visible'),
     'Shared controls must retain the semantic keyboard focus ring.');
+  requireCheck(styles.includes('--focus-border: var(--accent-strong);')
+    && styles.includes('--focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent);')
+    && styles.includes('border-color: var(--focus-border)')
+    && styles.includes('box-shadow: var(--focus-shadow)'),
+    'Form focus states must use shared theme-aware border and shadow tokens.');
+  requireCheck(styles.includes('--focus-border: Highlight;') && styles.includes('--focus-shadow: none;'),
+    'Windows forced-colors must replace decorative focus shadows with system-color focus borders.');
   requireCheck(styles.includes('@media (forced-colors: active)'),
     'The shared UI styles must retain Windows forced-colors support.');
   requireCheck(styles.includes('@media (prefers-reduced-motion: reduce)'),
@@ -74,7 +81,7 @@ if (process.argv.includes('--self-test')) {
     pluginsPanel: `<div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
       const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" />`,
-    styles: '.notification-button { position: relative; }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) {}\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
+    styles: ':root { --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
     credentials: 'Add one in Accounts.',
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
@@ -88,6 +95,8 @@ if (process.argv.includes('--self-test')) {
     ['sidebar toggle state missing', { ...fixture, titleBar: fixture.titleBar.replace('aria-expanded={!sidebarCollapsed}', '') }],
     ['current sidebar page unannounced', { ...fixture, sidebar: fixture.sidebar.replace('aria-current={activePage === page ? "page" : undefined}', '') }],
     ['missing shared disabled field state', { ...fixture, styles: fixture.styles.replace('textarea:disabled', '') }],
+    ['hard-coded form focus shadow', { ...fixture, styles: fixture.styles.replace('box-shadow: var(--focus-shadow)', 'box-shadow: 0 0 0 3px rgba(80,121,207,.08)') }],
+    ['missing forced-colors focus fallback', { ...fixture, styles: fixture.styles.replace('--focus-shadow: none;', '--focus-shadow: 0 0 0 3px rgba(80,121,207,.08);') }],
     ['extension tabs lack keyboard navigation', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('ArrowLeft', 'ArrowDown') }],
     ['Plan mode not routed to Tasks', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('actionPage: "tasks"', 'available: false') }],
     ['Agent mode stale unavailable copy', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('Run a bounded task', 'Agent execution is not implemented yet') }],

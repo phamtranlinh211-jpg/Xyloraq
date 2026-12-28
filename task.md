@@ -49,6 +49,13 @@
 
 - [x] Migrate sidebar navigation, profile and project rows plus Extension Refresh and Create project actions to shared radius, typography, color and motion tokens; align disabled Refresh with shared icon-button state.
 
+### P1 — Theme-aware form focus states — 28/12/2026
+- [x] Add shared `--focus-border` and `--focus-shadow` tokens, using the active theme accent; map focus border to Windows `Highlight` and remove decorative shadow in forced-colors mode.
+- [x] Migrate Project creation/instructions, Task creation, Terminal fields, Provider Hub/account fields, Extensions/MCP forms and Computer Control fields to the shared focus pair. Keep the global keyboard focus outline and specialized Chat/Search focus treatments intact.
+- [x] Extend `check-ui-consistency.mjs` with valid/negative fixtures for token use and the forced-colors fallback.
+
+**Boundary:** this is source-level consistency only. Windows light/dark/forced-colors appearance and keyboard traversal remain part of the deferred manual acceptance matrix.
+
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
 - [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.
