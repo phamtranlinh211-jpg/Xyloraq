@@ -1,15 +1,3 @@
-import type {
-  AgentRunSnapshot,
-  AgentTaskDetail,
-  AgentTaskRecord,
-  AgentTaskSummary,
-  AgentStepRecord,
-  AgentToolTurnResult,
-  ProjectPermissions,
-  ToolApprovalRecord,
-  ToolExecutionResult,
-} from "./agentTypes";
-
 export interface ComputerStatus {
   supported: boolean;
   enabled: boolean;
