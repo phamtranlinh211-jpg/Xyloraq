@@ -11,6 +11,7 @@ import type {
   StorageStatus,
   WorkspaceFolder,
 } from "./types";
+import type { ProjectPermissions } from "./agentTypes";
 
 export interface AgentRecoveryReport {
   interruptedTasks: number;
@@ -72,6 +73,9 @@ export interface NativeCommandMap {
   save_message: NativeCommandContract<{ input: NativeMessageSaveInput }, void>;
   send_provider_message: NativeCommandContract<{ request: NativeProviderMessageInput }, void>;
   cancel_provider_request: NativeCommandContract<{ requestId: string }, boolean>;
+  get_project_permissions: NativeCommandContract<{ projectId: string }, ProjectPermissions>;
+  set_project_permissions: NativeCommandContract<{ projectId: string; readAccess: boolean; writeAccess: boolean }, ProjectPermissions>;
+  install_signed_update: NativeCommandContract<{ expectedVersion: string }, void>;
   computer_emergency_stop: NativeCommandContract<undefined, void>;
   backup_database: NativeCommandContract<undefined, string>;
   check_database_integrity: NativeCommandContract<undefined, string>;
