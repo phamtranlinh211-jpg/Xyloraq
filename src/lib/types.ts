@@ -11,6 +11,8 @@ export type Page =
 
 export type WorkMode = "Ask" | "Plan" | "Agent" | "Goal";
 
+export type ThemePreference = "system" | "light" | "dark";
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
