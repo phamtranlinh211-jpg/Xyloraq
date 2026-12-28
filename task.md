@@ -248,7 +248,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Initially kept native initialization in `App.tsx`; subsequently superseded by P4 slice 10, which moved bootstrap, recovery and initial conversation loading into `useNativeRuntime`.
 - [!] Verify restore order, corrupt/missing saved IDs and storage-denied behavior in the single deferred test pass.
 
-- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog, workspace collections, project/Library actions, chat streaming, native startup and conversation actions are isolated. App retains shared message-list state, page routing, keyboard/search behavior and cross-domain composition.
+- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog, workspace collections, project/Library actions, chat streaming, native startup and conversation actions are isolated. App retains shared message-list state, page routing, Search Palette state/keyboard controller and cross-domain composition; `SearchPalette.tsx` owns the modal/result presentation.
 - [~] Split the 1,650-line stylesheet into four consolidated layers (tokens/base, shell/shared components, feature styles, motion/accessibility); `index.css` remains the entrypoint and preserves import/cascade order. Runtime visual verification remains pending.
 
 #### P4 slice 3 — Consolidated CSS layers — 28/12/2026
@@ -327,6 +327,11 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 #### P4 slice 13 — Shared frontend error formatting — 28/12/2026
 - [x] Replace the repeated error formatter in Agent Tasks, MCP/Skills and Terminal with the shared `errorText` helper.
 - [x] Add checker coverage to ensure those feature pages do not reintroduce local duplicate formatters.
+#### P4 slice 14 — Search Palette presentation boundary — 28/12/2026
+- [x] Extract the modal/result-list markup into `src/components/SearchPalette.tsx` with explicit data and action callbacks.
+- [x] Keep query filtering, result ranking, action dispatch, global shortcuts, focus trap and Escape/Enter/Arrow/Home/End keyboard handling in App to preserve the existing lifecycle and event ownership.
+- [x] Update source checker to validate SearchPalette rendering and callback wiring separately from App keyboard/focus behavior.
+- [!] Verify focus restoration, outside-click close, screen-reader live announcements and keyboard navigation in the single final UI verification pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
