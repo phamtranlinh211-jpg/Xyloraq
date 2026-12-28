@@ -219,7 +219,6 @@ export default function App() {
     filteredSearchProjects,
     filteredSearchConversations,
     filteredSearchActions,
-    searchResultCount,
     searchResultAnnouncement,
   } = buildSearchPaletteResults({
     query: searchQuery,
