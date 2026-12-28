@@ -202,14 +202,9 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && app.includes('event.key === "ArrowLeft"')
     && app.includes('event.key === "ArrowRight"')
     && sidebar.includes('style={{ "--sidebar-width": `${width}px` } as CSSProperties}')
-    && app.includes('const [sidebarResizing, setSidebarResizing] = useState(false);')
-    && app.includes('setSidebarResizing(true);')
-    && app.includes('setSidebarResizing(false);')
-    && app.includes('onLostPointerCapture={() => setSidebarResizing(false)}')
-    && app.includes('sidebar-resizing')
-    && styles.includes('.app-shell.sidebar-resizing .sidebar { transition: none; }')
+    && !/\.sidebar\s*\{[^}]*transition\s*:[^}]*\b(?:width|min-width)\b/.test(styles)
     && styles.includes('.sidebar-resize-handle:focus-visible::after'),
-    'Sidebar width must be validated/persisted, accessible and updated without width-transition lag during pointer dragging.');
+    'Sidebar collapse and resizing must not animate width/min-width layout properties without measured justification.');
   requireCheck(app.includes('function readLastWorkspaceIdentifier(storageKey: string): string | null')
     && app.includes('const preferredConversationId = readLastWorkspaceIdentifier(LAST_CONVERSATION_STORAGE_KEY)')
     && app.includes('const preferredProjectId = readLastWorkspaceIdentifier(LAST_PROJECT_STORAGE_KEY)')
@@ -812,7 +807,6 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
   };
-  fixture.app += 'const [sidebarResizing, setSidebarResizing] = useState(false); setSidebarResizing(true); setSidebarResizing(false); onLostPointerCapture={() => setSidebarResizing(false)} sidebar-resizing';
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
   fixture.providerHubPanel = 'runtimeReady && accountsLoading; runtimeReady && accountsError; runtimeReady && !accountsLoading && !accountsError && accounts.length === 0; onRetry={onRetryAccounts}; !runtimeReady ? "Available in the native desktop app."';
@@ -822,8 +816,8 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.agentTasksPage += 'style={{ transform: `scaleX(${progress / 100})` }}';
   fixture.computerControl += 'const statusPending = runtimeReady && !status && !statusError; statusPending && !status onRetry={() => void refreshStatus()}';
   fixture.pluginsPanel += 'const [serverLoadError, setServerLoadError] = useState<string | null>(null); const [skillsLoadError, setSkillsLoadError] = useState<string | null>(null); Promise.allSettled([refreshServers(), refreshSkills()]); description={serverLoadError} description={skillsLoadError} !initialLoading && !serverLoadError && !busy !initialLoading && !skillsLoadError && !busy';
-  fixture.styles += '.message-streaming-label svg, .spin, .spinning { animation: xyloraq-spin var(--motion-status-spin) linear infinite; } @keyframes xyloraq-spin { to { transform: rotate(360deg); } } .page-heading { display: flex; } fixture.styles += '.app-shell.sidebar-resizing .sidebar { transition: none; }';
-  fixture.styles += '.developer-approval-card { animation: xyloraq-backdrop-enter var(--motion-fast) var(--ease-standard) both; } .developer-approval-copy { animation: pop-in var(--motion-fast) var(--ease-standard) both; } .task-approval-card, .computer-approval-card, .mcp-approval-card { animation: pop-in var(--motion-fast) var(--ease-standard) both; } @keyframes xyloraq-backdrop-enter { from { opacity: 0; } to { opacity: 1; } }';
+  fixture.styles += '.message-streaming-label svg, .spin, .spinning { animation: xyloraq-spin var(--motion-status-spin) linear infinite; } @keyframes xyloraq-spin { to { transform: rotate(360deg); } } .page-heading { display: flex; }   fixture.styles += '.developer-approval-card { animation: xyloraq-backdrop-enter var(--motion-fast) var(--ease-standard) both; } .developer-approval-copy { animation: pop-in var(--motion-fast) var(--ease-standard) both; } .task-approval-card, .computer-approval-card, .mcp-approval-card { animation: pop-in var(--motion-fast) var(--ease-standard) both; } @keyframes xyloraq-backdrop-enter { from { opacity: 0; } to { opacity: 1; } }';
+  fixture.styles += '.sidebar { width: var(--sidebar-width, 258px); min-width: var(--sidebar-width, 258px); }';
   fixture.styles += '.extension-panel { min-width: 0; display: flex; flex-direction: column; gap: 13px; animation: xyloraq-tab-enter var(--motion-fast) var(--ease-standard) both; } @keyframes xyloraq-tab-enter { from { opacity: 0; transform: translateY(var(--motion-distance-sm)); } to { opacity: 1; transform: translateY(0); } } .main-page-layer > * { animation: xyloraq-page-enter var(--motion-normal) var(--ease-standard) both; } @keyframes xyloraq-page-enter { from { opacity: 0; transform: translateY(var(--motion-distance-sm)); } to { opacity: 1; transform: translateY(0); } } @media (prefers-reduced-motion: reduce) { :root:not([data-motion-preference="full"]) * { animation: none !important; transition-duration: 0.01ms !important; } } :root[data-motion-preference="reduced"] * { animation: none !important; transition-duration: 0.01ms !important; }';\n.new-chat-button:active:not(:disabled) { transform: scale(.985); } .sidebar-nav-item, .sidebar-project { transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); } .sidebar-nav-item:active, .sidebar-project:active { transform: scale(.985); } .page-state-notice { display: flex; } :root { --dialog-width-search: 560px; --dialog-width-wide: 720px; --dialog-width-approval: 470px; } .search-modal { width: min(var(--dialog-width-search), calc(100vw - 34px)); } .mcp-launch-dialog { width: min(var(--dialog-width-wide), calc(100vw - 32px)); } .developer-approval-copy { width: min(var(--dialog-width-approval), 100%); }';
   fixture.app += ' id: "focus-provider-setup" id: "open-mcp-server-form" id: "scan-skills" id: "start-terminal-session" id: "capture-desktop" id: "stop-computer" setWorkspaceLoadError(errorText(error)) await invoke("computer_emergency_stop") window.dispatchEvent(new Event("xyloraq-computer-stop")) startSessionRequested={startTerminalRequested} captureRequested={captureComputerRequested}';
   fixture.secondaryPage += ' focusSetupRequested={focusProviderSetupRequested} openServerFormRequested={openMcpServerRequested} scanSkillsRequested={scanSkillsRequested} context={page === "library" || page === "plugins" ? activeProjectName : null} workspaceLoadError ?? "Restoring local project records';
@@ -894,8 +888,7 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     ['sidebar width preference not persisted', { ...fixture, app: fixture.app.replace('window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(sidebarPreferredWidth))', 'window.localStorage.setItem("sidebar-width", String(sidebarPreferredWidth))') }],
     ['sidebar resize keyboard navigation missing', { ...fixture, app: fixture.app.replace('event.key === "ArrowLeft"', 'event.key === "Left"') }],
     ['sidebar resize focus affordance missing', { ...fixture, styles: fixture.styles.replace('.sidebar-resize-handle:focus-visible::after', '.sidebar-resize-handle:focus::after') }],
-    ['sidebar width animates during pointer dragging', { ...fixture, styles: fixture.styles.replace('.app-shell.sidebar-resizing .sidebar { transition: none; }', '') }],
-    ['sidebar resizing flag not cleared on pointer capture loss', { ...fixture, app: fixture.app.replace('onLostPointerCapture={() => setSidebarResizing(false)}', '') }],
+    ['sidebar collapse animates layout width', { ...fixture, styles: fixture.styles.replace('.sidebar { width: var(--sidebar-width, 258px); min-width: var(--sidebar-width, 258px); }', '.sidebar { width: var(--sidebar-width, 258px); min-width: var(--sidebar-width, 258px); transition: width var(--motion-normal) var(--ease-standard); }') }],
     ['unsafe unvalidated theme preference', { ...fixture, app: fixture.app.replace('stored === "system" || stored === "light" || stored === "dark" ? stored : "light"', 'stored as ThemePreference') }],
     ['theme preference not persisted', { ...fixture, app: fixture.app.replace('window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference)', 'window.localStorage.setItem("theme", themePreference)') }],
     ['sidebar state not persisted', { ...fixture, app: fixture.app.replace('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))', 'window.localStorage.setItem("sidebar", String(sidebarCollapsed))') }],
