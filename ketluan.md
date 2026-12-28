@@ -895,3 +895,18 @@ Tiếp tục P1 theo từng nhóm component: trước tiên chuẩn hóa control
 - Primary, secondary and quiet-danger action buttons now use the 11 px shared metadata token rather than fixed 10 px values.
 - Compact database action buttons and provider account-row actions also use the same 11 px token; their existing height (29–30 px), padding and wrapping behavior are retained.
 - This is deliberately limited to action labels. Remaining form fields, page-specific labels and metadata will be migrated in smaller groups after reviewing their actual roles and layout.
+
+
+### P1 — Primary form-control typography migration — 28/12/2026
+
+Đã chuyển các control nhập liệu/điều khiển chính sang type token 12 px mà không đổi kích thước hình học của control:
+
+- Model search và selector trên composer.
+- Project name/instructions, Task create/add-step fields.
+- Provider API key, provider fields và account configuration fields.
+- Terminal select/working-directory field.
+- Extension/MCP input, textarea và extension search.
+
+Nhóm primary/secondary/danger action buttons và compact DB/provider row actions dùng 11 px metadata token (đã ghi ở mục trước). Chiều cao, padding và border geometry hiện có được giữ nguyên.
+
+Kiểm tra source CSS sau cập nhật: 11 declaration font-size dùng label token; dấu ngoặc nhọn và ngoặc tròn cân bằng; mọi custom property được gọi bằng var() đều có khai báo. Đây là kiểm tra source tĩnh, chưa thay thế npm build/Windows visual acceptance. Các phần body copy, page heading, labels/metadata còn lại chưa migrate hàng loạt để tránh gây tràn nội dung khi chưa có screenshot runtime.
