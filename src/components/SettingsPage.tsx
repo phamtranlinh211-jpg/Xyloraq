@@ -14,7 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { invokeTyped } from "../lib/tauriCommands";
-import type { MotionPreference, ProviderStatus, StorageStatus, ThemePreference } from "../lib/types";
+import type { DiagnosticsPreview, MotionPreference, ProviderStatus, StorageStatus, ThemePreference } from "../lib/types";
 
 export interface SettingsPageProps {
   active: boolean;
@@ -59,6 +59,8 @@ export default function SettingsPage({
   const [updateBusy, setUpdateBusy] = useState<"check" | "install" | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
   const [updateProgress, setUpdateProgress] = useState<number | null>(null);
+  const [diagnosticsBusy, setDiagnosticsBusy] = useState<"preview" | "export" | null>(null);
+  const [diagnosticsPreview, setDiagnosticsPreview] = useState<DiagnosticsPreview | null>(null);
   const credentialStoreAvailable = providerStatus?.credentialStoreAvailable === true;
 
   async function runDatabaseAction(action: "backup" | "check" | "verify" | "restore" | "cancel") {
@@ -133,6 +135,39 @@ export default function SettingsPage({
     } finally {
       unlisten?.();
       setUpdateBusy(null);
+    }
+  }
+
+  async function loadDiagnosticsPreview() {
+    if (!runtimeReady || diagnosticsBusy) return;
+    setDiagnosticsBusy("preview");
+    try {
+      const preview = await invokeTyped(invoke, "get_diagnostics_preview", {});
+      setDiagnosticsPreview(preview);
+      onToast("Safe diagnostics preview is ready. Review its contents before exporting.");
+    } catch (error) {
+      onToast(`Diagnostics preview failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setDiagnosticsBusy(null);
+    }
+  }
+
+  async function exportDiagnostics() {
+    if (!runtimeReady || !diagnosticsPreview || diagnosticsBusy) return;
+    const accepted = window.confirm(
+      "Export the reviewed Xyloraq diagnostics report? It contains runtime versions, aggregate service counts and redacted operation metadata. It does not include prompts, file contents, credentials or filesystem paths. Nothing is uploaded.",
+    );
+    if (!accepted) return;
+
+    setDiagnosticsBusy("export");
+    try {
+      const destination = await invokeTyped(invoke, "export_diagnostics", { confirmed: true });
+      if (destination) onToast(`Diagnostics report saved to ${destination}`);
+      else onToast("Diagnostics export was cancelled.");
+    } catch (error) {
+      onToast(`Diagnostics export failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setDiagnosticsBusy(null);
     }
   }
 
@@ -213,6 +248,37 @@ export default function SettingsPage({
               {availableUpdate?.body && <div className="update-release-notes"><strong>Release notes</strong><p>{availableUpdate.body}</p></div>}
               {updateBusy === "install" && <div className="update-progress-row"><span>{updateProgress === null ? "Downloading update…" : updateProgress >= 100 ? "Download complete. Starting installer…" : `Downloading update · ${updateProgress}%`}</span>{updateProgress !== null && <progress max={100} value={updateProgress} />}</div>}
               <p className="settings-inline-note">Windows closes Xyloraq to apply an update. Save active work before installing. Normal development builds do not have an update channel configured.</p>
+            </section>
+
+            <section className="settings-section">
+              <div className="settings-section-title"><ShieldCheck size={17} /><div><h3>Diagnostics & support</h3><p>Preview safe local runtime metadata and export it only after confirmation.</p></div></div>
+              <div className="setting-row">
+                <div className="setting-row-label">
+                  <strong>Local diagnostics</strong>
+                  <small>Includes app/WebView2 versions, migration version, aggregate provider/MCP counts and redacted operation events. Prompts, file contents, API keys and filesystem paths are excluded.</small>
+                </div>
+                <button className="secondary-button" type="button" onClick={() => void loadDiagnosticsPreview()} disabled={!runtimeReady || diagnosticsBusy !== null}>
+                  <RefreshCw size={13} className={diagnosticsBusy === "preview" ? "spin" : ""} />
+                  {diagnosticsBusy === "preview" ? "Preparing…" : diagnosticsPreview ? "Refresh preview" : "Preview report"}
+                </button>
+              </div>
+              {diagnosticsPreview && (
+                <div className="diagnostics-preview-card" role="region" aria-label="Diagnostics report preview">
+                  <div className="diagnostics-preview-meta">
+                    <span>Generated {new Date(diagnosticsPreview.generatedAtMs).toLocaleString()}</span>
+                    <span>{diagnosticsPreview.recentEvents.length} recent events</span>
+                    <span>{diagnosticsPreview.storage.ready ? `Database schema ${diagnosticsPreview.storage.schemaVersion ?? "unknown"}` : "Database not initialized"}</span>
+                  </div>
+                  <pre className="diagnostics-preview-json">{JSON.stringify(diagnosticsPreview, null, 2)}</pre>
+                  <div className="diagnostics-preview-actions">
+                    <button className="primary-button" type="button" onClick={() => void exportDiagnostics()} disabled={diagnosticsBusy !== null}>
+                      <Download size={13} /> {diagnosticsBusy === "export" ? "Exporting…" : "Confirm & export report"}
+                    </button>
+                    <button className="secondary-button" type="button" onClick={() => setDiagnosticsPreview(null)} disabled={diagnosticsBusy !== null}>Close preview</button>
+                  </div>
+                </div>
+              )}
+              <p className="settings-inline-note">Diagnostics are stored locally. Export opens a save dialog after your confirmation; Xyloraq does not send the report automatically.</p>
             </section>
 
             <section className="settings-section about-section">
