@@ -1081,3 +1081,10 @@ Không thay đổi proposal payload, command preview, approval TTL 90 giây, bac
 - Chọn model hoặc mode Ask đóng popover và trả focus về trigger. Các hành động điều hướng tới Accounts/Tasks vẫn điều hướng như trước.
 
 Không đổi model catalog, model selection, mode availability, quyền Agent hoặc điều kiện consent. Đây là focus/state announcement source update; không có thêm Tab trap vì đây là popover không phải modal. Runtime keyboard/screen-reader walkthrough trên Windows vẫn cần xác nhận.
+
+
+### P1 — MCP launch consent focus return — 28/12/2026
+
+MCP launch consent already had initial focus on Cancel and a local Tab/Shift+Tab cycle. Đã bổ sung lưu focus opener trong connectServer và khôi phục focus khi modal đóng. Khi người dùng Cancel hoặc nhấn Escape, focus trở lại nút Connect & inspect. Khi bấm Start this process, luồng bắt đầu set busy khiến trigger Connect bị disabled; trong trường hợp này focus chuyển tới vùng chi tiết MCP server đang chọn (tabIndex=-1) để không cố focus một button đã disabled.
+
+Không thay đổi MCP consent gate, command/argv review, trust/enable state hoặc connect flow. Dialog vẫn yêu cầu bấm rõ ràng Start this process; không tự chạy. Chưa xác nhận runtime keyboard/Windows Narrator; source-level focus lifecycle đã cập nhật.
