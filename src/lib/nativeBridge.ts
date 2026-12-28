@@ -12,6 +12,13 @@ import type {
   WorkspaceFolder,
 } from "./types";
 import type { ProjectPermissions } from "./agentTypes";
+import type {
+  AvailableProjectCheck,
+  CreateTerminalRequest,
+  DeveloperCommandResult,
+  ProjectCheckProposal,
+  TerminalSessionInfo,
+} from "./terminalTypes";
 
 export interface AgentRecoveryReport {
   interruptedTasks: number;
@@ -76,6 +83,15 @@ export interface NativeCommandMap {
   get_project_permissions: NativeCommandContract<{ projectId: string }, ProjectPermissions>;
   set_project_permissions: NativeCommandContract<{ projectId: string; readAccess: boolean; writeAccess: boolean }, ProjectPermissions>;
   install_signed_update: NativeCommandContract<{ expectedVersion: string }, void>;
+  write_terminal_input: NativeCommandContract<{ sessionId: string; data: string }, void>;
+  resize_terminal_session: NativeCommandContract<{ sessionId: string; cols: number; rows: number }, void>;
+  list_available_project_checks: NativeCommandContract<{ projectId: string }, AvailableProjectCheck[]>;
+  close_terminal_session: NativeCommandContract<{ sessionId: string }, boolean>;
+  create_terminal_session: NativeCommandContract<{ request: CreateTerminalRequest }, TerminalSessionInfo>;
+  stop_terminal_session: NativeCommandContract<{ sessionId: string }, boolean>;
+  inspect_project_git: NativeCommandContract<{ projectId: string; operation: "status" | "diff" | "log" }, DeveloperCommandResult>;
+  prepare_project_check: NativeCommandContract<{ projectId: string; action: string }, ProjectCheckProposal>;
+  run_prepared_project_check: NativeCommandContract<{ proposalId: string }, DeveloperCommandResult>;
   computer_emergency_stop: NativeCommandContract<undefined, void>;
   backup_database: NativeCommandContract<undefined, string>;
   check_database_integrity: NativeCommandContract<undefined, string>;
@@ -107,6 +123,11 @@ export interface NativeBridge {
   isTauri: () => boolean;
   invoke: NativeInvoke;
 }
+
+export const invokeNative: NativeInvoke = (async (command: NativeCommandName, args?: unknown) => {
+  const bridge = await loadNativeBridge();
+  return bridge.invoke(command, args as never);
+}) as NativeInvoke;
 
 export async function loadNativeBridge(): Promise<NativeBridge> {
   const core = await import("@tauri-apps/api/core");
