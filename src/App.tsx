@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import SearchPalette from "./components/SearchPalette";
 import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
@@ -6,6 +6,8 @@ import { useAppPreferences } from "./lib/useAppPreferences";
 import { useSearchPalette } from "./lib/useSearchPalette";
 import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
 import { useDatabaseMaintenance } from "./lib/useDatabaseMaintenance";
+import { useWindowActions } from "./lib/useWindowActions";
+import { useAppNavigation } from "./lib/useAppNavigation";
 import { useWorkspacePersistence } from "./lib/useWorkspacePersistence";
 import { useToast } from "./lib/useToast";
 import { useProviderAccounts } from "./lib/useProviderAccounts";
@@ -177,30 +179,14 @@ export default function App() {
 
 
 
-  const navigate = useCallback((page: Page) => {
-    setActivePage(page);
-    setSearchOpen(false);
-  }, []);
-
-  const returnToPersonalWorkspace = useCallback(() => {
-    setActiveProjectId(null);
-    setActiveConversationId(null);
-    setMessages([]);
-    setActivePage("chat");
-    setSearchOpen(false);
-  }, []);
-
-  async function handleWindowAction(action: "minimize" | "maximize" | "close") {
-    try {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
-      const appWindow = getCurrentWindow();
-      if (action === "minimize") await appWindow.minimize();
-      if (action === "maximize") await appWindow.toggleMaximize();
-      if (action === "close") await appWindow.close();
-    } catch {
-      showToast("Window controls are available when Xyloraq runs as a native Tauri desktop app.");
-    }
-  }
+  const { navigate, returnToPersonalWorkspace } = useAppNavigation({
+    setActivePage,
+    setActiveProjectId,
+    setActiveConversationId,
+    setMessages,
+    setSearchOpen,
+  });
+  const { handleWindowAction } = useWindowActions({ onToast: showToast });
 
   useGlobalShortcuts({
     openSearch,
