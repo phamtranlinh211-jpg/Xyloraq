@@ -5,7 +5,8 @@
 - Thay bóng đổ viết cứng bằng `--elevation-composer`: palette riêng cho Light, Dark và system-Dark; tắt elevation trong `forced-colors`.
 - Focus của composer dùng `--focus-border` và `--focus-shadow`; placeholder dùng `--color-text-tertiary`.
 - Mở rộng `scripts/check-ui-consistency.mjs` với positive/negative fixtures cho Light/Dark/system-Dark, forced-colors, focus và placeholder.
-- Không thay đổi logic gửi tin, streaming hoặc state của Chat.
+- Chuẩn hóa thêm 10 nhóm icon phụ về `--accent-strong` trên Chat, Projects, Plugins và Skills để tránh mỗi màn hình dùng một sắc xanh cố định.
+- Thêm 10 negative fixtures riêng cho từng nhóm icon; không thay đổi logic gửi tin, streaming hoặc state của Chat.
 
 **CI trên source commit `b4004ca144e9c3244b936aa73fa49ff6943ed5f0`:**
 - Quality checks #342: **passed**, gồm UI consistency + self-test, aggregate source verifier và production frontend build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52263392473
