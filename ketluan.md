@@ -2440,3 +2440,20 @@ Settings có phần Diagnostics & support: preview JSON trước, xác nhận ri
 
 
 P6 UI operation events: React shell records only fixed action labels for navigation, new chat, chat submission, generation stop and Search opening. The Diagnostics preview action is also recorded. Native preview/browser mode does not emit these events; backend rejects any action outside the enum and limits UI events to 90 per minute. No destination page, prompt, composer text, selector, route, URL or model label is sent to the logger.
+
+
+### P1/P2 — Workspace interaction and shared UI follow-up — 29/12/2026
+
+Đã bổ sung một nhóm thay đổi source cho các mục còn mở của P1/P2:
+
+- Sidebar: thêm width mở rộng mặc định 256 px, giới hạn 224–360 px, lưu/khôi phục local preference có kiểm tra dữ liệu. Người dùng có thể kéo chuột hoặc dùng ArrowLeft/Right, Shift để tăng bước, Home/End để về hai đầu. Separator có accessible name, aria-controls, min/max/now và focus-visible. Sidebar thu gọn và các breakpoint 820/620 px giữ kích thước riêng.
+- Search Palette: thêm Reduce motion, Use full motion, Follow system motion preference, dùng thẳng setMotionPreference hiện hữu. Cap kết quả action tăng lên 12 để vừa đủ 9 lệnh luôn có và tối đa 3 lệnh theo trạng thái.
+- Page headings: tạo src/components/PageHeading.tsx, chuyển SecondaryPage, Agent Tasks (cả native fallback và trạng thái thường), Computer Control và Terminal sang chung một semantic heading. Terminal giữ riêng vùng runtime status bên phải.
+- Chat: thêm Copy cho message không rỗng/không streaming và Retry cho assistant message cuối khi lỗi/cancelled. Retry yêu cầu còn prompt user tương ứng và model được chọn; buildProviderHistory thay thế turn lỗi trong provider context, giữ tối đa 48 message, tránh gửi trùng prompt. Target retry không hợp lệ bị chặn trước lúc tạo message/persist.
+- Theme consistency: chuyển focus border/halo của Composer, một số icon accent của shell/Skills, neutral status dots, MCP selected border và mode success dot sang semantic tokens. Các màu nhận diện thương hiệu/provider, project art, nền Terminal tối và cursor preview Computer Control được giữ có chủ ý.
+
+Đã bổ sung component/source guards và manual E2E source cho Sidebar resize, Motion commands, PageHeading và Chat. Component/logic/SSR suite có 19 test declarations; manual WebView E2E có 13 journey declarations. Đây chỉ là số lượng test source; chưa chạy checker, self-test, unit/component test, E2E, build, typecheck hoặc workflow theo yêu cầu giữ lại một lượt kiểm tra tổng hợp.
+
+Files chính: src/lib/useAppPreferences.ts, src/components/Sidebar.tsx, src/App.tsx, src/styles/shell-components.css, src/lib/useSearchPaletteActions.ts, src/lib/searchPaletteModel.ts, src/components/PageHeading.tsx, src/components/SecondaryPage.tsx, src/components/AgentTasksPage.tsx, src/components/ComputerControlPanel.tsx, src/components/TerminalWorkspace.tsx, src/lib/chatHistory.ts, src/lib/useChatStreaming.ts, src/components/ChatWorkspace.tsx, src/styles/feature-styles.css, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs.
+
+Giới hạn chưa đóng: Page-level loading/error/empty state còn khác nhau theo feature; timeline Tasks chưa được thiết kế lại; các luồng Agent/MCP/Terminal/Computer Control/database/updater vẫn cần native acceptance. Sidebar drag/focus, clipboard permission, Chat provider retry, theme rendering và responsive screenshots chưa được xác minh trên Windows WebView2.
