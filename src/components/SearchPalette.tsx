@@ -51,6 +51,7 @@ export default function SearchPalette({
         role="dialog"
         aria-modal="true"
         aria-label="Search Xyloraq"
+        aria-describedby="search-result-announcement search-keyboard-help"
         tabIndex={-1}
       >
         <div className="search-modal-input-wrap">
@@ -62,6 +63,8 @@ export default function SearchPalette({
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Search pages, projects, conversations, actions..."
             aria-label="Search pages, projects, conversations and actions"
+            aria-controls="search-modal-result-list"
+            aria-describedby="search-result-announcement search-keyboard-help"
           />
           <button type="button" className="search-close" onClick={onClose} aria-label="Close search">
             <X size={17} />
@@ -70,10 +73,10 @@ export default function SearchPalette({
         <div className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">
           {announcement}
         </div>
-        <div className="search-modal-result-list">
+        <div id="search-modal-result-list" className="search-modal-result-list" aria-label="Search results">
           {actions.length > 0 && (
-            <div className="search-results-group">
-              <div className="search-modal-label">ACTIONS</div>
+            <div className="search-results-group" role="group" aria-labelledby="search-actions-heading">
+              <div id="search-actions-heading" className="search-modal-label">ACTIONS</div>
               <div className="search-results">
                 {actions.map((action) => (
                   <button type="button" key={action.id} data-search-result="true" onClick={() => onRunAction(action.id)}>
@@ -85,8 +88,8 @@ export default function SearchPalette({
             </div>
           )}
           {pages.length > 0 && (
-            <div className="search-results-group">
-              <div className="search-modal-label">PAGES</div>
+            <div className="search-results-group" role="group" aria-labelledby="search-pages-heading">
+              <div id="search-pages-heading" className="search-modal-label">PAGES</div>
               <div className="search-results">
                 {pages.map(([page, label]) => (
                   <button type="button" key={page} data-search-result="true" onClick={() => onNavigate(page)}>
@@ -98,8 +101,8 @@ export default function SearchPalette({
             </div>
           )}
           {projects.length > 0 && (
-            <div className="search-results-group">
-              <div className="search-modal-label">PROJECTS</div>
+            <div className="search-results-group" role="group" aria-labelledby="search-projects-heading">
+              <div id="search-projects-heading" className="search-modal-label">PROJECTS</div>
               <div className="search-results">
                 {projects.map((project) => (
                   <button type="button" key={project.id} data-search-result="true" onClick={() => onOpenProject(project.id)}>
@@ -111,8 +114,8 @@ export default function SearchPalette({
             </div>
           )}
           {conversations.length > 0 && (
-            <div className="search-results-group">
-              <div className="search-modal-label">CONVERSATIONS</div>
+            <div className="search-results-group" role="group" aria-labelledby="search-conversations-heading">
+              <div id="search-conversations-heading" className="search-modal-label">CONVERSATIONS</div>
               <div className="search-results">
                 {conversations.map((conversation) => (
                   <button type="button" key={conversation.id} data-search-result="true" onClick={() => onOpenConversation(conversation.id)}>
@@ -127,11 +130,11 @@ export default function SearchPalette({
             </div>
           )}
           {hasQuery && !actions.length && !pages.length && !projects.length && !conversations.length && (
-            <div className="search-no-results">No matching pages, projects, conversations or actions.</div>
+            <div className="search-no-results" role="note">No matching pages, projects, conversations or actions.</div>
           )}
         </div>
         <div className="search-modal-footer">
-          <span>↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close</span>
+          <span id="search-keyboard-help">↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close</span>
           <span>Workspace palette · local only</span>
         </div>
       </section>
