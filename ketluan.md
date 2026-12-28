@@ -1547,3 +1547,8 @@ Preference được lưu trong localStorage key `xyloraq.motion-preference`, xá
 UI consistency checker có source assertions và negative fixtures để bắt fixed timing/distance trở lại ở các điểm chính.
 
 **Giới hạn:** chưa có frame-time/CPU/GPU profile hoặc Windows visual review. P3 vẫn partial vì còn các transition/feature-specific literals khác; cần rà theo từng workflow và xác minh Emergency Stop không bị delay bởi motion.
+
+
+### Motion token regression fixture repair — 28/12/2026
+
+Quality checks #294 passed the normal UI/source consistency check but failed its valid self-test fixture. The synthetic stylesheet included the tokenized motion rules but omitted the matching duration/distance/easing declarations from its root token block; its final toast keyframe was also concatenated directly with the disabled-input selector. Đã bổ sung motion token declarations vào root fixture và thêm separator trước disabled-control rule. Không thay đổi CSS/runtime behavior.

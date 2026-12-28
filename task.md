@@ -153,6 +153,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Add 5 px/8 px motion-distance tokens alongside the existing 120/160/220 ms duration and standard-easing tokens.
 - [x] Move TitleBar controls, starter cards, composer, Agent task cards/progress, Search/MCP dialogs, toast and MCP server cards to the shared duration/easing/distance tokens.
 - [x] Keep status spinners as continuous status indicators; this slice does not change their timing.
+- [x] Complete the valid stylesheet fixture with the shared motion tokens and separate the toast keyframe sample from the next disabled-control selector.
 - [x] Extend UI consistency checks with positive assertions and negative fixtures for fixed-duration/fixed-distance regressions.
 
 **Boundary:** this is source-token consistency, not a frame-time or CPU/GPU profile. Reduced-motion selector and OS behavior are covered separately; runtime Windows motion perception and emergency-stop immediacy still require manual review.
