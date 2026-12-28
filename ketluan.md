@@ -1234,3 +1234,12 @@ Latest source changes are covered by:
 - Format Rust sources #215: **cancelled**. No Rust files changed in this P1 slice, so this result does not validate or invalidate the UI work.
 
 These runs include the updated `check-ui-consistency.mjs` and Plugins/Sidebar/TitleBar source. Do not mark the new UI regression checks or TypeScript build as PASS until Quality #254 or a later run completes successfully. Previous queued/cancelled runs are not test evidence.
+
+
+### P1 — Sidebar and page action token migration — 28/12/2026
+
+- Sidebar expand/collapse transition uses `--motion-normal` and `--ease-standard`.
+- Sidebar nav/project rows use the shared radius, label type and motion tokens; profile action uses shared radius token.
+- Extensions Refresh uses shared radius/text/motion tokens and now has disabled/disabled-hover presentation aligned with other icon controls.
+- Project-create card uses shared border/text/radius tokens; hover border uses accent token and its border/background transition uses motion tokens.
+- Existing width, height, padding and placement remain unchanged. No app action logic or permissions were modified.
