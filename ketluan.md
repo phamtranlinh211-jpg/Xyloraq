@@ -2033,3 +2033,8 @@ Plugins tracks MCP server and Skills catalog failures independently. A refresh f
 - Regression checker có positive checks và negative fixtures cho page-entry animation và explicit Reduced preference.
 
 **Giới hạn:** chưa thêm exit transition vì router hiện conditional-replace component, không có presence lifecycle để giữ trang cũ trong lúc thoát. Không trì hoãn unmount bằng timer hoặc thêm dependency chỉ để tạo hiệu ứng. Chưa chạy checker/build/test/CI theo yêu cầu kiểm thử tổng hợp; chưa nghiệm thu chuyển cảnh thực tế trên Windows.
+
+
+## P3 — Sửa bảo đảm animation khi chuyển giữa các trang phụ (28/12/2026)
+
+Rà soát React reconciliation cho thấy Projects, Library, Plugins và Settings cùng render qua một component `SecondaryPage`; khi chỉ đổi prop `page`, React có thể tái sử dụng instance nên CSS entry animation không tự phát lại. Đã thêm `key={activePage}` để mỗi route có lifecycle riêng, đồng thời thêm source guard và negative fixture kiểm tra key này. Không đổi dữ liệu, handler hoặc luồng điều hướng. Exit animation vẫn được hoãn vì renderer hiện không có presence lifecycle để giữ trang cũ trong lúc thoát.
