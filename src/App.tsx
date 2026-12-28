@@ -1444,6 +1444,7 @@ export default function App() {
                 updaterConfigured={runtimeInfo?.updaterConfigured === true}
                 appVersion={runtimeInfo?.appVersion ?? "1.0.0"}
                 activeProjectId={activeProjectId}
+                activeProjectName={activeProjectName}
                 openProjectCreateRequested={openProjectCreateRequested}
                 onProjectCreateRequestHandled={acknowledgeProjectCreateRequest}
                 workspaceReady={workspaceRestoreComplete}
