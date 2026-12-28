@@ -11,6 +11,17 @@ import type {
   StorageStatus,
   WorkspaceFolder,
 } from "./types";
+import type {
+  AgentRunEvent,
+  AgentRunSnapshot,
+  AgentRunStartResult,
+  AgentStepRecord,
+  AgentTaskDetail,
+  AgentTaskRecord,
+  AgentTaskSummary,
+  ToolApprovalRecord,
+  ToolExecutionResult,
+} from "./agentTypes";
 import type { ProjectPermissions } from "./agentTypes";
 import type { ComputerAction, ComputerActionResult, ComputerStatus, PreparedComputerAction, ScreenCapture, UiTreeSnapshot } from "./computerTypes";
 import type {
@@ -101,6 +112,19 @@ export interface NativeCommandMap {
   computer_inspect_ui_tree: NativeCommandContract<{ expectedGeneration: number }, UiTreeSnapshot>;
   computer_prepare_action: NativeCommandContract<{ action: ComputerAction; expectedGeneration: number }, PreparedComputerAction>;
   computer_approve_action: NativeCommandContract<{ actionId: string }, ComputerActionResult>;
+  list_agent_tasks: NativeCommandContract<undefined, AgentTaskSummary[]>;
+  list_pending_tool_approvals: NativeCommandContract<undefined, ToolApprovalRecord[]>;
+  load_agent_task: NativeCommandContract<{ taskId: string }, AgentTaskDetail>;
+  create_agent_task: NativeCommandContract<{ projectId: string; conversationId: string | null; title: string; goal: string; mode: "plan" | "agent" | "goal" }, AgentTaskRecord>;
+  load_latest_agent_run: NativeCommandContract<{ taskId: string }, AgentRunSnapshot | null>;
+  update_agent_task_action: NativeCommandContract<{ taskId: string; action: "pause" | "resume" | "complete" | "cancel" }, AgentTaskRecord>;
+  generate_agent_plan: NativeCommandContract<{ taskId: string; provider: string; accountId: string; model: string }, AgentTaskDetail>;
+  start_agent_run: NativeCommandContract<{ taskId: string; provider: string; accountId: string; model: string }, AgentRunStartResult>;
+  resume_agent_run: NativeCommandContract<{ runId: string }, AgentRunStartResult>;
+  add_agent_step: NativeCommandContract<{ taskId: string; title: string; description?: string | null }, AgentStepRecord>;
+  update_agent_step_status: NativeCommandContract<{ stepId: string; status: "running" | "completed" | "failed" | "skipped"; resultSummary?: string | null }, AgentStepRecord>;
+  decide_tool_approval: NativeCommandContract<{ approvalId: string; approved: boolean }, ToolApprovalRecord>;
+  execute_project_tool: NativeCommandContract<{ executionId: string }, ToolExecutionResult>;
   backup_database: NativeCommandContract<undefined, string>;
   check_database_integrity: NativeCommandContract<undefined, string>;
   verify_database_backup: NativeCommandContract<undefined, string>;
