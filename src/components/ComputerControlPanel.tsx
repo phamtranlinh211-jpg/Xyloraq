@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invokeTyped, type TauriCommandMap, type TauriCommandName } from "../lib/tauriCommands";
-import type { ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
+import type { ComputerActionInput, ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
 import type { FormEvent } from "react";
 import {
   AlertOctagon,
@@ -225,7 +225,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
       preparedRef.current = null;
       setPrepared(null);
     }
-    const action: Record<string, unknown> = { kind };
+    const action: ComputerActionInput = { kind };
     if (kind === "click" || kind === "scroll") {
       action.x = Number(x);
       action.y = Number(y);
