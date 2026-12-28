@@ -153,7 +153,8 @@ export default function PluginsPanel({
   const [tab, setTab] = useState<ExtensionTab>("mcp");
   const [busy, setBusy] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [serverLoadError, setServerLoadError] = useState<string | null>(null);
+  const [skillsLoadError, setSkillsLoadError] = useState<string | null>(null);
   const [servers, setServers] = useState<McpServerRecord[]>([]);
   const [skills, setSkills] = useState<SkillRecord[]>([]);
   const [selectedServerId, setSelectedServerId] = useState("");
@@ -254,15 +255,27 @@ export default function PluginsPanel({
   }, []);
 
   const refreshAll = useCallback(async () => {
-    if (!runtimeReady || !isTauri()) return;
+    if (!runtimeReady || !isTauri()) {
+      setInitialLoading(false);
+      return;
+    }
     setBusy(true);
-    setLoadError(null);
+    setServerLoadError(null);
+    setSkillsLoadError(null);
     try {
-      await Promise.all([refreshServers(), refreshSkills()]);
-    } catch (error) {
-      const message = errorText(error);
-      setLoadError(message);
-      onToast(`Could not load extensions: ${message}`);
+      const [serverResult, skillsResult] = await Promise.allSettled([refreshServers(), refreshSkills()]);
+      const errors: string[] = [];
+      if (serverResult.status === "rejected") {
+        const message = errorText(serverResult.reason);
+        setServerLoadError(message);
+        errors.push(`MCP servers: ${message}`);
+      }
+      if (skillsResult.status === "rejected") {
+        const message = errorText(skillsResult.reason);
+        setSkillsLoadError(message);
+        errors.push(`Skills: ${message}`);
+      }
+      if (errors.length) onToast(`Could not load extensions — ${errors.join(" · ")}`);
     } finally {
       setBusy(false);
       setInitialLoading(false);
@@ -570,8 +583,8 @@ export default function PluginsPanel({
 
           {(initialLoading || (busy && !servers.length)) && !servers.length ? (
             <PageStateNotice kind="loading" title="Loading MCP servers" description="Reading local server configuration and discovered extension records." />
-          ) : loadError ? (
-            <PageStateNotice kind="error" title="MCP server data could not be refreshed" description={loadError} onRetry={() => void refreshAll()} retryLabel="Retry loading" />
+          ) : serverLoadError ? (
+            <PageStateNotice kind="error" title="MCP server data could not be refreshed" description={serverLoadError} onRetry={() => void refreshAll()} retryLabel="Retry loading" />
           ) : null}
 
           <div className="extension-security-note warning">
@@ -676,8 +689,8 @@ export default function PluginsPanel({
           <div className="skills-list-toolbar"><div className="extension-search"><Search size={13} /><input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search skills" aria-label="Search skills" /></div><span>{skills.length} skill(s)</span></div>
           {(initialLoading || (busy && !skills.length)) && !skills.length ? (
             <PageStateNotice kind="loading" title="Loading Skills" description="Reading the registered local Skills catalog." />
-          ) : loadError ? (
-            <PageStateNotice kind="error" title="Skills could not be refreshed" description={loadError} onRetry={() => void refreshAll()} retryLabel="Retry loading" />
+          ) : skillsLoadError ? (
+            <PageStateNotice kind="error" title="Skills could not be refreshed" description={skillsLoadError} onRetry={() => void refreshAll()} retryLabel="Retry loading" />
           ) : null}
           {filteredSkills.length ? <div className="skills-list">{filteredSkills.map((skill) => <article className="skill-card" key={skill.id}>
             <div className="skill-card-main"><span className="skill-card-icon"><FileCode2 size={18} /></span><div><strong>{skill.name}</strong><small>{skill.description}</small><span className="skill-meta">{skill.scope} scope{skill.compatibility ? ` · ${skill.compatibility}` : ""}</span></div></div>
