@@ -185,6 +185,8 @@ export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [createTaskRequested, setCreateTaskRequested] = useState(false);
+  const [openProjectCreateRequested, setOpenProjectCreateRequested] = useState(false);
   const searchDialogRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -210,6 +212,14 @@ export default function App() {
 
   const showToast = useCallback((text: string) => {
     setToast({ id: Date.now(), text });
+  }, []);
+
+  const acknowledgeTaskCreateRequest = useCallback(() => {
+    setCreateTaskRequested(false);
+  }, []);
+
+  const acknowledgeProjectCreateRequest = useCallback(() => {
+    setOpenProjectCreateRequested(false);
   }, []);
 
   const nextProviderCatalogGeneration = useCallback((accountId: string) => {
@@ -1063,6 +1073,18 @@ export default function App() {
         keywords: "personal workspace clear project",
       },
     ] : []),
+    ...(activePage === "projects" ? [{
+      id: "create-project",
+      label: "Create a project",
+      detail: "Open the project form and choose an existing local folder",
+      keywords: "new project workspace folder register",
+    }] : []),
+    ...(activePage === "tasks" ? [{
+      id: "create-task",
+      label: "Create a task",
+      detail: "Open the task record form in the current workspace",
+      keywords: "new task goal plan record",
+    }] : []),
     {
       id: "import-library-files",
       label: "Import files to Library",
@@ -1111,6 +1133,12 @@ export default function App() {
         .catch((error) => showToast(`Could not open the current project in Terminal: ${errorText(error)}`));
     } else if (actionId === "return-personal-workspace") {
       returnToPersonalWorkspace();
+    } else if (actionId === "create-project") {
+      setActivePage("projects");
+      setOpenProjectCreateRequested(true);
+    } else if (actionId === "create-task") {
+      setActivePage("tasks");
+      setCreateTaskRequested(true);
     } else if (actionId === "import-library-files") {
       navigate("library");
       void importLibraryFiles().catch((error) => showToast(`Could not import files to Library: ${errorText(error)}`));
@@ -1246,6 +1274,9 @@ export default function App() {
                 models={models}
                 selectedModel={selectedModel}
                 runtimeReady={runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true}
+                activeProjectId={activeProjectId}
+                createTaskRequested={createTaskRequested}
+                onCreateTaskRequestHandled={acknowledgeTaskCreateRequest}
                 onToast={showToast}
               />
             ) : activePage !== "terminal" ? (
@@ -1260,6 +1291,8 @@ export default function App() {
                 updaterConfigured={runtimeInfo?.updaterConfigured === true}
                 appVersion={runtimeInfo?.appVersion ?? "1.0.0"}
                 activeProjectId={activeProjectId}
+                openProjectCreateRequested={openProjectCreateRequested}
+                onProjectCreateRequestHandled={acknowledgeProjectCreateRequest}
                 onToast={showToast}
                 providerStatus={providerStatus}
                 providerAccounts={providerAccounts}
