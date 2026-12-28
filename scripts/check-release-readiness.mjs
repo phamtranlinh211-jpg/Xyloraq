@@ -32,6 +32,9 @@ if (!workflow.includes('tags: [\"v1.0.0\"]') || /^\s*workflow_dispatch\s*:/m.tes
 if (!workflow.includes('XYLORAQ_RELEASE_CHANNEL: stable') || !releaseScript.includes('$env:XYLORAQ_RELEASE_CHANNEL = "stable"')) {
   errors.push('Signed release builds must be explicitly labelled stable.');
 }
+if (!fs.existsSync(path.join(root, 'scripts/check-diagnostics-logging.mjs'))) {
+  errors.push('The consolidated diagnostics/release source guard is missing.');
+}
 if (!workflow.includes('anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c')
   || !workflow.includes('actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8')
   || !workflow.includes('actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6')
