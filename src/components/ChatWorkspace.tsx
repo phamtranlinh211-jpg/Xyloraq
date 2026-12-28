@@ -73,11 +73,31 @@ export default function ChatWorkspace({
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const messageEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const modelSelectorRef = useRef<HTMLButtonElement>(null);
+  const modeSelectorRef = useRef<HTMLButtonElement>(null);
+  const modelMenuRef = useRef<HTMLDivElement>(null);
+  const modeMenuRef = useRef<HTMLDivElement>(null);
+  const modelSearchRef = useRef<HTMLInputElement>(null);
   const hasMessages = messages.length > 0;
   const filteredModels = models.filter((model) =>
     [model.id, model.name, model.providerName, model.accountLabel].some((value) => value.toLowerCase().includes(modelSearch.toLowerCase())),
   );
   const selectedModelInfo = models.find((model) => model.key === selectedModel) ?? null;
+
+  useEffect(() => {
+    if (!modelMenuOpen) return;
+    const search = modelSearchRef.current;
+    if (search) {
+      search.focus();
+      return;
+    }
+    modelMenuRef.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
+  }, [modelMenuOpen]);
+
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    modeMenuRef.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
+  }, [modeMenuOpen]);
 
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -209,13 +229,32 @@ export default function ChatWorkspace({
               <span className="toolbar-divider" />
 
               <div className="popover-anchor">
-                <button type="button" className={`selector-button ${modelMenuOpen ? "selector-open" : ""}`} onClick={() => { setModelMenuOpen(!modelMenuOpen); setModelSearch(""); setModeMenuOpen(false); }}>
+                <button
+                  ref={modelSelectorRef}
+                  type="button"
+                  className={`selector-button ${modelMenuOpen ? "selector-open" : ""}`}
+                  aria-haspopup="true"
+                  aria-expanded={modelMenuOpen}
+                  aria-controls="xyloraq-model-menu"
+                  onClick={() => { setModelMenuOpen(!modelMenuOpen); setModelSearch(""); setModeMenuOpen(false); }}
+                >
                   <span className="model-symbol"><Sparkles size={13} /></span>
                   <span>{selectedModelInfo?.name ?? "Select model"}</span>
                   <ChevronDown size={13} />
                 </button>
                 {modelMenuOpen && (
-                  <div className="popover-menu model-menu">
+                  <div
+                    ref={modelMenuRef}
+                    id="xyloraq-model-menu"
+                    className="popover-menu model-menu"
+                    onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        setModelMenuOpen(false);
+                        modelSelectorRef.current?.focus();
+                      }
+                    }}
+                  >
                     <div className="popover-heading">Choose a model</div>
                     <button type="button" className="popover-option disabled-option" disabled>
                       <span className="option-icon auto-icon"><Sparkles size={15} /></span>
@@ -223,10 +262,10 @@ export default function ChatWorkspace({
                       <span className="planned-tag">Preview only</span>
                     </button>
                     <div className="model-list-heading">CONNECTED MODELS · {models.length.toLocaleString()}</div>
-                    {models.length > 0 && <input className="model-search-input" value={modelSearch} onChange={(event) => setModelSearch(event.target.value)} placeholder="Filter model, provider or account..." aria-label="Filter connected models" />}
+                    {models.length > 0 && <input ref={modelSearchRef} className="model-search-input" value={modelSearch} onChange={(event) => setModelSearch(event.target.value)} placeholder="Filter model, provider or account..." aria-label="Filter connected models" />}
                     <div className="model-list-scroll">
                       {filteredModels.length ? filteredModels.slice(0, 250).map((model) => (
-                        <button key={model.key} type="button" className={`popover-option model-option ${selectedModel === model.key ? "selected" : ""}`} onClick={() => { onModelChange(model.key); setModelMenuOpen(false); }}>
+                        <button key={model.key} type="button" className={`popover-option model-option ${selectedModel === model.key ? "selected" : ""}`} onClick={() => { onModelChange(model.key); setModelMenuOpen(false); modelSelectorRef.current?.focus(); }}>
                           <span className={`option-icon provider-model-mark provider-${model.provider}`}><Bot size={15} /></span>
                           <span><strong>{model.name || model.id}</strong><small>{model.providerName} · {model.accountLabel}{model.contextLength ? ` · ${model.contextLength.toLocaleString()} context` : ""}</small></span>
                           {selectedModel === model.key && <span className="option-check">✓</span>}
@@ -245,13 +284,32 @@ export default function ChatWorkspace({
               </div>
 
               <div className="popover-anchor">
-                <button type="button" className={`selector-button mode-selector ${modeMenuOpen ? "selector-open" : ""}`} onClick={() => { setModeMenuOpen(!modeMenuOpen); setModelMenuOpen(false); }}>
+                <button
+                  ref={modeSelectorRef}
+                  type="button"
+                  className={`selector-button mode-selector ${modeMenuOpen ? "selector-open" : ""}`}
+                  aria-haspopup="true"
+                  aria-expanded={modeMenuOpen}
+                  aria-controls="xyloraq-mode-menu"
+                  onClick={() => { setModeMenuOpen(!modeMenuOpen); setModelMenuOpen(false); }}
+                >
                   <span className="mode-indicator" />
                   <span>{mode}</span>
                   <ChevronDown size={13} />
                 </button>
                 {modeMenuOpen && (
-                  <div className="popover-menu mode-menu">
+                  <div
+                    ref={modeMenuRef}
+                    id="xyloraq-mode-menu"
+                    className="popover-menu mode-menu"
+                    onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        setModeMenuOpen(false);
+                        modeSelectorRef.current?.focus();
+                      }
+                    }}
+                  >
                     <div className="popover-heading">Work mode</div>
                     {modes.map((item) => (
                       <button
@@ -267,6 +325,7 @@ export default function ChatWorkspace({
                           }
                           if (item.available) onModeChange(item.name);
                           setModeMenuOpen(false);
+                          modeSelectorRef.current?.focus();
                         }}
                       >
                         <span className="mode-option-icon">{item.name === "Ask" ? <Bot size={15} /> : item.name === "Plan" ? <Layers size={15} /> : item.name === "Agent" ? <Zap size={15} /> : <Workflow size={15} />}</span>
