@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { resolveInitialWorkspaceSelection } from "./useWorkspacePersistence";
 import { errorText } from "./errorText";
 import { mapPersistedMessages } from "./mapPersistedMessages";
+import { invokeTyped } from "./tauriCommands";
 import type {
   AttachmentRecord,
   ConversationData,
@@ -52,7 +53,7 @@ export function useNativeRuntime({
         const core = await import("@tauri-apps/api/core");
         if (!core.isTauri()) return;
         invoke = core.invoke;
-        const info = await invoke<NativeRuntimeInfo>("get_runtime_info");
+        const info = await invokeTyped(invoke, "get_runtime_info", {});
         if (!active) return;
         setRuntimeInfo(info);
       } catch {
@@ -61,16 +62,10 @@ export function useNativeRuntime({
       }
 
       try {
-        const status = await invoke<StorageStatus>("get_storage_status");
+        const status = await invokeTyped(invoke, "get_storage_status", {});
         if (!active) return;
         setStorageStatus(status);
-        const recovery = await invoke<{
-          interruptedTasks: number;
-          interruptedSteps: number;
-          unknownToolOutcomes: number;
-          unstartedActionsCancelled: number;
-          pendingApprovalsCancelled: number;
-        }>("recover_agent_runtime");
+        const recovery = await invokeTyped(invoke, "recover_agent_runtime", {});
         if (
           recovery.interruptedTasks > 0
           || recovery.interruptedSteps > 0
@@ -81,9 +76,9 @@ export function useNativeRuntime({
           onToast(`Agent recovery: ${recovery.interruptedTasks} interrupted tasks, ${recovery.unknownToolOutcomes} uncertain outcomes, ${recovery.unstartedActionsCancelled} unclaimed actions cancelled, ${recovery.pendingApprovalsCancelled} pending approvals cancelled. Review before continuing.`);
         }
         const [projectList, conversationList, attachmentList] = await Promise.all([
-          invoke<ProjectRecord[]>("list_projects"),
-          invoke<ConversationSummary[]>("list_conversations", { projectId: null }),
-          invoke<AttachmentRecord[]>("list_attachments"),
+          invokeTyped(invoke, "list_projects", {}),
+          invokeTyped(invoke, "list_conversations", { projectId: null }),
+          invokeTyped(invoke, "list_attachments", {}),
         ]);
         if (!active) return;
         setProjects(projectList);
@@ -93,7 +88,7 @@ export function useNativeRuntime({
         const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);
 
         if (initialConversation) {
-          const conversation = await invoke<ConversationData>("load_conversation", { conversationId: initialConversation.id });
+          const conversation = await invokeTyped(invoke, "load_conversation", { conversationId: initialConversation.id });
           if (!active) return;
           const restored = mapPersistedMessages(conversation);
           setActiveConversationId(conversation.conversation.id);
@@ -101,7 +96,7 @@ export function useNativeRuntime({
           setMessages(restored);
           const interrupted = conversation.messages.filter((message) => message.status === "streaming");
           for (const message of interrupted) {
-            await invoke<void>("update_message", {
+            await invokeTyped(invoke, "update_message", {
               messageId: message.id,
               content: message.content,
               status: "error",
@@ -121,7 +116,7 @@ export function useNativeRuntime({
       }
 
       try {
-        const status = await invoke<ProviderStatus>("get_provider_status");
+        const status = await invokeTyped(invoke, "get_provider_status", {});
         if (!active) return;
         setProviderStatus(status);
       } catch (error) {
