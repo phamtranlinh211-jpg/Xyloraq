@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { ChangeEvent, CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
@@ -540,7 +540,7 @@ export default function TerminalWorkspace({
       <div
         id="terminal-panel"
         className="terminal-card"
-        style={{ "--terminal-panel-height": `${terminalPanelHeight}px` } as React.CSSProperties}
+        style={{ "--terminal-panel-height": `${terminalPanelHeight}px` } as CSSProperties}
       >
         <div className="terminal-card-header">
           <div className="terminal-card-title"><TerminalSquare size={15} /><strong>{session ? `${session.shell === "cmd" ? "Command Prompt" : "PowerShell"} · ${session.status}` : "Terminal session"}</strong></div>
