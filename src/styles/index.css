@@ -308,6 +308,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .app-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .sidebar { width: var(--sidebar-width, 258px); min-width: var(--sidebar-width, 258px); background: var(--sidebar-bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; transition: width var(--motion-normal) var(--ease-standard), min-width var(--motion-normal) var(--ease-standard); overflow: hidden; }
 .sidebar-collapsed { width: 70px; min-width: 70px; }
+.app-shell.sidebar-resizing .sidebar { transition: none; }
 .sidebar-resize-handle { position: relative; z-index: 5; flex: 0 0 12px; width: 12px; margin-left: -12px; border: 0; outline: 0; background: transparent; cursor: col-resize; touch-action: none; user-select: none; }
 .sidebar-resize-handle::after { content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; background: transparent; transition: background var(--motion-fast) var(--ease-standard); }
 .sidebar-resize-handle:hover::after, .sidebar-resize-handle:focus-visible::after, .sidebar-resize-handle:active::after { background: var(--accent-strong); }
