@@ -11,6 +11,9 @@ await runtime.copy("src/lib/paletteSearch.mjs");
 await runtime.load("src/lib/tauriCommands.ts");
 await runtime.load("src/lib/errorText.ts");
 const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
+const chatHistory = await runtime.load("src/lib/chatHistory.ts");
+const { buildProviderHistory } = chatHistory;
+const { default: ChatWorkspace } = await runtime.load("src/components/ChatWorkspace.tsx");
 const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { default: ProjectsPage }, { default: LibraryPage }, { default: ProjectPermissionPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
   runtime.load("src/components/TitleBar.tsx"),
   runtime.load("src/components/Sidebar.tsx"),
@@ -211,6 +214,55 @@ test("Search Palette handles closed and no-result states", () => {
   })), /No matching pages, projects, conversations or actions\./);
 });
 
+
+test("Chat exposes copy actions and a retry action for the latest failed response", () => {
+  const markup = renderToStaticMarkup(React.createElement(ChatWorkspace, {
+    messages: [
+      { id: "user-1", role: "user", content: "Earlier question", createdAt: 1, status: "complete" },
+      { id: "assistant-1", role: "assistant", content: "Earlier answer", createdAt: 2, status: "complete" },
+      { id: "user-2", role: "user", content: "Retry this request", createdAt: 3, status: "complete" },
+      { id: "assistant-2", role: "assistant", content: "Partial response", createdAt: 4, status: "error", errorMessage: "Provider unavailable" },
+    ],
+    conversationTitle: "Chat review",
+    projectName: null,
+    mode: "Ask",
+    motionPreference: "reduced",
+    onModeChange: () => {},
+    onSend: () => {},
+    onRetry: async () => {},
+    onAttach: () => {},
+    onNavigate: () => {},
+    onToast: () => {},
+    runtimeReady: true,
+    models: [],
+    selectedModel: "openai:account:model",
+    onModelChange: () => {},
+    isStreaming: false,
+    onStop: () => {},
+  }));
+
+  assert.match(markup, /aria-label="Copy your message"/);
+  assert.match(markup, /aria-label="Retry response"/);
+  assert.match(markup, /message-actions/);
+});
+
+test("Provider retry history replaces the failed turn without duplicating its prompt", () => {
+  const messages = [
+    { id: "user-1", role: "user", content: "Earlier question", createdAt: 1, status: "complete" },
+    { id: "assistant-1", role: "assistant", content: "Earlier answer", createdAt: 2, status: "complete" },
+    { id: "user-2", role: "user", content: "Retry this request", createdAt: 3, status: "complete" },
+    { id: "assistant-2", role: "assistant", content: "Partial response", createdAt: 4, status: "error" },
+  ];
+  const history = buildProviderHistory(messages, "Retry this request", "assistant-2");
+
+  assert.deepEqual(history, [
+    { role: "user", content: "Earlier question" },
+    { role: "assistant", content: "Earlier answer" },
+    { role: "user", content: "Retry this request" },
+  ]);
+  assert.equal(history?.filter((message) => message.role === "user" && message.content === "Retry this request").length, 1);
+  assert.equal(buildProviderHistory(messages, "Retry this request", "missing-assistant"), null);
+});
 
 test("Search result model ranks all domains, applies result caps and announces empty states", () => {
   const projects = Array.from({ length: 8 }, (_, index) => ({
