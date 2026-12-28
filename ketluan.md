@@ -965,3 +965,8 @@ Tỷ lệ contrast tính trên cặp token mặc định sau thay đổi:
 - Dark Info #9bbaff / #243654: 6.28:1.
 
 Các con số là tính toán cho palette badge token, không phải audit mọi màu status riêng hoặc tất cả UI states. Skeleton component và custom tooltip implementation vẫn chưa có trong app; chưa thêm component giả/dùng thử chỉ để đánh dấu checklist. Các điểm này tiếp tục để mở trong task tracker.
+
+
+### P1 — Plugin and MCP action controls — 28/12/2026
+
+Đã rà soát các override riêng trong Plugins/MCP còn hạ cỡ chữ xuống 8–9 px dù chúng dùng button variants chung. Đã chuyển Connection notice CTA, Provider connect, MCP status actions, MCP trust actions, MCP tool-call button và Skill card actions sang `--type-metadata` (11 px). Các chiều cao compact 27–29 px và padding hiện có được giữ nguyên để tránh thay đổi cấu trúc hàng thao tác. Đây là thay đổi typography/control consistency; chưa phải kiểm tra trực tiếp việc button wrap ở cửa sổ nhỏ.
