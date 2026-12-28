@@ -52,6 +52,12 @@ impl DatabaseState {
         &self.path
     }
 
+    /// Return an already-open pool without initializing the database or
+    /// running migrations. Diagnostics must remain a read-only operation.
+    pub(crate) fn existing_pool(&self) -> Option<&SqlitePool> {
+        self.pool.get()
+    }
+
     pub(crate) fn take_startup_recovery_report(
         &self,
     ) -> Result<crate::agent::AgentRecoveryReport, String> {
