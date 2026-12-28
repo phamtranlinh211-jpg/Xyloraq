@@ -2214,3 +2214,20 @@ AgentTasksPage và PluginsPanel cũng đã chuyển sang typed bridge; không c�
 **Trạng thái migration source:** các nhóm App/provider/workspace, permission/updater, terminal/developer, Computer Control, Agent Tasks và Plugins/Skills đã chuyển sang typed bridge. Source guard đã được bổ sung cho command contracts, DTO ownership và legacy direct-core bypass. Chưa thực hiện một lượt audit toàn bộ repository sau migration.
 
 **Kiểm thử:** không chạy checker/self-test, TypeScript/Vite build, CI hoặc Windows build. Việc type inference, command contracts và runtime guard vẫn chưa được compiler/runtime xác nhận; Windows/WebView2, Narrator/keyboard và performance profile còn nằm trong lượt kiểm thử tổng hợp.
+
+
+## P4 — Native async/lock-scope audit (28/12/2026)
+
+Đã rà soát source ở các vùng Agent (agent.rs), Computer Control (computer.rs), Terminal (terminal.rs) và MCP (mcp.rs).
+
+**Agent:** AgentRunManager dùng std Mutex cho active-run map; các critical section chỉ lookup/insert/remove/cancel token, không giữ lock qua await.
+
+**Computer Control:** std Mutex/RwLock và dispatch gate bảo vệ state generation, pending approvals, Enable/Disable/Emergency Stop và native input dispatch. Đây là serialization có chủ đích: Stop cần chờ operation đã vào native dispatch kết thúc và chặn operation mới. Screen capture/UI-tree inspection và approval dispatch có đường spawn_blocking để không giữ OS/UIA work trên async executor. Không tự ý rút ngắn dispatch read guard vì điều đó sẽ làm yếu invariant Emergency Stop.
+
+**MCP:** global session registry được clone hoặc mutate trong scope ngắn; per-server lifecycle lock cố ý tuần tự hóa connect/disconnect/retire cùng server. Per-session client lock cố ý bao quanh discovery, schema revalidation, approval insertion hoặc tool RPC để không có race giữa tools/list và execution. execute_approved_mcp_tool đã thả client lock sau RPC/close trước journal finalization. Đã sửa stale-session cleanup để drop client guard ngay sau close, trước SQL update.
+
+**Terminal:** trước đây create_session_sync giữ sessions mutex qua openpty, shell spawn và việc chuẩn bị reader/writer. Đã thêm Arc-backed creation_gate để tuần tự hóa capacity reservation của các lệnh create; sessions mutex giờ chỉ dùng lúc kiểm tra/prune và lúc insert session đã tạo, không còn giữ qua PTY/process startup. Các session operations còn lại giữ lock ngắn quanh metadata/PTY handles.
+
+**Giới hạn:** đây là source-level review, không chứng minh lock contention đã giảm hoặc latency tốt hơn trên máy người dùng. Cần Windows/WebView2 trace/profiling và stress scenarios cho concurrent terminal create/list/stop, MCP discovery/approval/disconnect, Computer Control capture/dispatch/Emergency Stop.
+
+**Kiểm thử:** không chạy cargo fmt/check/test, TypeScript/Vite build, checker/self-test, CI hoặc Windows build. Mọi thay đổi vẫn chờ lượt kiểm thử tổng hợp.
