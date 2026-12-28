@@ -304,6 +304,11 @@ test("Provider retry history replaces the failed turn without duplicating its pr
     ? { ...message, status: "complete" }
     : message);
   assert.equal(buildProviderHistory(completedMessages, "Retry this request", "assistant-2"), null);
+  const laterUserMessage = [
+    ...messages,
+    { id: "user-3", role: "user", content: "A newer request", createdAt: 5, status: "complete" },
+  ];
+  assert.equal(buildProviderHistory(laterUserMessage, "Retry this request", "assistant-2"), null);
 });
 
 test("Search result model ranks all domains, applies result caps and announces empty states", () => {
