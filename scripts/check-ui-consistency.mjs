@@ -33,7 +33,7 @@ export function validateUiConsistency({ version, app, secondaryPage, titleBar, s
     'The shared UI styles must retain Windows forced-colors support.');
   requireCheck(styles.includes('@media (prefers-reduced-motion: reduce)'),
     'The shared UI styles must respect the operating-system reduced-motion preference.');
-  requireCheck(/input:not\\(\\[type="checkbox"\\]\\):not\\(\\[type="radio"\\]\\):disabled/.test(styles)
+  requireCheck(styles.includes('input:not([type="checkbox"]):not([type="radio"]):disabled')
     && styles.includes('textarea:disabled') && styles.includes('select:disabled'),
     'Editable disabled form controls must use shared disabled-state styling without replacing native checkbox/radio rendering.');
   const planMode = chatWorkspace.match(/\{[^{}]*name:\s*"Plan"[^{}]*\}/)?.[0] ?? "";
