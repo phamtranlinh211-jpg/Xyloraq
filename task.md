@@ -2457,3 +2457,11 @@ Acceptance:
 - [x] Cover result category caps (6 projects, 8 conversations, 9 actions), combined result count and no-result/idle announcements.
 - [x] Extend checker source assertions and negative fixtures for the pure Search Palette model tests.
 - [!] Unit tests are authored but not run; fuzzy ranking and announcement cases still require their first execution in the consolidated test pass.
+
+
+#### P5 slice 17 — Shared error-text unit coverage — 28/12/2026
+- [x] Cover plain string errors and `Error.message` extraction without exposing stack traces.
+- [x] Cover stable primitive fallbacks for null, undefined and numeric errors.
+- [x] Document the existing `[object Object]` fallback for unrecognized objects rather than silently changing shared runtime behavior.
+- [x] Add checker source assertions and negative fixtures for error normalization coverage.
+- [!] Unit cases are authored but not executed; user-facing localized error copy and native provider/IPC error distribution remain later acceptance work.

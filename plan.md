@@ -868,3 +868,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 unit-test follow-up (28/12/2026):** add pure Search Palette model coverage for Vietnamese normalization, deterministic ranking and tie order, multi-token matching, category caps and exact count/empty/idle announcements. These do not require a DOM or Tauri runtime.
+
+
+**P5 unit-test follow-up (28/12/2026):** add focused tests for the shared `errorText` helper covering string errors, `Error.message`, primitive fallbacks and unknown object serialization. The existing implementation is documented by tests rather than changed speculatively.
