@@ -71,10 +71,10 @@ function validate(source) {
   "Settings must preview the report and request a separate explicit confirmation before export.");
   requireCheck(source.diagnostics.includes("pub fn record_ui_action")
     && source.diagnostics.includes("const MAX_UI_EVENTS_PER_MINUTE: u32 = 90;")
-    && source.diagnostics.includes('''"navigate" | "new_chat" | "chat_submit" | "stop_generation"''')
-    && source.diagnostics.includes('''"search_open" | "diagnostics_preview"''')
-    && source.diagnostics.includes('''if rate_limit.1 >= MAX_UI_EVENTS_PER_MINUTE''')
-    && source.diagnostics.includes('''pub fn record_ui_event'''),
+    && source.diagnostics.includes('"navigate" | "new_chat" | "chat_submit" | "stop_generation"')
+    && source.diagnostics.includes('"search_open" | "diagnostics_preview"')
+    && source.diagnostics.includes("if rate_limit.1 >= MAX_UI_EVENTS_PER_MINUTE")
+    && source.diagnostics.includes("pub fn record_ui_event"),
   "UI events must be limited to fixed action names, rate-limited and accepted by a dedicated command.");
   requireCheck(source.frontend.includes('invokeTyped(invoke, "record_ui_event", { action })')
     && source.frontend.includes('recordUiEvent("navigate")')
