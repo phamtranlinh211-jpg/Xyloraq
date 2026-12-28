@@ -167,7 +167,7 @@ function extractRegisteredTauriCommands(source) {
     .filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
 }
 
-export function validateUiConsistency({ version, rustLib, app, searchPalette, searchPaletteHook, globalShortcutsHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, searchPalette, searchPaletteHook, globalShortcutsHook, databaseMaintenanceHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -452,6 +452,18 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, se
     && searchPalette.includes('data-search-result="true" onClick={() => onNavigate(page)}')
     && searchPalette.includes('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
+  requireCheck(app.includes('import { useDatabaseMaintenance } from "./lib/useDatabaseMaintenance";')
+    && app.includes('} = useDatabaseMaintenance();')
+    && !app.includes('const invokeDatabaseAction = useCallback(')
+    && databaseMaintenanceHook.includes('export function useDatabaseMaintenance()')
+    && databaseMaintenanceHook.includes('DatabaseMaintenanceCommand')
+    && databaseMaintenanceHook.includes('invokeTyped(invoke, command, {})')
+    && databaseMaintenanceHook.includes('backupDatabase')
+    && databaseMaintenanceHook.includes('checkDatabaseIntegrity')
+    && databaseMaintenanceHook.includes('verifyDatabaseBackup')
+    && databaseMaintenanceHook.includes('stageDatabaseRestore')
+    && databaseMaintenanceHook.includes('cancelDatabaseRestore'),
+    'Database maintenance actions must be owned by a dedicated hook and use typed IPC.');
   requireCheck(app.includes('import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";')
     && app.includes('useGlobalShortcuts({')
     && !app.includes('function handleShortcuts(event: KeyboardEvent)')
@@ -739,6 +751,7 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, se
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    databaseMaintenanceHook: `export function useDatabaseMaintenance() { const invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); const backupDatabase = () => invokeDatabaseAction("backup_database"); const checkDatabaseIntegrity = () => invokeDatabaseAction("check_database_integrity"); const verifyDatabaseBackup = () => invokeDatabaseAction("verify_database_backup"); const stageDatabaseRestore = () => invokeDatabaseAction("stage_database_restore"); const cancelDatabaseRestore = () => invokeDatabaseAction("cancel_staged_database_restore"); }`,
     globalShortcutsHook: `export function useGlobalShortcuts({ openSearch, startNewChat, nativeRuntimeReady }) { function handleShortcuts(event) { if (event.key.toLowerCase() === "k") openSearch(); if (event.key.toLowerCase() === "n") startNewChat(); if (event.key === "F12") invokeTyped(invoke, "computer_emergency_stop", {}); } window.addEventListener("keydown", handleShortcuts); return () => window.removeEventListener("keydown", handleShortcuts); }`,
     searchPaletteHook: `export function useSearchPalette() { const searchReturnFocusRef = useRef(null); searchReturnFocusRef.current = activeElement; searchInputRef.current?.focus(); function keepFocusInside(event) { if (event.key === "Escape") setSearchOpen(false); if (event.key === "ArrowDown") results[0].focus(); if (event.key === "ArrowUp") results[0].focus(); if (event.key === "Home") results[0].focus(); if (event.key === "End") results[0].focus(); if (event.key === "Enter") firstResult.click(); if (event.key !== "Tab") return; } activeDialog.addEventListener("keydown", keepFocusInside); activeDialog.removeEventListener("keydown", keepFocusInside); if (returnTarget?.isConnected) returnTarget.focus(); }`,
     rustLib: 'tauri::generate_handler![\n get_runtime_info,\n workspace::list_projects,\n]',
@@ -791,6 +804,7 @@ export function rankPaletteItems(items, getSearchFields, query) { const normaliz
 import SearchPalette from "./components/SearchPalette";
 import { useSearchPalette } from "./lib/useSearchPalette";
 import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
+import { useDatabaseMaintenance } from "./lib/useDatabaseMaintenance";
 import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";\nimport { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
@@ -801,6 +815,7 @@ const { searchOpen, setSearchOpen, searchQuery, setSearchQuery, searchDialogRef,
 const { activeRequestId, setActiveRequestId, sendMessage, stopMessage } = useChatStreaming({ activeConversationId, activeProjectId, messages, models, providerAccounts, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setMessages, onToast: showToast });
 const { openConversation, startNewChat } = useConversationActions({ activeRequestId, activeProjectId, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setActiveProjectId, setMessages, setActivePage, setActiveRequestId, setMode, setSearchOpen, onToast: showToast });
 useGlobalShortcuts({ openSearch, startNewChat, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, onToast: showToast });
+const { backupDatabase, checkDatabaseIntegrity, verifyDatabaseBackup, stageDatabaseRestore, cancelDatabaseRestore } = useDatabaseMaintenance();
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();
 const { chooseProjectFolder, createProject, openProject } = useProjectActions({ activeRequestId, openConversation, refreshConversations, refreshProjects, setActiveRequestId, setActiveProjectId, setActiveConversationId, setMessages, setActivePage, setSearchOpen, showToast });
@@ -1030,6 +1045,7 @@ const errors = validateUiConsistency({
   searchPalette: read('src/components/SearchPalette.tsx'),
   searchPaletteHook: read('src/lib/useSearchPalette.ts'),
   globalShortcutsHook: read('src/lib/useGlobalShortcuts.ts'),
+  databaseMaintenanceHook: read('src/lib/useDatabaseMaintenance.ts'),
   appPreferences: read('src/lib/useAppPreferences.ts'),
   toastHook: read('src/lib/useToast.ts'),
   providerAccountsHook: read('src/lib/useProviderAccounts.ts'),
