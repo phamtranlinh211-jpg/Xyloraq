@@ -110,6 +110,8 @@ export default function ChatWorkspace({
     setRetryingMessageId(assistantMessageId);
     try {
       await onRetry(content, assistantMessageId);
+    } catch {
+      onToast("Could not retry this response. Review the conversation and try again.");
     } finally {
       setRetryingMessageId(null);
     }
