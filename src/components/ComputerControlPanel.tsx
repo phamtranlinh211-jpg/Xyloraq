@@ -180,8 +180,15 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
 
   const canControl = runtimeReady && status?.supported === true && status.enabled && !status.stopped;
 
+  const captureRequestConsumedRef = useRef(false);
+
   useEffect(() => {
-    if (!captureRequested) return;
+    if (!captureRequested) {
+      captureRequestConsumedRef.current = false;
+      return;
+    }
+    if (captureRequestConsumedRef.current) return;
+    captureRequestConsumedRef.current = true;
     onCaptureRequestHandled();
     if (!status) {
       onToast("Computer Control status is not ready. Refresh status before capturing the desktop.");
