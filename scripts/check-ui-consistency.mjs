@@ -1626,7 +1626,7 @@ if (!active) return null;
     ['Chat copy action removed', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('aria-label="Copy your message"', '') }],
     ['Secondary pages duplicate page heading markup', { ...fixture, secondaryPage: fixture.secondaryPage.replace('<PageHeading eyebrow={meta.eyebrow} title={meta.title} description={meta.description} />', '<div className="secondary-page-heading"></div>') }],
     ['Tasks page loses shared heading component', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('PageHeading eyebrow="AGENT RUNTIME" title="Tasks"', 'div className="secondary-page-heading"') }],
-    ['Terminal page loses trailing runtime status slot', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('className="terminal-page-status"', 'className="terminal-status") }],
+    ['Terminal page loses trailing runtime status slot', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('className="terminal-page-status"', 'className="terminal-status"') }],
     ['Shared page heading loses semantic heading level', { ...fixture, pageHeading: fixture.pageHeading.replace('<h1>{title}</h1>', '<div>{title}</div>') }],
     ['Composer focus falls back to fixed accent colors', { ...fixture, styles: fixture.styles.replace('border-color: var(--focus-border); box-shadow: var(--focus-shadow);', 'border-color: #c0cfee; box-shadow: 0 0 0 3px rgba(80, 121, 207, .07);') }],
     ['MCP selection border is not theme-aware', { ...fixture, styles: fixture.styles.replace('border-color: var(--focus-border); background: var(--surface-hover);', 'border-color: #a9bce1; background: var(--surface-hover);') }],
