@@ -17,6 +17,9 @@ import type {
   ComputerStatus,
   CreateTerminalRequest,
   DeveloperCommandResult,
+  FallbackCandidate,
+  LegacyOpenAIChatRequest,
+  LegacyOpenAIModel,
   McpApprovalRecord,
   McpServerRecord,
   McpToolRecord,
@@ -180,6 +183,21 @@ export interface TauriCommandMap {
   verify_database_backup: { args: NoArgs; result: string };
   stage_database_restore: { args: NoArgs; result: string };
   cancel_staged_database_restore: { args: NoArgs; result: string };
+
+  // Registered compatibility and less-used persistence commands.
+  rank_provider_fallbacks: { args: { requested: AiModel; catalog: AiModel[]; excludedKeys: string[] }; result: FallbackCandidate[] };
+  save_openai_api_key: { args: { apiKey: string }; result: void };
+  remove_openai_api_key: { args: NoArgs; result: void };
+  fetch_openai_models: { args: NoArgs; result: LegacyOpenAIModel[] };
+  send_openai_message: { args: { request: LegacyOpenAIChatRequest }; result: void };
+  cancel_openai_request: { args: { requestId: string }; result: boolean };
+  delete_project: { args: { projectId: string }; result: void };
+  rename_conversation: { args: { conversationId: string; title: string }; result: void };
+  delete_conversation: { args: { conversationId: string }; result: void };
+  save_task_checkpoint: { args: { taskId: string; conversationId: string | null; status: string; stateJson: string }; result: void };
+  load_task_checkpoint: { args: { taskId: string }; result: string | null };
+  delete_task_checkpoint: { args: { taskId: string }; result: void };
+  get_workspace_tool_catalog: { args: { projectId: string }; result: unknown[] };
 }
 
 export type TauriCommandName = keyof TauriCommandMap;
