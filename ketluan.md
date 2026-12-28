@@ -1102,3 +1102,14 @@ Không thay đổi kích thước, filtering, model selection hoặc extension t
 ### P1 — Model/mode popover outside dismissal — 28/12/2026
 
 Model và mode popovers giờ đóng khi pointerdown ở ngoài trigger và vùng popover. Khi tương tác bên trong popover, listener không đóng panel; chọn model/mode hoặc nhấn Escape vẫn theo các handler hiện có. Khi bấm sang trigger còn lại, panel cũ đóng và panel mới mở trong cùng lượt tương tác. Không thêm role=menu hoặc arrow-key navigation vì các panel không được triển khai như ARIA menu; chúng giữ luồng Tab tự nhiên.
+
+
+### P1 — Navigation and popover typography — 28/12/2026
+
+Đã migrate thêm 16 rule typography trong sidebar, chat composer, model/mode popovers và Search navigation:
+- Sidebar section headings, brand descriptor, empty recents và profile helper text dùng 11 px metadata.
+- Chat context muted text và local runtime status dùng 11 px metadata; composer hint 11 px, disclaimer dùng 10 px caption.
+- Popover heading và option descriptions dùng 11 px metadata; option titles dùng 12 px label; empty text/footer/safety note dùng 11 px.
+- Search result shortcut hint dùng 11 px metadata; result labels và phần còn lại theo label token đã có.
+
+Giữ nguyên chiều cao/padding của sidebar, composer và popovers. Version pill, code snippets và technical payload không migrate ở lượt này.
