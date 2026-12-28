@@ -1857,3 +1857,12 @@ Acceptance:
 - [x] Format Rust sources #242 passed.
 - [x] Windows build #284 completed successfully: Rust tests, Clippy, frontend build, NSIS/MSI build/package and installer bundle upload.
 - [!] Installer artifact still needs installation and first-run verification on clean Windows 10/11 VMs.
+
+
+### P2 — Ctrl+K command palette — 28/12/2026
+- [x] Search loaded Pages, Projects and Conversations with the existing route/open handlers.
+- [x] Add native-button actions for Start new conversation, Expand/Collapse sidebar and Stop current response (only while a request is active).
+- [x] Keep every result in the shared keyboard sequence: ArrowUp/Down, Home/End, Enter; retain Escape/Tab focus management and disclose Ctrl+K / ⌘K in the titlebar tooltip.
+- [x] Provide matching source guards and negative regression fixtures for command availability, handler routing and shortcut discoverability.
+- [!] Quality checks #282 on `66e7ca2` exposed a stale checker expectation (`Enter Open` vs visible `Enter Run`); the assertion/fixture is corrected in the next commit.
+- [x] Format Rust sources #243 passed.

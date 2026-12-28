@@ -87,7 +87,7 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('event.key === "End"')
     && app.includes('results[nextIndex].focus()')
     && app.includes('data-search-result="true" onClick={() => navigate(page)}')
-    && app.includes('↑ ↓ Move · Home/End Jump · Enter Open · Esc Close'),
+    && app.includes('↑ ↓ Move · Home/End Jump · Enter Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
   requireCheck(app.includes('const normalizedSearchQuery = searchQuery.trim().toLowerCase();')
     && /const filteredSearchProjects = normalizedSearchQuery\s*\?/.test(app)
@@ -206,7 +206,7 @@ if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 }
 if (event.key === "Home" || event.key === "End") results[0].focus();
 <button type="button" data-search-result="true" onClick={() => navigate(page)} />
-↑ ↓ Move · Home/End Jump · Enter Open · Esc Close
+↑ ↓ Move · Home/End Jump · Enter Run · Esc Close
 const normalizedSearchQuery = searchQuery.trim().toLowerCase();
 const filteredSearchProjects = normalizedSearchQuery ? projects.filter((project) => [project.name, project.rootPath].some((value) => value.toLowerCase().includes(normalizedSearchQuery))).slice(0, 6) : [];
 const filteredSearchConversations = normalizedSearchQuery ? conversations.filter((conversation) => [conversation.title, conversation.preview ?? "", projects.find((project) => project.id === conversation.projectId)?.name ?? ""].some((value) => value.toLowerCase().includes(normalizedSearchQuery))).slice(0, 8) : [];
@@ -240,7 +240,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['false unread indicator', { ...fixture, titleBar: `${fixture.titleBar}<span className="notification-dot" />` }],
     ['search ArrowDown navigation missing', { ...fixture, app: fixture.app.replace('event.key === "ArrowDown"', 'event.key === "ArrowRight"') }],
     ['search result selector missing', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
-    ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open · Esc Close', 'ESC to close') }],
+    ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Run · Esc Close', 'ESC to close') }],
     ['new conversation command missing', { ...fixture, app: fixture.app.replace('id: "new-conversation"', 'id: "missing-new-conversation"') }],
     ['sidebar toggle command missing', { ...fixture, app: fixture.app.replace('id: "toggle-sidebar"', 'id: "missing-toggle-sidebar"') }],
     ['stop response command missing', { ...fixture, app: fixture.app.replace('id: "stop-response"', 'id: "missing-stop-response"') }],

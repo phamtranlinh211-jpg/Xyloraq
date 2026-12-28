@@ -1440,3 +1440,10 @@ Quality checks #279 on commit `97a37e5` reached `check:ui-consistency` and faile
 - UI consistency checker có source guard và negative fixtures cho thiếu từng command, action không route qua handler và thiếu tooltip shortcut.
 
 **Giới hạn:** command catalog hiện có ba lệnh, chưa có fuzzy ranking, command tùy trang hay cấu hình phím tắt. Runtime keyboard/Narrator cần nghiệm thu trên Windows.
+
+
+### Ctrl+K keyboard-help checker correction — 28/12/2026
+
+Quality checks #282 on commit `66e7ca2` failed only at the existing page-search help assertion, because the command palette changed the hint from `Enter Open` to `Enter Run` but the checker still expected the previous phrase in its assertion/fixture. Đã đồng bộ cả ba occurrences (positive assertion, valid fixture, negative fixture) sang `Enter Run`. Không thay đổi App implementation.
+
+Format Rust sources #243 passed. Windows build #285 status at this check: `completed/failure`. It must be re-run on the checker-fix commit if its source gate has already consumed the old revision.
