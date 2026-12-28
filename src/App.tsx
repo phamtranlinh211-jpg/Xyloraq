@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
 import { useAppPreferences } from "./hooks/useAppPreferences";
+import { useToast } from "./hooks/useToast";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ComputerControlPanel from "./components/ComputerControlPanel";
 import AgentTasksPage from "./components/AgentTasksPage";
@@ -27,11 +28,6 @@ import type {
   WorkMode,
   WorkspaceFolder,
 } from "./lib/types";
-
-interface ToastMessage {
-  id: number;
-  text: string;
-}
 
 const pageLabels: Record<Page, string> = {
   chat: "New conversation",
@@ -97,7 +93,7 @@ export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
   const [mode, setMode] = useState<WorkMode>("Ask");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const { toast, showToast, dismissToast } = useToast();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [createTaskRequested, setCreateTaskRequested] = useState(false);
@@ -132,10 +128,6 @@ export default function App() {
   const persistTimersRef = useRef<Map<string, number>>(new Map());
   const persistWritesRef = useRef<Map<string, Promise<void>>>(new Map());
   const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map());
-
-  const showToast = useCallback((text: string) => {
-    setToast({ id: Date.now(), text });
-  }, []);
 
   const acknowledgeTaskCreateRequest = useCallback(() => {
     setCreateTaskRequested(false);
@@ -174,12 +166,6 @@ export default function App() {
       // Keep the current workspace active when browser storage is unavailable.
     }
   }, [workspaceRestoreComplete, activeProjectId, activeConversationId]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timeout = window.setTimeout(() => setToast(null), 4200);
-    return () => window.clearTimeout(timeout);
-  }, [toast]);
 
   const refreshConversations = useCallback(async () => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
@@ -475,7 +461,7 @@ export default function App() {
         if (active) {
           setStorageStatus(null);
           setWorkspaceLoadError(errorText(error));
-          setToast({ id: Date.now(), text: `Local storage could not be initialized: ${errorText(error)}` });
+          showToast(`Local storage could not be initialized: ${errorText(error)}`);
         }
       }
 
@@ -1488,7 +1474,7 @@ export default function App() {
         <div className="toast-message" role="status" key={toast.id}>
           <span className="toast-mark">i</span>
           <span>{toast.text}</span>
-          <button type="button" onClick={() => setToast(null)} aria-label="Dismiss notification"><X size={15} /></button>
+          <button type="button" onClick={dismissToast} aria-label="Dismiss notification"><X size={15} /></button>
         </div>
       )}
     </div>
