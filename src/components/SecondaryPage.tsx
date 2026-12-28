@@ -36,6 +36,7 @@ interface SecondaryPageProps {
   updaterConfigured: boolean;
   appVersion: string;
   activeProjectId: string | null;
+  activeProjectName: string | null;
   openProjectCreateRequested: boolean;
   onProjectCreateRequestHandled: () => void;
   workspaceReady: boolean;
@@ -111,6 +112,7 @@ export default function SecondaryPage({
   updaterConfigured,
   appVersion,
   activeProjectId,
+  activeProjectName,
   openProjectCreateRequested,
   onProjectCreateRequestHandled,
   workspaceReady,
@@ -300,7 +302,7 @@ export default function SecondaryPage({
   return (
     <div className="secondary-page">
       <div className="secondary-page-scroll">
-        <PageHeading className="secondary-page-heading" eyebrow={meta.eyebrow} title={meta.title} description={meta.description} />
+        <PageHeading className="secondary-page-heading" eyebrow={meta.eyebrow} title={meta.title} description={meta.description} context={page === "library" || page === "plugins" ? activeProjectName : null} />
 
         {page === "accounts" && (
           <>
