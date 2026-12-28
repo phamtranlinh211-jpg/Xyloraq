@@ -1,0 +1,30 @@
+source:
+  name: Xyloraq
+  version: 1.0.0
+  supplier: Organization: phamtranlinh211-jpg
+  file:
+    digests:
+      - SHA-256
+
+format:
+  spdx-json:
+    pretty: true
+
+license:
+  content: none
+
+file:
+  metadata:
+    selection: owned-by-package
+    digests:
+      - SHA-256
+
+# Keep source lockfiles and manifests in scope while excluding installed/build
+# trees and previous outputs. The SBOM is generated to an excluded directory.
+exclude:
+  - ./.git/**
+  - ./node_modules/**
+  - ./src-tauri/target/**
+  - ./dist/**
+  - ./release-artifacts/**
+  - ./test-results/**
