@@ -1487,3 +1487,30 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
     background: linear-gradient(120deg, #3f5f9d, #5d5c9b 58%, #746397);
   }
 }
+
+
+/* Shared disabled state for common action and icon controls. */
+.primary-button:disabled,
+.secondary-button:disabled,
+.danger-quiet-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.primary-button:disabled:hover {
+  background: var(--action-primary-bg);
+}
+.secondary-button:disabled:hover {
+  background: var(--action-secondary-bg);
+  color: var(--action-secondary-text);
+}
+.danger-quiet-button:disabled:hover {
+  border-color: transparent;
+  background: transparent;
+}
+:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control, .icon-danger-button):disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
