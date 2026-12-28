@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, packageJson, componentTestLoader, componentRenderTests, focusBehaviorTests, paletteSearchUnitTests, errorTextUnitTests, focusManagement, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, packageJson, componentTestLoader, componentRenderTests, focusBehaviorTests, paletteSearchUnitTests, errorTextUnitTests, messageMappingTests, focusManagement, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -784,6 +784,12 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, p
     && componentRenderTests.includes('files are not copied, indexed or uploaded to an AI provider')
     && componentRenderTests.includes('Untrusted preview · instructions are not activated'),
     'Component render tests must use the built-in Node runner and clean transient TSX modules after import.');
+  requireCheck(messageMappingTests.includes('from "node:test"')
+    && messageMappingTests.includes('persisted message mapping preserves user and completed assistant messages')
+    && messageMappingTests.includes('persisted streaming messages recover as interrupted errors')
+    && messageMappingTests.includes('partial output is preserved')
+    && messageMappingTests.includes('persisted error and cancelled states retain their specific messages'),
+    'Persisted chat message mapping tests must cover user/assistant data, interrupted streaming recovery and retained terminal statuses.');
   requireCheck(errorTextUnitTests.includes('from "node:test"')
     && errorTextUnitTests.includes('errorText("Provider request failed")')
     && errorTextUnitTests.includes('errorText(error)')
@@ -1122,6 +1128,7 @@ if (process.argv.includes('--self-test')) {
     focusBehaviorTests: 'from "node:test"; canReceiveFocus; restoreFocus; detached; disabled; hidden; fallback; does nothing;',
     paletteSearchUnitTests: 'from "node:test"; normalizePaletteText; scorePaletteMatch; rankPaletteItems; buildSearchPaletteResults; Vietnamese diacritics; requires every query token; preserves original order; category limits; No results for missing.',
     errorTextUnitTests: 'from "node:test"; errorText("Provider request failed"); errorText(error); errorText(null); errorText(undefined); errorText(403); errorText({ code: "E_PROVIDER" });',
+    messageMappingTests: 'from "node:test"; persisted message mapping preserves user and completed assistant messages; persisted streaming messages recover as interrupted errors; partial output is preserved; persisted error and cancelled states retain their specific messages;',
     componentRenderTests: 'renderToStaticMarkup; loadTsxComponent(componentPath("SearchPalette.tsx")); loadTsxComponent(componentPath("TitleBar.tsx")); loadTsxComponent(componentPath("Sidebar.tsx")); loadTsxComponent(componentPath("LibraryPage.tsx")); loadTsxComponent(componentPath("SkillsPanel.tsx")); loadTsxComponent(componentPath("ChatWorkspace.tsx")); loadTsxComponent(componentPath("ProviderHubPanel.tsx")); loadTsxComponent(componentPath("ProjectsPage.tsx")); loadTsxComponent(componentPath("AgentTasksPage.tsx")); loadTsxComponent(componentPath("ComputerControlPanel.tsx")); loadTsxComponent(componentPath("SettingsPage.tsx")); aria-label="Theme preference"; aria-label="Motion preference"; no updater public key and HTTPS feed configured; Cancel staged restore; "../lib/tauriCommands": fileURLToPath; aria-pressed="false"; disabled by default on startup; Native desktop runtime required; Prepare for approval; "../lib/errorText": fileURLToPath; aria-controls="agent-task-create-form"; No tasks yet; "./ProjectPermissionPanel": fileURLToPath; project-create-form; id="provider-api-key" type="password"; API keys are never returned to the UI after saving; Provider credentials require the native Xyloraq desktop app; "../lib/data": fileURLToPath; aria-label="Message Xyloraq"; files are not copied, indexed or uploaded to an AI provider; Untrusted preview · instructions are not activated;',
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
@@ -1412,6 +1419,8 @@ if (!active) return null;
     ['collapsed Sidebar render coverage is removed', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('loadTsxComponent(componentPath("Sidebar.tsx"));', '') }],
     ['Library metadata privacy copy loses component render coverage', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('files are not copied, indexed or uploaded to an AI provider', '') }],
     ['untrusted Skill preview safety label loses render coverage', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('Untrusted preview · instructions are not activated', '') }],
+    ['persisted message mapping unit tests are removed', { ...fixture, messageMappingTests: fixture.messageMappingTests.replace('persisted streaming messages recover as interrupted errors', '') }],
+    ['interrupted streaming recovery copy is no longer covered', { ...fixture, messageMappingTests: fixture.messageMappingTests.replace('partial output is preserved', '') }],
     ['shared errorText unit tests are removed', { ...fixture, errorTextUnitTests: fixture.errorTextUnitTests.replace('errorText(error)', '') }],
     ['shared errorText unknown-object coverage is removed', { ...fixture, errorTextUnitTests: fixture.errorTextUnitTests.replace('errorText({ code: "E_PROVIDER" })', '') }],
     ['Search Palette model unit coverage is removed', { ...fixture, paletteSearchUnitTests: fixture.paletteSearchUnitTests.replace('rankPaletteItems', '') }],
@@ -1573,6 +1582,7 @@ const errors = validateUiConsistency({
   focusBehaviorTests: read('tests/components/focus-management.test.mjs'),
   paletteSearchUnitTests: read('tests/components/search-palette-model.test.mjs'),
   errorTextUnitTests: read('tests/components/error-text.test.mjs'),
+  messageMappingTests: read('tests/components/persisted-message-mapping.test.mjs'),
   focusManagement: read('src/lib/focusManagement.ts'),
   searchPalette: read('src/components/SearchPalette.tsx'),
   searchPaletteActionsHook: read('src/lib/useSearchPaletteActions.ts'),

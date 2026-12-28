@@ -2344,3 +2344,10 @@ Bổ sung `tests/components/search-palette-model.test.mjs`: chuẩn hóa dấu t
 Bổ sung `tests/components/error-text.test.mjs` để kiểm tra `errorText` giữ nguyên string, lấy `Error.message` (không trả stack), và chuyển `null`, `undefined`, số thành chuỗi. Object không nhận dạng giữ hành vi hiện tại `String(object) === "[object Object]"`; không đổi implementation vì chưa có yêu cầu về structured error serialization.
 
 Đã thêm checker guard/negative fixtures. Chưa chạy test; native provider/IPC errors, localization và UX thông báo chi tiết vẫn cần nghiệm thu sau.
+
+
+### P5 — Persisted chat message mapping tests — 28/12/2026
+
+Bổ sung `tests/components/persisted-message-mapping.test.mjs` với ba case: user + assistant complete giữ nguyên id/role/content/createdAt/status; message `streaming` được chuyển thành `error` nhưng partial content vẫn còn và có recovery message; error/cancelled giữ status/message riêng, null errorMessage thành undefined. Đây là test cho pure mapper `mapPersistedMessages.ts`, không truy cập database hay provider.
+
+Checker có guard và negative fixtures. Chưa chạy test; thứ tự load từ SQLite và UI render sau khi reload conversation vẫn phải kiểm tra trong lượt tổng hợp.

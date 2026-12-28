@@ -871,3 +871,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 unit-test follow-up (28/12/2026):** add focused tests for the shared `errorText` helper covering string errors, `Error.message`, primitive fallbacks and unknown object serialization. The existing implementation is documented by tests rather than changed speculatively.
+
+
+**P5 unit-test follow-up (28/12/2026):** add pure tests for mapping persisted chat messages into UI messages, including the explicit interrupted-stream recovery rule that converts `streaming` to `error` while preserving partial content and adding a close-interruption explanation.

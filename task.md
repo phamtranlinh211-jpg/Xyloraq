@@ -2465,3 +2465,11 @@ Acceptance:
 - [x] Document the existing `[object Object]` fallback for unrecognized objects rather than silently changing shared runtime behavior.
 - [x] Add checker source assertions and negative fixtures for error normalization coverage.
 - [!] Unit cases are authored but not executed; user-facing localized error copy and native provider/IPC error distribution remain later acceptance work.
+
+
+#### P5 slice 18 — Persisted chat message mapping tests — 28/12/2026
+- [x] Cover user and completed assistant message mapping, preserving IDs, role, content, timestamps and status.
+- [x] Cover interrupted `streaming` messages being restored as `error` while keeping partial content and the recovery explanation.
+- [x] Cover persisted error messages and cancelled status without replacing their existing explanations.
+- [x] Extend checker assertions and negative fixtures for interrupted-stream recovery coverage.
+- [!] Tests are authored but not executed; database load order, real conversation reload and UI rendering of the recovered status remain unverified.
