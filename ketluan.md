@@ -795,7 +795,7 @@ Có thể dùng `-SampleSeconds 60` cho lượt đo dài hơn hoặc `-OutputDir
 ### Giới hạn đo
 
 - Cold-start được ghi từ lúc tạo process đến khi người dùng xác nhận UI thực sự sẵn sàng; đây là phép đo có mốc xác nhận thủ công, không phải phép đo tự động từ first-paint.
-- CPU là phần trăm tổng năng lực logical processors của máy; Working Set và Private Memory là tổng tiến trình root cùng các descendant được phát hiện qua Windows process parent IDs. Tiến trình liên quan nhưng không thuộc cây descendant có thể không được tính.
+- CPU là phần trăm tổng năng lực logical processors của máy; Working Set và Private Memory là tổng tiến trình root cùng các descendant được phát hiện qua Windows process parent IDs. Tiến trình liên quan nhưng không thuộc cây descendant có thể không được tính. Mẫu CPU đầu tiên chỉ làm mốc và để trống; số trung bình chỉ tính các khoảng có hai mẫu liên tiếp.
 - Sampling process tree và screenshot là công cụ baseline, không phải profiler/benchmark chuyên dụng; dùng cùng máy, cùng phiên bản Windows, DPI và workload khi so sánh.
 - Chưa có runtime screenshot/metrics thực tế trong commit này. P0 vẫn mở cho đến khi collector được chạy trên máy Windows.
 
