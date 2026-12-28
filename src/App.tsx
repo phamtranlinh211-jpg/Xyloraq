@@ -11,6 +11,8 @@ import { useLibraryActions } from "./lib/useLibraryActions";
 import { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
 import { useConversationActions } from "./lib/useConversationActions";
+import { invokeTyped } from "./lib/tauriCommands";
+import type { DatabaseMaintenanceCommand } from "./lib/ipcTypes";
 import { errorText } from "./lib/errorText";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ComputerControlPanel from "./components/ComputerControlPanel";
@@ -123,10 +125,10 @@ export default function App() {
     setSearchOpen,
     onToast: showToast,
   });
-  const invokeDatabaseAction = useCallback(async (command: string): Promise<string> => {
+  const invokeDatabaseAction = useCallback(async (command: DatabaseMaintenanceCommand): Promise<string> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Database backup and recovery require the native Xyloraq desktop app.");
-    return invoke<string>(command);
+    return invokeTyped(invoke, command, {});
   }, []);
 
   const backupDatabase = useCallback(() => invokeDatabaseAction("backup_database"), [invokeDatabaseAction]);
@@ -229,7 +231,7 @@ export default function App() {
           try {
             const { invoke, isTauri } = await import("@tauri-apps/api/core");
             if (isTauri()) {
-              await invoke("computer_emergency_stop");
+              await invokeTyped(invoke, "computer_emergency_stop", {});
               window.dispatchEvent(new Event("xyloraq-computer-stop"));
               showToast("Emergency stop active. Pending computer actions were discarded.");
             }
