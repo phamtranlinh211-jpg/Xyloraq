@@ -17,7 +17,7 @@ use tauri::{Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::storage::DatabaseState;
+use crate::{diagnostics::DiagnosticsLogState, storage::DatabaseState};
 
 const MAX_TASK_TITLE: usize = 160;
 const MAX_TASK_GOAL: usize = 12_000;
@@ -2593,14 +2593,16 @@ async fn cancel_unstarted_approved_tool(
 pub async fn execute_project_tool(
     db: State<'_, DatabaseState>,
     mcp_state: State<'_, crate::mcp::McpState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     execution_id: String,
 ) -> Result<ToolExecutionResult, String> {
-    execute_project_tool_for_database(&db, &mcp_state, execution_id).await
+    execute_project_tool_for_database(&db, &mcp_state, &diagnostics, execution_id).await
 }
 
 pub(crate) async fn execute_project_tool_for_database(
     db: &DatabaseState,
     mcp_state: &crate::mcp::McpState,
+    diagnostics: &DiagnosticsLogState,
     execution_id: String,
 ) -> Result<ToolExecutionResult, String> {
     validate_id(&execution_id, "tool execution ID")?;
@@ -2664,7 +2666,8 @@ pub(crate) async fn execute_project_tool_for_database(
     }
 
     if is_mcp_call {
-        let mcp_result = crate::mcp::execute_agent_mcp_tool(db, mcp_state, &execution_id).await;
+        let mcp_result =
+            crate::mcp::execute_agent_mcp_tool(db, mcp_state, diagnostics, &execution_id).await;
         let (status, result_json, error_message, step_status, summary) = match mcp_result {
             Ok(result) => {
                 let status = result.status;
@@ -3326,6 +3329,7 @@ pub(crate) async fn run_agent_batch(
     };
 
     let mcp_state = app.state::<crate::mcp::McpState>();
+    let diagnostics = app.state::<DiagnosticsLogState>();
     let mut actions_completed = initial_actions_completed;
     let mut current_turn = initial_turn;
     let mut final_status = "completed".to_string();
@@ -3441,7 +3445,7 @@ pub(crate) async fn run_agent_batch(
         }
 
         let execution =
-            execute_project_tool_for_database(&database, &mcp_state, proposal.execution_id.clone())
+            execute_project_tool_for_database(&database, &mcp_state, &diagnostics, proposal.execution_id.clone())
                 .await;
         match execution {
             Ok(result) if result.status == "succeeded" => {
