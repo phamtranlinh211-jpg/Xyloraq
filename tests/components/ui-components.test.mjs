@@ -13,6 +13,8 @@ await runtime.load("src/lib/errorText.ts");
 const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const chatHistory = await runtime.load("src/lib/chatHistory.ts");
 const { buildProviderHistory } = chatHistory;
+const agentJournal = await runtime.load("src/lib/agentJournal.ts");
+const { groupToolExecutionsByStep } = agentJournal;
 const { default: ChatWorkspace } = await runtime.load("src/components/ChatWorkspace.tsx");
 const { default: PageHeading } = await runtime.load("src/components/PageHeading.tsx");
 const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { default: ProjectsPage }, { default: LibraryPage }, { default: ProjectPermissionPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
@@ -309,6 +311,39 @@ test("Provider retry history replaces the failed turn without duplicating its pr
     { id: "user-3", role: "user", content: "A newer request", createdAt: 5, status: "complete" },
   ];
   assert.equal(buildProviderHistory(laterUserMessage, "Retry this request", "assistant-2"), null);
+});
+
+test("Agent execution journal groups actions by plan step and retains unlinked history", () => {
+  const steps = [
+    { id: "step-1", taskId: "task-1", position: 1, title: "Inspect project", description: "", status: "completed", resultSummary: null, createdAt: 1, updatedAt: 1 },
+    { id: "step-2", taskId: "task-1", position: 2, title: "Review files", description: "", status: "running", resultSummary: null, createdAt: 2, updatedAt: 2 },
+    { id: "step-empty", taskId: "task-1", position: 3, title: "No actions yet", description: "", status: "pending", resultSummary: null, createdAt: 3, updatedAt: 3 },
+  ];
+  const makeExecution = (id, stepId, createdAt) => ({
+    id,
+    taskId: "task-1",
+    stepId,
+    toolName: "workspace.read",
+    status: "succeeded",
+    resultJson: null,
+    errorMessage: null,
+    createdAt,
+    updatedAt: createdAt,
+    startedAt: createdAt,
+    finishedAt: createdAt + 1,
+  });
+  const groups = groupToolExecutionsByStep(steps, [
+    makeExecution("later-step-1", "step-1", 8),
+    makeExecution("first-step-1", "step-1", 4),
+    makeExecution("step-2-action", "step-2", 6),
+    makeExecution("unknown-step", "deleted-step", 9),
+    makeExecution("unassigned", null, 10),
+  ]);
+
+  assert.deepEqual(groups.map((group) => group.title), ["Inspect project", "Review files", "Unlinked actions"]);
+  assert.deepEqual(groups[0]?.executions.map((execution) => execution.id), ["first-step-1", "later-step-1"]);
+  assert.deepEqual(groups[1]?.executions.map((execution) => execution.id), ["step-2-action"]);
+  assert.deepEqual(groups[2]?.executions.map((execution) => execution.id), ["unknown-step", "unassigned"]);
 });
 
 test("Search result model ranks all domains, applies result caps and announces empty states", () => {
