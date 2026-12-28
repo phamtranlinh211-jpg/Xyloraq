@@ -11,7 +11,7 @@ await runtime.copy("src/lib/paletteSearch.mjs");
 await runtime.load("src/lib/tauriCommands.ts");
 await runtime.load("src/lib/errorText.ts");
 const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
-const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { default: ProjectsPage }, { default: LibraryPage }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
+const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { default: ProjectsPage }, { default: LibraryPage }, { default: ProjectPermissionPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
   runtime.load("src/components/TitleBar.tsx"),
   runtime.load("src/components/Sidebar.tsx"),
   runtime.load("src/components/SearchPalette.tsx"),
@@ -22,6 +22,7 @@ const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, 
   runtime.load("src/components/SettingsPage.tsx"),
   runtime.load("src/components/ProjectsPage.tsx"),
   runtime.load("src/components/LibraryPage.tsx"),
+  runtime.load("src/components/ProjectPermissionPanel.tsx"),
   runtime.load("src/lib/searchPaletteModel.ts"),
   runtime.load("src/lib/focusManagement.ts"),
 ]);
@@ -636,4 +637,22 @@ test("Library keeps file references metadata-only in empty and populated states"
   assert.match(populatedMarkup, /notes\\.txt/);
   assert.match(populatedMarkup, /1\\.5 KB/);
   assert.match(populatedMarkup, /aria-label="Remove notes\\.txt from Library"/);
+});
+
+
+test("Project permissions stay unchecked and disabled until native permissions load", () => {
+  const markup = renderToStaticMarkup(React.createElement(ProjectPermissionPanel, {
+    projectId: "project-1",
+    runtimeReady: false,
+    onToast: () => {},
+  }));
+
+  assert.match(markup, /Native runtime required/);
+  assert.match(markup, /Allow agent to read project files/);
+  assert.match(markup, /Allow agent to propose creating new project files/);
+  const checkboxes = Array.from(markup.matchAll(/<input[^>]*type="checkbox"[^>]*>/g), ([element]) => element);
+  assert.equal(checkboxes.length, 2);
+  assert.ok(checkboxes.every((element) => element.includes('disabled=""')));
+  assert.ok(checkboxes.every((element) => !element.includes("checked")));
+  assert.match(markup, /File contents read by an agent may later be sent to the selected AI provider/);
 });

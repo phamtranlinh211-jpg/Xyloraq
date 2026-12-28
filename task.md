@@ -2443,3 +2443,13 @@ Acceptance:
 - [!] No tests/checker/build/typecheck were run; actual folder picker, project creation, file import and remove callbacks remain native/application interaction tests.
 
 **Boundary:** the Project form still registers an existing folder and does not grant Agent file permissions. Library continues to store references/metadata only; no file content is copied, indexed, uploaded or read by these SSR tests.
+
+
+#### P5 slice 13 — Project permission safe-default state tests — 28/12/2026
+- [x] Replace the misleading `Loading permissions` status with `Native runtime required` when the native runtime is unavailable.
+- [x] Add an SSR contract confirming read and create checkboxes are both unchecked and disabled until backend permission state is loaded.
+- [x] Assert the file-content data-transfer warning remains visible next to permission controls.
+- [x] Extend source guards and a negative fixture against enabling permission controls before native state loads.
+- [!] No tests/checker/build/typecheck were run; backend persistence/enforcement and actual toggle interactions remain integration QA work.
+
+**Boundary:** no permission is granted by this change. Rust remains the source of the explicit permissions; this UI shows false/disabled when runtime is unavailable or the permission record has not yet loaded.

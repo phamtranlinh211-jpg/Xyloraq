@@ -2324,3 +2324,10 @@ Projects page đã được bổ sung `aria-expanded`/`aria-controls` cho cả n
 Component SSR tests kiểm tra Projects empty state, thông báo việc đăng ký folder không tự cấp quyền Agent, form closed nhưng target tồn tại/liên kết đúng và `active=false` trả rỗng. Library tests kiểm tra trạng thái empty/populated, thông điệp metadata-only, file gốc ở nguyên vị trí, kích thước 1.5 KB, accessible name cho remove và inactive output. Không gọi folder picker/file import/remove callbacks.
 
 Checker có source guard và negative fixtures cho form disclosure Projects và coverage Library. Không chạy tests/checker/build/typecheck; native file/folder flows vẫn chờ QA tổng hợp.
+
+
+### P5 — Project permission safe-default tests — 28/12/2026
+
+ProjectPermissionPanel trước đây hiển thị “Loading permissions” ngay cả khi `runtimeReady=false`. Đã phân biệt rõ “Native runtime required” trong trường hợp này. SSR test xác nhận hai checkbox Read project files và Create new files đều unchecked, disabled, có accessible name; cảnh báo về việc nội dung file có thể được gửi tới AI provider vẫn hiện.
+
+Checker có source guard và negative fixture nếu bỏ điều kiện disabled trước khi permission state tải xong. Không cấp quyền mới, không gọi Rust IPC trong SSR. Chưa chạy tests/checker/build/typecheck; backend persistence/enforcement và thao tác toggle thật vẫn cần integration QA.

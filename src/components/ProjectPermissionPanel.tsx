@@ -50,7 +50,7 @@ export default function ProjectPermissionPanel({ projectId, runtimeReady, onToas
 
   return (
     <div className="project-permission-panel">
-      <div className="project-permission-heading"><ShieldCheck size={14} /><strong>Agent access</strong><span>{permissions ? "Explicit permission" : "Loading permissions"}</span></div>
+      <div className="project-permission-heading"><ShieldCheck size={14} /><strong>Agent access</strong><span>{!runtimeReady ? "Native runtime required" : permissions ? "Explicit permission" : "Loading permissions"}</span></div>
       <label className="project-permission-row">
         <span className="project-permission-copy"><Eye size={14} /><span><strong>Read project files</strong><small>Allows bounded listing, search and text reads.</small></span></span>
         <input

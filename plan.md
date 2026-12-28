@@ -859,3 +859,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 component coverage follow-up (28/12/2026):** Project creation now exposes the same stable disclosure semantics as Agent Tasks/MCP; its form target remains mounted and hidden while closed. Add render contracts for the empty-project access boundary and Library's metadata-only empty/populated states, including file size formatting and remove accessible names. Native folder/file operations are not invoked.
+
+
+**P5 security-boundary coverage (28/12/2026):** Project permission SSR coverage checks unchecked/disabled read and create controls until the native permission record arrives, and verifies the data-transfer warning remains visible. The UI status now distinguishes native-runtime unavailability from an active permission load. Backend enforcement and actual toggling remain integration tests.
