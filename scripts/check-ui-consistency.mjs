@@ -167,7 +167,7 @@ function extractRegisteredTauriCommands(source) {
     .filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
 }
 
-export function validateUiConsistency({ version, rustLib, app, searchPalette, searchPaletteHook, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, searchPalette, searchPaletteHook, searchPaletteActionsHook, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -411,6 +411,33 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, se
     && workspacePersistence.includes('window.localStorage.removeItem(LAST_PROJECT_STORAGE_KEY)')
     && workspacePersistence.includes('window.localStorage.removeItem(LAST_CONVERSATION_STORAGE_KEY)'),
     'Workspace selection must validate saved IDs inside the runtime hook and persist only after startup restoration completes.');
+  requireCheck(app.includes('import { useSearchPaletteActions } from "./lib/useSearchPaletteActions";')
+    && app.includes('const { searchActions, runSearchAction } = useSearchPaletteActions({')
+    && !app.includes('const searchActions = [')
+    && !app.includes('const runSearchAction = (actionId: string) =>')
+    && searchPaletteActionsHook.includes('export function useSearchPaletteActions({')
+    && searchPaletteActionsHook.includes('id: "new-conversation"')
+    && searchPaletteActionsHook.includes('id: "toggle-sidebar"')
+    && searchPaletteActionsHook.includes('...(activeRequestId ? [{')
+    && searchPaletteActionsHook.includes('id: "stop-response"')
+    && searchPaletteActionsHook.includes('id: "open-project-terminal"')
+    && searchPaletteActionsHook.includes('id: "return-personal-workspace"')
+    && searchPaletteActionsHook.includes('id: "import-library-files"')
+    && searchPaletteActionsHook.includes('id: "theme-light"')
+    && searchPaletteActionsHook.includes('id: "theme-dark"')
+    && searchPaletteActionsHook.includes('id: "theme-system"')
+    && searchPaletteActionsHook.includes('void startNewChat().catch')
+    && searchPaletteActionsHook.includes('setSidebarCollapsed((current) => !current)')
+    && searchPaletteActionsHook.includes('void stopMessage()')
+    && searchPaletteActionsHook.includes('void openProject(activeProjectId)')
+    && searchPaletteActionsHook.includes('then(() => setActivePage("terminal"))')
+    && searchPaletteActionsHook.includes('returnToPersonalWorkspace()')
+    && searchPaletteActionsHook.includes('navigate("library")')
+    && searchPaletteActionsHook.includes('void importLibraryFiles().catch')
+    && searchPaletteActionsHook.includes('setThemePreference("light")')
+    && searchPaletteActionsHook.includes('setThemePreference("dark")')
+    && searchPaletteActionsHook.includes('setThemePreference("system")'),
+    'Search action availability and dispatch must be owned by useSearchPaletteActions.');
   requireCheck(app.includes('import SearchPalette from "./components/SearchPalette";')
     && app.includes('<SearchPalette')
     && searchPalette.includes('export default function SearchPalette({')
@@ -773,6 +800,7 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, se
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    searchPaletteActionsHook: `export function useSearchPaletteActions({ activeRequestId, activeProjectId }) { const searchActions = [{ id: "new-conversation" }, { id: "toggle-sidebar" }, ...(activeRequestId ? [{ id: "stop-response" }] : []), ...(activeProjectId ? [{ id: "open-project-terminal" }, { id: "return-personal-workspace" }] : []), { id: "import-library-files" }, { id: "theme-light" }, { id: "theme-dark" }, { id: "theme-system" }]; const runSearchAction = (actionId) => { void startNewChat().catch(() => {}); setSidebarCollapsed((current) => !current); void stopMessage(); void openProject(activeProjectId).then(() => setActivePage("terminal")); returnToPersonalWorkspace(); navigate("library"); void importLibraryFiles().catch(() => {}); setThemePreference("light"); setThemePreference("dark"); setThemePreference("system"); }; }`,
     windowActionsHook: `export function useWindowActions({ onToast }: UseWindowActionsOptions) { const handleWindowAction = async (action) => { const appWindow = getCurrentWindow(); if (action === "minimize") await appWindow.minimize(); if (action === "maximize") await appWindow.toggleMaximize(); if (action === "close") await appWindow.close(); onToast("Window controls are available when Xyloraq runs as a native Tauri desktop app."); }; }`,
     appNavigationHook: `export function useAppNavigation({ setActivePage, setActiveProjectId, setActiveConversationId, setMessages, setSearchOpen }) { const navigate = (page) => { setActivePage(page); setSearchOpen(false); }; const returnToPersonalWorkspace = () => { setActiveProjectId(null); setActiveConversationId(null); setMessages([]); setActivePage("chat"); setSearchOpen(false); }; }`,
     databaseMaintenanceHook: `export function useDatabaseMaintenance() { const invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); const backupDatabase = () => invokeDatabaseAction("backup_database"); const checkDatabaseIntegrity = () => invokeDatabaseAction("check_database_integrity"); const verifyDatabaseBackup = () => invokeDatabaseAction("verify_database_backup"); const stageDatabaseRestore = () => invokeDatabaseAction("stage_database_restore"); const cancelDatabaseRestore = () => invokeDatabaseAction("cancel_staged_database_restore"); }`,
@@ -843,6 +871,7 @@ const { openConversation, startNewChat } = useConversationActions({ activeReques
 useGlobalShortcuts({ openSearch, startNewChat, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, onToast: showToast });
 const { backupDatabase, checkDatabaseIntegrity, verifyDatabaseBackup, stageDatabaseRestore, cancelDatabaseRestore } = useDatabaseMaintenance();
 const { handleWindowAction } = useWindowActions({ onToast: showToast }); const { navigate, returnToPersonalWorkspace } = useAppNavigation({ setActivePage, setActiveProjectId, setActiveConversationId, setMessages, setSearchOpen });
+const { searchActions, runSearchAction } = useSearchPaletteActions({ activeRequestId, activeProjectId, sidebarCollapsed, startNewChat, setSidebarCollapsed, stopMessage, openProject, setActivePage, returnToPersonalWorkspace, navigate, importLibraryFiles, setThemePreference, closeSearch, onToast: showToast });
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();
 const { chooseProjectFolder, createProject, openProject } = useProjectActions({ activeRequestId, openConversation, refreshConversations, refreshProjects, setActiveRequestId, setActiveProjectId, setActiveConversationId, setMessages, setActivePage, setSearchOpen, showToast });
@@ -941,6 +970,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['search result selector missing', { ...fixture, app: fixture.app.replaceAll('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['Search Palette skips action callback', { ...fixture, searchPalette: fixture.searchPalette.replace('onRunAction(action.id)', 'onNavigate("chat")') }],
     ['Search Palette focus lifecycle missing cleanup', { ...fixture, searchPaletteHook: fixture.searchPaletteHook.replace('activeDialog.removeEventListener("keydown", keepFocusInside);', '') }],
+    ['Search action dispatcher loses theme action', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('setThemePreference("system");', '') }],
     ['global shortcuts listener lacks cleanup', { ...fixture, globalShortcutsHook: fixture.globalShortcutsHook.replace('return () => window.removeEventListener("keydown", handleShortcuts);', '') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['palette result count not announced', { ...fixture, app: fixture.app.replace('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true"', 'className="search-result-announcement"') }],
@@ -1070,6 +1100,7 @@ const errors = validateUiConsistency({
   rustLib: read('src-tauri/src/lib.rs'),
   app: read('src/App.tsx'),
   searchPalette: read('src/components/SearchPalette.tsx'),
+  searchPaletteActionsHook: read('src/lib/useSearchPaletteActions.ts'),
   searchPaletteHook: read('src/lib/useSearchPalette.ts'),
   globalShortcutsHook: read('src/lib/useGlobalShortcuts.ts'),
   databaseMaintenanceHook: read('src/lib/useDatabaseMaintenance.ts'),
