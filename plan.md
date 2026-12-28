@@ -817,3 +817,12 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 - PageHeading surfaces active project/workspace context only on Library, Plugins, Tasks and Terminal. Search and MCP confirmation dialogs use shared width tokens; headings/notices and existing section toolbars wrap on narrower viewports.
 - Ctrl+K includes contextual Accounts, Plugins, Terminal and Computer Control actions alongside Projects/Tasks/Library commands. Actions route through existing handlers and preserve session, consent and approval checks.
 - P2 source implementation is complete for currently implemented UI. Library stores local paths/metadata only; actual prompt file-content access/extraction/provider input is not implemented. A right-side inspector has no existing panel surface and its layout preference remains deferred. Windows runtime, keyboard, Narrator and visual acceptance remain the consolidated P2 exit gate.
+
+### P3 source implementation — shared motion increment (2026-12-28)
+
+- Shared duration/easing/distance tokens remain the foundation; status spinners now share one `xyloraq-spin` keyframe and the `--motion-status-spin` duration token.
+- Agent Tasks progress now animates `transform: scaleX(...)` instead of changing the fill width. Sidebar navigation, project entries and New chat have restrained pressed feedback using the fast motion tokens.
+- The source consistency guard rejects hard-coded transition/animation durations, duplicate status spinner keyframes, layout-width task progress and missing sidebar press feedback. The only intentional literal timing is `0.01ms` in reduced-motion overrides.
+- No animation library was added: current hover, pressed, toast and dialog cases remain CSS-first. Motion should explain state and must not become decoration.
+
+**P3 remains open:** audit every feature-specific transition and exit/entry path; profile CPU/GPU/frame time on Windows WebView2; manually verify Follow system / Reduced / Full behavior and keyboard interaction. No tests, source guards, builds or CI were run in this implementation increment, per the consolidated-test instruction. Do not claim performance gains until measured.
