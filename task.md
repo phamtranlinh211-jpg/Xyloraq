@@ -235,7 +235,14 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [!] Measure Windows WebView2 frame time, CPU/GPU, memory and real keyboard/reduced-motion perception on a representative Windows 10/11 machine. Source review is not a runtime performance benchmark.
 
 ### P4 — Architecture and performance
-- [ ] Split App orchestration from chat/provider/project/preference/notification domain state.
+
+#### P4 slice 1 — Preference domain hook — 28/12/2026
+- [x] Extract theme, motion, system-theme detection and collapsed-sidebar preference state into `useAppPreferences`.
+- [x] Move validation, localStorage persistence and document theme/motion attributes with their owning state.
+- [x] Keep last-project/last-conversation restoration separate for a later workspace-domain extraction.
+- [!] Runtime persistence and theme-follow-system checks remain part of the deferred single verification pass.
+
+- [~] Split App orchestration from chat/provider/project/preference/notification domain state. First slice: theme, motion and sidebar preference ownership moved into `src/lib/useAppPreferences.ts`; chat/provider/project/notification controllers remain to be separated.
 - [ ] Split the large stylesheet into a few consolidated layers without creating dozens of tiny CSS files.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
