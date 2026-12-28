@@ -2245,6 +2245,16 @@ Acceptance:
 - [x] Move SecondaryPage signed-update installation to the typed native bridge while keeping the updater plugin's download/progress listener unchanged.
 - [x] Add command contracts for get_project_permissions, set_project_permissions and install_signed_update.
 - [x] Extend source consistency checks and negative fixtures for these two component boundaries.
-- [ ] Migrate the remaining command-heavy feature components only after their domain argument/result types are reconciled: AgentTasksPage, ComputerControlPanel, PluginsPanel and TerminalWorkspace.
+- [x] Migrate TerminalWorkspace commands through the typed bridge and share its Rust-aligned request/result/event DTOs in src/lib/terminalTypes.ts.
+- [ ] Migrate the remaining command-heavy feature components after reconciling their domain contracts: AgentTasksPage, ComputerControlPanel and PluginsPanel.
 
 **Current sweep result:** the remaining four feature components still import Tauri core directly. Their command sets are intentionally not represented as guessed contracts in the app-level bridge yet.
+
+
+### P4 — Terminal and Developer Tools IPC (2026-12-28)
+- [x] Move TerminalSessionInfo, TerminalEvent, DeveloperCommandResult, AvailableProjectCheck and ProjectCheckProposal into src/lib/terminalTypes.ts; add the create request DTO.
+- [x] Add typed contracts for terminal input/resize/session lifecycle and project Git/check proposal/execution commands.
+- [x] Route TerminalWorkspace through invokeNative; preserve the Tauri event listen API and existing terminal behavior.
+- [x] Add source guard coverage for the shared DTOs and terminal command map entries.
+
+**Remaining direct Tauri core component imports:** AgentTasksPage, ComputerControlPanel and PluginsPanel. Their approval/task/MCP/Skills workflows need separate type reconciliation.
