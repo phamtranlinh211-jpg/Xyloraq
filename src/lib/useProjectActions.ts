@@ -81,5 +81,10 @@ export function useProjectActions({
     setSearchOpen,
   ]);
 
-  return { chooseProjectFolder, createProject, openProject };
+  const openProjectInTerminal = useCallback(async (projectId: string) => {
+    await openProject(projectId);
+    setActivePage("terminal");
+  }, [openProject, setActivePage]);
+
+  return { chooseProjectFolder, createProject, openProject, openProjectInTerminal };
 }
