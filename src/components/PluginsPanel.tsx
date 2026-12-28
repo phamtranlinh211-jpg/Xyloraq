@@ -160,7 +160,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   const [skillPreview, setSkillPreview] = useState<SkillContent | null>(null);
   const [skillSearch, setSkillSearch] = useState("");
   const [scanWarnings, setScanWarnings] = useState<string[]>([]);
-  const mcpLaunchDialogRef = useRef<HTMLElement | null>(null);
+  const mcpServerDetailRef = useRef<HTMLDivElement | null>(null);
   const mcpLaunchCancelRef = useRef<HTMLButtonElement | null>(null);
   const mcpLaunchReturnFocusRef = useRef<HTMLElement | null>(null);
 
@@ -173,7 +173,11 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
     return () => {
       const returnTarget = mcpLaunchReturnFocusRef.current;
       mcpLaunchReturnFocusRef.current = null;
-      if (returnTarget?.isConnected) returnTarget.focus();
+      if (returnTarget?.isConnected && !(returnTarget instanceof HTMLButtonElement && returnTarget.disabled)) {
+        returnTarget.focus();
+      } else {
+        mcpServerDetailRef.current?.focus();
+      }
     };
   }, [pendingConnectServer]);
 
@@ -541,7 +545,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
               </div>
 
               {selectedServer ? (
-                <div className="mcp-server-detail">
+                <div ref={mcpServerDetailRef} className="mcp-server-detail" tabIndex={-1}>
                   <div className="mcp-detail-title"><div><h3>{selectedServer.name}</h3><small>{selectedServer.transport.toUpperCase()} · Added {formatDate(selectedServer.createdAt)}</small></div><button type="button" className="icon-danger-button" onClick={() => void removeServer(selectedServer)} aria-label="Remove MCP server" title="Remove server"><Trash2 size={15} /></button></div>
                   <div className="mcp-command-preview"><span>EXECUTABLE / ARGV (JSON)</span><code>{formatMcpArgv(selectedServer.command, selectedServer.args)}</code>{selectedServer.workingDirectory && <small>Working directory: {selectedServer.workingDirectory}</small>}{selectedServer.envKeys.length > 0 && <small>Credential variables: {selectedServer.envKeys.join(", ")}</small>}</div>
                   <div className="mcp-status-actions">
@@ -610,7 +614,6 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       {pendingConnectServer && (
         <div className="mcp-launch-backdrop">
           <section
-            ref={mcpLaunchDialogRef}
             className="mcp-launch-dialog"
             role="dialog"
             tabIndex={-1}
