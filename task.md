@@ -56,6 +56,13 @@
 
 **Boundary:** this is source-level consistency only. Windows light/dark/forced-colors appearance and keyboard traversal remain part of the deferred manual acceptance matrix.
 
+### P1 — Semantic status colors across runtime surfaces — 28/12/2026
+- [x] Move runtime-ready, provider active, Extension enabled/trusted and Computer Control state dots to semantic Success/Warning/neutral tokens.
+- [x] Use semantic Warning foreground/background for Terminal approval and truncation warnings; use theme accent tokens for MCP selection and Extension empty-state icons.
+- [x] Extend the UI consistency self-test with semantic-status assertions and a negative hard-coded-color fixture.
+
+**Boundary:** source-level theme consistency only; review actual contrast and forced-colors rendering on Windows before acceptance.
+
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
 - [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.

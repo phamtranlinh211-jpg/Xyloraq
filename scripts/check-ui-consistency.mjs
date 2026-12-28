@@ -50,6 +50,13 @@ export function validateUiConsistency({ version, app, secondaryPage, titleBar, s
     'Form focus states must use shared theme-aware border and shadow tokens.');
   requireCheck(styles.includes('--focus-border: Highlight;') && styles.includes('--focus-shadow: none;'),
     'Windows forced-colors must replace decorative focus shadows with system-color focus borders.');
+  requireCheck(styles.includes('.status-dot.active { background: var(--status-success);')
+    && styles.includes('.extension-state-dot.enabled { background: var(--status-success);')
+    && styles.includes('.extension-state-dot.trusted { background: var(--status-warning);')
+    && styles.includes('.computer-state-dot.active { background: var(--status-success);')
+    && styles.includes('.developer-approval-icon')
+    && styles.includes('color: var(--status-warning-foreground);'),
+    'Status indicators and approval warnings must use semantic theme tokens.');
   requireCheck(styles.includes('@media (forced-colors: active)'),
     'The shared UI styles must retain Windows forced-colors support.');
   requireCheck(styles.includes('@media (prefers-reduced-motion: reduce)'),
@@ -81,7 +88,7 @@ if (process.argv.includes('--self-test')) {
     pluginsPanel: `<div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
       const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" />`,
-    styles: ':root { --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
+    styles: ':root { --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\n.status-dot.active { background: var(--status-success); }\\n.extension-state-dot.enabled { background: var(--status-success); }\\n.extension-state-dot.trusted { background: var(--status-warning); }\\n.computer-state-dot.active { background: var(--status-success); }\\n.developer-approval-icon { background: var(--status-warning-background); color: var(--status-warning-foreground); }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
     credentials: 'Add one in Accounts.',
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
@@ -97,6 +104,7 @@ if (process.argv.includes('--self-test')) {
     ['missing shared disabled field state', { ...fixture, styles: fixture.styles.replace('textarea:disabled', '') }],
     ['hard-coded form focus shadow', { ...fixture, styles: fixture.styles.replace('box-shadow: var(--focus-shadow)', 'box-shadow: 0 0 0 3px rgba(80,121,207,.08)') }],
     ['missing forced-colors focus fallback', { ...fixture, styles: fixture.styles.replace('--focus-shadow: none;', '--focus-shadow: 0 0 0 3px rgba(80,121,207,.08);') }],
+    ['hard-coded extension status color', { ...fixture, styles: fixture.styles.replace('.extension-state-dot.enabled { background: var(--status-success); }', '.extension-state-dot.enabled { background: #3fa77b; }') }],
     ['extension tabs lack keyboard navigation', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('ArrowLeft', 'ArrowDown') }],
     ['Plan mode not routed to Tasks', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('actionPage: "tasks"', 'available: false') }],
     ['Agent mode stale unavailable copy', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('Run a bounded task', 'Agent execution is not implemented yet') }],

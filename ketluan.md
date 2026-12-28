@@ -1272,3 +1272,14 @@ Do not record queued/cancelled runs as PASS. Wait for #259/#262 to complete befo
 - Mở rộng `check-ui-consistency.mjs` với fixture hợp lệ và negative fixtures cho việc bỏ token hoặc bỏ fallback forced-colors.
 
 **Giới hạn:** mới cập nhật source và regression guard; chưa xác nhận cách render trên Windows Light/Dark/High Contrast, Narrator hoặc keyboard walkthrough. Không ghi nhận đây là visual acceptance.
+
+
+### P1 — Semantic status colors across runtime surfaces — 28/12/2026
+
+Đã chuyển thêm các trạng thái còn hard-code sang semantic tokens:
+- Runtime ready/provider active/Extensions enabled dùng Success; Extension trusted và Computer Control chưa active dùng Warning; trạng thái Extension disabled dùng neutral text token.
+- Cảnh báo Terminal approval và output truncated dùng Warning foreground/background; icon trạng thái thành công trong Extension dùng Success.
+- MCP selected/hover border và Extension empty-state icon dùng accent theo theme thay vì màu xanh cố định.
+- Regression checker có assertion cho trạng thái semantic và negative fixture bắt việc đưa màu hard-code trở lại.
+
+**Giới hạn:** chưa xác nhận contrast/rendering thực tế ở Light/Dark/Windows High Contrast; semantic source mapping không thay thế manual UI acceptance.
