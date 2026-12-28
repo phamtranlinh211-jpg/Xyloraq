@@ -89,14 +89,13 @@ function readSidebarCollapsed(): boolean {
 function readSidebarWidth(): number | null {
   try {
     const stored = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
-    if (stored === null || !/^\\d+$/.test(stored)) return null;
+    if (stored === null || stored.trim() === "") return null;
     const width = Number(stored);
-    return Number.isFinite(width) && width >= 224 && width <= 360 ? Math.round(width) : null;
+    return Number.isSafeInteger(width) && width >= 224 && width <= 360 ? width : null;
   } catch {
     return null;
   }
 }
-
 function getSidebarWidthBounds(viewportWidth: number): { min: number; max: number } {
   if (viewportWidth <= 1050) return { min: 224, max: 256 };
   if (viewportWidth <= 1280) return { min: 224, max: 300 };
@@ -1139,9 +1138,10 @@ export default function App() {
           aria-label="Resize sidebar"
           aria-orientation="vertical"
           aria-controls="main-sidebar"
-          aria-valuemin={sidebarWidthBounds.min}
-          aria-valuemax={sidebarWidthBounds.max}
+          aria-valuemin={sidebarCanResize ? sidebarWidthBounds.min : sidebarWidth}
+          aria-valuemax={sidebarCanResize ? sidebarWidthBounds.max : sidebarWidth}
           aria-valuenow={sidebarWidth}
+          aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Home End"
           aria-valuetext={`${sidebarWidth} pixels`}
           aria-disabled={!sidebarCanResize}
           tabIndex={sidebarCanResize ? 0 : -1}
