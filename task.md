@@ -33,8 +33,8 @@
 **P0 exit:** repository-level baseline preparation is complete. Runtime evidence remains uncollected and must not be described as passed; revisit it during later UI/accessibility/performance validation and before making measured claims.
 
 ### P1 — Design tokens and shared controls
-- [x] Add the first semantic CSS token foundation in `src/styles/index.css`: light/dark color aliases, typography, spacing, control sizes, radii, elevation, focus, status and motion tokens; add a Windows forced-colors mapping and route global focus-visible outlines through the focus token. Existing theme variables remain as compatibility aliases.
-- [ ] Add an explicit Follow system theme preference; the current app only sets `data-theme` to light/dark, so no system-follow behavior is claimed yet.
+- [x] Add the first semantic CSS token foundation in `src/styles/index.css`: light/dark/system color aliases, typography, spacing, control sizes, radii, elevation, focus, status and motion tokens. Forced-colors overrides both explicit and system-dark palettes and maps action colors to Windows system colors. Existing theme variables remain as compatibility aliases.
+- [x] Add Follow system / Light / Dark theme selection in Settings. System mode subscribes to `prefers-color-scheme` changes and removes the explicit `data-theme` override; the CSS system palette follows OS light/dark. Preference persistence across app restarts remains P2.
 - [ ] Migrate page typography to the Segoe UI Variable type ramp incrementally; raise low-priority labels/metadata only after checking actual component roles and rendered density.
 - [~] Shared-control normalization: button/input/textarea/select inherit the common font; select controls use the shared focus-visible token; titlebar/sidebar/composer/window icon controls use common motion duration/easing. Primary/secondary/danger-quiet/send/stop/icon-danger buttons now use shared action tokens. Remaining page-specific button variants, tabs, badges, menus, dialogs, tooltips, toasts, empty states and skeletons still need migration.
 - [ ] Replace repeated hard-coded colors, spacing and radii with tokens as each feature is migrated.
@@ -42,7 +42,7 @@
 
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
-- [ ] Persist theme, sidebar state/width, panel layout and last workspace safely in user preferences.
+- [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.
 - [ ] Evolve the existing search into Ctrl+K command palette with keyboard selection, Escape, contextual actions and shortcut discoverability.
 - [ ] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states.
 - [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
@@ -51,7 +51,7 @@
 ### P3 — Motion system
 - [ ] Define duration/easing/distance tokens and use CSS first for simple hover, focus, pressed, menu, toast and panel transitions.
 - [ ] Add subtle purposeful transitions for navigation, dialog, sidebar, task progress and status changes; keep Emergency Stop immediate.
-- [ ] Add prefers-reduced-motion support and a user setting for Follow system / Reduced / Full motion.
+- [~] Add `prefers-reduced-motion` support: animations are disabled, transitions become near-instant and smooth scrolling is disabled when the OS requests reduced motion. A separate Xyloraq motion selector (Follow system / Reduced / Full) remains unimplemented.
 - [ ] Profile animated properties; prefer transform/opacity, avoid permanent particles/parallax/blur and avoid per-token chat animation.
 - [ ] Only evaluate Motion for React if shared-layout/gesture cases cannot be handled cleanly with CSS.
 
