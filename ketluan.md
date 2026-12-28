@@ -1932,3 +1932,14 @@ Quality #337 reported `Valid UI consistency fixture rejected` at the new live-re
 - `App.tsx` vẫn chịu trách nhiệm khởi tạo Tauri, tải dữ liệu và gọi `load_conversation`; chưa chuyển async lifecycle vào hook để không làm thay đổi thứ tự startup.
 
 **Giới hạn:** chưa chạy typecheck/build hoặc checker trong lượt này theo yêu cầu gom test một lần. Cần kiểm tra startup restore và các trường hợp localStorage không dùng được trong lượt xác minh tổng hợp.
+
+
+### P4 — Consolidated stylesheet layers — 28/12/2026
+
+Đã tách stylesheet cũ thành bốn file theo các đoạn liên tục, giữ nguyên thứ tự nguồn:
+1. `tokens-base.css` — tokens, reset và base.
+2. `shell-components.css` — app shell, sidebar, chat và shared component styles.
+3. `feature-styles.css` — Projects, Tasks/Agent, Terminal, Providers, Extensions/MCP, Computer Control và consent surfaces.
+4. `motion-accessibility.css` — motion, disabled states, focus/forced-colors và các shared accessibility rules.
+
+`index.css` chỉ còn bốn `@import` đúng thứ tự; `main.tsx` vẫn import entrypoint cũ. Checker được cập nhật để ghép bốn file theo cùng thứ tự khi kiểm tra token/selector, đồng thời xác nhận đủ import. Chưa chạy build hoặc visual regression.
