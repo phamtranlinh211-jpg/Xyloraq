@@ -100,6 +100,25 @@ export default function ChatWorkspace({
   }, [modeMenuOpen]);
 
   useEffect(() => {
+    if (!modelMenuOpen && !modeMenuOpen) return;
+
+    function dismissPopoverOnOutsidePointer(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+
+      if (modelMenuOpen && !modelMenuRef.current?.contains(target) && !modelSelectorRef.current?.contains(target)) {
+        setModelMenuOpen(false);
+      }
+      if (modeMenuOpen && !modeMenuRef.current?.contains(target) && !modeSelectorRef.current?.contains(target)) {
+        setModeMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", dismissPopoverOnOutsidePointer);
+    return () => document.removeEventListener("pointerdown", dismissPopoverOnOutsidePointer);
+  }, [modelMenuOpen, modeMenuOpen]);
+
+  useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
