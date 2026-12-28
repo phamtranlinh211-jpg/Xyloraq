@@ -81,6 +81,12 @@ export interface NativeCommandMap {
 }
 
 export type NativeCommandName = keyof NativeCommandMap;
+export type DatabaseMaintenanceCommand =
+  | "backup_database"
+  | "check_database_integrity"
+  | "verify_database_backup"
+  | "stage_database_restore"
+  | "cancel_staged_database_restore";
 
 type NativeCommandArgs<K extends NativeCommandName> = NativeCommandMap[K]["args"];
 type NativeInvokeArgs<K extends NativeCommandName> =
