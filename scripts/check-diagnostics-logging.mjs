@@ -30,6 +30,8 @@ function validate(source) {
   requireCheck(source.diagnostics.includes("Uuid::parse_str(operation_id).is_err()")
     && source.diagnostics.includes("is_safe_identifier(subsystem, 32)")
     && source.diagnostics.includes("is_safe_identifier(operation, 48)")
+    && source.diagnostics.includes("is_allowed_operation(subsystem, operation)")
+    && source.diagnostics.includes("deny_unknown_fields")
     && source.diagnostics.includes('"started" | "succeeded" | "failed" | "cancelled"'),
   "The operation logger must validate UUIDs, bounded identifiers and the closed outcome vocabulary.");
   requireCheck(source.diagnostics.includes("const MAX_LOG_BYTES: u64 = 1024 * 1024;")
