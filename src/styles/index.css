@@ -1078,12 +1078,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   border-bottom: 1px solid #2b3545;
   background: #192230;
 }
-.terminal-card-title { gap: 7px; min-width: 0; color: #a9c0ea; }
-.terminal-card-title strong { color: #d9e2f0; font-size: var(--type-label); font-weight: 650; }
-.terminal-card-meta { gap: var(--space-3); color: #8290a6; font-size: var(--type-metadata); }
+.terminal-card-title { flex: 1 1 auto; gap: 7px; min-width: 0; color: #a9c0ea; }
+.terminal-card-title strong { flex: 0 0 auto; color: #d9e2f0; font-size: var(--type-label); font-weight: 650; }
+.terminal-card-project { min-width: 0; overflow: hidden; color: #8290a6; font-size: var(--type-metadata); text-overflow: ellipsis; white-space: nowrap; }
+.terminal-card-meta { flex: 0 0 auto; gap: var(--space-3); color: #8290a6; font-size: var(--type-metadata); }
 .terminal-card-meta > span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.terminal-session-state { font-weight: 700; text-transform: capitalize; }
+.terminal-session-state-running { color: var(--status-success-foreground); }
+.terminal-session-state-error { color: var(--status-danger-foreground); }
+.terminal-session-state-stopped, .terminal-session-state-idle { color: var(--text-muted); }
 .terminal-session-indicator { width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); }
 .terminal-session-indicator.running { background: var(--status-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-success) 12%, transparent); }
+.terminal-session-indicator.error { background: var(--status-danger); }
 .terminal-xterm-host {
   width: 100%;
   flex: 1 1 auto;
