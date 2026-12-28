@@ -23,7 +23,6 @@ import type {
   AgentTaskDetail,
   AgentTaskSummary,
   ToolApprovalRecord,
-  ToolExecutionResult,
 } from "../lib/agentTypes";
 
 const MAX_AGENT_ACTIONS_PER_RUN = 5;
