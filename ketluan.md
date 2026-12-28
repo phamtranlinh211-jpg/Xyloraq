@@ -2104,3 +2104,13 @@ Chưa chạy test/typecheck/build; macOS/Windows key modifiers và F12 stop even
 - App chỉ nhận năm callback rồi truyền xuống `SecondaryPage`/Settings, không còn tự dựng dynamic command wrapper.
 
 Chưa chạy test/build; cần kiểm tra result string, lỗi khi không ở native runtime và luồng stage/cancel restore trong lượt xác minh cuối.
+
+
+### P4 — Window and App navigation boundaries — 28/12/2026
+
+Đã thêm `src/lib/useWindowActions.ts` và `src/lib/useAppNavigation.ts`:
+- `useWindowActions` sở hữu minimize/maximize/close và giữ fallback toast khi chạy browser preview.
+- `useAppNavigation` sở hữu `navigate(page)` và thao tác quay về personal workspace (xóa project/conversation context, clear message list, chuyển Chat và đóng Search Palette).
+- App vẫn giữ state, page render tree và truyền callback vào TitleBar/Sidebar/SearchPalette; hook không tạo bản sao state.
+
+Chưa chạy typecheck/build; cần xác minh window controls trong Tauri và các luồng chuyển project/personal workspace ở lượt UI cuối.
