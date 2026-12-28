@@ -8,9 +8,10 @@
 - Chuẩn hóa thêm 10 nhóm icon phụ về `--accent-strong` trên Chat, Projects, Plugins và Skills để tránh mỗi màn hình dùng một sắc xanh cố định.
 - Thêm 10 negative fixtures riêng cho từng nhóm icon; không thay đổi logic gửi tin, streaming hoặc state của Chat.
 
-**CI trên source commit `b4004ca144e9c3244b936aa73fa49ff6943ed5f0`:**
-- Quality checks #342: **passed**, gồm UI consistency + self-test, aggregate source verifier và production frontend build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52263392473
-- Windows build #345: đã qua PowerShell collector checks, source/policy guards và Rust formatting; tại thời điểm ghi nhận, Rust unit/integration tests vẫn đang chạy. **Chưa xác nhận** Clippy, Tauri Windows build, đóng gói hoặc artifact upload thành công.
+**CI cho source commit `7d139c4d590c408d694b205abbb994f4c696d545` (đầy đủ thay đổi CSS + checker):**
+- Quality checks #347: **passed**. Bao gồm `check:ui-consistency`, `test:ui-consistency` (10 negative fixtures cho icon), installer guards, release-readiness, `verify:v1-source` và `npm run build`: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52264448037
+- PR HEAD hiện tại `01097cb4c6e1a13c1c60f1baf8578582d4b864a5` chỉ bổ sung/cập nhật `task.md` và `ketluan.md` sau source commit đã test; Quality checks #348 đang chạy xác nhận trên HEAD này.
+- Windows build #351 đang chạy trên đúng PR HEAD; chưa xác nhận Rust tests/Clippy, Tauri Windows build, NSIS/MSI packaging hoặc artifact upload thành công: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52264506531
 
 **Giới hạn nghiệm thu:** CI kiểm tra source không thay thế screenshot/keyboard walkthrough trên Windows. Light/Dark/High Contrast, hit target, focus order và Narrator vẫn cần kiểm tra runtime. PR #8 vẫn là Draft và chưa merge vào `main`.
 
