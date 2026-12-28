@@ -118,6 +118,7 @@
   --radius-pill: 999px;
   --elevation-card: var(--shadow-soft);
   --elevation-overlay: var(--shadow);
+  --elevation-composer: 0 7px 25px rgba(36, 50, 78, .075), 0 1px 2px rgba(36, 50, 78, .035);
 
   /* Interaction feedback and motion values. */
   --focus-ring: 2px solid var(--accent-strong);
@@ -152,6 +153,7 @@
   --green: #62c69c;
   --shadow: 0 18px 60px rgba(0, 0, 0, .32);
   --shadow-soft: 0 3px 12px rgba(0, 0, 0, .13);
+  --elevation-composer: 0 7px 25px rgba(0, 0, 0, .24), 0 1px 2px rgba(0, 0, 0, .16);
   --status-warning: #e7b66b;
   --status-warning-foreground: #e7b66b;
   --status-warning-background: #3b3023;
@@ -186,6 +188,7 @@
     --green: #62c69c;
     --shadow: 0 18px 60px rgba(0, 0, 0, .32);
     --shadow-soft: 0 3px 12px rgba(0, 0, 0, .13);
+  --elevation-composer: 0 7px 25px rgba(0, 0, 0, .24), 0 1px 2px rgba(0, 0, 0, .16);
     --status-warning: #e7b66b;
     --status-warning-foreground: #e7b66b;
     --status-warning-background: #3b3023;
@@ -249,6 +252,7 @@
     --action-stop-text: ButtonText;
     --shadow: none;
     --shadow-soft: none;
+    --elevation-composer: none;
     --focus-ring: 2px solid Highlight;
     --focus-border: Highlight;
     --focus-shadow: none;
@@ -367,10 +371,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .message-row.assistant .message-text { color: var(--text-muted); }
 
 .composer-zone { padding: 9px 24px 13px; background: linear-gradient(180deg, transparent, var(--app-bg) 24%); }
-.composer { width: min(850px, 100%); margin: 0 auto; padding: 13px 13px 10px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); box-shadow: 0 7px 25px rgba(36, 50, 78, .075), 0 1px 2px rgba(36,50,78,.035); transition: border-color var(--motion-normal) var(--ease-standard), box-shadow var(--motion-normal) var(--ease-standard); }
-.composer:focus-within { border-color: #c0cfee; box-shadow: 0 8px 27px rgba(48, 83, 151, .09), 0 0 0 3px rgba(80, 121, 207, .07); }
+.composer { width: min(850px, 100%); margin: 0 auto; padding: 13px 13px 10px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); box-shadow: var(--elevation-composer); transition: border-color var(--motion-normal) var(--ease-standard), box-shadow var(--motion-normal) var(--ease-standard); }
+.composer:focus-within { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }
 .composer textarea { display: block; width: 100%; min-height: 37px; max-height: 180px; padding: 2px 2px 8px; resize: none; field-sizing: content; overflow-y: auto; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 12px; line-height: 1.6; }
-.composer textarea::placeholder { color: #a0a9b8; }
+.composer textarea::placeholder { color: var(--color-text-tertiary); }
 .composer textarea:focus-visible { outline: 0; }
 .composer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .composer-tools-left, .composer-tools-right { display: flex; align-items: center; gap: 7px; }
