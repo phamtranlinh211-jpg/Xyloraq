@@ -984,6 +984,16 @@ export default function App() {
         return;
       }
 
+      if (event.key === "Enter" && document.activeElement === searchInputRef.current) {
+        const firstResult = activeDialog.querySelector<HTMLButtonElement>(
+          'button[data-search-result="true"]:not([disabled])',
+        );
+        if (!firstResult) return;
+        event.preventDefault();
+        firstResult.click();
+        return;
+      }
+
       if (event.key !== "Tab") return;
 
       const focusable = Array.from(activeDialog.querySelectorAll<HTMLElement>(

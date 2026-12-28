@@ -1817,3 +1817,14 @@ Quality checks #326 trên commit `8572d24` failed a later UI self-test because t
 Các action gọi setter hiện có; preference tiếp tục được lưu qua effect localStorage an toàn, không thêm key/storage logic. Result cap tăng lên 9 để chứa tối đa mọi command khi active project + active response cùng tồn tại. Regression checker có guards, positive fixture và negative cases cho từng theme command/handler.
 
 **Giới hạn:** palette hiện có tối đa 9 commands; chưa bổ sung page-specific contextual actions cho mọi form/page. Theme preview vẫn giữ semantics hiện có và cần nghiệm thu UI trực tiếp trên Windows.
+
+
+### P2 — Ctrl+K Enter activation from the search input — 28/12/2026
+
+Đã hoàn thiện hành vi Enter trong palette:
+- Khi focus vẫn ở search input, Enter mở/chạy kết quả đầu tiên sau khi đã rank theo query hiện tại.
+- Khi một result button đang focus, Enter vẫn dùng native button activation hiện có.
+- Nếu không có result, Enter không làm gì; ArrowUp/Down, Home/End, Escape, Tab focus trap và focus restoration không đổi.
+- UI checker có positive guard, fixture hợp lệ và hai negative fixtures để bắt trường hợp không click result đầu tiên hoặc selector không còn giới hạn đúng search-result button.
+
+**Giới hạn:** cần keyboard/Narrator runtime walkthrough trên Windows để nghiệm thu announcement và focus sau khi route/action chạy.

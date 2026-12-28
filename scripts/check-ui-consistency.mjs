@@ -143,6 +143,8 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('event.key === "Home"')
     && app.includes('event.key === "End"')
     && app.includes('results[nextIndex].focus()')
+    && app.includes('event.key === "Enter" && document.activeElement === searchInputRef.current')
+    && app.includes('firstResult.click()')
     && app.includes('data-search-result="true" onClick={() => navigate(page)}')
     && app.includes('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
@@ -413,6 +415,13 @@ if (event.key === "ArrowDown" || event.key === "ArrowUp") {
   results[nextIndex].focus();
 }
 if (event.key === "Home" || event.key === "End") results[0].focus();
+if (event.key === "Enter" && document.activeElement === searchInputRef.current) {
+  const firstResult = activeDialog.querySelector<HTMLButtonElement>('button[data-search-result="true"]:not([disabled])');
+  if (!firstResult) return;
+  event.preventDefault();
+  firstResult.click();
+  return;
+}
 <button type="button" data-search-result="true" onClick={() => navigate(page)} />
 ↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close
 function normalizePaletteText(value: string): string { return value.normalize("NFD").replace(/[đĐ]/g, "d"); }
@@ -471,6 +480,8 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Terminal page title diverges from shared title token', { ...fixture, styles: fixture.styles.replace('.welcome-copy h1, .secondary-page-heading h1, .terminal-page-header h1 {', '.welcome-copy h1, .secondary-page-heading h1 {') }],
     ['Terminal page description is undersized', { ...fixture, styles: fixture.styles.replace('.secondary-page-heading p, .terminal-page-header p { max-width: 650px; margin: 0; color: var(--text-muted); font-size: var(--type-label); line-height: 1.7; }', '.secondary-page-heading p, .terminal-page-header p { max-width: 650px; margin: 0; color: var(--text-muted); font-size: 10px; line-height: 1.4; }') }],
     ['search ArrowDown navigation missing', { ...fixture, app: fixture.app.replace('event.key === "ArrowDown"', 'event.key === "ArrowRight"') }],
+    ['Enter from input does not activate first result', { ...fixture, app: fixture.app.replace('firstResult.click()', 'firstResult.focus()') }],
+    ['Enter from input does not select search result', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['search result selector missing', { ...fixture, app: fixture.app.replace('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['new conversation command missing', { ...fixture, app: fixture.app.replace('id: "new-conversation"', 'id: "missing-new-conversation"') }],
