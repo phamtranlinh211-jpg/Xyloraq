@@ -2072,3 +2072,8 @@ Acceptance:
 - [x] Make the Enter-result assertion whitespace/newline tolerant to match the formatted `querySelector` call in `App.tsx`.
 - [x] Make the missing-selector negative fixture remove both selector occurrences with `replaceAll`, and require exactly two live selectors (Arrow navigation and Enter activation).
 - [!] Quality #334 and Windows #337 failed on the previous checker; Format Rust #295 passed. New CI is required to confirm the correction.
+
+
+### CI — Vietnamese accent-normalization guard — 28/12/2026
+- [x] Require the palette source checker to verify its explicit `đ/Đ → d` normalization rule, so the existing accent-insensitive negative fixture mutates a checked requirement.
+- [!] Quality #335 passed source checking but failed the self-test because this rule was not part of the static guard; Format Rust #296 passed. The latest Windows run was still pending when this fix was prepared.

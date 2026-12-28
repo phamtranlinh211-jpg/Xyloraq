@@ -1874,3 +1874,10 @@ Quality checks #333 confirmed the module imported and all 11 palette behavior as
 Quality #334 failed at the Ctrl+K page-search guard. The actual App code splits the Enter `querySelector` call over multiple lines, while the checker expected a one-line exact snippet; this caused the positive guard to reject valid source. The “search result selector missing” fixture also used one-shot `replace`, so it removed only the Arrow-navigation occurrence and left the Enter selector behind, allowing the unsafe fixture through.
 
 Đã sửa bằng regex có `\s*`/dotAll để kiểm tra Enter selector bất kể formatting, thêm count assertion yêu cầu hai selector hợp lệ, và đổi fixture sang `replaceAll` để loại cả hai. Không sửa App logic. Quality #334 và Windows #337 vẫn được ghi nhận là FAILED của commit trước; chỉ workflow mới mới xác nhận sửa chữa này.
+
+
+### Vietnamese palette normalizer source guard — 28/12/2026
+
+Quality #335 passed `check:ui-consistency` and all 11 behavior tests for the imported matcher, but failed the self-test fixture `accent-insensitive search unavailable`. The fixture correctly removed the module's `đ/Đ → d` mapping; the static validator did not assert that mapping, so the unsafe fixture remained accepted.
+
+Đã bổ sung assertion `paletteSearch.includes('.replace(/[đĐ]/g, "d")')` to the Ctrl+K matcher source contract. This makes the existing negative fixture effective without altering `paletteSearch.mjs` or its scoring behavior. Format Rust #296 passed; the new commit must run fresh Quality/Windows workflows.

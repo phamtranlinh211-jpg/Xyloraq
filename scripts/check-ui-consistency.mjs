@@ -216,6 +216,7 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
   requireCheck(app.includes('import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";')
     && paletteSearch.includes('export function normalizePaletteText(value)')
+    && paletteSearch.includes('.replace(/[đĐ]/g, "d")')
     && paletteSearch.includes('export function scorePaletteMatch(query, values)')
     && paletteSearch.includes('token.length >= 3')
     && paletteSearch.includes('export function rankPaletteItems(')
