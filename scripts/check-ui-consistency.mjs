@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, searchPalette, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -374,6 +374,16 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && workspacePersistence.includes('window.localStorage.removeItem(LAST_PROJECT_STORAGE_KEY)')
     && workspacePersistence.includes('window.localStorage.removeItem(LAST_CONVERSATION_STORAGE_KEY)'),
     'Workspace selection must validate saved IDs inside the runtime hook and persist only after startup restoration completes.');
+  requireCheck(app.includes('import SearchPalette from "./components/SearchPalette";')
+    && app.includes('<SearchPalette')
+    && searchPalette.includes('export default function SearchPalette({')
+    && searchPalette.includes('role="dialog"')
+    && searchPalette.includes('data-search-result="true"')
+    && searchPalette.includes('onRunAction(action.id)')
+    && searchPalette.includes('onNavigate(page)')
+    && searchPalette.includes('onOpenProject(project.id)')
+    && searchPalette.includes('onOpenConversation(conversation.id)'),
+    'Search Palette rendering must live in a focused component with explicit callbacks for each result domain.');
   requireCheck(app.includes('const activeDialog: HTMLElement = dialog;')
     && app.includes('activeDialog.querySelectorAll') && app.includes('activeDialog.addEventListener("keydown", keepFocusInside)'),
     'The search dialog focus trap must capture a non-null HTMLElement before registering its keyboard callback.');
@@ -387,8 +397,8 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && /const firstResult = activeDialog\.querySelector<HTMLButtonElement>\(\s*'button\[data-search-result="true"\]:not\(\[disabled\]\)'\s*,?\s*\)/s.test(app)
     && app.includes('firstResult.click()')
     && app.includes('if (event.isComposing || event.keyCode === 229) return;')
-    && app.includes('data-search-result="true" onClick={() => navigate(page)}')
-    && app.includes('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close'),
+    && searchPalette.includes('data-search-result="true" onClick={() => onNavigate(page)}')
+    && searchPalette.includes('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
   requireCheck(app.includes('import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";')
     && paletteSearch.includes('export function normalizePaletteText(value)')
@@ -406,15 +416,15 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && app.includes('(project) => [project.name, project.rootPath]')
     && /const filteredSearchConversations = normalizedSearchQuery\s*\?/.test(app)
     && app.includes('conversation.preview ?? ""')
-    && app.includes('void openProject(project.id).catch')
-    && app.includes('void openConversation(conversation.id).catch')
-    && app.includes('PROJECTS') && app.includes('CONVERSATIONS')
-    && app.includes('No matching pages, projects, conversations or actions.'),
+    && app.includes('onOpenProject={(projectId) => void openProject(projectId).catch')
+    && app.includes('onOpenConversation={(conversationId) => void openConversation(conversationId).catch')
+    && searchPalette.includes('PROJECTS') && searchPalette.includes('CONVERSATIONS')
+    && searchPalette.includes('No matching pages, projects, conversations or actions.'),
     'The Ctrl+K palette must import the behavior-tested matcher and use it for Vietnamese-aware page/project/conversation/action ranking.');
   requireCheck(app.includes('const searchResultCount = filteredSearchActions.length + filteredSearchPages.length + filteredSearchProjects.length + filteredSearchConversations.length;')
     && app.includes('No results for " + searchQuery + ".')
     && app.includes('"Search ready. " + filteredSearchPages.length + " pages available.')
-    && app.includes('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">{searchResultAnnouncement}')
+    && searchPalette.includes('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">')
     && styles.includes('.search-result-announcement { position: absolute; width: 1px; height: 1px;')
     && styles.includes('clip: rect(0, 0, 0, 0);'),
     'The Ctrl+K palette must announce result counts, empty results and initial page availability through a visually-hidden polite live region.');
@@ -440,8 +450,8 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && app.includes('setThemePreference("dark")')
     && app.includes('setThemePreference("system")')
     && app.includes(').slice(0, 9)')
-    && app.includes('onClick={() => runSearchAction(action.id)}')
-    && app.includes('ACTIONS'),
+    && searchPalette.includes('onClick={() => onRunAction(action.id)}')
+    && searchPalette.includes('ACTIONS'),
     'The Ctrl+K palette must expose workspace actions for new chat, sidebar, stop, Terminal, personal workspace and Library import.');
   requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
     && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
@@ -712,11 +722,13 @@ export function rankPaletteItems(items, getSearchFields, query) { const normaliz
     computerControl: 'import { invokeTyped } from "../lib/tauriCommands"; const invoke = async (command, args) => invokeTyped(tauriInvoke, command, args); <div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"><span className="computer-state-dot" aria-hidden="true"></span>Control disabled</div><div className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"><span id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true">One-time approval</span></div><div className="computer-result" role="status" aria-live="polite" aria-atomic="true">Input dispatched</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: 'import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "start_agent_run", { taskId, provider, accountId, model }); const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0; <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div><button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
     app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
+import SearchPalette from "./components/SearchPalette";
 import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";\nimport { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
 import { useConversationActions } from "./lib/useConversationActions";
-\nimport { errorText } from "./lib/errorText";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();\nconst invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); await invokeTyped(invoke, "computer_emergency_stop", {});
+\nimport { errorText } from "./lib/errorText";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();
+<SearchPalette open={searchOpen} onRunAction={runSearchAction} onNavigate={navigate} onOpenProject={(projectId) => openProject(projectId)} onOpenConversation={(conversationId) => openConversation(conversationId)} />\nconst invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); await invokeTyped(invoke, "computer_emergency_stop", {});
 const { activeRequestId, setActiveRequestId, sendMessage, stopMessage } = useChatStreaming({ activeConversationId, activeProjectId, messages, models, providerAccounts, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setMessages, onToast: showToast });
 const { openConversation, startNewChat } = useConversationActions({ activeRequestId, activeProjectId, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setActiveProjectId, setMessages, setActivePage, setActiveRequestId, setMode, setSearchOpen, onToast: showToast });
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
@@ -772,6 +784,17 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
       { name: "Plan", description: "Create a task and plan", available: false, actionPage: "tasks" },
       { name: "Agent", description: "Run a bounded task", available: false, actionPage: "tasks" },
       <button className="send-button stop-send-button" aria-label="Stop response" />`,
+    searchPalette: `export default function SearchPalette({}) {
+<section className="search-modal" role="dialog" />
+<div className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
+<div className="search-modal-label">ACTIONS</div><div className="search-modal-label">PAGES</div><div className="search-modal-label">PROJECTS</div><div className="search-modal-label">CONVERSATIONS</div>
+<button data-search-result="true" onClick={() => onRunAction(action.id)} />
+<button data-search-result="true" onClick={() => onNavigate(page)} />
+<button data-search-result="true" onClick={() => onOpenProject(project.id)} />
+<button data-search-result="true" onClick={() => onOpenConversation(conversation.id)} />
+<div className="search-no-results">No matching pages, projects, conversations or actions.</div>
+<span>↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close</span>
+}`,
     pluginsPanel: `import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; import type { McpServerRecord } from "../lib/ipcTypes"; void invokeTyped(invoke, "save_mcp_server", { input }); void invokeTyped(invoke, "scan_skills", { projectId }); <div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
       const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" />
@@ -804,6 +827,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Enter from input does not activate first result', { ...fixture, app: fixture.app.replace('firstResult.click()', 'firstResult.focus()') }],
     ['Enter from input does not select search result', { ...fixture, app: fixture.app.replace("const firstResult = activeDialog.querySelector<HTMLButtonElement>('button[data-search-result=\"true\"]:not([disabled])');", "const firstResult = activeDialog.querySelector<HTMLButtonElement>('button:not([disabled])');") }],
     ['search result selector missing', { ...fixture, app: fixture.app.replaceAll('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
+    ['Search Palette skips action callback', { ...fixture, searchPalette: fixture.searchPalette.replace('onRunAction(action.id)', 'onNavigate("chat")') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['palette result count not announced', { ...fixture, app: fixture.app.replace('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true"', 'className="search-result-announcement"') }],
     ['palette result count omits conversations', { ...fixture, app: fixture.app.replace('filteredSearchProjects.length + filteredSearchConversations.length', 'filteredSearchProjects.length') }],
@@ -929,6 +953,7 @@ const pkg = JSON.parse(read('package.json'));
 const errors = validateUiConsistency({
   version: pkg.version,
   app: read('src/App.tsx'),
+  searchPalette: read('src/components/SearchPalette.tsx'),
   appPreferences: read('src/lib/useAppPreferences.ts'),
   toastHook: read('src/lib/useToast.ts'),
   providerAccountsHook: read('src/lib/useProviderAccounts.ts'),
