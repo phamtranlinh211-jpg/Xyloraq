@@ -29,6 +29,9 @@ if (!workflow.includes('tags: [\"v1.0.0\"]') || /^\s*workflow_dispatch\s*:/m.tes
   || (workflow.match(/^    if: github\.ref == 'refs\/tags\/v1\.0\.0'\s*$/gm) ?? []).length !== 2) {
   errors.push('Signed release workflow must be gated exclusively to the exact v1.0.0 stable tag.');
 }
+if (!workflow.includes('XYLORAQ_RELEASE_CHANNEL: stable') || !releaseScript.includes('$env:XYLORAQ_RELEASE_CHANNEL = "stable"')) {
+  errors.push('Signed release builds must be explicitly labelled stable.');
+}
 if (!releaseScript.includes('check:release-readiness') || !releaseScript.includes('--strict')) {
   errors.push('The signed release helper must enforce strict release-readiness checks.');
 }
