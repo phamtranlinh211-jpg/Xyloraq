@@ -1485,3 +1485,8 @@ Quality checks #286 passed the source checker but the UI consistency self-test r
 ### Last workspace startup cleanup guard — 28/12/2026
 
 Đã thêm `if (!active) return` ngay trước `setWorkspaceRestoreComplete(true)`. Nếu App bị unmount trong lúc load conversation hoặc đánh dấu interrupted messages, startup effect sẽ không cập nhật completion state sau cleanup. UI checker có assertion và negative fixture cho trường hợp bỏ guard này.
+
+
+### Last workspace unmount-guard fixture indentation correction — 28/12/2026
+
+Quality checks #288 on commit `c2fcebd` passed `check:ui-consistency` but failed the valid self-test fixture. The source guard requires the exact two-line sequence with eight spaces before `setWorkspaceRestoreComplete(true)`; the fixture had the same statement without indentation, so the valid fixture did not match. Đã sửa fixture và negative fixture để dùng cùng chuỗi chính xác như source. Runtime behavior không thay đổi.

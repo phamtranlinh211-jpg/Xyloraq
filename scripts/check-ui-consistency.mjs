@@ -228,7 +228,7 @@ const savedProjectConversation = !savedConversation && preferredProjectId ? conv
 const initialConversation = savedConversation ?? savedProjectConversation ?? conversationList[0];
 const savedProject = preferredProjectId ? projectList.find((project) => project.id === preferredProjectId) : undefined;
 if (!active) return;
-setWorkspaceRestoreComplete(true);
+        setWorkspaceRestoreComplete(true);
 if (!workspaceRestoreComplete) return;
 window.localStorage.setItem(LAST_PROJECT_STORAGE_KEY, activeProjectId);
 window.localStorage.setItem(LAST_CONVERSATION_STORAGE_KEY, activeConversationId);\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);
@@ -287,7 +287,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['last conversation restore not validated', { ...fixture, app: fixture.app.replace('conversationList.find((conversation) => conversation.id === preferredConversationId)', 'conversationList[0]') }],
     ['last project restore not validated', { ...fixture, app: fixture.app.replace('projectList.find((project) => project.id === preferredProjectId)', 'projectList[0]') }],
     ['workspace IDs written before restore completes', { ...fixture, app: fixture.app.replace('if (!workspaceRestoreComplete) return;', 'if (false) return;') }],
-    ['workspace restore updates state after unmount', { ...fixture, app: fixture.app.replace('if (!active) return;\nsetWorkspaceRestoreComplete(true);', 'setWorkspaceRestoreComplete(true);') }],
+    ['workspace restore updates state after unmount', { ...fixture, app: fixture.app.replace('if (!active) return;\n        setWorkspaceRestoreComplete(true);', 'setWorkspaceRestoreComplete(true);') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['conversation search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchConversations =', 'const missingSearchConversations =') }],
     ['project result cannot open project', { ...fixture, app: fixture.app.replace('void openProject(project.id).catch', 'void navigate("projects")') }],
