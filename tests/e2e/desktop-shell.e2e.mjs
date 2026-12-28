@@ -373,6 +373,52 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await send.isEnabled(), false, "An empty composer must not allow submission.");
   });
 
+  it("resizes the Terminal panel with keyboard controls and persists height", async () => {
+    await $('button[aria-label="Terminal"]').click();
+    const separator = await $('[role="separator"][aria-label="Resize terminal panel"]');
+    await separator.waitForDisplayed();
+
+    const originalHeight = Number(await separator.getAttribute("aria-valuenow"));
+    assert.ok(Number.isInteger(originalHeight) && originalHeight >= 260 && originalHeight <= 620);
+    assert.equal(await separator.getAttribute("aria-controls"), "terminal-panel");
+    assert.equal(await separator.getAttribute("aria-valuemin"), "260");
+    assert.equal(await separator.getAttribute("aria-valuemax"), "620");
+
+    const key = originalHeight <= 608 ? "ArrowDown" : "ArrowUp";
+    const inverseKey = key === "ArrowDown" ? "ArrowUp" : "ArrowDown";
+    const expectedHeight = originalHeight + (key === "ArrowDown" ? 12 : -12);
+    await browser.execute(() => {
+      document.querySelector('[role="separator"][aria-label="Resize terminal panel"]')?.focus();
+    });
+
+    try {
+      await browser.keys(key);
+      await browser.waitUntil(async () => Number(await separator.getAttribute("aria-valuenow")) === expectedHeight, {
+        timeout: 5_000,
+        timeoutMsg: "Terminal panel keyboard resizing did not update its accessible value.",
+      });
+      await browser.keys(inverseKey);
+      await browser.waitUntil(async () => {
+        const actual = Number(await separator.getAttribute("aria-valuenow"));
+        const persisted = Number(await browser.execute(() => window.localStorage.getItem("xyloraq.terminal-panel-height")));
+        return actual === originalHeight && persisted === originalHeight;
+      }, {
+        timeout: 5_000,
+        timeoutMsg: "Terminal panel height did not return to and persist its original value.",
+      });
+    } finally {
+      const actualHeight = Number(await separator.getAttribute("aria-valuenow"));
+      if (actualHeight !== originalHeight) {
+        await browser.execute(() => {
+          document.querySelector('[role="separator"][aria-label="Resize terminal panel"]')?.focus();
+        });
+        const correction = actualHeight > originalHeight ? "ArrowUp" : "ArrowDown";
+        const steps = Math.ceil(Math.abs(actualHeight - originalHeight) / 12);
+        for (let step = 0; step < steps; step += 1) await browser.keys(correction);
+      }
+    }
+  });
+
   it("passes axe WCAG A/AA checks for the idle Terminal workspace", async () => {
     const terminalNavigation = await $('button[aria-label="Terminal"]');
     await terminalNavigation.waitForClickable();
