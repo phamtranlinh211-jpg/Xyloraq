@@ -868,3 +868,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 accessibility automation follow-up (29/12/2026):** add axe-core 4.14.1 to the manually installed WDIO toolchain and run WCAG 2.0/2.1/2.2 A/AA scans against three bounded WebView roots: collapsed Sidebar, Search Palette dialog and Project creation form. Keep scans in the `workflow_dispatch`-only Windows Tauri E2E path, not the normal app dependency graph or push/PR workflows. These authored checks remain unexecuted until the consolidated verification or explicit manual E2E request.
+
+
+**P5 keyboard E2E follow-up (29/12/2026):** the manual desktop shell journey now asserts that Search Palette moves focus to its search field on open and restores focus to the title-bar Search button after Escape. It checks actual `document.activeElement` through WebDriver in the WebView, complementing SSR contracts and static focus-helper tests. No E2E or workflow was executed.

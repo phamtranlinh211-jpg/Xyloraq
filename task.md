@@ -2483,3 +2483,12 @@ Acceptance:
 - [!] Do not dispatch the workflow or execute E2E. Browser scans remain authored but unverified; broader page-by-page scans, Windows Narrator and high-contrast review remain open.
 
 **Boundary:** the audit runs only against scoped DOM roots inside the manually launched E2E suite. It does not add app telemetry, runtime dependencies, Tauri plugins or automatic push/PR jobs; it performs no project/provider/MCP/Agent side effects.
+
+
+#### P5 slice 16 — Search Palette WebView2 focus and restoration — 29/12/2026
+- [x] Extend the manual Windows E2E Search Palette journey to wait for focus to move to the labelled input after opening.
+- [x] After Escape closes the dialog, assert focus returns to the title-bar Search trigger.
+- [x] Add source-consistency guards and negative fixtures for both focus assertions.
+- [!] Do not run the manual E2E workflow; focus behavior remains unverified on Windows WebView2 until a requested QA pass.
+
+**Boundary:** this journey only opens/closes Search Palette and inspects `document.activeElement`; it does not run actions or change workspace data.

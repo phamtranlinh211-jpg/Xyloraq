@@ -64,6 +64,12 @@ describe("Xyloraq desktop shell", () => {
     const input = await dialog.$(
       'input[aria-label="Search pages, projects, conversations and actions"]',
     );
+    await browser.waitUntil(async () => {
+      const focusedLabel = await browser.execute(() => document.activeElement?.getAttribute("aria-label"));
+      return focusedLabel === "Search pages, projects, conversations and actions";
+    }, { timeout: 5_000, timeoutMsg: "Search Palette did not move focus to its search input." });
+    const focusedLabel = await browser.execute(() => document.activeElement?.getAttribute("aria-label"));
+    assert.equal(focusedLabel, "Search pages, projects, conversations and actions");
     assert.equal(await dialog.getAttribute("aria-modal"), "true");
     assert.equal(
       await input.getAttribute("aria-label"),
@@ -72,6 +78,12 @@ describe("Xyloraq desktop shell", () => {
 
     await browser.keys("Escape");
     await dialog.waitForDisplayed({ reverse: true });
+    await browser.waitUntil(async () => {
+      const returnedFocusLabel = await browser.execute(() => document.activeElement?.getAttribute("aria-label"));
+      return returnedFocusLabel === "Search";
+    }, { timeout: 5_000, timeoutMsg: "Search Palette did not return focus to its Search trigger." });
+    const returnedFocusLabel = await browser.execute(() => document.activeElement?.getAttribute("aria-label"));
+    assert.equal(returnedFocusLabel, "Search");
   });
 
   it("keeps project creation closed until the user explicitly opens it", async () => {
