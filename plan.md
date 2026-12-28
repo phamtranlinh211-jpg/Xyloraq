@@ -876,3 +876,12 @@ The P3 source implementation is complete. All implemented motion uses the shared
 - Preserved storage keys, fallback values, sidebar width breakpoints, collapse state and setter behavior. Extended source consistency checks with the hook boundary and persistence contract.
 
 **No performance claim:** moving state into a focused hook improves ownership and maintainability, but does not automatically reduce App renders or startup cost. Measure before applying memoization or lazy loading. Remaining P4 slices: provider/project/chat/notification controllers, consolidated CSS layers, typed IPC boundary, async/lock-scope audit and Windows/WebView2 profiling.
+
+
+### P4 CSS layers (2026-12-28)
+
+- Split the 1,900-line stylesheet into four consolidated files: tokens/base, shell/layout, feature styles and shared components/overrides. The split uses contiguous source sections, so concatenating all four files in import order is byte-for-byte identical to the pre-split stylesheet.
+- Kept `src/styles/index.css` as the only import used by `main.tsx`; it now imports the four layers in original cascade order.
+- Updated the UI consistency checker to read all layers and enforce import order. No stylesheet rule was rewritten or reordered in this refactor.
+
+**Pending:** run Vite/Tauri production build and inspect browser/WebView2 styling in the consolidated test pass. This is structural organization, not a measured CSS performance optimization.
