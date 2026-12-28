@@ -1,5 +1,6 @@
 mod agent;
 mod computer;
+mod diagnostics;
 mod credentials;
 mod devtools;
 mod mcp;
@@ -555,9 +556,28 @@ pub fn run() {
 
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
+            let diagnostics = diagnostics::DiagnosticsLogState::new(
+                data_dir.join("logs").join("operations.jsonl"),
+            );
+            let startup_operation_id = Uuid::new_v4().to_string();
+            diagnostics.record(
+                &startup_operation_id,
+                "application",
+                "startup",
+                "started",
+                None,
+            );
+            app.manage(diagnostics.clone());
             app.manage(storage::DatabaseState::new(
                 data_dir.join("xyloraq.sqlite3"),
             ));
+            diagnostics.record(
+                &startup_operation_id,
+                "application",
+                "startup",
+                "succeeded",
+                None,
+            );
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -667,6 +687,10 @@ pub fn run() {
             tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
         ) {
             shutdown_native_resources(app_handle);
+            if let Some(diagnostics) = app_handle.try_state::<diagnostics::DiagnosticsLogState>() {
+                let operation_id = Uuid::new_v4().to_string();
+                diagnostics.record(&operation_id, "application", "shutdown", "succeeded", None);
+            }
         }
     });
 }
