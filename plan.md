@@ -865,3 +865,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 native E2E foundation (28/12/2026):** current WebdriverIO/Tauri guidance supports WDIO v9/v10 and the Tauri service 2.x family. This repository pins a compatible WDIO 10.2.0 toolchain and service 2.0.0 for its first external Windows-driver suite. The official external `tauri-driver` route avoids embedding the WebDriver server plugin in the production app; tests use only standard WebDriver element interaction and do not require `browser.tauri.execute()`/mocking. The GitHub Actions workflow is `workflow_dispatch` only, so none of this work executes on push/PR. Dependencies are installed on demand without updating the app lockfile. Sources: WebdriverIO Tauri service/configuration and Tauri WebDriver guidance.
+
+
+**P5 accessibility automation follow-up (29/12/2026):** add axe-core 4.14.1 to the manually installed WDIO toolchain and run WCAG 2.0/2.1/2.2 A/AA scans against three bounded WebView roots: collapsed Sidebar, Search Palette dialog and Project creation form. Keep scans in the `workflow_dispatch`-only Windows Tauri E2E path, not the normal app dependency graph or push/PR workflows. These authored checks remain unexecuted until the consolidated verification or explicit manual E2E request.

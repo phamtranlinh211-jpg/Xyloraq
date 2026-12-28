@@ -2342,3 +2342,12 @@ Checker có source guard và negative fixture nếu bỏ điều kiện disabled
 Thêm `npm run test:e2e:install` để cài bộ WDIO pinned bằng `--no-save --package-lock=false`; `npm run test:e2e` gọi WDIO config. `package-lock.json` và app dependencies không đổi. Workflow `.github/workflows/tauri-e2e.yml` chỉ có `workflow_dispatch`, build frontend + binary rồi chạy suite theo yêu cầu thủ công; không chạy theo push/PR. Không thêm Tauri testing plugin/Rust runtime capability vì suite đầu chỉ dùng WebDriver DOM interactions, không dùng Tauri execute/mocking/log capture.
 
 Đã mở rộng `check-ui-consistency` và negative fixtures để giữ pin versions, official driver, E2E selectors và điều kiện manual-only. Không chạy checker, test:e2e, build hay workflow. E2E mới là source/config authored, chưa được xác minh trên Windows; visual regression, Narrator và native workflow coverage rộng hơn vẫn là các phần P5 kế tiếp.
+
+
+### P5 — axe accessibility automation in manual Tauri E2E — 29/12/2026
+
+Đã mở rộng toolchain E2E cài theo yêu cầu thủ công với `axe-core@4.14.1` (không thêm vào dependencies ứng dụng, không cập nhật `package-lock.json`). E2E spec có helper inject `axe.source` vào WebView và gọi `window.axe.run` với tag WCAG 2.0/2.1/2.2 mức A/AA, trả về `id`, `impact`, `help`, selector target và failure summary của từng violation.
+
+Ba vùng được kiểm tra là Sidebar ở trạng thái collapsed, Search Palette dialog khi mở và form New project sau khi mở. Checker có guard và fixture âm cho pin axe và lệnh audit thật. Workflow vẫn chỉ `workflow_dispatch`; không chạy trên push/PR.
+
+Không chạy workflow hoặc test E2E. Axe scans hiện mới là source/config đã viết, chưa có kết quả thực tế; các trang khác, contrast/high-contrast, keyboard/Narrator và Windows WebView2 vẫn cần xác minh.

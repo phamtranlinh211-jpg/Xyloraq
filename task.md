@@ -2473,3 +2473,13 @@ Acceptance:
 - [!] Do not run tests or workflow. The E2E suite is authored but not yet executed; manual visual/keyboard/native journeys and broad feature coverage remain open.
 
 **Boundary:** the first E2E journeys do not save projects, import files, connect providers, start MCP, run Agent tools, send desktop input, or perform backup/restore/update operations. The Windows runner is isolated and the workflow can only be started manually.
+
+
+#### P5 slice 15 — axe WCAG scans in the manual Tauri E2E suite — 29/12/2026
+- [x] Add a pinned `axe-core@4.14.1` package to the on-demand WebdriverIO install command; keep it out of application dependencies and `package-lock.json`.
+- [x] Add a reusable WebDriver audit helper for WCAG 2.0/2.1/2.2 A and AA tags and return compact violation details.
+- [x] Audit the collapsed Sidebar, open Search Palette dialog and Project creation form in the existing Windows desktop suite.
+- [x] Extend source-consistency guards and negative fixtures for the axe pin and actual in-WebView `axe.run` invocation.
+- [!] Do not dispatch the workflow or execute E2E. Browser scans remain authored but unverified; broader page-by-page scans, Windows Narrator and high-contrast review remain open.
+
+**Boundary:** the audit runs only against scoped DOM roots inside the manually launched E2E suite. It does not add app telemetry, runtime dependencies, Tauri plugins or automatic push/PR jobs; it performs no project/provider/MCP/Agent side effects.

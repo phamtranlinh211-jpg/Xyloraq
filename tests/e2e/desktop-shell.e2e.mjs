@@ -1,4 +1,26 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const axe = require("axe-core");
+const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+async function expectNoAxeViolations(selector, label) {
+  await browser.execute(axe.source);
+  const violations = await browser.execute(async (rootSelector, tags) => {
+    const root = document.querySelector(rootSelector);
+    if (!root) throw new Error(`Accessibility audit target not found: ${rootSelector}`);
+    const report = await window.axe.run(root, { runOnly: { type: "tag", values: tags } });
+    return report.violations.map((violation) => ({
+      id: violation.id,
+      impact: violation.impact,
+      help: violation.help,
+      nodes: violation.nodes.map((node) => ({ target: node.target, failureSummary: node.failureSummary })),
+    }));
+  }, selector, wcagTags);
+  assert.deepEqual(violations, [], `${label} has axe accessibility violations:\n${JSON.stringify(violations, null, 2)}`);
+}
+
 
 describe("Xyloraq desktop shell", () => {
   it("starts with the labelled application shell and primary navigation", async () => {
@@ -18,6 +40,18 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await settings.getAttribute("aria-label"), "Local profile and settings");
   });
 
+  it("passes axe WCAG A/AA checks for the collapsed sidebar", async () => {
+    const wasCollapsed = await $("#main-sidebar.sidebar-collapsed").isExisting();
+    const collapse = await $('button[aria-label="Collapse sidebar"]');
+    if (!wasCollapsed && await collapse.isExisting()) await collapse.click();
+
+    const expand = await $('button[aria-label="Expand sidebar"]');
+    await expand.waitForDisplayed();
+    await expectNoAxeViolations("#main-sidebar", "Collapsed Sidebar");
+
+    if (!wasCollapsed) await expand.click();
+  });
+
   it("opens Search Palette and dismisses it with Escape", async () => {
     const searchButton = await $('button[aria-label="Search"]');
     await searchButton.waitForClickable();
@@ -25,6 +59,7 @@ describe("Xyloraq desktop shell", () => {
 
     const dialog = await $('section[role="dialog"][aria-label="Search Xyloraq"]');
     await dialog.waitForDisplayed();
+    await expectNoAxeViolations('section[role="dialog"][aria-label="Search Xyloraq"]', "Search Palette dialog");
 
     const input = await dialog.$(
       'input[aria-label="Search pages, projects, conversations and actions"]',
@@ -54,6 +89,7 @@ describe("Xyloraq desktop shell", () => {
 
     await createProject.click();
     await form.waitForDisplayed();
+    await expectNoAxeViolations("#project-create-form", "Project creation form");
     assert.equal(await createProject.getAttribute("aria-expanded"), "true");
     assert.equal(await form.getAttribute("aria-labelledby"), "project-create-title");
 
