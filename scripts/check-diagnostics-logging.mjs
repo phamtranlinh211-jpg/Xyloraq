@@ -88,7 +88,8 @@ function validate(source) {
   "React workspace events must send only allow-listed action labels and remain disabled in browser preview.");
   requireCheck(source.settings.includes('invokeTyped(invoke, "record_ui_event", { action: "diagnostics_preview" })'),
     "The diagnostics preview action must use the same allow-listed UI event path.");
-  requireCheck(source.commands.includes("record_ui_event:")
+  requireCheck(source.app.includes("diagnostics::record_ui_event")
+    && source.commands.includes("record_ui_event:")
     && source.commands.includes("UiDiagnosticAction")
     && source.commands.includes("get_diagnostics_preview:")
     && source.commands.includes("export_diagnostics:")
