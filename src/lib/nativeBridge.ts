@@ -25,6 +25,15 @@ import type {
 import type { ProjectPermissions } from "./agentTypes";
 import type { ComputerAction, ComputerActionResult, ComputerStatus, PreparedComputerAction, ScreenCapture, UiTreeSnapshot } from "./computerTypes";
 import type {
+  McpApprovalRecord,
+  McpServerRecord,
+  McpToolRecord,
+  PrepareMcpToolCallInput,
+  SaveMcpServerInput,
+  SkillContent,
+  SkillRecord,
+} from "./pluginTypes";
+import type {
   AvailableProjectCheck,
   CreateTerminalRequest,
   DeveloperCommandResult,
@@ -125,6 +134,25 @@ export interface NativeCommandMap {
   update_agent_step_status: NativeCommandContract<{ stepId: string; status: "running" | "completed" | "failed" | "skipped"; resultSummary?: string | null }, AgentStepRecord>;
   decide_tool_approval: NativeCommandContract<{ approvalId: string; approved: boolean }, ToolApprovalRecord>;
   execute_project_tool: NativeCommandContract<{ executionId: string }, ToolExecutionResult>;
+  save_mcp_server: NativeCommandContract<{ input: SaveMcpServerInput }, McpServerRecord>;
+  list_mcp_servers: NativeCommandContract<undefined, McpServerRecord[]>;
+  connect_mcp_server: NativeCommandContract<{ serverId: string }, McpToolRecord[]>;
+  disconnect_mcp_server: NativeCommandContract<{ serverId: string }, void>;
+  refresh_mcp_tools: NativeCommandContract<{ serverId: string }, McpToolRecord[]>;
+  list_mcp_tools: NativeCommandContract<{ serverId: string }, McpToolRecord[]>;
+  set_mcp_server_trust: NativeCommandContract<{ serverId: string; trusted: boolean }, void>;
+  set_mcp_server_enabled: NativeCommandContract<{ serverId: string; enabled: boolean }, void>;
+  remove_mcp_server: NativeCommandContract<{ serverId: string }, void>;
+  prepare_mcp_tool_call: NativeCommandContract<{ input: PrepareMcpToolCallInput }, McpApprovalRecord>;
+  decide_mcp_tool_approval: NativeCommandContract<{ approvalId: string; approved: boolean }, void>;
+  execute_approved_mcp_tool: NativeCommandContract<{ approvalId: string }, McpApprovalRecord>;
+  list_mcp_approval_history: NativeCommandContract<{ serverId: string }, McpApprovalRecord[]>;
+  scan_skills: NativeCommandContract<{ projectId: string | null }, string[]>;
+  list_skills: NativeCommandContract<{ projectId: string | null }, SkillRecord[]>;
+  set_skill_state: NativeCommandContract<{ skillId: string; trusted: boolean; enabled: boolean }, SkillRecord>;
+  preview_skill_content: NativeCommandContract<{ skillId: string }, SkillContent>;
+  read_skill_content: NativeCommandContract<{ skillId: string }, SkillContent>;
+  remove_skill: NativeCommandContract<{ skillId: string }, void>;
   backup_database: NativeCommandContract<undefined, string>;
   check_database_integrity: NativeCommandContract<undefined, string>;
   verify_database_backup: NativeCommandContract<undefined, string>;
