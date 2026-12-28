@@ -185,3 +185,189 @@ fn now_ms() -> i64 {
         .as_millis()
         .min(i64::MAX as u128) as i64
 }
+
+
+use crate::{mcp::McpState, storage::DatabaseState};
+use tauri::State;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiagnosticsCounts {
+    pub provider_accounts: i64,
+    pub mcp_servers: i64,
+    pub enabled_mcp_servers: i64,
+    pub connected_mcp_servers: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiagnosticsStorage {
+    pub ready: bool,
+    pub schema_version: Option<i64>,
+    pub applied_migrations: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiagnosticsPrivacy {
+    pub user_content_included: bool,
+    pub credentials_included: bool,
+    pub filesystem_paths_included: bool,
+    pub automatic_upload_enabled: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiagnosticsPreview {
+    pub generated_at_ms: i64,
+    pub app_version: String,
+    pub release_channel: String,
+    pub platform: String,
+    pub architecture: String,
+    pub webview_version: Option<String>,
+    pub updater_configured: bool,
+    pub updater_target: String,
+    pub storage: DiagnosticsStorage,
+    pub counts: DiagnosticsCounts,
+    pub recent_events: Vec<SafeDiagnosticEvent>,
+    pub privacy: DiagnosticsPrivacy,
+}
+
+async fn build_preview(
+    database: &DatabaseState,
+    mcp: &McpState,
+    diagnostics: &DiagnosticsLogState,
+) -> Result<DiagnosticsPreview, String> {
+    let mut storage = DiagnosticsStorage {
+        ready: false,
+        schema_version: None,
+        applied_migrations: None,
+    };
+    let mut counts = DiagnosticsCounts {
+        provider_accounts: 0,
+        mcp_servers: 0,
+        enabled_mcp_servers: 0,
+        connected_mcp_servers: 0,
+    };
+
+    // Do not call DatabaseState::pool() here: it may initialize storage and
+    // apply migrations. A diagnostics preview must not mutate app state.
+    if let Some(pool) = database.existing_pool() {
+        storage.ready = true;
+        storage.schema_version = sqlx::query_scalar::<_, i64>(
+            "SELECT COALESCE(MAX(version), 0) FROM _sqlx_migrations WHERE success = 1",
+        )
+        .fetch_one(pool)
+        .await
+        .ok();
+        storage.applied_migrations = sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1",
+        )
+        .fetch_one(pool)
+        .await
+        .ok();
+
+        counts.provider_accounts =
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM provider_accounts")
+                .fetch_one(pool)
+                .await
+                .unwrap_or_default();
+        counts.mcp_servers = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM mcp_servers")
+            .fetch_one(pool)
+            .await
+            .unwrap_or_default();
+        counts.enabled_mcp_servers =
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM mcp_servers WHERE enabled = 1")
+                .fetch_one(pool)
+                .await
+                .unwrap_or_default();
+    }
+
+    counts.connected_mcp_servers = mcp.connected_count().await;
+
+    let updater_target = option_env!("XYLORAQ_UPDATER_TARGET")
+        .filter(|value| {
+            matches!(
+                *value,
+                "windows-x86_64" | "windows-x86_64-nsis" | "windows-x86_64-msi"
+            )
+        })
+        .unwrap_or("windows-x86_64")
+        .to_string();
+    let updater_configured = option_env!("XYLORAQ_UPDATER_PUBLIC_KEY")
+        .is_some_and(|value| !value.trim().is_empty())
+        && option_env!("XYLORAQ_UPDATER_ENDPOINT")
+            .is_some_and(|value| value.starts_with("https://"));
+    let release_channel = match option_env!("XYLORAQ_RELEASE_CHANNEL") {
+        Some("stable") => "stable",
+        Some("preview") => "preview",
+        _ => "unspecified",
+    };
+
+    Ok(DiagnosticsPreview {
+        generated_at_ms: now_ms(),
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        release_channel: release_channel.to_string(),
+        platform: std::env::consts::OS.to_string(),
+        architecture: std::env::consts::ARCH.to_string(),
+        webview_version: tauri::webview_version().ok(),
+        updater_configured,
+        updater_target,
+        storage,
+        counts,
+        recent_events: diagnostics.recent_events(),
+        privacy: DiagnosticsPrivacy {
+            user_content_included: false,
+            credentials_included: false,
+            filesystem_paths_included: false,
+            automatic_upload_enabled: false,
+        },
+    })
+}
+
+#[tauri::command]
+pub async fn get_diagnostics_preview(
+    database: State<'_, DatabaseState>,
+    mcp: State<'_, McpState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+) -> Result<DiagnosticsPreview, String> {
+    build_preview(&database, &mcp, &diagnostics).await
+}
+
+#[tauri::command]
+pub async fn export_diagnostics(
+    database: State<'_, DatabaseState>,
+    mcp: State<'_, McpState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+    confirmed: bool,
+) -> Result<Option<String>, String> {
+    if !confirmed {
+        return Err("Explicit confirmation is required before exporting diagnostics.".to_string());
+    }
+
+    let preview = build_preview(&database, &mcp, &diagnostics).await?;
+    let content = serde_json::to_vec_pretty(&preview)
+        .map_err(|_| "Could not prepare the diagnostics report.".to_string())?;
+    if content.len() > 512 * 1024 {
+        return Err("The diagnostics report exceeded its safe size limit.".to_string());
+    }
+
+    let destination = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_file_name("xyloraq-diagnostics.json")
+            .add_filter("JSON diagnostics", &["json"])
+            .save_file()
+    })
+    .await
+    .map_err(|_| "The diagnostics save dialog could not be opened.".to_string())?;
+
+    let Some(destination) = destination else {
+        return Ok(None);
+    };
+    std::fs::write(&destination, content)
+        .map_err(|_| "Could not write the diagnostics report to the selected location.".to_string())?;
+
+    let operation_id = Uuid::new_v4().to_string();
+    diagnostics.record(&operation_id, "diagnostics", "export", "succeeded", None);
+    Ok(Some(destination.to_string_lossy().into_owned()))
+}
