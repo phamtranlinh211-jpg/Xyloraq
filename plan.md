@@ -867,3 +867,12 @@ The sidebar's width/min-width transition was also active during pointer resizing
 The P3 source implementation is complete. All implemented motion uses the shared token system; global explicit/OS Reduced overrides suppress every keyframe; status spinners share one keyframe; page, tab, toast, popover, dialog and approval entrances are covered. Emergency Stop remains immediate. The unprofiled sidebar width/min-width transition was removed to avoid layout animation without measurement. Outgoing-page exit motion is intentionally not introduced: conditional React page replacement has no presence lifecycle, and delaying unmount or adding a dependency solely for exit motion would add complexity without proven value.
 
 **P3 runtime acceptance remains pending** and must be performed in the consolidated Windows pass: CPU/GPU/frame-time baseline, reduced-motion/keyboard/Narrator behavior and approval operability. P4 source work may proceed without treating this acceptance gate as passed.
+
+
+### P4 source start — preferences ownership extraction (2026-12-28)
+
+- Started P4 on a branch based on the P3 source-closure branch.
+- Extracted theme, motion and sidebar preference state/persistence, system color-scheme subscription and viewport resize tracking into `src/hooks/useAppPreferences.ts`. App now consumes the hook and remains the app shell/composition root.
+- Preserved storage keys, fallback values, sidebar width breakpoints, collapse state and setter behavior. Extended source consistency checks with the hook boundary and persistence contract.
+
+**No performance claim:** moving state into a focused hook improves ownership and maintainability, but does not automatically reduce App renders or startup cost. Measure before applying memoization or lazy loading. Remaining P4 slices: provider/project/chat/notification controllers, consolidated CSS layers, typed IPC boundary, async/lock-scope audit and Windows/WebView2 profiling.
