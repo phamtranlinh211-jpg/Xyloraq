@@ -2601,8 +2601,8 @@ Acceptance:
 - [!] Clipboard permissions and real provider retry behavior remain unverified until runtime acceptance.
 
 ### P5 coverage reconciliation
-- [x] The authored component/logic/SSR suite now contains 19 test declarations.
-- [x] The manual Windows Tauri E2E suite now contains 13 journey declarations, including Sidebar resize and Ctrl+K Motion commands.
+- [x] The authored component/logic/SSR suite now contains 20 test declarations.
+- [x] The manual Windows Tauri E2E suite now contains 14 journey declarations, including Sidebar and Terminal resize plus Ctrl+K Motion commands.
 - [!] All new and existing tests/checkers/builds/typechecks/workflows remain deferred to the single consolidated verification pass. No test or workflow was executed for this follow-up.
 
 
