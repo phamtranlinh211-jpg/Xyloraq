@@ -253,7 +253,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 **P3 source implementation:** complete. Runtime acceptance remains pending: consolidated Windows profiling (CPU/GPU/frame time), reduced-motion keyboard walkthrough and verification of approval operability. No performance claim is made before those measurements. Shared-layout/exit transitions are intentionally omitted until a presence lifecycle is justified; CSS remains sufficient for current entry and state feedback.
 
 ### P4 — Architecture and performance
-- [ ] Split App orchestration from chat/provider/project/preference/notification domain state.
+- [~] Split App orchestration from domain state incrementally. First extracted theme, motion and sidebar persistence/layout calculations into `src/hooks/useAppPreferences.ts`; chat, provider, project and notification controllers remain for later P4 slices.
 - [ ] Split the large stylesheet into a few consolidated layers without creating dozens of tiny CSS files.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
@@ -2186,3 +2186,10 @@ Acceptance:
 - [x] Add page, secondary-route, MCP/Skills tab, Developer/Agent/MCP/Computer approval entrance feedback and source guards.
 - [x] Remove the sidebar `width/min-width` transition rather than relying on an unmeasured layout animation; collapse/resizing is immediate, while button/handle feedback remains tokenized.
 - [!] Windows WebView2 CPU/GPU/frame-time profile, keyboard/Narrator/reduced-motion and approval interaction are runtime acceptance tasks for the consolidated pass. Source implementation is closed; do not represent runtime acceptance as passed.
+
+
+### P4 — Preferences domain hook extraction — 28/12/2026
+- [x] Move theme, motion and sidebar preference state, localStorage persistence, Windows theme media-query handling and viewport-width handling into `useAppPreferences`.
+- [x] Keep App as the composition point and consume a single focused hook return contract; preserve existing storage keys, fallbacks, resize bounds and setter behavior.
+- [x] Extend the UI source-consistency guard with positive checks and negative fixtures for the hook boundary and persistence responsibilities.
+- [!] No performance claim: this is an ownership/architecture refactor. Render counts and cold-start impact must be measured later before further memoization/lazy-loading decisions.
