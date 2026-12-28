@@ -1173,3 +1173,13 @@ Không thay đổi message state, stream delta handling, persistence hoặc stop
 - Task completed step marker and step result text now use semantic Success foreground/background.
 
 No approval prompt, action payload, stop control or execute path was changed. These are presentation-state corrections only; actual Windows forced-colors and color rendering still need runtime review.
+
+
+### P1 — Shared disabled action states — 28/12/2026
+
+Đã thêm common CSS state cho primary/secondary/danger-quiet actions và titlebar/sidebar/composer/window/icon-danger controls khi `:disabled`:
+- Opacity/cursor thống nhất; bỏ transform/shadow khi disabled.
+- Hover không còn đổi nền/màu khiến nút disabled trông như đang active.
+- Các trạng thái bận chuyên biệt có selector cụ thể hơn (Provider form / Project form / Agent task card / Send button) được giữ nguyên theo semantics hiện có.
+
+Không đổi `disabled` conditions hoặc logic chức năng của các nút. Cần kiểm tra thực tế độ tương phản của disabled state ở Light/Dark/forced-colors trên Windows; opacity có thể làm giảm contrast và các trạng thái disabled được ghi riêng khỏi contrast acceptance thông thường.
