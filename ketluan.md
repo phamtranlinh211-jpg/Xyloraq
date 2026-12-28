@@ -1324,3 +1324,17 @@ Giữ nguyên kích thước/scroll cap/wrapping của approval preview; không 
 - UI consistency checker có assertion và negative fixtures để bắt hai màu cố định quay trở lại.
 
 **Giới hạn:** các tỷ lệ là phép tính theo giá trị token hiện có và nền dự kiến của từng thành phần; chưa phải phép đo screenshot/computed style thực tế trên Windows, và không thay thế contrast acceptance ở forced-colors.
+
+
+### P1 — Light/Dark semantic text contrast tokens — 28/12/2026
+
+Đã rà lại các cặp text/surface trong hai theme. Token cũ `--text-muted/#687486` và `--text-faint/#6b7788` có lúc thấp hơn 4.5:1 trên canvas/hover/selected; Dark `--text-faint/#7e8da3` thấp hơn 4.5:1 trên soft/hover/selected.
+
+Đã cập nhật:
+- Light muted `#596679`, faint `#5f6d80`.
+- Dark muted `#a3b0c2`, faint `#9aaabe`.
+- Giữ primary text, emphasis và accent-strong theo palette hiện tại.
+
+Đã thêm contrast calculator vào `check-ui-consistency.mjs`. Checker đọc token màu trong Light/Dark root, tính relative luminance theo WCAG và yêu cầu 5 nhóm foreground (`text`, `text-strong`, `text-muted`, `text-faint`, `accent-strong`) đạt tối thiểu 4.5:1 trên 6 bề mặt mỗi theme. Negative fixtures chủ động hạ Light faint và Dark muted để xác minh test fail.
+
+**Kết quả tính từ token source:** Light muted 5.10:1, Light faint 4.61:1, Light accent-strong 4.54:1; Dark muted 5.22:1, Dark faint 4.85:1, Dark accent-strong 5.30:1. Đây là kiểm tra màu token tĩnh, không phải ảnh chụp thực tế hoặc chứng nhận toàn bộ trạng thái có alpha/gradient/status/forced-colors.

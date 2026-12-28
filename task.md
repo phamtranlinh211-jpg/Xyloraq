@@ -90,6 +90,13 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Token calculation:** eyebrow text/canvas pairing is approximately 13.71:1 in Light and 13.53:1 in Dark; LOCAL badge foreground/background is approximately 4.67:1 in Light and 5.60:1 in Dark. These are calculations from source token values, not screenshots or runtime contrast measurements.
 
+### P1 — Light/Dark semantic text contrast tokens — 28/12/2026
+- [x] Darken Light muted/faint text tokens and brighten Dark muted/faint tokens so normal text remains readable across canvas, surface, soft, hover, selected and sidebar surfaces.
+- [x] Add a WCAG contrast calculator to `check-ui-consistency.mjs`; validate text, emphasis, muted, faint and accent-strong foreground tokens against all six theme surfaces for Light and Dark.
+- [x] Add negative fixtures proving that low-contrast Light and Dark tokens are rejected.
+
+**Calculated source-token minimums:** Light muted 5.10:1, Light faint 4.61:1, Light accent-strong 4.54:1; Dark muted 5.22:1, Dark faint 4.85:1, Dark accent-strong 5.30:1. The values are computed from CSS hex tokens; runtime screenshots, gradients, status colors and forced-colors still require separate verification.
+
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
 - [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.
