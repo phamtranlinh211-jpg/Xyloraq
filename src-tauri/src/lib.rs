@@ -10,7 +10,7 @@ mod storage;
 mod terminal;
 mod workspace;
 
-use std::{collections::HashMap, sync::Mutex};
+use std::{collections::HashMap, sync::Mutex, time::Instant};
 use uuid::Uuid;
 
 use serde::Serialize;
@@ -254,13 +254,28 @@ async fn start_agent_run(
     database: State<'_, storage::DatabaseState>,
     provider_state: State<'_, ProviderState>,
     run_manager: State<'_, agent::AgentRunManager>,
+    diagnostics: State<'_, diagnostics::DiagnosticsLogState>,
     task_id: String,
     provider: String,
     account_id: String,
     model: String,
 ) -> Result<agent::AgentRunStartResult, String> {
     let run_id = Uuid::new_v4().to_string();
-    let cancellation = run_manager.register(&task_id, &run_id)?;
+    let started_at = Instant::now();
+    diagnostics.record(&run_id, "agent", "run_start", "started", None);
+    let cancellation = match run_manager.register(&task_id, &run_id) {
+        Ok(cancellation) => cancellation,
+        Err(error) => {
+            diagnostics.record(
+                &run_id,
+                "agent",
+                "run_start",
+                "failed",
+                Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64),
+            );
+            return Err(error);
+        }
+    };
     if let Err(error) = agent::prepare_agent_run_for_command(
         &database,
         &run_id,
@@ -272,6 +287,13 @@ async fn start_agent_run(
     .await
     {
         run_manager.remove(&task_id, &run_id);
+        diagnostics.record(
+            &run_id,
+            "agent",
+            "run_start",
+            "failed",
+            Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64),
+        );
         return Err(error);
     }
 
@@ -302,6 +324,13 @@ async fn start_agent_run(
         )
         .await;
     });
+    diagnostics.record(
+        &run_id,
+        "agent",
+        "run_start",
+        "succeeded",
+        Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64),
+    );
 
     Ok(agent::AgentRunStartResult {
         run_id,
@@ -408,6 +437,7 @@ async fn send_provider_message(
     app: tauri::AppHandle,
     database: State<'_, storage::DatabaseState>,
     state: State<'_, ProviderState>,
+    diagnostics: State<'_, diagnostics::DiagnosticsLogState>,
     request: ProviderChatRequest,
 ) -> Result<(), String> {
     let request_id = request.request_id.clone();
@@ -425,11 +455,21 @@ async fn send_provider_message(
         }
         active.insert(request_id.clone(), cancellation.clone());
     }
+    let operation_id = Uuid::new_v4().to_string();
+    let started_at = Instant::now();
+    diagnostics.record(&operation_id, "provider", "chat_stream", "started", None);
     let result =
         providers::stream_provider_chat(app, &database, &state.http, request, cancellation).await;
     if let Ok(mut active) = state.active_requests.lock() {
         active.remove(&request_id);
     }
+    diagnostics.record(
+        &operation_id,
+        "provider",
+        "chat_stream",
+        if result.is_ok() { "succeeded" } else { "failed" },
+        Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64),
+    );
     result
 }
 
@@ -490,6 +530,7 @@ async fn fetch_openai_models(state: State<'_, ProviderState>) -> Result<Vec<Open
 async fn send_openai_message(
     app: tauri::AppHandle,
     state: State<'_, ProviderState>,
+    diagnostics: State<'_, diagnostics::DiagnosticsLogState>,
     request: ChatRequest,
 ) -> Result<(), String> {
     let request_id = request.request_id.clone();
@@ -510,11 +551,21 @@ async fn send_openai_message(
     }
 
     let client = state.http.clone();
+    let operation_id = Uuid::new_v4().to_string();
+    let started_at = Instant::now();
+    diagnostics.record(&operation_id, "provider", "legacy_chat_stream", "started", None);
     let result = openai::stream_chat(app, client, request, cancellation).await;
 
     if let Ok(mut active) = state.active_requests.lock() {
         active.remove(&request_id);
     }
+    diagnostics.record(
+        &operation_id,
+        "provider",
+        "legacy_chat_stream",
+        if result.is_ok() { "succeeded" } else { "failed" },
+        Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64),
+    );
     result
 }
 
