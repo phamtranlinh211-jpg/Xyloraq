@@ -2121,7 +2121,7 @@ Chưa chạy typecheck/build; cần xác minh window controls trong Tauri và c�
 Đã thêm `src/lib/useSearchPaletteActions.ts` và chuyển danh sách action cùng dispatcher khỏi `App.tsx`.
 - Hook quyết định hiển thị action theo active request/project/sidebar, thực hiện new chat, toggle sidebar, stop response, open Terminal, personal workspace, Library import và theme changes.
 - `SearchPaletteAction` được đưa thành shared UI type trong `src/lib/types.ts`; `SearchPalette.tsx` chỉ nhận danh sách action và gọi callback.
-- App vẫn giữ việc chuẩn hóa query, ranking pages/projects/conversations/actions và live result count.
+- App hiện chỉ phối hợp query/page entries/workspace/action data; `searchPaletteModel.ts` đảm nhiệm normalize, ranking, result limits và live result count/announcement.
 
 Chưa chạy typecheck/build; cần xác minh action availability và side effects/toasts theo state thay đổi trong lượt kiểm thử UI cuối.
 
@@ -2156,3 +2156,8 @@ Chỉ sửa source/checker fixture; chưa chạy self-test theo yêu cầu hoãn
 - Không thêm React memoization và không thay thuật toán vì chưa có benchmark; helper là pure function để dễ kiểm tra riêng.
 
 Chưa chạy typecheck/build/self-test; cần xác minh matching, ordering, empty query và live announcement trong lượt kiểm tra cuối.
+
+
+### P4 — Tracker reconciliation — 28/12/2026
+
+Đã đồng bộ lại `task.md` và `plan.md` sau các lát Search Palette, strict DTO và bidirectional IPC parity: slice 21 = strict DTO audit, 22 = bidirectional IPC parity, 23 = Search Palette result model, 24 = measurement gates. Các ghi chú ownership cũ ở slice 14/15/19 được ghi rõ là trạng thái lịch sử và chỉ tới lát thay thế hiện tại. Đồng thời sửa lỗi dính dòng giữa measurement gate và deferred lazy-loading item.
