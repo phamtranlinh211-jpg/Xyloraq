@@ -199,6 +199,8 @@ export default function App() {
   const [runtimeInfo, setRuntimeInfo] = useState<NativeRuntimeInfo | null>(null);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([]);
+  const [providerAccountsLoading, setProviderAccountsLoading] = useState(true);
+  const [providerAccountsError, setProviderAccountsError] = useState<string | null>(null);
   const [models, setModels] = useState<AiModel[]>([]);
   const [modelsLoadingByAccount, setModelsLoadingByAccount] = useState<Record<string, boolean>>({});
   const [modelErrorsByAccount, setModelErrorsByAccount] = useState<Record<string, string>>({});
@@ -403,8 +405,22 @@ export default function App() {
 
   const refreshProviderAccounts = useCallback(async () => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
-    if (!isTauri()) return [] as ProviderAccount[];
-    const accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    if (!isTauri()) {
+      setProviderAccountsLoading(false);
+      return [] as ProviderAccount[];
+    }
+    setProviderAccountsLoading(true);
+    setProviderAccountsError(null);
+    let accounts: ProviderAccount[];
+    try {
+      accounts = await invoke<ProviderAccount[]>("list_provider_accounts");
+    } catch (error) {
+      setProviderAccountsError(errorText(error));
+      throw error;
+    } finally {
+      setProviderAccountsLoading(false);
+    }
+    // Keep the last successful list visible if a later refresh fails.
     setProviderAccounts(accounts);
 
     // Invalidate older refreshes so a late response cannot repopulate a removed account.
@@ -448,6 +464,12 @@ export default function App() {
     }
     return accounts;
   }, [nextProviderCatalogGeneration]);
+
+  const retryProviderAccounts = useCallback(() => {
+    void refreshProviderAccounts().catch((error) => {
+      showToast(`Provider accounts could not be loaded: ${errorText(error)}`);
+    });
+  }, [refreshProviderAccounts, showToast]);
 
   const saveProviderAccount = useCallback(async (input: SaveProviderAccountInput): Promise<ProviderAccount> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
@@ -1459,6 +1481,9 @@ export default function App() {
                 onToast={showToast}
                 providerStatus={providerStatus}
                 providerAccounts={providerAccounts}
+                providerAccountsLoading={providerAccountsLoading}
+                providerAccountsError={providerAccountsError}
+                onRetryProviderAccounts={retryProviderAccounts}
                 models={models}
                 providerModelsLoading={modelsLoadingByAccount}
                 providerCatalogErrors={modelErrorsByAccount}

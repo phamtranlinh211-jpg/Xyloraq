@@ -55,6 +55,9 @@ interface SecondaryPageProps {
   onToast: (message: string) => void;
   providerStatus: ProviderStatus | null;
   providerAccounts: ProviderAccount[];
+  providerAccountsLoading: boolean;
+  providerAccountsError: string | null;
+  onRetryProviderAccounts: () => void;
   models: AiModel[];
   providerModelsLoading: Record<string, boolean>;
   providerCatalogErrors: Record<string, string>;
@@ -131,6 +134,9 @@ export default function SecondaryPage({
   onToast,
   providerStatus,
   providerAccounts,
+  providerAccountsLoading,
+  providerAccountsError,
+  onRetryProviderAccounts,
   models,
   providerModelsLoading,
   providerCatalogErrors,
@@ -309,7 +315,11 @@ export default function SecondaryPage({
             <div className="section-toolbar">
               <div className="toolbar-label">
                 <span className={`status-dot ${providerAccounts.some((account) => account.credentialConfigured) ? "active" : "muted"}`} />
-                {providerAccounts.filter((account) => account.credentialConfigured).length} connected account{providerAccounts.filter((account) => account.credentialConfigured).length === 1 ? "" : "s"} · {models.length.toLocaleString()} models loaded
+                {providerAccountsLoading
+                  ? "Loading provider accounts…"
+                  : providerAccountsError
+                    ? "Provider account list unavailable"
+                    : <>{providerAccounts.filter((account) => account.credentialConfigured).length} connected account{providerAccounts.filter((account) => account.credentialConfigured).length === 1 ? "" : "s"} · {models.length.toLocaleString()} models loaded</>}
               </div>
               <span className="accounts-version-label">Provider Hub</span>
             </div>
@@ -318,6 +328,9 @@ export default function SecondaryPage({
               focusSetupRequested={focusProviderSetupRequested}
               onFocusSetupRequestHandled={onProviderSetupRequestHandled}
               accounts={providerAccounts}
+              accountsLoading={providerAccountsLoading}
+              accountsError={providerAccountsError}
+              onRetryAccounts={onRetryProviderAccounts}
               models={models}
               loadingByAccount={providerModelsLoading}
               errorsByAccount={providerCatalogErrors}

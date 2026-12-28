@@ -10,6 +10,7 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
+import PageStateNotice from "./PageStateNotice";
 import type { AiModel, ProviderAccount, SaveProviderAccountInput } from "../lib/types";
 
 type Feedback = { kind: "success" | "error" | "info"; message: string } | null;
@@ -28,6 +29,9 @@ interface ProviderHubPanelProps {
   focusSetupRequested: boolean;
   onFocusSetupRequestHandled: () => void;
   accounts: ProviderAccount[];
+  accountsLoading: boolean;
+  accountsError: string | null;
+  onRetryAccounts: () => void;
   models: AiModel[];
   loadingByAccount: Record<string, boolean>;
   errorsByAccount: Record<string, string>;
@@ -42,6 +46,9 @@ export default function ProviderHubPanel({
   focusSetupRequested,
   onFocusSetupRequestHandled,
   accounts,
+  accountsLoading,
+  accountsError,
+  onRetryAccounts,
   models,
   loadingByAccount,
   errorsByAccount,
@@ -221,10 +228,13 @@ export default function ProviderHubPanel({
         </section>
       )}
 
-      <div className="section-subheading"><div><h2>Connected accounts</h2><p>{accounts.length} saved account{accounts.length === 1 ? "" : "s"} · {models.length.toLocaleString()} catalog models loaded</p></div></div>
-      {accounts.length === 0 ? (
+      <div className="section-subheading"><div><h2>Connected accounts</h2><p>{accountsLoading ? "Loading the saved account list…" : accountsError ? "The account list needs attention." : `${accounts.length} saved account${accounts.length === 1 ? "" : "s"} · ${models.length.toLocaleString()} catalog models loaded`}</p></div></div>
+      {runtimeReady && accountsLoading && <PageStateNotice kind="loading" title={accounts.length ? "Refreshing provider accounts" : "Loading provider accounts"} description={accounts.length ? "The last successfully loaded account list remains visible while it refreshes." : "Reading saved account metadata from the local desktop runtime."} />}
+      {runtimeReady && accountsError && <PageStateNotice kind="error" title="Provider accounts could not be loaded" description={accountsError} onRetry={onRetryAccounts} retryLabel="Retry loading" />}
+      {runtimeReady && !accountsLoading && !accountsError && accounts.length === 0 && (
         <div className="provider-empty-state"><KeyRound size={18} /><strong>No provider accounts yet</strong><span>Add an API account above to load models.</span></div>
-      ) : (
+      )}
+      {runtimeReady && accounts.length > 0 && (
         <div className="provider-account-list">
           {accounts.map((account) => {
             const info = PROVIDER_OPTIONS.find((item) => item.id === account.provider);

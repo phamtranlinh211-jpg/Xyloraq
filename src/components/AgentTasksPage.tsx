@@ -73,7 +73,7 @@ export default function AgentTasksPage({
   const [stepTitle, setStepTitle] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const taskProjectSelectRef = useRef<HTMLSelectElement | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const activeProjectName = projects.find((project) => project.id === activeProjectId)?.name ?? null;
   const [busyAction, setBusyAction] = useState<string | null>(null);

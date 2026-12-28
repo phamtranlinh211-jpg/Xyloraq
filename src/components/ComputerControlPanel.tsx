@@ -90,7 +90,7 @@ function errorMessage(error: unknown): string {
 
 export default function ComputerControlPanel({ runtimeReady, captureRequested, onCaptureRequestHandled, onToast }: ComputerControlPanelProps) {
   const [status, setStatus] = useState<ComputerStatus | null>(null);
-  const [statusLoading, setStatusLoading] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(runtimeReady);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [capture, setCapture] = useState<ScreenCapture | null>(null);
   const [tree, setTree] = useState<UiTreeSnapshot | null>(null);
