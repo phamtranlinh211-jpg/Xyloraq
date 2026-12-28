@@ -245,6 +245,9 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [~] Add OS and user motion preferences: Follow system honors Windows reduced motion, Reduced always minimizes animation, and explicit Full may override the OS setting. The selector is persisted; transition profiling and remaining feature-specific motion cleanup remain open.
 - [ ] Profile animated properties; prefer transform/opacity, avoid permanent particles/parallax/blur and avoid per-token chat animation.
 - [ ] Only evaluate Motion for React if shared-layout/gesture cases cannot be handled cleanly with CSS.
+- [x] Consolidate streaming, Extensions and Computer Control status spinners behind one `--motion-status-spin` token and one shared keyframe; remove duplicate hard-coded 1s/0.9s/0.8s spinner animations and extend the UI source guard with positive/negative fixtures.
+
+**Boundary:** this removes divergent source-level timing and duplicate keyframes. It is not a CPU/GPU/frame-time profile; the requested consolidated Windows performance and reduced-motion review remains pending.
 
 ### P4 — Architecture and performance
 - [ ] Split App orchestration from chat/provider/project/preference/notification domain state.
