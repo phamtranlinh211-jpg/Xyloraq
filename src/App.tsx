@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
+import SearchPalette from "./components/SearchPalette";
 import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
 import { useAppPreferences } from "./lib/useAppPreferences";
 import { useWorkspacePersistence } from "./lib/useWorkspacePersistence";
@@ -566,96 +567,24 @@ export default function App() {
         </main>
       </div>
 
-      {searchOpen && (
-        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
-          <section ref={searchDialogRef} className="search-modal" role="dialog" aria-modal="true" aria-label="Search Xyloraq" tabIndex={-1}>
-            <div className="search-modal-input-wrap">
-              <Search size={18} />
-              <input
-                ref={searchInputRef}
-                autoFocus
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search pages, projects, conversations, actions..."
-                aria-label="Search pages, projects, conversations and actions"
-              />
-              <button type="button" className="search-close" onClick={() => setSearchOpen(false)} aria-label="Close search"><X size={17} /></button>
-            </div>
-            <div className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">{searchResultAnnouncement}</div>
-            <div className="search-modal-result-list">
-              {filteredSearchActions.length > 0 && (
-                <div className="search-results-group">
-                  <div className="search-modal-label">ACTIONS</div>
-                  <div className="search-results">
-                    {filteredSearchActions.map((action) => (
-                      <button type="button" key={action.id} data-search-result="true" onClick={() => runSearchAction(action.id)}>
-                        <span className="search-result-copy"><strong>{action.label}</strong><small>{action.detail}</small></span>
-                        <span className="search-result-kind">Action ↵</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {filteredSearchPages.length > 0 && (
-                <div className="search-results-group">
-                  <div className="search-modal-label">PAGES</div>
-                  <div className="search-results">
-                    {filteredSearchPages.map(([page, label]) => (
-                      <button type="button" key={page} data-search-result="true" onClick={() => navigate(page)}>
-                        <span className="search-result-copy"><strong>{label}</strong></span>
-                        <span className="search-result-kind">Page ↵</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {filteredSearchProjects.length > 0 && (
-                <div className="search-results-group">
-                  <div className="search-modal-label">PROJECTS</div>
-                  <div className="search-results">
-                    {filteredSearchProjects.map((project) => (
-                      <button
-                        type="button"
-                        key={project.id}
-                        data-search-result="true"
-                        onClick={() => void openProject(project.id).catch((error) => showToast(`Could not open project: ${errorText(error)}`))}
-                      >
-                        <span className="search-result-copy"><strong>{project.name}</strong><small>{project.rootPath}</small></span>
-                        <span className="search-result-kind">Project ↵</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {filteredSearchConversations.length > 0 && (
-                <div className="search-results-group">
-                  <div className="search-modal-label">CONVERSATIONS</div>
-                  <div className="search-results">
-                    {filteredSearchConversations.map((conversation) => (
-                      <button
-                        type="button"
-                        key={conversation.id}
-                        data-search-result="true"
-                        onClick={() => void openConversation(conversation.id).catch((error) => showToast(`Could not open conversation: ${errorText(error)}`))}
-                      >
-                        <span className="search-result-copy">
-                          <strong>{conversation.title}</strong>
-                          <small>{conversation.preview?.trim() || `${conversation.messageCount} messages`}</small>
-                        </span>
-                        <span className="search-result-kind">Conversation ↵</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {normalizedSearchQuery && !filteredSearchActions.length && !filteredSearchPages.length && !filteredSearchProjects.length && !filteredSearchConversations.length && (
-                <div className="search-no-results">No matching pages, projects, conversations or actions.</div>
-              )}
-            </div>
-            <div className="search-modal-footer"><span>↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close</span><span>Workspace palette · local only</span></div>
-          </section>
-        </div>
-      )}
+      <SearchPalette
+        open={searchOpen}
+        query={searchQuery}
+        announcement={searchResultAnnouncement}
+        hasQuery={Boolean(normalizedSearchQuery)}
+        dialogRef={searchDialogRef}
+        inputRef={searchInputRef}
+        actions={filteredSearchActions}
+        pages={filteredSearchPages}
+        projects={filteredSearchProjects}
+        conversations={filteredSearchConversations}
+        onQueryChange={setSearchQuery}
+        onClose={() => setSearchOpen(false)}
+        onRunAction={runSearchAction}
+        onNavigate={navigate}
+        onOpenProject={(projectId) => void openProject(projectId).catch((error) => showToast(`Could not open project: ${errorText(error)}`))}
+        onOpenConversation={(conversationId) => void openConversation(conversationId).catch((error) => showToast(`Could not open conversation: ${errorText(error)}`))}
+      />
 
       {toast && (
         <div className="toast-message" role="status" key={toast.id}>
