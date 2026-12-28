@@ -25,7 +25,7 @@ use tokio::{
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use crate::{credentials, storage::DatabaseState};
+use crate::{credentials, diagnostics::DiagnosticsLogState, storage::DatabaseState};
 
 const MAX_SERVER_ARGS: usize = 64;
 const MAX_ARG_BYTES: usize = 4096;
@@ -944,8 +944,10 @@ pub async fn list_mcp_servers(
 pub async fn connect_mcp_server(
     database: State<'_, DatabaseState>,
     state: State<'_, McpState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     server_id: String,
 ) -> Result<Vec<McpToolRecord>, String> {
+    diagnostics.track_async("mcp", "connect", async {
     validate_server_id(&server_id)?;
     state.ensure_recovered(&database).await?;
     // Acquire the per-server lock before loading persisted configuration, so a
@@ -977,6 +979,7 @@ pub async fn connect_mcp_server(
     };
     state.sessions.lock().await.insert(server_id, session);
     Ok(tools)
+    }).await
 }
 
 async fn disconnect_mcp_locked(
@@ -1102,9 +1105,12 @@ async fn disconnect_mcp_inner(
 pub async fn disconnect_mcp_server(
     database: State<'_, DatabaseState>,
     state: State<'_, McpState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     server_id: String,
 ) -> Result<(), String> {
+    diagnostics.track_async("mcp", "disconnect", async {
     disconnect_mcp_inner(&database, &state, &server_id).await
+    }).await
 }
 
 #[tauri::command]
@@ -1161,9 +1167,11 @@ pub async fn list_mcp_tools(
 #[tauri::command]
 pub async fn set_mcp_server_trust(
     database: State<'_, DatabaseState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     server_id: String,
     trusted: bool,
 ) -> Result<(), String> {
+    diagnostics.track_async("mcp", "trust_change", async {
     validate_server_id(&server_id)?;
     let pool = database.pool().await?;
     let mut transaction = pool
@@ -1197,15 +1205,18 @@ pub async fn set_mcp_server_trust(
         .commit()
         .await
         .map_err(|error| format!("Could not commit MCP trust change: {error}"))
+    }).await
 }
 
 #[tauri::command]
 pub async fn set_mcp_server_enabled(
     database: State<'_, DatabaseState>,
     state: State<'_, McpState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     server_id: String,
     enabled: bool,
 ) -> Result<(), String> {
+    diagnostics.track_async("mcp", "enabled_change", async {
     validate_server_id(&server_id)?;
     state.ensure_active()?;
     let lifecycle = state.lifecycle_lock(&server_id).await;
@@ -1264,6 +1275,7 @@ pub async fn set_mcp_server_enabled(
         .commit()
         .await
         .map_err(|error| format!("Could not commit MCP enabled-state change: {error}"))
+    }).await
 }
 
 #[tauri::command]
@@ -1701,9 +1713,12 @@ pub(crate) async fn fail_unclaimed_agent_mcp_execution(
 pub async fn execute_approved_mcp_tool(
     database: State<'_, DatabaseState>,
     state: State<'_, McpState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
     approval_id: String,
 ) -> Result<McpToolApprovalRecord, String> {
+    diagnostics.track_async("mcp", "tool_execute", async {
     execute_approved_mcp_tool_inner(&database, &state, &approval_id, false).await
+    }).await
 }
 
 pub(crate) async fn execute_agent_mcp_tool(
