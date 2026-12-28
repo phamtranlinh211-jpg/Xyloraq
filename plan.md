@@ -847,3 +847,8 @@ Source audit found that the shared `SecondaryPage` component type is reused acro
 - MCP and Skills panel content now enters with one brief opacity/translate transition when its tab content mounts.
 - The transition uses shared fast duration, standard easing and small-distance tokens; global Reduced/OS overrides continue to suppress it.
 - The source checker now requires the tab panel motion contract and has negative fixtures for missing animation and hard-coded distance.
+
+
+### P3 sidebar drag transition correction (2026-12-28)
+
+The sidebar's width/min-width transition was also active during pointer resizing, even though the width is updated on pointer movement. Added a short-lived `sidebar-resizing` state for pointer capture; while that state is active, the sidebar transition is disabled. Pointer-up, pointer-cancel and lost pointer capture all clear the state. Collapse/expand and keyboard resizing retain the normal tokenized transition. Runtime responsiveness still needs Windows acceptance; no measured performance claim is made.
