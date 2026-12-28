@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { restoreFocus } from "./focusManagement";
 
 export function useSearchPalette() {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -104,7 +105,7 @@ export function useSearchPalette() {
       activeDialog.removeEventListener("keydown", keepFocusInside);
       const returnTarget = searchReturnFocusRef.current;
       searchReturnFocusRef.current = null;
-      if (returnTarget?.isConnected) returnTarget.focus();
+      restoreFocus(returnTarget, document.getElementById("titlebar-search-button"));
     };
   }, [searchOpen]);
 

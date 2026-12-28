@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import type { ProjectRecord } from "../lib/types";
+import { restoreFocus } from "../lib/focusManagement";
 
 interface TerminalWorkspaceProps {
   projects: ProjectRecord[];
@@ -74,6 +75,7 @@ export default function TerminalWorkspace({
   const approvalDialogRef = useRef<HTMLDivElement | null>(null);
   const approvalCancelRef = useRef<HTMLButtonElement | null>(null);
   const approvalReturnFocusRef = useRef<HTMLElement | null>(null);
+  const projectChecksFallbackRef = useRef<HTMLElement | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
   const sessionIdRef = useRef<string | null>(null);
@@ -132,7 +134,7 @@ export default function TerminalWorkspace({
       activeDialog.removeEventListener("keydown", keepApprovalFocusInside);
       const returnTarget = approvalReturnFocusRef.current;
       approvalReturnFocusRef.current = null;
-      if (returnTarget?.isConnected) returnTarget.focus();
+      restoreFocus(returnTarget, projectChecksFallbackRef.current);
     };
   }, [proposal]);
 
@@ -512,8 +514,8 @@ export default function TerminalWorkspace({
             <button type="button" className="secondary-button" onClick={() => void runGit("log")} disabled={!selectedProjectId || resultBusy !== null}><History size={13} /> Log</button>
           </div>
         </section>
-        <section className="developer-tool-card" aria-busy={checksBusy}>
-          <div className="developer-tool-heading"><FileCode2 size={16} /><div><strong>Project checks</strong><span>Detected from project files</span></div><button type="button" className="subtle-icon-button" onClick={() => void refreshChecks(selectedProjectId)} disabled={!selectedProjectId || checksBusy} aria-label="Refresh project checks" title="Refresh project checks"><RefreshCw size={13} className={checksBusy ? "spin" : ""} /></button></div>
+        <section ref={projectChecksFallbackRef} className="developer-tool-card" tabIndex={-1} aria-labelledby="project-checks-heading" aria-busy={checksBusy}>
+          <div className="developer-tool-heading"><FileCode2 size={16} /><div><strong id="project-checks-heading">Project checks</strong><span>Detected from project files</span></div><button type="button" className="subtle-icon-button" onClick={() => void refreshChecks(selectedProjectId)} disabled={!selectedProjectId || checksBusy} aria-label="Refresh project checks" title="Refresh project checks"><RefreshCw size={13} className={checksBusy ? "spin" : ""} /></button></div>
           {checksBusy ? <div className="developer-empty" role="status" aria-live="polite" aria-atomic="true"><LoaderCircle size={15} className="spin" aria-hidden="true" /> Inspecting project...</div> : checks.length ? (
             <div className="developer-check-list">
               {checks.map((check) => (

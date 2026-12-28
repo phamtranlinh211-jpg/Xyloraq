@@ -47,7 +47,7 @@ export default function TitleBar({
       </div>
 
       <div className="titlebar-actions">
-        <button className="titlebar-icon-button" type="button" onClick={onSearch} aria-label="Search" title="Search (Ctrl+K / ⌘K)">
+        <button id="titlebar-search-button" className="titlebar-icon-button" type="button" onClick={onSearch} aria-label="Search" title="Search (Ctrl+K / ⌘K)">
           <Search size={16} />
         </button>
         <button className="titlebar-icon-button" type="button" onClick={onNotify} aria-label="Notifications" title="Notifications">

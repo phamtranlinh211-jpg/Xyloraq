@@ -5,6 +5,7 @@ import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import SkillsPanel from "./SkillsPanel";
 import { useSkillsCatalog } from "../lib/useSkillsCatalog";
+import { restoreFocus } from "../lib/focusManagement";
 import {
   AlertTriangle,
   Check,
@@ -129,11 +130,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
     return () => {
       const returnTarget = mcpLaunchReturnFocusRef.current;
       mcpLaunchReturnFocusRef.current = null;
-      if (returnTarget?.isConnected && !(returnTarget instanceof HTMLButtonElement && returnTarget.disabled)) {
-        returnTarget.focus();
-      } else {
-        mcpServerDetailRef.current?.focus();
-      }
+      restoreFocus(returnTarget, mcpServerDetailRef.current);
     };
   }, [pendingConnectServer]);
 
