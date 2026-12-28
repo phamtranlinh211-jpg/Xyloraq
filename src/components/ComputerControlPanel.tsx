@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invokeTyped, type TauriCommandMap, type TauriCommandName } from "../lib/tauriCommands";
 import type { ComputerActionInput, ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
+import PageHeading from "./PageHeading";
 import type { FormEvent } from "react";
 import {
   AlertOctagon,
@@ -286,11 +287,12 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   return (
     <section className="secondary-page computer-page">
       <div className="secondary-page-scroll computer-page-scroll">
-        <header className="secondary-page-heading">
-          <div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div>
-          <h1>Computer Control</h1>
-          <p>Observe the desktop, inspect accessible UI elements and prepare bounded input actions. Every input action requires a fresh, one-time approval.</p>
-        </header>
+        <PageHeading
+          eyebrow="WINDOWS DESKTOP · USER-OPERATED"
+          eyebrowClassName="eyebrow-label"
+          title="Computer Control"
+          description="Observe the desktop, inspect accessible UI elements and prepare bounded input actions. Every input action requires a fresh, one-time approval."
+        />
 
         {!runtimeReady ? (
           <div className="computer-callout warning"><Monitor size={18} /><div><strong>Native desktop runtime required</strong><span>Run Xyloraq as a Windows desktop application. Browser preview cannot capture the Windows desktop or send native input.</span></div></div>
