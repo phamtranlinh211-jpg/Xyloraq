@@ -61,9 +61,17 @@ function readMediaQueryBlock(styles, query) {
   if (queryStart < 0) return "";
   const blockStart = styles.indexOf("{", queryStart);
   if (blockStart < 0) return "";
-  const blockEnd = styles.indexOf("}", blockStart + 1);
-  if (blockEnd < 0) return "";
-  return styles.slice(blockStart + 1, blockEnd);
+
+  let depth = 0;
+  for (let index = blockStart; index < styles.length; index += 1) {
+    if (styles[index] === "{") depth += 1;
+    if (styles[index] === "}") {
+      depth -= 1;
+      if (depth === 0) return styles.slice(blockStart + 1, index);
+    }
+  }
+
+  return "";
 }
 
 export function validateUiConsistency({ version, app, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {

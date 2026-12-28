@@ -1611,3 +1611,8 @@ Quality #299 on commit `a1f7c2e` failed because the new 1051–1280 declarations
 Quality checks #301 failed at `npm run check:ui-consistency` with `SyntaxError: Unexpected identifier 'Segoe'`. The valid synthetic CSS fixture embeds `font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif` inside a JavaScript single-quoted stylesheet string; those inner quotes were not escaped. Đã escape hai font names trong fixture source. CSS thật trong `src/styles/index.css` không bị thay đổi bởi lần sửa này.
 
 Windows build #304 had passed the earlier source gates and was running native validation when this checker syntax error was observed; its final state must be checked separately.
+
+
+### Responsive checker balanced-block correction — 28/12/2026
+
+Quality checks #302 failed the medium desktop source guard because the first `readMediaQueryBlock` implementation stopped at the first closing brace inside a media query (the end of the first child rule, `.sidebar`). The guard therefore never inspected the following page/chat/composer/Terminal rules even though they were present. Đã đổi helper sang balanced-brace scan để lấy toàn bộ media-query body cho đến dấu `}` matching outer block; 980–1050 và 1051–1280 vẫn được kiểm tra độc lập.
