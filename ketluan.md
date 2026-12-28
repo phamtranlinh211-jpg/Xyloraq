@@ -1997,3 +1997,13 @@ Retry cập nhật chính bản ghi assistant cũ (`messageId` giữ nguyên), g
 **Phần được giữ ngoài phạm vi P2 source:** Library chỉ lưu local file path + metadata, không đọc/trích xuất nội dung và không đính kèm nội dung vào model prompt; chưa có provider-native file-input contract. Right-side inspector chưa có surface/selection detail hiện hữu để triển khai, nên layout preference được giữ lại đến khi có panel thật.
 
 **P2 Exit còn chờ nghiệm thu Windows:** kiểm tra đủ các page, keyboard/Narrator/focus return, clipping/overlap ở 980 px, các breakpoint và DPI/theme thực tế. Không chạy test script, CI hay Windows build trong giai đoạn triển khai này theo kế hoạch test tổng hợp.
+
+### P2 — Provider Hub, extension and first-load state closure — 28/12/2026
+
+Provider Hub separates the provider-account list request from per-account model-catalog requests. Accounts now shows loading, a retryable error when the local account-list command fails, and a true empty state only after a successful empty response. A failed refresh retains the last successfully loaded list; model-catalog errors remain scoped to each account.
+
+Tasks starts in an initial loading state before the first data response. Computer Control derives an initial pending status from native runtime readiness so an unknown state is not presented as disabled.
+
+Plugins tracks MCP server and Skills catalog failures independently. A refresh failure in one tab no longer marks the other tab broken; existing busy guards suppress false empty states during refresh or Skills scanning.
+
+**P2 implementation status:** source implementation for currently implemented desktop surfaces is closed. The remaining P2 exit gate is consolidated Windows runtime, responsive/DPI, keyboard/focus, Narrator and visual acceptance. Actual prompt-file attachment/content extraction and the non-existent right-side inspector remain explicitly deferred. Regression guards are updated but were not run; no tests, CI or Windows builds were run in this implementation phase.
