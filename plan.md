@@ -806,3 +806,11 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 Order: P0 baseline → P1 design tokens/shared controls → P2 shell/core workflows → P3 motion → P4 measured architecture/performance → P5 automated/native QA → P6 release/operations. Do not start by swapping the whole UI framework or adding many animations. Ship each page incrementally and compare screenshots at the same sizes.
 
 Do not weaken any existing boundary while polishing the UI: provider secrets remain in the OS credential store; project permissions remain backend-enforced; MCP starts only after user consent; every MCP call keeps its own approval; Agent runs remain bounded; Computer Control remains disabled by default and user-operated; unknown side effects are never replayed automatically.
+
+### P2 source completion — page consistency and contextual actions
+- PageHeading and PageStateNotice provide shared heading and state components across Secondary pages, Tasks, Terminal and Computer Control.
+- Projects and Library wait for native workspace restoration; failed initial loads are visible and retryable. Tasks, Plugins and Computer Control show load errors and refresh affordances rather than presenting failure as an empty result.
+- Search and MCP process-confirmation dialogs use shared width tokens; heading and notice content wrap on narrow windows. Existing toolbars remain wrap-enabled.
+- Ctrl+K includes contextual Accounts, Plugins, Terminal and Computer Control actions. The existing Library import command stays on Library when already there; from elsewhere it navigates to Library first.
+- Commands use current handlers. MCP add opens configuration only (no process start); Skills scanning calls the existing scanner; Terminal uses project/session guards; capture requires confirmed enabled Computer Control status; Emergency Stop calls the existing native emergency-stop command and panel event.
+- P2 source implementation is complete for the currently implemented UI. Actual prompt-file attachment/content extraction, a right-side inspector (no suitable existing surface), and Windows runtime/keyboard/visual acceptance are not claimed complete and remain documented in ketluan.md.
