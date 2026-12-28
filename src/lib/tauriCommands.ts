@@ -1,7 +1,38 @@
 import type {
+  AgentRunSnapshot,
+  AgentTaskDetail,
+  AgentTaskRecord,
+  AgentTaskSummary,
+  AgentStepRecord,
+  AgentToolTurnResult,
+  ProjectPermissions,
+  ToolApprovalRecord,
+  ToolExecutionResult,
+} from "./agentTypes";
+import type {
+  AvailableProjectCheck,
+  ComputerActionInput,
+  ComputerActionResult,
+  ComputerPreparedAction,
+  ComputerStatus,
+  CreateTerminalRequest,
+  DeveloperCommandResult,
+  McpApprovalRecord,
+  McpServerRecord,
+  McpToolRecord,
+  PrepareMcpToolCallInput,
+  ProjectCheckProposal,
+  SaveMcpServerInput,
+  ScreenCapture,
+  SkillContent,
+  SkillRecord,
+  TerminalSessionInfo,
+  UiTreeSnapshot,
+  AgentRunStartResult,
+} from "./ipcTypes";
+import type {
   AiModel,
   AttachmentRecord,
-  ChatMessage,
   ConversationData,
   ConversationSummary,
   NativeRuntimeInfo,
@@ -21,6 +52,7 @@ export interface AgentRecoveryReport {
   unknownToolOutcomes: number;
   unstartedActionsCancelled: number;
   pendingApprovalsCancelled: number;
+  interruptedRuns: number;
 }
 
 export interface ProviderChatRequest {
@@ -76,6 +108,78 @@ export interface TauriCommandMap {
   remove_attachment: { args: { attachmentId: string }; result: void };
   send_provider_message: { args: { request: ProviderChatRequest }; result: void };
   cancel_provider_request: { args: { requestId: string }; result: boolean };
+
+  // Agent task and approval lifecycle.
+  create_agent_task: { args: { projectId: string; conversationId: string | null; title: string; goal: string; mode: string }; result: AgentTaskRecord };
+  list_agent_tasks: { args: NoArgs; result: AgentTaskSummary[] };
+  load_agent_task: { args: { taskId: string }; result: AgentTaskDetail };
+  update_agent_task_action: { args: { taskId: string; action: string }; result: AgentTaskRecord };
+  add_agent_step: { args: { taskId: string; title: string; description: string | null }; result: AgentStepRecord };
+  update_agent_step_status: { args: { stepId: string; status: string; resultSummary: string | null }; result: AgentStepRecord };
+  get_project_permissions: { args: { projectId: string }; result: ProjectPermissions };
+  set_project_permissions: { args: { projectId: string; readAccess: boolean; writeAccess: boolean }; result: ProjectPermissions };
+  list_pending_tool_approvals: { args: NoArgs; result: ToolApprovalRecord[] };
+  decide_tool_approval: { args: { approvalId: string; approved: boolean }; result: ToolApprovalRecord };
+  execute_project_tool: { args: { executionId: string }; result: ToolExecutionResult };
+  load_latest_agent_run: { args: { taskId: string }; result: AgentRunSnapshot | null };
+  generate_agent_plan: { args: { taskId: string; provider: string; accountId: string; model: string }; result: AgentTaskDetail };
+  generate_agent_tool_proposal: { args: { taskId: string; provider: string; accountId: string; model: string }; result: AgentToolTurnResult };
+  start_agent_run: { args: { taskId: string; provider: string; accountId: string; model: string }; result: AgentRunStartResult };
+  resume_agent_run: { args: { runId: string }; result: AgentRunStartResult };
+  propose_project_tool: { args: { taskId: string; toolName: string; argumentsJson: string }; result: { executionId: string; toolName: string; status: string; requiresApproval: boolean; approvalId: string | null } };
+
+  // Computer Control.
+  computer_get_status: { args: NoArgs; result: ComputerStatus };
+  computer_set_enabled: { args: { enabled: boolean; expectedGeneration: number }; result: ComputerStatus };
+  computer_emergency_stop: { args: NoArgs; result: ComputerStatus };
+  computer_discard_action: { args: { actionId: string }; result: ComputerStatus };
+  computer_capture_screen: { args: { expectedGeneration: number }; result: ScreenCapture };
+  computer_inspect_ui_tree: { args: { expectedGeneration: number }; result: UiTreeSnapshot };
+  computer_prepare_action: { args: { action: ComputerActionInput; expectedGeneration: number }; result: ComputerPreparedAction };
+  computer_approve_action: { args: { actionId: string }; result: ComputerActionResult };
+
+  // MCP servers, catalog, trust and approvals.
+  save_mcp_server: { args: { input: SaveMcpServerInput }; result: McpServerRecord };
+  list_mcp_servers: { args: NoArgs; result: McpServerRecord[] };
+  connect_mcp_server: { args: { serverId: string }; result: McpToolRecord[] };
+  disconnect_mcp_server: { args: { serverId: string }; result: void };
+  refresh_mcp_tools: { args: { serverId: string }; result: McpToolRecord[] };
+  list_mcp_tools: { args: { serverId: string }; result: McpToolRecord[] };
+  set_mcp_server_trust: { args: { serverId: string; trusted: boolean }; result: void };
+  set_mcp_server_enabled: { args: { serverId: string; enabled: boolean }; result: void };
+  remove_mcp_server: { args: { serverId: string }; result: void };
+  prepare_mcp_tool_call: { args: { input: PrepareMcpToolCallInput }; result: McpApprovalRecord };
+  decide_mcp_tool_approval: { args: { approvalId: string; approved: boolean }; result: void };
+  execute_approved_mcp_tool: { args: { approvalId: string }; result: McpApprovalRecord };
+  list_mcp_approval_history: { args: { serverId: string }; result: McpApprovalRecord[] };
+
+  // Skills catalog.
+  scan_skills: { args: { projectId: string | null }; result: string[] };
+  list_skills: { args: { projectId: string | null }; result: SkillRecord[] };
+  set_skill_state: { args: { skillId: string; trusted: boolean; enabled: boolean }; result: SkillRecord };
+  preview_skill_content: { args: { skillId: string }; result: SkillContent };
+  read_skill_content: { args: { skillId: string }; result: SkillContent };
+  remove_skill: { args: { skillId: string }; result: void };
+
+  // Terminal and bounded developer tools.
+  create_terminal_session: { args: { request: CreateTerminalRequest }; result: TerminalSessionInfo };
+  list_terminal_sessions: { args: NoArgs; result: TerminalSessionInfo[] };
+  write_terminal_input: { args: { sessionId: string; data: string }; result: void };
+  resize_terminal_session: { args: { sessionId: string; cols: number; rows: number }; result: void };
+  stop_terminal_session: { args: { sessionId: string }; result: boolean };
+  close_terminal_session: { args: { sessionId: string }; result: boolean };
+  list_available_project_checks: { args: { projectId: string }; result: AvailableProjectCheck[] };
+  inspect_project_git: { args: { projectId: string; operation: string }; result: DeveloperCommandResult };
+  prepare_project_check: { args: { projectId: string; action: string }; result: ProjectCheckProposal };
+  run_prepared_project_check: { args: { proposalId: string }; result: DeveloperCommandResult };
+
+  // App updater and database maintenance.
+  install_signed_update: { args: { expectedVersion: string }; result: void };
+  backup_database: { args: NoArgs; result: string };
+  check_database_integrity: { args: NoArgs; result: string };
+  verify_database_backup: { args: NoArgs; result: string };
+  stage_database_restore: { args: NoArgs; result: string };
+  cancel_staged_database_restore: { args: NoArgs; result: string };
 }
 
 export type TauriCommandName = keyof TauriCommandMap;
