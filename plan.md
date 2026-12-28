@@ -731,7 +731,7 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 
 #### P1 — Build the Xyloraq design system
 
-1. Expand CSS custom properties into semantic token groups: color/surface, text, border, focus, status, spacing, typography, radius, elevation and motion. Provide light, dark, system and Windows high-contrast-compatible mappings.
+1. Expand CSS custom properties into semantic token groups: color/surface, text, border, focus, status, spacing, typography, radius, elevation and motion. Provide light, dark, system and Windows high-contrast-compatible mappings. System mode follows the OS color scheme; saving that preference across restarts is part of P2.
 2. Keep Segoe UI Variable. Establish a readable type ramp: body text around 14–15 px, controls and labels around 12–14 px, metadata generally 11–12 px, and clear 20–28 px page titles. Reserve smaller type for genuinely secondary metadata.
 3. Standardize a 4/8-based spacing scale, control heights, card padding, sidebar width, content gutters, border radii and shadows. Remove repeated one-off pixel/color values from feature styles as those styles are touched.
 4. Create shared primitives and variants for primary/secondary/danger buttons, icon buttons, fields, selects, tabs, status badges, tooltips, menus, dialogs, toast/notification, empty states, skeletons and inline warnings.
