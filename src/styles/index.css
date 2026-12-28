@@ -1280,3 +1280,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   transition-duration: var(--motion-fast);
   transition-timing-function: var(--ease-standard);
 }
+
+
+/* Respect the operating-system motion preference across the desktop UI. */
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
