@@ -1984,3 +1984,12 @@ Chưa chạy build/test. Cần kiểm tra startup hydration, refresh sau mutatio
 - App vẫn sở hữu native startup và `openConversation`, để không làm thay đổi các boundary đang chạy.
 
 Chưa chạy test/build; cần xác minh mở project khi đang streaming và hai nhánh project có/không có conversation trong lượt kiểm tra tổng hợp.
+
+
+### P4 — Library action boundary — 28/12/2026
+
+Đã thêm `src/lib/useLibraryActions.ts`, chuyển `importLibraryFiles` và `removeLibraryAttachment` khỏi `App.tsx`.
+- Import vẫn yêu cầu Tauri runtime, dùng `projectId: null`, refresh attachment list sau khi hoàn tất và giữ nguyên thông báo rằng Library chỉ thêm file reference, không copy/upload nội dung.
+- Remove vẫn gọi `remove_attachment` rồi refresh list; lỗi được trả lại cho caller để hiện toast như trước.
+
+Chưa chạy test/build; cần xác minh file picker bị cancel, import lỗi và remove attachment lỗi trong lượt kiểm tra tổng hợp.
