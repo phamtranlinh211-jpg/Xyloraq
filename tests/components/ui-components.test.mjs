@@ -14,6 +14,7 @@ const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const chatHistory = await runtime.load("src/lib/chatHistory.ts");
 const { buildProviderHistory } = chatHistory;
 const { default: ChatWorkspace } = await runtime.load("src/components/ChatWorkspace.tsx");
+const { default: PageHeading } = await runtime.load("src/components/PageHeading.tsx");
 const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { default: ProjectsPage }, { default: LibraryPage }, { default: ProjectPermissionPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
   runtime.load("src/components/TitleBar.tsx"),
   runtime.load("src/components/Sidebar.tsx"),
@@ -231,6 +232,23 @@ test("Search Palette handles closed and no-result states", () => {
   })), /No matching pages, projects, conversations or actions\./);
 });
 
+
+test("Shared PageHeading provides a semantic heading and supports a trailing status slot", () => {
+  const markup = renderToStaticMarkup(React.createElement(PageHeading, {
+    eyebrow: "DEVELOPER ENVIRONMENT",
+    title: "Terminal",
+    description: "A bounded Windows shell.",
+    className: "terminal-page-header",
+    contentClassName: "terminal-page-heading",
+    eyebrowClassName: "page-eyebrow",
+    children: React.createElement("div", { className: "terminal-page-status" }, "Native runtime ready"),
+  }));
+
+  assert.match(markup, /<header class="terminal-page-header">/);
+  assert.match(markup, /<h1>Terminal<\\/h1>/);
+  assert.match(markup, /<p>A bounded Windows shell\\.<\\/p>/);
+  assert.match(markup, /terminal-page-status/);
+});
 
 test("Chat exposes copy actions and a retry action for the latest failed response", () => {
   const markup = renderToStaticMarkup(React.createElement(ChatWorkspace, {
