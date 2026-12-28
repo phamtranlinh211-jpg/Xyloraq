@@ -2013,6 +2013,7 @@ Plugins tracks MCP server and Skills catalog failures independently. A refresh f
 Đã chuẩn hóa các animation spinner dùng để biểu thị trạng thái đang chạy:
 
 - Streaming label, Extensions refresh/scan và Computer Control loading dùng chung keyframe `xyloraq-spin`.
+- Thanh tiến độ Agent Tasks dùng `transform: scaleX(...)` và `transform-origin: left center` thay cho animation `width`, ưu tiên composited transform để tránh layout recalculation theo từng frame.
 - Thời lượng được quản lý bằng token `--motion-status-spin: 900ms`, thay cho các giá trị rời rạc 1s, 0.9s và 0.8s.
 - Xóa các keyframe spinner trùng lặp `extension-spin` và `computer-spin`; giữ spinner là chỉ báo trạng thái liên tục, không biến thành hiệu ứng trang trí.
 - Mở rộng `check-ui-consistency.mjs` để yêu cầu đúng token, selector/keyframe dùng chung và có negative fixtures bắt hard-coded duration hoặc keyframe trùng.
