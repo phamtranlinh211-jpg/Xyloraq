@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import type { AttachmentRecord, ConversationSummary, ProjectRecord } from "./types";
+import { invokeTyped } from "./tauriCommands";
 
 export function useWorkspaceCollections() {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -9,7 +10,7 @@ export function useWorkspaceCollections() {
   const refreshConversations = useCallback(async () => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) return [] as ConversationSummary[];
-    const list = await invoke<ConversationSummary[]>("list_conversations", { projectId: null });
+    const list = await invokeTyped(invoke, "list_conversations", { projectId: null });
     setConversations(list);
     return list;
   }, []);
@@ -17,7 +18,7 @@ export function useWorkspaceCollections() {
   const refreshProjects = useCallback(async () => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) return [] as ProjectRecord[];
-    const list = await invoke<ProjectRecord[]>("list_projects");
+    const list = await invokeTyped(invoke, "list_projects", {});
     setProjects(list);
     return list;
   }, []);
@@ -25,7 +26,7 @@ export function useWorkspaceCollections() {
   const refreshAttachments = useCallback(async () => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) return [] as AttachmentRecord[];
-    const list = await invoke<AttachmentRecord[]>("list_attachments");
+    const list = await invokeTyped(invoke, "list_attachments", {});
     setAttachments(list);
     return list;
   }, []);
