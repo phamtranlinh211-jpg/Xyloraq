@@ -1053,3 +1053,18 @@ Sau rà soát, selector dark-only còn lại ngoài phần khai báo palette là
 - Search dialog có `tabIndex=-1` để có fallback focus; Search input giữ accessible name hiện có.
 
 **Không tuyên bố đã xác nhận runtime:** chưa chạy keyboard walkthrough, Narrator hoặc kiểm tra dialog với mọi tổ hợp page/theme/DPI trên Windows. Terminal project-check dialog vẫn còn mục focus containment/return riêng cần xử lý sau; các model/mode popovers cũng vẫn cần kiểm tra Escape, state announcement và focus return.
+
+
+### P1 — Terminal project-check approval focus management — 28/12/2026
+
+Đã xử lý dialog duyệt project check trong src/components/TerminalWorkspace.tsx:
+
+- Capture phần tử mở dialog (nút Review & run) trước khi gọi prepare.
+- Khi proposal xuất hiện, focus vào nút Cancel.
+- Tab/Shift+Tab được giữ trong các control đang khả dụng của dialog.
+- Escape chỉ đóng/cancel proposal; không gọi lệnh và không thay thế thao tác Approve and run.
+- Khi dialog đóng (Cancel hoặc approval flow bắt đầu), focus quay lại trigger nếu trigger vẫn còn trong DOM.
+
+Không thay đổi proposal payload, command preview, approval TTL 90 giây, backend prepared-check validation hoặc execute path. Dialog chỉ chạy command sau khi người dùng nhấn nút explicit Approve and run như trước.
+
+**Giới hạn:** chưa xác nhận keyboard/screen-reader interaction trên Windows desktop. Trong lúc prepareCheck còn bận, focus fallback có thể nằm ở dialog container cho đến khi nút Cancel sẵn sàng; walkthrough thực tế cần xác nhận không có focus flicker gây khó chịu.
