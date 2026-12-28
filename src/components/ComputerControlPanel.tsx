@@ -19,8 +19,8 @@ import PageStateNotice from "./PageStateNotice";
 import { loadNativeBridge, type NativeCommandName, type NativeCommandResult, type NativeInvokeArgs } from "../lib/nativeBridge";
 import type {
   ComputerAction,
-  ComputerComputerActionKind,
-  ComputerComputerActionResult,
+  ComputerActionKind,
+  ComputerActionResult,
   ComputerStatus,
   PreparedComputerAction,
   ScreenCapture,
@@ -33,8 +33,6 @@ interface ComputerControlPanelProps {
   onCaptureRequestHandled: () => void;
   onToast: (message: string) => void;
 }
-
-
 
 const keyOptions = ["ENTER", "ESCAPE", "TAB", "BACKSPACE", "DELETE", "HOME", "END", "PAGE_UP", "PAGE_DOWN", "LEFT", "RIGHT", "UP", "DOWN", "SPACE", "INSERT", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11"];
 
