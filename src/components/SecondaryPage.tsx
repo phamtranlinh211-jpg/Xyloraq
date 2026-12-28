@@ -17,18 +17,16 @@ import {
   FolderOpen,
   Trash2,
   Layers,
-  Moon,
   Plus,
   RefreshCw,
   Download,
   Settings2,
   ShieldCheck,
-  Sun,
 } from "lucide-react";
 import ProviderHubPanel from "./ProviderHubPanel";
 import ProjectPermissionPanel from "./ProjectPermissionPanel";
 import PluginsPanel from "./PluginsPanel";
-import type { AiModel, AttachmentRecord, Page, ProjectRecord, ProviderAccount, ProviderStatus, SaveProviderAccountInput, StorageStatus, WorkspaceFolder } from "../lib/types";
+import type { AiModel, AttachmentRecord, Page, ProjectRecord, ProviderAccount, ProviderStatus, SaveProviderAccountInput, StorageStatus, ThemePreference, WorkspaceFolder } from "../lib/types";
 
 interface SecondaryPageProps {
   page: Exclude<Page, "chat" | "tasks" | "terminal" | "computer">;
@@ -37,7 +35,8 @@ interface SecondaryPageProps {
   updaterConfigured: boolean;
   appVersion: string;
   activeProjectId: string | null;
-  onToggleTheme: () => void;
+  themePreference: ThemePreference;
+  onThemePreferenceChange: (preference: ThemePreference) => void;
   onToast: (message: string) => void;
   providerStatus: ProviderStatus | null;
   providerAccounts: ProviderAccount[];
@@ -98,7 +97,8 @@ export default function SecondaryPage({
   updaterConfigured,
   appVersion,
   activeProjectId,
-  onToggleTheme,
+  themePreference,
+  onThemePreferenceChange,
   onToast,
   providerStatus,
   providerAccounts,
@@ -404,12 +404,20 @@ export default function SecondaryPage({
             <section className="settings-section">
               <div className="settings-section-title"><Settings2 size={17} /><div><h3>Appearance</h3><p>Choose how Xyloraq looks on this device.</p></div></div>
               <div className="setting-row">
-                <div className="setting-row-label"><strong>Theme</strong><small>Switch between light and dark appearance.</small></div>
-                <button className="theme-toggle" type="button" onClick={onToggleTheme}>
-                  {dark ? <Moon size={15} /> : <Sun size={15} />}
-                  {dark ? "Dark" : "Light"}
-                  <ChevronRight size={14} />
-                </button>
+                <div className="setting-row-label">
+                  <strong>Theme</strong>
+                  <small>{themePreference === "system" ? `Following Windows appearance · currently ${dark ? "dark" : "light"}.` : `Using the ${themePreference} theme.`}</small>
+                </div>
+                <select
+                  className="theme-select"
+                  aria-label="Theme preference"
+                  value={themePreference}
+                  onChange={(event) => onThemePreferenceChange(event.target.value as ThemePreference)}
+                >
+                  <option value="system">Follow system</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select>
               </div>
             </section>
 
