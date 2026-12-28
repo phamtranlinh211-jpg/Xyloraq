@@ -359,14 +359,14 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Keep query normalization, page/project/conversation ranking and announcement counts in App; only action definitions and dispatch move into the hook.
 - [!] Verify action availability as request/project/sidebar state changes and preserve toast/route side effects in the final UI pass.
 
-#### P4 slice 19 — Strict DTO audit — 28/12/2026
+#### P4 slice 20 — Strict DTO audit — 28/12/2026
 - [x] Replace Computer Control's open-ended `Record<string, unknown>` action payload with `ComputerActionInput` at the creation site.
 - [x] Replace the workspace tool catalog's `unknown[]` result with `WorkspaceToolCatalogEntry[]`, matching the exact JSON fields emitted by the Rust catalog builder.
 - [x] Extend source checks and negative fixtures for both DTO regressions.
 - [!] TypeScript compile-time proof is still pending the single final build/typecheck pass.
 - [x] Make the checker compare Rust registration and map names bidirectionally, including a negative fixture for stray/unregistered map entries.
 
-#### P4 slice 20 — Bidirectional IPC parity — 28/12/2026
+#### P4 slice 21 — Bidirectional IPC parity — 28/12/2026
 - [x] Compare the set of commands in Rust `generate_handler!` and `TauriCommandMap` in both directions; reject duplicates, missing contracts and extra contracts.
 - [x] Build the synthetic checker fixture from its own typed-map command names and add a negative fixture for an unregistered contract.
 - [!] Do not treat source parity as argument/result type verification; keep the TypeScript build/typecheck in the deferred final pass.
