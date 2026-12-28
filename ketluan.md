@@ -1795,3 +1795,8 @@ Ba action dùng chung cơ chế fuzzy ranking/focus/Enter của Ctrl+K; cap kế
 ### Shared page-header checker syntax repair — 28/12/2026
 
 Quality checks #324 on commit `72ab0b7` failed before running UI validation because the newly added negative fixture `Terminal title leaves shared page-title selector` had one extra closing brace, producing `SyntaxError: Unexpected token '}'` in `scripts/check-ui-consistency.mjs`. Đã sửa object/array closure để fixture parse đúng; không đổi CSS hoặc component.
+
+
+### Shared page-header regression fixture correction — 28/12/2026
+
+Quality checks #325 trên commit `a83bdc9` passed the ordinary source check but failed the UI consistency self-test: the older negative fixture `Terminal page title is smaller than shared heading` still replaced a fixed `font-size: 29px` rule that had just been removed. Fixture no longer altered the candidate CSS, so it was correctly reported as accepted. Đã đổi fixture để remove `.terminal-page-header h1` khỏi selector chung, kiểm tra đúng việc Terminal bị tách khỏi page-title token. Negative fixtures fixed 29px, fixed 12px và detached selector vẫn được giữ riêng.
