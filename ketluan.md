@@ -873,3 +873,18 @@ P0 repository scope đã đủ điều kiện kết thúc. Có thể bắt đầ
 ### Quyết định tiếp theo
 
 Tiếp tục P1 theo từng nhóm component: trước tiên chuẩn hóa controls dùng thường xuyên và focus behavior, sau đó migrate từng page. Không thêm UI framework hoặc dependency để giải quyết việc mà CSS hiện có đáp ứng được.
+
+
+### P1 — System theme, forced colors and reduced motion — 28/12/2026
+
+Đã bổ sung tiếp trên source:
+
+- Settings có native select gồm **Follow system**, **Light**, **Dark**. ThemePreference là kiểu dùng chung trong src/lib/types.ts.
+- App theo dõi window.matchMedia("(prefers-color-scheme: dark)") qua change listener. Khi người dùng chọn System, app bỏ data-theme override để CSS media query chọn palette; các component nhận trạng thái dark hiệu lực để render terminal và mô tả trạng thái theme. Light/Dark override cố định.
+- System dark palette tái sử dụng các màu nền/text/border/accent đã có cho dark theme.
+- Forced-colors selectors có specificity đủ để override explicit dark và system-dark mapping; action buttons dùng Windows system colors (ButtonFace, ButtonText, ButtonBorder, Highlight, Mark) trong chế độ forced colors.
+- prefers-reduced-motion: reduce tắt CSS animations, rút ngắn transition còn 0.01 ms và vô hiệu smooth scrolling. Không thêm motion library hoặc dependency.
+
+**Giới hạn còn lại:** theme preference mặc định là Light và chưa được lưu qua restart; lưu theme/sidebar/workspace preferences vẫn thuộc P2. Chưa có riêng tùy chọn Reduced/Full trong Xyloraq; hiện tuân theo OS request. CSS forced-colors và system-follow cần xác nhận bằng Windows desktop thật trước khi khẳng định accessibility acceptance.
+
+**CI và lỗi chuyển tiếp:** workflow Quality checks #138 phát hiện App đã truyền themePreference trước khi SecondaryPage props được cập nhật; đây là trạng thái commit chuyển tiếp. Workflow #139 tiếp tục phát hiện import ChevronRight không còn dùng sau khi thay nút theme; đã xóa import trong SecondaryPage.tsx ở commit af44f28. Các workflow trước khi dọn import không được tính là PASS. Chờ workflow chạy trên source đã đồng bộ sau commit này để xác nhận cuối.
