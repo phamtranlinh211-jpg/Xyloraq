@@ -459,15 +459,15 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 ### P5 — Automated tests and accessibility
 - [~] React component/logic/SSR suite authored: 16 contracts cover shell, Search Palette, Agent Tasks, Skills, Computer Control, Provider Hub, Settings, Projects/Library, project permissions, keyboard helpers and test-loader safety. The suite is authored but remains unexecuted.
-- [~] Accessibility source work includes collapsed navigation names, stable disclosures, MCP/Search dialog Escape/Tab/focus behavior, focus restoration, safe-default permission UI and computed-motion source coverage. axe E2E audits cover the collapsed Sidebar, Search Palette, Project form, Provider credential form and Settings across Light/Dark screenshot states. Manual Windows keyboard, high-contrast and Narrator review remain open.
-- [~] Tauri E2E scaffold uses WebdriverIO 10.2.0 + `@wdio/tauri-service` 2.0.0 with the official external Windows driver. Seven authored journeys cover shell semantics, collapsed Sidebar axe, Search open/Escape/focus restoration, Theme/Motion state and computed CSS, provider key masking/empty-submit prevention, visual review captures and non-destructive Project-form disclosure. Manual workflow only; not executed.
+- [~] Accessibility source work includes collapsed navigation names, stable disclosures, MCP/Search dialog Escape/Tab/focus behavior, focus restoration, safe-default permission UI and computed-motion source coverage. axe E2E audits cover the collapsed Sidebar, Search Palette, Project form, Provider credential form, idle Chat and idle Terminal, plus Settings across Light/Dark screenshot states. Manual Windows keyboard, high-contrast and Narrator review remain open.
+- [~] Tauri E2E scaffold uses WebdriverIO 10.2.0 + `@wdio/tauri-service` 2.0.0 with the official external Windows driver. Nine authored journeys cover shell semantics, collapsed Sidebar axe, Search open/Escape/focus restoration, Theme/Motion state and computed CSS, provider key masking/empty-submit prevention, visual review captures, non-destructive Project-form disclosure, and idle Chat/Terminal accessibility. Manual workflow only; not executed.
 - [~] Visual review capture source covers Settings in Light/Dark at 980×660, 1000×680 and 1024×720, uploads six images as a 14-day workflow artifact and runs axe for each matching theme/viewport state. It is review evidence, not a golden-image/pixel-diff regression system; Windows 100/125/150% display scaling remains open.
 - [~] Native E2E remains partial: provider credential form UI is checked without saving a key, but provider connectivity, Agent approvals/recovery, MCP process/tool lifecycle, Terminal process/check execution, Computer Control, database backup/restore and updater recovery still need dedicated non-destructive/manual acceptance journeys.
 - [x] Preserve existing Rust tests, Clippy, source-security checks and Windows installer build in the current required Windows CI workflow.
 - [!] Keep the single consolidated test/check/build/typecheck/Windows acceptance pass deferred until explicitly requested. No tests, builds, typechecks or workflows have been run in this source-authoring phase.
 
 - [~] React component tests for navigation, shell themes, forms, empty/loading/error states, approvals, security-safe defaults and keyboard helper logic are authored (16 SSR/logic contracts); no execution result exists yet.
-- [~] Tauri E2E coverage exists for shell/navigation, Search, Projects disclosure, provider credential UI, Theme/Motion and visual evidence capture; Agent/MCP/Terminal/Computer Control/database/updater native journeys remain.
+- [~] Tauri E2E coverage exists for shell/navigation, Search, Projects disclosure, provider credential UI, Theme/Motion, visual evidence capture and idle Chat/Terminal accessibility; Agent/MCP/Terminal/Computer Control/database/updater native journeys remain.
 - [~] Visual screenshots are authored and uploaded by manual workflow; golden baseline comparison and display-scale matrix remain.
 - [~] Automated accessibility scans and key keyboard/focus journeys are authored; manual Windows Narrator, forced-colors and broader page coverage remain.
 - [~] First-launch shell and limited provider UI checks are authored; full first-launch, provider connectivity, Agent, MCP, Terminal, Computer Control, backup/restore and updater recovery remain unverified.
@@ -2544,3 +2544,14 @@ Acceptance:
 
 
 **P5 tracker reconciliation — 29/12/2026:** promoted component, E2E, accessibility, visual and Windows acceptance summary items from `[ ]` to `[~]` where source/config now exists, while retaining `[!]` for the deferred consolidated execution pass. `[~]` does not mean test-passed; no test/build/typecheck/workflow result is being recorded.
+  
+#### P5 slice 22 — Chat and Terminal idle accessibility E2E — 29/12/2026
+- [x] Add a WebView journey that opens the Chat page and runs the scoped axe WCAG A/AA audit against .chat-workspace.
+- [x] Verify the Chat composer retains its accessible name and an empty draft cannot enable Send.
+- [x] Add a WebView journey that opens Terminal and audits .terminal-workspace without starting a shell or running Git/project commands.
+- [x] Give the interactive terminal host an explicit named region role so its existing accessible name is valid and discoverable.
+- [x] Extend source consistency guards and negative fixtures for both idle-page audits and the named terminal region.
+- [!] Do not execute E2E, tests, builds or workflows; the new journeys remain authored but unverified in Windows WebView2.
+
+**Boundary:** these journeys only navigate and inspect rendered UI. They do not send a chat, start/stop a terminal session, run Git diagnostics or project checks, approve a command, or send computer input.
+
