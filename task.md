@@ -388,6 +388,12 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [!] Profile React renders before adding memoization; only consider virtualization after measuring real conversation/task/MCP/Terminal list sizes, render commits and scroll latency. No React Profiler recording exists yet.
 - [!] Benchmark WebView2 CPU/memory, GPU activity, startup and interaction latency on clean Windows 10/11 machines at representative display scaling. This requires a native Windows runtime and repeatable hardware baseline.
 
+#### P4 slice 25 — Shared project-to-Terminal action — 28/12/2026
+- [x] Add `openProjectInTerminal` to `useProjectActions` so Terminal page and Search Palette share one project-open/route sequence.
+- [x] Preserve `openProject` cancellation, project selection, conversation restore/create and refresh behavior; only the final page transition is centralized.
+- [x] Remove duplicated `openProject(...).then(setActivePage("terminal"))` orchestration from Search Palette and App JSX.
+- [!] Verify Terminal entry from Search Palette and project picker during active generation in the final UI pass.
+
 ### P5 — Automated tests and accessibility
 - [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.
 - [ ] Add Tauri E2E coverage with WebdriverIO @wdio/tauri-service for core native workflows.
