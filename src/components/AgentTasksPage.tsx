@@ -426,8 +426,8 @@ export default function AgentTasksPage({
   if (!runtimeReady) {
     return (
       <div className="secondary-page"><div className="secondary-page-scroll">
-        <div className="secondary-page-heading"><span className="eyebrow">AGENT RUNTIME</span><h1>Tasks</h1><p>Persistent task records and approval review.</p></div>
-        <div className="empty-page-card"><div className="empty-page-icon"><ListTodo size={23} /></div><h3>Native runtime required</h3><p>Open Xyloraq as a Windows desktop app to create and manage persisted agent tasks.</p></div>
+        <PageHeading className="secondary-page-heading" eyebrow="AGENT RUNTIME" title="Tasks" description="Persistent task records and approval review." context={activeProjectName} />
+        <PageStateNotice kind="unavailable" title="Native runtime required" description="Open Xyloraq as a Windows desktop app to create and manage persisted agent tasks." />
       </div></div>
     );
   }
