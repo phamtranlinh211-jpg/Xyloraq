@@ -2046,3 +2046,13 @@ Chưa chạy build/test; cần kiểm tra đổi conversation khi đang stream, 
 Sau khi tách `useNativeRuntime` và `useConversationActions`, `App.tsx` còn 668 dòng (source line count, chưa phải bundle metric). App hiện giữ shared `messages` state, page routing/rendering, keyboard/search palette và kết nối các hook domain. Native bootstrap, workspace hydration, send/stop streaming, open/new conversation, project actions, Library actions, provider catalog, preferences và toast lifecycle đã có module riêng.
 
 Các ghi chú P4 ở slice 2/6/7 trong `task.md` được đánh dấu là trạng thái lịch sử và chỉ rõ slice mới đã thay thế các ownership boundary cũ.
+
+
+### P4 — Typed Tauri IPC contract — 28/12/2026
+
+Đã thêm `src/lib/tauriCommands.ts` với `TauriCommandMap` và `invokeTyped`.
+- Contract map khai báo args/result cho runtime bootstrap, workspace collections, project/Library, provider accounts/models, conversation load/create, message persistence, provider streaming và cancellation.
+- Đã chuyển các hook domain tương ứng sang `invokeTyped`, giữ nguyên import Tauri để kiểm tra `isTauri()` và giữ nguyên command names/payload casing.
+- Các map được đối chiếu với signature Rust trong `src-tauri/src/lib.rs`, `workspace.rs`, `providers/types.rs` và `agent.rs`. Đây là typed source contract viết tay, chưa phải codegen.
+
+**Phạm vi còn lại:** một số direct/dynamic `invoke` trong `App.tsx` (database maintenance) và các component chuyên biệt (Agent, Terminal, MCP, Computer Control) chưa chuyển. Không đánh dấu typed IPC hoàn tất toàn repo cho đến khi các miền đó được bao phủ và lượt typecheck xác nhận.
