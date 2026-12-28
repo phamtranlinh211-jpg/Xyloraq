@@ -283,17 +283,21 @@ async fn build_preview(
 
     counts.connected_mcp_servers = mcp.connected_count().await;
 
-    let updater_target = option_env!("XYLORAQ_UPDATER_TARGET")
-        .filter(|value| {
-            matches!(
-                *value,
-                "windows-x86_64" | "windows-x86_64-nsis" | "windows-x86_64-msi"
-            )
-        })
-        .unwrap_or("windows-x86_64")
-        .to_string();
-    let updater_configured = option_env!("XYLORAQ_UPDATER_PUBLIC_KEY")
-        .is_some_and(|value| !value.trim().is_empty())
+    let configured_target = option_env!("XYLORAQ_UPDATER_TARGET")
+        .unwrap_or("windows-x86_64");
+    let updater_target_supported = matches!(
+        configured_target,
+        "windows-x86_64" | "windows-x86_64-nsis" | "windows-x86_64-msi"
+    );
+    let updater_target = if updater_target_supported {
+        configured_target
+    } else {
+        "unsupported"
+    }
+    .to_string();
+    let updater_configured = updater_target_supported
+        && option_env!("XYLORAQ_UPDATER_PUBLIC_KEY")
+            .is_some_and(|value| !value.trim().is_empty())
         && option_env!("XYLORAQ_UPDATER_ENDPOINT")
             .is_some_and(|value| value.starts_with("https://"));
     let release_channel = match option_env!("XYLORAQ_RELEASE_CHANNEL") {
