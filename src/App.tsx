@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { X } from "lucide-react";
 import SearchPalette from "./components/SearchPalette";
 import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
 import { useAppPreferences } from "./lib/useAppPreferences";
 import { useSearchPalette } from "./lib/useSearchPalette";
+import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
 import { useWorkspacePersistence } from "./lib/useWorkspacePersistence";
 import { useToast } from "./lib/useToast";
 import { useProviderAccounts } from "./lib/useProviderAccounts";
@@ -206,41 +207,12 @@ export default function App() {
     }
   }
 
-  useEffect(() => {
-    function handleShortcuts(event: KeyboardEvent) {
-      const isMac = navigator.platform.toLowerCase().includes("mac");
-      const modifier = isMac ? event.metaKey : event.ctrlKey;
-      const target = event.target;
-      const isEditableTarget = target instanceof HTMLElement && (
-        target.isContentEditable || target.matches("input, textarea, select, [contenteditable='true']")
-      );
-      if (!isEditableTarget && modifier && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        openSearch();
-      }
-      if (!isEditableTarget && modifier && event.shiftKey && event.key.toLowerCase() === "n") {
-        event.preventDefault();
-        void startNewChat();
-      }
-      if (event.key === "F12" && !event.repeat && runtimeInfo?.nativeRuntime === true) {
-        event.preventDefault();
-        void (async () => {
-          try {
-            const { invoke, isTauri } = await import("@tauri-apps/api/core");
-            if (isTauri()) {
-              await invokeTyped(invoke, "computer_emergency_stop", {});
-              window.dispatchEvent(new Event("xyloraq-computer-stop"));
-              showToast("Emergency stop active. Pending computer actions were discarded.");
-            }
-          } catch (error) {
-            showToast(`Emergency stop failed: ${errorText(error)}`);
-          }
-        })();
-      }
-    }
-    window.addEventListener("keydown", handleShortcuts);
-    return () => window.removeEventListener("keydown", handleShortcuts);
-  }, [openSearch, startNewChat, showToast, runtimeInfo?.nativeRuntime]);
+  useGlobalShortcuts({
+    openSearch,
+    startNewChat,
+    nativeRuntimeReady: runtimeInfo?.nativeRuntime === true,
+    onToast: showToast,
+  });
 
   const normalizedSearchQuery = normalizePaletteText(searchQuery);
   const pageEntries = Object.entries(pageLabels) as [Page, string][];
