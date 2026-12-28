@@ -592,7 +592,7 @@ export default function TerminalWorkspace({
 
   return (
     <section className="terminal-workspace">
-      <PageHeading className="terminal-page-header" eyebrow="DEVELOPER ENVIRONMENT" title="Terminal" description="Interactive Windows shell, Git diagnostics and explicitly approved project checks." trailing={<div className="terminal-page-status"><span className={`status-dot ${runtimeReady ? "connected" : "muted"}`} />{runtimeReady ? "Native runtime ready" : "Desktop runtime required"}</div>} />
+      <PageHeading className="terminal-page-header" eyebrow="DEVELOPER ENVIRONMENT" title="Terminal" description="Interactive Windows shell, Git diagnostics and explicitly approved project checks." context={projects.find((project) => project.id === selectedProjectId)?.name ?? null} contextLabel="WORKSPACE" trailing={<div className="terminal-page-status"><span className={`status-dot ${runtimeReady ? "connected" : "muted"}`} />{runtimeReady ? "Native runtime ready" : "Desktop runtime required"}</div>} />
       {!runtimeReady ? (
         <PageStateNotice kind="unavailable" title="Native desktop runtime required" description="Interactive shells and project diagnostics are available only in the installed Windows desktop app." />
       ) : !projects.length ? (
