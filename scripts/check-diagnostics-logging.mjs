@@ -69,6 +69,23 @@ function validate(source) {
     && source.settings.includes('"export_diagnostics"')
     && source.settings.includes("Diagnostics report preview"),
   "Settings must preview the report and request a separate explicit confirmation before export.");
+  requireCheck(source.diagnostics.includes("pub fn record_ui_action")
+    && source.diagnostics.includes("const MAX_UI_EVENTS_PER_MINUTE: u32 = 90;")
+    && source.diagnostics.includes('''"navigate" | "new_chat" | "chat_submit" | "stop_generation"''')
+    && source.diagnostics.includes('''"search_open" | "diagnostics_preview"''')
+    && source.diagnostics.includes('''if rate_limit.1 >= MAX_UI_EVENTS_PER_MINUTE''')
+    && source.diagnostics.includes('''pub fn record_ui_event'''),
+  "UI events must be limited to fixed action names, rate-limited and accepted by a dedicated command.");
+  requireCheck(source.frontend.includes('invokeTyped(invoke, "record_ui_event", { action })')
+    && source.frontend.includes('recordUiEvent("navigate")')
+    && source.frontend.includes('recordUiEvent("new_chat")')
+    && source.frontend.includes('recordUiEvent("chat_submit")')
+    && source.frontend.includes('recordUiEvent("stop_generation")')
+    && source.frontend.includes('recordUiEvent("search_open")')
+    && source.frontend.includes('runtimeInfo?.nativeRuntime !== true'),
+  "React workspace events must send only allow-listed action labels and remain disabled in browser preview.");
+  requireCheck(source.settings.includes('invokeTyped(invoke, "record_ui_event", { action: "diagnostics_preview" })'),
+    "The diagnostics preview action must use the same allow-listed UI event path.");
   requireCheck(source.commands.includes("get_diagnostics_preview:")
     && source.commands.includes("export_diagnostics:")
     && source.types.includes("export interface DiagnosticsPreview"),
@@ -149,6 +166,7 @@ function validate(source) {
 }
 
 const source = {
+  frontend: read("src/App.tsx"),
   diagnostics: read("src-tauri/src/diagnostics.rs"),
   agent: read("src-tauri/src/agent.rs"),
   workspace: read("src-tauri/src/workspace.rs"),
@@ -176,6 +194,8 @@ if (process.argv.includes("--self-test")) {
     ["preview reports provider connectivity without probing", { ...source, diagnostics: source.diagnostics.replace('provider_connectivity: "not_probed"', 'provider_connectivity: "connected"') }],
     ["diagnostics export bypasses explicit confirmation", { ...source, diagnostics: source.diagnostics.replace("if !confirmed", "if false && !confirmed") }],
     ["Settings exports without user confirmation", { ...source, settings: source.settings.replace("window.confirm(", "window.alert(") }],
+    ["React UI events send page/user content rather than an action enum", { ...source, frontend: source.frontend.replace('recordUiEvent("navigate")', 'recordUiEvent(window.location.href as UiDiagnosticAction)') }],
+    ["UI diagnostics no longer enforces a per-minute rate limit", { ...source, diagnostics: source.diagnostics.replace('if rate_limit.1 >= MAX_UI_EVENTS_PER_MINUTE', 'if false') }],
     ["Agent MCP tool events are not tracked", { ...source, mcp: source.mcp.replace('track_async("mcp", "agent_tool_execute"', 'track_async("mcp", "agent_tool_call"') }],
     ["Computer Control input tracking is removed", { ...source, computer: source.computer.replace('track_async("computer", "approved_input"', 'track_async("computer", "input"') }],
     ["database restore lifecycle tracking is removed", { ...source, workspace: source.workspace.replace('track_async("database", "restore_stage"', 'track_async("database", "restore")') }],
