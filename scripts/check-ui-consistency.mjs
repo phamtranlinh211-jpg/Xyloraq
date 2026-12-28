@@ -459,7 +459,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
   ];
   requireCheck(expectedStyleImports.every((entry) => stylesEntry.includes(entry))
     && expectedStyleImports.every((entry, index) => index === 0 || stylesEntry.indexOf(expectedStyleImports[index - 1]) < stylesEntry.indexOf(entry))
-    && stylesEntry.trim().split(/\\r?\\n/).length === expectedStyleImports.length,
+    && stylesEntry.trim().split(/\r?\n/).length === expectedStyleImports.length,
     'The stylesheet entrypoint must import the four consolidated layers in their original cascade order.');
   requireCheck(styles.includes('--motion-fast: 120ms;')
     && styles.includes('--motion-normal: 160ms;')
@@ -502,7 +502,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
-    stylesEntry: '@import "./tokens-base.css";\\n@import "./shell-components.css";\\n@import "./feature-styles.css";\\n@import "./motion-accessibility.css";',
+    stylesEntry: '@import "./tokens-base.css";\n@import "./shell-components.css";\n@import "./feature-styles.css";\n@import "./motion-accessibility.css";',
     workspacePersistence: `export function resolveInitialWorkspaceSelection(projectList, conversationList) {
 const preferredConversationId = window.localStorage.getItem(LAST_CONVERSATION_STORAGE_KEY);
 const preferredProjectId = window.localStorage.getItem(LAST_PROJECT_STORAGE_KEY);
@@ -674,7 +674,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['task progress is not clamped', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100)))', 'Math.round((task.completedSteps / task.stepCount) * 100)') }],
     ['chat Full motion preference cannot override OS', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('motionPreference !== "full" && ', '') }],
     ['dialog backdrop blur reintroduced', { ...fixture, styles: `${fixture.styles}\\n.dialog-backdrop { backdrop-filter: blur(4px); }` }],
-    ['stylesheet feature layer import missing', { ...fixture, stylesEntry: fixture.stylesEntry.replace('@import "./feature-styles.css";\\n', '') }],
+    ['stylesheet feature layer import missing', { ...fixture, stylesEntry: fixture.stylesEntry.replace('@import "./feature-styles.css";\n', '') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
     ['fuzzy match fallback unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('token.length >= 3', 'token.length > 100') }],
@@ -756,7 +756,7 @@ const errors = validateUiConsistency({
     'shell-components.css',
     'feature-styles.css',
     'motion-accessibility.css',
-  ].map((file) => read(`src/styles/${file}`)).join("\\n"),
+  ].map((file) => read(`src/styles/${file}`)).join("\n"),
   stylesEntry: read('src/styles/index.css'),
   credentials: read('src-tauri/src/credentials.rs'),
   providers: read('src-tauri/src/providers/mod.rs'),
