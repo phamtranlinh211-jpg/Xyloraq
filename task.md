@@ -2401,3 +2401,13 @@ Acceptance:
 - [!] Do not run component tests/checker/build/typecheck; actual browser focus order and screen-reader integration remain for the consolidated QA pass.
 
 **Boundary:** this factors behavior only; it does not alter dialog opening, approval, dismissal callbacks, keyboard search navigation, process startup, or focus restoration semantics.
+
+
+#### P5 slice 9 — Component loader path safety and checker fixture repair — 28/12/2026
+- [x] Add tests confirming `load()` and `copy()` reject non-allowlisted paths and `..` path traversal using otherwise valid `.ts`/`.mjs` suffixes.
+- [x] Confirm runtime disposal is safe to call repeatedly.
+- [x] Strengthen source guards for the component/lib allowlist and traversal rejection.
+- [x] Repair the source checker fixture structure: move all P5 component/keyboard negative fixtures inside the `unsafe` array rather than leaving them between the fixture object and array declaration.
+- [!] No checker, component suite, build or typecheck was run. The corrected checker and newly authored loader security tests remain unexecuted.
+
+**Boundary:** the test loader remains isolated under an ignored temporary folder and only accepts app component TSX, app library TS, and allow-listed app library ESM copies. This change does not grant the test runner general repository file access.

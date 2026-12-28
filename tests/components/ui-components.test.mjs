@@ -480,3 +480,29 @@ test("Dialog keyboard helpers dismiss Escape and trap Tab at focus boundaries", 
   assert.equal(trapDialogTab(nonTab, dialog, middle), false);
   assert.equal(nonTab.defaultPrevented, false);
 });
+
+
+test("Component test runtime rejects unapproved paths and traversal", async () => {
+  const isolatedRuntime = await createTsxRuntime();
+  try {
+    await assert.rejects(
+      isolatedRuntime.load("../package.json"),
+      /Only application component TSX modules can be loaded/,
+    );
+    await assert.rejects(
+      isolatedRuntime.load("src/lib/../errorText.ts"),
+      /Only application component TSX modules can be loaded/,
+    );
+    await assert.rejects(
+      isolatedRuntime.copy("package.json"),
+      /Only local library ESM helpers can be copied/,
+    );
+    await assert.rejects(
+      isolatedRuntime.copy("src/lib/../paletteSearch.mjs"),
+      /Only local library ESM helpers can be copied/,
+    );
+  } finally {
+    await isolatedRuntime.dispose();
+    await isolatedRuntime.dispose();
+  }
+});

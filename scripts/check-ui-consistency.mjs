@@ -771,6 +771,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTestRuntime.includes('import * as ts from "typescript"')
     && componentTestRuntime.includes("ts.transpileModule")
     && componentTestRuntime.includes("src/lib/")
+    && componentTestRuntime.includes("relativePath.includes(\"..\")")
+    && componentTestRuntime.includes("relativePath.startsWith(\"src/components/\")")
+    && componentTestRuntime.includes("relativePath.startsWith(\"src/lib/\")")
+    && componentTests.includes('test("Component test runtime rejects unapproved paths')
     && componentTestRuntime.includes("async function copy(relativePath)")
     && componentTestRuntime.includes("copyFile(sourcePath, outputPath)")
     && componentTestRuntime.includes("specifier.endsWith(\\".mjs\\")")
@@ -1076,8 +1080,8 @@ if (process.argv.includes('--self-test')) {
     version: '1.0.0',
     dialogKeyboard: 'export function dismissDialogOnEscape(event) { if (event.key !== "Escape") return false; event.preventDefault(); event.stopPropagation(); return true; } export function trapDialogTab(event, dialog, activeElement) { if (event.key !== "Tab") return false; return dialog.querySelectorAll("button:not([disabled])"); }',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
-    componentTestRuntime: "import * as ts from \"typescript\"; await mkdtemp(); ts.transpileModule(source); async function copy(relativePath) { copyFile(sourcePath, outputPath); } const outputText = result.outputText.replace((match, prefix, specifier, suffix) => `${prefix}${specifier.endsWith(\".mjs\") ? specifier : `${specifier}.mjs`}${suffix}`); await rm(runtimeRoot);",
-    componentTests: "test(\"TitleBar exposes named window controls\"); test(\"Sidebar keeps collapsed navigation names\"); test(\"Search Palette labels its dialog\"); test(\"Search Palette handles closed and no-result states\"); test(\"Agent Tasks renders an accessible empty state\"); test(\"Skills renders inactive, empty, warning and trust/preview states\"); test(\"Search result model ranks all domains\"); result.filteredSearchProjects.length, 6; result.filteredSearchConversations.length, 8; result.filteredSearchActions.length, 9; buildSearchPaletteResults(); test(\"Focus restoration rejects invalid targets\"); canReceiveFocus(null); restoreFocus(invalid, fallback); renderToStaticMarkup();",
+    componentTestRuntime: "import * as ts from \"typescript\"; await mkdtemp(); ts.transpileModule(source); const isComponent = relativePath.startsWith(\"src/components/\") && relativePath.endsWith(\".tsx\"); const isLibraryModule = relativePath.startsWith(\"src/lib/\") && relativePath.endsWith(\".ts\"); if ((!isComponent && !isLibraryModule) || relativePath.includes(\"..\")) throw new Error(); async function copy(relativePath) { if (!relativePath.startsWith(\"src/lib/\") || !relativePath.endsWith(\".mjs\") || relativePath.includes(\"..\")) throw new Error(); copyFile(sourcePath, outputPath); } const outputText = result.outputText.replace((match, prefix, specifier, suffix) => `${prefix}${specifier.endsWith(\".mjs\") ? specifier : `${specifier}.mjs`}${suffix}`); await rm(runtimeRoot);",
+    componentTests: "test(\"TitleBar exposes named window controls\"); test(\"Sidebar keeps collapsed navigation names\"); test(\"Search Palette labels its dialog\"); test(\"Search Palette handles closed and no-result states\"); test(\"Agent Tasks renders an accessible empty state\"); test(\"Skills renders inactive, empty, warning and trust/preview states\"); test(\"Search result model ranks all domains\"); result.filteredSearchProjects.length, 6; result.filteredSearchConversations.length, 8; result.filteredSearchActions.length, 9; buildSearchPaletteResults(); test(\"Focus restoration rejects invalid targets\"); canReceiveFocus(null); restoreFocus(invalid, fallback); test(\"Component test runtime rejects unapproved paths\"); renderToStaticMarkup();",
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
 <div className="terminal-page-layer" style={{ display: activePage === "terminal" ? "flex" : "none" }}><TerminalWorkspace {...terminal} /></div>`,
@@ -1301,6 +1305,7 @@ if (!active) return null;
     readme: 'Open Accounts.',
   };
   fixture.rustLib = `tauri::generate_handler![\n${extractTypedTauriCommands(fixture.tauriCommands).join(",\n")}\n]`;
+  const unsafe = [
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Agent Tasks renders an accessible empty state")', '') }],
     ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Skills renders inactive, empty, warning and trust/preview states")', '') }],
     ['component TSX runtime no longer resolves extensionless relative imports', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replace('specifier.endsWith(".mjs")', 'false') }],
@@ -1308,7 +1313,7 @@ if (!active) return null;
     ['component suite stops testing focus fallback', { ...fixture, componentTests: fixture.componentTests.replace('restoreFocus(invalid, fallback);', 'invalid.focus();') }],
     ['shared dialog helper drops Escape behavior', { ...fixture, dialogKeyboard: fixture.dialogKeyboard.replace('event.key !== "Escape"', 'event.key !== "Enter"') }],
     ['shared dialog helper drops Tab trapping', { ...fixture, dialogKeyboard: fixture.dialogKeyboard.replace('event.key !== "Tab"', 'event.key !== "Enter"') }],
-  const unsafe = [
+
     ['App page rendering moved back into the shell', { ...fixture, app: fixture.app.replace('<AppPageContent', '<main className="main-panel"') }],
     ['Terminal page is no longer mounted while hidden', { ...fixture, appPageContent: fixture.appPageContent.replace('<TerminalWorkspace {...terminal} />', '') }],
     ['Projects page unmounts during secondary-page navigation', { ...fixture, secondaryPage: fixture.secondaryPage.replace('<ProjectsPage active={page === "projects"} {...projectsPage} />', '{page === "projects" && <ProjectsPage active={page === "projects"} {...projectsPage} />}') }],
@@ -1481,6 +1486,10 @@ if (!active) return null;
     ['extension tabs lack keyboard navigation', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('ArrowLeft', 'ArrowDown') }],
     ['Plan mode not routed to Tasks', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('actionPage: "tasks"', 'available: false') }],
     ['Agent mode stale unavailable copy', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('Run a bounded task', 'Agent execution is not implemented yet') }],
+    ['component test loader allows source paths outside its allowlist', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.includes("..")', 'false') }],
+    ['component test helper copy allows arbitrary repository files', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.startsWith("src/lib/")', 'true') }],
+    ['component test loader no longer rejects path traversal', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.includes("..")', 'false') }],
+    ['component test loader allows files outside component and library roots', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.startsWith("src/lib/")', 'true') }],
   ];
   const validFixtureErrors = validateUiConsistency(fixture);
   if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);

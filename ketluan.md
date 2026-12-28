@@ -2292,3 +2292,10 @@ Checker đã được mở rộng để giữ các test contract này và có ne
 Helper Tab tìm các phần tử focusable theo selector chung, lọc `[aria-hidden=true]`, wrap Shift+Tab ở đầu về cuối, Tab ở cuối về đầu, kéo focus về đầu nếu đang ở ngoài dialog và focus chính dialog nếu không có control hợp lệ. Escape có lựa chọn stopPropagation để giữ khác biệt hiện tại giữa Terminal/Search Palette và MCP.
 
 Đã bổ sung test logic trực tiếp cho nhánh Escape, propagation, ranh giới focus, pass-through ở giữa dialog và empty-dialog fallback; checker/negative fixtures cũng bảo vệ helper và wiring ở cả ba consumer. Không chạy tests/checker/build/typecheck. Browser thật, WebView2 và Narrator vẫn cần kiểm tra ở lượt tổng hợp.
+
+
+### P5 — Test loader path safety and checker fixture repair — 28/12/2026
+
+Bổ sung test cho loader: `load()` chỉ nhận `src/components/*.tsx` và `src/lib/*.ts`; `copy()` chỉ nhận `src/lib/*.mjs`; cả hai từ chối path chứa `..` và đường dẫn ngoài allowlist. Các case traversal dùng suffix `.ts`/`.mjs` hợp lệ để chứng minh guard path traversal thực sự hoạt động, không chỉ bị loại bởi extension. Kiểm tra logic gọi `dispose()` hai lần để bảo vệ cleanup idempotent.
+
+Trong lúc đọc source phát hiện các negative fixtures Slice 5–8 đã được chèn trước `const unsafe = [` thay vì bên trong array. Đã chuyển toàn bộ block vào đúng vị trí; checker guard và fixture âm mới cũng được thêm cho allowlist/path traversal. Chưa chạy checker/test/build/typecheck, nên cấu trúc này mới được source-inspect, chưa được thực thi.
