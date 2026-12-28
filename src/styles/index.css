@@ -579,6 +579,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .search-modal-input-wrap input::placeholder { color: var(--text-faint); }
 .search-close { border: 0; display: flex; padding: 4px; border-radius: 5px; background: transparent; color: var(--text-faint); cursor: pointer; }
 .search-close:hover { background: var(--surface-hover); color: var(--text); }
+.search-result-announcement { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .search-modal-result-list { max-height: min(56vh, 480px); overflow-y: auto; overscroll-behavior: contain; }
 .search-results-group + .search-results-group { border-top: 1px solid var(--border); }
 .search-modal-label { padding: 10px 14px 5px; color: var(--text-faint); font-size: var(--type-metadata); font-weight: 800; letter-spacing: .8px; }

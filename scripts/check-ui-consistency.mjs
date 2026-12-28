@@ -235,6 +235,13 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && app.includes('PROJECTS') && app.includes('CONVERSATIONS')
     && app.includes('No matching pages, projects, conversations or actions.'),
     'The Ctrl+K palette must import the behavior-tested matcher and use it for Vietnamese-aware page/project/conversation/action ranking.');
+  requireCheck(app.includes('const searchResultCount = filteredSearchActions.length + filteredSearchPages.length + filteredSearchProjects.length + filteredSearchConversations.length;')
+    && app.includes('No results for " + searchQuery + ".')
+    && app.includes('"Search ready. " + filteredSearchPages.length + " pages available.')
+    && app.includes('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">{searchResultAnnouncement}')
+    && styles.includes('.search-result-announcement { position: absolute; width: 1px; height: 1px;')
+    && styles.includes('clip: rect(0, 0, 0, 0);'),
+    'The Ctrl+K palette must announce result counts, empty results and initial page availability through a visually-hidden polite live region.');
   requireCheck(app.includes('id: "new-conversation"')
     && app.includes('id: "toggle-sidebar"')
     && app.includes('...(activeRequestId ? [{')
@@ -503,6 +510,9 @@ const filteredSearchConversations = normalizedSearchQuery ? rankPaletteItems(con
 <div>PROJECTS</div><div>CONVERSATIONS</div><div>ACTIONS</div><div>No matching pages, projects, conversations or actions.</div>
 const searchActions = [{id: "new-conversation"}, {id: "toggle-sidebar"}, ...(activeRequestId ? [{id: "stop-response"}] : []), ...(activeProjectId ? [{id: "open-project-terminal"}, {id: "return-personal-workspace"}] : []), {id: "import-library-files"}, {id: "theme-light"}, {id: "theme-dark"}, {id: "theme-system"}];
 const filteredSearchActions = normalizedSearchQuery ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 9) : [];
+const searchResultCount = filteredSearchActions.length + filteredSearchPages.length + filteredSearchProjects.length + filteredSearchConversations.length;
+const searchResultAnnouncement = normalizedSearchQuery ? (searchResultCount === 0 ? "No results for " + searchQuery + "." : searchResultCount + (searchResultCount === 1 ? " result for " : " results for ") + searchQuery + ".") : "Search ready. " + filteredSearchPages.length + " pages available. Type to search projects, conversations and actions.";
+<div className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">{searchResultAnnouncement}</div>
 function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); else if (actionId === "open-project-terminal" && activeProjectId) void openProject(activeProjectId).then(() => setActivePage("terminal")); else if (actionId === "return-personal-workspace") returnToPersonalWorkspace(); else if (actionId === "import-library-files") { navigate("library"); void importLibraryFiles().catch((error) => showToast(errorText(error))); } else if (actionId === "theme-light") setThemePreference("light"); else if (actionId === "theme-dark") setThemePreference("dark"); else if (actionId === "theme-system") setThemePreference("system"); }
 <button data-search-result="true" onClick={() => runSearchAction(action.id)} />`,
     terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span><section className="developer-tool-card" aria-busy={checksBusy}><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">Inspecting project...</div><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div></section>`, 
@@ -550,6 +560,9 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Enter from input does not select search result', { ...fixture, app: fixture.app.replace("const firstResult = activeDialog.querySelector<HTMLButtonElement>('button[data-search-result=\"true\"]:not([disabled])');", "const firstResult = activeDialog.querySelector<HTMLButtonElement>('button:not([disabled])');") }],
     ['search result selector missing', { ...fixture, app: fixture.app.replaceAll('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
+    ['palette result count not announced', { ...fixture, app: fixture.app.replace('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true"', 'className="search-result-announcement"') }],
+    ['palette result count omits conversations', { ...fixture, app: fixture.app.replace('filteredSearchProjects.length + filteredSearchConversations.length', 'filteredSearchProjects.length') }],
+    ['palette empty result not announced', { ...fixture, app: fixture.app.replace('No results for " + searchQuery + ".', '"No matches."') }],
     ['search keyboard handling interrupts IME composition', { ...fixture, app: fixture.app.replace('if (event.isComposing || event.keyCode === 229) return;', '') }],
     ['new conversation command missing', { ...fixture, app: fixture.app.replace('id: "new-conversation"', 'id: "missing-new-conversation"') }],
     ['sidebar toggle command missing', { ...fixture, app: fixture.app.replace('id: "toggle-sidebar"', 'id: "missing-toggle-sidebar"') }],

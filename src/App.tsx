@@ -1019,6 +1019,12 @@ export default function App() {
   const filteredSearchActions = normalizedSearchQuery
     ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 9)
     : [];
+  const searchResultCount = filteredSearchActions.length + filteredSearchPages.length + filteredSearchProjects.length + filteredSearchConversations.length;
+  const searchResultAnnouncement = normalizedSearchQuery
+    ? searchResultCount === 0
+      ? "No results for " + searchQuery + "."
+      : searchResultCount + (searchResultCount === 1 ? " result for " : " results for ") + searchQuery + "."
+    : "Search ready. " + filteredSearchPages.length + " pages available. Type to search projects, conversations and actions.";
   const runSearchAction = (actionId: string) => {
     setSearchOpen(false);
     if (actionId === "new-conversation") {
@@ -1185,6 +1191,7 @@ export default function App() {
               />
               <button type="button" className="search-close" onClick={() => setSearchOpen(false)} aria-label="Close search"><X size={17} /></button>
             </div>
+            <div className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">{searchResultAnnouncement}</div>
             <div className="search-modal-result-list">
               {filteredSearchActions.length > 0 && (
                 <div className="search-results-group">

@@ -1881,3 +1881,16 @@ Quality #334 failed at the Ctrl+K page-search guard. The actual App code splits 
 Quality #335 passed `check:ui-consistency` and all 11 behavior tests for the imported matcher, but failed the self-test fixture `accent-insensitive search unavailable`. The fixture correctly removed the module's `đ/Đ → d` mapping; the static validator did not assert that mapping, so the unsafe fixture remained accepted.
 
 Đã bổ sung assertion `paletteSearch.includes('.replace(/[đĐ]/g, "d")')` to the Ctrl+K matcher source contract. This makes the existing negative fixture effective without altering `paletteSearch.mjs` or its scoring behavior. Format Rust #296 passed; the new commit must run fresh Quality/Windows workflows.
+
+
+### P2 — Ctrl+K accessible result announcements — 28/12/2026
+
+Đã thêm một live region visually-hidden bên trong search dialog:
+- Khi gõ query: thông báo tổng số kết quả đã rank từ Actions, Pages, Projects và Conversations cùng query hiện tại.
+- Khi không có kết quả: thông báo rõ “No results for …”.
+- Khi mở palette chưa gõ: thông báo số trang có thể điều hướng và gợi ý nhập để tìm projects/conversations/actions.
+- Dùng `role="status" aria-live="polite" aria-atomic="true"`; CSS 1×1/clip/overflow giữ nội dung khỏi layout nhìn thấy nhưng vẫn có trong accessibility tree.
+- Không thay thứ tự DOM của result buttons, phím mũi tên, Home/End, Enter, Escape, Tab focus trap hoặc route/action handlers.
+- Checker có guards cho count, status semantics, hidden styling và ba negative fixtures để bắt mất live region/đếm thiếu conversations/không công bố zero results.
+
+**Giới hạn:** source-level live-region contract đã có; timing/verbosity thực tế với Windows Narrator và bộ gõ IME vẫn cần keyboard walkthrough.
