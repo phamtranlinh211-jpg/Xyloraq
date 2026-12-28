@@ -1,3 +1,19 @@
+## Hoàn tất P1 — Design System và shared controls (28/12/2026)
+
+Đã đóng phần triển khai source của P1 trên nhánh `ui/p1-theme-aware-chat-composer-2026-12-28`:
+
+- Hoàn chỉnh thang typography dùng chung: body 14 px, control 13 px, label 12 px và metadata 11 px. Nội dung Chat và mô tả công việc được đưa về body token; code/JSON/argv/terminal output và glyph/avatar giữ kích thước kỹ thuật/nhận diện riêng.
+- Chuẩn hóa semantic colors cho text, status, selected states, action shadows, dialog scrims và icon phụ; Light/Dark/System Dark/forced-colors có mapping tương ứng. Màu logo, provider identity, artwork và terminal surface giữ riêng có chủ đích.
+- Mở rộng spacing tokens theo nhịp 4 px/8 px (có nửa bước 6/10 px); gom radius cho controls/cards/dialogs/composer vào tokens.
+- Chuẩn hóa transition/disabled behavior và hit target tối thiểu 24 px cho các control phụ phổ biến.
+- Giữ nguyên luồng nghiệp vụ Chat, streaming, Agent, MCP và Computer Control.
+- Cập nhật `task.md` để đánh dấu toàn bộ phần P1 implementation là hoàn thành. Không tạo thêm file tiến độ.
+
+**Kiểm thử:** theo yêu cầu, không chạy test scripts, Quality CI hoặc Windows build trong đợt triển khai cuối P1 này. Gom toàn bộ kiểm thử vào một lượt sau, không lấy kết quả CI của commit cũ làm bằng chứng cho CSS mới.
+
+**Còn chờ ở lượt kiểm thử tổng hợp:** screenshot Light/Dark/System/High Contrast, DPI 100/125/150%, responsive 980–1920 px, keyboard/focus/Narrator, rendered contrast, reduced-motion và Windows installer/runtime acceptance. P1 source implementation đã đóng; các mục này là nghiệm thu runtime chứ không phải phần source P1 còn dang dở.
+
+---
 ## Cập nhật P1 — Chat composer theme-aware surface và focus (28/12/2026)
 
 Đã đưa phần giao diện Chat composer về cùng hệ token Light/Dark/System/Windows High Contrast:
