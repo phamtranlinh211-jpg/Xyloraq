@@ -138,10 +138,27 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
+export function validateUiConsistency({ version, app, appPreferences, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
+  requireCheck(app.includes('import { useAppPreferences } from "./hooks/useAppPreferences";')
+    && /} = useAppPreferences\(\);/.test(app)
+    && !app.includes('function readThemePreference()')
+    && !app.includes('function readMotionPreference()')
+    && !app.includes('function readSidebarCollapsed()')
+    && !app.includes('const [motionPreference, setMotionPreference]')
+    && appPreferences.includes('function readThemePreference(): ThemePreference')
+    && appPreferences.includes('function readMotionPreference(): MotionPreference')
+    && appPreferences.includes('function readSidebarCollapsed(): boolean')
+    && appPreferences.includes('function readSidebarWidth(): number | null')
+    && appPreferences.includes('window.matchMedia("(prefers-color-scheme: dark)")')
+    && appPreferences.includes('window.addEventListener("resize", updateViewportWidth, { passive: true })')
+    && appPreferences.includes('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)')
+    && appPreferences.includes('document.documentElement.dataset.motionPreference = motionPreference')
+    && appPreferences.includes('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))')
+    && appPreferences.includes('resetSidebarPreferredWidth'),
+    'App must delegate theme, motion and sidebar preference state/persistence to the focused preferences hook.');
   requireCheck((app.match(/versionLabel=\{runtimeInfo\?\.appVersion \?\? "([^"]+)"\}/g) ?? []).length === 1
     && app.includes(`versionLabel={runtimeInfo?.appVersion ?? "${version}"}`),
   'The title-bar version fallback must match package.json.');
@@ -807,6 +824,8 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
   };
+  fixture.appPreferences = 'function readThemePreference(): ThemePreference; function readMotionPreference(): MotionPreference; function readSidebarCollapsed(): boolean; function readSidebarWidth(): number | null; window.matchMedia("(prefers-color-scheme: dark)"); window.addEventListener("resize", updateViewportWidth, { passive: true }); window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference); document.documentElement.dataset.motionPreference = motionPreference; window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed)); resetSidebarPreferredWidth';
+  fixture.app += 'import { useAppPreferences } from "./hooks/useAppPreferences"; const { dark, themePreference, setThemePreference, motionPreference, setMotionPreference } = useAppPreferences();';
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
   fixture.providerHubPanel = 'runtimeReady && accountsLoading; runtimeReady && accountsError; runtimeReady && !accountsLoading && !accountsError && accounts.length === 0; onRetry={onRetryAccounts}; !runtimeReady ? "Available in the native desktop app."';
@@ -827,6 +846,8 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.computerControl += ' captureRequested={captureRequested} captureRequestConsumedRef.current = true statusLoading && !status onRetry={() => void refreshStatus()}';
   fixture.agentTasksPage += ' loadError && ( retryLabel="Retry refresh" context={activeProjectName}';
   const unsafe = [
+    ['App no longer delegates preferences to the focused hook', { ...fixture, app: fixture.app.replace('} = useAppPreferences();', '} = useLegacyPreferences();') }],
+    ['motion preference persistence removed from preferences hook', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)', 'window.localStorage.setItem("motion", motionPreference)') }],
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
     ['stale global page name', { ...fixture, app: fixture.app.replace('accounts: "Accounts"', 'accounts: "List Account"') }],
     ['stale sidebar name', { ...fixture, sidebar: 'List Account' }],
