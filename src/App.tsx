@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
 import { useAppPreferences } from "./lib/useAppPreferences";
+import { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ComputerControlPanel from "./components/ComputerControlPanel";
 import AgentTasksPage from "./components/AgentTasksPage";
@@ -52,18 +53,6 @@ function errorText(error: unknown): string {
 }
 
 
-const LAST_PROJECT_STORAGE_KEY = "xyloraq.last-project-id";
-const LAST_CONVERSATION_STORAGE_KEY = "xyloraq.last-conversation-id";
-
-function readLastWorkspaceIdentifier(storageKey: string): string | null {
-  try {
-    const stored = window.localStorage.getItem(storageKey);
-    return stored?.trim() ? stored : null;
-  } catch {
-    return null;
-  }
-}
-
 function mapPersistedMessages(data: ConversationData): ChatMessage[] {
   return data.messages.map((message) => ({
     id: message.id,
@@ -111,6 +100,7 @@ export default function App() {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false);
+  useWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
   const streamContentRef = useRef<Map<string, string>>(new Map());
   const persistTimersRef = useRef<Map<string, number>>(new Map());
   const persistWritesRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -125,24 +115,6 @@ export default function App() {
     providerCatalogGenerationRef.current.set(accountId, next);
     return next;
   }, []);
-
-  useEffect(() => {
-    if (!workspaceRestoreComplete) return;
-    try {
-      if (activeProjectId) {
-        window.localStorage.setItem(LAST_PROJECT_STORAGE_KEY, activeProjectId);
-      } else {
-        window.localStorage.removeItem(LAST_PROJECT_STORAGE_KEY);
-      }
-      if (activeConversationId) {
-        window.localStorage.setItem(LAST_CONVERSATION_STORAGE_KEY, activeConversationId);
-      } else {
-        window.localStorage.removeItem(LAST_CONVERSATION_STORAGE_KEY);
-      }
-    } catch {
-      // Keep the current workspace active when browser storage is unavailable.
-    }
-  }, [workspaceRestoreComplete, activeProjectId, activeConversationId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -371,15 +343,7 @@ export default function App() {
         setConversations(conversationList);
         setAttachments(attachmentList);
 
-        const preferredConversationId = readLastWorkspaceIdentifier(LAST_CONVERSATION_STORAGE_KEY);
-        const preferredProjectId = readLastWorkspaceIdentifier(LAST_PROJECT_STORAGE_KEY);
-        const savedConversation = preferredConversationId
-          ? conversationList.find((conversation) => conversation.id === preferredConversationId)
-          : undefined;
-        const savedProjectConversation = !savedConversation && preferredProjectId
-          ? conversationList.find((conversation) => conversation.projectId === preferredProjectId)
-          : undefined;
-        const initialConversation = savedConversation ?? savedProjectConversation ?? conversationList[0];
+        const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);
 
         if (initialConversation) {
           const conversation = await invoke<ConversationData>("load_conversation", { conversationId: initialConversation.id });
