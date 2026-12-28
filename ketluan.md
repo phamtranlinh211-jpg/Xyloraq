@@ -2135,3 +2135,18 @@ P3 source implementation đã khép lại:
 **Ranh giới:** không chuyển active IDs hoặc messages vào hook vì chúng gắn với navigation và chat hydration; đây không phải một store toàn cục. Không tuyên bố giảm render hoặc tăng tốc khởi động.
 
 **Kiểm thử:** chưa chạy checker/self-test, TypeScript/Vite build, CI hay Windows build. Những source guards vừa thêm chưa được thực thi và sẽ được chạy cùng một lượt kiểm thử tổng hợp cuối.
+
+
+## P4 — Typed native IPC bridge (28/12/2026)
+
+Đã tạo src/lib/nativeBridge.ts để gom command contracts của nhóm lệnh native đang được App.tsx, useProviderHub và useWorkspaceRecords sử dụng:
+
+- NativeCommandMap khai báo command name, arguments và result type cho app startup/storage recovery, workspace records, conversation/message persistence, project/library, provider account/model, Computer Control Emergency Stop và database maintenance.
+- loadNativeBridge() vẫn import @tauri-apps/api/core theo kiểu lazy/dynamic; trả về isTauri cùng typed invoke, không khởi tạo native module mới ở startup.
+- App và hai domain hook chuyển từ import Tauri core trực tiếp sang bridge. Các isTauri checks và nhánh browser/native hiện tại được giữ lại.
+- Loại bỏ các generic invoke<T> phân tán ở call site; kiểu kết quả được suy ra từ command map. Dispatcher database chỉ nhận DatabaseMaintenanceCommand thay vì string bất kỳ.
+- Các tên command và payload được đối chiếu với call sites hiện tại và command registrations trong src-tauri/src/lib.rs. Không thay Rust command hoặc payload.
+
+**Giới hạn:** typed map hiện chỉ bao phủ nhóm command của App + Provider Hub + Workspace records, chưa phải migration toàn bộ component IPC của dự án. Các feature component và Rust async/lock-scope audit vẫn cần rà tiếp. Không tuyên bố đây là kiểm tra compile đã qua.
+
+**Kiểm thử:** không chạy UI checker/self-test, TypeScript/Vite build, CI hay Windows build theo yêu cầu gom vào một lượt tổng hợp. Typed command integration và mọi contract mới vẫn chưa được compiler xác nhận.
