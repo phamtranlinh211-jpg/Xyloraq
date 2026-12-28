@@ -2085,3 +2085,13 @@ Checker được cập nhật để kiểm tra markup và callback wiring ở `S
 - App giữ kết quả ranking, danh sách actions và điều phối action; `SearchPalette.tsx` chỉ render component từ các props/callback.
 
 Checker được chuyển từ xác minh focus handlers nằm trong App sang xác minh hook sở hữu và cleanup listeners. Chưa chạy typecheck/build/self-test; cần kiểm tra focus restore sau result selection/close và điều hướng IME trong lượt UI cuối.
+
+
+### P4 — Global keyboard shortcut boundary — 28/12/2026
+
+Đã thêm `src/lib/useGlobalShortcuts.ts`, chuyển global keydown listener khỏi `App.tsx`.
+- Giữ Ctrl/Cmd+K mở Search Palette, Ctrl/Cmd+Shift+N tạo chat mới và F12 Emergency Stop.
+- Giữ nguyên editable-target guard, `event.repeat` guard cho F12, `nativeRuntimeReady` guard, typed command `computer_emergency_stop`, custom event `xyloraq-computer-stop` và nội dung toast.
+- Hook cleanup global listener khi dependencies thay đổi hoặc App unmount; App chỉ phối hợp `openSearch`, `startNewChat`, runtime readiness và `showToast`.
+
+Chưa chạy test/typecheck/build; macOS/Windows key modifiers và F12 stop event để cho lượt xác minh runtime cuối.
