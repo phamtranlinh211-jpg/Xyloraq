@@ -220,7 +220,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 ### P2 — Desktop shell and workflows
 - [~] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths. The 980–1050 px and 1051–1280 px CSS slices now use compact sidebars/gutters and wrap long context/toolbars/metadata; actual Windows DPI/screenshot acceptance remains open.
-- [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
+- [x] Persist theme preference, expanded/collapsed state and adjustable sidebar width in validated, exception-safe WebView local preferences. The sidebar resizes by pointer or keyboard, uses viewport-specific width bounds and preserves its preferred width across compact breakpoints. Last project/conversation IDs are restored only after validation against live SQLite records. A right-side inspector does not exist yet; its layout preference is deferred until that panel is introduced.
 - [x] Correct the shared Enter hint to “Open / Run” because the same result list contains both navigation targets and commands.
 - [~] Evolve the existing search into a Ctrl+K command palette. Matcher moved to `src/lib/paletteSearch.mjs` with TypeScript declarations; Quality runs real behavior tests for Vietnamese normalization, score tiers, fuzzy cutoff, stable ties, multi-field and all-token matching. Nine commands, Arrow/Home/End, Enter first-result, IME guard, page/project/conversation search and polite screen-reader result announcements are implemented; page-specific commands and runtime keyboard/Narrator acceptance remain open.
 - [x] Fix a stray closing brace in the new Terminal/shared-heading negative fixture; Quality #324 had stopped at Node parsing before executing the checker.
@@ -1980,7 +1980,8 @@ Acceptance:
 - [x] Restore Light/System/Dark from a validated local preference; invalid/missing values fall back to Light.
 - [x] Persist theme changes and expanded/collapsed sidebar state across app restarts using namespaced WebView local preferences.
 - [x] Catch unavailable/blocked storage access and retain the in-memory default rather than crashing.
-- [!] Panel layout/width and last project/conversation restore remain unimplemented; defer until startup restore ordering and deleted/stale workspace-record behavior are explicitly defined.
+- [x] Add persisted sidebar width with a bounded numeric preference, responsive clamps (224–256 px at 980–1050 px, 224–300 px at 1051–1280 px, 224–360 px above 1280 px), pointer capture, keyboard arrows/Home/End and double-click reset.
+- [!] Right-side inspector/panel width remains deferred because no inspector panel exists in the current UI; do not persist unused layout state.
 
 
 ### P2 — Last workspace restore — 28/12/2026
@@ -1991,7 +1992,7 @@ Acceptance:
 - [x] Extend UI consistency guards and negative fixtures for stale/deleted IDs and premature writes.
 - [x] Match the positive cleanup-guard fixture's indentation to the actual source and make the negative unmount fixture remove the same exact sequence.
 - [x] Align the positive last-workspace fixture's reader signature with the typed TypeScript helper so the self-test exercises the actual contract.
-- [!] Restore panel width/layout remains open; no conversation content, credentials or other message data is stored in WebView preferences.
+- [!] A right-side inspector width/layout preference remains deferred until the product adds an actual inspector panel. Sidebar width is implemented separately and stores only a bounded numeric preference; conversation content and credentials are not stored in WebView preferences.
 
 - [x] Stop the async startup restore from marking workspace restoration complete after the App effect has been cleaned up/unmounted.
 
