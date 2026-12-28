@@ -26,7 +26,7 @@ pub struct DiagnosticsLogState {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SafeDiagnosticEvent {
     pub timestamp_ms: i64,
     pub operation_id: String,
@@ -213,6 +213,7 @@ impl DiagnosticsLogState {
                 Uuid::parse_str(&event.operation_id).is_ok()
                     && is_safe_identifier(&event.subsystem, 32)
                     && is_safe_identifier(&event.operation, 48)
+                    && is_allowed_operation(&event.subsystem, &event.operation)
                     && matches!(
                         event.outcome.as_str(),
                         "started" | "succeeded" | "failed" | "cancelled"
