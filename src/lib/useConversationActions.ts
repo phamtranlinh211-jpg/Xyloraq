@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { ChatMessage, ConversationData, ConversationSummary, Page, WorkMode } from "./types";
 import { mapPersistedMessages } from "./mapPersistedMessages";
 import { errorText } from "./errorText";
+import { invokeTyped } from "./tauriCommands";
 
 interface UseConversationActionsOptions {
   activeRequestId: string | null;
@@ -37,13 +38,13 @@ export function useConversationActions({
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) return;
     if (activeRequestId) {
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+      await invokeTyped(invoke, "cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
     }
-    const data = await invoke<ConversationData>("load_conversation", { conversationId });
+    const data = await invokeTyped(invoke, "load_conversation", { conversationId });
     const loadedMessages = mapPersistedMessages(data);
     const interrupted = data.messages.filter((message) => message.status === "streaming");
     for (const message of interrupted) {
-      await invoke<void>("update_message", {
+      await invokeTyped(invoke, "update_message", {
         messageId: message.id,
         content: message.content,
         status: "error",
@@ -77,7 +78,7 @@ export function useConversationActions({
     try {
       const { invoke, isTauri } = await import("@tauri-apps/api/core");
       if (isTauri() && storageReady) {
-        const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId });
+        const conversation = await invokeTyped(invoke, "create_conversation", { projectId: activeProjectId });
         setActiveConversationId(conversation.id);
         await refreshConversations();
       } else {
