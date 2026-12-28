@@ -478,7 +478,7 @@ export default function TerminalWorkspace({
             <span className={`terminal-session-indicator ${sessionRunning ? "running" : "idle"}`} />
           </div>
         </div>
-        <div ref={terminalHostRef} className="terminal-xterm-host" aria-label="Interactive terminal" />
+        <div ref={terminalHostRef} className="terminal-xterm-host" role="region" aria-label="Interactive terminal" />
       </div>
 
       <div className="developer-tools-grid">
