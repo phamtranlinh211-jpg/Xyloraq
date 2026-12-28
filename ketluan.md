@@ -1628,3 +1628,10 @@ Quality checks #302 failed the medium desktop source guard because the first `re
 - UI checker có source guard và bốn negative fixtures để bắt khi Section/Tasks/Extensions toolbar bị ép về nowrap.
 
 **Giới hạn:** đây là source-level wrap contract; cần kiểm tra bằng screenshot/keyboard tại 980–1280 px để xác nhận thứ tự focus và vị trí nút sau khi wrap.
+
+
+### Shared toolbar valid-fixture coverage correction — 28/12/2026
+
+Quality checks #303 passed `check:ui-consistency` but failed `test:ui-consistency` because the new shared-toolbar assertion checked class names in four component inputs, while the valid fixture did not include those markup examples. The app components already contain the classes; only the synthetic valid fixture was incomplete. Đã thêm representative markup cho `section-toolbar`, `task-toolbar-actions`, `terminal-toolbar`, `extension-panel-heading` và `extension-subsection-heading`. The assertion and four negative fixtures remain strict and unchanged.
+
+Windows #307 had not yet completed at the time of this repair; its result must be checked separately.

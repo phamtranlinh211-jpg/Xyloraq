@@ -1963,3 +1963,7 @@ Acceptance:
 - [x] Scope the 980–1050 and 1051–1280 assertions to their own balanced media-query blocks so one breakpoint cannot mask a regression in the other.
 - [x] Update the negative context/Project metadata fixtures to mutate every duplicate selector in the synthetic stylesheet.
 - [x] Make the media-query reader count nested CSS braces so it returns every child selector in a breakpoint, not only the first rule.
+
+
+### Shared toolbar valid-fixture coverage correction — 28/12/2026
+- [x] Add representative Section, Tasks, Terminal and Extensions toolbar markup to the valid UI source-test fixture; keep all wrapping assertions and negative fixtures unchanged.
