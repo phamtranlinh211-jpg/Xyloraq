@@ -288,7 +288,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sidebar-divider { height: 1px; background: var(--border); margin: 13px 2px 11px; }
 .sidebar-section { display: flex; flex-direction: column; gap: 3px; }
 .sidebar-section-heading { height: 26px; display: flex; justify-content: space-between; align-items: center; padding: 0 7px; color: var(--text-faint); font-size: var(--type-metadata); font-weight: 700; letter-spacing: .75px; text-transform: uppercase; }
-.subtle-icon-button { border: 0; background: transparent; color: var(--text-faint); padding: 4px; display: inline-flex; border-radius: 5px; cursor: pointer; }
+.subtle-icon-button { min-width: 24px; min-height: 24px; border: 0; background: transparent; color: var(--text-faint); padding: 4px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-xs); cursor: pointer; }
 .subtle-icon-button:hover { background: var(--surface-hover); color: var(--text); }
 .sidebar-project { height: 33px; font-size: 11.5px; }
 .recent-section { min-height: 90px; }
@@ -557,7 +557,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .toast-message { position: fixed; z-index: 70; right: 20px; bottom: 20px; width: min(420px, calc(100vw - 40px)); display: flex; align-items: flex-start; gap: 10px; padding: 12px 13px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text-muted); box-shadow: var(--shadow); font-size: var(--type-metadata); line-height: 1.55; animation: toast-in .18s ease-out; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 .toast-mark { width: 17px; height: 17px; display: flex; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 50%; color: #fff; background: #7e9bd4; font-size: 10px; font-weight: 800; }
-.toast-message button { margin-left: auto; padding: 2px; display: flex; border: 0; background: transparent; color: var(--text-faint); cursor: pointer; }
+.toast-message button { min-width: 24px; min-height: 24px; margin-left: auto; padding: 2px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-faint); cursor: pointer; }
 
 
 
