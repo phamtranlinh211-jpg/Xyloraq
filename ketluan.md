@@ -1744,3 +1744,8 @@ Thêm style metadata 11 px, line-height 1.5 và overflow-wrap; không thay error
 Quality checks #318 và Windows build #321 trên commit `c98e02e` dừng trước khi compile vì `scripts/check-ui-consistency.mjs` có dòng message thừa sau một `requireCheck`, gây `SyntaxError: Unexpected token ')'` ở dòng 194.
 
 Đã bỏ dòng message rời, sửa thông báo của assertion hợp nhất và thêm explicit checks cho màu chữ Warning (proposed/awaiting_approval/unknown), Info (approved/running), Success (succeeded), Danger (failed) và Neutral (denied/cancelled). Giữ lại kiểm tra error text dùng class theo tool status và wrapping an toàn. Không đổi component, dữ liệu journal hoặc execution behavior.
+
+
+### Execution-journal valid-fixture alignment — 28/12/2026
+
+Quality checks #319 passed `check:ui-consistency` after the syntax repair but the valid self-test fixture was rejected. Đối chiếu cho thấy style mappings Warning/Neutral đã có trong fixture; lỗi thật là fixture dùng text tĩnh `Tool error detail`, trong khi source assertion yêu cầu `{tool.errorMessage}` đúng như component `AgentTasksPage.tsx`. Đã đổi fixture theo đúng interpolation của component; giữ nguyên assertion và negative fixture bắt việc error text quay lại class Success.

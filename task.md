@@ -2037,6 +2037,7 @@ Acceptance:
 ### CI source-check repair — execution-journal assertion — 28/12/2026
 - [x] Remove the dangling assertion message that caused SyntaxError in `check-ui-consistency.mjs`.
 - [x] Keep the journal semantic check intact and explicitly validate Warning/Info/Success/Danger/Neutral label colors plus outcome-specific error text.
+- [x] Align the valid journal fixture with the component's actual `{tool.errorMessage}` interpolation so the positive test exercises the real source contract.
 
 ### P2 — Computer Control state and approval announcements — 28/12/2026
 - [x] Announce Control enabled/disabled and Emergency Stop state changes through a polite status region; hide the decorative state dot from assistive technology.
