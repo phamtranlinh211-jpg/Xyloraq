@@ -223,11 +223,16 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 **Boundary:** this is source-token consistency, not a frame-time or CPU/GPU profile. Reduced-motion selector and OS behavior are covered separately; runtime Windows motion perception and emergency-stop immediacy still require manual review.
 
 ### P3 — Motion system
-- [~] Define duration/easing/distance tokens and use CSS first for simple hover, focus, pressed, menu, toast and panel transitions. Core titlebar, cards, composer, tasks, progress, dialogs, toast and MCP server interactions are tokenized; remaining feature-specific literals and profiling remain open.
-- [~] Add subtle purposeful transitions for navigation, dialog, sidebar, task progress and status changes. Core interactions now use shared tokens; Emergency Stop has an explicit no-transition/no-hover-lift override. Feature profiling and runtime review remain open.
-- [~] Add OS and user motion preferences: Follow system honors Windows reduced motion, Reduced always minimizes animation, and explicit Full may override the OS setting. The selector is persisted; transition profiling and remaining feature-specific motion cleanup remain open.
-- [ ] Profile animated properties; prefer transform/opacity, avoid permanent particles/parallax/blur and avoid per-token chat animation.
-- [ ] Only evaluate Motion for React if shared-layout/gesture cases cannot be handled cleanly with CSS.
+**Status: SOURCE COMPLETE — 28/12/2026. Windows runtime profiling remains deferred and is not represented as passed.**
+- [x] Define shared duration/easing/distance tokens and use CSS for short hover/focus feedback and purposeful menu, dialog, toast, task and status transitions.
+- [x] Remove the sidebar width/min-width transition to avoid animating layout; sidebar collapse/expand is immediate.
+- [x] Remove box-shadow transitions from the composer and Agent task cards; keep their visual state changes but do not animate paint-heavy shadows.
+- [x] Animate Agent task progress with transform: scaleX(), clamp progress to 0–100%, and avoid per-frame width/layout changes.
+- [x] Remove backdrop-filter blur from the search modal, Terminal/developer approval and MCP consent overlays; retain readable tinted backdrops.
+- [x] Preserve immediate Stop response behavior and keep continuous spinners only for genuine ongoing work.
+- [x] Pass the validated Follow system / Reduced / Full preference into Chat auto-scroll; explicit Full overrides OS reduced-motion, while Reduced and Follow system behave as configured.
+- [x] Keep the implementation CSS-first; no React Motion dependency is justified by the current interaction model.
+- [!] Measure Windows WebView2 frame time, CPU/GPU, memory and real keyboard/reduced-motion perception on a representative Windows 10/11 machine. Source review is not a runtime performance benchmark.
 
 ### P4 — Architecture and performance
 - [ ] Split App orchestration from chat/provider/project/preference/notification domain state.
