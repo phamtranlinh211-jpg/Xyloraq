@@ -72,7 +72,7 @@ export function useConversationActions({
   const startNewChat = useCallback(async () => {
     if (activeRequestId) {
       const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
+      await invokeTyped(invoke, "cancel_provider_request", { requestId: activeRequestId }).catch(() => false);
     }
 
     try {
