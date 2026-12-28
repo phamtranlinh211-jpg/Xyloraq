@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, appPreferences, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -159,33 +159,39 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     'The notification button must not show a false unread indicator.');
   requireCheck(titleBar.includes('title="Search (Ctrl+K / ⌘K)"'),
     'The title-bar Search action must disclose the Ctrl/Cmd+K shortcut.');
-  requireCheck(app.includes('function readMotionPreference(): MotionPreference')
-    && app.includes('stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"')
-    && app.includes('useState<MotionPreference>(readMotionPreference)')
-    && app.includes('document.documentElement.dataset.motionPreference = motionPreference')
-    && app.includes('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)')
+  requireCheck(app.includes('import { useAppPreferences } from "./lib/useAppPreferences";')
+    && app.includes('} = useAppPreferences();')
+    && !app.includes('function readMotionPreference(): MotionPreference')
+    && !app.includes('function readThemePreference(): ThemePreference')
+    && !app.includes('function readSidebarCollapsed(): boolean')
+    && appPreferences.includes('export function useAppPreferences()')
+    && appPreferences.includes('function readMotionPreference(): MotionPreference')
+    && appPreferences.includes('stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"')
+    && appPreferences.includes('useState<MotionPreference>(readMotionPreference)')
+    && appPreferences.includes('document.documentElement.dataset.motionPreference = motionPreference')
+    && appPreferences.includes('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)')
     && secondaryPage.includes('<strong>Motion</strong>')
     && secondaryPage.includes('aria-label="Motion preference"')
     && secondaryPage.includes('<option value="system">Follow system</option>')
     && secondaryPage.includes('<option value="reduced">Reduced</option>')
     && secondaryPage.includes('<option value="full">Full</option>')
     && secondaryPage.includes('Full motion overrides the Windows reduced-motion preference.'),
-    'Motion preference must offer validated Follow system/Reduced/Full choices, persist safely and explain the Full override.');
+    'Motion preference must live in the preference hook, offer validated Follow system/Reduced/Full choices and persist safely.');
   requireCheck(styles.includes(':root[data-motion-preference="reduced"]')
     && styles.includes(':root:not([data-motion-preference="full"])')
     && styles.includes('@media (prefers-reduced-motion: reduce)')
     && styles.includes('animation: none !important;')
     && styles.includes('transition-duration: 0.01ms !important;'),
     'Explicit Reduced and OS Follow system must reduce motion while explicit Full may override the OS request.');
-  requireCheck(app.includes('function readThemePreference(): ThemePreference')
-    && app.includes('stored === "system" || stored === "light" || stored === "dark" ? stored : "light"')
-    && app.includes('function readSidebarCollapsed(): boolean')
-    && app.includes('window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true"')
-    && app.includes('useState<boolean>(readSidebarCollapsed)')
-    && app.includes('useState<ThemePreference>(readThemePreference)')
-    && app.includes('window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference)')
-    && app.includes('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))'),
-    'Theme preference and collapsed-sidebar state must be restored/validated and persisted using safe local preferences.');
+  requireCheck(appPreferences.includes('function readThemePreference(): ThemePreference')
+    && appPreferences.includes('stored === "system" || stored === "light" || stored === "dark" ? stored : "light"')
+    && appPreferences.includes('function readSidebarCollapsed(): boolean')
+    && appPreferences.includes('window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true"')
+    && appPreferences.includes('useState<boolean>(readSidebarCollapsed)')
+    && appPreferences.includes('useState<ThemePreference>(readThemePreference)')
+    && appPreferences.includes('window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference)')
+    && appPreferences.includes('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))'),
+    'Theme and collapsed-sidebar preferences must be restored, validated and persisted inside the focused preference hook.');
   requireCheck(app.includes('function readLastWorkspaceIdentifier(storageKey: string): string | null')
     && app.includes('const preferredConversationId = readLastWorkspaceIdentifier(LAST_CONVERSATION_STORAGE_KEY)')
     && app.includes('const preferredProjectId = readLastWorkspaceIdentifier(LAST_PROJECT_STORAGE_KEY)')
@@ -480,17 +486,24 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    appPreferences: `function readThemePreference(): ThemePreference { const stored = window.localStorage.getItem(THEME_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "light" || stored === "dark" ? stored : "light"; }
+function readMotionPreference(): MotionPreference { const stored = window.localStorage.getItem(MOTION_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"; }
+function readSidebarCollapsed(): boolean { return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true"; }
+export function useAppPreferences() {
+const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
+const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
+const [motionPreference, setMotionPreference] = useState<MotionPreference>(readMotionPreference);
+document.documentElement.dataset.motionPreference = motionPreference;
+window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference);
+window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference);
+window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed));
+}`,
     paletteSearch: `export function normalizePaletteText(value) { return value.normalize("NFD").replace(/[đĐ]/g, "d").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim(); }
 export function scorePaletteMatch(query, values) { const token = query; const field = values[0] ?? ""; if (field === token) return 100; if (field.startsWith(token)) return 88; if (token.length >= 3) return 20; return 0; }
 export function rankPaletteItems(items, getSearchFields, query) { const normalizedQuery = normalizePaletteText(query); if (!normalizedQuery) return items; return items.map((item, index) => ({ item, index, score: scorePaletteMatch(normalizedQuery, getSearchFields(item)) })).filter((entry) => entry.score > 0).sort((left, right) => right.score - left.score || left.index - right.index).map((entry) => entry.item); }`,
     computerControl: '<div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"><span className="computer-state-dot" aria-hidden="true"></span>Control disabled</div><div className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"><span id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true">One-time approval</span></div><div className="computer-result" role="status" aria-live="polite" aria-atomic="true">Input dispatched</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: 'const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0; <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div><button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
-    app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";\nconst SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";\nfunction readMotionPreference(): MotionPreference { try { const stored = window.localStorage.getItem(MOTION_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"; } catch { return "system"; } }
-const motionPreference = useState<MotionPreference>(readMotionPreference);
-document.documentElement.dataset.motionPreference = motionPreference;
-window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference);
-function readThemePreference(): ThemePreference { try { const stored = window.localStorage.getItem(THEME_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "light" || stored === "dark" ? stored : "light"; } catch { return "light"; } }\nfunction readSidebarCollapsed(): boolean { try { return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true"; } catch { return false; } }\nuseState<boolean>(readSidebarCollapsed); useState<ThemePreference>(readThemePreference);\nwindow.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference);\nwindow.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed));
-function readLastWorkspaceIdentifier(storageKey: string): string | null { try { const stored = window.localStorage.getItem(storageKey); return stored?.trim() ? stored : null; } catch { return null; } }
+    app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nfunction readLastWorkspaceIdentifier(storageKey: string): string | null { try { const stored = window.localStorage.getItem(storageKey); return stored?.trim() ? stored : null; } catch { return null; } }
 const preferredConversationId = readLastWorkspaceIdentifier(LAST_CONVERSATION_STORAGE_KEY);
 const preferredProjectId = readLastWorkspaceIdentifier(LAST_PROJECT_STORAGE_KEY);
 const savedConversation = preferredConversationId ? conversationList.find((conversation) => conversation.id === preferredConversationId) : undefined;
@@ -599,11 +612,11 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Library import command cannot navigate to Library', { ...fixture, app: fixture.app.replace('navigate("library")', 'navigate("chat")') }],
     ['action result cannot run', { ...fixture, app: fixture.app.replace('onClick={() => runSearchAction(action.id)}', 'onClick={() => navigate("chat")}') }],
     ['search shortcut not disclosed', { ...fixture, titleBar: fixture.titleBar.replace('title="Search (Ctrl+K / ⌘K)"', 'title="Search"') }],
-    ['theme preference not restored', { ...fixture, app: fixture.app.replace('function readThemePreference(): ThemePreference', 'function missingThemePreference(): ThemePreference') }],
-    ['sidebar preference not restored', { ...fixture, app: fixture.app.replace('function readSidebarCollapsed(): boolean', 'function missingSidebarPreference(): boolean') }],
-    ['unsafe unvalidated theme preference', { ...fixture, app: fixture.app.replace('stored === "system" || stored === "light" || stored === "dark" ? stored : "light"', 'stored as ThemePreference') }],
-    ['theme preference not persisted', { ...fixture, app: fixture.app.replace('window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference)', 'window.localStorage.setItem("theme", themePreference)') }],
-    ['sidebar state not persisted', { ...fixture, app: fixture.app.replace('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))', 'window.localStorage.setItem("sidebar", String(sidebarCollapsed))') }],
+    ['theme preference not restored', { ...fixture, appPreferences: fixture.appPreferences.replace('function readThemePreference(): ThemePreference', 'function missingThemePreference(): ThemePreference') }],
+    ['sidebar preference not restored', { ...fixture, appPreferences: fixture.appPreferences.replace('function readSidebarCollapsed(): boolean', 'function missingSidebarPreference(): boolean') }],
+    ['unsafe unvalidated theme preference', { ...fixture, appPreferences: fixture.appPreferences.replace('stored === "system" || stored === "light" || stored === "dark" ? stored : "light"', 'stored as ThemePreference') }],
+    ['theme preference not persisted', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference)', 'window.localStorage.setItem("theme", themePreference)') }],
+    ['sidebar state not persisted', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))', 'window.localStorage.setItem("sidebar", String(sidebarCollapsed))') }],
     ['last conversation restore not validated', { ...fixture, app: fixture.app.replace('conversationList.find((conversation) => conversation.id === preferredConversationId)', 'conversationList[0]') }],
     ['last project restore not validated', { ...fixture, app: fixture.app.replace('projectList.find((project) => project.id === preferredProjectId)', 'projectList[0]') }],
     ['workspace IDs written before restore completes', { ...fixture, app: fixture.app.replace('if (!workspaceRestoreComplete) return;', 'if (false) return;') }],
@@ -619,8 +632,8 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['MCP approval state hidden', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('<span className="status-chip pending">Pending</span>', '') }],
     ['MCP history status hidden', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('{entry.status}', '"Recorded"') }],
     ['project name title tooltip missing at desktop narrow width', { ...fixture, secondaryPage: fixture.secondaryPage.replace('<h3 title={project.name}>{project.name}</h3>', '<h3>{project.name}</h3>') }],
-    ['motion preference not validated', { ...fixture, app: fixture.app.replace('stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"', 'stored as MotionPreference') }],
-    ['motion preference not persisted', { ...fixture, app: fixture.app.replace('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)', 'window.localStorage.setItem("motion", motionPreference)') }],
+    ['motion preference not validated', { ...fixture, appPreferences: fixture.appPreferences.replace('stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"', 'stored as MotionPreference') }],
+    ['motion preference not persisted', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)', 'window.localStorage.setItem("motion", motionPreference)') }],
     ['Motion settings control missing', { ...fixture, secondaryPage: fixture.secondaryPage.replace('aria-label="Motion preference"', 'aria-label="Animation preference"') }],
     ['Follow system no longer honors OS reduced motion', { ...fixture, styles: fixture.styles.replace(':root:not([data-motion-preference="full"])', ':root') }],
     ['explicit Reduced motion no longer applies', { ...fixture, styles: fixture.styles.replace(':root[data-motion-preference="reduced"]', ':root[data-motion-preference="system"]') }],
@@ -701,6 +714,7 @@ const pkg = JSON.parse(read('package.json'));
 const errors = validateUiConsistency({
   version: pkg.version,
   app: read('src/App.tsx'),
+  appPreferences: read('src/lib/useAppPreferences.ts'),
   paletteSearch: read('src/lib/paletteSearch.mjs'),
   terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
   agentTasksPage: read('src/components/AgentTasksPage.tsx'),
