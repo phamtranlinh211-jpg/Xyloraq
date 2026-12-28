@@ -2176,3 +2176,12 @@ Thứ tự hiện tại vẫn là mở/khôi phục project theo `openProject`, 
 Các nhánh Chat, Computer Control, Tasks và SecondaryPage giữ nguyên dữ liệu/callback. Terminal vẫn được mount thường trực trong lớp riêng và chỉ đổi `display` theo trang hiện tại để không làm mất PTY/session khi người dùng chuyển trang. Không bật lazy loading, không thêm state library, không đổi IPC hay trình tự điều hướng.
 
 Đã bổ sung source contract và negative fixtures trong `scripts/check-ui-consistency.mjs` để giữ ranh giới renderer và bảo vệ việc Terminal luôn mounted. Chưa chạy checker, typecheck, build hoặc test theo kế hoạch gom kiểm tra một lần; tương thích kiểu trang và hành vi UI/native vẫn cần xác nhận trong lượt nghiệm thu cuối.
+
+
+### P4 — Projects feature boundary — 28/12/2026
+
+Đã tách phần giao diện Projects, chọn thư mục, form tạo project, danh sách project và permission panel sang `src/components/ProjectsPage.tsx`. `SecondaryPage` chỉ còn nhận một object `projectsPage`, không còn giữ các callback tạo/mở project riêng lẻ.
+
+Để không làm mất bản nháp form khi chuyển qua lại giữa Projects, Accounts, Library và Settings, `ProjectsPage` vẫn được giữ mount trong `SecondaryPage`; khi không hoạt động, component trả về `null`. Vì vậy nội dung và `ProjectPermissionPanel` không được mount ở trang khác, nhưng state form vẫn còn. Luồng thành công giữ nguyên thứ tự: tạo record, reset form, rồi gọi callback mở project hiện có.
+
+Đã thêm source guard và negative fixtures cho ranh giới component, giữ state, thứ tự tạo/mở project và việc chỉ mount permission panel khi Projects đang hoạt động. Chưa chạy checker/typecheck/build/test; các phần tương tác cần xác nhận trong lượt nghiệm thu tổng hợp.

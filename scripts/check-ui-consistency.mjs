@@ -216,9 +216,27 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, projectsPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
+  requireCheck(app.includes('projectsPage: {')
+    && app.includes('onChooseProjectFolder: chooseProjectFolder,')
+    && app.includes('onCreateProject: createProject,')
+    && app.includes('onSelectProject: openProject,')
+    && secondaryPage.includes('import ProjectsPage, { type ProjectsPageProps } from "./ProjectsPage";')
+    && secondaryPage.includes('projectsPage: Omit<ProjectsPageProps, "active">;')
+    && secondaryPage.includes('<ProjectsPage active={page === "projects"} {...projectsPage} />')
+    && !secondaryPage.includes('const [projectFormOpen')
+    && !secondaryPage.includes('async function submitProject(')
+    && projectsPage.includes('export interface ProjectsPageProps')
+    && projectsPage.includes('const [projectFormOpen, setProjectFormOpen] = useState(false);')
+    && projectsPage.includes('if (!active) return null;')
+    && projectsPage.includes('await onCreateProject(projectName.trim(), selectedFolder.path, projectInstructions.trim())')
+    && projectsPage.includes('setProjectFormOpen(false);')
+    && projectsPage.includes('setSelectedFolder(null);')
+    && projectsPage.includes('await onSelectProject(project.id);')
+    && projectsPage.includes('<ProjectPermissionPanel projectId={project.id} runtimeReady={runtimeReady} onToast={onToast} />'),
+    'Projects page UI and registration flow must live in an always-mounted feature component, retain its draft state across secondary-page switches, and mount permission panels only while active.');
   requireCheck(app.includes('import AppPageContent, { type AppPageContentProps } from "./components/AppPageContent";')
     && app.includes('<AppPageContent')
     && !app.includes('<main className="main-panel">')
@@ -1006,11 +1024,21 @@ const searchResultAnnouncement = normalizedSearchQuery ? (searchResultCount === 
 function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); else if (actionId === "open-project-terminal" && activeProjectId) void openProjectInTerminal(activeProjectId).catch(() => {}); else if (actionId === "return-personal-workspace") returnToPersonalWorkspace(); else if (actionId === "import-library-files") { navigate("library"); void importLibraryFiles().catch((error) => showToast(errorText(error))); } else if (actionId === "theme-light") setThemePreference("light"); else if (actionId === "theme-dark") setThemePreference("dark"); else if (actionId === "theme-system") setThemePreference("system"); }
 <button data-search-result="true" onClick={() => runSearchAction(action.id)} />`,
     terminalWorkspace: `import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "create_terminal_session", { request }); void invokeTyped(invoke, "run_prepared_project_check", { proposalId }); const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span><section className="developer-tool-card" aria-busy={checksBusy}><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">Inspecting project...</div><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div></section>`, 
-    secondaryPage: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version }); accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
+    secondaryPage: `import { invokeTyped } from "../lib/tauriCommands"; import ProjectsPage, { type ProjectsPageProps } from "./ProjectsPage"; void invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version }); accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
+interface SecondaryPageProps { projectsPage: Omit<ProjectsPageProps, "active">; }
+<ProjectsPage active={page === "projects"} {...projectsPage} />
 <div className="section-toolbar"></div>
 <strong>Motion</strong><small>Full motion overrides the Windows reduced-motion preference.</small>
 <select aria-label="Motion preference" value={motionPreference}><option value="system">Follow system</option><option value="reduced">Reduced</option><option value="full">Full</option></select>
 <div className="project-card-title"><h3 title={project.name}>{project.name}</h3><span className="local-tag">LOCAL</span></div>`,
+    projectsPage: `export interface ProjectsPageProps { active: boolean; projects: ProjectRecord[]; runtimeReady: boolean; onChooseProjectFolder: () => Promise<WorkspaceFolder | null>; onCreateProject: (name: string, rootPath: string, instructions: string) => Promise<ProjectRecord>; onSelectProject: (projectId: string) => Promise<void>; }
+export default function ProjectsPage({ active, projects, runtimeReady, onToast, onChooseProjectFolder, onCreateProject, onSelectProject }: ProjectsPageProps) {
+const [projectFormOpen, setProjectFormOpen] = useState(false);
+async function chooseFolder() { const folder = await onChooseProjectFolder(); if (folder) setSelectedFolder(folder); }
+async function submitProject(event: FormEvent<HTMLFormElement>) { const project = await onCreateProject(projectName.trim(), selectedFolder.path, projectInstructions.trim()); setProjectFormOpen(false); setProjectName(""); setProjectInstructions(""); setSelectedFolder(null); await onSelectProject(project.id); }
+if (!active) return null;
+<ProjectsPage><form onSubmit={submitProject}><button onClick={chooseFolder}>Browse</button></form><ProjectPermissionPanel projectId={project.id} runtimeReady={runtimeReady} onToast={onToast} /></ProjectsPage>
+}`,
     projectPermissionPanel: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "get_project_permissions", { projectId }); void invokeTyped(invoke, "set_project_permissions", { projectId, readAccess, writeAccess });`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
     sidebar: '<aside id="main-sidebar"><button aria-current={activePage === page ? "page" : undefined} aria-pressed={activeProjectId === project.id} aria-pressed={activeConversationId === conversation.id}>Accounts</button></aside>',
@@ -1049,6 +1077,10 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
   const unsafe = [
     ['App page rendering moved back into the shell', { ...fixture, app: fixture.app.replace('<AppPageContent', '<main className="main-panel"') }],
     ['Terminal page is no longer mounted while hidden', { ...fixture, appPageContent: fixture.appPageContent.replace('<TerminalWorkspace {...terminal} />', '') }],
+    ['Projects page unmounts during secondary-page navigation', { ...fixture, secondaryPage: fixture.secondaryPage.replace('<ProjectsPage active={page === "projects"} {...projectsPage} />', '{page === "projects" && <ProjectsPage active={page === "projects"} {...projectsPage} />}') }],
+    ['Projects page loses local form state', { ...fixture, projectsPage: fixture.projectsPage.replace('const [projectFormOpen, setProjectFormOpen] = useState(false);', '') }],
+    ['Project creation no longer opens the created workspace', { ...fixture, projectsPage: fixture.projectsPage.replace('await onSelectProject(project.id);', 'setProjectFormOpen(false);') }],
+    ['Project permission panel mounts outside the active Projects page', { ...fixture, projectsPage: fixture.projectsPage.replace('if (!active) return null;', 'if (false) return null;') }],
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
     ['stale global page name', { ...fixture, app: fixture.app.replace('accounts: "Accounts"', 'accounts: "List Account"') }],
     ['stale sidebar name', { ...fixture, sidebar: 'List Account' }],
@@ -1232,6 +1264,7 @@ const errors = validateUiConsistency({
   computerControl: read('src/components/ComputerControlPanel.tsx'),
   projectPermissionPanel: read('src/components/ProjectPermissionPanel.tsx'),
   secondaryPage: read('src/components/SecondaryPage.tsx'),
+  projectsPage: read('src/components/ProjectsPage.tsx'),
   titleBar: read('src/components/TitleBar.tsx'),
   sidebar: read('src/components/Sidebar.tsx'),
   chatWorkspace: read('src/components/ChatWorkspace.tsx'),

@@ -405,6 +405,17 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** this moves only page rendering. App retains shared state and routing; feature components retain their own local state. No page props, IPC commands, project-open ordering, page transitions or Terminal lifecycle semantics are intentionally changed.
 
+#### P4 slice 27 — Projects feature boundary — 28/12/2026
+- [x] Extract project registration, folder selection, form state, project cards and per-project permission panels into `src/components/ProjectsPage.tsx`.
+- [x] Pass the Projects domain callbacks and records through one `projectsPage` prop object; keep the generic `SecondaryPage` interface free of the individual project command callbacks.
+- [x] Preserve create semantics: create the record, clear the successful form draft, then open the created project through the existing `onSelectProject` callback.
+- [x] Keep `ProjectsPage` mounted while `SecondaryPage` switches among secondary routes; return no DOM while inactive so the form draft is retained without mounting permission panels in the background.
+- [x] Preserve existing project card copy, metadata, empty state and local-only permission disclosure; do not change backend commands or project access policy.
+- [x] Extend the UI consistency checker with project-state ownership, persistent mounting, successful-create ordering and active-only permission-panel fixtures.
+- [!] TypeScript/Vite build, project form interaction, permission panel loading and route-switch behavior remain for the single deferred verification pass; no tests were run in this source-editing round.
+
+**Boundary:** this is a feature-component extraction. Project creation/opening authority remains in `useProjectActions`; the component retains only its page-local form state and view. No project files are copied or granted to an Agent by this change.
+
 ### P5 — Automated tests and accessibility
 - [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.
 - [ ] Add Tauri E2E coverage with WebdriverIO @wdio/tauri-service for core native workflows.
