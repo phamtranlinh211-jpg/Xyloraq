@@ -884,7 +884,14 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && pluginsPanel.includes('<span className="status-chip pending">Pending</span>')
     && pluginsPanel.includes('{entry.status}'),
     'MCP configured, connected, trusted, tools-enabled and per-call approval states must remain explicitly distinct.');
-  requireCheck(hasReadableThemeTokens(styles),
+  requireCheck(pluginsPanel.includes('if (event.key === "Escape")')
+    && pluginsPanel.includes('event.preventDefault();')
+    && pluginsPanel.includes('setPendingConnectServer(null);')
+    && pluginsPanel.includes('if (event.key !== "Tab") return;')
+    && pluginsPanel.includes('mcpLaunchReturnFocusRef.current = null;')
+    && pluginsPanel.includes('returnTarget.focus();'),
+    'The MCP launch dialog must close on Escape, keep Tab focus inside, and return focus to its invoker or safe fallback.');
+    requireCheck(hasReadableThemeTokens(styles),
     'Light and dark primary, muted, faint and accent-strong text tokens must achieve at least 4.5:1 against all six configured application surfaces.');
   requireCheck(styles.includes('var(--focus-ring)') && styles.includes(':focus-visible'),
     'Shared controls must retain the semantic keyboard focus ring.');
@@ -1190,7 +1197,7 @@ if (!active) return null;
       <small>Configured · {server.connected ? "Connected" : "Disconnected"}</small>
       <small>{server.trusted ? "Trusted" : "Not trusted"} · Tools {server.enabled ? "enabled" : "disabled"}</small>
       <span className="extension-state-dot" aria-hidden="true" />
-      <span className="status-chip pending">Pending</span>{entry.status}<div className="extension-panel-heading"></div><div className="extension-subsection-heading"></div><button aria-expanded={showServerForm} aria-controls="mcp-server-config-form">Add server</button><form id="mcp-server-config-form" hidden={!showServerForm}></form><button aria-pressed={selectedServerId === server.id}></button><button aria-pressed={selectedToolId === tool.id}></button>`,
+      <span className="status-chip pending">Pending</span>{entry.status}<div className="extension-panel-heading"></div><div className="extension-subsection-heading"></div><button aria-expanded={showServerForm} aria-controls="mcp-server-config-form">Add server</button><form id="mcp-server-config-form" hidden={!showServerForm}></form><button aria-pressed={selectedServerId === server.id}></button><button aria-pressed={selectedToolId === tool.id}></button><section role="dialog" aria-modal="true" aria-labelledby="mcp-launch-dialog-title" aria-describedby="mcp-launch-dialog-warning" onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setPendingConnectServer(null); return; } if (event.key !== "Tab") return; }}><button>Cancel</button></section><div>mcpLaunchReturnFocusRef.current = null; returnTarget.focus();</div>`,
     skillsCatalog: `import { errorText } from "./errorText"; import { invokeTyped } from "./tauriCommands";
 export function useSkillsCatalog({ runtimeReady, activeProjectId, onToast }) {
 const refreshSkills = async () => invokeTyped(invoke, "list_skills", { projectId: activeProjectId });
@@ -1339,6 +1346,7 @@ if (!active) return null;
         ['task-create disclosure loses expanded state', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-expanded={showCreate}', '') }],
         ['task-create disclosure target is removed', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('id="agent-task-create-form"', 'id="task-form"') }],
         ['MCP Add server disclosure loses controls relationship', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-controls="mcp-server-config-form"', '') }],
+    ['MCP launch dialog no longer closes on Escape', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('event.key === "Escape"', 'event.key === "Enter"') }],
         ['MCP selected server state is no longer exposed', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-pressed={selectedServerId === server.id}', '') }],
         ['model selector no longer announces selected model', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('AI model:', '') }],
         ['hidden disclosure form can become visible from author display rules', { ...fixture, styles: fixture.styles.replace('.task-create-card[hidden], .extension-form-card[hidden] { display: none !important; }', '') }],

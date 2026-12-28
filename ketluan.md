@@ -2234,3 +2234,10 @@ Sau khi tách `SettingsPage`, đã cập nhật App synthetic fixture để dùn
 P5 đã bắt đầu. Slice 1 cải thiện tên accessible ở Sidebar khi collapsed (New chat, điều hướng, Projects, Recents, profile), đặt tên cho Sidebar landmark/regions, thêm `aria-expanded` + `aria-controls` + stable hidden form target cho tạo Agent task và thêm server MCP, expose trạng thái selected của MCP server/tool bằng `aria-pressed`, đồng thời để model/work-mode selector đọc được lựa chọn hiện tại qua accessible name. CSS bổ sung quy tắc `display:none !important` cho hai target form `[hidden]` để style flex hiện có không vô tình làm lộ form khi đóng.
 
 Source consistency checker có thêm các điều kiện/negative fixtures cho accessible names, expanded state, controls relationship, selected state và hidden display. Không thay đổi quyền project, policy MCP, IPC hoặc command flow. Không chạy checker, tests, build hay typecheck. Axe/DOM tests, component tests, Tauri WebdriverIO E2E, visual regression và Windows Narrator vẫn là các hạng mục P5 tiếp theo; sẽ gom chạy/đánh giá theo yêu cầu test sau.
+
+
+### P5 — MCP launch dialog Escape and focus behavior — 28/12/2026
+
+Đã bổ sung nhánh `Escape` cho hộp thoại review tiến trình MCP: nhấn Escape gọi preventDefault, đóng trạng thái `pendingConnectServer` và thoát handler; nhánh Tab/Shift+Tab hiện có vẫn giữ nguyên. Effect cleanup tiếp tục trả focus về control đã mở dialog, hoặc vùng chi tiết server nếu invoker không còn khả dụng. Không có hành động start/stop process khi dismiss.
+
+Đã thêm source guard và fixture âm cho hồi quy bỏ Escape handler. Chưa chạy checker, test hay build; keyboard behavior và return-focus cần xác minh ở lượt kiểm tra tổng hợp.

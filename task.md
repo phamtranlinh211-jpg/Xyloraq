@@ -2327,3 +2327,12 @@ Acceptance:
 - [!] React component/browser accessibility scans, keyboard walkthroughs and Windows Narrator review are deferred; no test command was executed in this slice.
 
 **Boundary:** these are additive accessibility semantics and disclosure relationships; no IPC, permission, routing, provider, project, or MCP approval behavior is changed. Automated axe/DOM coverage and Tauri E2E infrastructure remain subsequent P5 slices.
+
+
+#### P5 slice 2 — MCP launch dialog Escape behavior — 28/12/2026
+- [x] Close the local MCP process launch confirmation when the user presses `Escape`.
+- [x] Preserve the existing Tab/Shift+Tab focus loop, cancel action and focus restoration to the invoker or server-detail fallback.
+- [x] Add source-checker coverage and a negative fixture that rejects removal of the Escape branch.
+- [!] Browser keyboard interaction and focus-restoration behavior remain unexecuted for the consolidated test pass.
+
+**Boundary:** Escape dismisses only the pre-launch confirmation; it does not start, stop, or otherwise affect an MCP process. User consent, exact command/argv review and explicit Start action remain unchanged.
