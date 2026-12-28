@@ -119,6 +119,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 **Boundary:** source variants and theme mappings are checked; color contrast and forced-colors rendering still need Windows screenshot review.
 
 ### P2 — Ctrl+K page-search keyboard navigation — 28/12/2026
+- [x] Align the positive regression fixture with the source `results` variable so it tests the actual `results[nextIndex].focus()` keyboard action.
 - [x] Keep the existing local page filter and navigation targets.
 - [x] Add ArrowDown/ArrowUp navigation from the search input through result buttons; wrap at either end.
 - [x] Add Home/End jump to the first/last result when a result has focus; Enter uses native button activation to open the focused page.

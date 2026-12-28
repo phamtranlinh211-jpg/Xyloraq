@@ -1395,3 +1395,8 @@ Quality checks #275 failed at the new danger-variant assertion because it referr
 - UI consistency checker có assertion và negative fixtures cho ArrowDown, selector result và keyboard-help copy.
 
 **Giới hạn phạm vi:** đây mới là bước keyboard selection cho page navigation. Chưa triển khai tìm Projects/Conversations/Actions, contextual commands hoặc shortcut palette đầy đủ. Cần kiểm tra thực tế keyboard/screen reader trên Windows trước khi coi P2 search accessibility là nghiệm thu hoàn tất.
+
+
+### Ctrl+K keyboard-navigation fixture alignment — 28/12/2026
+
+Quality checks #277 passed the ordinary source check but failed the UI-consistency self-test because the synthetic keyboard fixture used `searchResults` while the real App handler uses `results`; the checker intentionally asserts `results[nextIndex].focus()`. Đã đồng bộ positive fixture với đúng variable/querySelector structure của source. App implementation giữ nguyên; các negative fixtures cho thiếu ArrowDown, result marker và keyboard hint vẫn còn.

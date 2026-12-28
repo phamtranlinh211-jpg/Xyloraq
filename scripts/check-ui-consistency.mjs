@@ -177,12 +177,12 @@ if (process.argv.includes('--self-test')) {
     computerControl: '<button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button>',
     app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);
-const searchResults = activeDialog.querySelectorAll<HTMLButtonElement>("button[data-search-result=\"true\"]:not([disabled])");
+const results = Array.from(activeDialog.querySelectorAll<HTMLButtonElement>('button[data-search-result="true"]:not([disabled])'));
 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
   const nextIndex = 0;
-  searchResults[nextIndex].focus();
+  results[nextIndex].focus();
 }
-if (event.key === "Home" || event.key === "End") searchResults[0].focus();
+if (event.key === "Home" || event.key === "End") results[0].focus();
 <button type="button" data-search-result="true" onClick={() => navigate(page)} />
 ↑ ↓ Move · Home/End Jump · Enter Open · Esc Close`,
     terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button>`, 
