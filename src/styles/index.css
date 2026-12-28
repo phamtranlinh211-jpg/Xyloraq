@@ -1358,7 +1358,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .computer-approval-card { display: flex; flex-direction: column; gap: 9px; padding: 12px; margin-top: 14px; border: 1px solid color-mix(in srgb, var(--status-warning-foreground) 30%, var(--border)); border-radius: var(--radius-md); background: var(--status-warning-background); }
 .computer-approval-top { display: flex; align-items: center; justify-content: space-between; color: var(--status-warning-foreground); font-size: var(--type-metadata); font-weight: 800; }
 .computer-approval-top span { display: flex; align-items: center; gap: 5px; }
-.computer-approval-top button { display: inline-flex; padding: 2px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
+.computer-approval-top button { display: inline-flex; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-muted); cursor: pointer; transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
+.computer-approval-top button:hover { background: var(--surface-hover); color: var(--text); }
 .computer-approval-card > strong { color: var(--text-strong); font-size: var(--type-label); line-height: 1.55; overflow-wrap: anywhere; }
 .computer-approval-preview { max-height: 220px; overflow: auto; margin: 0; padding: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: 500 var(--type-metadata)/1.55 var(--font-family-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
 .computer-approval-card > small { color: var(--text-muted); font-size: var(--type-metadata); }

@@ -77,6 +77,12 @@
 
 Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs remain intentionally separate from ordinary UI copy.
 
+### P1 — Computer Control approval dismiss hit target — 28/12/2026
+- [x] Increase the icon-only “Discard prepared action” target from its compact icon-plus-padding size to a minimum 24×24 CSS px, with centered alignment and a tokenized subtle hover transition.
+- [x] Keep the existing accessible name and discard action behavior; add UI checker assertions and negative fixtures for both missing accessible name and undersized target.
+
+**Boundary:** CSS minimum and source accessible name are checked. Actual pointer hit area, spacing from the neighboring action and forced-colors appearance remain Windows runtime acceptance items.
+
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
 - [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
-export function validateUiConsistency({ version, app, terminalWorkspace, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, terminalWorkspace, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -53,6 +53,10 @@ export function validateUiConsistency({ version, app, terminalWorkspace, seconda
     && styles.includes('.eyebrow') && styles.includes('font-size: var(--type-metadata);')
     && styles.includes('.computer-approval-preview') && styles.includes('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);'),
     'Visible version, eyebrow and Computer Control approval text must use the shared readable metadata type token.');
+  requireCheck(styles.includes('.computer-approval-top button { display: inline-flex; min-width: 24px; min-height: 24px;')
+    && styles.includes('align-items: center; justify-content: center;')
+    && computerControl.includes('aria-label="Discard prepared action"'),
+    'The Computer Control discard action must retain an accessible name and a 24-by-24-pixel minimum hit target.');
   requireCheck(styles.includes('--focus-border: var(--accent-strong);')
     && styles.includes('--focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent);')
     && styles.includes('border-color: var(--focus-border)')
@@ -88,6 +92,7 @@ export function validateUiConsistency({ version, app, terminalWorkspace, seconda
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    computerControl: '<button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);`,
     terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);`, 
     secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }`,
@@ -99,7 +104,7 @@ if (process.argv.includes('--self-test')) {
     pluginsPanel: `<div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
       const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" />`,
-    styles: ':root { --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\n.status-dot.active { background: var(--status-success); }\\n.extension-state-dot.enabled { background: var(--status-success); }\\n.extension-state-dot.trusted { background: var(--status-warning); }\\n.computer-state-dot.active { background: var(--status-success); }\\n.developer-approval-icon { background: var(--status-warning-background); color: var(--status-warning-foreground); }\\n.version-pill { font: 600 var(--type-metadata) var(--font-family-sans); }\\n.eyebrow { font-size: var(--type-metadata); }\\n.computer-approval-preview { font: 500 var(--type-metadata)/1.55 var(--font-family-sans); }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
+    styles: ':root { --focus-border: var(--accent-strong); --focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent); }\\n.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }\\n.status-dot.active { background: var(--status-success); }\\n.extension-state-dot.enabled { background: var(--status-success); }\\n.extension-state-dot.trusted { background: var(--status-warning); }\\n.computer-state-dot.active { background: var(--status-success); }\\n.developer-approval-icon { background: var(--status-warning-background); color: var(--status-warning-foreground); }\\n.version-pill { font: 600 var(--type-metadata) var(--font-family-sans); }\\n.eyebrow { font-size: var(--type-metadata); }\\n.computer-approval-preview { font: 500 var(--type-metadata)/1.55 var(--font-family-sans); }\\n.computer-approval-top button { display: inline-flex; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }\\nbutton:focus-visible { outline: var(--focus-ring); }\\n@media (forced-colors: active) { :root { --focus-border: Highlight; --focus-shadow: none; } }\\n@media (prefers-reduced-motion: reduce) {}\\ninput:not([type="checkbox"]):not([type="radio"]):disabled, textarea:disabled, select:disabled {}',
     credentials: 'Add one in Accounts.',
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
@@ -118,6 +123,8 @@ if (process.argv.includes('--self-test')) {
     ['undersized version badge', { ...fixture, styles: fixture.styles.replace('font: 600 var(--type-metadata) var(--font-family-sans);', 'font: 600 9px var(--font-family-sans);') }],
     ['undersized eyebrow label', { ...fixture, styles: fixture.styles.replace('.eyebrow { font-size: var(--type-metadata); }', '.eyebrow { font-size: 9px; }') }],
     ['undersized Computer Control approval preview', { ...fixture, styles: fixture.styles.replace('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);', 'font: 500 10px/1.55 var(--font-family-sans);') }],
+    ['undersized Computer Control discard target', { ...fixture, styles: fixture.styles.replace('min-width: 24px; min-height: 24px;', 'min-width: 18px; min-height: 18px;') }],
+    ['unnamed Computer Control discard action', { ...fixture, computerControl: fixture.computerControl.replace('aria-label="Discard prepared action"', '') }],
     ['hard-coded form focus shadow', { ...fixture, styles: fixture.styles.replace('box-shadow: var(--focus-shadow)', 'box-shadow: 0 0 0 3px rgba(80,121,207,.08)') }],
     ['missing forced-colors focus fallback', { ...fixture, styles: fixture.styles.replace('--focus-shadow: none;', '--focus-shadow: 0 0 0 3px rgba(80,121,207,.08);') }],
     ['hard-coded extension status color', { ...fixture, styles: fixture.styles.replace('.extension-state-dot.enabled { background: var(--status-success); }', '.extension-state-dot.enabled { background: #3fa77b; }') }],
@@ -138,6 +145,7 @@ const errors = validateUiConsistency({
   version: pkg.version,
   app: read('src/App.tsx'),
   terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
+  computerControl: read('src/components/ComputerControlPanel.tsx'),
   secondaryPage: read('src/components/SecondaryPage.tsx'),
   titleBar: read('src/components/TitleBar.tsx'),
   sidebar: read('src/components/Sidebar.tsx'),

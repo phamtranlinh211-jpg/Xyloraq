@@ -1304,3 +1304,13 @@ GitHub Actions Quality checks #259–#264 đều dừng tại `npm run build`; c
 Giữ nguyên kích thước/scroll cap/wrapping của approval preview; không đổi bố cục, payload hoặc luồng approval. Code/JSON/argv/terminal output và các glyph/avatar nhỏ vẫn giữ kiểu compact có chủ đích. UI consistency checker có assertion và ba negative fixtures cho ba selector trên.
 
 **CI xác nhận trước thay đổi typography này:** Quality checks #265 trên commit `546d81e` đã PASS toàn bộ, bao gồm `npm run build` (TypeScript + Vite), các source check/self-test và `verify:v1-source`; Format Rust sources #226 cũng PASS. Windows build #268 vẫn đang chạy tại thời điểm cập nhật này, nên chưa ghi nhận installer acceptance. Typography commit mới cần CI riêng để xác nhận.
+
+
+### P1 — Computer Control approval dismiss hit target — 28/12/2026
+
+Đã nâng nút icon-only “Discard prepared action” trong card approval của Computer Control:
+- Vùng bấm có `min-width/min-height: 24px`, căn giữa biểu tượng, bỏ padding thừa làm hit target nhỏ khó đoán.
+- Hover dùng surface token và motion token; không thay đổi nhãn accessible, callback discard, approval lifetime hoặc luồng Execute.
+- UI consistency checker đọc `ComputerControlPanel.tsx`, kiểm tra accessible name và 24×24 CSS px, đồng thời có negative fixtures bắt thiếu tên hoặc giảm hit target xuống 18 px.
+
+**Giới hạn:** source-level contract đã có; pointer spacing, clickability thực tế và forced-colors vẫn cần kiểm tra trên Windows.
