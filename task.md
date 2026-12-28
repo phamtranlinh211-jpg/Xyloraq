@@ -364,6 +364,12 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Replace the workspace tool catalog's `unknown[]` result with `WorkspaceToolCatalogEntry[]`, matching the exact JSON fields emitted by the Rust catalog builder.
 - [x] Extend source checks and negative fixtures for both DTO regressions.
 - [!] TypeScript compile-time proof is still pending the single final build/typecheck pass.
+- [x] Make the checker compare Rust registration and map names bidirectionally, including a negative fixture for stray/unregistered map entries.
+
+#### P4 slice 20 — Bidirectional IPC parity — 28/12/2026
+- [x] Compare the set of commands in Rust `generate_handler!` and `TauriCommandMap` in both directions; reject duplicates, missing contracts and extra contracts.
+- [x] Build the synthetic checker fixture from its own typed-map command names and add a negative fixture for an unregistered contract.
+- [!] Do not treat source parity as argument/result type verification; keep the TypeScript build/typecheck in the deferred final pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
