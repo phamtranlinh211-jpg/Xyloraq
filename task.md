@@ -2170,3 +2170,11 @@ Acceptance:
 - [x] Preserve the regular tokenized transition for collapse/expand and keyboard-driven width changes.
 - [x] Add source checks and negative fixtures for drag state cleanup and the no-transition drag rule.
 - [!] Pointer behavior and Windows WebView2 feel remain to be confirmed in the consolidated acceptance pass.
+
+
+### P3 — Approval surface entry consistency — 28/12/2026
+- [x] Add a short opacity-only entrance for the Developer approval backdrop and a tokenized pop-in for its dialog content.
+- [x] Add the same brief pop-in to Agent Tasks, MCP and Computer Control approval cards when they appear.
+- [x] Keep approval handlers, confirmation order, buttons and action timing unchanged; motion is visual only.
+- [x] Add source guards and negative fixtures for the approval surface markup and motion rules.
+- [!] Verify Windows Reduced Motion and ensure the approval UI remains immediately operable during the visual entrance.
