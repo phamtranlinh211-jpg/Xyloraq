@@ -75,6 +75,7 @@ export default function AgentTasksPage({
   const taskProjectSelectRef = useRef<HTMLSelectElement | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const activeProjectName = projects.find((project) => project.id === activeProjectId)?.name ?? null;
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [planInFlight, setPlanInFlight] = useState(false);
   const [toolTurnInFlight, setToolTurnInFlight] = useState(false);
@@ -434,7 +435,7 @@ export default function AgentTasksPage({
   return (
     <div className="secondary-page">
       <div className="secondary-page-scroll">
-        <PageHeading className="secondary-page-heading" eyebrow="AGENT RUNTIME" title="Tasks" description="Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation always requires explicit approval." />
+        <PageHeading className="secondary-page-heading" eyebrow="AGENT RUNTIME" title="Tasks" description="Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation always requires explicit approval." context={activeProjectName} />
 
         {!selectedTask ? (
           <>
