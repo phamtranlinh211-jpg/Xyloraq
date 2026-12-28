@@ -1475,3 +1475,8 @@ Commit `73a5954` passed Quality checks #283 (including UI consistency check/self
 - Mọi lần đọc/ghi localStorage được try/catch; khi storage không khả dụng, app vẫn dùng startup fallback và state trong memory.
 
 **Giới hạn:** chỉ lưu ID project/conversation, không lưu content, credentials hay message previews. Chưa lưu panel width/layout; chưa có đồng bộ giữa nhiều Windows profiles/WebView origins. Runtime restore cần kiểm thử trên Windows với workspace có conversation, project rỗng, project/conversation bị xóa và localStorage unavailable.
+
+
+### Last-workspace restore fixture signature correction — 28/12/2026
+
+Quality checks #286 passed the source checker but the UI consistency self-test rejected its valid fixture. The new fixture modeled `readLastWorkspaceIdentifier(storageKey)` without the explicit TypeScript types, while the source contract checks for `readLastWorkspaceIdentifier(storageKey: string): string | null`. Đã khớp chữ ký fixture với source helper; không thay đổi restore logic.
