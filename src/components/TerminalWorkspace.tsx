@@ -24,6 +24,8 @@ import {
   X,
 } from "lucide-react";
 import type { ProjectRecord } from "../lib/types";
+import PageHeading from "./PageHeading";
+import PageStateNotice from "./PageStateNotice";
 
 const TERMINAL_PANEL_HEIGHT_STORAGE_KEY = "xyloraq.terminal-panel-height";
 const MIN_TERMINAL_PANEL_HEIGHT = 320;
@@ -57,6 +59,8 @@ interface TerminalWorkspaceProps {
   dark: boolean;
   visible: boolean;
   runtimeReady: boolean;
+  startSessionRequested: boolean;
+  onStartSessionRequestHandled: () => void;
   onToast: (message: string) => void;
 }
 
@@ -134,6 +138,8 @@ export default function TerminalWorkspace({
   dark,
   visible,
   runtimeReady,
+  startSessionRequested,
+  onStartSessionRequestHandled,
   onToast,
 }: TerminalWorkspaceProps) {
   const [selectedProjectId, setSelectedProjectId] = useState(activeProjectId ?? "");
@@ -552,6 +558,24 @@ export default function TerminalWorkspace({
     }
   }
 
+  useEffect(() => {
+    if (!startSessionRequested) return;
+    onStartSessionRequestHandled();
+    if (!selectedProjectId) {
+      onToast("Select a project in the Terminal toolbar before starting a session.");
+      return;
+    }
+    if (!runtimeReady) {
+      onToast("The native desktop runtime is required to start a Terminal session.");
+      return;
+    }
+    if (sessionRunning || sessionBusy) {
+      onToast("A Terminal session is already running or starting.");
+      return;
+    }
+    void startSession();
+  }, [startSessionRequested, selectedProjectId, runtimeReady, sessionRunning, sessionBusy, onStartSessionRequestHandled, onToast]); // startSession is a local event handler declared below.
+
   function appendResultToTerminal() {
     if (!result || !terminalRef.current) return;
     terminalRef.current.writeln(`\r\n\x1b[1;36m${result.commandLabel}\x1b[0m`);
@@ -561,17 +585,12 @@ export default function TerminalWorkspace({
 
   return (
     <section className="terminal-workspace">
-      <header className="terminal-page-header">
-        <div>
-          <span className="page-eyebrow">DEVELOPER ENVIRONMENT</span>
-          <h1>Terminal</h1>
-          <p>Interactive Windows shell, Git diagnostics and explicitly approved project checks.</p>
-        </div>
-        <div className="terminal-page-status">
-          <span className={`status-dot ${runtimeReady ? "connected" : "muted"}`} />
-          {runtimeReady ? "Native runtime ready" : "Desktop runtime required"}
-        </div>
-      </header>
+      <PageHeading className="terminal-page-header" eyebrow="DEVELOPER ENVIRONMENT" title="Terminal" description="Interactive Windows shell, Git diagnostics and explicitly approved project checks." trailing={<div className="terminal-page-status"><span className={`status-dot ${runtimeReady ? "connected" : "muted"}`} />{runtimeReady ? "Native runtime ready" : "Desktop runtime required"}</div>} />
+      {!runtimeReady ? (
+        <PageStateNotice kind="unavailable" title="Native desktop runtime required" description="Interactive shells and project diagnostics are available only in the installed Windows desktop app." />
+      ) : !projects.length ? (
+        <PageStateNotice kind="empty" title="No project workspace selected" description="Create a project and register an existing local folder before starting a Terminal session." />
+      ) : null}
 
       <div className="terminal-toolbar">
         <label className="terminal-select-wrap">
