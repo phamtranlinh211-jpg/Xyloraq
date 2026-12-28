@@ -1017,3 +1017,8 @@ Giữ nguyên chiều cao/padding/grid của các panel. Command, JSON/argv, cod
 Các nhãn và mô tả người dùng đọc được chuyển về 11–12 px semantic tokens. Các khối JSON/argv, command preview, terminal output và result payload vẫn giữ monospace compact vì đây là dữ liệu kỹ thuật có mật độ cao, không phải nội dung mô tả.
 
 **Giới hạn kiểm chứng:** thay đổi chỉ được xác nhận ở source hiện tại; chưa có screenshot Windows sau typography migration. Cần kiểm tra card wrapping, server names, model names, buttons và dialog overflow ở cửa sổ nhỏ trước khi coi P1 typography hoàn tất.
+
+
+### P1 — Shared card radius scale — 28/12/2026
+
+Đã đưa radius các surface chính về `--radius-lg` (12 px): Settings sections, Provider/Project cards, Agent task cards, Computer cards/control bar, Terminal developer cards, Extension forms, MCP server detail và Skill cards. Các nested surfaces (Skill preview, Provider account row, Project permission subpanel) dùng `--radius-md` (8 px). Border, padding, shadow và layout được giữ nguyên.
