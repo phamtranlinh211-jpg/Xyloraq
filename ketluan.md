@@ -1097,3 +1097,8 @@ Không thay đổi MCP consent gate, command/argv review, trust/enable state ho�
 - Extension search wrapper dùng border accent-strong và box-shadow focus-within khi input con nhận focus; input giữ nguyên kích thước, không chồng viền native.
 
 Không thay đổi kích thước, filtering, model selection hoặc extension tool search logic. Cần walkthrough Windows thật để xác nhận ring đủ rõ ở cả Light/Dark/forced-colors và không bị popover clipping.
+
+
+### P1 — Model/mode popover outside dismissal — 28/12/2026
+
+Model và mode popovers giờ đóng khi pointerdown ở ngoài trigger và vùng popover. Khi tương tác bên trong popover, listener không đóng panel; chọn model/mode hoặc nhấn Escape vẫn theo các handler hiện có. Khi bấm sang trigger còn lại, panel cũ đóng và panel mới mở trong cùng lượt tương tác. Không thêm role=menu hoặc arrow-key navigation vì các panel không được triển khai như ARIA menu; chúng giữ luồng Tab tự nhiên.
