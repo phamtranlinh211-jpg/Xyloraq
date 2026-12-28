@@ -50,8 +50,12 @@ impl DiagnosticsLogState {
     pub fn record_ui_action(&self, action: &str) -> Result<(), String> {
         if !matches!(
             action,
-            "navigate" | "new_chat" | "chat_submit" | "stop_generation"
-                | "search_open" | "diagnostics_preview"
+            "navigate"
+                | "new_chat"
+                | "chat_submit"
+                | "stop_generation"
+                | "search_open"
+                | "diagnostics_preview"
         ) {
             return Err("Unsupported UI diagnostic action.".to_string());
         }
@@ -260,25 +264,44 @@ fn is_allowed_operation(subsystem: &str, operation: &str) -> bool {
         "application" => matches!(operation, "startup" | "shutdown"),
         "ui" => matches!(
             operation,
-            "navigate" | "new_chat" | "chat_submit" | "stop_generation"
-                | "search_open" | "diagnostics_preview"
+            "navigate"
+                | "new_chat"
+                | "chat_submit"
+                | "stop_generation"
+                | "search_open"
+                | "diagnostics_preview"
         ),
         "provider" => matches!(
             operation,
-            "chat_stream" | "legacy_chat_stream" | "account_save" | "account_remove"
+            "chat_stream"
+                | "legacy_chat_stream"
+                | "account_save"
+                | "account_remove"
                 | "account_default"
         ),
         "agent" => matches!(operation, "run_start" | "approval_decision"),
         "mcp" => matches!(
             operation,
-            "connect" | "disconnect" | "trust_change" | "enabled_change" | "tool_execute"
-                | "agent_tool_execute" | "remove" | "approval_prepare" | "approval_decision"
+            "connect"
+                | "disconnect"
+                | "trust_change"
+                | "enabled_change"
+                | "tool_execute"
+                | "agent_tool_execute"
+                | "remove"
+                | "approval_prepare"
+                | "approval_decision"
         ),
         "terminal" => matches!(operation, "session_start" | "session_stop"),
         "computer" => matches!(
             operation,
-            "control_toggle" | "emergency_stop" | "screen_capture" | "ui_inspect"
-                | "approved_input" | "prepared_action_discard" | "action_prepare"
+            "control_toggle"
+                | "emergency_stop"
+                | "screen_capture"
+                | "ui_inspect"
+                | "approved_input"
+                | "prepared_action_discard"
+                | "action_prepare"
         ),
         "database" => matches!(
             operation,
@@ -517,7 +540,6 @@ pub async fn export_diagnostics(
     diagnostics.record(&operation_id, "diagnostics", "export", "succeeded", None);
     Ok(Some(destination.to_string_lossy().into_owned()))
 }
-
 
 #[tauri::command]
 pub fn record_ui_event(
