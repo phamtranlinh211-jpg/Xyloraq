@@ -25,6 +25,8 @@ import {
 import ProviderHubPanel from "./ProviderHubPanel";
 import ProjectPermissionPanel from "./ProjectPermissionPanel";
 import PluginsPanel from "./PluginsPanel";
+import PageHeading from "./PageHeading";
+import PageStateNotice from "./PageStateNotice";
 import type { AiModel, AttachmentRecord, MotionPreference, Page, ProjectRecord, ProviderAccount, ProviderStatus, SaveProviderAccountInput, StorageStatus, ThemePreference, WorkspaceFolder } from "../lib/types";
 
 interface SecondaryPageProps {
@@ -36,6 +38,15 @@ interface SecondaryPageProps {
   activeProjectId: string | null;
   openProjectCreateRequested: boolean;
   onProjectCreateRequestHandled: () => void;
+  workspaceReady: boolean;
+  workspaceLoadError: string | null;
+  onRetryWorkspace: () => void;
+  focusProviderSetupRequested: boolean;
+  onProviderSetupRequestHandled: () => void;
+  openMcpServerRequested: boolean;
+  onMcpServerRequestHandled: () => void;
+  scanSkillsRequested: boolean;
+  onScanSkillsRequestHandled: () => void;
   themePreference: ThemePreference;
   onThemePreferenceChange: (preference: ThemePreference) => void;
   motionPreference: MotionPreference;
@@ -102,6 +113,15 @@ export default function SecondaryPage({
   activeProjectId,
   openProjectCreateRequested,
   onProjectCreateRequestHandled,
+  workspaceReady,
+  workspaceLoadError,
+  onRetryWorkspace,
+  focusProviderSetupRequested,
+  onProviderSetupRequestHandled,
+  openMcpServerRequested,
+  onMcpServerRequestHandled,
+  scanSkillsRequested,
+  onScanSkillsRequestHandled,
   themePreference,
   onThemePreferenceChange,
   motionPreference,
@@ -280,11 +300,7 @@ export default function SecondaryPage({
   return (
     <div className="secondary-page">
       <div className="secondary-page-scroll">
-        <div className="secondary-page-heading">
-          <span className="eyebrow">{meta.eyebrow}</span>
-          <h1>{meta.title}</h1>
-          <p>{meta.description}</p>
-        </div>
+        <PageHeading className="secondary-page-heading" eyebrow={meta.eyebrow} title={meta.title} description={meta.description} />
 
         {page === "accounts" && (
           <>
@@ -297,6 +313,8 @@ export default function SecondaryPage({
             </div>
             <ProviderHubPanel
               runtimeReady={runtimeReady}
+              focusSetupRequested={focusProviderSetupRequested}
+              onFocusSetupRequestHandled={onProviderSetupRequestHandled}
               accounts={providerAccounts}
               models={models}
               loadingByAccount={providerModelsLoading}
@@ -313,8 +331,11 @@ export default function SecondaryPage({
           </>
         )}
 
-        {page === "projects" && (
-          <>
+        {page === "projects" && (!runtimeReady
+          ? <PageStateNotice kind="unavailable" title="Native workspace required" description="Projects are stored in the local desktop database. Open the Windows desktop app to load and manage them." />
+          : !workspaceReady
+            ? <PageStateNotice kind={workspaceLoadError ? "error" : "loading"} title={workspaceLoadError ? "Projects could not be loaded" : "Loading projects"} description={workspaceLoadError ?? "Restoring local project records and workspace metadata."} onRetry={workspaceLoadError ? onRetryWorkspace : undefined} />
+            : <>
             <div className="section-toolbar">
               <div className="toolbar-label">{projects.length} saved project{projects.length === 1 ? "" : "s"} · Local metadata</div>
               <button className="primary-button" type="button" onClick={() => setProjectFormOpen((open) => !open)}>
@@ -376,8 +397,11 @@ export default function SecondaryPage({
           </>
         )}
 
-        {page === "library" && (
-          <>
+        {page === "library" && (!runtimeReady
+          ? <PageStateNotice kind="unavailable" title="Native Library required" description="Library records are stored locally by the desktop app. Open Xyloraq on Windows to browse and import file references." />
+          : !workspaceReady
+            ? <PageStateNotice kind={workspaceLoadError ? "error" : "loading"} title={workspaceLoadError ? "Library could not be loaded" : "Loading Library"} description={workspaceLoadError ?? "Restoring local file-reference metadata."} onRetry={workspaceLoadError ? onRetryWorkspace : undefined} />
+            : <>
             <div className="section-toolbar">
               <div className="toolbar-label">{attachments.length} library item{attachments.length === 1 ? "" : "s"} · Metadata only</div>
               <button className="secondary-button" type="button" onClick={() => void importFiles()} disabled={libraryBusy}><Plus size={15} /> {libraryBusy ? "Opening..." : "Add files"}</button>
@@ -413,6 +437,10 @@ export default function SecondaryPage({
           <PluginsPanel
             runtimeReady={runtimeReady}
             activeProjectId={activeProjectId}
+            openServerFormRequested={openMcpServerRequested}
+            onOpenServerFormRequestHandled={onMcpServerRequestHandled}
+            scanSkillsRequested={scanSkillsRequested}
+            onScanSkillsRequestHandled={onScanSkillsRequestHandled}
             onToast={onToast}
           />
         )}
