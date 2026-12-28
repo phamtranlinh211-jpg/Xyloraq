@@ -338,6 +338,11 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Keep result ranking and workspace action dispatch in App; SearchPalette remains a presentation component.
 - [x] Update source checker to verify the controller owns key handlers, listener cleanup and return-focus behavior.
 - [!] Verify focus restoration after result selection/close and IME navigation behavior in the single final UI verification pass.
+#### P4 slice 16 — Global keyboard shortcuts — 28/12/2026
+- [x] Move Ctrl/Cmd+K, Ctrl/Cmd+Shift+N and F12 Emergency Stop listener into `useGlobalShortcuts`.
+- [x] Preserve editable-target guards, native-runtime guard for F12, typed emergency-stop command, custom stop event and existing toast messages.
+- [x] Keep listener registration and cleanup in one hook; App composes callbacks from search/conversation domains.
+- [!] Verify macOS/Windows modifier behavior, repeat handling and F12 stop event in the final runtime pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
