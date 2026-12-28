@@ -2146,3 +2146,13 @@ Checker `scripts/check-ui-consistency.mjs` đã được tăng cường: so sán
 
 Đã sửa parser đọc `TauriCommandMap` để nhận cả source nhiều dòng lẫn synthetic fixture rút gọn; fixture Rust handler hiện được sinh từ các tên command parse được. Đồng thời đánh lại số slice 20/21 để không trùng với P4 slice 19 Search Palette actions đã có trước đó.
 Chỉ sửa source/checker fixture; chưa chạy self-test theo yêu cầu hoãn kiểm tra.
+
+
+### P4 — Search Palette result model — 28/12/2026
+
+Đã thêm `src/lib/searchPaletteModel.ts`, chuyển query normalization, ranking, giới hạn số kết quả và live-announcement text khỏi `App.tsx`.
+- Model sử dụng lại `normalizePaletteText` và `rankPaletteItems` hiện có, giữ Vietnamese-aware matching và stable tie ordering.
+- Giữ nguyên giới hạn: projects 6, conversations 8, actions 9; pages vẫn hiển thị page matches theo matcher hiện tại; announcement text giữ nguyên cấu trúc và nội dung.
+- Không thêm React memoization và không thay thuật toán vì chưa có benchmark; helper là pure function để dễ kiểm tra riêng.
+
+Chưa chạy typecheck/build/self-test; cần xác minh matching, ordering, empty query và live announcement trong lượt kiểm tra cuối.
