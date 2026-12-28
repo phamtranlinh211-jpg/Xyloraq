@@ -2133,3 +2133,10 @@ Chưa chạy typecheck/build; cần xác minh action availability và side effec
 - Checker có guard và negative fixtures để phát hiện việc quay lại kiểu payload lỏng hoặc catalog không cấu trúc.
 
 Chưa chạy TypeScript build/typecheck hoặc checker theo kế hoạch hoãn test; đây mới là source-level contract refinement.
+
+
+### P4 — Bidirectional IPC parity checker — 28/12/2026
+
+Checker `scripts/check-ui-consistency.mjs` đã được tăng cường: so sánh tập lệnh Rust `generate_handler!` và `TauriCommandMap` theo cả hai chiều, phát hiện lệnh thiếu contract, contract thừa và tên bị trùng. Synthetic fixture giờ tự tạo Rust handler list từ typed map fixture; có negative fixture riêng cho contract không được Rust đăng ký.
+
+Đây chỉ là kiểm tra parity tên lệnh. Nó không thay thế TypeScript compiler trong việc chứng minh kiểu arguments/results khớp chữ ký Rust; vẫn để typecheck/build cho lượt xác minh tổng hợp.
