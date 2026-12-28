@@ -1692,3 +1692,13 @@ Quality #312 identified that the negative fixture `Terminal loading status is no
 - Warning `Manual recovery required` khi Task bị interrupted cũng được gắn `role="alert"`.
 - Không thay đổi việc chặn Run/Resume khi có outcome không chắc chắn, không tự replay side effect, không thay quyền approval.
 - UI consistency checker yêu cầu cả hai recovery panels có alert semantics; negative fixture đổi toàn bộ `role="alert"` thành `role="note"` để bảo vệ regression.
+
+
+### Tasks recovery alert de-duplication — 28/12/2026
+
+Đã giảm thông tin recovery trùng lặp khi một Task vừa interrupted vừa có tool outcome `unknown`:
+- Giữ inline context ngắn rằng Agent run dừng khi Xyloraq đóng; prior actions không được replay và phải resolve approval/verify uncertain outcome trước khi tiếp tục.
+- Xóa inline warning “Safe resume is blocked…” vì nội dung này trùng với assertive alert `Uncertain action outcome`.
+- Nếu có tool execution `unknown`, chỉ hiển thị alert “Uncertain action outcome”; alert “Manual recovery required” chỉ xuất hiện cho task interrupted **không** có unknown outcome.
+- Không thay điều kiện chặn Run/Resume, pending approval checks, backend recovery hoặc nguyên tắc không tự replay side effect.
+- Checker yêu cầu hai nhánh mutually exclusive; negative fixtures làm mất điều kiện `!unknown` và thử khôi phục duplicate inline message.

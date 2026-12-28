@@ -507,10 +507,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               <div className="task-detail-heading"><div><span className={`agent-task-status status-${selectedTask.task.status}`}>{statusLabel(selectedTask.task.status)}</span><h2>{selectedTask.task.title}</h2></div><span className="task-mode-tag">{selectedTask.task.mode.toUpperCase()}</span></div>
               <p className="task-goal-text">{selectedTask.task.goal}</p>
               {selectedTask.task.status === "interrupted" && latestRun?.status === "interrupted" && (
-                <div className="task-inline-warning"><ShieldCheck size={14} /> This Agent run was interrupted when Xyloraq closed. You can resume the same run only when the backend confirms there are no unknown tool outcomes or pending approvals. Any uncertain side effect blocks resume and is never replayed automatically.</div>
-              )}
-              {selectedTask.task.status === "interrupted" && selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (
-                <div className="task-inline-warning"><ShieldCheck size={14} /> Safe resume is blocked because at least one workspace action has an unknown outcome. Inspect the real project state before any manual recovery; Xyloraq will not repeat this action automatically.</div>
+                <div className="task-inline-warning"><ShieldCheck size={14} /> The Agent run stopped when Xyloraq closed. Previous tool actions are not replayed; resolve pending approvals and verify uncertain outcomes before continuing.</div>
               )}
               {planInFlight && ["paused", "cancelled"].includes(selectedTask.task.status) && (
                 <div className="task-inline-warning">
@@ -564,7 +561,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               && ["ready", "running", "paused"].includes(selectedTask.task.status)
               && <div className="task-complete-row"><span>All recorded plan steps are resolved. Review the result before closing this task.</span><button className="primary-button" type="button" disabled={!!busyAction} onClick={() => void taskAction("complete")}><Check size={14} /> Mark task complete</button></div>}
 
-            {selectedTask.task.status === "interrupted" && <div className="task-recovery-warning" role="alert"><AlertTriangle size={15} /><div><strong>Manual recovery required</strong><p>This task cannot be resumed automatically. Resolve any uncertain tool outcomes and create a reviewed continuation rather than replaying prior actions.</p></div></div>}
+            {selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert"><AlertTriangle size={15} /><div><strong>Manual recovery required</strong><p>This task cannot be resumed automatically. Resolve any uncertain tool outcomes and create a reviewed continuation rather than replaying prior actions.</p></div></div>}
 
             <section className="task-steps-section">
               <div className="section-subheading"><div><h2>Plan steps</h2><p>Steps are persistent and reviewed manually. A Run Agent request is managed by the Rust runtime and may execute up to five bounded workspace actions for the current step; it pauses for file-write approval and never runs a shell command or grants itself access.</p></div></div>
