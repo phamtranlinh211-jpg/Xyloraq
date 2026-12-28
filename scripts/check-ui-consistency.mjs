@@ -398,7 +398,8 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
   requireCheck(styles.includes('--focus-border: var(--accent-strong);')
     && styles.includes('--focus-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 10%, transparent);')
     && styles.includes('border-color: var(--focus-border)')
-    && styles.includes('box-shadow: var(--focus-shadow)'),
+    && styles.includes('box-shadow: var(--focus-shadow)')
+    && styles.includes('.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }'),
     'Form focus states must use shared theme-aware border and shadow tokens.');
   requireCheck(styles.includes('--focus-border: Highlight;') && styles.includes('--focus-shadow: none;'),
     'Windows forced-colors must replace decorative focus shadows with system-color focus borders.');
@@ -670,7 +671,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['prepared action approval region is unnamed', { ...fixture, computerControl: fixture.computerControl.replace('role="region" aria-labelledby="computer-approval-heading"', 'role="region"') }],
     ['one-time approval is not announced', { ...fixture, computerControl: fixture.computerControl.replace('id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true"', 'id="computer-approval-heading"') }],
     ['dispatched action result is not announced', { ...fixture, computerControl: fixture.computerControl.replace('className="computer-result" role="status" aria-live="polite" aria-atomic="true"', 'className="computer-result"') }],
-    ['hard-coded form focus shadow', { ...fixture, styles: fixture.styles.replace('box-shadow: var(--focus-shadow)', 'box-shadow: 0 0 0 3px rgba(80,121,207,.08)') }],
+    ['hard-coded form focus shadow', { ...fixture, styles: fixture.styles.replace('.field:focus { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }', '.field:focus { border-color: var(--focus-border); box-shadow: 0 0 0 3px rgba(80,121,207,.08); }') }],
     ['hard-coded Chat composer focus color', { ...fixture, styles: fixture.styles.replace('.composer:focus-within { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }', '.composer:focus-within { border-color: #c0cfee; box-shadow: 0 0 0 3px rgba(80,121,207,.08); }') }],
     ['Chat composer base elevation bypasses theme token', { ...fixture, styles: fixture.styles.replace('box-shadow: var(--elevation-composer);', 'box-shadow: 0 7px 25px rgba(36,50,78,.075);') }],
     ['dark Chat composer elevation token missing', { ...fixture, styles: fixture.styles.replace('--accent-strong: #8bb0fa; --elevation-composer: 0 7px 25px rgba(0, 0, 0, .24), 0 1px 2px rgba(0, 0, 0, .16); }', '--accent-strong: #8bb0fa; }') }],
