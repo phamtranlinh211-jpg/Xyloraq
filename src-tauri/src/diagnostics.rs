@@ -14,6 +14,7 @@ const MAX_LOG_BYTES: u64 = 1024 * 1024;
 const MAX_LOG_FILES: usize = 3;
 const MAX_RECENT_EVENTS: usize = 120;
 const MAX_READ_BYTES: u64 = 128 * 1024;
+const MAX_UI_EVENTS_PER_MINUTE: u32 = 90;
 
 /// Only operational metadata is accepted by this logger. Callers must never
 /// pass prompts, file contents, credentials, URLs, filesystem paths or errors.
@@ -21,6 +22,7 @@ const MAX_READ_BYTES: u64 = 128 * 1024;
 pub struct DiagnosticsLogState {
     path: Arc<PathBuf>,
     write_lock: Arc<Mutex<()>>,
+    ui_rate_limit: Arc<Mutex<(i64, u32)>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,7 +41,37 @@ impl DiagnosticsLogState {
         Self {
             path: Arc::new(log_path),
             write_lock: Arc::new(Mutex::new(())),
+            ui_rate_limit: Arc::new(Mutex::new((0, 0))),
         }
+    }
+
+    /// Record a fixed UI action without accepting page names, labels,
+    /// prompts, selectors, URLs or other caller-controlled content.
+    pub fn record_ui_action(&self, action: &str) -> Result<(), String> {
+        if !matches!(
+            action,
+            "navigate" | "new_chat" | "chat_submit" | "stop_generation"
+                | "search_open" | "diagnostics_preview"
+        ) {
+            return Err("Unsupported UI diagnostic action.".to_string());
+        }
+
+        let current_window = now_ms() / 60_000;
+        let Ok(mut rate_limit) = self.ui_rate_limit.lock() else {
+            return Err("The diagnostics rate limiter is unavailable.".to_string());
+        };
+        if rate_limit.0 != current_window {
+            *rate_limit = (current_window, 0);
+        }
+        if rate_limit.1 >= MAX_UI_EVENTS_PER_MINUTE {
+            return Err("The diagnostics event rate limit was reached.".to_string());
+        }
+        rate_limit.1 += 1;
+        drop(rate_limit);
+
+        let operation_id = Uuid::new_v4().to_string();
+        self.record(&operation_id, "ui", action, "succeeded", None);
+        Ok(())
     }
 
     /// Record a bounded operation lifecycle without serializing arguments,
@@ -106,6 +138,7 @@ impl DiagnosticsLogState {
         if Uuid::parse_str(operation_id).is_err()
             || !is_safe_identifier(subsystem, 32)
             || !is_safe_identifier(operation, 48)
+            || !is_allowed_operation(subsystem, operation)
             || !matches!(outcome, "started" | "succeeded" | "failed" | "cancelled")
         {
             return;
@@ -220,6 +253,41 @@ fn rotated_path(path: &Path, index: usize) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(format!(".{index}"));
     PathBuf::from(name)
+}
+
+fn is_allowed_operation(subsystem: &str, operation: &str) -> bool {
+    match subsystem {
+        "application" => matches!(operation, "startup" | "shutdown"),
+        "ui" => matches!(
+            operation,
+            "navigate" | "new_chat" | "chat_submit" | "stop_generation"
+                | "search_open" | "diagnostics_preview"
+        ),
+        "provider" => matches!(
+            operation,
+            "chat_stream" | "legacy_chat_stream" | "account_save" | "account_remove"
+                | "account_default"
+        ),
+        "agent" => matches!("run_start" | "approval_decision", operation),
+        "mcp" => matches!(
+            operation,
+            "connect" | "disconnect" | "trust_change" | "enabled_change" | "tool_execute"
+                | "agent_tool_execute" | "remove" | "approval_prepare" | "approval_decision"
+        ),
+        "terminal" => matches!(operation, "session_start" | "session_stop"),
+        "computer" => matches!(
+            operation,
+            "control_toggle" | "emergency_stop" | "screen_capture" | "ui_inspect"
+                | "approved_input" | "prepared_action_discard" | "action_prepare"
+        ),
+        "database" => matches!(
+            operation,
+            "backup" | "integrity_check" | "backup_verify" | "restore_stage" | "restore_cancel"
+        ),
+        "updater" => matches!(operation, "install"),
+        "diagnostics" => matches!(operation, "export"),
+        _ => false,
+    }
 }
 
 fn is_safe_identifier(value: &str, max_len: usize) -> bool {
@@ -448,4 +516,13 @@ pub async fn export_diagnostics(
     let operation_id = Uuid::new_v4().to_string();
     diagnostics.record(&operation_id, "diagnostics", "export", "succeeded", None);
     Ok(Some(destination.to_string_lossy().into_owned()))
+}
+
+
+#[tauri::command]
+pub fn record_ui_event(
+    diagnostics: State<'_, DiagnosticsLogState>,
+    action: String,
+) -> Result<(), String> {
+    diagnostics.record_ui_action(&action)
 }
