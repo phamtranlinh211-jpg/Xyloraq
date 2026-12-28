@@ -836,6 +836,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('button[aria-label="Tasks"]')
     && wdioE2eSpec.includes('expectNoAxeViolations(".secondary-page", "Tasks page")')
     && wdioE2eSpec.includes('$("#agent-task-create-form").isDisplayed(), false')
+    && wdioE2eSpec.includes('createTask.getAttribute("aria-expanded"), "false"')
     && wdioE2eSpec.includes('button[aria-label="Computer Control"]')
     && wdioE2eSpec.includes('expectNoAxeViolations(".computer-page", "Computer Control default state")')
     && wdioE2eSpec.includes('assert.equal(await controlState.getText(), "Control disabled")')
@@ -1621,7 +1622,7 @@ if (!active) return null;
     ['Tauri E2E loses idle Terminal workspace accessibility coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations(".terminal-workspace", "Idle Terminal workspace");', '') }],
     ['Terminal interactive host loses its named region role', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('role="region" aria-label="Interactive terminal"', 'aria-label="Interactive terminal"') }],
     ['Tauri E2E loses Tasks page accessibility coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations(".secondary-page", "Tasks page");', '') }],
-    ['Tasks E2E no longer verifies the create form stays closed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('getAttribute("aria-expanded"), "false"', 'getAttribute("aria-expanded"), "true"') }],
+    ['Tasks E2E no longer verifies the create form stays closed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('createTask.getAttribute("aria-expanded"), "false"', 'createTask.getAttribute("aria-expanded"), "true"') }],
     ['Computer Control E2E loses its safe-default axe audit', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations(".computer-page", "Computer Control default state");', '') }],
     ['Computer Control E2E allows a prepared action while disabled', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('assert.equal(await prepare.isEnabled(), false)', 'assert.equal(await prepare.isEnabled(), true)') }],
     ['Tauri E2E visual captures are not uploaded as artifacts', { ...fixture, wdioE2eWorkflow: fixture.wdioE2eWorkflow.replace('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9', '') }],
