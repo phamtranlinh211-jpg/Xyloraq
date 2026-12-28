@@ -1363,3 +1363,17 @@ Quality checks #272 trên commit `e0438e8` đã PASS, bao gồm `npm ci`, UI con
 ### Tasks/Terminal icon-action checker assertion correction — 28/12/2026
 
 Quality checks #273 failed in the new icon-action source assertion. Inspection showed the regex literal had an extra escape and the synthetic style fixture contained `..icon-action-button` instead of `.icon-action-button`, plus a missing dot before `.field:focus`. Đã sửa hai chi tiết ở checker; app component/CSS implementation không cần thay đổi thêm.
+
+
+### P1 — Semantic destructive button variants — 28/12/2026
+
+Source audit phát hiện hai class button được dùng nhưng chưa có CSS variant: `danger-button` (Terminal Stop / Project checks “Approve and run”) và `secondary-button danger-outline` (Tasks Cancel). Chúng có thể rơi về native button style, làm mất hierarchy và trạng thái nguy hiểm.
+
+Đã bổ sung:
+- Filled `danger-button`: hình học/kích thước/typography dùng chung với primary/secondary; nền/viền lấy `--action-stop-bg`, hover lấy `--action-stop-hover`, foreground lấy `--action-stop-text`.
+- Outline cancellation: text/border/hover theo semantic Danger tokens và surface hiện tại.
+- Danger text/border/hover theo status-danger foreground ở Light/Dark; filled red background có cặp tối hơn ở Dark; forced-colors ánh xạ foreground sang `ButtonText` và background sang system Mark.
+- Disabled filled-danger action dùng cùng disabled state chung; hover chỉ hoạt động khi không disabled.
+- UI checker có positive assertions và negative fixtures cho cả filled và outline variants.
+
+**Giới hạn:** CSS source contract được guard; chưa có ảnh chụp xác nhận contrast, forced-colors hoặc giao diện thực tế trên Windows.

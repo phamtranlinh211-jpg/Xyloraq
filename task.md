@@ -109,6 +109,14 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** DOM names and CSS minimum targets are source-checked; actual pointer target spacing and screen-reader announcements still need Windows keyboard/Narrator walkthrough.
 
+### P1 — Semantic destructive button variants — 28/12/2026
+- [x] Define `danger-button` as a shared filled destructive action for Terminal Stop and “Approve and run”; reuse the shared action geometry, typography and motion.
+- [x] Define `secondary-button.danger-outline` for task cancellation with theme-aware Danger foreground/border/hover tokens.
+- [x] Make danger text/border/hover tokens follow Light/Dark status colors; give the filled action a readable dark-theme background and forced-colors `ButtonText` mapping.
+- [x] Extend UI consistency checks with positive source assertions and negative fixtures for missing filled/outline danger treatments.
+
+**Boundary:** source variants and theme mappings are checked; color contrast and forced-colors rendering still need Windows screenshot review.
+
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
 - [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.
