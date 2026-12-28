@@ -936,3 +936,8 @@ Các giá trị là tính toán WCAG contrast ratio trên cặp màu token/nền
 - Sau commit `9d00ec8`, CSS tiếp tục được điều chỉnh ở các commit form typography và semantic contrast (`ca8af0a`, `e277de6`, `e8fb33b` cùng các docs commits). Chưa có completed workflow được xác nhận trên đúng HEAD mới nhất tại thời điểm ghi chú. CSS source delimiter/custom-property validation đã pass, nhưng điều đó không thay thế Vite build cho các thay đổi CSS cuối cùng.
 
 **Kết luận CI:** phần TS/React theme integration có một Quality build PASS; các CSS refinements mới hơn vẫn chờ workflow mới/hoàn tất để được coi là CI-verified. Windows build #148 là lượt kiểm chứng riêng, chưa hoàn tất.
+
+
+### P1 — Page heading token migration — 28/12/2026
+
+Welcome/chat and SecondaryPage heading rules now use the shared `--type-page-title` token rather than separate hard-coded clamp/29 px values. The actual size range remains the established 24–32 px. Body copy, section headings and micro-metadata are intentionally left for later role-specific migration rather than changing all text sizes in one pass.
