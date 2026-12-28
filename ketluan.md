@@ -2114,3 +2114,13 @@ Chưa chạy test/build; cần kiểm tra result string, lỗi khi không ở na
 - App vẫn giữ state, page render tree và truyền callback vào TitleBar/Sidebar/SearchPalette; hook không tạo bản sao state.
 
 Chưa chạy typecheck/build; cần xác minh window controls trong Tauri và các luồng chuyển project/personal workspace ở lượt UI cuối.
+
+
+### P4 — Search Palette action domain — 28/12/2026
+
+Đã thêm `src/lib/useSearchPaletteActions.ts` và chuyển danh sách action cùng dispatcher khỏi `App.tsx`.
+- Hook quyết định hiển thị action theo active request/project/sidebar, thực hiện new chat, toggle sidebar, stop response, open Terminal, personal workspace, Library import và theme changes.
+- `SearchPaletteAction` được đưa thành shared UI type trong `src/lib/types.ts`; `SearchPalette.tsx` chỉ nhận danh sách action và gọi callback.
+- App vẫn giữ việc chuẩn hóa query, ranking pages/projects/conversations/actions và live result count.
+
+Chưa chạy typecheck/build; cần xác minh action availability và side effects/toasts theo state thay đổi trong lượt kiểm thử UI cuối.
