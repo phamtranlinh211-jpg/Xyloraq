@@ -670,6 +670,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            diagnostics::record_ui_event,
             diagnostics::get_diagnostics_preview,
             diagnostics::export_diagnostics,
             get_runtime_info,
