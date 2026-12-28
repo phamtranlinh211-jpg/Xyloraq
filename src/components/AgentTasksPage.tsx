@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import type { AiModel, ProjectRecord } from "../lib/types";
+import PageHeading from "./PageHeading";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
@@ -383,7 +384,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
   if (!runtimeReady) {
     return (
       <div className="secondary-page"><div className="secondary-page-scroll">
-        <div className="secondary-page-heading"><span className="eyebrow">AGENT RUNTIME</span><h1>Tasks</h1><p>Persistent task records and approval review.</p></div>
+        <PageHeading eyebrow="AGENT RUNTIME" title="Tasks" description="Persistent task records and approval review." />
         <div className="empty-page-card"><div className="empty-page-icon"><ListTodo size={23} /></div><h3>Native runtime required</h3><p>Open Xyloraq as a Windows desktop app to create and manage persisted agent tasks.</p></div>
       </div></div>
     );
@@ -392,11 +393,11 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
   return (
     <div className="secondary-page">
       <div className="secondary-page-scroll">
-        <div className="secondary-page-heading">
-          <span className="eyebrow">AGENT RUNTIME</span>
-          <h1>Tasks</h1>
-          <p>Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation always requires explicit approval.</p>
-        </div>
+        <PageHeading
+          eyebrow="AGENT RUNTIME"
+          title="Tasks"
+          description="Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation always requires explicit approval."
+        />
 
         {!selectedTask ? (
           <>
