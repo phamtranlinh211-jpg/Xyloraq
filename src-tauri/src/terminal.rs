@@ -487,7 +487,7 @@ fn create_session_sync(
         .creation_gate
         .lock()
         .map_err(|_| "Terminal session startup gate is unavailable.".to_string())?;
-    let sessions = state
+    let mut sessions = state
         .sessions
         .lock()
         .map_err(|_| "Terminal session registry is unavailable.".to_string())?;
