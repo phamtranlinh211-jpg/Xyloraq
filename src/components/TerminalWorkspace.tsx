@@ -581,7 +581,7 @@ export default function TerminalWorkspace({
       return;
     }
     void startSession();
-  }, [startSessionRequested, selectedProjectId, runtimeReady, sessionRunning, sessionBusy, onStartSessionRequestHandled, onToast]); // startSession is a local event handler declared below.
+  }, [startSessionRequested, selectedProjectId, runtimeReady, sessionRunning, sessionBusy, onStartSessionRequestHandled, onToast, startSession]);
 
   function appendResultToTerminal() {
     if (!result || !terminalRef.current) return;
