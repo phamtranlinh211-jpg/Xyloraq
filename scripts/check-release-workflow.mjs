@@ -41,6 +41,8 @@ function validate(source) {
     'The signed tag must point to a commit reachable from main.');
   requireCheck(publishJob.includes('draft: true'),
     'The workflow must publish a draft for human review, not a public release.');
+  requireCheck(buildJob.includes('XYLORAQ_RELEASE_CHANNEL: stable'),
+    'The signed release build must explicitly carry the stable release channel.');
   requireCheck(source.includes('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9') && source.includes('actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'),
     'Only artifact handoff may cross from the signing job to publishing.');
 
@@ -59,6 +61,7 @@ if (process.argv.includes('--self-test')) {
     ['cancellable release', workflow.replace('cancel-in-progress: false', 'cancel-in-progress: true')],
     ['job-scoped signing secrets', workflow.replace('      - name: Build, sign and verify release artifacts\n        shell: pwsh\n        env:', '    env:\n      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n    steps:\n      - name: Build, sign and verify release artifacts\n        shell: pwsh\n        env:')],
     ['publish-job signing secret', workflow.replace('  publish-draft-release:\n    if:', '  publish-draft-release:\n    env:\n      WINDOWS_CERTIFICATE_PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}\n    if:')],
+    ['stable channel removed', workflow.replace('          XYLORAQ_RELEASE_CHANNEL: stable\n', '')],
   ];
   for (const [label, fixture] of fixtures) {
     if (validate(fixture).length === 0) throw new Error(`Unsafe release workflow fixture accepted: ${label}`);
