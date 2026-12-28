@@ -84,6 +84,9 @@ pub struct TerminalEvent {
 #[derive(Default, Clone)]
 pub struct TerminalState {
     sessions: Arc<Mutex<HashMap<String, Arc<TerminalSession>>>>,
+    // Serialize capacity reservation and startup without holding the shared
+    // session registry while opening a PTY or spawning a shell.
+    creation_gate: Arc<Mutex<()>>,
 }
 
 impl TerminalState {
@@ -480,7 +483,11 @@ fn create_session_sync(
     let cwd = resolve_working_directory(&root, request.working_directory.as_deref())?;
     let (program, args) = shell_command(&request.shell)?;
 
-    let mut sessions = state
+    let _creation_guard = state
+        .creation_gate
+        .lock()
+        .map_err(|_| "Terminal session startup gate is unavailable.".to_string())?;
+    let sessions = state
         .sessions
         .lock()
         .map_err(|_| "Terminal session registry is unavailable.".to_string())?;
@@ -519,6 +526,8 @@ fn create_session_sync(
     if sessions.len() >= MAX_RETAINED_SESSIONS {
         return Err("Close an old terminal tab before creating another session.".to_string());
     }
+
+    drop(sessions);
 
     let pty_system = native_pty_system();
     let pair = pty_system
@@ -576,7 +585,12 @@ fn create_session_sync(
         output_bytes: AtomicU64::new(0),
     });
 
+    let mut sessions = state
+        .sessions
+        .lock()
+        .map_err(|_| "Terminal session registry is unavailable.".to_string())?;
     sessions.insert(session_id.clone(), session.clone());
+    drop(sessions);
 
     let reader_session = session.clone();
     let reader_app = app.clone();
