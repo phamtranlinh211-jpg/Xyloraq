@@ -1604,3 +1604,10 @@ Quality checks #297 showed that the CSS intentionally has more than one .danger-
 Quality #299 on commit `a1f7c2e` failed because the new 1051–1280 declarations satisfied old global CSS assertions for 980–1050. The negative fixture changed the first repeated selector in the 1051–1280 block, while the narrow block stayed intact, causing the test to accept the unsafe fixture. Windows #302 stopped at the same `test:ui-consistency` failure before dependency/build stages.
 
 Đã sửa bằng helper `readMediaQueryBlock` để từng assertion chỉ đọc nội dung bên trong đúng media query tương ứng; không còn khả năng một breakpoint khác bù selector bị thiếu. Hai negative fixtures context labels và project metadata dùng `replaceAll` để mutate mọi bản trùng trong stylesheet giả lập. Không thay đổi CSS/runtime giao diện.
+
+
+### Shared page-header fixture quoting correction — 28/12/2026
+
+Quality checks #301 failed at `npm run check:ui-consistency` with `SyntaxError: Unexpected identifier 'Segoe'`. The valid synthetic CSS fixture embeds `font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif` inside a JavaScript single-quoted stylesheet string; those inner quotes were not escaped. Đã escape hai font names trong fixture source. CSS thật trong `src/styles/index.css` không bị thay đổi bởi lần sửa này.
+
+Windows build #304 had passed the earlier source gates and was running native validation when this checker syntax error was observed; its final state must be checked separately.

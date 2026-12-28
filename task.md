@@ -155,6 +155,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Normalize the Terminal page title to the Secondary/Tasks/Computer Control 29 px page-heading scale, Segoe UI Variable weight 800, and shared letter/line spacing.
 - [x] Normalize Terminal description to the same 12 px/1.7-line-height treatment as Secondary page descriptions; retain its 650 px text measure.
 - [x] Add source assertions and negative fixtures for separate eyebrow aliases, undersized Terminal title and undersized description.
+- [x] Escape the Segoe UI font family names embedded in the JavaScript stylesheet fixture so the consistency script itself parses.
 
 **Boundary:** this is a source-level header baseline; per-page action placement, title/subtitle wrapping and screenshot review at 980/1120/1280 px still need visual acceptance.
 
