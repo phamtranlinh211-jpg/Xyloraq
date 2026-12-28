@@ -865,6 +865,11 @@ P0 repository scope đã đủ điều kiện kết thúc. Có thể bắt đầ
 - Forced-colors mapping đã có trong source nhưng chưa được xác nhận trên Windows High Contrast/Narrator.
 - Chưa có kết quả workflow của commit token tại thời điểm ghi nhận: Windows build #128 và Format Rust #87 đang chạy; Quality checks #125 đang queued. Không ghi các run này là PASS.
 
+**Kiểm chứng tiếp theo trên source đã chuẩn hóa action buttons (commit `fb30618`):**
+- Quality checks #132: PASS, bao gồm `npm run build`.
+- Format Rust sources #94: PASS.
+- Windows build #135: đang chạy; các bước collector parser, action pin policy và npm version đã PASS; source verifier đang chạy tại thời điểm kiểm tra. Chưa ghi Windows build là PASS.
+
 ### Quyết định tiếp theo
 
 Tiếp tục P1 theo từng nhóm component: trước tiên chuẩn hóa controls dùng thường xuyên và focus behavior, sau đó migrate từng page. Không thêm UI framework hoặc dependency để giải quyết việc mà CSS hiện có đáp ứng được.
