@@ -2316,3 +2316,10 @@ Nút Enable control/Disable trong Computer Control là một toggle và hiện c
 Đã thêm `aria-busy` cho vùng Backup & recovery trong lúc thao tác DB; khi hoạt động sẽ có live status polite riêng cho backup, integrity check, verify, stage restore và cancel. Vùng Update availability cũng expose `aria-busy`; thao tác check có live status “Checking for updates…”. Khi download, progress row có `aria-busy`, status text polite/atomic, và `<progress>` được gắn nhãn “Update download progress”; phần % hiển thị vẫn có nhưng `aria-hidden` để tránh trùng thông tin với progressbar.
 
 Checker/negative fixtures có guard tương ứng. Chưa chạy tests hoặc kiểm tra bằng screen reader; tần suất announce và updater thật được để cho lượt nghiệm thu.
+
+
+### P5 — Settings initial-state render coverage — 28/12/2026
+
+Bổ sung render test Settings với `runtimeReady=false`, `updaterConfigured=false`, `themePreference="system"`, `motionPreference="system"`. Test yêu cầu accessible name Theme/Motion preference, `aria-busy="false"`, các nút DB backup/check/verify/restore/cancel và updater check/install đều disabled; build không có updater key/feed phải hiển thị thông báo tương ứng. Ở trạng thái idle không được có live operation status hoặc progress bar giả.
+
+Checker có source guard và negative fixtures cho Settings render coverage. Chưa chạy test; chưa kiểm tra thay đổi preference, confirm install, database command hay updater event thực.

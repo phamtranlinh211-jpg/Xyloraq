@@ -2432,3 +2432,12 @@ Acceptance:
 - [x] Give the updater progress control an accessible name and separate its visible percentage from the live status message.
 - [x] Add source guards and negative fixtures for database/updater status and progress semantics.
 - [!] Assistive-technology announcement timing and real updater progress behavior remain unverified until the consolidated runtime pass.
+
+
+#### P5 slice 14 — Settings initial-state render coverage — 28/12/2026
+- [x] Add a Settings SSR render case for a browser-preview/development build with no native runtime and updater feed configured.
+- [x] Assert theme/motion selector accessible names and the initial non-busy state.
+- [x] Assert all database maintenance and updater actions remain disabled outside the native runtime/configured updater.
+- [x] Assert no operation live status or download progress is announced before an operation begins.
+- [x] Extend source guard and negative fixtures for Settings page coverage.
+- [!] No render suite execution; selection changes, confirmation prompts, DB operations and signed updater event/progress lifecycle remain unverified.

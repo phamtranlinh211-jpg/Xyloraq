@@ -364,3 +364,42 @@ test("Computer Control renders disabled-by-default controls outside the native r
   assert.match(markup, /Inspect UI/);
   assert.match(markup, /disabled=""/);
 });
+
+test("Settings initial state labels preferences and disables native operations", async () => {
+  const { default: SettingsPage } = await loadTsxComponent(
+    componentPath("SettingsPage.tsx"),
+    {
+      "../lib/tauriCommands": fileURLToPath(new URL("../../src/lib/tauriCommands.ts", import.meta.url)),
+    },
+  );
+  const noOpResult = async () => "No operation performed.";
+  const markup = renderToStaticMarkup(createElement(SettingsPage, {
+    active: true,
+    dark: false,
+    runtimeReady: false,
+    updaterConfigured: false,
+    appVersion: "1.0.0",
+    themePreference: "system",
+    onThemePreferenceChange: noop,
+    motionPreference: "system",
+    onMotionPreferenceChange: noop,
+    providerStatus: null,
+    storageStatus: null,
+    onToast: noop,
+    onBackupDatabase: noOpResult,
+    onCheckDatabaseIntegrity: noOpResult,
+    onVerifyDatabaseBackup: noOpResult,
+    onStageDatabaseRestore: noOpResult,
+    onCancelDatabaseRestore: noOpResult,
+  }));
+
+  assert.match(markup, /aria-label="Theme preference"/);
+  assert.match(markup, /aria-label="Motion preference"/);
+  assert.match(markup, /aria-busy="false"/);
+  for (const label of ["Create backup", "Check integrity", "Verify backup", "Restore backup", "Cancel staged restore", "Check for updates", "Install update"]) {
+    assert.match(markup, new RegExp(`<button[^>]*disabled=""[^>]*>[\\s\\S]*?${label}`));
+  }
+  assert.match(markup, /no updater public key and HTTPS feed configured/);
+  assert.doesNotMatch(markup, /role="status" aria-live="polite" aria-atomic="true"/);
+  assert.doesNotMatch(markup, /<progress/);
+});
