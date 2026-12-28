@@ -458,20 +458,20 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 **P4 status:** P4 implementation is complete and the project has moved to P5. Runtime verification and evidence-based performance acceptance are deliberately deferred to the later consolidated verification pass; do not report them as passed before real results exist.
 
 ### P5 — Automated tests and accessibility
-- [~] React component/logic/SSR suite authored: 16 contracts cover shell, Search Palette, Agent Tasks, Skills, Computer Control, Provider Hub, Settings, Projects/Library, project permissions, keyboard helpers and test-loader safety. Tests remain unexecuted.
-- [~] Accessibility source work includes collapsed navigation names, disclosures, dialog Escape/Tab/focus behavior and safe default permission state. Axe/browser scans and manual Windows keyboard/Narrator review remain open.
-- [~] Tauri E2E scaffold authored with WebdriverIO 10.2.0 + `@wdio/tauri-service` 2.0.0; first journeys cover shell navigation, Search Palette Escape and non-destructive Project-form disclosure. Manual workflow only; not executed.
-- [ ] Add visual-regression screenshots for theme/window-size/display-scale combinations.
-- [ ] Extend native E2E to provider, Agent, MCP, Terminal, Computer Control, backup/restore and updater recovery.
+- [~] React component/logic/SSR suite authored: 16 contracts cover shell, Search Palette, Agent Tasks, Skills, Computer Control, Provider Hub, Settings, Projects/Library, project permissions, keyboard helpers and test-loader safety. The suite is authored but remains unexecuted.
+- [~] Accessibility source work includes collapsed navigation names, stable disclosures, MCP/Search dialog Escape/Tab/focus behavior, focus restoration, safe-default permission UI and computed-motion source coverage. axe E2E audits cover the collapsed Sidebar, Search Palette, Project form, Provider credential form and Settings across Light/Dark screenshot states. Manual Windows keyboard, high-contrast and Narrator review remain open.
+- [~] Tauri E2E scaffold uses WebdriverIO 10.2.0 + `@wdio/tauri-service` 2.0.0 with the official external Windows driver. Seven authored journeys cover shell semantics, collapsed Sidebar axe, Search open/Escape/focus restoration, Theme/Motion state and computed CSS, provider key masking/empty-submit prevention, visual review captures and non-destructive Project-form disclosure. Manual workflow only; not executed.
+- [~] Visual review capture source covers Settings in Light/Dark at 980×660, 1000×680 and 1024×720, uploads six images as a 14-day workflow artifact and runs axe for each matching theme/viewport state. It is review evidence, not a golden-image/pixel-diff regression system; Windows 100/125/150% display scaling remains open.
+- [~] Native E2E remains partial: provider credential form UI is checked without saving a key, but provider connectivity, Agent approvals/recovery, MCP process/tool lifecycle, Terminal process/check execution, Computer Control, database backup/restore and updater recovery still need dedicated non-destructive/manual acceptance journeys.
 - [x] Preserve existing Rust tests, Clippy, source-security checks and Windows installer build in the current required Windows CI workflow.
-- [!] Keep the single consolidated test/check/build/typecheck/Windows acceptance pass deferred until explicitly requested. No tests or workflows were run in this source-authoring phase.
+- [!] Keep the single consolidated test/check/build/typecheck/Windows acceptance pass deferred until explicitly requested. No tests, builds, typechecks or workflows have been run in this source-authoring phase.
 
-- [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.
-- [ ] Add Tauri E2E coverage with WebdriverIO @wdio/tauri-service for core native workflows.
-- [ ] Add visual regression screenshots for theme/window-size/display-scale combinations.
-- [ ] Add automated accessibility checks plus manual keyboard and Windows Narrator review.
-- [ ] Verify first-launch, provider, Agent, MCP, Terminal, Computer Control, backup/restore and updater recovery flows on Windows.
-- [ ] Keep Rust tests, Clippy, source security checks and installer build in required CI.
+- [~] React component tests for navigation, shell themes, forms, empty/loading/error states, approvals, security-safe defaults and keyboard helper logic are authored (16 SSR/logic contracts); no execution result exists yet.
+- [~] Tauri E2E coverage exists for shell/navigation, Search, Projects disclosure, provider credential UI, Theme/Motion and visual evidence capture; Agent/MCP/Terminal/Computer Control/database/updater native journeys remain.
+- [~] Visual screenshots are authored and uploaded by manual workflow; golden baseline comparison and display-scale matrix remain.
+- [~] Automated accessibility scans and key keyboard/focus journeys are authored; manual Windows Narrator, forced-colors and broader page coverage remain.
+- [~] First-launch shell and limited provider UI checks are authored; full first-launch, provider connectivity, Agent, MCP, Terminal, Computer Control, backup/restore and updater recovery remain unverified.
+- [x] Keep Rust tests, Clippy, source security checks and installer build in required CI.
 
 ### P6 — Operations and release confidence
 - [ ] Add structured local logs with operation IDs and default secret/content redaction.
@@ -2541,3 +2541,6 @@ Acceptance:
 - [!] Do not execute the E2E suite; computed CSS behavior remains unverified on Windows WebView2 until the manual workflow is run.
 
 **Boundary:** the test only inspects computed CSS on a title-bar button; it does not trigger an animation, desktop action or native command. Original user preferences continue to be restored by the surrounding `finally` block.
+
+
+**P5 tracker reconciliation — 29/12/2026:** promoted component, E2E, accessibility, visual and Windows acceptance summary items from `[ ]` to `[~]` where source/config now exists, while retaining `[!]` for the deferred consolidated execution pass. `[~]` does not mean test-passed; no test/build/typecheck/workflow result is being recorded.

@@ -886,3 +886,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 motion accessibility follow-up (29/12/2026):** the Motion E2E journey now checks the computed `transition-duration` of the title-bar Search control. Explicit Reduced and System+Windows-reduced must clamp to ≤0.01 ms; Full and System+normal must restore a normal nonzero transition. This verifies the CSS effect rather than relying only on `data-motion-preference`. No test was executed.
+
+
+**P5 status reconciliation (29/12/2026):** the parent checklist now records authored source/config as partial (`[~]`) and distinguishes it from completed runtime acceptance. Six screenshot states, scoped axe scans and seven authored WebDriver journeys are still unexecuted; there are no visual golden baselines and Windows DPI scale/Narrator manual verification remain open.

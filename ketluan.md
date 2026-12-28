@@ -2393,3 +2393,8 @@ Checker có guard và fixture âm nếu bỏ lời gọi axe theo từng theme/s
 Đã mở rộng kiểm tra Motion từ DOM attribute sang CSS đã tính toán: sau mỗi lựa chọn `reduced`, `full`, `system`, WebDriver đọc `getComputedStyle()` của nút Search trên title bar và chuyển `transition-duration` về milliseconds. Reduced hoặc System khi Windows đang bật `prefers-reduced-motion` phải ≤0.01 ms; Full hoặc System khi Windows không yêu cầu giảm motion phải có duration bình thường lớn hơn 0.01 ms. Điều này cũng kiểm tra explicit Full override khi OS yêu cầu reduced.
 
 Checker có guard và fixture âm nếu chỉ còn kiểm tra data attribute mà bỏ computed style. Không chạy test/workflow; kết quả CSS thực tế chưa được xác nhận trên WebView2.
+
+
+### P5 tracker reconciliation — 29/12/2026
+
+Đã đồng bộ checklist tổng P5 với các slice 1–21. Các mục component tests, E2E, accessibility, visual capture và Windows acceptance được chuyển sang `[~]` khi đã có source/config, nhưng vẫn ghi rõ chưa chạy/chưa nghiệm thu. P5 hiện có 16 component/logic/SSR contracts, bảy journey E2E được author, axe audits theo phạm vi đã nêu và sáu visual review captures dự kiến từ workflow thủ công. Chưa có kết quả chạy test, chưa có pixel-diff baseline, chưa có Windows DPI scale matrix và manual Narrator/forced-colors vẫn mở.
