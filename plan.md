@@ -825,7 +825,7 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 - The source consistency guard rejects hard-coded transition/animation durations, duplicate status spinner keyframes, layout-width task progress and missing sidebar press feedback. The only intentional literal timing is `0.01ms` in reduced-motion overrides.
 - No animation library was added: current hover, pressed, toast and dialog cases remain CSS-first. Motion should explain state and must not become decoration.
 
-**P3 remains open:** audit every feature-specific transition and exit/entry path; profile CPU/GPU/frame time on Windows WebView2; manually verify Follow system / Reduced / Full behavior and keyboard interaction. No tests, source guards, builds or CI were run in this implementation increment, per the consolidated-test instruction. Do not claim performance gains until measured.
+**P3 source implementation is closed.** The stylesheet and implemented page/tab/dialog/approval/status motion paths have been audited; durations/distances use shared tokens, entrances use opacity/transform, and the unprofiled sidebar width/min-width transition was removed. Exit transitions remain intentionally absent because the current conditional renderer has no presence lifecycle. Runtime acceptance is still pending: Windows WebView2 CPU/GPU/frame-time profile, Follow system/Reduced/Full keyboard walkthrough, and immediate approval usability. No performance gain or runtime acceptance is claimed until measured.
 
 
 ### P3 page-entry motion increment (2026-12-28)
@@ -860,3 +860,10 @@ The sidebar's width/min-width transition was also active during pointer resizing
 - Agent Tasks, MCP and Computer Control approval cards use the same short pop-in when mounted.
 - No approval callback, confirmation requirement, native invocation or action timing changed. The global OS/explicit Reduced overrides suppress these animations.
 - Added source checks and negative fixtures for each approval surface. Runtime operability and reduced-motion acceptance remain deferred to the consolidated Windows pass.
+
+
+### P3 source closure and handoff (2026-12-28)
+
+The P3 source implementation is complete. All implemented motion uses the shared token system; global explicit/OS Reduced overrides suppress every keyframe; status spinners share one keyframe; page, tab, toast, popover, dialog and approval entrances are covered. Emergency Stop remains immediate. The unprofiled sidebar width/min-width transition was removed to avoid layout animation without measurement. Outgoing-page exit motion is intentionally not introduced: conditional React page replacement has no presence lifecycle, and delaying unmount or adding a dependency solely for exit motion would add complexity without proven value.
+
+**P3 runtime acceptance remains pending** and must be performed in the consolidated Windows pass: CPU/GPU/frame-time baseline, reduced-motion/keyboard/Narrator behavior and approval operability. P4 source work may proceed without treating this acceptance gate as passed.
