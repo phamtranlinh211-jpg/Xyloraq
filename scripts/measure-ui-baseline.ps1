@@ -171,9 +171,27 @@ catch {
     $osVersion = $null
     $osBuild = $null
 }
+try {
+    $computerInfo = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+    $processorInfo = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop)
+    $cpuNames = @($processorInfo | ForEach-Object { $_.Name } | Sort-Object -Unique)
+    $physicalCoreCount = ($processorInfo | Measure-Object -Property NumberOfCores -Sum).Sum
+    $logicalProcessorCount = ($processorInfo | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
+    $installedMemoryBytes = [double]$computerInfo.TotalPhysicalMemory
+    $manufacturer = $computerInfo.Manufacturer
+    $model = $computerInfo.Model
+}
+catch {
+    $cpuNames = @()
+    $physicalCoreCount = $null
+    $logicalProcessorCount = [Environment]::ProcessorCount
+    $installedMemoryBytes = $null
+    $manufacturer = $null
+    $model = $null
+}
 
 $captures = [System.Collections.Generic.List[object]]::new()
-$logicalProcessorCount = [Math]::Max(1, [Environment]::ProcessorCount)
+$logicalProcessorCount = [Math]::Max(1, [int]$logicalProcessorCount)
 $sessionCreatedAt = [DateTime]::UtcNow.ToString("o")
 
 function Get-DescendantProcessIds {
@@ -211,6 +229,14 @@ function Save-SessionIndex {
             caption = $osCaption
             version = $osVersion
             build = $osBuild
+        }
+        hardware = [ordered]@{
+            manufacturer = $manufacturer
+            model = $model
+            cpuNames = $cpuNames
+            physicalCores = $physicalCoreCount
+            logicalProcessors = $logicalProcessorCount
+            installedMemoryMB = if ($null -ne $installedMemoryBytes) { [Math]::Round($installedMemoryBytes / 1MB, 0) } else { $null }
         }
         logicalProcessorCount = $logicalProcessorCount
         sampleSeconds = $SampleSeconds
