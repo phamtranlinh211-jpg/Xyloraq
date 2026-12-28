@@ -129,12 +129,12 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Search projects by name/root path and conversations by title/preview/linked project; route selection through the existing open handlers.
 - [x] Use the existing `--weight-regular` token for search-result subtitles; avoid introducing an undefined font-weight alias.
 
-**Scope boundary:** page, project and conversation search now work over the current in-memory workspace records. A small set of contextual workspace commands is being added next; richer action groups, fuzzy ranking and page-specific commands remain open in P2.
+**Scope boundary:** Ctrl+K now searches pages, projects and conversations and exposes three contextual workspace actions. Richer action groups, fuzzy ranking and page-specific commands remain open in P2.
 
 ### P2 — Desktop shell and workflows
 - [ ] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths; preserve the 980×660 minimum until every page passes.
-- [ ] Persist theme preference, sidebar state/width, panel layout and last workspace safely in user preferences. Theme selection currently resets to Light on app restart.
-- [~] Evolve the existing search into a Ctrl+K command palette. Page, project and conversation results now support ArrowUp/Down, Home/End, Enter and Escape; action/command search, contextual actions and shortcut discoverability remain open.
+- [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Panel layout/width and last workspace restore remain open; these need explicit restore-order and stale-record handling.
+- [~] Evolve the existing search into a Ctrl+K command palette. Page/project/conversation search, three contextual actions, ArrowUp/Down, Home/End, Enter, Escape and titlebar shortcut discoverability are implemented; fuzzy ranking and page-specific commands remain open.
 - [ ] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states.
 - [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
 - [ ] Ensure MCP UI never merges configured/connected/trusted/enabled/approved states.
@@ -1872,3 +1872,10 @@ Acceptance:
 - [x] Quality checks #283 on `73a5954` passed, including UI consistency and all regression self-tests, `verify:v1-source`, and TypeScript/Vite production build.
 - [x] Format Rust sources #244 passed.
 - [~] Windows build #286 is running on `73a5954`; do not claim native build or installer acceptance until completion.
+
+
+### P2 — Persist theme and sidebar presentation — 28/12/2026
+- [x] Restore Light/System/Dark from a validated local preference; invalid/missing values fall back to Light.
+- [x] Persist theme changes and expanded/collapsed sidebar state across app restarts using namespaced WebView local preferences.
+- [x] Catch unavailable/blocked storage access and retain the in-memory default rather than crashing.
+- [!] Panel layout/width and last project/conversation restore remain unimplemented; defer until startup restore ordering and deleted/stale workspace-record behavior are explicitly defined.

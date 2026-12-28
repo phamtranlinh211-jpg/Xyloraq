@@ -50,6 +50,26 @@ function errorText(error: unknown): string {
   return String(error);
 }
 
+const THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";
+const SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";
+
+function readThemePreference(): ThemePreference {
+  try {
+    const stored = window.localStorage.getItem(THEME_PREFERENCE_STORAGE_KEY);
+    return stored === "system" || stored === "light" || stored === "dark" ? stored : "light";
+  } catch {
+    return "light";
+  }
+}
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 function mapPersistedMessages(data: ConversationData): ChatMessage[] {
   return data.messages.map((message) => ({
     id: message.id,
@@ -65,8 +85,8 @@ function mapPersistedMessages(data: ConversationData): ChatMessage[] {
 
 export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [themePreference, setThemePreference] = useState<ThemePreference>("light");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
+  const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
   const [systemPrefersDark, setSystemPrefersDark] = useState(false);
   const dark = themePreference === "dark" || (themePreference === "system" && systemPrefersDark);
   const [mode, setMode] = useState<WorkMode>("Ask");
@@ -122,6 +142,22 @@ export default function App() {
       root.dataset.theme = themePreference;
     }
   }, [themePreference]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference);
+    } catch {
+      // Keep the in-memory theme preference when browser storage is unavailable.
+    }
+  }, [themePreference]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed));
+    } catch {
+      // Keep the in-memory sidebar state when browser storage is unavailable.
+    }
+  }, [sidebarCollapsed]);
 
   useEffect(() => {
     if (!toast) return;

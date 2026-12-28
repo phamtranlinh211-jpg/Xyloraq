@@ -77,6 +77,15 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     'The notification button must not show a false unread indicator.');
   requireCheck(titleBar.includes('title="Search (Ctrl+K / ⌘K)"'),
     'The title-bar Search action must disclose the Ctrl/Cmd+K shortcut.');
+  requireCheck(app.includes('function readThemePreference(): ThemePreference')
+    && app.includes('stored === "system" || stored === "light" || stored === "dark" ? stored : "light"')
+    && app.includes('function readSidebarCollapsed(): boolean')
+    && app.includes('window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true"')
+    && app.includes('useState<boolean>(readSidebarCollapsed)')
+    && app.includes('useState<ThemePreference>(readThemePreference)')
+    && app.includes('window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference)')
+    && app.includes('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))'),
+    'Theme preference and collapsed-sidebar state must be restored/validated and persisted using safe local preferences.');
   requireCheck(app.includes('const activeDialog: HTMLElement = dialog;')
     && app.includes('activeDialog.querySelectorAll') && app.includes('activeDialog.addEventListener("keydown", keepFocusInside)'),
     'The search dialog focus trap must capture a non-null HTMLElement before registering its keyboard callback.');
@@ -198,7 +207,7 @@ if (process.argv.includes('--self-test')) {
     version: '1.0.0',
     computerControl: '<button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button>',
-    app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);
+    app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";\nconst SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";\nfunction readThemePreference(): ThemePreference { try { const stored = window.localStorage.getItem(THEME_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "light" || stored === "dark" ? stored : "light"; } catch { return "light"; } }\nfunction readSidebarCollapsed(): boolean { try { return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true"; } catch { return false; } }\nuseState<boolean>(readSidebarCollapsed); useState<ThemePreference>(readThemePreference);\nwindow.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference);\nwindow.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed));\nconst activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside);
 const results = Array.from(activeDialog.querySelectorAll<HTMLButtonElement>('button[data-search-result="true"]:not([disabled])'));
 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
   const nextIndex = 0;
@@ -246,6 +255,11 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['stop response command missing', { ...fixture, app: fixture.app.replace('id: "stop-response"', 'id: "missing-stop-response"') }],
     ['action result cannot run', { ...fixture, app: fixture.app.replace('onClick={() => runSearchAction(action.id)}', 'onClick={() => navigate("chat")}') }],
     ['search shortcut not disclosed', { ...fixture, titleBar: fixture.titleBar.replace('title="Search (Ctrl+K / ⌘K)"', 'title="Search"') }],
+    ['theme preference not restored', { ...fixture, app: fixture.app.replace('function readThemePreference(): ThemePreference', 'function missingThemePreference(): ThemePreference') }],
+    ['sidebar preference not restored', { ...fixture, app: fixture.app.replace('function readSidebarCollapsed(): boolean', 'function missingSidebarPreference(): boolean') }],
+    ['unsafe unvalidated theme preference', { ...fixture, app: fixture.app.replace('stored === "system" || stored === "light" || stored === "dark" ? stored : "light"', 'stored as ThemePreference') }],
+    ['theme preference not persisted', { ...fixture, app: fixture.app.replace('window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, themePreference)', 'window.localStorage.setItem("theme", themePreference)') }],
+    ['sidebar state not persisted', { ...fixture, app: fixture.app.replace('window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed))', 'window.localStorage.setItem("sidebar", String(sidebarCollapsed))') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['conversation search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchConversations =', 'const missingSearchConversations =') }],
     ['project result cannot open project', { ...fixture, app: fixture.app.replace('void openProject(project.id).catch', 'void navigate("projects")') }],

@@ -1452,3 +1452,14 @@ Format Rust sources #243 passed. Windows build #285 status at this check: `compl
 ### CI verification — Ctrl+K contextual actions — 28/12/2026
 
 Commit `73a5954` passed Quality checks #283 (including UI consistency check/self-test, all source and release-policy checks, `verify:v1-source`, TypeScript strict check and Vite production build) and Format Rust sources #244. Windows build #286 remains in progress at the time of this tracker update; installer acceptance is not yet confirmed.
+
+
+### P2 — Theme and sidebar preference persistence — 28/12/2026
+
+Đã xử lý hai preference UI không nhạy cảm:
+- Theme `system/light/dark`: đọc key `xyloraq.theme-preference`, chỉ chấp nhận đúng ba giá trị; giá trị thiếu/sai hoặc localStorage lỗi thì fallback Light. Theme hiện chọn được sẽ được ghi lại mỗi khi thay đổi.
+- Sidebar expanded/collapsed: đọc key `xyloraq.sidebar-collapsed`; chỉ chuỗi `true` mới restore collapsed, các giá trị khác mặc định expanded. Thay đổi trạng thái được ghi lại.
+- Mọi thao tác localStorage nằm trong try/catch; khi storage bị block/quota/security error, UI vẫn chạy bằng state trong memory. Chỉ lưu theme/sidebar presentation, không lưu credentials, message hay project data.
+- UI consistency checker có positive assertions và negative fixtures cho restore, validation và persistence của cả hai preference.
+
+**Giới hạn:** đây là preference ở WebView-local scope; chưa đồng bộ qua nhiều Windows user profiles/webview origins. Panel layout/width và last project/conversation restore vẫn mở vì cần xác định thứ tự startup với native DB/runtime và cách xử lý project/conversation đã bị xóa hoặc stale.
