@@ -45,7 +45,7 @@ export function buildSearchPaletteResults({
         actions,
         (action) => [action.label, action.detail, action.keywords],
         normalizedSearchQuery,
-      ).slice(0, 9)
+      ).slice(0, 12)
     : [];
   const searchResultCount = filteredSearchActions.length
     + filteredSearchPages.length
