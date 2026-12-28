@@ -74,6 +74,9 @@ export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const searchDialogRef = useRef<HTMLElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchReturnFocusRef = useRef<HTMLElement | null>(null);
   const [runtimeInfo, setRuntimeInfo] = useState<NativeRuntimeInfo | null>(null);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([]);
@@ -425,9 +428,14 @@ export default function App() {
   }, [activeProjectId, activeRequestId, refreshConversations, showToast, storageStatus]);
 
   const openSearch = useCallback(() => {
+    if (searchOpen) return;
+    const activeElement = document.activeElement;
+    searchReturnFocusRef.current = activeElement instanceof HTMLElement && activeElement !== document.body
+      ? activeElement
+      : null;
     setSearchOpen(true);
     setSearchQuery("");
-  }, []);
+  }, [searchOpen]);
 
   const navigate = useCallback((page: Page) => {
     setActivePage(page);
@@ -708,15 +716,18 @@ export default function App() {
     function handleShortcuts(event: KeyboardEvent) {
       const isMac = navigator.platform.toLowerCase().includes("mac");
       const modifier = isMac ? event.metaKey : event.ctrlKey;
-      if (modifier && event.key.toLowerCase() === "k") {
+      const target = event.target;
+      const isEditableTarget = target instanceof HTMLElement && (
+        target.isContentEditable || target.matches("input, textarea, select, [contenteditable='true']")
+      );
+      if (!isEditableTarget && modifier && event.key.toLowerCase() === "k") {
         event.preventDefault();
         openSearch();
       }
-      if (modifier && event.shiftKey && event.key.toLowerCase() === "n") {
+      if (!isEditableTarget && modifier && event.shiftKey && event.key.toLowerCase() === "n") {
         event.preventDefault();
         void startNewChat();
       }
-      if (event.key === "Escape") setSearchOpen(false);
       if (event.key === "F12" && !event.repeat && runtimeInfo?.nativeRuntime === true) {
         event.preventDefault();
         void (async () => {
@@ -736,6 +747,52 @@ export default function App() {
     window.addEventListener("keydown", handleShortcuts);
     return () => window.removeEventListener("keydown", handleShortcuts);
   }, [openSearch, startNewChat, showToast, runtimeInfo?.nativeRuntime]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const dialog = searchDialogRef.current;
+    if (!dialog) return;
+
+    searchInputRef.current?.focus();
+
+    function keepFocusInside(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => element.getAttribute("aria-hidden") !== "true");
+      if (!focusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === dialog)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    dialog.addEventListener("keydown", keepFocusInside);
+    return () => {
+      dialog.removeEventListener("keydown", keepFocusInside);
+      const returnTarget = searchReturnFocusRef.current;
+      searchReturnFocusRef.current = null;
+      if (returnTarget?.isConnected) returnTarget.focus();
+    };
+  }, [searchOpen]);
 
   const filteredSearchPages = (Object.entries(pageLabels) as [Page, string][]).filter(([, label]) =>
     label.toLowerCase().includes(searchQuery.toLowerCase()),
@@ -866,10 +923,11 @@ export default function App() {
 
       {searchOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
-          <section className="search-modal" role="dialog" aria-modal="true" aria-label="Search Xyloraq">
+          <section ref={searchDialogRef} className="search-modal" role="dialog" aria-modal="true" aria-label="Search Xyloraq" tabIndex={-1}>
             <div className="search-modal-input-wrap">
               <Search size={18} />
               <input
+                ref={searchInputRef}
                 autoFocus
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
