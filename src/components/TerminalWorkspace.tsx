@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { invokeTyped } from "../lib/tauriCommands";
+import type { AvailableProjectCheck, CreateTerminalRequest, DeveloperCommandResult, ProjectCheckProposal, TerminalEvent, TerminalSessionInfo } from "../lib/ipcTypes";
 import { listen } from "@tauri-apps/api/event";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -34,55 +35,6 @@ interface TerminalWorkspaceProps {
   visible: boolean;
   runtimeReady: boolean;
   onToast: (message: string) => void;
-}
-
-interface TerminalSessionInfo {
-  sessionId: string;
-  projectId: string;
-  shell: string;
-  workingDirectory: string;
-  processId: number;
-  status: string;
-  startedAt: number;
-  maxLifetimeSeconds: number;
-  outputBytes: number;
-}
-
-interface TerminalEvent {
-  sessionId: string;
-  eventType: "output" | "exit" | "warning" | "readError";
-  dataBase64: string | null;
-  message: string | null;
-  exitCode: number | null;
-}
-
-interface DeveloperCommandResult {
-  projectId: string;
-  action: string;
-  commandLabel: string;
-  exitCode: number | null;
-  success: boolean;
-  timedOut: boolean;
-  truncated: boolean;
-  stdout: string;
-  stderr: string;
-  durationMs: number;
-}
-
-interface AvailableProjectCheck {
-  id: string;
-  label: string;
-  commandPreview: string;
-  warning: string;
-}
-
-interface ProjectCheckProposal {
-  proposalId: string;
-  projectId: string;
-  action: string;
-  commandPreview: string;
-  warning: string;
-  expiresAt: number;
 }
 
 function errorText(error: unknown): string {
