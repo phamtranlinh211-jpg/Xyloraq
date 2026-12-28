@@ -1899,3 +1899,16 @@ Quality #335 passed `check:ui-consistency` and all 11 behavior tests for the imp
 ### Ctrl+K screen-reader status fixture correction — 28/12/2026
 
 Quality #337 reported `Valid UI consistency fixture rejected` at the new live-region guard. App markup, real CSS and the source guard were aligned; only the valid synthetic `styles` fixture omitted the newly added `.search-result-announcement` visually-hidden rule. Đã thêm đúng rule (including clip/overflow/border behavior) to the valid fixture. The three negative live-region fixtures remain unchanged. This is test-fixture-only; no app behavior changed.
+
+
+### P3 — Motion system source audit — 28/12/2026
+
+Đã hoàn tất các thay đổi có thể xác minh từ source:
+- Bỏ transition width/min-width của sidebar để tránh reflow liên tục khi thu gọn/mở rộng.
+- Chỉ transition border-color cho composer và Agent task cards; bỏ animate box-shadow, đồng thời bỏ hover shadow của task card.
+- Progress bar dùng transform: scaleX() với progress được clamp 0–100%, thay cho animate width.
+- Bỏ backdrop-filter blur() khỏi search modal backdrop, Terminal/developer approval overlay và MCP consent backdrop; giữ nền phủ màu để duy trì phân cấp thị giác.
+- Chat auto-scroll nhận MotionPreference trực tiếp: Reduced luôn cuộn tức thì; Follow system tuân theo OS; Full được phép dùng smooth scroll dù OS bật reduced-motion.
+- Giữ spinner cho trạng thái đang xử lý; Stop response không có transition hoặc hover movement.
+
+**Giới hạn / chưa xác minh:** chưa đo frame time, CPU/GPU, WebView2 process memory hoặc paint cost trên máy Windows thật. Các kết quả source guard không chứng minh trải nghiệm mượt ở 100/125/150% scaling hay trên phần cứng yếu. Không thêm Motion for React vì chưa có shared-layout/gesture use case cần thư viện.
