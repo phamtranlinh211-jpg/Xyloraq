@@ -2155,3 +2155,10 @@ Acceptance:
 - [x] Key the shared `SecondaryPage` renderer by `activePage` so moving between Projects, Library, Plugins, and Settings remounts the page surface and reliably replays the entry animation.
 - [x] Add a source guard and negative fixture for removal of the route key.
 - [!] Keep exit animation deferred: no outgoing-page presence lifecycle exists in the current conditional renderer.
+
+
+### P3 — Extensions tab content transition — 28/12/2026
+- [x] Add a restrained entry transition to the MCP and Skills panel content when the tab changes.
+- [x] Reuse the fast motion/easing/distance tokens and animate only opacity + transform.
+- [x] Extend source consistency checks and negative fixtures for the tab panel class, keyframe and tokenized distance.
+- [!] Windows keyboard and reduced-motion behavior remains in the consolidated acceptance pass.
