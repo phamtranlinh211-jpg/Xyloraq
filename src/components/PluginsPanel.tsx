@@ -568,7 +568,7 @@ export default function PluginsPanel({
             <button type="button" className="primary-button" onClick={() => setShowServerForm((value) => !value)}><Plus size={15} /> Add server</button>
           </div>
 
-          {initialLoading && !servers.length ? (
+          {(initialLoading || (busy && !servers.length)) && !servers.length ? (
             <PageStateNotice kind="loading" title="Loading MCP servers" description="Reading local server configuration and discovered extension records." />
           ) : loadError ? (
             <PageStateNotice kind="error" title="MCP server data could not be refreshed" description={loadError} onRetry={() => void refreshAll()} retryLabel="Retry loading" />
@@ -594,9 +594,7 @@ export default function PluginsPanel({
             </form>
           )}
 
-          {!initialLoading && !loadError && !servers.length && !busy ? (
-            <div className="extension-empty-state compact"><Plug size={22} /><h3>No MCP servers configured</h3><p>Add a local stdio MCP server. Its tools will remain unavailable until you inspect, trust and enable the server.</p><button type="button" className="secondary-button" onClick={() => setShowServerForm(true)}><Plus size={14} /> Add your first server</button></div>
-          ) : (
+          {servers.length ? (
             <div className="mcp-layout">
               <div className="mcp-server-list">
                 {servers.map((server) => (
@@ -658,7 +656,9 @@ export default function PluginsPanel({
                 <div className="extension-empty-state compact"><Plug size={22} /><h3>Select an MCP server</h3><p>Choose a server to inspect its configuration, tools and permission state.</p></div>
               )}
             </div>
-          )}
+          ) : !initialLoading && !loadError && !busy ? (
+            <div className="extension-empty-state compact"><Plug size={22} /><h3>No MCP servers configured</h3><p>Add a local stdio MCP server. Its tools will remain unavailable until you inspect, trust and enable the server.</p><button type="button" className="secondary-button" onClick={() => setShowServerForm(true)}><Plus size={14} /> Add your first server</button></div>
+          ) : null}
         </section>
       )}
       </div>
@@ -674,15 +674,15 @@ export default function PluginsPanel({
           <div className="skills-location-card"><FolderOpen size={15} /><span><strong>User:</strong> ~/.agents/skills</span><span><strong>Project:</strong> .agents/skills</span><span><strong>App:</strong> Local app-data/skills</span></div>
           {scanWarnings.length > 0 && <div className="extension-warning-list"><strong>Scan warnings</strong>{scanWarnings.slice(0, 8).map((warning, index) => <small key={`${index}-${warning}`}>{warning}</small>)}{scanWarnings.length > 8 && <small>And {scanWarnings.length - 8} more warning(s).</small>}</div>}
           <div className="skills-list-toolbar"><div className="extension-search"><Search size={13} /><input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search skills" aria-label="Search skills" /></div><span>{skills.length} skill(s)</span></div>
-          {initialLoading && !skills.length ? (
+          {(initialLoading || (busy && !skills.length)) && !skills.length ? (
             <PageStateNotice kind="loading" title="Loading Skills" description="Reading the registered local Skills catalog." />
           ) : loadError ? (
             <PageStateNotice kind="error" title="Skills could not be refreshed" description={loadError} onRetry={() => void refreshAll()} retryLabel="Retry loading" />
           ) : null}
-          {skills.length ? <div className="skills-list">{filteredSkills.map((skill) => <article className="skill-card" key={skill.id}>
+          {filteredSkills.length ? <div className="skills-list">{filteredSkills.map((skill) => <article className="skill-card" key={skill.id}>
             <div className="skill-card-main"><span className="skill-card-icon"><FileCode2 size={18} /></span><div><strong>{skill.name}</strong><small>{skill.description}</small><span className="skill-meta">{skill.scope} scope{skill.compatibility ? ` · ${skill.compatibility}` : ""}</span></div></div>
             <div className="skill-card-actions"><span className={`status-chip ${skill.enabled ? "ready" : skill.trusted ? "pending" : "danger"}`}>{skill.enabled ? "Enabled" : skill.trusted ? "Trusted · Off" : "Untrusted"}</span><button type="button" className="secondary-button" onClick={() => void previewSkill(skill)}>Preview</button>{!skill.trusted ? <button type="button" className="primary-button" onClick={() => void setSkillPermissions(skill, true, false)}>Trust</button> : <><button type="button" className="secondary-button" onClick={() => void setSkillPermissions(skill, false, false)}>Revoke</button><button type="button" className={skill.enabled ? "secondary-button" : "primary-button"} onClick={() => void setSkillPermissions(skill, true, !skill.enabled)}>{skill.enabled ? "Disable" : "Enable"}</button></>}<button type="button" className="icon-danger-button" onClick={() => void removeSkill(skill)} aria-label={`Remove ${skill.name} from catalog`} title="Remove from catalog"><Trash2 size={14} /></button></div>
-          </article>)}</div> : !initialLoading && !loadError ? <div className="extension-empty-state compact"><Sparkles size={23} /><h3>No skills discovered</h3><p>Place a folder containing a valid SKILL.md in one of the supported locations, then scan again.</p><button type="button" className="secondary-button" onClick={() => void scanSkills()} disabled={busy}><RefreshCw size={14} /> Scan skill folders</button></div> : null}
+          </article>)}</div> : !initialLoading && !loadError && !busy ? <div className="extension-empty-state compact"><Sparkles size={23} /><h3>{skills.length ? "No matching skills" : "No skills discovered"}</h3><p>{skills.length ? "Try a different search term to find another skill." : "Place a folder containing a valid SKILL.md in one of the supported locations, then scan again."}</p><button type="button" className="secondary-button" onClick={() => void scanSkills()} disabled={busy}><RefreshCw size={14} /> Scan skill folders</button></div> : null}
           {skillPreview && <div className="skill-preview-card"><div className="skill-preview-header"><div><strong>{skillPreview.skill.name}</strong><small>{skillPreview.skill.trusted ? "Trusted skill" : "Untrusted preview · instructions are not activated"}</small></div><button type="button" className="icon-button" onClick={() => setSkillPreview(null)} aria-label="Close skill preview"><X size={15} /></button></div><pre>{skillPreview.content}</pre></div>}
         </section>
       )}
