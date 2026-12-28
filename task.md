@@ -247,6 +247,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [ ] Only evaluate Motion for React if shared-layout/gesture cases cannot be handled cleanly with CSS.
 - [x] Consolidate streaming, Extensions and Computer Control status spinners behind one `--motion-status-spin` token and one shared keyframe; remove duplicate hard-coded 1s/0.9s/0.8s spinner animations and extend the UI source guard with positive/negative fixtures.
 - [x] Change Agent Tasks progress fill from animated `width` to a full-width bar using `transform: scaleX(progress)` with a left transform origin, so progress updates animate a composited property instead of repeatedly changing layout.
+- [x] Add subtle pressed-state feedback to sidebar navigation, project entries and New chat using the shared fast duration/easing tokens; no extra animation library or layout-affecting property is introduced.
 
 **Boundary:** this removes divergent source-level timing and duplicate keyframes. It is not a CPU/GPU/frame-time profile; the requested consolidated Windows performance and reduced-motion review remains pending.
 
