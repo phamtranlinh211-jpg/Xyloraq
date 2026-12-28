@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   AlertTriangle,
@@ -166,6 +166,24 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
 
   const selectedServer = servers.find((server) => server.id === selectedServerId) ?? null;
   const selectedTool = tools.find((tool) => tool.id === selectedToolId) ?? null;
+
+  function handleExtensionTabKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const tabs: ExtensionTab[] = ["mcp", "skills"];
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+
+    const currentIndex = tabs.indexOf(tab);
+    const nextIndex = event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? tabs.length - 1
+        : event.key === "ArrowRight"
+          ? (currentIndex + 1) % tabs.length
+          : (currentIndex - 1 + tabs.length) % tabs.length;
+    const nextTab = tabs[nextIndex];
+    setTab(nextTab);
+    event.currentTarget.querySelector<HTMLButtonElement>(`#extension-tab-${nextTab}`)?.focus();
+  }
 
   useEffect(() => {
     if (!pendingConnectServer) return;
@@ -496,12 +514,15 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
 
   return (
     <div className="extensions-workspace">
-      <div className="extension-tabs" role="tablist" aria-label="Extension types">
-        <button type="button" role="tab" aria-selected={tab === "mcp"} className={tab === "mcp" ? "active" : ""} onClick={() => setTab("mcp")}><Plug size={15} /> MCP servers <span>{servers.length}</span></button>
-        <button type="button" role="tab" aria-selected={tab === "skills"} className={tab === "skills" ? "active" : ""} onClick={() => setTab("skills")}><Sparkles size={15} /> Skills <span>{skills.length}</span></button>
+      <div className="extension-tabs">
+        <div className="extension-tablist" role="tablist" aria-label="Extension types" onKeyDown={handleExtensionTabKeyDown}>
+          <button id="extension-tab-mcp" type="button" role="tab" aria-controls="extension-panel-mcp" aria-selected={tab === "mcp"} tabIndex={tab === "mcp" ? 0 : -1} className={tab === "mcp" ? "active" : ""} onClick={() => setTab("mcp")}><Plug size={15} /> MCP servers <span>{servers.length}</span></button>
+          <button id="extension-tab-skills" type="button" role="tab" aria-controls="extension-panel-skills" aria-selected={tab === "skills"} tabIndex={tab === "skills" ? 0 : -1} className={tab === "skills" ? "active" : ""} onClick={() => setTab("skills")}><Sparkles size={15} /> Skills <span>{skills.length}</span></button>
+        </div>
         <button type="button" className="extension-refresh" onClick={() => void refreshAll()} disabled={busy} aria-label="Refresh extensions" title="Refresh extensions"><RefreshCw size={15} className={busy ? "spinning" : ""} /></button>
       </div>
 
+      <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" tabIndex={0} hidden={tab !== "mcp"}>
       {tab === "mcp" && (
         <section className="extension-panel">
           <div className="extension-panel-heading">
@@ -592,7 +613,9 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
           )}
         </section>
       )}
+      </div>
 
+      <div id="extension-panel-skills" role="tabpanel" aria-labelledby="extension-tab-skills" tabIndex={0} hidden={tab !== "skills"}>
       {tab === "skills" && (
         <section className="extension-panel">
           <div className="extension-panel-heading">
@@ -610,6 +633,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
           {skillPreview && <div className="skill-preview-card"><div className="skill-preview-header"><div><strong>{skillPreview.skill.name}</strong><small>{skillPreview.skill.trusted ? "Trusted skill" : "Untrusted preview · instructions are not activated"}</small></div><button type="button" className="icon-button" onClick={() => setSkillPreview(null)} aria-label="Close skill preview"><X size={15} /></button></div><pre>{skillPreview.content}</pre></div>}
         </section>
       )}
+      </div>
 
       {pendingConnectServer && (
         <div className="mcp-launch-backdrop">
