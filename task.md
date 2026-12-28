@@ -248,7 +248,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Initially kept native initialization in `App.tsx`; subsequently superseded by P4 slice 10, which moved bootstrap, recovery and initial conversation loading into `useNativeRuntime`.
 - [!] Verify restore order, corrupt/missing saved IDs and storage-denied behavior in the single deferred test pass.
 
-- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog, workspace collections, project/Library actions, chat streaming, native startup and conversation actions are isolated. App retains shared message-list state, page routing, Search Palette query normalization/result ranking and cross-domain composition; `useSearchPalette` owns state/focus/keyboard lifecycle, `useSearchPaletteActions` owns context-aware action definitions/dispatch, and `SearchPalette.tsx` owns modal/result presentation.
+- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications, provider accounts/model catalog, workspace collections, project/Library actions, chat streaming, native startup and conversation actions are isolated. App retains shared message-list state, page rendering, workspace state composition and Search Palette input/result wiring; `searchPaletteModel.ts` computes normalized/ranked results and announcements, `useSearchPalette` owns state/focus/keyboard lifecycle, `useSearchPaletteActions` owns context-aware commands, and `SearchPalette.tsx` owns modal/result presentation.
 - [~] Split the 1,650-line stylesheet into four consolidated layers (tokens/base, shell/shared components, feature styles, motion/accessibility); `index.css` remains the entrypoint and preserves import/cascade order. Runtime visual verification remains pending.
 
 #### P4 slice 3 — Consolidated CSS layers — 28/12/2026
@@ -329,13 +329,13 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Add checker coverage to ensure those feature pages do not reintroduce local duplicate formatters.
 #### P4 slice 14 — Search Palette presentation boundary — 28/12/2026
 - [x] Extract the modal/result-list markup into `src/components/SearchPalette.tsx` with explicit data and action callbacks.
-- [x] Keep query filtering, result ranking, action dispatch, global shortcuts, focus trap and Escape/Enter/Arrow/Home/End keyboard handling in App to preserve the existing lifecycle and event ownership.
+- [x] Initially keep query filtering, ranking and key handling in App to minimize the presentation split; subsequently superseded by slices 15, 16, 19 and 23, which moved focus/keyboard, global shortcuts, actions and pure result computation into their owning hooks/model.
 - [x] Update source checker to validate SearchPalette rendering and callback wiring separately from App keyboard/focus behavior.
 - [!] Verify focus restoration, outside-click close, screen-reader live announcements and keyboard navigation in the single final UI verification pass.
 #### P4 slice 15 — Search Palette controller — 28/12/2026
 - [x] Move palette open/query state, refs and open/close actions to `useSearchPalette`.
 - [x] Move dialog focus capture/return, Escape handling, ArrowUp/Down, Home/End, Enter activation and Tab focus trap into the hook.
-- [x] Keep result ranking and workspace action dispatch in App; SearchPalette remains a presentation component.
+- [x] Initially keep ranking/action dispatch outside the presentation component; subsequently superseded by slices 19 and 23, which moved action ownership to `useSearchPaletteActions` and result computation to `searchPaletteModel.ts`.
 - [x] Update source checker to verify the controller owns key handlers, listener cleanup and return-focus behavior.
 - [!] Verify focus restoration after result selection/close and IME navigation behavior in the single final UI verification pass.
 #### P4 slice 16 — Global keyboard shortcuts — 28/12/2026
@@ -356,21 +356,21 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 #### P4 slice 19 — Search Palette actions — 28/12/2026
 - [x] Move context-sensitive action availability and dispatch for new chat, sidebar, stop, Terminal, personal workspace, Library and theme into `useSearchPaletteActions`.
 - [x] Promote `SearchPaletteAction` to the shared frontend type used by the action hook and presentation component.
-- [x] Keep query normalization, page/project/conversation ranking and announcement counts in App; only action definitions and dispatch move into the hook.
+- [x] Initially keep query/ranking in App; subsequently superseded by slice 23, which moved normalization, ranking, result limits and live announcements to `searchPaletteModel.ts`.
 - [!] Verify action availability as request/project/sidebar state changes and preserve toast/route side effects in the final UI pass.
 
-#### P4 slice 20 — Strict DTO audit — 28/12/2026
+#### P4 slice 21 — Strict DTO audit — 28/12/2026
 - [x] Replace Computer Control's open-ended `Record<string, unknown>` action payload with `ComputerActionInput` at the creation site.
 - [x] Replace the workspace tool catalog's `unknown[]` result with `WorkspaceToolCatalogEntry[]`, matching the exact JSON fields emitted by the Rust catalog builder.
 - [x] Extend source checks and negative fixtures for both DTO regressions.
 - [!] TypeScript compile-time proof is still pending the single final build/typecheck pass.
 - [x] Make the checker compare Rust registration and map names bidirectionally, including a negative fixture for stray/unregistered map entries.
 
-#### P4 slice 21 — Bidirectional IPC parity — 28/12/2026
+#### P4 slice 22 — Bidirectional IPC parity — 28/12/2026
 - [x] Compare the set of commands in Rust `generate_handler!` and `TauriCommandMap` in both directions; reject duplicates, missing contracts and extra contracts.
 - [x] Build the synthetic checker fixture from its own typed-map command names and add a negative fixture for an unregistered contract.
 - [!] Do not treat source parity as argument/result type verification; keep the TypeScript build/typecheck in the deferred final pass.
-#### P4 slice 20 — Search Palette result model — 28/12/2026
+#### P4 slice 23 — Search Palette result model — 28/12/2026
 - [x] Move query normalization, page/project/conversation/action ranking, result limits and live announcement text into `searchPaletteModel.ts`.
 - [x] Preserve the existing Vietnamese-aware matcher, stable ranking and limits (projects 6, conversations 8, actions 9); no memoization or algorithm change was added.
 - [x] Keep App as the data composer and Search Palette as the view; the model is a pure function of query, entries, projects, conversations and actions.
@@ -378,10 +378,11 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [!] Verify matching order, empty-query page suggestions and result announcements in the final UI/source checker pass.
 
 
-#### P4 slice 22 — Measurement gates — 28/12/2026
+#### P4 slice 24 — Measurement gates — 28/12/2026
 - [x] Record lazy loading, React memoization/virtualization and WebView2 profiling as evidence-gated tasks rather than speculative code changes.
 - [x] Define the data required before each decision; keep implementation deferred until a repeatable baseline exists.
-- [!] No production bundle baseline, React Profiler trace or native Windows WebView2 measurement has been collected in this source-only phase.- [!] Evaluate lazy loading Terminal, Computer Control and rarely used pages only after capturing a production-build baseline (initial JS bytes, total JS bytes, chunk count, cold launch and first-open latency). No baseline has been measured; do not introduce code splitting speculatively.
+- [!] No production bundle baseline, React Profiler trace or native Windows WebView2 measurement has been collected in this source-only phase.
+- [!] Evaluate lazy loading Terminal, Computer Control and rarely used pages only after capturing a production-build baseline (initial JS bytes, total JS bytes, chunk count, cold launch and first-open latency). No baseline has been measured; do not introduce code splitting speculatively.
 - [~] Add `src/lib/tauriCommands.ts` + `src/lib/ipcTypes.ts`: all 96 handlers registered in Rust `generate_handler!` now have argument/result contracts, including legacy OpenAI, workspace deletion/rename, task checkpoint and workspace-tool-catalog commands. A source sweep across all 30 TypeScript/TSX files in `src/` found no active Tauri call site that bypasses `invokeTyped`; generated bindings remain deferred. TypeScript typecheck/build and the source-consistency self-test are still pending the single final verification pass.
 - [~] Source-audit critical Agent, MCP, Computer Control, Terminal, Storage and provider paths. Reviewed lock scopes, spawn_blocking use, progress updates/events, cancellation and stream listener cleanup; MCP per-session async locks intentionally span protocol/schema operations. Full runtime/concurrency verification remains pending.
 - [!] Profile React renders before adding memoization; only consider virtualization after measuring real conversation/task/MCP/Terminal list sizes, render commits and scroll latency. No React Profiler recording exists yet.
