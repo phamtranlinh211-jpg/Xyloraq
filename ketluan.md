@@ -1423,3 +1423,8 @@ Artifact được tạo: `Xyloraq-v1.0.0-Windows-Installers` (18,103,197 bytes, 
 ### Ctrl+K project/conversation source-check whitespace correction — 28/12/2026
 
 Quality checks #279 on commit `97a37e5` reached `check:ui-consistency` and failed because the new source assertions required the ternary `?` to be on the same line as the variable name. The App source intentionally wraps the condition onto the next line. Đã chuyển hai assertions sang regex whitespace-tolerant (`\s*`) để kiểm tra cấu trúc thực tế mà không áp đặt formatting. Không thay đổi logic search hoặc UI.
+
+
+### Ctrl+K result subtitle typography token correction — 28/12/2026
+
+Đã sửa CSS search result subtitle từ `--weight-normal` (không được khai báo trong design tokens) về `--weight-regular` (400, token hiện có). Không đổi layout hoặc nội dung kết quả.

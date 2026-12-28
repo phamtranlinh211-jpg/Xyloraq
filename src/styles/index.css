@@ -584,7 +584,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .search-results button:hover { background: var(--surface-hover); }
 .search-result-copy { min-width: 0; display: flex; flex: 1; flex-direction: column; gap: 2px; overflow: hidden; }
 .search-result-copy strong { overflow: hidden; color: var(--text); font-size: var(--type-label); font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
-.search-result-copy small { overflow: hidden; color: var(--text-muted); font-size: var(--type-metadata); font-weight: var(--weight-normal); text-overflow: ellipsis; white-space: nowrap; }
+.search-result-copy small { overflow: hidden; color: var(--text-muted); font-size: var(--type-metadata); font-weight: var(--weight-regular); text-overflow: ellipsis; white-space: nowrap; }
 .search-result-kind { flex: 0 0 auto; color: var(--text-faint); font-size: var(--type-metadata); }
 .search-no-results { padding: 18px 12px; color: var(--text-muted); text-align: center; font-size: var(--type-label); }
 .search-modal-footer { display: flex; justify-content: space-between; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--border); color: var(--text-faint); font-size: var(--type-metadata); }

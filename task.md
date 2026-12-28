@@ -127,6 +127,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Extend UI consistency source checks and negative fixtures for arrow navigation, result markers and keyboard-help copy.
 
 - [x] Search projects by name/root path and conversations by title/preview/linked project; route selection through the existing open handlers.
+- [x] Use the existing `--weight-regular` token for search-result subtitles; avoid introducing an undefined font-weight alias.
 
 **Scope boundary:** page, project and conversation search now work over the current in-memory workspace records. Action/command search, contextual commands and shortcut discoverability remain open in P2.
 
