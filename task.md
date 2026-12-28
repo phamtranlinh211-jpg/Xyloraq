@@ -204,7 +204,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
 - [x] Correct the shared Enter hint to “Open / Run” because the same result list contains both navigation targets and commands.
 - [~] Evolve the existing search into a Ctrl+K command palette. Page/project/conversation/action results use the shared Vietnamese accent-insensitive fuzzy ranker; six contextual actions cover new chat, sidebar, stop response, open active project in Terminal, return to personal workspace and import to Library. Page-specific commands and runtime keyboard acceptance remain open.
-- [~] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states. Page header type and toolbar wrapping are shared; Tasks/Terminal now announce their loading states, while header action placement and other page-level loading/error/empty patterns remain open.
+- [~] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states. Welcome, Secondary/Tasks/Computer Control and Terminal now share one page-title token and one description token; page-specific header spacing is retained. Toolbar wrapping and Tasks/Terminal loading announcements are shared, while action placement and other page-level loading/error/empty patterns remain open.
 - [~] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation. Tasks now announce loading/unknown/interrupted recovery accessibly, avoid duplicate recovery alerts and distinguish all execution-journal states with semantic colors/text; timeline grouping/history workflow polish remains open.
 - [~] MCP server cards now show Configured + Connected/Disconnected separately from Trusted/Not trusted + Tools enabled/disabled; per-call Pending/approved/completed states remain in the approval/history view. Source guards cover these distinct labels; Windows keyboard/runtime review remains open.
 
@@ -2047,3 +2047,9 @@ Acceptance:
 - [x] Add UI consistency assertions and negative fixtures for missing state announcement, unnamed approval region, unannounced approval and unannounced dispatch result.
 
 **Boundary:** no permission, approval expiry, foreground ownership, emergency stop or input-dispatch behavior changed; Windows Narrator runtime acceptance remains open.
+
+
+### CI verification — Ctrl+K workspace palette — 28/12/2026
+- [x] Quality checks #322 on commit `c274ed8` passed, including UI regression tests, source/release gates and TypeScript/Vite build.
+- [x] Format Rust sources #283 passed.
+- [!] Windows build #325 was still running when this header-typography slice started.

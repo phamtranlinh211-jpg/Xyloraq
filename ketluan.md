@@ -1779,3 +1779,14 @@ Ba action dùng chung cơ chế fuzzy ranking/focus/Enter của Ctrl+K; cap kế
 ### Ctrl+K mixed-result keyboard hint — 28/12/2026
 
 Đã sửa footer palette từ `Enter Run` thành `Enter Open / Run` vì cùng danh sách kết quả có Page/Project/Conversation cần mở và Action cần chạy. UI checker positive guard, valid fixture và negative fixture đều dùng wording mới. Không đổi keyboard handler hoặc hành vi Enter.
+
+
+### P2 — Shared page title and description tokens — 28/12/2026
+
+Đã hợp nhất typography cho page headers trên Welcome, Secondary pages, Tasks, Computer Control và Terminal:
+- Title dùng chung `--type-page-title`, `--font-family-sans`, màu, letter-spacing, line-height và weight; không còn fixed 29px riêng cho Secondary/Terminal.
+- Description của Secondary và Terminal dùng chung selector, `--type-label` (12px), màu `--text-muted`, max-width 650px và line-height 1.7.
+- Giữ riêng margin của Secondary/Terminal để không đổi khoảng cách với eyebrow và status bên phải của Terminal.
+- UI checker yêu cầu shared selectors/token; negative fixtures bắt title fixed 29px, description fixed 12px hoặc Terminal tách khỏi selector chung.
+
+**CI evidence trước lát này:** Quality checks #322 trên commit `c274ed8` PASS, Format Rust #283 PASS. Windows build #325 vẫn đang chạy khi bắt đầu thay đổi; commit header mới cần CI độc lập.
