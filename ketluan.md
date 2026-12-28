@@ -2308,3 +2308,10 @@ Trong lúc đọc source phát hiện các negative fixtures Slice 5–8 đã đ
 Provider Hub test xác nhận API key input có `type=password`, accessible name “Show API key”, nút Add provider account disabled khi key còn rỗng, và nội dung giải thích keys được giữ trong Windows credential store, không trả lại UI sau khi lưu. Callback save/refresh/remove/default chỉ là stub và không được SSR gọi.
 
 Đã thêm checker guard và negative fixtures cho hai contract. Không chạy component tests, checker, build hay typecheck; không có thao tác Computer Control hoặc provider API nào được thực hiện.
+
+
+### P5 — Settings native-action gating tests — 28/12/2026
+
+Đã thêm SSR test cho Settings: Theme/Motion vẫn hiển thị lựa chọn system; năm thao tác database (backup, integrity, verify, restore, cancel) bị disable khi runtime chưa sẵn sàng; Check/Install update bị disable khi runtime/feed chưa cấu hình. Test cũng kiểm tra trạng thái fallback của Credential store, database, native core, version và `active=false` trả markup rỗng.
+
+Các database/updater callbacks là stub chỉ trả Promise, SSR không gọi chúng. Checker có guard/negative fixture. Chưa chạy bất kỳ test, checker, build hay typecheck nào; hoạt động SQLite/updater thật vẫn thuộc native integration QA.

@@ -11,7 +11,7 @@ await runtime.copy("src/lib/paletteSearch.mjs");
 await runtime.load("src/lib/tauriCommands.ts");
 await runtime.load("src/lib/errorText.ts");
 const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
-const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
+const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
   runtime.load("src/components/TitleBar.tsx"),
   runtime.load("src/components/Sidebar.tsx"),
   runtime.load("src/components/SearchPalette.tsx"),
@@ -19,6 +19,7 @@ const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, 
   runtime.load("src/components/SkillsPanel.tsx"),
   runtime.load("src/components/ComputerControlPanel.tsx"),
   runtime.load("src/components/ProviderHubPanel.tsx"),
+  runtime.load("src/components/SettingsPage.tsx"),
   runtime.load("src/lib/searchPaletteModel.ts"),
   runtime.load("src/lib/focusManagement.ts"),
 ]);
@@ -546,4 +547,41 @@ test("Provider Hub keeps API keys masked and cannot submit an empty key", () => 
   assert.match(markup, /Keys are stored by Rust in the Windows credential store/);
   assert.match(markup, /API keys are never returned to the UI after saving/);
   assert.doesNotMatch(markup, /id="provider-api-key"[^>]*type="text"/);
+});
+
+
+test("Settings disables native database and updater actions without a ready runtime", () => {
+  const props = {
+    active: true,
+    dark: false,
+    runtimeReady: false,
+    updaterConfigured: false,
+    appVersion: "1.0.0",
+    themePreference: "system",
+    onThemePreferenceChange: () => {},
+    motionPreference: "system",
+    onMotionPreferenceChange: () => {},
+    providerStatus: null,
+    storageStatus: null,
+    onToast: () => {},
+    onBackupDatabase: async () => "backup",
+    onCheckDatabaseIntegrity: async () => "checked",
+    onVerifyDatabaseBackup: async () => "verified",
+    onStageDatabaseRestore: async () => "staged",
+    onCancelDatabaseRestore: async () => "cancelled",
+  };
+  const markup = renderToStaticMarkup(React.createElement(SettingsPage, props));
+
+  assert.match(markup, /aria-label="Theme preference"/);
+  assert.match(markup, /aria-label="Motion preference"/);
+  assert.match(markup, /Following Windows appearance/);
+  assert.match(markup, /Following Windows reduced-motion settings/);
+  for (const label of ["Create backup", "Check integrity", "Verify backup", "Restore backup", "Cancel staged restore", "Check for updates", "Install update"]) {
+    assert.match(markup, new RegExp('<button[^>]*disabled=""[^>]*>[\\\\s\\\\S]*?' + label + '[\\\\s\\\\S]*?<\\\\/button>'));
+  }
+  assert.match(markup, /Not configured/);
+  assert.match(markup, /Not connected/);
+  assert.match(markup, /Not detected/);
+  assert.match(markup, /v1\\.0\\.0/);
+  assert.equal(renderToStaticMarkup(React.createElement(SettingsPage, { ...props, active: false })), "");
 });

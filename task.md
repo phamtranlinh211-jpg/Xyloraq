@@ -2421,3 +2421,14 @@ Acceptance:
 - [!] No tests/checker/build/typecheck were run. These are SSR initial-state checks; no native input or provider API callback was invoked.
 
 **Boundary:** Computer Control is rendered with native runtime unavailable, and Provider Hub receives stub callbacks that are not called by SSR. No OS-level input, credential save, provider refresh or external API activity is performed.
+
+
+#### P5 slice 11 — Settings runtime-gated action render tests — 28/12/2026
+- [x] Add an SSR component contract for Theme and Motion selections with system preference text.
+- [x] Assert all five database backup/integrity/verify/restore/cancel actions are disabled when native runtime is unavailable.
+- [x] Assert updater check/install actions remain disabled when runtime and updater feed are not configured.
+- [x] Cover native/provider/database status fallback text, app version display and inactive-page output.
+- [x] Extend source guards and a negative fixture for missing Settings action gating coverage.
+- [!] No tests/checker/build/typecheck were run; actual updater and database operation flows remain native QA work.
+
+**Boundary:** the Settings test uses inert promise-returning callback stubs; SSR does not call them and performs no database/update operation.

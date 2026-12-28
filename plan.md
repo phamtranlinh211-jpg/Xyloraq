@@ -853,3 +853,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 safety-boundary component coverage (28/12/2026):** add SSR contracts for Computer Control's unavailable-runtime/off-by-default state and disabled action buttons, plus Provider Hub's password-masked credential input, empty-key submit prevention and credential-isolation disclosure. These checks inspect initial markup only; they do not invoke Windows input or credential/provider callbacks.
+
+
+**P5 component coverage follow-up (28/12/2026):** add Settings SSR coverage for system Theme/Motion preferences, disabled database maintenance and updater actions when the native runtime/feed is unavailable, plus fallback status text and inactive-page output. Database/updater callbacks are inert stubs; actual operations remain native integration tests.
