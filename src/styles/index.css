@@ -1765,3 +1765,83 @@ button:disabled { cursor: not-allowed; }
   min-height: 24px;
 }
 
+
+
+/* P2: shared page headings, announced page states and dialog sizing. */
+:root {
+  --dialog-width-search: 560px;
+  --dialog-width-wide: 720px;
+}
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.page-heading-copy { min-width: 0; }
+.page-heading-trailing { flex: 0 0 auto; }
+.page-heading h1 { margin: 9px 0 var(--space-2); }
+.page-heading p {
+  max-width: 650px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  line-height: 1.7;
+}
+.page-state-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+.page-state-loading, .page-state-unavailable, .page-state-empty { background: var(--surface-soft); }
+.page-state-error {
+  border-color: color-mix(in srgb, var(--status-danger-foreground) 32%, var(--border));
+  background: var(--status-danger-background);
+}
+.page-state-icon {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: var(--surface-active);
+  color: var(--accent-strong);
+}
+.page-state-error .page-state-icon {
+  background: var(--status-danger-background);
+  color: var(--status-danger-foreground);
+}
+.page-state-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.page-state-copy strong { color: var(--text-strong); font-size: var(--type-label); }
+.page-state-copy p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-metadata);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.page-state-retry { flex: 0 0 auto; }
+.search-modal { width: min(var(--dialog-width-search), calc(100vw - 34px)); }
+.mcp-launch-dialog { width: min(var(--dialog-width-wide), calc(100vw - 32px)); }
+@media (max-width: 720px) {
+  .page-heading { flex-wrap: wrap; }
+  .page-heading-trailing { width: 100%; max-width: 100%; }
+  .page-state-notice { align-items: flex-start; flex-wrap: wrap; }
+  .page-state-retry { margin-left: 46px; }
+}
