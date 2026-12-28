@@ -1996,3 +1996,7 @@ Acceptance:
 
 ### Terminal header negative-fixture anchor correction — 28/12/2026
 - [x] Anchor the undersized Terminal description fixture to the actual following `.local-tag` CSS rule so it changes the 12 px/1.7 declaration to 11 px/1.55 and is rejected as intended.
+
+
+### Tasks loading-copy fixture completeness — 28/12/2026
+- [x] Include both initial-load and refresh status copy in the valid fixture; the component selects between these two messages based on whether task records already exist.

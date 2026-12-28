@@ -1673,3 +1673,8 @@ Quality #309 identified that the negative fixture `Terminal page description is 
 - UI checker có positive assertions và negative fixtures cho live announcement, aria-busy và việc không phát empty-state giả khi còn loading.
 
 **Giới hạn:** không đổi dữ liệu/backend, cách retry hoặc toast error hiện có; các page khác chưa được chuẩn hóa loading/error/empty trong lát này.
+
+
+### Tasks loading-copy fixture completeness — 28/12/2026
+
+Quality #311 reported that the valid Agent Tasks fixture contained the initial-load announcement but not the separate refresh announcement. The real component uses both messages in a conditional expression based on whether saved tasks already exist. Đã thêm `Refreshing saved tasks…` vào valid fixture; source assertion and negative accessibility fixtures remain unchanged.
