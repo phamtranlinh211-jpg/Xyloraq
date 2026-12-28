@@ -1862,3 +1862,8 @@ Quality checks #329 và #330 trên commit `ecd37f4` failed vì negative fixture 
 Trong commit `12bc6d1`, phần code TypeScript của matcher đã được chuyển sang `.mjs` nhưng còn giữ type annotations và generic syntax, không hợp lệ với JavaScript runtime. Đã viết lại `src/lib/paletteSearch.mjs` bằng JavaScript thuần, giữ nguyên scoring/normalization/stable ranking. Type signatures vẫn ở `src/lib/paletteSearch.d.mts` để TypeScript kiểm tra App import.
 
 Commit trước có Quality #332 / Windows #335 / Format #293 đang chạy tại thời điểm phát hiện; commit sửa mới cần workflow riêng để xác nhận module import và behavioral tests.
+
+
+### Palette module source-check regex correction — 28/12/2026
+
+Quality checks #333 confirmed the module imported and all 11 palette behavior assertions passed, but the workspace source guard still failed. The two project/conversation ternary regexes had double-escaped `\\s`/ `\\?`, so the regex matched a literal backslash rather than normal whitespace/newlines in App.tsx. Đã sửa về regex whitespace-tolerant `\s*\?`; no app logic or ranking behavior changed.
