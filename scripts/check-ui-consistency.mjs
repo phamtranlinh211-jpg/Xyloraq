@@ -762,6 +762,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTests.includes('test("Sidebar keeps collapsed navigation names')
     && componentTests.includes('test("Search Palette labels its dialog')
     && componentTests.includes('test("Search Palette handles closed and no-result states')
+    && componentTests.includes('test("Agent Tasks renders an accessible empty state')
+    && componentTests.includes('test("Skills renders inactive, empty, warning and trust/preview states')
     && componentTests.includes('test("Search result model ranks all domains')
     && componentTests.includes("buildSearchPaletteResults")
     && componentTests.includes("result.filteredSearchProjects.length, 6")
@@ -1055,7 +1057,7 @@ if (process.argv.includes('--self-test')) {
     version: '1.0.0',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
     componentTestRuntime: "import * as ts from \"typescript\"; await mkdtemp(); ts.transpileModule(source); async function copy(relativePath) { copyFile(sourcePath, outputPath); } await rm(runtimeRoot);",
-    componentTests: "test(\"TitleBar exposes named window controls\"); test(\"Sidebar keeps collapsed navigation names\"); test(\"Search Palette labels its dialog\"); test(\"Search Palette handles closed and no-result states\"); test(\"Search result model ranks all domains\"); result.filteredSearchProjects.length, 6; result.filteredSearchConversations.length, 8; result.filteredSearchActions.length, 9; buildSearchPaletteResults(); test(\"Focus restoration rejects invalid targets\"); canReceiveFocus(null); restoreFocus(invalid, fallback); renderToStaticMarkup();",
+    componentTests: "test(\"TitleBar exposes named window controls\"); test(\"Sidebar keeps collapsed navigation names\"); test(\"Search Palette labels its dialog\"); test(\"Search Palette handles closed and no-result states\"); test(\"Agent Tasks renders an accessible empty state\"); test(\"Skills renders inactive, empty, warning and trust/preview states\"); test(\"Search result model ranks all domains\"); result.filteredSearchProjects.length, 6; result.filteredSearchConversations.length, 8; result.filteredSearchActions.length, 9; buildSearchPaletteResults(); test(\"Focus restoration rejects invalid targets\"); canReceiveFocus(null); restoreFocus(invalid, fallback); renderToStaticMarkup();",
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
 <div className="terminal-page-layer" style={{ display: activePage === "terminal" ? "flex" : "none" }}><TerminalWorkspace {...terminal} /></div>`,
@@ -1279,6 +1281,8 @@ if (!active) return null;
     readme: 'Open Accounts.',
   };
   fixture.rustLib = `tauri::generate_handler![\n${extractTypedTauriCommands(fixture.tauriCommands).join(",\n")}\n]`;
+    ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Agent Tasks renders an accessible empty state")', '') }],
+    ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Skills renders inactive, empty, warning and trust/preview states")', '') }],
     ['component suite loses search result caps', { ...fixture, componentTests: fixture.componentTests.replace('result.filteredSearchProjects.length, 6', 'result.filteredSearchProjects.length, 5') }],
     ['component suite stops testing focus fallback', { ...fixture, componentTests: fixture.componentTests.replace('restoreFocus(invalid, fallback);', 'invalid.focus();') }],
   const unsafe = [

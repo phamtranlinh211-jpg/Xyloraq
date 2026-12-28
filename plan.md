@@ -838,3 +838,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 test coverage follow-up (28/12/2026):** extend the dependency-free component suite with direct tests of the Search Palette result model (ranking domains, deterministic caps, counts, accent normalization, empty/no-result announcements) and the shared focus utility (detached/disabled/hidden targets and fallback). The runner can now transpile TS modules from `src/lib` and copy a narrowly allow-listed local ESM helper into its disposable runtime directory. These remain unit-level contracts, not browser focus or screen-reader tests.
+
+
+**P5 component coverage follow-up (28/12/2026):** the Node component suite now includes SSR checks for Agent Tasks' initial empty/closed-form state and Skills' inactive/empty/busy/warnings/untrusted/enabled/preview states. Runtime IPC effects are not executed. A later DOM/browser layer is still required for state transitions, tab persistence, filtering, dialog interactions and keyboard behavior.

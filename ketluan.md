@@ -2271,3 +2271,10 @@ Trong lúc rà source, phát hiện và sửa một biểu thức `requireCheck`
 Bổ sung component-test helper để load `.ts` trong `src/lib` và copy file `.mjs` cục bộ được allow-list vào cây temp, sau đó xóa khi suite kết thúc. Test Search Palette model kiểm tra xếp hạng Pages/Projects/Conversations/Actions, các giới hạn 6/8/9, result count và announcement, Vietnamese `đ` normalization, truy vấn rỗng và không có kết quả. Test `focusManagement` kiểm tra target attached hợp lệ, detached/disabled/hidden không hợp lệ, fallback được dùng và fallback không hợp lệ thì không gọi focus.
 
 Source checker có thêm coverage guards và negative fixtures cho việc mất search cap/focus fallback. Các fixture là object logic, chưa phải browser DOM thật. Không chạy `test:components`, checker, build hay typecheck; WebView2 focus, thứ tự Tab thực tế, screen reader và Tauri dialogs vẫn cần xác minh sau.
+
+
+### P5 — Agent Tasks and Skills render-state tests — 28/12/2026
+
+Đã thêm kiểm tra SSR cho Agent Tasks: màn hình chưa có task, nút mở form có `aria-expanded=false`, `aria-controls` trỏ tới form luôn mounted nhưng hidden, form có heading liên kết và nhắc tạo project trước khi lập task. Skills có test inactive, catalog rỗng, warnings vượt quá giới hạn hiển thị, trạng thái busy/disabled, trạng thái Untrusted/Enabled, nút Trust/Disable và vùng preview/close.
+
+Checker đã được mở rộng để giữ các test contract này và có negative fixture khi bỏ coverage Agent Tasks hoặc Skills. SSR không chạy effect/IPC, không scan thư mục Skills và không khởi chạy Agent. Chưa chạy bất kỳ test/check/build/typecheck nào; state transition, filter input, tab persistence và dialog keyboard vẫn cần DOM/browser test sau.

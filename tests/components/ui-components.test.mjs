@@ -8,10 +8,14 @@ const runtime = await createTsxRuntime();
 after(() => runtime.dispose());
 
 await runtime.copy("src/lib/paletteSearch.mjs");
-const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
+await runtime.load("src/lib/tauriCommands.ts");
+await runtime.load("src/lib/errorText.ts");
+const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
   runtime.load("src/components/TitleBar.tsx"),
   runtime.load("src/components/Sidebar.tsx"),
   runtime.load("src/components/SearchPalette.tsx"),
+  runtime.load("src/components/AgentTasksPage.tsx"),
+  runtime.load("src/components/SkillsPanel.tsx"),
   runtime.load("src/lib/searchPaletteModel.ts"),
   runtime.load("src/lib/focusManagement.ts"),
 ]);
@@ -305,4 +309,77 @@ test("Focus restoration rejects invalid targets and uses a valid fallback", () =
   restoreFocus(makeTarget({ connected: false }), disabledFallback);
   assert.equal(disabledFallback.focusCount, 0);
   assert.equal(canReceiveFocus(null), false);
+});
+
+
+test("Agent Tasks renders an accessible empty state and a closed task-creation disclosure", () => {
+  const markup = renderToStaticMarkup(React.createElement(AgentTasksPage, {
+    projects: [],
+    models: [],
+    selectedModel: "",
+    runtimeReady: false,
+    onToast: () => {},
+  }));
+
+  assert.match(markup, /No tasks yet/);
+  assert.match(markup, /aria-expanded="false"/);
+  assert.match(markup, /aria-controls="agent-task-create-form"/);
+  assert.match(markup, /id="agent-task-create-form"[^>]*hidden=""/);
+  assert.match(markup, /id="agent-task-create-title"/);
+  assert.match(markup, /Create a project first; tasks are always scoped to a project\\./);
+});
+
+test("Skills renders inactive, empty, warning and trust/preview states", () => {
+  const baseProps = {
+    active: true,
+    skills: [],
+    busy: true,
+    scanWarnings: Array.from({ length: 10 }, (_, index) => "Scan warning " + index),
+    preview: null,
+    onScan: async () => {},
+    onPreview: async () => {},
+    onSetPermissions: async () => {},
+    onRemove: async () => {},
+    onClosePreview: () => {},
+  };
+
+  assert.equal(renderToStaticMarkup(React.createElement(SkillsPanel, { ...baseProps, active: false })), "");
+  const emptyMarkup = renderToStaticMarkup(React.createElement(SkillsPanel, baseProps));
+  assert.match(emptyMarkup, /No skills discovered/);
+  assert.match(emptyMarkup, /And 2 more warning\\(s\\)\\./);
+  assert.match(emptyMarkup, /aria-label="Search skills"/);
+  assert.match(emptyMarkup, /disabled=""/);
+
+  const untrustedSkill = {
+    id: "skill-untrusted",
+    name: "Review checklist",
+    description: "Checks project changes",
+    scope: "user",
+    compatibility: null,
+    trusted: false,
+    enabled: false,
+  };
+  const enabledSkill = {
+    id: "skill-enabled",
+    name: "Release notes",
+    description: "Drafts release notes",
+    scope: "project",
+    compatibility: null,
+    trusted: true,
+    enabled: true,
+  };
+  const skillMarkup = renderToStaticMarkup(React.createElement(SkillsPanel, {
+    ...baseProps,
+    busy: false,
+    scanWarnings: [],
+    skills: [untrustedSkill, enabledSkill],
+    preview: { skill: untrustedSkill, content: "Review the changes before release." },
+  }));
+  assert.match(skillMarkup, /Untrusted/);
+  assert.match(skillMarkup, /Enabled/);
+  assert.match(skillMarkup, /Trust/);
+  assert.match(skillMarkup, /Disable/);
+  assert.match(skillMarkup, /Untrusted preview/);
+  assert.match(skillMarkup, /aria-label="Remove Review checklist from catalog"/);
+  assert.match(skillMarkup, /aria-label="Close skill preview"/);
 });

@@ -2378,3 +2378,12 @@ Acceptance:
 - [!] The suite remains unexecuted; no checker, test, build or typecheck command was run.
 
 **Boundary:** tests exercise pure result-model and focus-selection logic with small deterministic object fixtures; they do not simulate browser layout, a real focus order, Windows WebView2 or Native Tauri dialogs.
+
+
+#### P5 slice 7 — Agent Tasks and Skills render-state coverage — 28/12/2026
+- [x] Add an SSR component contract for the Agent Tasks empty state, closed creation form, stable `aria-controls` target and project-scope warning.
+- [x] Add Skills render contracts for inactive panel, empty catalog, busy/disabled scan controls, capped scan-warning summary, untrusted/enabled states, trust/disable labels and preview close action.
+- [x] Extend checker guards and negative fixtures for the Agent Tasks and Skills render contracts.
+- [!] These are initial server-rendered state checks only; dynamic React hook transitions, tab persistence, input filtering and actual click/keyboard behavior remain deferred.
+
+**Boundary:** use the app's real React components and existing TSX transpiler. Tauri IPC effects are not executed during server rendering; these checks do not start MCP, read Skills folders or run Agent tasks.
