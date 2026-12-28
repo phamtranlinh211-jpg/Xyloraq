@@ -26,10 +26,10 @@ function validate(source) {
     'Both release jobs must independently require refs/tags/v1.0.0.');
   requireCheck(buildJob.includes('environment:\n      name: signed-release'),
     'The signing job must use the protected signed-release environment.');
-  requireCheck(/^    permissions:\r?\n      contents:\s*read\s*$/m.test(buildJob),
-    'The signing job must have contents: read only.');
-  requireCheck(/^    permissions:\r?\n      contents:\s*write\s*$/m.test(publishJob),
-    'Only the publishing job may have contents: write.');
+  requireCheck(/^    permissions:\r?\n      contents:\s*read\s*\n      id-token:\s*write\s*\n      attestations:\s*write\s*$/m.test(buildJob),
+    'The signing job must have read-only contents access plus only the OIDC and attestation permissions needed for provenance.');
+  requireCheck(/^    permissions:\r?\n      contents:\s*write\s*\n      attestations:\s*read\s*$/m.test(publishJob),
+    'The publishing job may write the draft release and read attestations, but must not sign artifacts.');
   requireCheck(publishJob.includes('needs: build-signed-artifacts'),
     'Draft publishing must depend on successful signed artifact generation.');
   requireCheck(!/^    env:/m.test(buildJob) && !/^    env:/m.test(publishJob)
@@ -43,6 +43,20 @@ function validate(source) {
     'The workflow must publish a draft for human review, not a public release.');
   requireCheck(buildJob.includes('XYLORAQ_RELEASE_CHANNEL: stable'),
     'The signed release build must explicitly carry the stable release channel.');
+  requireCheck(buildJob.includes('anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c')
+    && buildJob.includes('config: .syft.yaml')
+    && buildJob.includes('format: spdx-json')
+    && buildJob.includes('release-artifacts/xyloraq-v1.0.0.spdx.json')
+    && buildJob.includes('scripts/finalize-installer-checksums.mjs'),
+    'The signing job must generate an SPDX SBOM and include it in the final checksum manifest.');
+  requireCheck(buildJob.includes('actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8')
+    && buildJob.includes('subject-path: release-artifacts/*')
+    && buildJob.includes('actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6')
+    && buildJob.includes('sbom-path: release-artifacts/xyloraq-v1.0.0.spdx.json'),
+    'The signing job must attest release provenance and attach the SPDX SBOM to installer subjects.');
+  requireCheck(publishJob.includes('gh attestation verify')
+    && publishJob.includes('attestations: read'),
+    'Draft publication must verify both installer provenance attestations before creating the draft release.');
   requireCheck(source.includes('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9') && source.includes('actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'),
     'Only artifact handoff may cross from the signing job to publishing.');
 
@@ -62,6 +76,10 @@ if (process.argv.includes('--self-test')) {
     ['job-scoped signing secrets', workflow.replace('      - name: Build, sign and verify release artifacts\n        shell: pwsh\n        env:', '    env:\n      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n    steps:\n      - name: Build, sign and verify release artifacts\n        shell: pwsh\n        env:')],
     ['publish-job signing secret', workflow.replace('  publish-draft-release:\n    if:', '  publish-draft-release:\n    env:\n      WINDOWS_CERTIFICATE_PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}\n    if:')],
     ['stable channel removed', workflow.replace('          XYLORAQ_RELEASE_CHANNEL: stable\n', '')],
+    ['SBOM generation removed', workflow.replace('uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3', 'uses: attacker/sbom-action@v0')],
+    ['provenance attestation removed', workflow.replace('uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2', 'uses: attacker/attest@v0')],
+    ['attestation verification removed', workflow.replace('gh attestation verify', 'echo skip attestation verification')],
+    ['signing job drops attestation permission', workflow.replace('      attestations: write\n', '')],
   ];
   for (const [label, fixture] of fixtures) {
     if (validate(fixture).length === 0) throw new Error(`Unsafe release workflow fixture accepted: ${label}`);
