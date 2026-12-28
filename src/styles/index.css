@@ -880,6 +880,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .journal-denied, .journal-cancelled { background: var(--text-faint); }
 .journal-unknown { background: var(--status-warning); }
 .journal-status-label { font-weight: 700; }
+.task-journal-message { font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }
 .journal-label-proposed, .journal-label-awaiting_approval, .journal-label-unknown { color: var(--status-warning-foreground); }
 .journal-label-approved, .journal-label-running { color: var(--status-info-foreground); }
 .journal-label-succeeded { color: var(--status-success-foreground); }

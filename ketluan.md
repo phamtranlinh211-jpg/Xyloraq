@@ -1715,3 +1715,14 @@ Quality #312 identified that the negative fixture `Terminal loading status is no
 - UI checker có positive assertions và negative fixtures để bắt thiếu trạng thái Running/Info, failed status text bị neutral hóa hoặc dot bị expose như một thông báo độc lập.
 
 **Giới hạn:** không thay đổi trạng thái backend, sắp xếp lịch sử, timestamp, retry, approvals hay recovery behavior. Việc nhóm journal theo run/turn và xem history chi tiết hơn vẫn còn mở.
+
+
+### Tasks execution-journal error text semantics — 28/12/2026
+
+Đã sửa phần hiển thị `tool.errorMessage` trong Execution journal. Trước đây nó dùng `.task-step-result`, vốn được định nghĩa màu Success cho kết quả step thành công; thông báo lỗi tool vì vậy có thể mang màu xanh. Nay error text dùng `task-journal-message journal-label-{tool.status}`:
+- failed → Danger foreground;
+- unknown → Warning foreground;
+- denied/cancelled → Neutral foreground;
+- các status khác theo cùng outcome label mapping của journal.
+
+Thêm style metadata 11 px, line-height 1.5 và overflow-wrap; không thay error content, execution status, retry hoặc recovery logic. UI checker có source assertion và negative fixture bắt việc quay lại class success-result.

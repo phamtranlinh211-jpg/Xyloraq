@@ -588,7 +588,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                 {selectedTask.toolExecutions.map((tool) => (
                   <article className="task-journal-row" key={tool.id}>
                     <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
-                    <div><strong>{tool.toolName}</strong><small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>{tool.errorMessage && <small className="task-step-result">{tool.errorMessage}</small>}{tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}</div>
+                    <div><strong>{tool.toolName}</strong><small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>{tool.errorMessage && <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>}{tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}</div>
                   </article>
                 ))}
               </section>

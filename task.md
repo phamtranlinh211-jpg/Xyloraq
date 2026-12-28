@@ -192,6 +192,13 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** no persisted execution states, journal order, timestamps, approval behavior or retry/recovery logic changed.
 
+### Tasks execution-journal error text semantics — 28/12/2026
+- [x] Stop rendering tool `errorMessage` with the generic success-colored `.task-step-result` class.
+- [x] Style error text with the same outcome-specific semantic label class as the journal status (failed/Danger, unknown/Warning, denied/cancelled/Neutral).
+- [x] Add a compact, wrapping `.task-journal-message` rule and UI checker assertion/negative fixture.
+
+**Boundary:** execution result data and status transitions are unchanged.
+
 ### P2 — Desktop shell and workflows
 - [~] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths. The 980–1050 px and 1051–1280 px CSS slices now use compact sidebars/gutters and wrap long context/toolbars/metadata; actual Windows DPI/screenshot acceptance remains open.
 - [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
