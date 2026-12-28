@@ -159,11 +159,19 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 
 **Boundary:** this is a source-level header baseline; per-page action placement, title/subtitle wrapping and screenshot review at 980/1120/1280 px still need visual acceptance.
 
+### P2 — Shared toolbar wrapping and action groups — 28/12/2026
+- [x] Make Secondary page section toolbars wrap at all desktop widths, not only inside the 1050/1280 px breakpoints.
+- [x] Let Agent Tasks toolbar actions wrap and align to the trailing edge without forcing their parent row wider than its content.
+- [x] Let Extensions panel and subsection headings wrap their action/search controls while retaining their existing mobile column layout.
+- [x] Keep Terminal toolbar's existing wrap behavior; add source assertions and negative fixtures for each shared group.
+
+**Boundary:** this is the layout/wrapping contract; visual screenshots and focus-order walkthroughs of wrapped action groups remain Windows acceptance items.
+
 ### P2 — Desktop shell and workflows
 - [~] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths. The 980–1050 px and 1051–1280 px CSS slices now use compact sidebars/gutters and wrap long context/toolbars/metadata; actual Windows DPI/screenshot acceptance remains open.
 - [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
 - [~] Evolve the existing search into a Ctrl+K command palette. Page/project/conversation search, three contextual actions, ArrowUp/Down, Home/End, Enter, Escape and titlebar shortcut discoverability are implemented; fuzzy ranking and page-specific commands remain open.
-- [~] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states. Secondary/Tasks/Computer Control/Terminal now share title, description and eyebrow typography; header action placement and per-page loading/error/empty patterns remain open.
+- [~] Unify page headers, project context, section toolbars, dialog widths and page-level loading/error/empty states. Page header type and toolbar wrapping are now shared; header action placement, project context and per-page loading/error/empty patterns remain open.
 - [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
 - [~] MCP server cards now show Configured + Connected/Disconnected separately from Trusted/Not trusted + Tools enabled/disabled; per-call Pending/approved/completed states remain in the approval/history view. Source guards cover these distinct labels; Windows keyboard/runtime review remains open.
 

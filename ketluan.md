@@ -1616,3 +1616,15 @@ Windows build #304 had passed the earlier source gates and was running native va
 ### Responsive checker balanced-block correction — 28/12/2026
 
 Quality checks #302 failed the medium desktop source guard because the first `readMediaQueryBlock` implementation stopped at the first closing brace inside a media query (the end of the first child rule, `.sidebar`). The guard therefore never inspected the following page/chat/composer/Terminal rules even though they were present. Đã đổi helper sang balanced-brace scan để lấy toàn bộ media-query body cho đến dấu `}` matching outer block; 980–1050 và 1051–1280 vẫn được kiểm tra độc lập.
+
+
+### P2 — Shared toolbar wrapping and action groups — 28/12/2026
+
+Đã chuẩn hóa hành vi wrap cho các action group ở những page toolbar chính:
+- Secondary pages: `.section-toolbar` có `min-width:0` và `flex-wrap:wrap` ngay ở base rule; bỏ các declaration trùng chỉ nằm trong responsive breakpoints.
+- Tasks: `.task-toolbar-actions` có `min-width:0`, `flex-wrap:wrap`, căn action về cuối hàng và giữ gap 8 px.
+- Extensions: `.extension-panel-heading` và `.extension-subsection-heading` cho phép title, nút và ô tìm tools chuyển hàng khi cần; mobile flex-direction rules hiện có vẫn áp dụng.
+- Terminal: giữ `.terminal-toolbar` wrap đã có, được đưa vào shared consistency contract.
+- UI checker có source guard và bốn negative fixtures để bắt khi Section/Tasks/Extensions toolbar bị ép về nowrap.
+
+**Giới hạn:** đây là source-level wrap contract; cần kiểm tra bằng screenshot/keyboard tại 980–1280 px để xác nhận thứ tự focus và vị trí nút sau khi wrap.
