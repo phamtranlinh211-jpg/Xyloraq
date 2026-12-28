@@ -459,14 +459,14 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
             {tasks.length > 0 ? (
               <div className="agent-task-list" aria-busy={loading}>
                 {tasks.map((task) => {
-                  const progress = task.stepCount > 0 ? Math.round((task.completedSteps / task.stepCount) * 100) : 0;
+                  const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0;
                   return (
                     <button className="agent-task-card" type="button" key={task.id} onClick={() => void openTask(task.id)} disabled={busyAction === `open:${task.id}`}>
                       <div className="agent-task-card-top"><span className={`agent-task-status status-${task.status}`}>{statusLabel(task.status)}</span><span>{new Date(task.updatedAt).toLocaleString()}</span></div>
                       <strong>{task.title}</strong>
                       <p>{task.goal}</p>
                       <div className="agent-task-card-bottom"><span>{task.projectName} · {task.stepCount} steps · {task.pendingApprovals} approvals</span><span>{progress}%</span></div>
-                      <div className="agent-progress-track"><span style={{ width: `${progress}%` }} /></div>
+                      <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div>
                     </button>
                   );
                 })}
