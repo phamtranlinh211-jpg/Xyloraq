@@ -178,6 +178,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
     }
   }, [invoke]);
 
+  const statusPending = runtimeReady && !status && !statusError;
   const canControl = runtimeReady && status?.supported === true && status.enabled && !status.stopped;
 
   const captureRequestConsumedRef = useRef(false);
@@ -380,7 +381,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
         <PageHeading className="secondary-page-heading" eyebrow="WINDOWS DESKTOP · USER-OPERATED" title="Computer Control" description="Observe the desktop, inspect accessible UI elements and prepare bounded input actions. Every input action requires a fresh, one-time approval." />
         {!runtimeReady ? (
           <PageStateNotice kind="unavailable" title="Native Windows runtime required" description="Computer Control can only capture and interact with the Windows desktop from the installed native Xyloraq app." />
-        ) : statusLoading && !status ? (
+        ) : statusPending ? (
           <PageStateNotice kind="loading" title="Loading Computer Control status" description="Checking the native control state. Control remains disabled until the status is known." />
         ) : statusError ? (
           <PageStateNotice kind="error" title="Computer Control status is unavailable" description={statusError} onRetry={() => void refreshStatus()} retryLabel="Refresh status" />
@@ -393,7 +394,7 @@ export default function ComputerControlPanel({ runtimeReady, captureRequested, o
         <div className="computer-control-bar">
           <div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true">
             <span className={`computer-state-dot ${canControl ? "active" : ""}`} aria-hidden="true" />
-            <div><strong>{statusLoading && !status ? "Loading status…" : statusError && !status ? "Status unavailable" : status?.stopped ? "Emergency stop active" : status?.enabled ? "Control enabled" : "Control disabled"}</strong><span>{status ? `${status.pendingActions} pending approvals · disabled by default on startup` : statusError ? "Refresh status to retry" : "Waiting for native status"}</span></div>
+            <div><strong>{statusPending ? "Loading status…" : statusError && !status ? "Status unavailable" : status?.stopped ? "Emergency stop active" : status?.enabled ? "Control enabled" : "Control disabled"}</strong><span>{status ? `${status.pendingActions} pending approvals · disabled by default on startup` : statusError ? "Refresh status to retry" : "Waiting for native status"}</span></div>
           </div>
           <div className="computer-control-actions">
             <button className="secondary-button" type="button" onClick={() => void refreshStatus()} disabled={!runtimeReady || statusLoading || busy !== "" || stopping} aria-label="Refresh Computer Control status" title="Refresh status"><RefreshCw size={14} className={statusLoading ? "spin" : ""} /> Refresh</button>
