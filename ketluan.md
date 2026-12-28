@@ -1152,3 +1152,15 @@ Những bề mặt này giờ theo Light/Dark/System và forced-colors mapping; 
 ### P1 — Minimum icon action hit targets — 28/12/2026
 
 Source inspection estimated effective hit areas for two compact icon actions: sidebar subtle controls had a 14–15 px icon plus 4 px padding (roughly 22–23 px total), and toast dismiss had a 15 px icon plus 2 px padding (roughly 19 px). Both now have min-width/min-height 24 px and centered content. Extension-tab count badges remain 22 px but are display badges, not interactive targets. This verifies CSS minimums only; pointer target placement/spacing and actual rendered dimensions still require Windows UI inspection.
+
+
+### P1 — Chat streaming scroll-follow behavior — 28/12/2026
+
+Đã thay `scrollIntoView({ behavior: "smooth" })` vô điều kiện mỗi khi mảng messages đổi trong ChatWorkspace bằng scroll-follow có điều kiện:
+- Theo dõi khoảng cách từ đáy scroll container trong onScroll.
+- Chỉ tự cuộn khi khoảng cách tới đáy <= 120 px (người dùng vẫn đang theo dõi nội dung mới).
+- Nếu người dùng cuộn lên đọc nội dung cũ, giữ nguyên vị trí đọc khi streaming tiếp tục.
+- Khi conversation rỗng, reset scroll về đầu và bật lại auto-follow.
+- Tôn trọng prefers-reduced-motion bằng behavior auto thay smooth.
+
+Không thay đổi message state, stream delta handling, persistence hoặc stop/cancel logic. Đây là source-level correction cho rủi ro P0; chưa có runtime long-history/streaming screenshot và responsiveness test trên Windows, nên việc kiểm chứng đọc ngược khi streaming vẫn là deferred runtime acceptance.
