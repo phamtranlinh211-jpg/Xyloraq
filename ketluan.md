@@ -1135,3 +1135,15 @@ Command/JSON/argv previews, terminal output, result payloads và skill previews 
 ### P1 — Project instruction preview and streaming status — 28/12/2026
 
 Project card instruction preview and Chat “Generating” status now use the shared 11 px metadata token. The preview remains clamped to two lines; streaming label remains inline beside the assistant author. No message body, code snippet or terminal output sizes changed.
+
+
+### P1 — Semantic error and warning state cleanup — 28/12/2026
+
+Đã đưa các màu status hard-coded còn lại về semantic tokens:
+- Provider inline warning/error notices: foreground/background/border dùng status-warning/status-danger.
+- Chat error body và cancelled/error note dùng status-danger foreground.
+- Task journal success/failure/denied/unknown markers dùng status-success/status-danger/status-warning.
+- MCP approval history danger text dùng status-danger foreground.
+- Task recovery warning border dùng color-mix với status-warning foreground và border surface token.
+
+Những bề mặt này giờ theo Light/Dark/System và forced-colors mapping; nội dung thông báo và trạng thái thực tế không thay đổi.
