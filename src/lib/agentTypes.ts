@@ -120,3 +120,11 @@ export interface AgentRunSnapshot {
   message: string;
   updatedAt: number;
 }
+
+
+export interface WorkspaceToolCatalogEntry {
+  name: string;
+  description: string;
+  requiresApproval: boolean;
+  inputSchema: Record<string, unknown>;
+}
