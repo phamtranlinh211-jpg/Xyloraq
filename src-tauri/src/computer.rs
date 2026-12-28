@@ -600,9 +600,10 @@ pub fn computer_emergency_stop(
 
 #[tauri::command]
 pub fn computer_discard_action(
-    state: State<'_, ComputerState>,
+    state: State<'_, ComputerState>, diagnostics: State<'_, DiagnosticsLogState>,
     action_id: String,
 ) -> Result<ComputerStatus, String> {
+    diagnostics.track_sync("computer", "prepared_action_discard", || {
     if action_id.is_empty() || action_id.len() > 64 {
         return Err("Invalid prepared action ID.".to_string());
     }
@@ -612,6 +613,7 @@ pub fn computer_discard_action(
         .map_err(|_| "Computer action registry is unavailable.".to_string())?
         .remove(&action_id);
     computer_get_status(state)
+    })
 }
 
 #[tauri::command]
@@ -732,10 +734,11 @@ pub async fn computer_inspect_ui_tree(
 
 #[tauri::command]
 pub fn computer_prepare_action(
-    state: State<'_, ComputerState>,
+    state: State<'_, ComputerState>, diagnostics: State<'_, DiagnosticsLogState>,
     action: ComputerAction,
     expected_generation: u64,
 ) -> Result<PreparedComputerAction, String> {
+    diagnostics.track_sync("computer", "action_prepare", || {
     // Reject stale UI requests before performing even the native preflight.
     validate_control_generation(&state, expected_generation)?;
     action_summary(&action)?;
@@ -752,6 +755,7 @@ pub fn computer_prepare_action(
         Instant::now() + PREPARED_ACTION_TTL,
         expected_generation,
     )
+    })
 }
 
 #[tauri::command]
