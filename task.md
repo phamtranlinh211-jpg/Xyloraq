@@ -2502,3 +2502,13 @@ Acceptance:
 - [!] Do not execute the E2E workflow; native appearance changes and restoration remain unverified on Windows WebView2.
 
 **Boundary:** the journey changes only Theme/Motion preferences and restores their initial values before leaving Settings. It does not invoke database/updater operations or persist project data.
+
+
+#### P5 slice 18 — Manual visual review capture matrix — 29/12/2026
+- [x] Capture Settings screenshots for Light and Dark themes at 980×660, 1000×680 and 1024×720 using standard WebDriver window sizing.
+- [x] Restore the original theme and window size in `finally` after capture.
+- [x] Upload `test-results/screenshots/` as a 14-day GitHub Actions artifact from the manual-only Tauri E2E workflow, even if earlier steps fail.
+- [x] Add consistency guards and negative fixtures for screenshot creation, state restoration and artifact upload.
+- [!] Do not run the workflow. These are review captures, not pixel-diff regression baselines; Windows display scaling/125%/150% matrix remains unimplemented until a suitable dedicated runner is available.
+
+**Boundary:** screenshots are created only on manual workflow dispatch and uploaded as temporary workflow artifacts; no screenshot or user data is automatically collected during normal app usage.

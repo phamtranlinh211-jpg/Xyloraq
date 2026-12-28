@@ -2365,3 +2365,10 @@ Không chạy workflow hoặc test E2E. Axe scans hiện mới là source/config
 Đã thêm journey trên Windows WebView2 cho Theme (`light`, `dark`, `system`) và Motion (`reduced`, `full`, `system`). Mỗi lần chọn đều chờ và kiểm tra trạng thái tương ứng trên `document.documentElement.dataset.theme` / `dataset.motionPreference`, sau đó chạy axe cho Appearance section. Giá trị ban đầu được lưu và khôi phục trong `finally`, kèm wait xác nhận đã restore.
 
 Checker có source guards/negative fixtures cho cả hai nhóm giá trị và yêu cầu restore. Không chạy test hoặc workflow; thao tác DOM, theme rendering và preference persistence chưa có kết quả runtime.
+
+
+### P5 — Visual review capture matrix — 29/12/2026
+
+Đã thêm capture Settings ở hai theme Light/Dark và ba kích thước cửa sổ 980×660, 1000×680, 1024×720 trong E2E thủ công. Test lưu PNG vào `test-results/screenshots/`, khôi phục Theme/window size ban đầu trong `finally`, workflow upload thư mục này thành artifact 14 ngày kể cả khi bước test trước đó fail.
+
+Đây mới là visual review evidence, chưa phải pixel-diff regression: chưa có golden baseline và comparator. Ma trận display scaling 100/125/150% cũng chưa làm vì workflow hiện dùng GitHub-hosted Windows runner, chưa thiết lập runner/host quản lý DPI. Không dispatch workflow hoặc chạy test.

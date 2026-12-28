@@ -837,11 +837,21 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('document.documentElement.dataset.motionPreference')
     && wdioE2eSpec.includes('const originalTheme = await theme.getValue();')
     && wdioE2eSpec.includes('const originalMotion = await motion.getValue();')
+    && wdioE2eSpec.includes('browser.setWindowSize(size.width, size.height)')
+    && wdioE2eSpec.includes('browser.getWindowSize()')
+    && wdioE2eSpec.includes('test-results/screenshots')
+    && wdioE2eSpec.includes('browser.saveScreenshot')
+    && wdioE2eSpec.includes('settings-light-${size.width}x${size.height}.png')
+    && wdioE2eSpec.includes('settings-dark-${size.width}x${size.height}.png')
+    && wdioE2eSpec.includes('await browser.setWindowSize(originalWindow.width, originalWindow.height)')
     && wdioE2eWorkflow.includes("workflow_dispatch:")
     && !wdioE2eWorkflow.includes("push:")
     && !wdioE2eWorkflow.includes("pull_request:")
     && wdioE2eWorkflow.includes("npm run test:e2e")
-    && wdioE2eWorkflow.includes("cargo build --locked --manifest-path src-tauri/Cargo.toml"),
+    && wdioE2eWorkflow.includes("cargo build --locked --manifest-path src-tauri/Cargo.toml")
+    && wdioE2eWorkflow.includes("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9")
+    && wdioE2eWorkflow.includes("Xyloraq-P5-Visual-Captures-")
+    && wdioE2eWorkflow.includes("test-results/screenshots/"),
     'Tauri E2E must use pinned WebdriverIO packages and the official external Windows driver, with a manual-only workflow and non-destructive shell journeys.');
   requireCheck(projectPermissionPanel.includes('!runtimeReady ? "Native runtime required" : permissions ? "Explicit permission" : "Loading permissions"')
     && projectPermissionPanel.includes('checked={permissions?.readAccess ?? false}')
@@ -1142,7 +1152,7 @@ if (process.argv.includes('--self-test')) {
     e2eRunCommand: "npm run test:e2e:install && npm exec --no -- wdio run wdio.tauri.conf.mjs",
     wdioE2eConfig: "export const config = { services: [[\"@wdio/tauri-service\", { driverProvider: \"official\", autoInstallTauriDriver: true, autoDownloadEdgeDriver: true, appBinaryPath: process.env.XYLORAQ_E2E_APP_BINARY }]] };",
     wdioE2eSpec: 'import { createRequire } from "node:module"; const axe = require("axe-core"); const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]; browser.execute(axe.source); window.axe.run(root, { runOnly: { type: "tag", values: tags } }); expectNoAxeViolations("#main-sidebar"); expectNoAxeViolations("#project-create-form"); focusedLabel = document.activeElement?.getAttribute("aria-label"); returnedFocusLabel = document.activeElement?.getAttribute("aria-label"); select[aria-label="Theme preference"]; select[aria-label="Motion preference"]; for (const value of ["light", "dark", "system"]); for (const value of ["reduced", "full", "system"]); document.documentElement.dataset.theme ?? "system"; document.documentElement.dataset.motionPreference; const originalTheme = await theme.getValue(); const originalMotion = await motion.getValue(); finally { restorePreferences(); } button[aria-label="Search"]; section[role="dialog"][aria-label="Search Xyloraq"]; button[aria-label="Projects"]; #project-create-form',
-    wdioE2eWorkflow: "on:\\n  workflow_dispatch:\\nrun: npm ci; npm run build; cargo build --locked --manifest-path src-tauri/Cargo.toml; npm run test:e2e",
+    wdioE2eWorkflow: "on:\\n  workflow_dispatch:\\nrun: npm ci; npm run build; cargo build --locked --manifest-path src-tauri/Cargo.toml; npm run test:e2e; uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; name: Xyloraq-P5-Visual-Captures-; path: test-results/screenshots/",
     dialogKeyboard: 'export function dismissDialogOnEscape(event) { if (event.key !== "Escape") return false; event.preventDefault(); event.stopPropagation(); return true; } export function trapDialogTab(event, dialog, activeElement) { if (event.key !== "Tab") return false; return dialog.querySelectorAll("button:not([disabled])"); }',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
     componentTestRuntime: "import * as ts from \"typescript\"; await mkdtemp(); ts.transpileModule(source); const isComponent = relativePath.startsWith(\"src/components/\") && relativePath.endsWith(\".tsx\"); const isLibraryModule = relativePath.startsWith(\"src/lib/\") && relativePath.endsWith(\".ts\"); if ((!isComponent && !isLibraryModule) || relativePath.includes(\"..\")) throw new Error(); async function copy(relativePath) { if (!relativePath.startsWith(\"src/lib/\") || !relativePath.endsWith(\".mjs\") || relativePath.includes(\"..\")) throw new Error(); copyFile(sourcePath, outputPath); } const outputText = result.outputText.replace((match, prefix, specifier, suffix) => `${prefix}${specifier.endsWith(\".mjs\") ? specifier : `${specifier}.mjs`}${suffix}`); await rm(runtimeRoot);",
@@ -1571,6 +1581,8 @@ if (!active) return null;
     ['Tauri E2E drops Search Palette focus restoration assertion', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('returnedFocusLabel', '') }],
     ['Tauri E2E drops Theme preference coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('select[aria-label="Theme preference"]', '') }],
     ['Tauri E2E no longer restores original appearance preferences', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('finally { restorePreferences(); }', '') }],
+    ['Tauri E2E stops saving visual review screenshots', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('browser.saveScreenshot', '') }],
+    ['Tauri E2E visual captures are not uploaded as artifacts', { ...fixture, wdioE2eWorkflow: fixture.wdioE2eWorkflow.replace('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9', '') }],
   ];
   const validFixtureErrors = validateUiConsistency(fixture);
   if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);

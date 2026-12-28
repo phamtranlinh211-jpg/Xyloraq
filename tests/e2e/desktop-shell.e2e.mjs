@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -125,6 +127,57 @@ describe("Xyloraq desktop shell", () => {
         const actualMotion = await browser.execute(() => document.documentElement.dataset.motionPreference);
         return actualTheme === originalTheme && actualMotion === originalMotion;
       }, { timeout: 5_000, timeoutMsg: "Original Theme/Motion preferences were not restored." });
+    }
+  });
+
+  it("captures a Light/Dark visual review matrix at supported minimum window sizes", async () => {
+    const settingsButton = await $('button[aria-label="Local profile and settings"]');
+    await settingsButton.waitForClickable();
+    await settingsButton.click();
+
+    const theme = await $('select[aria-label="Theme preference"]');
+    await theme.waitForDisplayed();
+    const originalTheme = await theme.getValue();
+    const originalWindow = await browser.getWindowSize();
+    const screenshotDirectory = path.resolve("test-results/screenshots");
+    const sizes = [
+      { width: 980, height: 660 },
+      { width: 1000, height: 680 },
+      { width: 1024, height: 720 },
+    ];
+
+    await mkdir(screenshotDirectory, { recursive: true });
+    try {
+      for (const size of sizes) {
+        await browser.setWindowSize(size.width, size.height);
+        await browser.waitUntil(async () => {
+          const actual = await browser.getWindowSize();
+          return actual.width === size.width && actual.height === size.height;
+        }, { timeout: 5_000, timeoutMsg: `Window size was not applied: ${size.width}x${size.height}` });
+
+        for (const value of ["light", "dark"]) {
+          await theme.selectByAttribute("value", value);
+          await browser.waitUntil(async () => {
+            const actual = await browser.execute(() => document.documentElement.dataset.theme ?? "system");
+            return actual === value;
+          }, { timeout: 5_000, timeoutMsg: `Theme was not applied before screenshot: ${value}` });
+
+          await browser.saveScreenshot(path.join(
+            screenshotDirectory,
+            `settings-${value}-${size.width}x${size.height}.png`,
+          ));
+        }
+      }
+    } finally {
+      await theme.selectByAttribute("value", originalTheme);
+      await browser.setWindowSize(originalWindow.width, originalWindow.height);
+      await browser.waitUntil(async () => {
+        const actual = await browser.getWindowSize();
+        const actualTheme = await browser.execute(() => document.documentElement.dataset.theme ?? "system");
+        return actual.width === originalWindow.width
+          && actual.height === originalWindow.height
+          && actualTheme === originalTheme;
+      }, { timeout: 5_000, timeoutMsg: "Original window size or Theme preference was not restored." });
     }
   });
 
