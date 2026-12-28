@@ -1286,9 +1286,10 @@ pub async fn set_mcp_server_enabled(
 #[tauri::command]
 pub async fn remove_mcp_server(
     database: State<'_, DatabaseState>,
-    state: State<'_, McpState>,
+    state: State<'_, McpState>, diagnostics: State<'_, DiagnosticsLogState>,
     server_id: String,
 ) -> Result<(), String> {
+    diagnostics.track_async("mcp", "remove", async {
     validate_server_id(&server_id)?;
     let lifecycle = state.lifecycle_lock(&server_id).await;
     let _lifecycle_guard = lifecycle.lock().await;
@@ -1305,14 +1306,16 @@ pub async fn remove_mcp_server(
         .await
         .map_err(|error| format!("Could not remove MCP server: {error}"))?;
     Ok(())
+    }).await
 }
 
 #[tauri::command]
 pub async fn prepare_mcp_tool_call(
     database: State<'_, DatabaseState>,
-    state: State<'_, McpState>,
+    state: State<'_, McpState>, diagnostics: State<'_, DiagnosticsLogState>,
     input: PrepareMcpToolCallInput,
 ) -> Result<McpToolApprovalRecord, String> {
+    diagnostics.track_async("mcp", "approval_prepare", async {
     validate_server_id(&input.server_id)?;
     state.ensure_recovered(&database).await?;
     state.ensure_active()?;
@@ -1368,15 +1371,17 @@ pub async fn prepare_mcp_tool_call(
         created_at,
         updated_at: created_at,
     })
+    }).await
 }
 
 #[tauri::command]
 pub async fn decide_mcp_tool_approval(
     database: State<'_, DatabaseState>,
-    state: State<'_, McpState>,
+    state: State<'_, McpState>, diagnostics: State<'_, DiagnosticsLogState>,
     approval_id: String,
     approved: bool,
 ) -> Result<(), String> {
+    diagnostics.track_async("mcp", "approval_decision", async {
     validate_server_id(&approval_id)?;
     state.ensure_recovered(&database).await?;
     let pool = database.pool().await?;
@@ -1389,6 +1394,7 @@ pub async fn decide_mcp_tool_approval(
         return Err("MCP approval was already decided or no longer exists.".to_string());
     }
     Ok(())
+    }).await
 }
 
 #[derive(Debug, Clone)]
