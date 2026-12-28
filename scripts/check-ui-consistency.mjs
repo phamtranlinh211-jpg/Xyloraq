@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -803,6 +803,28 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTests.includes("renderToStaticMarkup"),
     'The dependency-free Node suite must cover presentation components, capped search results and safe focus fallback using the existing TypeScript dependency.');
 
+  requireCheck(e2eInstallCommand.includes("@wdio/cli@10.2.0")
+    && e2eInstallCommand.includes("@wdio/local-runner@10.2.0")
+    && e2eInstallCommand.includes("@wdio/mocha-framework@10.2.0")
+    && e2eInstallCommand.includes("@wdio/spec-reporter@10.2.0")
+    && e2eInstallCommand.includes("@wdio/tauri-service@2.0.0")
+    && e2eInstallCommand.includes("--no-save --package-lock=false")
+    && e2eRunCommand.includes("npm exec --no -- wdio run wdio.tauri.conf.mjs")
+    && wdioE2eConfig.includes('driverProvider: "official"')
+    && wdioE2eConfig.includes("autoInstallTauriDriver: true")
+    && wdioE2eConfig.includes("autoDownloadEdgeDriver: true")
+    && wdioE2eConfig.includes("XYLORAQ_E2E_APP_BINARY")
+    && wdioE2eConfig.includes("@wdio/tauri-service")
+    && wdioE2eSpec.includes('button[aria-label="Search"]')
+    && wdioE2eSpec.includes('section[role="dialog"][aria-label="Search Xyloraq"]')
+    && wdioE2eSpec.includes('button[aria-label="Projects"]')
+    && wdioE2eSpec.includes("#project-create-form")
+    && wdioE2eWorkflow.includes("workflow_dispatch:")
+    && !wdioE2eWorkflow.includes("push:")
+    && !wdioE2eWorkflow.includes("pull_request:")
+    && wdioE2eWorkflow.includes("npm run test:e2e")
+    && wdioE2eWorkflow.includes("cargo build --locked --manifest-path src-tauri/Cargo.toml"),
+    'Tauri E2E must use pinned WebdriverIO packages and the official external Windows driver, with a manual-only workflow and non-destructive shell journeys.');
   requireCheck(projectPermissionPanel.includes('!runtimeReady ? "Native runtime required" : permissions ? "Explicit permission" : "Loading permissions"')
     && projectPermissionPanel.includes('checked={permissions?.readAccess ?? false}')
     && projectPermissionPanel.includes('checked={permissions?.writeAccess ?? false}')
@@ -1098,6 +1120,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    e2eInstallCommand: "npm install --no-save --package-lock=false @wdio/cli@10.2.0 @wdio/local-runner@10.2.0 @wdio/mocha-framework@10.2.0 @wdio/spec-reporter@10.2.0 @wdio/tauri-service@2.0.0",
+    e2eRunCommand: "npm run test:e2e:install && npm exec --no -- wdio run wdio.tauri.conf.mjs",
+    wdioE2eConfig: "export const config = { services: [[\"@wdio/tauri-service\", { driverProvider: \"official\", autoInstallTauriDriver: true, autoDownloadEdgeDriver: true, appBinaryPath: process.env.XYLORAQ_E2E_APP_BINARY }]] };",
+    wdioE2eSpec: "button[aria-label=\"Search\"]; section[role=\"dialog\"][aria-label=\"Search Xyloraq\"]; button[aria-label=\"Projects\"]; #project-create-form",
+    wdioE2eWorkflow: "on:\\n  workflow_dispatch:\\nrun: npm ci; npm run build; cargo build --locked --manifest-path src-tauri/Cargo.toml; npm run test:e2e",
     dialogKeyboard: 'export function dismissDialogOnEscape(event) { if (event.key !== "Escape") return false; event.preventDefault(); event.stopPropagation(); return true; } export function trapDialogTab(event, dialog, activeElement) { if (event.key !== "Tab") return false; return dialog.querySelectorAll("button:not([disabled])"); }',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
     componentTestRuntime: "import * as ts from \"typescript\"; await mkdtemp(); ts.transpileModule(source); const isComponent = relativePath.startsWith(\"src/components/\") && relativePath.endsWith(\".tsx\"); const isLibraryModule = relativePath.startsWith(\"src/lib/\") && relativePath.endsWith(\".ts\"); if ((!isComponent && !isLibraryModule) || relativePath.includes(\"..\")) throw new Error(); async function copy(relativePath) { if (!relativePath.startsWith(\"src/lib/\") || !relativePath.endsWith(\".mjs\") || relativePath.includes(\"..\")) throw new Error(); copyFile(sourcePath, outputPath); } const outputText = result.outputText.replace((match, prefix, specifier, suffix) => `${prefix}${specifier.endsWith(\".mjs\") ? specifier : `${specifier}.mjs`}${suffix}`); await rm(runtimeRoot);",
@@ -1516,6 +1543,10 @@ if (!active) return null;
     ['Projects form disclosure loses expanded state', { ...fixture, projectsPage: fixture.projectsPage.replace('aria-expanded={projectFormOpen}', '') }],
     ['Library component test drops metadata-only coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Library keeps file references metadata-only\")', '') }],
     ['project permissions can enable controls before native state loads', { ...fixture, projectPermissionPanel: fixture.projectPermissionPanel.replace('disabled={!runtimeReady || !permissions || busy}', '') }],
+    ['Tauri E2E workflow begins running on push', { ...fixture, wdioE2eWorkflow: fixture.wdioE2eWorkflow.replace('workflow_dispatch:', 'push:') }],
+    ['Tauri E2E switches to the embedded provider', { ...fixture, wdioE2eConfig: fixture.wdioE2eConfig.replace('driverProvider: "official"', 'driverProvider: "embedded"') }],
+    ['Tauri E2E loses Search Palette coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('Search Xyloraq', 'Missing dialog') }],
+    ['Tauri E2E dependency installation may rewrite the lockfile', { ...fixture, e2eInstallCommand: fixture.e2eInstallCommand.replace('--no-save --package-lock=false', '') }],
   ];
   const validFixtureErrors = validateUiConsistency(fixture);
   if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);
@@ -1530,6 +1561,11 @@ const pkg = JSON.parse(read('package.json'));
 const errors = validateUiConsistency({
   version: pkg.version,
   componentTestCommand: pkg.scripts["test:components"] ?? "",
+  e2eInstallCommand: pkg.scripts["test:e2e:install"] ?? "",
+  e2eRunCommand: pkg.scripts["test:e2e"] ?? "",
+  wdioE2eConfig: read("wdio.tauri.conf.mjs"),
+  wdioE2eSpec: read("tests/e2e/desktop-shell.e2e.mjs"),
+  wdioE2eWorkflow: read(".github/workflows/tauri-e2e.yml"),
   componentTestRuntime: read('tests/helpers/tsxRuntime.mjs'),
   componentTests: read('tests/components/ui-components.test.mjs'),
   rustLib: read('src-tauri/src/lib.rs'),

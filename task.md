@@ -458,6 +458,14 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 **P4 status:** P4 implementation is complete and the project has moved to P5. Runtime verification and evidence-based performance acceptance are deliberately deferred to the later consolidated verification pass; do not report them as passed before real results exist.
 
 ### P5 — Automated tests and accessibility
+- [~] React component/logic/SSR suite authored: 16 contracts cover shell, Search Palette, Agent Tasks, Skills, Computer Control, Provider Hub, Settings, Projects/Library, project permissions, keyboard helpers and test-loader safety. Tests remain unexecuted.
+- [~] Accessibility source work includes collapsed navigation names, disclosures, dialog Escape/Tab/focus behavior and safe default permission state. Axe/browser scans and manual Windows keyboard/Narrator review remain open.
+- [~] Tauri E2E scaffold authored with WebdriverIO 10.2.0 + `@wdio/tauri-service` 2.0.0; first journeys cover shell navigation, Search Palette Escape and non-destructive Project-form disclosure. Manual workflow only; not executed.
+- [ ] Add visual-regression screenshots for theme/window-size/display-scale combinations.
+- [ ] Extend native E2E to provider, Agent, MCP, Terminal, Computer Control, backup/restore and updater recovery.
+- [x] Preserve existing Rust tests, Clippy, source-security checks and Windows installer build in the current required Windows CI workflow.
+- [!] Keep the single consolidated test/check/build/typecheck/Windows acceptance pass deferred until explicitly requested. No tests or workflows were run in this source-authoring phase.
+
 - [ ] Add React component tests for navigation, themes, forms, dialogs, keyboard flows, approvals and error/empty/loading states.
 - [ ] Add Tauri E2E coverage with WebdriverIO @wdio/tauri-service for core native workflows.
 - [ ] Add visual regression screenshots for theme/window-size/display-scale combinations.
@@ -2453,3 +2461,15 @@ Acceptance:
 - [!] No tests/checker/build/typecheck were run; backend persistence/enforcement and actual toggle interactions remain integration QA work.
 
 **Boundary:** no permission is granted by this change. Rust remains the source of the explicit permissions; this UI shows false/disabled when runtime is unavailable or the permission record has not yet loaded.
+
+
+#### P5 slice 14 — Manual-only WebdriverIO/Tauri E2E foundation — 28/12/2026
+- [x] Pin a temporary E2E toolchain to `@wdio/cli`, local-runner, Mocha adapter and spec reporter 10.2.0 with `@wdio/tauri-service` 2.0.0; install on demand using `--no-save --package-lock=false` so normal app dependencies and `package-lock.json` remain unchanged.
+- [x] Add `wdio.tauri.conf.mjs` using the official Windows `tauri-driver` provider, service-managed Tauri driver install and matching Edge WebDriver download; allow `XYLORAQ_E2E_APP_BINARY` override and fail early when the executable is missing.
+- [x] Add non-destructive desktop shell journeys for app shell/accessibility names, Search Palette open/Escape dismissal, and the Project create-form disclosure/cancel path.
+- [x] Add `.github/workflows/tauri-e2e.yml` as `workflow_dispatch` only; it builds the frontend and Windows app binary before running the E2E suite. It does not run on push or pull request.
+- [x] Avoid adding Tauri testing plugins or changing production Rust/runtime capabilities; this initial suite uses standard WebDriver element interaction only, not `browser.tauri.execute()` or command mocking.
+- [x] Extend UI/source consistency guards and negative fixtures for package pins, official driver provider, app path, test journeys and manual-only workflow constraints.
+- [!] Do not run tests or workflow. The E2E suite is authored but not yet executed; manual visual/keyboard/native journeys and broad feature coverage remain open.
+
+**Boundary:** the first E2E journeys do not save projects, import files, connect providers, start MCP, run Agent tools, send desktop input, or perform backup/restore/update operations. The Windows runner is isolated and the workflow can only be started manually.

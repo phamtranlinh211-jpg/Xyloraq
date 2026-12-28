@@ -862,3 +862,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 security-boundary coverage (28/12/2026):** Project permission SSR coverage checks unchecked/disabled read and create controls until the native permission record arrives, and verifies the data-transfer warning remains visible. The UI status now distinguishes native-runtime unavailability from an active permission load. Backend enforcement and actual toggling remain integration tests.
+
+
+**P5 native E2E foundation (28/12/2026):** current WebdriverIO/Tauri guidance supports WDIO v9/v10 and the Tauri service 2.x family. This repository pins a compatible WDIO 10.2.0 toolchain and service 2.0.0 for its first external Windows-driver suite. The official external `tauri-driver` route avoids embedding the WebDriver server plugin in the production app; tests use only standard WebDriver element interaction and do not require `browser.tauri.execute()`/mocking. The GitHub Actions workflow is `workflow_dispatch` only, so none of this work executes on push/PR. Dependencies are installed on demand without updating the app lockfile. Sources: WebdriverIO Tauri service/configuration and Tauri WebDriver guidance.

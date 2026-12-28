@@ -2331,3 +2331,14 @@ Checker có source guard và negative fixtures cho form disclosure Projects và 
 ProjectPermissionPanel trước đây hiển thị “Loading permissions” ngay cả khi `runtimeReady=false`. Đã phân biệt rõ “Native runtime required” trong trường hợp này. SSR test xác nhận hai checkbox Read project files và Create new files đều unchecked, disabled, có accessible name; cảnh báo về việc nội dung file có thể được gửi tới AI provider vẫn hiện.
 
 Checker có source guard và negative fixture nếu bỏ điều kiện disabled trước khi permission state tải xong. Không cấp quyền mới, không gọi Rust IPC trong SSR. Chưa chạy tests/checker/build/typecheck; backend persistence/enforcement và thao tác toggle thật vẫn cần integration QA.
+
+
+### P5 — Manual-only Tauri/WebdriverIO E2E foundation — 28/12/2026
+
+Đã dựng nền E2E desktop Windows bằng WDIO 10.2.0 và `@wdio/tauri-service` 2.0.0. `wdio.tauri.conf.mjs` dùng `driverProvider: "official"`, cho service tự cài `tauri-driver` và tải Edge WebDriver phù hợp, đồng thời nhận đường dẫn binary qua `XYLORAQ_E2E_APP_BINARY` (mặc định `src-tauri/target/debug/xyloraq.exe`). Config báo lỗi sớm nếu chưa build binary.
+
+`tests/e2e/desktop-shell.e2e.mjs` hiện có ba journey không phá dữ liệu: xác nhận shell/sidebar có accessible names, mở Search Palette rồi đóng bằng Escape, và mở/đóng form New project mà không submit. Không có thao tác lưu project, import file, gọi provider, chạy MCP/Agent, gửi input desktop, backup/restore hay update.
+
+Thêm `npm run test:e2e:install` để cài bộ WDIO pinned bằng `--no-save --package-lock=false`; `npm run test:e2e` gọi WDIO config. `package-lock.json` và app dependencies không đổi. Workflow `.github/workflows/tauri-e2e.yml` chỉ có `workflow_dispatch`, build frontend + binary rồi chạy suite theo yêu cầu thủ công; không chạy theo push/PR. Không thêm Tauri testing plugin/Rust runtime capability vì suite đầu chỉ dùng WebDriver DOM interactions, không dùng Tauri execute/mocking/log capture.
+
+Đã mở rộng `check-ui-consistency` và negative fixtures để giữ pin versions, official driver, E2E selectors và điều kiện manual-only. Không chạy checker, test:e2e, build hay workflow. E2E mới là source/config authored, chưa được xác minh trên Windows; visual regression, Narrator và native workflow coverage rộng hơn vẫn là các phần P5 kế tiếp.

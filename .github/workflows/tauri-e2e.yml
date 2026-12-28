@@ -1,0 +1,52 @@
+name: Manual Tauri E2E
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xyloraq-tauri-e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  desktop-e2e:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      XYLORAQ_E2E_APP_BINARY: src-tauri/target/debug/xyloraq.exe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Verify pinned npm version
+        shell: pwsh
+        run: |
+          if ((npm --version).Trim() -ne "10.9.2") {
+            throw "npm 10.9.2 is required by package.json packageManager."
+          }
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.94.0
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install locked frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build frontend assets
+        run: npm run build
+
+      - name: Build the Windows Tauri application binary
+        run: cargo build --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Run the manually requested desktop E2E suite
+        run: npm run test:e2e

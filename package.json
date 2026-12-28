@@ -40,7 +40,9 @@
     "verify:v1-source": "node scripts/verify-v1-source.mjs",
     "check:windows-installer": "node scripts/check-windows-installer.mjs",
     "test:windows-installer": "node scripts/check-windows-installer.mjs --self-test",
-    "test:components": "node --test tests/components/*.test.mjs"
+    "test:components": "node --test tests/components/*.test.mjs",
+    "test:e2e:install": "npm install --no-save --package-lock=false @wdio/cli@10.2.0 @wdio/local-runner@10.2.0 @wdio/mocha-framework@10.2.0 @wdio/spec-reporter@10.2.0 @wdio/tauri-service@2.0.0",
+    "test:e2e": "npm run test:e2e:install && npm exec --no -- wdio run wdio.tauri.conf.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
