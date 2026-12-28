@@ -238,7 +238,7 @@ fn now_ms() -> i64 {
         .min(i64::MAX as u128) as i64
 }
 
-use crate::{mcp::McpState, storage::DatabaseState};
+use crate::{credentials, mcp::McpState, storage::DatabaseState};
 use tauri::State;
 
 #[derive(Debug, Clone, Serialize)]
@@ -248,6 +248,13 @@ pub struct DiagnosticsCounts {
     pub mcp_servers: i64,
     pub enabled_mcp_servers: i64,
     pub connected_mcp_servers: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiagnosticsProviderCredentialStore {
+    pub available: bool,
+    pub legacy_openai_configured: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -279,6 +286,7 @@ pub struct DiagnosticsPreview {
     pub webview_version: Option<String>,
     pub updater_configured: bool,
     pub updater_target: String,
+    pub provider_credential_store: DiagnosticsProviderCredentialStore,
     pub storage: DiagnosticsStorage,
     pub counts: DiagnosticsCounts,
     pub provider_connectivity: &'static str,
@@ -349,6 +357,18 @@ async fn build_preview(
         "unsupported"
     }
     .to_string();
+    let credential_status = tauri::async_runtime::spawn_blocking(credentials::get_status)
+        .await
+        .ok()
+        .and_then(Result::ok);
+    let provider_credential_store = DiagnosticsProviderCredentialStore {
+        available: credential_status
+            .as_ref()
+            .is_some_and(|status| status.credential_store_available),
+        legacy_openai_configured: credential_status
+            .as_ref()
+            .is_some_and(|status| status.openai_configured),
+    };
     let updater_configured = updater_target_supported
         && option_env!("XYLORAQ_UPDATER_PUBLIC_KEY").is_some_and(|value| !value.trim().is_empty())
         && option_env!("XYLORAQ_UPDATER_ENDPOINT")
@@ -368,6 +388,7 @@ async fn build_preview(
         webview_version: tauri::webview_version().ok(),
         updater_configured,
         updater_target,
+        provider_credential_store,
         storage,
         counts,
         provider_connectivity: "not_probed",
