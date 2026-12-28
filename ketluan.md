@@ -1726,3 +1726,14 @@ Quality #312 identified that the negative fixture `Terminal loading status is no
 - các status khác theo cùng outcome label mapping của journal.
 
 Thêm style metadata 11 px, line-height 1.5 và overflow-wrap; không thay error content, execution status, retry hoặc recovery logic. UI checker có source assertion và negative fixture bắt việc quay lại class success-result.
+
+
+### P2 — Computer Control state and approval announcements — 28/12/2026
+
+Đã bổ sung semantics cho ba trạng thái quan trọng của Computer Control:
+- Control enabled/disabled/Emergency Stop bar dùng `role=status`, `aria-live=polite`, `aria-atomic=true`; state dot chỉ mang tính trang trí và được `aria-hidden=true`.
+- Prepared action xuất hiện trong named region “Prepared action awaiting one-time approval”, liên kết với heading “One-time approval” có polite live status.
+- Kết quả “Input dispatched” và verification được công bố qua polite status region sau khi backend trả kết quả.
+- UI checker có assertions và bốn negative fixtures bắt mất announcement, mất tên region hoặc không thông báo approval/result.
+
+**Giới hạn:** không thay permission checks, approval expiry, foreground ownership, Emergency Stop, generation guards hoặc input dispatch. Cần nghiệm thu Windows Narrator/keyboard thực tế trước khi coi Computer Control accessibility hoàn tất.

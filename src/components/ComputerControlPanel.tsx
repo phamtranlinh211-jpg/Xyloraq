@@ -353,8 +353,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
         ) : null}
 
         <div className="computer-control-bar">
-          <div className="computer-control-state">
-            <span className={`computer-state-dot ${canControl ? "active" : ""}`} />
+          <div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true">
+            <span className={`computer-state-dot ${canControl ? "active" : ""}`} aria-hidden="true" />
             <div><strong>{status?.stopped ? "Emergency stop active" : status?.enabled ? "Control enabled" : "Control disabled"}</strong><span>{status?.pendingActions ?? 0} pending approvals · disabled by default on startup</span></div>
           </div>
           <div className="computer-control-actions">
@@ -398,8 +398,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
               {kind === "scroll" && <><label>Wheel delta<select value={delta} onChange={(event) => setDelta(event.target.value)} disabled={!canControl || busy !== "" || stopping || prepared !== null}><option value="120">Up one step</option><option value="240">Up two steps</option><option value="-120">Down one step</option><option value="-240">Down two steps</option></select></label><small className="computer-handoff-note">After approval, switch to the target application within 2.5 seconds. Scrolling is refused unless the pointer target belongs to the active external application.</small></>}
               <button className="primary-button computer-prepare-button" type="submit" disabled={!canControl || busy !== "" || stopping || prepared !== null || (kind === "typeText" && text.length === 0)}><ShieldCheck size={14} /> Prepare for approval</button>
             </form>
-            {prepared && <div className="computer-approval-card"><div className="computer-approval-top"><span><Clock3 size={13} /> One-time approval</span><button type="button" onClick={() => void discardPreparedAction()} aria-label="Discard prepared action"><XCircle size={15} /></button></div><strong>{prepared.summary}</strong>{prepared.preview !== null && <pre className="computer-approval-preview">{prepared.preview}</pre>}<small>Expires {new Date(prepared.expiresAt).toLocaleTimeString()}. Review the complete text above; this approval cannot be reused.</small><button type="button" className="primary-button" onClick={() => void approveAction()} disabled={busy !== "" || stopping}><CheckCircle2 size={14} /> Approve & run once</button></div>}
-            {lastResult && <div className="computer-result"><div><CheckCircle2 size={14} /><strong>Input dispatched</strong></div><span>{lastResult.verification}</span><small>Pointer: ({lastResult.cursorX}, {lastResult.cursorY})</small></div>}
+            {prepared && <div className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"><div className="computer-approval-top"><span id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true"><Clock3 size={13} aria-hidden="true" /> One-time approval</span><button type="button" onClick={() => void discardPreparedAction()} aria-label="Discard prepared action"><XCircle size={15} /></button></div><strong>{prepared.summary}</strong>{prepared.preview !== null && <pre className="computer-approval-preview">{prepared.preview}</pre>}<small>Expires {new Date(prepared.expiresAt).toLocaleTimeString()}. Review the complete text above; this approval cannot be reused.</small><button type="button" className="primary-button" onClick={() => void approveAction()} disabled={busy !== "" || stopping}><CheckCircle2 size={14} /> Approve & run once</button></div>}
+            {lastResult && <div className="computer-result" role="status" aria-live="polite" aria-atomic="true"><div><CheckCircle2 size={14} aria-hidden="true" /><strong>Input dispatched</strong></div><span>{lastResult.verification}</span><small>Pointer: ({lastResult.cursorX}, {lastResult.cursorY})</small></div>}
           </section>
         </div>
 

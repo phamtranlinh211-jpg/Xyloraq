@@ -2032,3 +2032,12 @@ Acceptance:
 ### Tasks unknown-outcome recovery announcements — 28/12/2026
 - [x] Mark both “Uncertain action outcome” and “Manual recovery required” recovery panels as assertive alerts for assistive technology; keep the existing resume/run blocking logic unchanged.
 - [x] Add a source assertion and negative fixture that rejects either warning losing alert semantics.
+
+
+### P2 — Computer Control state and approval announcements — 28/12/2026
+- [x] Announce Control enabled/disabled and Emergency Stop state changes through a polite status region; hide the decorative state dot from assistive technology.
+- [x] Expose the prepared one-time approval as a named region and announce the “One-time approval” state when it appears.
+- [x] Announce the “Input dispatched” result and verification message through a polite status region.
+- [x] Add UI consistency assertions and negative fixtures for missing state announcement, unnamed approval region, unannounced approval and unannounced dispatch result.
+
+**Boundary:** no permission, approval expiry, foreground ownership, emergency stop or input-dispatch behavior changed; Windows Narrator runtime acceptance remains open.
