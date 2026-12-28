@@ -56,6 +56,13 @@
 
 **Boundary:** this is source-level consistency only. Windows light/dark/forced-colors appearance and keyboard traversal remain part of the deferred manual acceptance matrix.
 
+### P1 — Chat composer theme-aware surface and focus — 28/12/2026
+- [x] Replace the fixed composer elevation with explicit Light, Dark and system-Dark `--elevation-composer` values; set the elevation to `none` in Windows forced-colors mode.
+- [x] Use shared `--focus-border` / `--focus-shadow` on `:focus-within` and `--color-text-tertiary` for the placeholder.
+- [x] Extend `check-ui-consistency.mjs` with positive/negative fixtures for theme elevations, forced-colors, composer focus and placeholder regressions.
+
+**Boundary:** source and CI validation are complete. Actual Windows Light/Dark/High Contrast screenshots and keyboard focus appearance remain manual runtime acceptance items.
+
 ### P1 — Semantic status colors across runtime surfaces — 28/12/2026
 - [x] Move runtime-ready, provider active, Extension enabled/trusted and Computer Control state dots to semantic Success/Warning/neutral tokens.
 - [x] Use semantic Warning foreground/background for Terminal approval and truncation warnings; use theme accent tokens for MCP selection and Extension empty-state icons.
