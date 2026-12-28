@@ -167,7 +167,7 @@ function extractRegisteredTauriCommands(source) {
     .filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
 }
 
-export function validateUiConsistency({ version, rustLib, app, searchPalette, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, searchPalette, searchPaletteHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -421,9 +421,24 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, ap
     && searchPalette.includes('onOpenProject(project.id)')
     && searchPalette.includes('onOpenConversation(conversation.id)'),
     'Search Palette rendering must live in a focused component with explicit callbacks for each result domain.');
-  requireCheck(app.includes('const activeDialog: HTMLElement = dialog;')
-    && app.includes('activeDialog.querySelectorAll') && app.includes('activeDialog.addEventListener("keydown", keepFocusInside)'),
-    'The search dialog focus trap must capture a non-null HTMLElement before registering its keyboard callback.');
+  requireCheck(app.includes('import { useSearchPalette } from "./lib/useSearchPalette";')
+    && app.includes('} = useSearchPalette();')
+    && !app.includes('function keepFocusInside(event: KeyboardEvent)')
+    && !app.includes('const searchReturnFocusRef = useRef')
+    && searchPaletteHook.includes('export function useSearchPalette()')
+    && searchPaletteHook.includes('searchReturnFocusRef.current = activeElement')
+    && searchPaletteHook.includes('searchInputRef.current?.focus()')
+    && searchPaletteHook.includes('activeDialog.addEventListener("keydown", keepFocusInside)')
+    && searchPaletteHook.includes('activeDialog.removeEventListener("keydown", keepFocusInside)')
+    && searchPaletteHook.includes('event.key === "Escape"')
+    && searchPaletteHook.includes('event.key === "ArrowDown"')
+    && searchPaletteHook.includes('event.key === "ArrowUp"')
+    && searchPaletteHook.includes('event.key === "Home"')
+    && searchPaletteHook.includes('event.key === "End"')
+    && searchPaletteHook.includes('event.key === "Enter"')
+    && searchPaletteHook.includes('event.key !== "Tab"')
+    && searchPaletteHook.includes('if (returnTarget?.isConnected) returnTarget.focus();'),
+    'Search Palette state, keyboard navigation, focus trap and return-focus lifecycle must be owned by useSearchPalette.');
   requireCheck(app.includes('button[data-search-result="true"]:not([disabled])')
     && app.includes('event.key === "ArrowDown"')
     && app.includes('event.key === "ArrowUp"')
@@ -713,6 +728,7 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, ap
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    searchPaletteHook: `export function useSearchPalette() { const searchReturnFocusRef = useRef(null); searchReturnFocusRef.current = activeElement; searchInputRef.current?.focus(); function keepFocusInside(event) { if (event.key === "Escape") setSearchOpen(false); if (event.key === "ArrowDown") results[0].focus(); if (event.key === "ArrowUp") results[0].focus(); if (event.key === "Home") results[0].focus(); if (event.key === "End") results[0].focus(); if (event.key === "Enter") firstResult.click(); if (event.key !== "Tab") return; } activeDialog.addEventListener("keydown", keepFocusInside); activeDialog.removeEventListener("keydown", keepFocusInside); if (returnTarget?.isConnected) returnTarget.focus(); }`,
     rustLib: 'tauri::generate_handler![\n get_runtime_info,\n workspace::list_projects,\n]',
     ipcTypes: `export interface ComputerStatus {} export interface ComputerActionInput {} export interface McpServerRecord {} export interface SkillRecord {} export interface TerminalSessionInfo {} export interface DeveloperCommandResult {} export interface FallbackCandidate {} export interface LegacyOpenAIModel {} export interface LegacyOpenAIChatRequest {}`,
     tauriCommands: `export interface TauriCommandMap { list_agent_tasks: { args: NoArgs; result: AgentTaskSummary[] }; computer_set_enabled: { args: { enabled: boolean; expectedGeneration: number }; result: ComputerStatus }; save_mcp_server: { args: { input: SaveMcpServerInput }; result: McpServerRecord }; scan_skills: { args: { projectId: string | null }; result: string[] }; create_terminal_session: { args: { request: CreateTerminalRequest }; result: TerminalSessionInfo }; run_prepared_project_check: { args: { proposalId: string }; result: DeveloperCommandResult }; backup_database: { args: NoArgs; result: string }; rank_provider_fallbacks: { args: { requested: AiModel; catalog: AiModel[]; excludedKeys: string[] }; result: FallbackCandidate[] }; save_openai_api_key: { args: { apiKey: string }; result: void }; remove_openai_api_key: { args: NoArgs; result: void }; fetch_openai_models: { args: NoArgs; result: LegacyOpenAIModel[] }; send_openai_message: { args: { request: LegacyOpenAIChatRequest }; result: void }; cancel_openai_request: { args: { requestId: string }; result: boolean }; delete_project: { args: { projectId: string }; result: void }; rename_conversation: { args: { conversationId: string; title: string }; result: void }; delete_conversation: { args: { conversationId: string }; result: void }; save_task_checkpoint: { args: { taskId: string; conversationId: string | null; status: string; stateJson: string }; result: void }; load_task_checkpoint: { args: { taskId: string }; result: string | null }; delete_task_checkpoint: { args: { taskId: string }; result: void }; get_workspace_tool_catalog: { args: { projectId: string }; result: unknown[] }; get_runtime_info: { args: NoArgs; result: NativeRuntimeInfo }; list_projects: { args: NoArgs; result: ProjectRecord[] }; list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] }; save_message: { args: SaveMessageInput; result: void }; send_provider_message: { args: { request: ProviderChatRequest }; result: void }; } export function invokeTyped<K extends TauriCommandName>(invoke, command, args) { return invoke(command, args); }`,
@@ -761,11 +777,13 @@ export function rankPaletteItems(items, getSearchFields, query) { const normaliz
     agentTasksPage: 'import { errorText } from "../lib/errorText"; import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "start_agent_run", { taskId, provider, accountId, model }); const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0; <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div><button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
     app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
 import SearchPalette from "./components/SearchPalette";
+import { useSearchPalette } from "./lib/useSearchPalette";
 import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";\nimport { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
 import { useConversationActions } from "./lib/useConversationActions";
 \nimport { errorText } from "./lib/errorText";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();
+const { searchOpen, setSearchOpen, searchQuery, setSearchQuery, searchDialogRef, searchInputRef, openSearch, closeSearch } = useSearchPalette();
 <SearchPalette open={searchOpen} onRunAction={runSearchAction} onNavigate={navigate} onOpenProject={(projectId) => openProject(projectId)} onOpenConversation={(conversationId) => openConversation(conversationId)} />\nconst invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); await invokeTyped(invoke, "computer_emergency_stop", {});
 const { activeRequestId, setActiveRequestId, sendMessage, stopMessage } = useChatStreaming({ activeConversationId, activeProjectId, messages, models, providerAccounts, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setMessages, onToast: showToast });
 const { openConversation, startNewChat } = useConversationActions({ activeRequestId, activeProjectId, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setActiveProjectId, setMessages, setActivePage, setActiveRequestId, setMode, setSearchOpen, onToast: showToast });
@@ -866,6 +884,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Enter from input does not select search result', { ...fixture, app: fixture.app.replace("const firstResult = activeDialog.querySelector<HTMLButtonElement>('button[data-search-result=\"true\"]:not([disabled])');", "const firstResult = activeDialog.querySelector<HTMLButtonElement>('button:not([disabled])');") }],
     ['search result selector missing', { ...fixture, app: fixture.app.replaceAll('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['Search Palette skips action callback', { ...fixture, searchPalette: fixture.searchPalette.replace('onRunAction(action.id)', 'onNavigate("chat")') }],
+    ['Search Palette focus lifecycle missing cleanup', { ...fixture, searchPaletteHook: fixture.searchPaletteHook.replace('activeDialog.removeEventListener("keydown", keepFocusInside);', '') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['palette result count not announced', { ...fixture, app: fixture.app.replace('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true"', 'className="search-result-announcement"') }],
     ['palette result count omits conversations', { ...fixture, app: fixture.app.replace('filteredSearchProjects.length + filteredSearchConversations.length', 'filteredSearchProjects.length') }],
@@ -994,6 +1013,7 @@ const errors = validateUiConsistency({
   rustLib: read('src-tauri/src/lib.rs'),
   app: read('src/App.tsx'),
   searchPalette: read('src/components/SearchPalette.tsx'),
+  searchPaletteHook: read('src/lib/useSearchPalette.ts'),
   appPreferences: read('src/lib/useAppPreferences.ts'),
   toastHook: read('src/lib/useToast.ts'),
   providerAccountsHook: read('src/lib/useProviderAccounts.ts'),
