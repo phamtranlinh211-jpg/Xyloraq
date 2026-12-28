@@ -1359,3 +1359,7 @@ Quality checks #271 exposed a false-negative in the UI consistency self-test: th
 ### CI evidence — contrast checker repair — 28/12/2026
 
 Quality checks #272 trên commit `e0438e8` đã PASS, bao gồm `npm ci`, UI consistency check/self-test, WCAG source-token contrast calculation, toàn bộ source regressions, `verify:v1-source` và `npm run build` (TypeScript + Vite). Format Rust sources #233 cũng PASS. Windows build #275 vẫn đang chạy ở thời điểm xác nhận; chưa kết luận installer acceptance.
+
+### Tasks/Terminal icon-action checker assertion correction — 28/12/2026
+
+Quality checks #273 failed in the new icon-action source assertion. Inspection showed the regex literal had an extra escape and the synthetic style fixture contained `..icon-action-button` instead of `.icon-action-button`, plus a missing dot before `.field:focus`. Đã sửa hai chi tiết ở checker; app component/CSS implementation không cần thay đổi thêm.

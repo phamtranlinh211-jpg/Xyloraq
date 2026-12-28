@@ -101,6 +101,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 **Calculated source-token minimums:** Light muted 5.10:1, Light faint 4.61:1, Light accent-strong 4.54:1; Dark muted 5.22:1, Dark faint 4.85:1, Dark accent-strong 5.30:1. The values are computed from CSS hex tokens; runtime screenshots, gradients, status colors and forced-colors still require separate verification.
 
 ### P1 — Tasks/Terminal icon action accessibility and targets — 28/12/2026
+- [x] Repair the target-check regex escaping and synthetic style fixture selector so the 24×24 CSS contract is checked against the actual class name.
 - [x] Add explicit accessible names to Agent Tasks “Mark step complete” and “Skip step” icon actions.
 - [x] Add an accessible name/title to the Terminal “Refresh project checks” icon action.
 - [x] Define a shared Agent Tasks icon-action style with a 24×24 px minimum hit target, centered icon, semantic border/surface colors and tokenized hover/disabled behavior.
@@ -1814,3 +1815,9 @@ Acceptance:
 - [x] Add Tool Gateway regression fixtures for timeout, retirement cleanup, argv clarity and full consent display.
 - [ ] Before adding another Tauri window/webview, introduce `AppManifest::commands` with explicit capability grants for the commands each window requires; the current app has only the `main` window.
 - [!] Run Windows native MCP consent/timeout tests and Rust compilation with the pinned toolchain; the current Linux workspace cannot confirm these platform behaviors.
+
+### CI — semantic text contrast and theme checker — 28/12/2026
+
+- [x] Quality checks #272 on `e0438e8` passed, including the Light/Dark contrast check, all source guards and the TypeScript + Vite build.
+- [x] Format Rust sources #233 passed.
+- [!] Windows build #275 was still running when this tracker update was prepared.
