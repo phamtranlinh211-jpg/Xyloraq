@@ -2161,3 +2161,9 @@ Chưa chạy typecheck/build/self-test; cần xác minh matching, ordering, empt
 ### P4 — Tracker reconciliation — 28/12/2026
 
 Đã đồng bộ lại `task.md` và `plan.md` sau các lát Search Palette, strict DTO và bidirectional IPC parity: slice 21 = strict DTO audit, 22 = bidirectional IPC parity, 23 = Search Palette result model, 24 = measurement gates. Các ghi chú ownership cũ ở slice 14/15/19 được ghi rõ là trạng thái lịch sử và chỉ tới lát thay thế hiện tại. Đồng thời sửa lỗi dính dòng giữa measurement gate và deferred lazy-loading item.
+
+
+### P4 — Shared project-to-Terminal action — 28/12/2026
+
+Đã thêm `openProjectInTerminal(projectId)` trong `useProjectActions`. Search Palette và `TerminalWorkspace` đều gọi cùng callback này; App không còn tự ghép `openProject` với `setActivePage("terminal")`.
+Thứ tự hiện tại vẫn là mở/khôi phục project theo `openProject`, sau đó chuyển page sang Terminal. Chưa chạy typecheck/build; cần kiểm tra hai entrypoint và tình huống đang có active provider request ở lượt UI cuối.
