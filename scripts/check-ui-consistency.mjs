@@ -435,10 +435,10 @@ export function validateUiConsistency({ version, app, appPreferences, paletteSea
     && styles.includes('transition: none;')
     && styles.includes('.send-button.stop-send-button:hover:not(:disabled) { background: var(--action-stop-hover); transform: none; }'),
     'Emergency Stop must remain immediate and must not inherit animated send-button hover movement.');
-  const composerMotionRule = styles.match(/\\.composer\\s*\\{([^}]*)\\}/)?.[1] ?? "";
-  const taskCardMotionRule = styles.match(/\\.agent-task-card\\s*\\{([^}]*)\\}/)?.[1] ?? "";
-  const progressMotionRule = styles.match(/\\.agent-progress-track > span\\s*\\{([^}]*)\\}/)?.[1] ?? "";
-  const layoutMotionPattern = /(?:transition|animation)\\s*:[^;]*(?:\\bwidth\\b|\\bheight\\b|\\bmin-width\\b|\\bleft\\b|\\btop\\b)/i;
+  const composerMotionRule = styles.match(/\.composer\s*\{([^}]*)\}/)?.[1] ?? "";
+  const taskCardMotionRule = styles.match(/\.agent-task-card\s*\{([^}]*)\}/)?.[1] ?? "";
+  const progressMotionRule = styles.match(/\.agent-progress-track > span\s*\{([^}]*)\}/)?.[1] ?? "";
+  const layoutMotionPattern = /(?:transition|animation)\s*:[^;]*(?:\bwidth\b|\bheight\b|\bmin-width\b|\bleft\b|\btop\b)/i;
   requireCheck(chatWorkspace.includes('motionPreference: MotionPreference;')
     && chatWorkspace.includes('motionPreference === "reduced"')
     && chatWorkspace.includes('motionPreference !== "full"')
