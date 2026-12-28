@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowUp,
+  ArrowDown,
   Bot,
   LoaderCircle,
   Square,
@@ -71,6 +72,7 @@ export default function ChatWorkspace({
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [showScrollToLatest, setShowScrollToLatest] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollRef = useRef(true);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -126,16 +128,28 @@ export default function ChatWorkspace({
     if (!hasMessages) {
       container.scrollTo({ top: 0, behavior: "auto" });
       shouldAutoScrollRef.current = true;
+      setShowScrollToLatest(false);
       return;
     }
 
-    if (!shouldAutoScrollRef.current) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    container.scrollTo({
-      top: container.scrollHeight,
-      behavior: reduceMotion ? "auto" : "smooth",
-    });
+    if (!shouldAutoScrollRef.current) {
+      setShowScrollToLatest(true);
+      return;
+    }
+
+    // Streaming updates arrive frequently. Instant follow avoids repeatedly
+    // restarting a smooth animation and preserves the user's scroll intent.
+    container.scrollTo({ top: container.scrollHeight, behavior: "auto" });
+    setShowScrollToLatest(false);
   }, [messages, hasMessages]);
+
+  function scrollToLatest() {
+    const container = chatScrollRef.current;
+    if (!container) return;
+    shouldAutoScrollRef.current = true;
+    setShowScrollToLatest(false);
+    container.scrollTo({ top: container.scrollHeight, behavior: "auto" });
+  }
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -181,7 +195,9 @@ export default function ChatWorkspace({
         onScroll={(event) => {
           const container = event.currentTarget;
           const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
-          shouldAutoScrollRef.current = distanceFromBottom <= 120;
+          const isAwayFromLatest = distanceFromBottom > 64;
+          shouldAutoScrollRef.current = !isAwayFromLatest;
+          setShowScrollToLatest((visible) => visible === isAwayFromLatest ? visible : isAwayFromLatest);
         }}
       >
         {!hasMessages ? (
@@ -240,6 +256,11 @@ export default function ChatWorkspace({
               </article>
             ))}
           </div>
+        )}
+        {hasMessages && showScrollToLatest && (
+          <button type="button" className="chat-jump-to-latest" onClick={scrollToLatest}>
+            <ArrowDown size={14} /> Jump to latest
+          </button>
         )}
       </div>
 
