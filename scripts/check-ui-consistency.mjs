@@ -662,6 +662,11 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && !styles.includes('animation: computer-spin')
     && !styles.includes('animation: extension-spin'),
     'Streaming, extension and Computer Control status spinners must share one tokenized keyframe and duration.');
+  requireCheck(styles.includes('.new-chat-button:active:not(:disabled) { transform: scale(.985); }')
+    && styles.includes('.sidebar-nav-item:active, .sidebar-project:active { transform: scale(.985); }')
+    && styles.includes('transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);')
+    && styles.includes('transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);'),
+    'Sidebar navigation and New chat controls must provide subtle tokenized pressed feedback.');
   requireCheck(styles.includes('@media (prefers-reduced-motion: reduce)'),
     'The shared UI styles must respect the operating-system reduced-motion preference.');
   requireCheck(styles.includes('input:not([type="checkbox"]):not([type="radio"]):disabled')
@@ -782,7 +787,7 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.agentTasksPage += 'style={{ transform: `scaleX(${progress / 100})` }}';
   fixture.computerControl += 'const statusPending = runtimeReady && !status && !statusError; statusPending && !status onRetry={() => void refreshStatus()}';
   fixture.pluginsPanel += 'const [serverLoadError, setServerLoadError] = useState<string | null>(null); const [skillsLoadError, setSkillsLoadError] = useState<string | null>(null); Promise.allSettled([refreshServers(), refreshSkills()]); description={serverLoadError} description={skillsLoadError} !initialLoading && !serverLoadError && !busy !initialLoading && !skillsLoadError && !busy';
-  fixture.styles += '.message-streaming-label svg, .spin, .spinning { animation: xyloraq-spin var(--motion-status-spin) linear infinite; } @keyframes xyloraq-spin { to { transform: rotate(360deg); } } .page-heading { display: flex; } .page-state-notice { display: flex; } :root { --dialog-width-search: 560px; --dialog-width-wide: 720px; --dialog-width-approval: 470px; } .search-modal { width: min(var(--dialog-width-search), calc(100vw - 34px)); } .mcp-launch-dialog { width: min(var(--dialog-width-wide), calc(100vw - 32px)); } .developer-approval-copy { width: min(var(--dialog-width-approval), 100%); }';
+  fixture.styles += '.message-streaming-label svg, .spin, .spinning { animation: xyloraq-spin var(--motion-status-spin) linear infinite; } @keyframes xyloraq-spin { to { transform: rotate(360deg); } } .page-heading { display: flex; }\n.new-chat-button:active:not(:disabled) { transform: scale(.985); } .sidebar-nav-item, .sidebar-project { transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); } .sidebar-nav-item:active, .sidebar-project:active { transform: scale(.985); } .page-state-notice { display: flex; } :root { --dialog-width-search: 560px; --dialog-width-wide: 720px; --dialog-width-approval: 470px; } .search-modal { width: min(var(--dialog-width-search), calc(100vw - 34px)); } .mcp-launch-dialog { width: min(var(--dialog-width-wide), calc(100vw - 32px)); } .developer-approval-copy { width: min(var(--dialog-width-approval), 100%); }';
   fixture.app += ' id: "focus-provider-setup" id: "open-mcp-server-form" id: "scan-skills" id: "start-terminal-session" id: "capture-desktop" id: "stop-computer" setWorkspaceLoadError(errorText(error)) await invoke("computer_emergency_stop") window.dispatchEvent(new Event("xyloraq-computer-stop")) startSessionRequested={startTerminalRequested} captureRequested={captureComputerRequested}';
   fixture.secondaryPage += ' focusSetupRequested={focusProviderSetupRequested} openServerFormRequested={openMcpServerRequested} scanSkillsRequested={scanSkillsRequested} context={page === "library" || page === "plugins" ? activeProjectName : null} workspaceLoadError ?? "Restoring local project records';
   fixture.pluginsPanel += ' scanSkillsRequested: boolean; initialLoading || (busy && !servers.length) onRetry={() => void refreshAll()}';
@@ -883,6 +888,8 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     ['status spinners use divergent hard-coded durations', { ...fixture, styles: fixture.styles.replace('animation: xyloraq-spin var(--motion-status-spin) linear infinite;', 'animation: xyloraq-spin .8s linear infinite;') }],
     ['task progress animates layout width', { ...fixture, styles: fixture.styles.replace('transition: transform var(--motion-slow) var(--ease-standard);', 'transition: width var(--motion-slow) var(--ease-standard);') }],
     ['task progress JSX changes layout width', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('style={{ transform: `scaleX(${progress / 100})` }}', 'style={{ width: `${progress}%` }}') }],
+    ['sidebar nav press feedback removed', { ...fixture, styles: fixture.styles.replace('.sidebar-nav-item:active, .sidebar-project:active { transform: scale(.985); }', '') }],
+    ['new chat press feedback removed', { ...fixture, styles: fixture.styles.replace('.new-chat-button:active:not(:disabled) { transform: scale(.985); }', '') }],
     ['duplicate spinner keyframe reintroduced', { ...fixture, styles: fixture.styles + '@keyframes computer-spin { to { transform: rotate(360deg); } }' }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
