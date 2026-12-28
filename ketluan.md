@@ -1032,3 +1032,10 @@ Các nhãn và mô tả người dùng đọc được chuyển về 11–12 px 
 - Các warning/approval panels ở Task, Terminal, MCP, Extension và Computer Control đã dùng status tokens ở mục trước.
 
 Sau rà soát, selector dark-only còn lại ngoài phần khai báo palette là project artwork; nó có cặp System-dark tương ứng. Theme preference vẫn chưa được lưu qua restart (P2). Đây là kiểm tra source selector, không thay thế việc chạy thật trên Windows Light/Dark/System.
+
+
+### P1 — Search dialog focus visibility — 28/12/2026
+
+`.search-modal-input-wrap` hiện có `:focus-within` state: border-bottom chuyển sang accent-strong và khung input hiện inset 2 px ring bằng token accent-strong. Input bên trong trước đó tắt outline riêng để tránh viền native chồng nhau; ring ở wrapper giờ cung cấp chỉ báo focus nhìn thấy được. Giữ nguyên chiều cao 52 px, padding và layout.
+
+Đây là source fix cho độ hiển thị focus của ô Search, không phải xác nhận keyboard acceptance. Focus trap, Escape và trả focus về trigger vẫn là hạng mục cần walkthrough thật; phần đó đã được ghi ở P0 interaction inventory và tiếp tục hoãn kiểm chứng runtime.
