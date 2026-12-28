@@ -2309,3 +2309,9 @@ Acceptance:
 - [x] Include the visually-hidden live-region CSS in the valid synthetic UI fixture so it satisfies the same source contract as the real stylesheet.
 - [x] Retain negative fixtures for removing live semantics, omitting a result category from the count, and removing the zero-result announcement.
 - [!] Quality #337 passed source checks but failed the valid fixture; Format Rust #298 was still running at this point. Fresh CI is required after the fixture correction.
+
+
+### P4 checker fixture boundary reconciliation — 28/12/2026
+- [x] Update the synthetic App fixture to compose the same nested `settingsPage` prop object and maintenance callbacks as the real App.
+- [x] Move the project-card tooltip assertion/negative fixture to `ProjectsPage`; move the Motion settings negative fixture to `SettingsPage` after the feature extraction.
+- [!] No checker or test was run; retain this for the single deferred verification pass.

@@ -778,7 +778,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, a
     && narrowDesktopRules.includes('.project-card-title h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
     && narrowDesktopRules.includes('.project-card-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }')
     && narrowDesktopRules.includes('.feature-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }')
-    && secondaryPage.includes('<h3 title={project.name}>{project.name}</h3>'),
+    && projectsPage.includes('<h3 title={project.name}>{project.name}</h3>'),
     'The 980–1050 px desktop layout must prevent long context/project labels and card metadata from overflowing.');
   const mediumDesktopRules = readMediaQueryBlock(styles, "@media (min-width: 1051px) and (max-width: 1280px)");
   requireCheck(mediumDesktopRules.includes('.sidebar:not(.sidebar-collapsed) { width: 242px; min-width: 242px; }')
@@ -1060,7 +1060,7 @@ const { normalizedSearchQuery, filteredSearchPages, filteredSearchProjects, filt
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();
 const { chooseProjectFolder, createProject, openProject, openProjectInTerminal } = useProjectActions({ activeRequestId, openConversation, refreshConversations, refreshProjects, setActiveRequestId, setActiveProjectId, setActiveConversationId, setMessages, setActivePage, setSearchOpen, showToast });
-const { importLibraryFiles, removeLibraryAttachment } = useLibraryActions({ refreshAttachments, onToast: showToast });\nconst secondaryPageProps = { projectsPage: { projects, runtimeReady: runtimeInfo?.nativeRuntime === true, onToast: showToast, onChooseProjectFolder: chooseProjectFolder, onCreateProject: createProject, onSelectProject: openProject }, libraryPage: { attachments, onToast: showToast, onImportFiles: importLibraryFiles, onRemoveAttachment: removeLibraryAttachment }, storageStatus };\nuseWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
+const { importLibraryFiles, removeLibraryAttachment } = useLibraryActions({ refreshAttachments, onToast: showToast });\nconst secondaryPageProps = { projectsPage: { projects, runtimeReady: runtimeInfo?.nativeRuntime === true, onToast: showToast, onChooseProjectFolder: chooseProjectFolder, onCreateProject: createProject, onSelectProject: openProject }, libraryPage: { attachments, onToast: showToast, onImportFiles: importLibraryFiles, onRemoveAttachment: removeLibraryAttachment }, settingsPage: { dark, runtimeReady: runtimeInfo?.nativeRuntime === true, updaterConfigured: runtimeInfo?.updaterConfigured === true, appVersion: runtimeInfo?.appVersion ?? "1.0.0", themePreference, onThemePreferenceChange: setThemePreference, motionPreference, onMotionPreferenceChange: setMotionPreference, providerStatus, storageStatus, onToast: showToast, onBackupDatabase: backupDatabase, onCheckDatabaseIntegrity: checkDatabaseIntegrity, onVerifyDatabaseBackup: verifyDatabaseBackup, onStageDatabaseRestore: stageDatabaseRestore, onCancelDatabaseRestore: cancelDatabaseRestore } };\nuseWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
 useNativeRuntime({ refreshProviderAccounts, setRuntimeInfo, setProviderStatus, setStorageStatus, setProjects, setConversations, setAttachments, setActiveConversationId, setActiveProjectId, setMessages, setWorkspaceRestoreComplete, onToast: showToast });
 const activeDialog: HTMLElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepFocusInside); if (event.isComposing || event.keyCode === 229) return;
 const results = Array.from(activeDialog.querySelectorAll<HTMLButtonElement>('button[data-search-result="true"]:not([disabled])'));
@@ -1118,7 +1118,8 @@ async function chooseFolder() { const folder = await onChooseProjectFolder(); if
 async function submitProject(event: FormEvent<HTMLFormElement>) { const project = await onCreateProject(projectName.trim(), selectedFolder.path, projectInstructions.trim()); setProjectFormOpen(false); setProjectName(""); setProjectInstructions(""); setSelectedFolder(null); await onSelectProject(project.id); }
 if (!active) return null;
 <ProjectsPage><form onSubmit={submitProject}><button onClick={chooseFolder}>Browse</button></form><ProjectPermissionPanel projectId={project.id} runtimeReady={runtimeReady} onToast={onToast} /></ProjectsPage>
-}`,
+}
+<h3 title={project.name}>{project.name}</h3>`,
     libraryPage: `export interface LibraryPageProps { active: boolean; attachments: AttachmentRecord[]; onToast: (message: string) => void; onImportFiles: () => Promise<void>; onRemoveAttachment: (attachmentId: string) => Promise<void>; }
 export default function LibraryPage({ active, attachments, onToast, onImportFiles, onRemoveAttachment }: LibraryPageProps) {
 const [libraryBusy, setLibraryBusy] = useState(false);
@@ -1269,10 +1270,10 @@ if (!active) return null;
     ['MCP trust and enabled states merged', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('{server.trusted ? "Trusted" : "Not trusted"} · Tools {server.enabled ? "enabled" : "disabled"}', 'Ready') }],
     ['MCP approval state hidden', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('<span className="status-chip pending">Pending</span>', '') }],
     ['MCP history status hidden', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('{entry.status}', '"Recorded"') }],
-    ['project name title tooltip missing at desktop narrow width', { ...fixture, secondaryPage: fixture.secondaryPage.replace('<h3 title={project.name}>{project.name}</h3>', '<h3>{project.name}</h3>') }],
+    ['project name title tooltip missing at desktop narrow width', { ...fixture, projectsPage: fixture.projectsPage.replace('<h3 title={project.name}>{project.name}</h3>', '<h3>{project.name}</h3>') }],
     ['motion preference not validated', { ...fixture, appPreferences: fixture.appPreferences.replace('stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"', 'stored as MotionPreference') }],
     ['motion preference not persisted', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)', 'window.localStorage.setItem("motion", motionPreference)') }],
-    ['Motion settings control missing', { ...fixture, secondaryPage: fixture.secondaryPage.replace('aria-label="Motion preference"', 'aria-label="Animation preference"') }],
+    ['Motion settings control missing', { ...fixture, settingsPage: fixture.settingsPage.replace('aria-label="Motion preference"', 'aria-label="Animation preference"') }],
     ['Follow system no longer honors OS reduced motion', { ...fixture, styles: fixture.styles.replace(':root:not([data-motion-preference="full"])', ':root') }],
     ['explicit Reduced motion no longer applies', { ...fixture, styles: fixture.styles.replace(':root[data-motion-preference="reduced"]', ':root[data-motion-preference="system"]') }],
     ['titlebar motion uses a fixed duration', { ...fixture, styles: fixture.styles.replace('transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);', 'transition: background .14s ease, color .14s ease;') }],

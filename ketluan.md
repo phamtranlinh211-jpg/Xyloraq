@@ -2222,3 +2222,8 @@ Các nhánh Chat, Computer Control, Tasks và SecondaryPage giữ nguyên dữ l
 Đã cập nhật `scripts/check-ui-consistency.mjs` để kiểm tra Settings ownership, nested props, persistent mounting, typed updater IPC, database busy state, updater-listener cleanup và motion controls; thêm fixture âm tương ứng. Đã đồng bộ `plan.md` và `task.md`, chuyển các mục App/CSS/IPC/source audit còn đánh dấu một phần sang hoàn tất ở cấp source.
 
 **P4 source phase:** hoàn tất. **P4 verification/performance acceptance:** vẫn mở và không được xem là đã kiểm chứng. Theo yêu cầu gom kiểm tra về một lượt cuối, chưa chạy checker, TypeScript/Vite build hoặc tests. Cũng chưa có production bundle baseline, cold-launch/first-open timing, React Profiler trace hay CPU/RAM/GPU số đo từ Windows WebView2; do đó không bật lazy loading, memoization hoặc virtualization theo suy đoán.
+
+
+### P4 — Source-checker fixture reconciliation — 28/12/2026
+
+Sau khi tách `SettingsPage`, đã cập nhật App synthetic fixture để dùng nested `settingsPage` props và đủ năm database maintenance callbacks, cùng updater version fallback. Đồng thời chuyển project-name tooltip guard/fixture sang `ProjectsPage` và Motion control negative fixture sang `SettingsPage`, khớp với ownership source hiện tại. Không chạy checker/test theo yêu cầu hoãn xác minh; chỉ đối chiếu và sửa fixture bằng source inspection.
