@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 60
     env:
       XYLORAQ_E2E_APP_BINARY: src-tauri/target/debug/xyloraq.exe
+      XYLORAQ_RELEASE_CHANNEL: preview
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
