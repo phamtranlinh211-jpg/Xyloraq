@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, errorTextUtil, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -202,6 +202,24 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && toastHook.includes('window.setTimeout(() => setToast(null), 4200)')
     && toastHook.includes('return () => window.clearTimeout(timeout)'),
     'Toast state, timeout cleanup and dismissal must be owned by the isolated notification hook.');
+  requireCheck(app.includes('import { useChatStreaming } from "./lib/useChatStreaming";')
+    && app.includes('} = useChatStreaming({')
+    && !app.includes('const sendMessage = useCallback(')
+    && !app.includes('const stopMessage = useCallback(')
+    && !app.includes('streamContentRef')
+    && !app.includes('persistTimersRef')
+    && chatStreaming.includes('export function useChatStreaming({')
+    && chatStreaming.includes('assistant-stream-delta')
+    && chatStreaming.includes('assistant-stream-complete')
+    && chatStreaming.includes('if (event.payload.requestId !== requestId) return;')
+    && chatStreaming.includes('persistWritesRef.current.get(assistantId)')
+    && chatStreaming.includes('}, 450)')
+    && chatStreaming.includes('unlistenDelta?.()')
+    && chatStreaming.includes('unlistenComplete?.()')
+    && chatStreaming.includes('setActiveRequestId((current) => current === requestId ? null : current)')
+    && errorTextUtil.includes('export function errorText(error: unknown): string')
+    && providerAccountsHook.includes('import { errorText } from "./errorText";'),
+    'Chat streaming must keep request-ID event filtering, serialized message writes, throttled persistence and listener cleanup in its controller.');
   requireCheck(app.includes('import { useLibraryActions } from "./lib/useLibraryActions";')
     && app.includes('const { importLibraryFiles, removeLibraryAttachment } = useLibraryActions({')
     && !app.includes('const importLibraryFiles = useCallback(')
@@ -558,6 +576,8 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    chatStreaming: `export function useChatStreaming({}) { const streamContentRef = useRef(new Map()); const persistTimersRef = useRef(new Map()); const persistWritesRef = useRef(new Map()); if (event.payload.requestId !== requestId) return; await eventApi.listen("assistant-stream-delta", callback); await eventApi.listen("assistant-stream-complete", callback); const previousWrite = persistWritesRef.current.get(assistantId); setTimeout(callback, 450); unlistenDelta?.(); unlistenComplete?.(); setActiveRequestId((current) => current === requestId ? null : current); }`,
+    errorTextUtil: `export function errorText(error: unknown): string { if (typeof error === "string") return error; if (error instanceof Error) return error.message; return String(error); }`,
     libraryActions: `export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryActionsOptions) { const importLibraryFiles = useCallback(async () => invoke<AttachmentRecord[]>("import_library_files", { projectId: null }), [refreshAttachments]); const removeLibraryAttachment = useCallback(async (attachmentId) => { await invoke<void>("remove_attachment", { attachmentId }); await refreshAttachments(); }, [refreshAttachments]); }`,
     projectActions: `export function useProjectActions({ activeRequestId }) { const chooseProjectFolder = async () => invoke("choose_project_folder"); const createProject = async () => invoke("create_project"); const openProject = async (projectId) => { if (activeRequestId) await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }); await invoke<void>("mark_project_opened", { projectId }); await refreshProjects(); if (projectConversations.length) await openConversation(projectConversations[0].id); else await invoke<ConversationSummary>("create_conversation", { projectId }); }; }`,
     workspaceCollections: `export function useWorkspaceCollections() { const [projects, setProjects] = useState<ProjectRecord[]>([]); const [conversations, setConversations] = useState<ConversationSummary[]>([]); const [attachments, setAttachments] = useState<AttachmentRecord[]>([]); const refreshConversations = useCallback(async () => invoke<ConversationSummary[]>("list_conversations", { projectId: null }), []); const refreshProjects = useCallback(async () => invoke<ProjectRecord[]>("list_projects"), []); const refreshAttachments = useCallback(async () => invoke<AttachmentRecord[]>("list_attachments"), []); }`,
@@ -596,7 +616,8 @@ export function scorePaletteMatch(query, values) { const token = query; const fi
 export function rankPaletteItems(items, getSearchFields, query) { const normalizedQuery = normalizePaletteText(query); if (!normalizedQuery) return items; return items.map((item, index) => ({ item, index, score: scorePaletteMatch(normalizedQuery, getSearchFields(item)) })).filter((entry) => entry.score > 0).sort((left, right) => right.score - left.score || left.index - right.index).map((entry) => entry.item); }`,
     computerControl: '<div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"><span className="computer-state-dot" aria-hidden="true"></span>Control disabled</div><div className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"><span id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true">One-time approval</span></div><div className="computer-result" role="status" aria-live="polite" aria-atomic="true">Input dispatched</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: 'const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0; <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div><button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
-    app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();
+    app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";\nimport { useChatStreaming } from "./lib/useChatStreaming";\nimport { errorText } from "./lib/errorText";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();
+const { activeRequestId, setActiveRequestId, sendMessage, stopMessage } = useChatStreaming({ activeConversationId, activeProjectId, messages, models, providerAccounts, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setMessages, onToast: showToast });
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();\nuseWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
 const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);
@@ -811,6 +832,8 @@ const errors = validateUiConsistency({
   workspaceCollections: read('src/lib/useWorkspaceCollections.ts'),
   projectActions: read('src/lib/useProjectActions.ts'),
   libraryActions: read('src/lib/useLibraryActions.ts'),
+  chatStreaming: read('src/lib/useChatStreaming.ts'),
+  errorTextUtil: read('src/lib/errorText.ts'),
   workspacePersistence: read('src/lib/useWorkspacePersistence.ts'),
   paletteSearch: read('src/lib/paletteSearch.mjs'),
   terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
