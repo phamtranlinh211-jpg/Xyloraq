@@ -2084,3 +2084,9 @@ Acceptance:
 - [x] Announce zero-result searches and the initial available-page count.
 - [x] Keep the live region visually hidden and outside the focusable result sequence; add positive and negative UI consistency fixtures.
 - [!] Windows Narrator/IME announcement timing still requires interactive runtime acceptance.
+
+
+### CI — Ctrl+K live-region fixture completion — 28/12/2026
+- [x] Include the visually-hidden live-region CSS in the valid synthetic UI fixture so it satisfies the same source contract as the real stylesheet.
+- [x] Retain negative fixtures for removing live semantics, omitting a result category from the count, and removing the zero-result announcement.
+- [!] Quality #337 passed source checks but failed the valid fixture; Format Rust #298 was still running at this point. Fresh CI is required after the fixture correction.

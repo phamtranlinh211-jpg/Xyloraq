@@ -1894,3 +1894,8 @@ Quality #335 passed `check:ui-consistency` and all 11 behavior tests for the imp
 - Checker có guards cho count, status semantics, hidden styling và ba negative fixtures để bắt mất live region/đếm thiếu conversations/không công bố zero results.
 
 **Giới hạn:** source-level live-region contract đã có; timing/verbosity thực tế với Windows Narrator và bộ gõ IME vẫn cần keyboard walkthrough.
+
+
+### Ctrl+K screen-reader status fixture correction — 28/12/2026
+
+Quality #337 reported `Valid UI consistency fixture rejected` at the new live-region guard. App markup, real CSS and the source guard were aligned; only the valid synthetic `styles` fixture omitted the newly added `.search-result-announcement` visually-hidden rule. Đã thêm đúng rule (including clip/overflow/border behavior) to the valid fixture. The three negative live-region fixtures remain unchanged. This is test-fixture-only; no app behavior changed.
