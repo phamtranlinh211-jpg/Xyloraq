@@ -30,7 +30,18 @@ jobs:
             $errors | ForEach-Object { Write-Error $_.Message }
             throw "PowerShell UI baseline collector contains syntax errors."
           }
-          Write-Host "PowerShell UI baseline collector syntax check passed."
+          $source = Get-Content -LiteralPath $path -Raw
+          $nativeBlock = [regex]::Match($source, '(?s)\$nativeCode\s*=\s*@"\r?\n(.*?)\r?\n"@')
+          if (-not $nativeBlock.Success) { throw "Native interop source block was not found." }
+          Add-Type -TypeDefinition $nativeBlock.Groups[1].Value -Language CSharp -ErrorAction Stop
+
+          $nativeType = "Xyloraq.Baseline.NativeMethods" -as [type]
+          if ($null -eq $nativeType) { throw "Native interop type did not compile." }
+          foreach ($method in @("GetWindowRect", "SetForegroundWindow", "GetDpiForWindow", "MonitorFromWindow", "GetMonitorInfo")) {
+            if ($null -eq $nativeType.GetMethod($method)) { throw "Missing native interop method: $method" }
+          }
+
+          Write-Host "PowerShell syntax and native interop checks passed."
 
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
