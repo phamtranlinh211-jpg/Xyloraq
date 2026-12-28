@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   AlertTriangle,
@@ -160,9 +160,22 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   const [skillPreview, setSkillPreview] = useState<SkillContent | null>(null);
   const [skillSearch, setSkillSearch] = useState("");
   const [scanWarnings, setScanWarnings] = useState<string[]>([]);
+  const mcpLaunchDialogRef = useRef<HTMLElement | null>(null);
+  const mcpLaunchCancelRef = useRef<HTMLButtonElement | null>(null);
+  const mcpLaunchReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const selectedServer = servers.find((server) => server.id === selectedServerId) ?? null;
   const selectedTool = tools.find((tool) => tool.id === selectedToolId) ?? null;
+
+  useEffect(() => {
+    if (!pendingConnectServer) return;
+    mcpLaunchCancelRef.current?.focus();
+    return () => {
+      const returnTarget = mcpLaunchReturnFocusRef.current;
+      mcpLaunchReturnFocusRef.current = null;
+      if (returnTarget?.isConnected) returnTarget.focus();
+    };
+  }, [pendingConnectServer]);
 
   useEffect(() => {
     if (!pendingConnectServer || busy) return;
@@ -277,6 +290,10 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   }
 
   function connectServer(server: McpServerRecord) {
+    const activeElement = document.activeElement;
+    mcpLaunchReturnFocusRef.current = activeElement instanceof HTMLElement && activeElement !== document.body
+      ? activeElement
+      : null;
     setPendingConnectServer(server);
   }
 
@@ -593,8 +610,10 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       {pendingConnectServer && (
         <div className="mcp-launch-backdrop">
           <section
+            ref={mcpLaunchDialogRef}
             className="mcp-launch-dialog"
             role="dialog"
+            tabIndex={-1}
             aria-modal="true"
             aria-labelledby="mcp-launch-dialog-title"
             aria-describedby="mcp-launch-dialog-warning"
@@ -625,7 +644,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
             </div>
             <p className="mcp-launch-warning" id="mcp-launch-dialog-warning"><AlertTriangle size={16} /> The process runs with your Windows user permissions and is not sandboxed. Command and argument values are stored in local SQLite without application-level encryption. Do not put secrets there; use credential-backed environment fields. Environment values are not displayed. Review the entire scrollable JSON array before continuing.</p>
             <div className="extension-form-actions">
-              <button type="button" className="secondary-button" onClick={() => setPendingConnectServer(null)} autoFocus>Cancel</button>
+              <button ref={mcpLaunchCancelRef} type="button" className="secondary-button" onClick={() => setPendingConnectServer(null)}>Cancel</button>
               <button type="button" className="primary-button" onClick={() => void startMcpServer(pendingConnectServer)} disabled={busy}><Plug size={14} /> Start this process</button>
             </div>
           </section>
