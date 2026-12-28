@@ -8,6 +8,8 @@ import { useProviderAccounts } from "./lib/useProviderAccounts";
 import { useWorkspaceCollections } from "./lib/useWorkspaceCollections";
 import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";
+import { useChatStreaming } from "./lib/useChatStreaming";
+import { errorText } from "./lib/errorText";
 import ChatWorkspace from "./components/ChatWorkspace";
 import ComputerControlPanel from "./components/ComputerControlPanel";
 import AgentTasksPage from "./components/AgentTasksPage";
@@ -25,8 +27,6 @@ import type {
   ProjectRecord,
   ProviderStatus,
   StorageStatus,
-  StreamCompleteEvent,
-  StreamDeltaEvent,
   WorkMode,
 } from "./lib/types";
 
@@ -41,12 +41,6 @@ const pageLabels: Record<Page, string> = {
   computer: "Computer Control",
   terminal: "Terminal",
 };
-
-function errorText(error: unknown): string {
-  if (typeof error === "string") return error;
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
 
 
 function mapPersistedMessages(data: ConversationData): ChatMessage[] {
@@ -107,15 +101,29 @@ export default function App() {
   const searchReturnFocusRef = useRef<HTMLElement | null>(null);
   const [runtimeInfo, setRuntimeInfo] = useState<NativeRuntimeInfo | null>(null);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
-  const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false);
   useWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });
-  const streamContentRef = useRef<Map<string, string>>(new Map());
-  const persistTimersRef = useRef<Map<string, number>>(new Map());
-  const persistWritesRef = useRef<Map<string, Promise<void>>>(new Map());
+  const {
+    activeRequestId,
+    setActiveRequestId,
+    sendMessage,
+    stopMessage,
+  } = useChatStreaming({
+    activeConversationId,
+    activeProjectId,
+    messages,
+    models,
+    providerAccounts,
+    nativeRuntimeReady: runtimeInfo?.nativeRuntime === true,
+    storageReady: storageStatus?.ready === true,
+    refreshConversations,
+    setActiveConversationId,
+    setMessages,
+    onToast: showToast,
+  });
   const invokeDatabaseAction = useCallback(async (command: string): Promise<string> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Database backup and recovery require the native Xyloraq desktop app.");
@@ -311,202 +319,6 @@ export default function App() {
     setActivePage("chat");
     setSearchOpen(false);
   }, []);
-
-  const sendMessage = useCallback(async (content: string, modelKey: string) => {
-    const selected = models.find((item) => item.key === modelKey);
-    if (!runtimeInfo?.nativeRuntime || !storageStatus?.ready) {
-      showToast("The native desktop runtime and local storage must be ready before sending a real request.");
-      return;
-    }
-    if (!selected) {
-      showToast("The selected model is no longer in the catalog. Refresh its provider account and choose a model again.");
-      return;
-    }
-    const account = providerAccounts.find((item) => item.id === selected.accountId && item.provider === selected.provider);
-    if (!account?.credentialConfigured) {
-      showToast("The selected provider account has no saved API key. Open Accounts to reconnect it.");
-      return;
-    }
-
-    const requestId = globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    const userId = `user-${requestId}`;
-    const assistantId = `assistant-${requestId}`;
-    const now = Date.now();
-    const userMessage: ChatMessage = {
-      id: userId,
-      role: "user",
-      content,
-      createdAt: now,
-      status: "complete",
-    };
-    const assistantMessage: ChatMessage = {
-      id: assistantId,
-      role: "assistant",
-      content: "",
-      createdAt: now + 1,
-      status: "streaming",
-    };
-
-    let conversationId = activeConversationId;
-    let invoke: typeof import("@tauri-apps/api/core").invoke;
-    try {
-      const core = await import("@tauri-apps/api/core");
-      invoke = core.invoke;
-      if (!conversationId) {
-        const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId });
-        conversationId = conversation.id;
-        setActiveConversationId(conversationId);
-      }
-
-      await invoke<void>("save_message", {
-        input: {
-          id: userId,
-          conversationId,
-          role: "user",
-          content,
-          status: "complete",
-          model: modelKey,
-          createdAt: now,
-        },
-      });
-      await invoke<void>("save_message", {
-        input: {
-          id: assistantId,
-          conversationId,
-          role: "assistant",
-          content: "",
-          status: "streaming",
-          model: modelKey,
-          createdAt: now + 1,
-        },
-      });
-    } catch (error) {
-      showToast(`Could not save this message locally: ${errorText(error)}`);
-      return;
-    }
-
-    const history = [
-      ...messages
-        .filter((message) => message.content.trim() && message.status !== "error" && message.status !== "cancelled")
-        .slice(-48)
-        .map((message) => ({ role: message.role, content: message.content })),
-      { role: "user", content },
-    ];
-
-    setMessages((current) => [...current, userMessage, assistantMessage]);
-    setActiveRequestId(requestId);
-    streamContentRef.current.set(assistantId, "");
-
-    const queueAssistantUpdate = (
-      nextContent: string,
-      status: "streaming" | "complete" | "error" | "cancelled",
-      errorMessage: string | null,
-    ): Promise<void> => {
-      const previousWrite = persistWritesRef.current.get(assistantId) ?? Promise.resolve();
-      const nextWrite = previousWrite
-        .catch(() => undefined)
-        .then(() => invoke<void>("update_message", {
-          messageId: assistantId,
-          content: nextContent,
-          status,
-          errorMessage,
-        }));
-
-      persistWritesRef.current.set(assistantId, nextWrite);
-      void nextWrite
-        .catch((error) => console.error("Could not persist the assistant message:", error))
-        .finally(() => {
-          if (persistWritesRef.current.get(assistantId) === nextWrite) {
-            persistWritesRef.current.delete(assistantId);
-          }
-        });
-      return nextWrite;
-    };
-
-    let unlistenDelta: (() => void) | undefined;
-    let unlistenComplete: (() => void) | undefined;
-    try {
-      const eventApi = await import("@tauri-apps/api/event");
-
-      unlistenDelta = await eventApi.listen<StreamDeltaEvent>("assistant-stream-delta", (event) => {
-        if (event.payload.requestId !== requestId) return;
-        const nextContent = (streamContentRef.current.get(assistantId) ?? "") + event.payload.delta;
-        streamContentRef.current.set(assistantId, nextContent);
-        setMessages((current) => current.map((message) => message.id === assistantId
-          ? { ...message, content: nextContent }
-          : message));
-
-        if (!persistTimersRef.current.has(assistantId)) {
-          const timer = window.setTimeout(() => {
-            persistTimersRef.current.delete(assistantId);
-            const latestContent = streamContentRef.current.get(assistantId) ?? "";
-            void queueAssistantUpdate(latestContent, "streaming", null).catch(() => undefined);
-          }, 450);
-          persistTimersRef.current.set(assistantId, timer);
-        }
-      });
-
-      unlistenComplete = await eventApi.listen<StreamCompleteEvent>("assistant-stream-complete", (event) => {
-        if (event.payload.requestId !== requestId) return;
-      });
-
-      await invoke<void>("send_provider_message", {
-        request: {
-          requestId,
-          provider: selected.provider,
-          accountId: selected.accountId,
-          model: selected.id,
-          messages: history,
-        },
-      });
-
-      const finalContent = streamContentRef.current.get(assistantId) ?? "";
-      const timer = persistTimersRef.current.get(assistantId);
-      if (timer) window.clearTimeout(timer);
-      persistTimersRef.current.delete(assistantId);
-      await queueAssistantUpdate(finalContent, "complete", null);
-      setMessages((current) => current.map((message) => message.id === assistantId
-        ? { ...message, status: "complete" }
-        : message));
-    } catch (error) {
-      const message = errorText(error);
-      const cancelled = message.toLowerCase().includes("cancelled by the user");
-      const finalContent = streamContentRef.current.get(assistantId) ?? "";
-      const timer = persistTimersRef.current.get(assistantId);
-      if (timer) window.clearTimeout(timer);
-      persistTimersRef.current.delete(assistantId);
-      await queueAssistantUpdate(
-        finalContent,
-        cancelled ? "cancelled" : "error",
-        cancelled ? null : message,
-      ).catch((persistError: unknown) => console.error("Could not persist the failed response:", persistError));
-      setMessages((current) => current.map((item) => item.id === assistantId
-        ? {
-            ...item,
-            content: finalContent,
-            errorMessage: cancelled ? undefined : message,
-            status: cancelled ? "cancelled" : "error",
-          }
-        : item));
-    } finally {
-      unlistenDelta?.();
-      unlistenComplete?.();
-      persistTimersRef.current.delete(assistantId);
-      streamContentRef.current.delete(assistantId);
-      setActiveRequestId((current) => current === requestId ? null : current);
-      void refreshConversations().catch((error) => console.error("Could not refresh recent conversations:", error));
-    }
-  }, [activeConversationId, activeProjectId, messages, models, providerAccounts, refreshConversations, runtimeInfo, showToast, storageStatus]);
-
-  const stopMessage = useCallback(async () => {
-    if (!activeRequestId) return;
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId });
-    } catch (error) {
-      showToast(`Could not stop the response: ${errorText(error)}`);
-    }
-  }, [activeRequestId, showToast]);
 
   async function handleWindowAction(action: "minimize" | "maximize" | "close") {
     try {
