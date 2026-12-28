@@ -36,7 +36,7 @@
 - [x] Add the first semantic CSS token foundation in `src/styles/index.css`: light/dark color aliases, typography, spacing, control sizes, radii, elevation, focus, status and motion tokens; add a Windows forced-colors mapping and route global focus-visible outlines through the focus token. Existing theme variables remain as compatibility aliases.
 - [ ] Add an explicit Follow system theme preference; the current app only sets `data-theme` to light/dark, so no system-follow behavior is claimed yet.
 - [ ] Migrate page typography to the Segoe UI Variable type ramp incrementally; raise low-priority labels/metadata only after checking actual component roles and rendered density.
-- [ ] Standardize button, icon-button, input, select, tab, badge, menu, dialog, tooltip, toast, empty-state and skeleton variants.
+- [~] Start shared-control normalization: button/input/textarea/select inherit the common font; select controls use the shared focus-visible token; titlebar/sidebar/composer/window icon controls use common motion duration/easing. Full control variants (buttons, tabs, badges, menus, dialogs, tooltips, toasts, empty states and skeletons) remain to be standardized.
 - [ ] Replace repeated hard-coded colors, spacing and radii with tokens as each feature is migrated.
 - [ ] Audit contrast, pointer target size, focus visibility, icon accessible names and high-contrast behavior.
 
