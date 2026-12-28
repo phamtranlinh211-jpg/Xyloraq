@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -216,14 +216,39 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && conversationActions.includes('invokeTyped(invoke, "load_conversation", {')
     && chatStreaming.includes('invokeTyped(invoke, "send_provider_message", {'),
     'High-traffic workspace, provider and chat IPC calls must use the typed command map and shared invoke adapter.');
+  requireCheck(ipcTypes.includes('export interface ComputerStatus')
+    && ipcTypes.includes('export interface ComputerActionInput')
+    && ipcTypes.includes('export interface McpServerRecord')
+    && ipcTypes.includes('export interface SkillRecord')
+    && ipcTypes.includes('export interface TerminalSessionInfo')
+    && ipcTypes.includes('export interface DeveloperCommandResult')
+    && tauriCommands.includes('list_agent_tasks: { args: NoArgs; result: AgentTaskSummary[] }')
+    && tauriCommands.includes('computer_set_enabled: { args: { enabled: boolean; expectedGeneration: number }; result: ComputerStatus }')
+    && tauriCommands.includes('save_mcp_server: { args: { input: SaveMcpServerInput }; result: McpServerRecord }')
+    && tauriCommands.includes('scan_skills: { args: { projectId: string | null }; result: string[] }')
+    && tauriCommands.includes('create_terminal_session: { args: { request: CreateTerminalRequest }; result: TerminalSessionInfo }')
+    && tauriCommands.includes('run_prepared_project_check: { args: { proposalId: string }; result: DeveloperCommandResult }')
+    && tauriCommands.includes('backup_database: { args: NoArgs; result: string }')
+    && app.includes('invokeTyped(invoke, command, {})')
+    && app.includes('invokeTyped(invoke, "computer_emergency_stop", {})')
+    && agentTasksPage.includes('invokeTyped(invoke, "start_agent_run", {')
+    && computerControl.includes('return invokeTyped(tauriInvoke, command, args);')
+    && pluginsPanel.includes('invokeTyped(invoke, "save_mcp_server", {')
+    && pluginsPanel.includes('invokeTyped(invoke, "scan_skills", {')
+    && terminalWorkspace.includes('invokeTyped(invoke, "create_terminal_session", {')
+    && terminalWorkspace.includes('invokeTyped(invoke, "run_prepared_project_check", {')
+    && projectPermissionPanel.includes('invokeTyped(invoke, "get_project_permissions", { projectId })')
+    && projectPermissionPanel.includes('invokeTyped(invoke, "set_project_permissions", {')
+    && secondaryPage.includes('invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version })'),
+    'Agent, Computer Control, MCP/Skills, Terminal/DevTools, project permissions and app maintenance must use shared typed command contracts.');
   requireCheck(app.includes('import { useConversationActions } from "./lib/useConversationActions";')
     && app.includes('const { openConversation, startNewChat } = useConversationActions({')
     && !app.includes('const openConversation = useCallback(')
     && !app.includes('const startNewChat = useCallback(')
     && conversationActions.includes('export function useConversationActions({')
-    && conversationActions.includes('invoke<ConversationData>("load_conversation"')
-    && conversationActions.includes('invoke<boolean>("cancel_provider_request", { requestId: activeRequestId })')
-    && conversationActions.includes('invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId })')
+    && conversationActions.includes('invokeTyped(invoke, "load_conversation", {')
+    && conversationActions.includes('invokeTyped(invoke, "cancel_provider_request", { requestId: activeRequestId })')
+    && conversationActions.includes('invokeTyped(invoke, "create_conversation", { projectId: activeProjectId })')
     && conversationActions.includes('mapPersistedMessages(data)')
     && conversationActions.includes('setActiveRequestId(null)')
     && conversationActions.includes('refreshConversations()'),
@@ -234,11 +259,11 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && !app.includes('async function initializeNativeRuntime()')
     && !app.includes('function mapPersistedMessages(data: ConversationData)')
     && nativeRuntimeHook.includes('export function useNativeRuntime({')
-    && nativeRuntimeHook.includes('invoke<NativeRuntimeInfo>("get_runtime_info")')
-    && nativeRuntimeHook.includes('invoke<StorageStatus>("get_storage_status")')
-    && nativeRuntimeHook.includes('invoke<ConversationData>("load_conversation"')
+    && nativeRuntimeHook.includes('invokeTyped(invoke, "get_runtime_info", {})')
+    && nativeRuntimeHook.includes('invokeTyped(invoke, "get_storage_status", {})')
+    && nativeRuntimeHook.includes('invokeTyped(invoke, "load_conversation", {')
     && nativeRuntimeHook.includes('>("recover_agent_runtime")')
-    && nativeRuntimeHook.includes('invoke<ProviderStatus>("get_provider_status")')
+    && nativeRuntimeHook.includes('invokeTyped(invoke, "get_provider_status", {})')
     && nativeRuntimeHook.includes('return () => { active = false; }')
     && persistedMessageMapper.includes('export function mapPersistedMessages(data: ConversationData): ChatMessage[]')
     && persistedMessageMapper.includes('message.status === "streaming" ? "error" : message.status'),
@@ -266,8 +291,8 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && !app.includes('const importLibraryFiles = useCallback(')
     && !app.includes('const removeLibraryAttachment = useCallback(')
     && libraryActions.includes('export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryActionsOptions)')
-    && libraryActions.includes('invoke<AttachmentRecord[]>("import_library_files", { projectId: null })')
-    && libraryActions.includes('await invoke<void>("remove_attachment", { attachmentId })')
+    && libraryActions.includes('invokeTyped(invoke, "import_library_files", { projectId: null })')
+    && libraryActions.includes('await invokeTyped(invoke, "remove_attachment", { attachmentId })')
     && libraryActions.includes('await refreshAttachments()'),
     'Library import/removal actions must remain separated from the App shell while preserving refresh and storage semantics.');
   requireCheck(app.includes('import { useProjectActions } from "./lib/useProjectActions";')
@@ -275,11 +300,11 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && !app.includes('const openProject = useCallback(')
     && !app.includes('const createProject = useCallback(')
     && projectActions.includes('export function useProjectActions({')
-    && projectActions.includes('await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId })')
-    && projectActions.includes('await invoke<void>("mark_project_opened", { projectId })')
+    && projectActions.includes('await invokeTyped(invoke, "cancel_provider_request", { requestId: activeRequestId })')
+    && projectActions.includes('await invokeTyped(invoke, "mark_project_opened", { projectId })')
     && projectActions.includes('await refreshProjects()')
     && projectActions.includes('await openConversation(projectConversations[0].id)')
-    && projectActions.includes('await invoke<ConversationSummary>("create_conversation", { projectId })'),
+    && projectActions.includes('await invokeTyped(invoke, "create_conversation", { projectId })'),
     'Project creation/opening and request-cancellation sequence must be owned by the project action hook.');
   requireCheck(app.includes('import { useWorkspaceCollections } from "./lib/useWorkspaceCollections";')
     && app.includes('} = useWorkspaceCollections();')
@@ -290,9 +315,9 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && workspaceCollections.includes('useState<ProjectRecord[]>([])')
     && workspaceCollections.includes('useState<ConversationSummary[]>([])')
     && workspaceCollections.includes('useState<AttachmentRecord[]>([])')
-    && workspaceCollections.includes('invoke<ConversationSummary[]>("list_conversations", { projectId: null })')
-    && workspaceCollections.includes('invoke<ProjectRecord[]>("list_projects")')
-    && workspaceCollections.includes('invoke<AttachmentRecord[]>("list_attachments")'),
+    && workspaceCollections.includes('invokeTyped(invoke, "list_conversations", { projectId: null })')
+    && workspaceCollections.includes('invokeTyped(invoke, "list_projects", {})')
+    && workspaceCollections.includes('invokeTyped(invoke, "list_attachments", {})'),
     'Project, conversation and Library attachment collections and refresh actions must be owned by the workspace collections hook.');
   requireCheck(app.includes('import { useProviderAccounts } from "./lib/useProviderAccounts";')
     && app.includes('} = useProviderAccounts({ onToast: showToast });')
@@ -304,8 +329,8 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && providerAccountsHook.includes('if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue;')
     && providerAccountsHook.includes('Promise.all(configured.map(async (account) =>')
     && providerAccountsHook.includes('selectedModel.startsWith(account.provider + ":" + account.id + ":")')
-    && providerAccountsHook.includes('await invoke<void>("remove_provider_account"')
-    && providerAccountsHook.includes('await invoke<void>("set_default_provider_account"'),
+    && providerAccountsHook.includes('await invokeTyped(invoke, "remove_provider_account", {')
+    && providerAccountsHook.includes('await invokeTyped(invoke, "set_default_provider_account", {'),
     'Provider accounts, model loading/errors and generation-guarded catalog refresh must be owned by the provider domain hook.');
   requireCheck(app.includes('import { useWorkspacePersistence } from "./lib/useWorkspacePersistence";')
     && app.includes('useWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });')
@@ -617,16 +642,16 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
-    tauriCommands: `export interface TauriCommandMap { get_runtime_info: { args: NoArgs; result: NativeRuntimeInfo }; list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] }; save_message: { args: SaveMessageInput; result: void }; send_provider_message: { args: { request: ProviderChatRequest }; result: void }; } export function invokeTyped<K extends TauriCommandName>(invoke, command, args) { return invoke(command, args); }`,
-    conversationActions: `export function useConversationActions({ activeRequestId, activeProjectId }) { const openConversation = async (conversationId) => { await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }); const data = await invoke<ConversationData>("load_conversation", { conversationId }); mapPersistedMessages(data); setActiveRequestId(null); }; const startNewChat = async () => { const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId }); await refreshConversations(); setActiveRequestId(null); }; }`,
-    nativeRuntimeHook: `import { mapPersistedMessages } from "./mapPersistedMessages"; export function useNativeRuntime({}) { const initializeNativeRuntime = async () => { invoke<NativeRuntimeInfo>("get_runtime_info"); invoke<StorageStatus>("get_storage_status"); invoke<{ interruptedTasks: number }>("recover_agent_runtime"); invoke<ConversationData>("load_conversation"); resolveInitialWorkspaceSelection(projectList, conversationList); if (!active) return; setWorkspaceRestoreComplete(true); invoke<ProviderStatus>("get_provider_status"); }; return () => { active = false; }; }`,
+    tauriCommands: `export interface TauriCommandMap { list_agent_tasks: { args: NoArgs; result: AgentTaskSummary[] }; computer_set_enabled: { args: { enabled: boolean; expectedGeneration: number }; result: ComputerStatus }; save_mcp_server: { args: { input: SaveMcpServerInput }; result: McpServerRecord }; scan_skills: { args: { projectId: string | null }; result: string[] }; create_terminal_session: { args: { request: CreateTerminalRequest }; result: TerminalSessionInfo }; run_prepared_project_check: { args: { proposalId: string }; result: DeveloperCommandResult }; backup_database: { args: NoArgs; result: string }; get_runtime_info: { args: NoArgs; result: NativeRuntimeInfo }; list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] }; save_message: { args: SaveMessageInput; result: void }; send_provider_message: { args: { request: ProviderChatRequest }; result: void }; } export function invokeTyped<K extends TauriCommandName>(invoke, command, args) { return invoke(command, args); }`,
+    conversationActions: `export function useConversationActions({ activeRequestId, activeProjectId }) { const openConversation = async (conversationId) => { await invokeTyped(invoke, "cancel_provider_request", { requestId: activeRequestId }); const data = await invokeTyped(invoke, "load_conversation", { conversationId }); mapPersistedMessages(data); setActiveRequestId(null); }; const startNewChat = async () => { const conversation = await invokeTyped(invoke, "create_conversation", { projectId: activeProjectId }); await refreshConversations(); setActiveRequestId(null); }; }`,
+    nativeRuntimeHook: `import { mapPersistedMessages } from "./mapPersistedMessages"; export function useNativeRuntime({}) { const initializeNativeRuntime = async () => { invokeTyped(invoke, "get_runtime_info", {}); invokeTyped(invoke, "get_storage_status", {}); invokeTyped(invoke, "recover_agent_runtime", {}); invokeTyped(invoke, "load_conversation", { conversationId }); resolveInitialWorkspaceSelection(projectList, conversationList); if (!active) return; setWorkspaceRestoreComplete(true); invokeTyped(invoke, "get_provider_status", {}); }; return () => { active = false; }; }`,
     persistedMessageMapper: `export function mapPersistedMessages(data: ConversationData): ChatMessage[] { return data.messages.map((message) => ({ status: message.status === "streaming" ? "error" : message.status })); }`,
     chatStreaming: `export function useChatStreaming({}) { const streamContentRef = useRef(new Map()); const persistTimersRef = useRef(new Map()); const persistWritesRef = useRef(new Map()); if (event.payload.requestId !== requestId) return; await eventApi.listen("assistant-stream-delta", callback); await eventApi.listen("assistant-stream-complete", callback); const previousWrite = persistWritesRef.current.get(assistantId); setTimeout(callback, 450); unlistenDelta?.(); unlistenComplete?.(); setActiveRequestId((current) => current === requestId ? null : current); }`,
     errorTextUtil: `export function errorText(error: unknown): string { if (typeof error === "string") return error; if (error instanceof Error) return error.message; return String(error); }`,
-    libraryActions: `export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryActionsOptions) { const importLibraryFiles = useCallback(async () => invoke<AttachmentRecord[]>("import_library_files", { projectId: null }), [refreshAttachments]); const removeLibraryAttachment = useCallback(async (attachmentId) => { await invoke<void>("remove_attachment", { attachmentId }); await refreshAttachments(); }, [refreshAttachments]); }`,
-    projectActions: `export function useProjectActions({ activeRequestId }) { const chooseProjectFolder = async () => invoke("choose_project_folder"); const createProject = async () => invoke("create_project"); const openProject = async (projectId) => { if (activeRequestId) await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }); await invoke<void>("mark_project_opened", { projectId }); await refreshProjects(); if (projectConversations.length) await openConversation(projectConversations[0].id); else await invoke<ConversationSummary>("create_conversation", { projectId }); }; }`,
-    workspaceCollections: `export function useWorkspaceCollections() { const [projects, setProjects] = useState<ProjectRecord[]>([]); const [conversations, setConversations] = useState<ConversationSummary[]>([]); const [attachments, setAttachments] = useState<AttachmentRecord[]>([]); const refreshConversations = useCallback(async () => invoke<ConversationSummary[]>("list_conversations", { projectId: null }), []); const refreshProjects = useCallback(async () => invoke<ProjectRecord[]>("list_projects"), []); const refreshAttachments = useCallback(async () => invoke<AttachmentRecord[]>("list_attachments"), []); }`,
-    providerAccountsHook: `export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) { const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map()); if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length; if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue; const results = await Promise.all(configured.map(async (account) => account)); if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel(""); await invoke<void>("remove_provider_account", {}); await invoke<void>("set_default_provider_account", {}); }`,
+    libraryActions: `export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryActionsOptions) { const importLibraryFiles = useCallback(async () => invokeTyped(invoke, "import_library_files", { projectId: null }), [refreshAttachments]); const removeLibraryAttachment = useCallback(async (attachmentId) => { await invokeTyped(invoke, "remove_attachment", { attachmentId }); await refreshAttachments(); }, [refreshAttachments]); }`,
+    projectActions: `export function useProjectActions({ activeRequestId }) { const chooseProjectFolder = async () => invokeTyped(invoke, "choose_project_folder", {}); const createProject = async () => invokeTyped(invoke, "create_project", { name, rootPath, instructions }); const openProject = async (projectId) => { if (activeRequestId) await invokeTyped(invoke, "cancel_provider_request", { requestId: activeRequestId }); await invokeTyped(invoke, "mark_project_opened", { projectId }); await refreshProjects(); if (projectConversations.length) await openConversation(projectConversations[0].id); else await invokeTyped(invoke, "create_conversation", { projectId }); }; }`,
+    workspaceCollections: `export function useWorkspaceCollections() { const [projects, setProjects] = useState<ProjectRecord[]>([]); const [conversations, setConversations] = useState<ConversationSummary[]>([]); const [attachments, setAttachments] = useState<AttachmentRecord[]>([]); const refreshConversations = useCallback(async () => invokeTyped(invoke, "list_conversations", { projectId: null }), []); const refreshProjects = useCallback(async () => invokeTyped(invoke, "list_projects", {}), []); const refreshAttachments = useCallback(async () => invokeTyped(invoke, "list_attachments", {}), []); }`,
+    providerAccountsHook: `export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) { const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map()); if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length; if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue; const results = await Promise.all(configured.map(async (account) => account)); if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel(""); await invokeTyped(invoke, "remove_provider_account", { provider, accountId }); await invokeTyped(invoke, "set_default_provider_account", { provider, accountId }); }`,
     toastHook: `export function useToast() { const [toast, setToast] = useState(null); const showToast = useCallback((text) => setToast({ id: Date.now(), text }), []); const clearToast = useCallback(() => setToast(null), []); useEffect(() => { if (!toast) return; const timeout = window.setTimeout(() => setToast(null), 4200); return () => window.clearTimeout(timeout); }, [toast]); return { toast, showToast, clearToast }; }`,
     stylesEntry: '@import "./tokens-base.css";\n@import "./shell-components.css";\n@import "./feature-styles.css";\n@import "./motion-accessibility.css";',
     workspacePersistence: `export function resolveInitialWorkspaceSelection(projectList, conversationList) {
@@ -659,14 +684,14 @@ window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollaps
     paletteSearch: `export function normalizePaletteText(value) { return value.normalize("NFD").replace(/[đĐ]/g, "d").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim(); }
 export function scorePaletteMatch(query, values) { const token = query; const field = values[0] ?? ""; if (field === token) return 100; if (field.startsWith(token)) return 88; if (token.length >= 3) return 20; return 0; }
 export function rankPaletteItems(items, getSearchFields, query) { const normalizedQuery = normalizePaletteText(query); if (!normalizedQuery) return items; return items.map((item, index) => ({ item, index, score: scorePaletteMatch(normalizedQuery, getSearchFields(item)) })).filter((entry) => entry.score > 0).sort((left, right) => right.score - left.score || left.index - right.index).map((entry) => entry.item); }`,
-    computerControl: '<div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"><span className="computer-state-dot" aria-hidden="true"></span>Control disabled</div><div className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"><span id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true">One-time approval</span></div><div className="computer-result" role="status" aria-live="polite" aria-atomic="true">Input dispatched</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
-    agentTasksPage: 'const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0; <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div><button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
+    computerControl: 'import { invokeTyped } from "../lib/tauriCommands"; const invoke = async (command, args) => invokeTyped(tauriInvoke, command, args); <div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"><span className="computer-state-dot" aria-hidden="true"></span>Control disabled</div><div className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"><span id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true">One-time approval</span></div><div className="computer-result" role="status" aria-live="polite" aria-atomic="true">Input dispatched</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
+    agentTasksPage: 'import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "start_agent_run", { taskId, provider, accountId, model }); const progress = task.stepCount > 0 ? Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100))) : 0; <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div><button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
     app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
 import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";\nimport { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
 import { useConversationActions } from "./lib/useConversationActions";
-\nimport { errorText } from "./lib/errorText";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();
+\nimport { errorText } from "./lib/errorText";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();\nconst invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); await invokeTyped(invoke, "computer_emergency_stop", {});
 const { activeRequestId, setActiveRequestId, sendMessage, stopMessage } = useChatStreaming({ activeConversationId, activeProjectId, messages, models, providerAccounts, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setMessages, onToast: showToast });
 const { openConversation, startNewChat } = useConversationActions({ activeRequestId, activeProjectId, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setActiveProjectId, setMessages, setActivePage, setActiveRequestId, setMode, setSearchOpen, onToast: showToast });
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
@@ -705,12 +730,13 @@ const searchResultAnnouncement = normalizedSearchQuery ? (searchResultCount === 
 <div className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">{searchResultAnnouncement}</div>
 function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); else if (actionId === "open-project-terminal" && activeProjectId) void openProject(activeProjectId).then(() => setActivePage("terminal")); else if (actionId === "return-personal-workspace") returnToPersonalWorkspace(); else if (actionId === "import-library-files") { navigate("library"); void importLibraryFiles().catch((error) => showToast(errorText(error))); } else if (actionId === "theme-light") setThemePreference("light"); else if (actionId === "theme-dark") setThemePreference("dark"); else if (actionId === "theme-system") setThemePreference("system"); }
 <button data-search-result="true" onClick={() => runSearchAction(action.id)} />`,
-    terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span><section className="developer-tool-card" aria-busy={checksBusy}><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">Inspecting project...</div><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div></section>`, 
-    secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
+    terminalWorkspace: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "create_terminal_session", { request }); void invokeTyped(invoke, "run_prepared_project_check", { proposalId }); const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span><section className="developer-tool-card" aria-busy={checksBusy}><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">Inspecting project...</div><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div></section>`, 
+    secondaryPage: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version }); accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
 <div className="section-toolbar"></div>
 <strong>Motion</strong><small>Full motion overrides the Windows reduced-motion preference.</small>
 <select aria-label="Motion preference" value={motionPreference}><option value="system">Follow system</option><option value="reduced">Reduced</option><option value="full">Full</option></select>
 <div className="project-card-title"><h3 title={project.name}>{project.name}</h3><span className="local-tag">LOCAL</span></div>`,
+    projectPermissionPanel: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "get_project_permissions", { projectId }); void invokeTyped(invoke, "set_project_permissions", { projectId, readAccess, writeAccess });`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
     sidebar: '<aside id="main-sidebar"><button aria-current={activePage === page ? "page" : undefined} aria-pressed={activeProjectId === project.id} aria-pressed={activeConversationId === conversation.id}>Accounts</button></aside>',
     chatWorkspace: `Connect an account in Accounts.
@@ -721,7 +747,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
       { name: "Plan", description: "Create a task and plan", available: false, actionPage: "tasks" },
       { name: "Agent", description: "Run a bounded task", available: false, actionPage: "tasks" },
       <button className="send-button stop-send-button" aria-label="Stop response" />`,
-    pluginsPanel: `<div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
+    pluginsPanel: `import { invokeTyped } from "../lib/tauriCommands"; import type { McpServerRecord } from "../lib/ipcTypes"; void invokeTyped(invoke, "save_mcp_server", { input }); void invokeTyped(invoke, "scan_skills", { projectId }); <div role="tablist" onKeyDown={handleExtensionTabKeyDown}><button role="tab" tabIndex={tab === "mcp" ? 0 : -1} aria-controls="extension-panel-mcp" /></div>
       const tabs = ["mcp", "skills"]; ["ArrowRight", "ArrowLeft", "Home", "End"]
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" />
       <small>Configured · {server.connected ? "Connected" : "Disconnected"}</small>
@@ -811,6 +837,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['dialog backdrop blur reintroduced', { ...fixture, styles: `${fixture.styles}\\n.dialog-backdrop { backdrop-filter: blur(4px); }` }],
     ['stylesheet feature layer import missing', { ...fixture, stylesEntry: fixture.stylesEntry.replace('@import "./feature-styles.css";\n', '') }],
     ['toast timeout lacks cleanup', { ...fixture, toastHook: fixture.toastHook.replace('return () => window.clearTimeout(timeout);', '') }],
+    ['Agent task bypasses typed IPC', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('invokeTyped(invoke, "start_agent_run", {', 'invoke("start_agent_run", {') }],
     ['provider catalog stale-response guard missing', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;', '') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
@@ -888,12 +915,14 @@ const errors = validateUiConsistency({
   persistedMessageMapper: read('src/lib/mapPersistedMessages.ts'),
   conversationActions: read('src/lib/useConversationActions.ts'),
   tauriCommands: read('src/lib/tauriCommands.ts'),
+  ipcTypes: read('src/lib/ipcTypes.ts'),
   errorTextUtil: read('src/lib/errorText.ts'),
   workspacePersistence: read('src/lib/useWorkspacePersistence.ts'),
   paletteSearch: read('src/lib/paletteSearch.mjs'),
   terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
   agentTasksPage: read('src/components/AgentTasksPage.tsx'),
   computerControl: read('src/components/ComputerControlPanel.tsx'),
+  projectPermissionPanel: read('src/components/ProjectPermissionPanel.tsx'),
   secondaryPage: read('src/components/SecondaryPage.tsx'),
   titleBar: read('src/components/TitleBar.tsx'),
   sidebar: read('src/components/Sidebar.tsx'),
