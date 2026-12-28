@@ -1243,3 +1243,21 @@ These runs include the updated `check-ui-consistency.mjs` and Plugins/Sidebar/Ti
 - Extensions Refresh uses shared radius/text/motion tokens and now has disabled/disabled-hover presentation aligned with other icon controls.
 - Project-create card uses shared border/text/radius tokens; hover border uses accent token and its border/background transition uses motion tokens.
 - Existing width, height, padding and placement remain unchanged. No app action logic or permissions were modified.
+
+### P1 — Final source/CSS audit and latest CI state — 28/12/2026
+
+After the latest sidebar/Extension action-token migrations, the source review confirms:
+- CSS delimiter check: braces and parentheses are balanced.
+- Every custom property referenced through var(--...) has a corresponding definition.
+- PluginsPanel includes ArrowLeft/ArrowRight/Home/End, roving tabindex, aria-controls and stable labelled tabpanels.
+- Sidebar/TitleBar expose aria-current, aria-pressed, aria-expanded and aria-controls for the corresponding navigation/selection state.
+- UI consistency checker has regression assertions/negative fixtures for focus ring, forced-colors, reduced-motion, disabled form fields, tab keyboard navigation and sidebar current/selected state.
+
+Static checks do not replace the TypeScript/Vite build.
+
+Latest CI covering the CSS/action-token changes:
+- Quality checks #259: QUEUED.
+- Windows build #262: QUEUED.
+- Format Rust sources #220: QUEUED; this change set did not modify Rust.
+
+Do not record queued/cancelled runs as PASS. Wait for #259/#262 to complete before confirming the final build/test result.
