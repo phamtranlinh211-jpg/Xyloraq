@@ -43,7 +43,7 @@ export function useChatStreaming({
   const persistTimersRef = useRef<Map<string, number>>(new Map());
   const persistWritesRef = useRef<Map<string, Promise<void>>>(new Map());
 
-  const sendMessage = useCallback(async (content: string, modelKey: string) => {
+  const sendMessage = useCallback(async (content: string, modelKey: string, retryAssistantId?: string) => {
     const selected = models.find((item) => item.key === modelKey);
     if (!nativeRuntimeReady || !storageReady) {
       onToast("The native desktop runtime and local storage must be ready before sending a real request.");
@@ -116,9 +116,31 @@ export function useChatStreaming({
       return;
     }
 
+    const retryAssistantIndex = retryAssistantId
+      ? messages.findIndex((message) => message.id === retryAssistantId && message.role === "assistant")
+      : -1;
+    let retryUserIndex = -1;
+    if (retryAssistantId && retryAssistantIndex >= 0) {
+      for (let index = retryAssistantIndex - 1; index >= 0; index -= 1) {
+        if (messages[index].role === "user") {
+          retryUserIndex = index;
+          break;
+        }
+      }
+    }
+    if (retryAssistantId && (retryAssistantIndex < 0 || retryUserIndex < 0)) {
+      onToast("The original user message for this retry could not be found. Nothing was sent.");
+      return;
+    }
+    const retriedTurnIds = retryAssistantId
+      ? new Set(messages.slice(retryUserIndex, retryAssistantIndex + 1).map((message) => message.id))
+      : new Set<string>();
     const history = [
       ...messages
-        .filter((message) => message.content.trim() && message.status !== "error" && message.status !== "cancelled")
+        .filter((message) => !retriedTurnIds.has(message.id)
+          && message.content.trim()
+          && message.status !== "error"
+          && message.status !== "cancelled")
         .slice(-48)
         .map((message) => ({ role: message.role, content: message.content })),
       { role: "user", content },
