@@ -14,6 +14,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { ConversationSummary, Page, ProjectRecord } from "../lib/types";
 
@@ -68,6 +69,8 @@ export default function Sidebar({
   conversations,
   projects,
 }: SidebarProps) {
+  const resizeDragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
+
   const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (collapsed) return;
     let nextWidth: number | null = null;
@@ -85,24 +88,25 @@ export default function Sidebar({
     if (collapsed || event.button !== 0) return;
     const sidebarElement = event.currentTarget.previousElementSibling;
     if (!(sidebarElement instanceof HTMLElement)) return;
+    resizeDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: expandedWidth,
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
-    onExpandedWidthChange(Math.min(
-      MAX_SIDEBAR_WIDTH,
-      Math.max(MIN_SIDEBAR_WIDTH, event.clientX - sidebarElement.getBoundingClientRect().left),
-    ));
   };
 
   const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (collapsed || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const sidebarElement = event.currentTarget.previousElementSibling;
-    if (!(sidebarElement instanceof HTMLElement)) return;
+    const drag = resizeDragRef.current;
+    if (collapsed || !drag || drag.pointerId !== event.pointerId || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
     onExpandedWidthChange(Math.min(
       MAX_SIDEBAR_WIDTH,
-      Math.max(MIN_SIDEBAR_WIDTH, event.clientX - sidebarElement.getBoundingClientRect().left),
+      Math.max(MIN_SIDEBAR_WIDTH, drag.startWidth + event.clientX - drag.startX),
     ));
   };
 
   const handleResizePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (resizeDragRef.current?.pointerId === event.pointerId) resizeDragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
