@@ -927,3 +927,12 @@ Kiểm tra source CSS sau cập nhật: 11 declaration font-size dùng label tok
 | Danger action text #a94444 trên nền trắng | 5.84:1 |
 
 Các giá trị là tính toán WCAG contrast ratio trên cặp màu token/nền mặc định; không chứng minh toàn bộ component đều đạt AA vì CSS vẫn có hard-coded colors, overlay, hover, disabled và surface phụ. Cần kiểm tra actual foreground/background pairs và Windows forced-colors trên desktop trước khi gọi accessibility acceptance hoàn tất.
+
+
+### P1 — CI checkpoint — 28/12/2026
+
+- **Quality checks #145: PASS**, gồm source check suite và `npm run build`, trên commit `9d00ec8`. Đây là bằng chứng TypeScript/Vite build cho phần theme preference, Settings selector, forced-colors/reduced-motion source và import cleanup đã có trên commit đó.
+- **Windows build #148: IN PROGRESS** tại thời điểm kiểm tra; đã qua checkout, PowerShell collector parser/native interop, GitHub Action pin checks và npm version check; bước source verifier đang chạy. Không ghi full Windows build là PASS.
+- Sau commit `9d00ec8`, CSS tiếp tục được điều chỉnh ở các commit form typography và semantic contrast (`ca8af0a`, `e277de6`, `e8fb33b` cùng các docs commits). Chưa có completed workflow được xác nhận trên đúng HEAD mới nhất tại thời điểm ghi chú. CSS source delimiter/custom-property validation đã pass, nhưng điều đó không thay thế Vite build cho các thay đổi CSS cuối cùng.
+
+**Kết luận CI:** phần TS/React theme integration có một Quality build PASS; các CSS refinements mới hơn vẫn chờ workflow mới/hoàn tất để được coi là CI-verified. Windows build #148 là lượt kiểm chứng riêng, chưa hoàn tất.
