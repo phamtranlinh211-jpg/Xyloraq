@@ -171,12 +171,21 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('id: "toggle-sidebar"')
     && app.includes('...(activeRequestId ? [{')
     && app.includes('id: "stop-response"')
+    && app.includes('id: "open-project-terminal"')
+    && app.includes('id: "return-personal-workspace"')
+    && app.includes('id: "import-library-files"')
     && app.includes('void startNewChat().catch')
     && app.includes('setSidebarCollapsed((current) => !current)')
     && app.includes('void stopMessage()')
+    && app.includes('void openProject(activeProjectId)')
+    && app.includes('then(() => setActivePage("terminal"))')
+    && app.includes('returnToPersonalWorkspace()')
+    && app.includes('navigate("library")')
+    && app.includes('void importLibraryFiles().catch')
+    && app.includes(').slice(0, 6)')
     && app.includes('onClick={() => runSearchAction(action.id)}')
     && app.includes('ACTIONS'),
-    'The Ctrl+K palette must expose working contextual actions for conversation creation, sidebar visibility and response cancellation.');
+    'The Ctrl+K palette must expose workspace actions for new chat, sidebar, stop, Terminal, personal workspace and Library import.');
   requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
     && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
     'The Terminal approval focus trap must capture a non-null HTMLDivElement before registering its keyboard callback.');
@@ -409,9 +418,9 @@ const filteredSearchConversations = normalizedSearchQuery ? rankPaletteItems(con
 <button data-search-result="true" onClick={() => void openProject(project.id).catch((error) => showToast(errorText(error)))} />
 <button data-search-result="true" onClick={() => void openConversation(conversation.id).catch((error) => showToast(errorText(error)))} />
 <div>PROJECTS</div><div>CONVERSATIONS</div><div>ACTIONS</div><div>No matching pages, projects, conversations or actions.</div>
-const searchActions = [{id: "new-conversation"}, {id: "toggle-sidebar"}, ...(activeRequestId ? [{id: "stop-response"}] : [])];
-const filteredSearchActions = normalizedSearchQuery ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 5) : [];
-function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); }
+const searchActions = [{id: "new-conversation"}, {id: "toggle-sidebar"}, ...(activeRequestId ? [{id: "stop-response"}] : []), ...(activeProjectId ? [{id: "open-project-terminal"}, {id: "return-personal-workspace"}] : []), {id: "import-library-files"}];
+const filteredSearchActions = normalizedSearchQuery ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 6) : [];
+function runSearchAction(actionId) { if (actionId === "new-conversation") void startNewChat().catch((error) => showToast(errorText(error))); else if (actionId === "toggle-sidebar") setSidebarCollapsed((current) => !current); else if (actionId === "stop-response") void stopMessage(); else if (actionId === "open-project-terminal" && activeProjectId) void openProject(activeProjectId).then(() => setActivePage("terminal")); else if (actionId === "return-personal-workspace") returnToPersonalWorkspace(); else if (actionId === "import-library-files") { navigate("library"); void importLibraryFiles().catch((error) => showToast(errorText(error))); } }
 <button data-search-result="true" onClick={() => runSearchAction(action.id)} />`,
     terminalWorkspace: `const activeDialog: HTMLDivElement = dialog;\nactiveDialog.querySelectorAll;\nactiveDialog.addEventListener("keydown", keepApprovalFocusInside);\\n<button aria-label="Refresh project checks"><RefreshCw /></button>\\n<button className="danger-button">Approve and run</button><div className="terminal-toolbar"></div><span className="page-eyebrow">DEVELOPER ENVIRONMENT</span><section className="developer-tool-card" aria-busy={checksBusy}><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">Inspecting project...</div><div className="developer-empty" role="status" aria-live="polite" aria-atomic="true">No supported test/build script was detected for this project.</div></section>`, 
     secondaryPage: `accounts: { title: "Accounts", description: "Connect AI provider accounts, manage credentials and refresh the models available to each account." }
@@ -456,6 +465,11 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['new conversation command missing', { ...fixture, app: fixture.app.replace('id: "new-conversation"', 'id: "missing-new-conversation"') }],
     ['sidebar toggle command missing', { ...fixture, app: fixture.app.replace('id: "toggle-sidebar"', 'id: "missing-toggle-sidebar"') }],
     ['stop response command missing', { ...fixture, app: fixture.app.replace('id: "stop-response"', 'id: "missing-stop-response"') }],
+    ['project Terminal command missing', { ...fixture, app: fixture.app.replace('id: "open-project-terminal"', 'id: "missing-open-project-terminal"') }],
+    ['personal workspace command missing', { ...fixture, app: fixture.app.replace('id: "return-personal-workspace"', 'id: "missing-return-personal-workspace"') }],
+    ['Library import command missing', { ...fixture, app: fixture.app.replace('id: "import-library-files"', 'id: "missing-import-library-files"') }],
+    ['project Terminal command cannot select Terminal', { ...fixture, app: fixture.app.replace('then(() => setActivePage("terminal"))', 'then(() => setActivePage("chat"))') }],
+    ['Library import command cannot navigate to Library', { ...fixture, app: fixture.app.replace('navigate("library")', 'navigate("chat")') }],
     ['action result cannot run', { ...fixture, app: fixture.app.replace('onClick={() => runSearchAction(action.id)}', 'onClick={() => navigate("chat")}') }],
     ['search shortcut not disclosed', { ...fixture, titleBar: fixture.titleBar.replace('title="Search (Ctrl+K / ⌘K)"', 'title="Search"') }],
     ['theme preference not restored', { ...fixture, app: fixture.app.replace('function readThemePreference(): ThemePreference', 'function missingThemePreference(): ThemePreference') }],

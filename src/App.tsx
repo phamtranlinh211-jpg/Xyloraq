@@ -1048,9 +1048,29 @@ export default function App() {
       detail: "Cancel the response currently being generated",
       keywords: "stop cancel response generation",
     }] : []),
+    ...(activeProjectId ? [
+      {
+        id: "open-project-terminal",
+        label: "Open current project in Terminal",
+        detail: "Open the selected project in the Terminal workspace",
+        keywords: "terminal shell command line",
+      },
+      {
+        id: "return-personal-workspace",
+        label: "Return to personal workspace",
+        detail: "Clear the current project and conversation context",
+        keywords: "personal workspace clear project",
+      },
+    ] : []),
+    {
+      id: "import-library-files",
+      label: "Import files to Library",
+      detail: "Add local file references without copying file contents",
+      keywords: "import attach add files library",
+    },
   ];
   const filteredSearchActions = normalizedSearchQuery
-    ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 5)
+    ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 6)
     : [];
   const runSearchAction = (actionId: string) => {
     setSearchOpen(false);
@@ -1060,6 +1080,15 @@ export default function App() {
       setSidebarCollapsed((current) => !current);
     } else if (actionId === "stop-response") {
       void stopMessage();
+    } else if (actionId === "open-project-terminal" && activeProjectId) {
+      void openProject(activeProjectId)
+        .then(() => setActivePage("terminal"))
+        .catch((error) => showToast(`Could not open the current project in Terminal: ${errorText(error)}`));
+    } else if (actionId === "return-personal-workspace") {
+      returnToPersonalWorkspace();
+    } else if (actionId === "import-library-files") {
+      navigate("library");
+      void importLibraryFiles().catch((error) => showToast(`Could not import files to Library: ${errorText(error)}`));
     }
   };
   const activeConversationTitle = conversations.find((item) => item.id === activeConversationId)?.title ?? "New conversation";

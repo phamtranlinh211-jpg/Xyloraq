@@ -1762,3 +1762,15 @@ Quality checks #319 passed `check:ui-consistency` after the syntax repair but th
 - UI consistency checker có source assertions và negative fixtures cho accent normalization, fuzzy fallback, stable order và việc tất cả nhóm kết quả dùng chung matcher.
 
 **Giới hạn:** ranking là heuristic deterministic, chưa có relevance dataset để tune; cần kiểm tra cảm nhận tìm kiếm trong app Windows sau CI. Không thêm alias index riêng hoặc typo-distance algorithm.
+
+
+### P2 — Ctrl+K page-context workspace commands — 28/12/2026
+
+Đã thêm ba lệnh tận dụng context/handler hiện có:
+- **Open current project in Terminal**: chỉ xuất hiện khi có project đang active; gọi `openProject(activeProjectId)` rồi chuyển sang Terminal sau khi project mở thành công. Lỗi được báo qua toast.
+- **Return to personal workspace**: chỉ xuất hiện khi đang có project active; gọi `returnToPersonalWorkspace()` để xóa project/conversation context và về Chat cá nhân.
+- **Import files to Library**: mở Library rồi gọi `importLibraryFiles()`; backend tiếp tục giữ nguyên chính sách nhập local file reference, không copy/upload nội dung.
+
+Ba action dùng chung cơ chế fuzzy ranking/focus/Enter của Ctrl+K; cap kết quả Actions tăng từ 5 lên 6 để không ẩn action khi cả ba trạng thái context cùng có mặt. UI checker có guards và negative fixtures cho action id, route Terminal và route Library.
+
+**Giới hạn:** command set hiện tập trung vào workspace-level; chưa thêm destructive project delete, backup restore hay Computer Control actions vào palette. Những thao tác rủi ro/approval-sensitive vẫn nằm trong UI chuyên dụng.
