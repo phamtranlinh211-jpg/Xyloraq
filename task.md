@@ -2568,3 +2568,39 @@ Acceptance:
 
 **Boundary:** no task is created, no Agent/Planner request is sent, no approval is resolved, Computer Control is never enabled, no screenshot/UIA capture is requested, and no keyboard/mouse input is dispatched.
 
+
+
+## Source follow-up — P1/P2/P5 — 29/12/2026
+
+### P1 — Theme-aware shell and feature accents
+- [x] Replace fixed light-palette colors in Composer focus, shell context/starter/popover/empty-state icons, neutral status dots, mode status, MCP selection border and Skills icons with existing semantic focus/accent/status/text tokens.
+- [x] Keep deliberate brand/art colors, provider identity marks, dark terminal surfaces and Computer Control cursor-preview colors unchanged.
+- [x] Extend check-ui-consistency.mjs with positive assertions and negative fixtures for fixed-color regressions.
+
+### P2 — Persisted resizable Sidebar
+- [x] Add a bounded 224–360 px expanded width with a 256 px default, exception-safe local preference read/write and invalid-value fallback.
+- [x] Add pointer resizing plus Arrow/Home/End/Shift keyboard controls; expose a vertical separator with current/min/max values, region relationship and visible focus.
+- [x] Preserve collapsed and narrow-window widths, and add manual E2E/component/source-guard coverage. The E2E restores its initial window size, collapse state and width.
+- [!] Do not claim native keyboard/pointer acceptance until the manual Windows workflow is run.
+
+### P2 — Search Palette Motion commands
+- [x] Add Reduce / Full / Follow system Motion preference actions through the existing preference owner.
+- [x] Raise the bounded action result cap to 12 and add component, source-guard and manual E2E coverage with restoration of the original preference.
+- [!] Runtime keyboard, focus and preference persistence remain unverified.
+
+### P2 — Shared semantic page headings
+- [x] Add src/components/PageHeading.tsx and migrate Secondary Pages, both Tasks states, Computer Control and Terminal.
+- [x] Preserve Terminal's runtime status slot and layout through its own content class.
+- [x] Add a PageHeading SSR contract and source-checker guards/negative fixtures.
+
+### P2 — Chat Copy and Retry
+- [x] Add accessible Copy actions for non-empty, non-streaming user/assistant messages.
+- [x] Show Retry only for the latest assistant message when it is failed/cancelled, a prior user prompt exists, a model is selected and no stream is active.
+- [x] Extract bounded provider history construction into src/lib/chatHistory.ts; invalid retry targets are rejected before message persistence, and the retry replaces the previous user/assistant turn in provider context to avoid duplicating the prompt.
+- [x] Add component and source regression contracts for action availability, missing targets and duplicate-prompt prevention.
+- [!] Clipboard permissions and real provider retry behavior remain unverified until runtime acceptance.
+
+### P5 coverage reconciliation
+- [x] The authored component/logic/SSR suite now contains 19 test declarations.
+- [x] The manual Windows Tauri E2E suite now contains 13 journey declarations, including Sidebar resize and Ctrl+K Motion commands.
+- [!] All new and existing tests/checkers/builds/typechecks/workflows remain deferred to the single consolidated verification pass. No test or workflow was executed for this follow-up.
