@@ -2007,3 +2007,14 @@ Tasks starts in an initial loading state before the first data response. Compute
 Plugins tracks MCP server and Skills catalog failures independently. A refresh failure in one tab no longer marks the other tab broken; existing busy guards suppress false empty states during refresh or Skills scanning.
 
 **P2 implementation status:** source implementation for currently implemented desktop surfaces is closed. The remaining P2 exit gate is consolidated Windows runtime, responsive/DPI, keyboard/focus, Narrator and visual acceptance. Actual prompt-file attachment/content extraction and the non-existent right-side inspector remain explicitly deferred. Regression guards are updated but were not run; no tests, CI or Windows builds were run in this implementation phase.
+
+## Cập nhật triển khai — P3 Shared Status Spinner Motion (28/12/2026)
+
+Đã chuẩn hóa các animation spinner dùng để biểu thị trạng thái đang chạy:
+
+- Streaming label, Extensions refresh/scan và Computer Control loading dùng chung keyframe `xyloraq-spin`.
+- Thời lượng được quản lý bằng token `--motion-status-spin: 900ms`, thay cho các giá trị rời rạc 1s, 0.9s và 0.8s.
+- Xóa các keyframe spinner trùng lặp `extension-spin` và `computer-spin`; giữ spinner là chỉ báo trạng thái liên tục, không biến thành hiệu ứng trang trí.
+- Mở rộng `check-ui-consistency.mjs` để yêu cầu đúng token, selector/keyframe dùng chung và có negative fixtures bắt hard-coded duration hoặc keyframe trùng.
+
+**Giới hạn:** mới hoàn thành chuẩn hóa source và regression-guard source. Theo yêu cầu hiện tại, chưa chạy checker, build, test hay CI; chưa có đo frame time/CPU/GPU và chưa nghiệm thu cảm nhận chuyển động trên Windows. Các hạng mục profiling và kiểm thử reduced-motion vẫn nằm trong đợt kiểm thử tổng hợp sau này.
