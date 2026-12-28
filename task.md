@@ -1975,3 +1975,7 @@ Acceptance:
 
 ### Responsive valid-fixture completeness — 28/12/2026
 - [x] Include the 224 px sidebar and 28 px Secondary-page gutter inside the synthetic 980–1050 media-query fixture, matching the real CSS and its scoped source guard.
+
+
+### UI consistency self-test diagnostics — 28/12/2026
+- [x] Make valid-fixture failures report the exact failed assertions instead of a generic rejection, so CI logs identify missing fixture data or broken source contracts directly.

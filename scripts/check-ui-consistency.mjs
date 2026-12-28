@@ -465,7 +465,8 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Plan mode not routed to Tasks', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('actionPage: "tasks"', 'available: false') }],
     ['Agent mode stale unavailable copy', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('Run a bounded task', 'Agent execution is not implemented yet') }],
   ];
-  if (validateUiConsistency(fixture).length) throw new Error('Valid UI consistency fixture rejected.');
+  const validFixtureErrors = validateUiConsistency(fixture);
+  if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);
   for (const [label, candidate] of unsafe) {
     if (validateUiConsistency(candidate).length === 0) throw new Error(`Unsafe UI fixture accepted: ${label}`);
   }

@@ -1645,3 +1645,8 @@ Quality #305 passed no final gate because the scoped 1051–1280 check still exp
 ### 980–1050 responsive fixture completeness — 28/12/2026
 
 Quality #306 passed source check but rejected the valid synthetic fixture. The scoped narrow-breakpoint assertion also verifies the 224 px expanded sidebar and 28 px Secondary-page horizontal padding, but those two declarations were missing from the fixture's `@media (max-width: 1050px)` block. The real stylesheet already contains them. Đã thêm hai declarations này vào fixture để mô phỏng đầy đủ narrow breakpoint; assertions và negative responsive fixtures không bị nới lỏng.
+
+
+### UI consistency self-test diagnostics — 28/12/2026
+
+The valid UI fixture currently returns a generic self-test failure without revealing which source assertion rejected it. Đã đổi self-test để include toàn bộ messages trả về từ `validateUiConsistency(fixture)` trong thrown error. Không nới lỏng guard, không thay giao diện; mục tiêu là để CI log xác định đúng các điều kiện còn thiếu nếu fixture vẫn không hợp lệ.
