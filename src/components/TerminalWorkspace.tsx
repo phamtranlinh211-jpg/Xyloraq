@@ -167,8 +167,9 @@ export default function TerminalWorkspace({
   const visibleRef = useRef(visible);
 
   const sessionRunning = session?.status === "running";
-  const selectedProjectName = projects.find((project) => project.id === selectedProjectId)?.name
-    ?? (selectedProjectId ? "Unknown project" : "No project selected");
+  const displayedProjectId = session?.projectId ?? selectedProjectId;
+  const selectedProjectName = projects.find((project) => project.id === displayedProjectId)?.name
+    ?? (displayedProjectId ? "Unknown project" : "No project selected");
   const sessionStatusClass = !session
     ? "idle"
     : sessionRunning
