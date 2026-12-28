@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { invokeNative, loadNativeBridge } from "../lib/nativeBridge";
+import type { McpApprovalRecord, McpServerRecord, McpToolRecord, SkillContent, SkillRecord } from "../lib/pluginTypes";
 import PageStateNotice from "./PageStateNotice";
 import {
   AlertTriangle,
@@ -24,63 +25,6 @@ import {
 } from "lucide-react";
 
 type ExtensionTab = "mcp" | "skills";
-
-interface McpServerRecord {
-  id: string;
-  name: string;
-  transport: string;
-  command: string;
-  args: string[];
-  workingDirectory: string | null;
-  envKeys: string[];
-  enabled: boolean;
-  trusted: boolean;
-  connected: boolean;
-  toolCount: number;
-  createdAt: number;
-  updatedAt: number;
-}
-
-interface McpToolRecord {
-  id: string;
-  serverId: string;
-  toolName: string;
-  title: string | null;
-  description: string | null;
-  inputSchema: Record<string, unknown>;
-  annotations: Record<string, unknown> | null;
-  discoveredAt: number;
-}
-
-interface McpApprovalRecord {
-  id: string;
-  serverId: string;
-  toolName: string;
-  argumentsJson: string;
-  status: string;
-  resultJson: string | null;
-  errorMessage: string | null;
-  createdAt: number;
-  updatedAt: number;
-}
-
-interface SkillRecord {
-  id: string;
-  name: string;
-  description: string;
-  scope: "user" | "project" | "app";
-  projectId: string | null;
-  sourcePath: string;
-  trusted: boolean;
-  enabled: boolean;
-  compatibility: string | null;
-  lastScannedAt: number;
-}
-
-interface SkillContent {
-  skill: SkillRecord;
-  content: string;
-}
 
 interface PluginsPanelProps {
   runtimeReady: boolean;
@@ -226,14 +170,14 @@ export default function PluginsPanel({
   }, [pendingConnectServer, busy]);
 
   const refreshServers = useCallback(async () => {
-    const next = await invoke<McpServerRecord[]>("list_mcp_servers");
+    const next = await invokeNative("list_mcp_servers");
     setServers(next);
     setSelectedServerId((current) => next.some((server) => server.id === current) ? current : next[0]?.id ?? "");
     return next;
   }, []);
 
   const refreshSkills = useCallback(async () => {
-    const next = await invoke<SkillRecord[]>("list_skills", { projectId: activeProjectId });
+    const next = await invokeNative("list_skills", { projectId: activeProjectId });
     setSkills(next);
     return next;
   }, [activeProjectId]);
@@ -246,8 +190,8 @@ export default function PluginsPanel({
       return;
     }
     const [nextTools, nextHistory] = await Promise.all([
-      invoke<McpToolRecord[]>("list_mcp_tools", { serverId }),
-      invoke<McpApprovalRecord[]>("list_mcp_approval_history", { serverId }),
+      invokeNative("list_mcp_tools", { serverId }),
+      invokeNative("list_mcp_approval_history", { serverId }),
     ]);
     setTools(nextTools);
     setHistory(nextHistory);
@@ -255,7 +199,7 @@ export default function PluginsPanel({
   }, []);
 
   const refreshAll = useCallback(async () => {
-    if (!runtimeReady || !isTauri()) {
+    if (!runtimeReady || !(await loadNativeBridge()).isTauri()) {
       setInitialLoading(false);
       return;
     }
@@ -295,8 +239,8 @@ export default function PluginsPanel({
     }
     let cancelled = false;
     void Promise.all([
-      invoke<McpToolRecord[]>("list_mcp_tools", { serverId: selectedServerId }),
-      invoke<McpApprovalRecord[]>("list_mcp_approval_history", { serverId: selectedServerId }),
+      invokeNative("list_mcp_tools", { serverId: selectedServerId }),
+      invokeNative("list_mcp_approval_history", { serverId: selectedServerId }),
     ]).then(([nextTools, nextHistory]) => {
       if (cancelled) return;
       setTools(nextTools);
@@ -311,7 +255,7 @@ export default function PluginsPanel({
   async function createServer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (savingServer) return;
-    if (!runtimeReady || !isTauri()) {
+    if (!runtimeReady || !(await loadNativeBridge()).isTauri()) {
       onToast("MCP servers can only be configured in the native desktop app.");
       return;
     }
@@ -319,7 +263,7 @@ export default function PluginsPanel({
     try {
       const args = parseArgumentList(serverArgs);
       const environment = parseEnvironment(serverEnvironment);
-      const created = await invoke<McpServerRecord>("save_mcp_server", {
+      const created = await invokeNative("save_mcp_server", {
         input: {
           name: serverName.trim(),
           command: serverCommand.trim(),
@@ -356,7 +300,7 @@ export default function PluginsPanel({
     setPendingConnectServer(null);
     setBusy(true);
     try {
-      const discovered = await invoke<McpToolRecord[]>("connect_mcp_server", { serverId: server.id });
+      const discovered = await invokeNative("connect_mcp_server", { serverId: server.id });
       setTools(discovered);
       setSelectedToolId("");
       await refreshServers();
@@ -372,7 +316,7 @@ export default function PluginsPanel({
 
   async function disconnectServer(server: McpServerRecord) {
     try {
-      await invoke("disconnect_mcp_server", { serverId: server.id });
+      await invokeNative("disconnect_mcp_server", { serverId: server.id });
       setPendingApproval((current) => current?.serverId === server.id ? null : current);
       await refreshServers();
       await refreshServerDetails(server.id);
@@ -384,7 +328,7 @@ export default function PluginsPanel({
 
   async function trustServer(server: McpServerRecord, trusted: boolean) {
     try {
-      await invoke("set_mcp_server_trust", { serverId: server.id, trusted });
+      await invokeNative("set_mcp_server_trust", { serverId: server.id, trusted });
       if (!trusted) setPendingApproval((current) => current?.serverId === server.id ? null : current);
       await refreshServers();
       await refreshServerDetails(server.id);
@@ -396,7 +340,7 @@ export default function PluginsPanel({
 
   async function toggleServer(server: McpServerRecord, enabled: boolean) {
     try {
-      await invoke("set_mcp_server_enabled", { serverId: server.id, enabled });
+      await invokeNative("set_mcp_server_enabled", { serverId: server.id, enabled });
       if (!enabled) setPendingApproval((current) => current?.serverId === server.id ? null : current);
       await refreshServers();
       await refreshServerDetails(server.id);
@@ -409,7 +353,7 @@ export default function PluginsPanel({
   async function removeServer(server: McpServerRecord) {
     if (!window.confirm(`Remove ${server.name} and its saved MCP configuration? This does not uninstall software installed on your computer.`)) return;
     try {
-      await invoke("remove_mcp_server", { serverId: server.id });
+      await invokeNative("remove_mcp_server", { serverId: server.id });
       if (selectedServerId === server.id) {
         setTools([]);
         setHistory([]);
@@ -425,7 +369,7 @@ export default function PluginsPanel({
   async function refreshCatalog(server: McpServerRecord) {
     setBusy(true);
     try {
-      await invoke<McpToolRecord[]>("refresh_mcp_tools", { serverId: server.id });
+      await invokeNative("refresh_mcp_tools", { serverId: server.id });
       setPendingApproval((current) => current?.serverId === server.id ? null : current);
       await refreshServerDetails(server.id);
       await refreshServers();
@@ -445,7 +389,7 @@ export default function PluginsPanel({
     try {
       const args: unknown = JSON.parse(toolArguments);
       if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("Tool arguments must be a JSON object.");
-      const approval = await invoke<McpApprovalRecord>("prepare_mcp_tool_call", {
+      const approval = await invokeNative("prepare_mcp_tool_call", {
         input: { serverId: selectedServer.id, toolName: selectedTool.toolName, arguments: args },
       });
       setPendingApproval(approval);
@@ -459,9 +403,9 @@ export default function PluginsPanel({
     if (!pendingApproval || runningApproval) return;
     setRunningApproval(true);
     try {
-      await invoke("decide_mcp_tool_approval", { approvalId: pendingApproval.id, approved });
+      await invokeNative("decide_mcp_tool_approval", { approvalId: pendingApproval.id, approved });
       if (approved) {
-        const result = await invoke<McpApprovalRecord>("execute_approved_mcp_tool", { approvalId: pendingApproval.id });
+        const result = await invokeNative("execute_approved_mcp_tool", { approvalId: pendingApproval.id });
         onToast(result.status === "succeeded" ? "MCP tool completed." : `MCP tool ${result.status}: ${result.errorMessage || "No additional detail."}`);
       } else {
         onToast("MCP tool call denied. It was not executed.");
@@ -477,10 +421,10 @@ export default function PluginsPanel({
   }
 
   async function scanSkills() {
-    if (!runtimeReady || !isTauri()) return;
+    if (!runtimeReady || !(await loadNativeBridge()).isTauri()) return;
     setBusy(true);
     try {
-      const warnings = await invoke<string[]>("scan_skills", { projectId: activeProjectId });
+      const warnings = await invokeNative("scan_skills", { projectId: activeProjectId });
       setScanWarnings(warnings);
       await refreshSkills();
       onToast(warnings.length ? `Skill scan completed with ${warnings.length} warning(s).` : "Skill scan completed.");
@@ -493,7 +437,7 @@ export default function PluginsPanel({
 
   async function previewSkill(skill: SkillRecord) {
     try {
-      const preview = await invoke<SkillContent>("preview_skill_content", { skillId: skill.id });
+      const preview = await invokeNative("preview_skill_content", { skillId: skill.id });
       setSkillPreview(preview);
     } catch (error) {
       onToast(`Could not preview skill: ${errorText(error)}`);
@@ -503,7 +447,7 @@ export default function PluginsPanel({
 
   async function setSkillPermissions(skill: SkillRecord, trusted: boolean, enabled: boolean) {
     try {
-      const updated = await invoke<SkillRecord>("set_skill_state", { skillId: skill.id, trusted, enabled });
+      const updated = await invokeNative("set_skill_state", { skillId: skill.id, trusted, enabled });
       setSkills((current) => current.map((item) => item.id === updated.id ? updated : item));
       onToast(enabled ? "Skill enabled. Its instructions can now be loaded by the agent runtime." : trusted ? "Skill reviewed and trusted, but not enabled." : "Skill trust revoked and disabled.");
     } catch (error) {
@@ -515,7 +459,7 @@ export default function PluginsPanel({
   async function removeSkill(skill: SkillRecord) {
     if (!window.confirm(`Remove ${skill.name} from Xyloraq's local catalog? The source SKILL.md will not be deleted.`)) return;
     try {
-      await invoke("remove_skill", { skillId: skill.id });
+      await invokeNative("remove_skill", { skillId: skill.id });
       setSkills((current) => current.filter((item) => item.id !== skill.id));
       if (skillPreview?.skill.id === skill.id) setSkillPreview(null);
     } catch (error) {
@@ -553,7 +497,7 @@ export default function PluginsPanel({
     void scanSkills();
   }, [scanSkillsRequested, onScanSkillsRequestHandled]);
 
-  if (!runtimeReady || !isTauri()) {
+  if (!runtimeReady) {
     return (
       <div className="extension-empty-state">
         <Plug size={24} />
