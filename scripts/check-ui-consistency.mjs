@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, errorTextUtil, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -202,6 +202,18 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && toastHook.includes('window.setTimeout(() => setToast(null), 4200)')
     && toastHook.includes('return () => window.clearTimeout(timeout)'),
     'Toast state, timeout cleanup and dismissal must be owned by the isolated notification hook.');
+  requireCheck(app.includes('import { useConversationActions } from "./lib/useConversationActions";')
+    && app.includes('const { openConversation, startNewChat } = useConversationActions({')
+    && !app.includes('const openConversation = useCallback(')
+    && !app.includes('const startNewChat = useCallback(')
+    && conversationActions.includes('export function useConversationActions({')
+    && conversationActions.includes('invoke<ConversationData>("load_conversation"')
+    && conversationActions.includes('invoke<boolean>("cancel_provider_request", { requestId: activeRequestId })')
+    && conversationActions.includes('invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId })')
+    && conversationActions.includes('mapPersistedMessages(data)')
+    && conversationActions.includes('setActiveRequestId(null)')
+    && conversationActions.includes('refreshConversations()'),
+    'Conversation open/new-chat actions must preserve cancellation, interrupted-message recovery, saved-message mapping and workspace context.');
   requireCheck(app.includes('import { useNativeRuntime } from "./lib/useNativeRuntime";')
     && app.includes('import { mapPersistedMessages } from "./lib/mapPersistedMessages";')
     && app.includes('useNativeRuntime({')
@@ -591,6 +603,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    conversationActions: `export function useConversationActions({ activeRequestId, activeProjectId }) { const openConversation = async (conversationId) => { await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId }); const data = await invoke<ConversationData>("load_conversation", { conversationId }); mapPersistedMessages(data); setActiveRequestId(null); }; const startNewChat = async () => { const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId }); await refreshConversations(); setActiveRequestId(null); }; }`,
     nativeRuntimeHook: `export function useNativeRuntime({}) { const initializeNativeRuntime = async () => { invoke<NativeRuntimeInfo>("get_runtime_info"); invoke<StorageStatus>("get_storage_status"); invoke<{ interruptedTasks: number }>("recover_agent_runtime"); invoke<ConversationData>("load_conversation"); resolveInitialWorkspaceSelection(projectList, conversationList); if (!active) return; setWorkspaceRestoreComplete(true); invoke<ProviderStatus>("get_provider_status"); }; return () => { active = false; }; }`,
     persistedMessageMapper: `export function mapPersistedMessages(data: ConversationData): ChatMessage[] { return data.messages.map((message) => ({ status: message.status === "streaming" ? "error" : message.status })); }`,
     chatStreaming: `export function useChatStreaming({}) { const streamContentRef = useRef(new Map()); const persistTimersRef = useRef(new Map()); const persistWritesRef = useRef(new Map()); if (event.payload.requestId !== requestId) return; await eventApi.listen("assistant-stream-delta", callback); await eventApi.listen("assistant-stream-complete", callback); const previousWrite = persistWritesRef.current.get(assistantId); setTimeout(callback, 450); unlistenDelta?.(); unlistenComplete?.(); setActiveRequestId((current) => current === requestId ? null : current); }`,
@@ -637,8 +650,10 @@ export function rankPaletteItems(items, getSearchFields, query) { const normaliz
 import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";\nimport { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
+import { useConversationActions } from "./lib/useConversationActions";
 import { mapPersistedMessages } from "./lib/mapPersistedMessages";\nimport { errorText } from "./lib/errorText";\nimport { useWorkspaceCollections } from "./lib/useWorkspaceCollections";\nimport { useProviderAccounts } from "./lib/useProviderAccounts";\nimport { useToast } from "./lib/useToast";\nimport { useWorkspacePersistence } from "./lib/useWorkspacePersistence";\nimport { useAppPreferences } from "./lib/useAppPreferences";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst { sidebarCollapsed, setSidebarCollapsed, themePreference, setThemePreference, motionPreference, setMotionPreference, dark } = useAppPreferences();\nconst { toast, showToast, clearToast } = useToast();
 const { activeRequestId, setActiveRequestId, sendMessage, stopMessage } = useChatStreaming({ activeConversationId, activeProjectId, messages, models, providerAccounts, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setMessages, onToast: showToast });
+const { openConversation, startNewChat } = useConversationActions({ activeRequestId, activeProjectId, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setActiveProjectId, setMessages, setActivePage, setActiveRequestId, setMode, setSearchOpen, onToast: showToast });
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();
 const { chooseProjectFolder, createProject, openProject } = useProjectActions({ activeRequestId, openConversation, refreshConversations, refreshProjects, setActiveRequestId, setActiveProjectId, setActiveConversationId, setMessages, setActivePage, setSearchOpen, showToast });
@@ -858,6 +873,7 @@ const errors = validateUiConsistency({
   chatStreaming: read('src/lib/useChatStreaming.ts'),
   nativeRuntimeHook: read('src/lib/useNativeRuntime.ts'),
   persistedMessageMapper: read('src/lib/mapPersistedMessages.ts'),
+  conversationActions: read('src/lib/useConversationActions.ts'),
   errorTextUtil: read('src/lib/errorText.ts'),
   workspacePersistence: read('src/lib/useWorkspacePersistence.ts'),
   paletteSearch: read('src/lib/paletteSearch.mjs'),
