@@ -832,3 +832,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 accessibility follow-up (28/12/2026):** a shared focus-restoration helper now validates that the original target remains connected, enabled and outside hidden/inert/aria-hidden ancestors before focusing it. Terminal, MCP and Search Palette each supply a stable, labelled fallback when the original invoker is unavailable.
+
+
+**P5 component-test foundation (28/12/2026):** add a Node built-in test suite for React server-rendered accessibility markup, transpiling TSX with the already-installed TypeScript package and rendering with ReactDOMServer. No extra NPM dependencies or lockfile churn. This first suite is intentionally limited to output markup; interactive DOM, keyboard, focus, visual and Tauri E2E suites remain later milestones.

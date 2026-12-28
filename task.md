@@ -2358,3 +2358,13 @@ Acceptance:
 - [!] Runtime focus behavior across WebView2, route visibility changes and screen readers remains unexecuted for the consolidated acceptance pass.
 
 **Boundary:** the helper only restores keyboard focus; it does not change dialog dismissal, command execution, MCP consent, or project-check approval semantics.
+
+
+#### P5 slice 5 — React accessibility render-test foundation — 28/12/2026
+- [x] Add `test:components` using the built-in Node test runner; use existing React, ReactDOM and TypeScript dependencies without adding packages.
+- [x] Add a temporary TSX loader that transpiles individual components beside their original imports and always removes generated modules in `finally`.
+- [x] Add server-render assertions for Search Palette dialog/result groups/no-result note, TitleBar control names, and collapsed Sidebar names.
+- [x] Add source guards and negative fixtures for the test script, temporary-file cleanup and required component coverage.
+- [!] The component render suite was authored but not executed by request. It checks emitted markup only; event handling, keyboard focus, dynamic state transitions and native Tauri workflows remain to be covered.
+
+**Boundary:** no new NPM dependency was introduced, so `package-lock.json` remains unchanged. The new `test:components` script is not yet wired into required CI until the user authorizes the consolidated test pass.

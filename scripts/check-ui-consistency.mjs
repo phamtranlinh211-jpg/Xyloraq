@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, packageJson, componentTestLoader, componentRenderTests, focusManagement, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -736,7 +736,17 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && searchPalette.includes('ACTIONS'),
     'The Ctrl+K palette must expose context-aware actions through its dedicated action hook.');
 
-  requireCheck(focusManagement.includes('!element?.isConnected')
+
+  requireCheck(packageJson.scripts?.["test:components"] === "node --test tests/components"
+    && componentTestLoader.includes("ts.transpileModule")
+    && componentTestLoader.includes("await import(pathToFileURL(temporaryPath).href)")
+    && componentTestLoader.includes("rmSync(temporaryPath, { force: true })")
+    && componentRenderTests.includes("renderToStaticMarkup")
+    && componentRenderTests.includes('loadTsxComponent(componentPath("SearchPalette.tsx"))')
+    && componentRenderTests.includes('loadTsxComponent(componentPath("TitleBar.tsx"))')
+    && componentRenderTests.includes('loadTsxComponent(componentPath("Sidebar.tsx"))'),
+    'Component render tests must use the built-in Node runner and clean transient TSX modules after import.');
+  requireCheck(focusManagement.includes('!element?.isConnected')  requireCheck(focusManagement.includes('!element?.isConnected')
     && focusManagement.includes('element.matches(":disabled")')
     && focusManagement.includes('[hidden], [inert], [aria-hidden="true"]')
     && focusManagement.includes('canReceiveFocus(fallback)')
@@ -1030,6 +1040,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    packageJson: { scripts: { "test:components": "node --test tests/components" } },
+    componentTestLoader: 'ts.transpileModule(source); await import(pathToFileURL(temporaryPath).href); rmSync(temporaryPath, { force: true });',
+    componentRenderTests: 'renderToStaticMarkup; loadTsxComponent(componentPath("SearchPalette.tsx")); loadTsxComponent(componentPath("TitleBar.tsx")); loadTsxComponent(componentPath("Sidebar.tsx"));',
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
 <div className="terminal-page-layer" style={{ display: activePage === "terminal" ? "flex" : "none" }}><TerminalWorkspace {...terminal} /></div>`,
@@ -1296,6 +1309,9 @@ if (!active) return null;
     ['Search action dispatcher loses theme action', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('setThemePreference("system");', '') }],
     ['global shortcuts listener lacks cleanup', { ...fixture, globalShortcutsHook: fixture.globalShortcutsHook.replace('return () => window.removeEventListener("keydown", handleShortcuts);', '') }],
     ['search keyboard hint missing', { ...fixture, searchPalette: fixture.searchPalette.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
+    ['component render script is removed', { ...fixture, packageJson: { scripts: { 'test:components': 'node --test' } } }],
+    ['component transpiler no longer removes temporary modules', { ...fixture, componentTestLoader: fixture.componentTestLoader.replace('rmSync(temporaryPath, { force: true });', '') }],
+    ['collapsed Sidebar render coverage is removed', { ...fixture, componentRenderTests: fixture.componentRenderTests.replace('loadTsxComponent(componentPath("Sidebar.tsx"));', '') }],
     ['focus restoration accepts disabled controls', { ...fixture, focusManagement: fixture.focusManagement.replace('element.matches(":disabled")', 'false') }],
     ['Terminal dialog has no stable focus fallback', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('restoreFocus(returnTarget, projectChecksFallbackRef.current)', 'returnTarget?.focus()') }],
     ['MCP dialog has no stable focus fallback', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('restoreFocus(returnTarget, mcpServerDetailRef.current)', 'returnTarget?.focus()') }],
@@ -1442,6 +1458,9 @@ const errors = validateUiConsistency({
   rustLib: read('src-tauri/src/lib.rs'),
   app: read('src/App.tsx'),
   appPageContent: read('src/components/AppPageContent.tsx'),
+  packageJson: pkg,
+  componentTestLoader: read('tests/helpers/load-tsx-component.mjs'),
+  componentRenderTests: read('tests/components/accessibility-render.test.mjs'),
   focusManagement: read('src/lib/focusManagement.ts'),
   searchPalette: read('src/components/SearchPalette.tsx'),
   searchPaletteActionsHook: read('src/lib/useSearchPaletteActions.ts'),

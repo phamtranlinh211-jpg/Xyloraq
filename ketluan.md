@@ -2255,3 +2255,10 @@ Source consistency checker có thêm các điều kiện/negative fixtures cho a
 Đã thêm `src/lib/focusManagement.ts` với `canReceiveFocus` và `restoreFocus`. Helper không focus phần tử đã bị tháo khỏi DOM, bị disable, hoặc nằm trong ancestor `[hidden]`, `[inert]`, `[aria-hidden="true"]`; nếu target gốc không hợp lệ thì thử fallback.
 
 Terminal approval dialog dùng region Project checks đã có heading và `tabIndex={-1}` làm fallback — xử lý trường hợp nút Review & run bị disable trong lúc command chạy. MCP dùng vùng chi tiết server. Search Palette dùng nút Search của title bar. Checker/negative fixtures đã được bổ sung; không chạy checker, tests, build hoặc typecheck.
+
+
+### P5 — Component render-test foundation — 28/12/2026
+
+Đã thêm script `test:components` dùng `node --test tests/components`, helper `loadTsxComponent` transpile TSX bằng TypeScript sẵn có, import module tạm bên cạnh source để Node phân giải được `lucide-react`/`react/jsx-runtime`, rồi dọn file bằng `finally`. Bốn test render markup cho Search Palette (dialog/group), Search Palette empty state, TitleBar và Sidebar collapsed. Không thêm devDependency, vì vậy không phải thay `package-lock.json`.
+
+Đây là render/markup regression tests, chưa kiểm tra click/keyboard/event, không mô phỏng trạng thái React tương tác, chưa chạy axe, và chưa có Tauri E2E. Chưa thực thi `test:components` theo yêu cầu hoãn test; script cũng chưa được thêm vào required CI để tránh kích hoạt test trước lượt nghiệm thu tổng hợp.
