@@ -264,6 +264,7 @@ export default function ChatWorkspace({
                 : undefined;
               const canRetry = message.role === "assistant"
                 && message.id === lastAssistantMessageId
+                && messageIndex === messages.length - 1
                 && (message.status === "error" || message.status === "cancelled")
                 && Boolean(previousUserMessage?.content.trim())
                 && Boolean(selectedModel)
