@@ -35,7 +35,7 @@ function validateSnapshot({ packageVersion, cargoVersion, tauriVersion, npmVersi
   requireCheck(/^permissions:\s*\{\s*\}\s*$/m.test(workflow),
     'Workflow token permissions must default to none.');
   requireCheck(workflow.includes('draft: true'), 'Stable publication must remain draft-only.');
-  requireCheck(workflow.includes('XYLORA_RELEASE_CHANNEL: stable'),
+  requireCheck(workflow.includes('XYLORAQ_RELEASE_CHANNEL: stable'),
     'Signed release builds must be labelled stable.');
 
   return errors;
