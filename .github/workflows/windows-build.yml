@@ -153,6 +153,7 @@ jobs:
       - name: Build Windows installers
         env:
           CARGO_NET_OFFLINE: "true"
+          XYLORAQ_RELEASE_CHANNEL: preview
         run: npm run tauri:build
 
       - name: Package end-user Windows installers
