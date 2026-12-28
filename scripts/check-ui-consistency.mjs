@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -440,6 +440,40 @@ export function validateUiConsistency({ version, app, paletteSearch, terminalWor
     && pluginsPanel.includes('<span className="status-chip pending">Pending</span>')
     && pluginsPanel.includes('{entry.status}'),
     'MCP configured, connected, trusted, tools-enabled and per-call approval states must remain explicitly distinct.');
+  requireCheck(pageHeading.includes('className={`page-heading ${className}`.trim()}')
+    && pageHeading.includes('<h1>{title}</h1>')
+    && pageStateNotice.includes('role={kind === "error" ? "alert" : "status"}')
+    && pageStateNotice.includes('aria-live={kind === "error" ? "assertive" : "polite"}')
+    && styles.includes('.page-heading {')
+    && styles.includes('.page-state-notice {')
+    && styles.includes('var(--dialog-width-search)')
+    && styles.includes('var(--dialog-width-wide)'),
+    'Shared page headings, accessible loading/error states and dialog sizing tokens must remain available.');
+  requireCheck(app.includes('id: "focus-provider-setup"')
+    && app.includes('id: "open-mcp-server-form"')
+    && app.includes('id: "scan-skills"')
+    && app.includes('id: "start-terminal-session"')
+    && app.includes('id: "capture-desktop"')
+    && app.includes('id: "stop-computer"')
+    && secondaryPage.includes('focusSetupRequested={focusProviderSetupRequested}')
+    && secondaryPage.includes('openServerFormRequested={openMcpServerRequested}')
+    && pluginsPanel.includes('scanSkillsRequested={scanSkillsRequested}')
+    && terminalWorkspace.includes('startSessionRequested={startSessionRequested}')
+    && computerControl.includes('captureRequested={captureRequested}'),
+    'Page-scoped command palette actions must route through existing Accounts, Plugins, Terminal and Computer Control handlers.');
+  requireCheck(agentTasksPage.includes('loadError && (')
+    && agentTasksPage.includes('retryLabel="Retry refresh"')
+    && pluginsPanel.includes('initialLoading || (busy && !servers.length)')
+    && pluginsPanel.includes('onRetry={() => void refreshAll()}')
+    && computerControl.includes('statusLoading && !status')
+    && computerControl.includes('onRetry={() => void refreshStatus()}')
+    && secondaryPage.includes('workspaceLoadError ?? "Restoring local project records')
+    && app.includes('setWorkspaceLoadError(errorText(error))'),
+    'Native data pages must distinguish loading, unavailable and failed loads, with safe retry paths.');
+  requireCheck(terminalWorkspace.includes('startSessionRequestConsumedRef.current = true')
+    && computerControl.includes('captureRequestConsumedRef.current = true')
+    && computerControl.includes('void emergencyStop()') === false,
+    'One-shot quick actions must be consumed once; the command palette must not create a second Emergency Stop execution path.');
   requireCheck(hasReadableThemeTokens(styles),
     'Light and dark primary, muted, faint and accent-strong text tokens must achieve at least 4.5:1 against all six configured application surfaces.');
   requireCheck(styles.includes('var(--focus-ring)') && styles.includes(':focus-visible'),
@@ -691,6 +725,15 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     providers: 'Refresh Accounts and try again.',
     readme: 'Open Accounts.',
   };
+  fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1>';
+  fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
+  fixture.styles += '.page-heading { display: flex; } .page-state-notice { display: flex; } :root { --dialog-width-search: 560px; --dialog-width-wide: 720px; } .search-modal { width: min(var(--dialog-width-search), calc(100vw - 34px)); } .mcp-launch-dialog { width: min(var(--dialog-width-wide), calc(100vw - 32px)); }';
+  fixture.app += ' id: "focus-provider-setup" id: "open-mcp-server-form" id: "scan-skills" id: "start-terminal-session" id: "capture-desktop" id: "stop-computer" setWorkspaceLoadError(errorText(error))';
+  fixture.secondaryPage += ' focusSetupRequested={focusProviderSetupRequested} openServerFormRequested={openMcpServerRequested} workspaceLoadError ?? "Restoring local project records';
+  fixture.pluginsPanel += ' scanSkillsRequested={scanSkillsRequested} initialLoading || (busy && !servers.length) onRetry={() => void refreshAll()}';
+  fixture.terminalWorkspace += ' startSessionRequested={startSessionRequested} startSessionRequestConsumedRef.current = true';
+  fixture.computerControl += ' captureRequested={captureRequested} captureRequestConsumedRef.current = true statusLoading && !status onRetry={() => void refreshStatus()}';
+  fixture.agentTasksPage += ' loadError && ( retryLabel="Retry refresh"';
   const unsafe = [
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
     ['stale global page name', { ...fixture, app: fixture.app.replace('accounts: "Accounts"', 'accounts: "List Account"') }],
@@ -858,6 +901,10 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     ['missing forced-colors focus fallback', { ...fixture, styles: fixture.styles.replace('--focus-shadow: none;', '--focus-shadow: 0 0 0 3px rgba(80,121,207,.08);') }],
     ['hard-coded extension status color', { ...fixture, styles: fixture.styles.replace('.extension-state-dot.enabled { background: var(--status-success); }', '.extension-state-dot.enabled { background: #3fa77b; }') }],
     ['extension tabs lack keyboard navigation', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('ArrowLeft', 'ArrowDown') }],
+    ['shared page-state alert semantics missing', { ...fixture, pageStateNotice: fixture.pageStateNotice.replace('role={kind === "error" ? "alert" : "status"}', 'role="status"') }],
+    ['contextual Computer Control capture action missing', { ...fixture, app: fixture.app.replace('id: "capture-desktop"', 'id: "missing-capture-desktop"') }],
+    ['Terminal quick action is not one-shot', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('startSessionRequestConsumedRef.current = true', 'startSessionRequested && startSession()') }],
+    ['Computer capture quick action is not one-shot', { ...fixture, computerControl: fixture.computerControl.replace('captureRequestConsumedRef.current = true', 'captureRequested && takeCapture()') }],
     ['Plan mode not routed to Tasks', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('actionPage: "tasks"', 'available: false') }],
     ['Agent mode stale unavailable copy', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('Run a bounded task', 'Agent execution is not implemented yet') }],
   ];
@@ -887,6 +934,8 @@ const errors = validateUiConsistency({
   credentials: read('src-tauri/src/credentials.rs'),
   providers: read('src-tauri/src/providers/mod.rs'),
   readme: read('README.md'),
+  pageHeading: read('src/components/PageHeading.tsx'),
+  pageStateNotice: read('src/components/PageStateNotice.tsx'),
 });
 if (errors.length) {
   console.error('UI/source consistency check failed:');
