@@ -279,6 +279,14 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, p
     && settingsPage.includes('onBackupDatabase()')
     && settingsPage.includes('onStageDatabaseRestore()'),
     'Settings state, database maintenance and signed-update lifecycle must live in an always-mounted SettingsPage with typed IPC and existing callback ordering.');
+  requireCheck(settingsPage.includes('aria-busy={databaseBusy !== null}')
+    && settingsPage.includes('databaseBusy === "backup" ? "Creating database backup…"')
+    && settingsPage.includes('role="status" aria-live="polite" aria-atomic="true"')
+    && settingsPage.includes('aria-busy={updateBusy !== null}')
+    && settingsPage.includes('Checking for updates…')
+    && settingsPage.includes('aria-label="Update download progress"')
+    && settingsPage.includes('Download complete. Starting installer…'),
+    'Settings database operations and updater progress must expose busy state, polite live status and a named progress indicator.');
   requireCheck(app.includes('import AppPageContent, { type AppPageContentProps } from "./components/AppPageContent";')
     && app.includes('<AppPageContent')
     && !app.includes('<main className="main-panel">')
@@ -1218,6 +1226,8 @@ const [availableUpdate, setAvailableUpdate] = useState(null);
 async function runDatabaseAction(action) { await onBackupDatabase(); await onCheckDatabaseIntegrity(); await onStageDatabaseRestore(); }
 async function checkForUpdates() { await check(); }
 async function installAvailableUpdate() { await invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version }); unlisten?.(); }
+<div aria-busy={databaseBusy !== null}><div role="status" aria-live="polite" aria-atomic="true">{databaseBusy === "backup" ? "Creating database backup…" : "Checking database integrity…"}</div></div>
+<div aria-busy={updateBusy !== null}><div role="status" aria-live="polite" aria-atomic="true">Checking for updates…</div><progress aria-label="Update download progress" /><span>Download complete. Starting installer…</span></div>
 if (!active) return null;
 <strong>Motion</strong><small>Full motion overrides the Windows reduced-motion preference.</small>
 <select aria-label="Motion preference" value={motionPreference}><option value="system">Follow system</option><option value="reduced">Reduced</option><option value="full">Full</option></select>
@@ -1446,6 +1456,9 @@ if (!active) return null;
         ['task-create disclosure loses expanded state', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-expanded={showCreate}', '') }],
         ['task-create disclosure target is removed', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('id="agent-task-create-form"', 'id="task-form"') }],
         ['MCP Add server disclosure loses controls relationship', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-controls="mcp-server-config-form"', '') }],
+    ['Settings database operation loses live announcement', { ...fixture, settingsPage: fixture.settingsPage.replace('role="status" aria-live="polite" aria-atomic="true"', '') }],
+    ['Settings updater progress loses accessible name', { ...fixture, settingsPage: fixture.settingsPage.replace('aria-label="Update download progress"', '') }],
+    ['Settings updater check loses busy status', { ...fixture, settingsPage: fixture.settingsPage.replace('Checking for updates…', '') }],
     ['MCP launch dialog no longer closes on Escape', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('event.key === "Escape"', 'event.key === "Enter"') }],
         ['MCP selected server state is no longer exposed', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-pressed={selectedServerId === server.id}', '') }],
         ['model selector no longer announces selected model', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('AI model:', '') }],

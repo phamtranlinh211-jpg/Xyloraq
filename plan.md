@@ -856,3 +856,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 accessibility follow-up (28/12/2026):** the Computer Control Enable/Disable toggle now announces `aria-pressed` from the backend-enabled state, while no status or emergency stop maps to false. The render/source regression guards retain the browser-preview default.
+
+
+**P5 accessibility follow-up (28/12/2026):** Settings now exposes database operation busy state and polite live messages, marks update availability busy during checks, announces update-check activity, and labels the native progress bar while keeping a less repetitive text announcement separate from the percentage display.

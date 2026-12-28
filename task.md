@@ -2423,3 +2423,12 @@ Acceptance:
 - [x] Treat absent status, disabled control and emergency-stopped control as `aria-pressed=false`.
 - [x] Extend the safe-default render test and source/negative guards for the toggle state.
 - [!] State transitions and emergency-stop timing are not runtime-tested; this remains a source-level accessibility change until the consolidated pass.
+
+
+#### P5 slice 13 — Settings operation announcements — 28/12/2026
+- [x] Mark the Backup & recovery action row busy while a database operation is active.
+- [x] Announce backup, integrity check, backup verification, staged restore and restore cancellation through one polite live status region.
+- [x] Mark update availability busy during a requested check and announce the check in progress.
+- [x] Give the updater progress control an accessible name and separate its visible percentage from the live status message.
+- [x] Add source guards and negative fixtures for database/updater status and progress semantics.
+- [!] Assistive-technology announcement timing and real updater progress behavior remain unverified until the consolidated runtime pass.

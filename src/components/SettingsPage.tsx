@@ -181,7 +181,7 @@ export default function SettingsPage({
               <div className="setting-row"><div className="setting-row-label"><strong>Credential storage</strong><small>{credentialStoreAvailable ? "Windows Credential Manager" : providerStatus?.credentialError || "Credential store status has not been verified."}</small></div><span className={`status-chip ${credentialStoreAvailable ? "ready" : "pending"}`}>{credentialStoreAvailable ? <><CheckCircle2 size={13} /> Available</> : "Unavailable"}</span></div>
               <div className="setting-row"><div className="setting-row-label"><strong>Agent permissions</strong><small>Project-scoped read access and approval-required new-file creation are managed from each Project card.</small></div><span className="status-chip ready">Scoped controls</span></div>
               <div className="setting-row"><div className="setting-row-label"><strong>Local database</strong><small>{storageStatus?.databasePath || "Database path is available in the native desktop app."}</small></div><span className={`status-chip ${storageStatus?.ready ? "ready" : "pending"}`}>{storageStatus?.ready ? `SQLite · schema ${storageStatus.schemaVersion}` : "Not connected"}</span></div>
-              <div className="setting-row database-actions-row">
+              <div className="setting-row database-actions-row" aria-busy={databaseBusy !== null}>
                 <div className="setting-row-label"><strong>Backup & recovery</strong><small>Create a consistent SQLite snapshot, verify a backup, or stage a restore for the next restart. Restore replaces the data with the selected snapshot; later changes are in a retained safety copy. Backups are unencrypted.</small></div>
                 <div className="database-actions">
                   <button className="secondary-button" type="button" onClick={() => void runDatabaseAction("backup")} disabled={!runtimeReady || databaseBusy !== null}><HardDrive size={13} /> {databaseBusy === "backup" ? "Creating…" : "Create backup"}</button>
@@ -191,6 +191,11 @@ export default function SettingsPage({
                   <button className="secondary-button" type="button" onClick={() => void runDatabaseAction("cancel")} disabled={!runtimeReady || databaseBusy !== null}>{databaseBusy === "cancel" ? "Cancelling…" : "Cancel staged restore"}</button>
                 </div>
               </div>
+              {databaseBusy && (
+                <div className="settings-operation-status" role="status" aria-live="polite" aria-atomic="true">
+                  {databaseBusy === "backup" ? "Creating database backup…" : databaseBusy === "check" ? "Checking database integrity…" : databaseBusy === "verify" ? "Verifying database backup…" : databaseBusy === "restore" ? "Staging database restore…" : "Cancelling staged restore…"}
+                </div>
+              )}
             </section>
 
             <section className="settings-section">
@@ -199,7 +204,7 @@ export default function SettingsPage({
                 <div className="setting-row-label"><strong>Signed update channel</strong><small>{updaterConfigured ? `HTTPS update feed configured for this ${appVersion} build. Update signatures are verified before installation.` : "This build has no updater public key and HTTPS feed configured. Automatic updates are disabled."}</small></div>
                 <span className={`status-chip ${updaterConfigured ? "ready" : "pending"}`}>{updaterConfigured ? <><CheckCircle2 size={13} /> Configured</> : "Not configured"}</span>
               </div>
-              <div className="setting-row database-actions-row">
+              <div className="setting-row database-actions-row" aria-busy={updateBusy !== null}>
                 <div className="setting-row-label"><strong>Update availability</strong><small>{availableUpdate ? `${availableUpdate.version}${availableUpdate.date ? ` · ${new Date(availableUpdate.date).toLocaleDateString()}` : ""}` : "Updates are checked only when you request a check."}</small></div>
                 <div className="database-actions">
                   <button className="secondary-button" type="button" onClick={() => void checkForUpdates()} disabled={!runtimeReady || !updaterConfigured || updateBusy !== null}>
@@ -210,8 +215,14 @@ export default function SettingsPage({
                   </button>
                 </div>
               </div>
+              {updateBusy === "check" && <div className="settings-operation-status" role="status" aria-live="polite" aria-atomic="true">Checking for updates…</div>}
               {availableUpdate?.body && <div className="update-release-notes"><strong>Release notes</strong><p>{availableUpdate.body}</p></div>}
-              {updateBusy === "install" && <div className="update-progress-row"><span>{updateProgress === null ? "Downloading update…" : updateProgress >= 100 ? "Download complete. Starting installer…" : `Downloading update · ${updateProgress}%`}</span>{updateProgress !== null && <progress max={100} value={updateProgress} />}</div>}
+              {updateBusy === "install" && (
+                <div className="update-progress-row" aria-busy="true">
+                  <span role="status" aria-live="polite" aria-atomic="true">{updateProgress === null ? "Downloading update…" : updateProgress >= 100 ? "Download complete. Starting installer…" : "Downloading update…"}</span>
+                  {updateProgress !== null && <><progress aria-label="Update download progress" max={100} value={updateProgress} /><span aria-hidden="true">{updateProgress}%</span></>}
+                </div>
+              )}
               <p className="settings-inline-note">Windows closes Xyloraq to apply an update. Save active work before installing. Normal development builds do not have an update channel configured.</p>
             </section>
 

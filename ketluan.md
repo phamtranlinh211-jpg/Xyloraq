@@ -2309,3 +2309,10 @@ Chưa chạy test. Test không mô phỏng Emergency Stop event, bật/tắt con
 ### P5 — Computer Control toggle accessibility state — 28/12/2026
 
 Nút Enable control/Disable trong Computer Control là một toggle và hiện có `aria-pressed={status?.enabled === true && !status.stopped}`. Vì vậy khi chưa có status, chưa bật, hoặc Emergency Stop đang active thì giá trị announced là false; chỉ status enabled và không stopped mới trả true. Render test safe-default được bổ sung assertion `aria-pressed="false"` và checker có guard/negative fixture. Chưa chạy test hay thao tác runtime.
+
+
+### P5 — Settings operation announcements — 28/12/2026
+
+Đã thêm `aria-busy` cho vùng Backup & recovery trong lúc thao tác DB; khi hoạt động sẽ có live status polite riêng cho backup, integrity check, verify, stage restore và cancel. Vùng Update availability cũng expose `aria-busy`; thao tác check có live status “Checking for updates…”. Khi download, progress row có `aria-busy`, status text polite/atomic, và `<progress>` được gắn nhãn “Update download progress”; phần % hiển thị vẫn có nhưng `aria-hidden` để tránh trùng thông tin với progressbar.
+
+Checker/negative fixtures có guard tương ứng. Chưa chạy tests hoặc kiểm tra bằng screen reader; tần suất announce và updater thật được để cho lượt nghiệm thu.
