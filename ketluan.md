@@ -2048,3 +2048,14 @@ Rà soát React reconciliation cho thấy Projects, Library, Plugins và Setting
 ## P3 — Sidebar resize không animate đuổi theo con trỏ (28/12/2026)
 
 Sidebar trước đó transition `width/min-width` kể cả khi người dùng đang kéo resize handle và state width được cập nhật liên tục theo pointer movement. Đã thêm state `sidebarResizing`; trong lúc giữ pointer capture, class `sidebar-resizing` tắt transition width để sidebar theo sát vị trí con trỏ. State được xóa ở pointer-up, pointer-cancel và lost pointer capture. Transition tiêu chuẩn vẫn giữ cho collapse/expand và thay đổi bằng bàn phím. Đã thêm source guard cùng negative fixtures. Cần kiểm tra cảm giác kéo thực tế trên Windows/WebView2 trong đợt nghiệm thu tổng hợp; chưa có số đo hiệu năng.
+
+
+## P3 — Đồng bộ entrance motion cho các màn hình phê duyệt (28/12/2026)
+
+Đã đồng bộ hiệu ứng xuất hiện cho các approval surface:
+- Developer approval: backdrop chỉ fade opacity; nội dung hộp thoại dùng pop-in ngắn.
+- Agent Tasks, MCP và Computer Control: thẻ approval dùng cùng pop-in ngắn khi được mount.
+- Không thay đổi callback, thứ tự xác nhận, điều kiện phê duyệt, native invocation hay thời điểm thao tác. Motion chỉ là phản hồi thị giác.
+- Các chế độ Follow system/Reduced tiếp tục tắt animation qua global override; checker có guard và negative fixtures cho markup/selector/keyframe.
+
+**Giới hạn:** cần xác nhận thao tác phê duyệt vẫn tức thời và Reduced Motion trên Windows/WebView2 trong đợt nghiệm thu cuối. Chưa chạy checker/build/test/CI.
