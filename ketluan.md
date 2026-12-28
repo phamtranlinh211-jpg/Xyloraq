@@ -2038,3 +2038,8 @@ Plugins tracks MCP server and Skills catalog failures independently. A refresh f
 ## P3 — Sửa bảo đảm animation khi chuyển giữa các trang phụ (28/12/2026)
 
 Rà soát React reconciliation cho thấy Projects, Library, Plugins và Settings cùng render qua một component `SecondaryPage`; khi chỉ đổi prop `page`, React có thể tái sử dụng instance nên CSS entry animation không tự phát lại. Đã thêm `key={activePage}` để mỗi route có lifecycle riêng, đồng thời thêm source guard và negative fixture kiểm tra key này. Không đổi dữ liệu, handler hoặc luồng điều hướng. Exit animation vẫn được hoãn vì renderer hiện không có presence lifecycle để giữ trang cũ trong lúc thoát.
+
+
+## P3 — Chuyển động nội dung tab Extensions (28/12/2026)
+
+Đã thêm entry transition ngắn cho nội dung hai tab MCP servers và Skills khi tab tương ứng được mount. Hiệu ứng chỉ dùng opacity và translateY nhỏ, chia sẻ token thời lượng/easing/distance với toàn hệ thống; chế độ Reduced và Windows reduced-motion tiếp tục tắt animation thông qua override chung. Checker có assertion và negative fixtures cho selector, keyframe và distance. Chưa chạy checker/build/test/CI; chưa nghiệm thu bàn phím và reduced-motion trên Windows.
