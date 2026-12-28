@@ -463,8 +463,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .project-card-content p { margin: 0 0 13px; color: var(--text-faint); font-size: var(--type-metadata); }
 .project-card-meta { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text-faint); font-size: var(--type-metadata); }
 .project-card-meta span { display: flex; align-items: center; gap: 5px; }
-.project-create-card { min-height: 185px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
-.project-create-card:hover { border-color: #a9bee7; background: var(--surface); }
+.project-create-card { min-height: 185px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg); background: transparent; color: var(--color-text-secondary); cursor: pointer; transition: border-color var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard); }
+.project-create-card:hover { border-color: var(--accent); background: var(--surface); }
 .project-create-card > span { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; color: var(--accent); background: var(--accent-soft); }
 .project-create-card strong { color: var(--text); font-size: 11px; }
 .project-create-card small { color: var(--text-faint); font-size: var(--type-metadata); }
@@ -1516,7 +1516,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   border-color: transparent;
   background: transparent;
 }
-:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control, .icon-danger-button):disabled {
+:is(.titlebar-icon-button, .subtle-icon-button, .composer-icon-button, .window-control, .icon-danger-button, .extension-refresh):disabled {
   opacity: .5;
   cursor: not-allowed;
   box-shadow: none;
@@ -1548,4 +1548,14 @@ select:disabled {
 /* Hidden extension panels stay mounted as tab relationships targets, not visible content. */
 .extensions-workspace [role="tabpanel"][hidden] {
   display: none;
+}
+
+.extension-refresh:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.extension-refresh:disabled:hover {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
 }
