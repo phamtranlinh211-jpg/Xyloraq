@@ -1845,3 +1845,32 @@ button:disabled { cursor: not-allowed; }
   .page-state-notice { align-items: flex-start; flex-wrap: wrap; }
   .page-state-retry { margin-left: 46px; }
 }
+
+
+.page-heading-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(100%, 460px);
+  margin-top: 10px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+.page-heading-context > span {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-size: var(--type-metadata);
+  font-weight: 800;
+  letter-spacing: .65px;
+}
+.page-heading-context > strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: var(--type-metadata);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
