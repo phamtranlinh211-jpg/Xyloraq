@@ -2208,3 +2208,13 @@ Acceptance:
 - [x] Keep App's `showToast` callback interface and existing toast copy/timing; replace direct state mutation with the hook's dismiss/create functions.
 - [x] Extend the source-consistency checker with positive and negative fixtures for notification ownership and auto-dismiss behavior.
 - [!] Native/visual timing, repeated toast replacement and keyboard dismissal remain in the consolidated runtime pass.
+
+
+### P4 — Provider Hub ownership extraction (2026-12-28)
+- [x] Move provider-account, per-account model catalog, loading/error and catalog-generation state into src/hooks/useProviderHub.ts.
+- [x] Move account refresh/retry, model refresh, save, remove and default-account operations into the same domain hook; keep App.tsx as the composition root.
+- [x] Preserve per-account generation checks so a late model response cannot repopulate a removed account; preserve credential-configured filtering and selected-model cleanup on removal.
+- [x] Keep selectedModel itself in App.tsx, since Chat Composer and retry behavior consume it; pass its value/setter to the hook rather than duplicating selection state.
+- [x] Extend check-ui-consistency.mjs with hook ownership, stale-response, removal invalidation and selected-model cleanup contracts plus negative fixtures.
+
+**Boundary:** this is an ownership refactor; provider commands, payloads, error copy, credential checks, model ordering and UI props are unchanged. No provider state is claimed to render less often. The source checker/build/CI were not run; they remain in the single consolidated test pass.
