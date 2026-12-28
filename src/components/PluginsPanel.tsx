@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { McpApprovalRecord, McpServerRecord, McpToolRecord, SkillContent, SkillRecord } from "../lib/ipcTypes";
 import { invokeTyped } from "../lib/tauriCommands";
+import { errorText } from "../lib/errorText";
 import {
   AlertTriangle,
   Check,
@@ -30,12 +31,6 @@ interface PluginsPanelProps {
   runtimeReady: boolean;
   activeProjectId: string | null;
   onToast: (message: string) => void;
-}
-
-function errorText(error: unknown): string {
-  if (typeof error === "string") return error;
-  if (error instanceof Error) return error.message;
-  return String(error);
 }
 
 function formatDate(timestamp: number): string {
