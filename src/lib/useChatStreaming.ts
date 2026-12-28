@@ -9,6 +9,7 @@ import type {
   StreamDeltaEvent,
 } from "./types";
 import { errorText } from "./errorText";
+import { invokeTyped } from "./tauriCommands";
 
 interface UseChatStreamingOptions {
   activeConversationId: string | null;
@@ -83,12 +84,12 @@ export function useChatStreaming({
       const core = await import("@tauri-apps/api/core");
       invoke = core.invoke;
       if (!conversationId) {
-        const conversation = await invoke<ConversationSummary>("create_conversation", { projectId: activeProjectId });
+        const conversation = await invokeTyped(invoke, "create_conversation", { projectId: activeProjectId });
         conversationId = conversation.id;
         setActiveConversationId(conversationId);
       }
 
-      await invoke<void>("save_message", {
+      await invokeTyped(invoke, "save_message", {
         input: {
           id: userId,
           conversationId,
@@ -135,7 +136,7 @@ export function useChatStreaming({
       const previousWrite = persistWritesRef.current.get(assistantId) ?? Promise.resolve();
       const nextWrite = previousWrite
         .catch(() => undefined)
-        .then(() => invoke<void>("update_message", {
+        .then(() => invokeTyped(invoke, "update_message", {
           messageId: assistantId,
           content: nextContent,
           status,
@@ -180,7 +181,7 @@ export function useChatStreaming({
         if (event.payload.requestId !== requestId) return;
       });
 
-      await invoke<void>("send_provider_message", {
+      await invokeTyped(invoke, "send_provider_message", {
         request: {
           requestId,
           provider: selected.provider,
@@ -244,7 +245,7 @@ export function useChatStreaming({
     if (!activeRequestId) return;
     try {
       const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<boolean>("cancel_provider_request", { requestId: activeRequestId });
+      await invokeTyped(invoke, "cancel_provider_request", { requestId: activeRequestId });
     } catch (error) {
       onToast(`Could not stop the response: ${errorText(error)}`);
     }
