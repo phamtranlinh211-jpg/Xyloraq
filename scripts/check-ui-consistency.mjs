@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, toastHook, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
+export function validateUiConsistency({ version, app, appPreferences, toastHook, providerHubHook, styleEntry, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, providerHubPanel, styles, credentials, providers, readme, pageHeading, pageStateNotice }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -469,9 +469,11 @@ export function validateUiConsistency({ version, app, appPreferences, toastHook,
     'Sidebar navigation and selected project/conversation states must be announced semantically.');
   requireCheck(/description:\s*"Connect AI provider accounts, manage credentials and refresh the models available to each account\."/.test(secondaryPage),
     'The Accounts description must describe its current capabilities.');
-  requireCheck(app.includes('const [providerAccountsLoading, setProviderAccountsLoading] = useState(true)')
-    && app.includes('const [providerAccountsError, setProviderAccountsError] = useState<string | null>(null)')
-    && app.includes('setProviderAccountsError(errorText(error))')
+  requireCheck(app.includes('import { useProviderHub } from "./hooks/useProviderHub";')
+    && app.includes('} = useProviderHub({ showToast, selectedModel, setSelectedModel });')
+    && !app.includes('const [providerAccounts, setProviderAccounts]')
+    && !app.includes('const [models, setModels]')
+    && !app.includes('const refreshProviderModels = useCallback')
     && app.includes('onRetryProviderAccounts={retryProviderAccounts}')
     && secondaryPage.includes('accountsLoading={providerAccountsLoading}')
     && secondaryPage.includes('accountsError={providerAccountsError}')
@@ -481,7 +483,19 @@ export function validateUiConsistency({ version, app, appPreferences, toastHook,
     && providerHubPanel.includes('runtimeReady && !accountsLoading && !accountsError && accounts.length === 0')
     && providerHubPanel.includes('onRetry={onRetryAccounts}')
     && providerHubPanel.includes('!runtimeReady ? "Available in the native desktop app."'),
-    'Provider Hub must distinguish account-list loading, retryable errors and a confirmed empty list.');
+    'App must delegate Provider Hub account/catalog state to its hook while preserving loading, error and empty UI states.');
+  requireCheck(providerHubHook.includes('export function useProviderHub({')
+    && providerHubHook.includes('const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([])')
+    && providerHubHook.includes('const [models, setModels] = useState<AiModel[]>([])')
+    && providerHubHook.includes('const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map())')
+    && providerHubHook.includes('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;')
+    && providerHubHook.includes('if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue;')
+    && providerHubHook.includes('for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId)')
+    && providerHubHook.includes('const configured = accounts.filter((account) => account.credentialConfigured)')
+    && providerHubHook.includes('nextProviderCatalogGeneration(account.id);\n    await invoke<void>("remove_provider_account"')
+    && providerHubHook.includes('if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel("");')
+    && providerHubHook.includes('return {\n    providerAccounts,\n    providerAccountsLoading,\n    providerAccountsError,\n    models,'),
+    'Provider Hub hook must preserve per-account catalog generations, credential filtering, removal invalidation and selected-model cleanup.');
   requireCheck(/role="tablist"[^>]*onKeyDown=\{handleExtensionTabKeyDown\}/.test(pluginsPanel)
     && pluginsPanel.includes('ArrowRight') && pluginsPanel.includes('ArrowLeft')
     && pluginsPanel.includes('Home') && pluginsPanel.includes('End')
@@ -847,10 +861,12 @@ const imported = await invoke("import_library_files", { projectId: activeProject
   fixture.styleEntry = '@import "./tokens-base.css";\n@import "./shell-layout.css";\n@import "./feature-styles.css";\n@import "./shared-components.css";';
   fixture.toastHook = 'export function useToast() { const [toast, setToast] = useState<ToastMessage | null>(null); const showToast = useCallback((text: string) => setToast({ id: Date.now(), text }), []); const dismissToast = useCallback(() => setToast(null), []); window.setTimeout(() => setToast(null), 4200); return { toast, showToast, dismissToast }; }';
   fixture.app += 'import { useToast } from "./hooks/useToast"; const { toast, showToast, dismissToast } = useToast();';
+  fixture.app += 'import { useProviderHub } from "./hooks/useProviderHub"; const { providerAccounts, providerAccountsLoading, providerAccountsError, models, modelsLoadingByAccount, modelErrorsByAccount, refreshProviderModels, refreshProviderAccounts, retryProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderHub({ showToast, selectedModel, setSelectedModel }); onRetryProviderAccounts={retryProviderAccounts};';
+  fixture.providerHubHook = 'export function useProviderHub({ showToast, selectedModel, setSelectedModel }: UseProviderHubOptions) { const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([]); const [models, setModels] = useState<AiModel[]>([]); const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map()); if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length; if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue; for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId); const configured = accounts.filter((account) => account.credentialConfigured); nextProviderCatalogGeneration(account.id);\n    await invoke<void>("remove_provider_account", { provider: account.provider, accountId: account.id }); if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel(""); return { providerAccounts, providerAccountsLoading, providerAccountsError, models, modelsLoadingByAccount, modelErrorsByAccount, refreshProviderModels, refreshProviderAccounts, retryProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount }; }';
   fixture.pageHeading = 'className={`page-heading ${className}`.trim()} <h1>{title}</h1> page-heading-context';
   fixture.pageStateNotice = 'role={kind === "error" ? "alert" : "status"} aria-live={kind === "error" ? "assertive" : "polite"}';
   fixture.providerHubPanel = 'runtimeReady && accountsLoading; runtimeReady && accountsError; runtimeReady && !accountsLoading && !accountsError && accounts.length === 0; onRetry={onRetryAccounts}; !runtimeReady ? "Available in the native desktop app."';
-  fixture.app += 'const [providerAccountsLoading, setProviderAccountsLoading] = useState(true); const [providerAccountsError, setProviderAccountsError] = useState<string | null>(null); setProviderAccountsError(errorText(error)); onRetryProviderAccounts={retryProviderAccounts};';
+
   fixture.secondaryPage += 'accountsLoading={providerAccountsLoading} accountsError={providerAccountsError} onRetryAccounts={onRetryProviderAccounts} !runtimeReady ? "Native desktop runtime required"';
   fixture.agentTasksPage += 'const [loading, setLoading] = useState(true);';
   fixture.agentTasksPage += 'style={{ transform: `scaleX(${progress / 100})` }}';
@@ -870,6 +886,10 @@ const imported = await invoke("import_library_files", { projectId: activeProject
     ['App no longer delegates preferences to the focused hook', { ...fixture, app: fixture.app.replace('} = useAppPreferences();', '} = useLegacyPreferences();') }],
     ['App stores notification state outside the toast hook', { ...fixture, app: fixture.app.replace('const { toast, showToast, dismissToast } = useToast();', 'const [toast, setToast] = useState(null);') }],
     ['toast hook no longer auto-dismisses notifications', { ...fixture, toastHook: fixture.toastHook.replace('window.setTimeout(() => setToast(null), 4200);', '') }],
+    ['App bypasses the Provider Hub state hook', { ...fixture, app: fixture.app.replace('import { useProviderHub } from "./hooks/useProviderHub";', '') }],
+    ['Provider model refresh no longer rejects stale catalog responses', { ...fixture, providerHubHook: fixture.providerHubHook.replace('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;', '') }],
+    ['removed provider account no longer invalidates its catalog request', { ...fixture, providerHubHook: fixture.providerHubHook.replace('nextProviderCatalogGeneration(account.id);\n    await invoke<void>("remove_provider_account"', 'await invoke<void>("remove_provider_account"') }],
+    ['removed selected provider account leaves a stale model selection', { ...fixture, providerHubHook: fixture.providerHubHook.replace('if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel("");', '') }],
     ['stylesheet imports layers in a different cascade order', { ...fixture, styleEntry: fixture.styleEntry.replace('@import "./feature-styles.css";\n@import "./shared-components.css";', '@import "./shared-components.css";\n@import "./feature-styles.css";') }],
     ['motion preference persistence removed from preferences hook', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)', 'window.localStorage.setItem("motion", motionPreference)') }],
     ['stale title-bar version', { ...fixture, app: fixture.app.replace('"1.0.0"', '"0.9.7"') }],
@@ -1093,6 +1113,7 @@ const errors = validateUiConsistency({
   providerHubPanel: read('src/components/ProviderHubPanel.tsx'),
   appPreferences: read('src/hooks/useAppPreferences.ts'),
   toastHook: read('src/hooks/useToast.ts'),
+  providerHubHook: read('src/hooks/useProviderHub.ts'),
   styleEntry: read('src/styles/index.css'),
   styles: [
     'tokens-base.css',
