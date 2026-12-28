@@ -2019,3 +2019,13 @@ Chưa chạy test/build theo yêu cầu. Các trường hợp cần xác minh �
 **Kết luận audit:** không phát hiện `std::sync::MutexGuard` bị giữ qua `.await` trong các phạm vi đã kiểm tra. MCP giữ async client lock qua protocol/database awaits là một synchronization contract có chủ đích, không nên bỏ chỉ để giảm thời gian giữ lock. Chưa chứng minh deadlock-freedom dưới tải thực tế; vẫn cần lượt test concurrency và Windows runtime theo kế hoạch.
 
 **Typed IPC:** đã gom chuẩn hóa error string vào `src/lib/errorText.ts` cho App/chat/provider. Chưa tạo lớp wrapper tổng quát hoặc generated bindings vì hiện chưa có mapping kiểu lệnh đủ rõ để chứng minh nó tăng bảo đảm kiểu; làm wrapper mỏng chỉ chuyển tiếp `invoke` sẽ thêm abstraction nhưng không giảm sai lệch payload.
+
+
+### P4 — Native runtime bootstrap boundary — 28/12/2026
+
+Đã thêm `src/lib/useNativeRuntime.ts` và `src/lib/mapPersistedMessages.ts`:
+- Native runtime detection, storage/recovery initialization, project/conversation/attachment hydration, initial saved conversation restore và provider-status/account loading được chuyển vào hook.
+- `mapPersistedMessages` trở thành helper dùng chung giữa startup restore và thao tác mở conversation thủ công; trạng thái streaming lưu dở vẫn hiển thị như error với partial output được giữ nguyên.
+- Giữ active/unmount guard và trình tự gọi Tauri command cũ; App hiện tập trung vào shell/page routing, keyboard shortcut, search palette và điều phối các action domain.
+
+Chưa chạy build/test; cần xác minh Tauri initialization, browser-preview fallback, interrupted Agent recovery và unmount khi đang restore trong lượt kiểm tra tổng hợp.
