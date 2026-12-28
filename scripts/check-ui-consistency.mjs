@@ -138,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, appPreferences, workspacePersistence, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -451,6 +451,16 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
     && chatWorkspace.includes('window.matchMedia("(prefers-reduced-motion: reduce)").matches')
     && chatWorkspace.includes('behavior: reduceMotion ? "auto" : "smooth"'),
     'Chat auto-scroll must honor the in-app Reduced/Full preference as well as the operating-system setting.');
+  const expectedStyleImports = [
+    '@import "./tokens-base.css";',
+    '@import "./shell-components.css";',
+    '@import "./feature-styles.css";',
+    '@import "./motion-accessibility.css";',
+  ];
+  requireCheck(expectedStyleImports.every((entry) => stylesEntry.includes(entry))
+    && expectedStyleImports.every((entry, index) => index === 0 || stylesEntry.indexOf(expectedStyleImports[index - 1]) < stylesEntry.indexOf(entry))
+    && stylesEntry.trim().split(/\\r?\\n/).length === expectedStyleImports.length,
+    'The stylesheet entrypoint must import the four consolidated layers in their original cascade order.');
   requireCheck(styles.includes('--motion-fast: 120ms;')
     && styles.includes('--motion-normal: 160ms;')
     && styles.includes('--motion-slow: 220ms;')
@@ -492,6 +502,7 @@ export function validateUiConsistency({ version, app, appPreferences, workspaceP
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    stylesEntry: '@import "./tokens-base.css";\\n@import "./shell-components.css";\\n@import "./feature-styles.css";\\n@import "./motion-accessibility.css";',
     workspacePersistence: `export function resolveInitialWorkspaceSelection(projectList, conversationList) {
 const preferredConversationId = window.localStorage.getItem(LAST_CONVERSATION_STORAGE_KEY);
 const preferredProjectId = window.localStorage.getItem(LAST_PROJECT_STORAGE_KEY);
@@ -663,6 +674,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['task progress is not clamped', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100)))', 'Math.round((task.completedSteps / task.stepCount) * 100)') }],
     ['chat Full motion preference cannot override OS', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('motionPreference !== "full" && ', '') }],
     ['dialog backdrop blur reintroduced', { ...fixture, styles: `${fixture.styles}\\n.dialog-backdrop { backdrop-filter: blur(4px); }` }],
+    ['stylesheet feature layer import missing', { ...fixture, stylesEntry: fixture.stylesEntry.replace('@import "./feature-styles.css";\\n', '') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
     ['fuzzy match fallback unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('token.length >= 3', 'token.length > 100') }],
@@ -739,7 +751,13 @@ const errors = validateUiConsistency({
   sidebar: read('src/components/Sidebar.tsx'),
   chatWorkspace: read('src/components/ChatWorkspace.tsx'),
   pluginsPanel: read('src/components/PluginsPanel.tsx'),
-  styles: read('src/styles/index.css'),
+  styles: [
+    'tokens-base.css',
+    'shell-components.css',
+    'feature-styles.css',
+    'motion-accessibility.css',
+  ].map((file) => read(`src/styles/${file}`)).join("\\n"),
+  stylesEntry: read('src/styles/index.css'),
   credentials: read('src-tauri/src/credentials.rs'),
   providers: read('src-tauri/src/providers/mod.rs'),
   readme: read('README.md'),
