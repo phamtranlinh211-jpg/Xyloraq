@@ -1067,4 +1067,4 @@ Sau rà soát, selector dark-only còn lại ngoài phần khai báo palette là
 
 Không thay đổi proposal payload, command preview, approval TTL 90 giây, backend prepared-check validation hoặc execute path. Dialog chỉ chạy command sau khi người dùng nhấn nút explicit Approve and run như trước.
 
-**Giới hạn:** chưa xác nhận keyboard/screen-reader interaction trên Windows desktop. Trong lúc prepareCheck còn bận, focus fallback có thể nằm ở dialog container cho đến khi nút Cancel sẵn sàng; walkthrough thực tế cần xác nhận không có focus flicker gây khó chịu.
+**Giới hạn:** chưa xác nhận keyboard/screen-reader interaction trên Windows desktop. Source chỉ ghi nhận Tab/Escape/focus return; cần walkthrough thực tế để kiểm tra không có focus loss, sai thứ tự điều hướng hoặc tác động bất ngờ với các control khác.
