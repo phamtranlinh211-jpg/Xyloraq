@@ -10,8 +10,7 @@ interface UseSearchPaletteActionsOptions {
   startNewChat: () => Promise<void>;
   setSidebarCollapsed: Dispatch<SetStateAction<boolean>>;
   stopMessage: () => Promise<void>;
-  openProject: (projectId: string) => Promise<void>;
-  setActivePage: Dispatch<SetStateAction<Page>>;
+  openProjectInTerminal: (projectId: string) => Promise<void>;
   returnToPersonalWorkspace: () => void;
   navigate: (page: Page) => void;
   importLibraryFiles: () => Promise<void>;
@@ -27,8 +26,7 @@ export function useSearchPaletteActions({
   startNewChat,
   setSidebarCollapsed,
   stopMessage,
-  openProject,
-  setActivePage,
+  openProjectInTerminal,
   returnToPersonalWorkspace,
   navigate,
   importLibraryFiles,
@@ -104,8 +102,7 @@ export function useSearchPaletteActions({
     } else if (actionId === "stop-response") {
       void stopMessage();
     } else if (actionId === "open-project-terminal" && activeProjectId) {
-      void openProject(activeProjectId)
-        .then(() => setActivePage("terminal"))
+      void openProjectInTerminal(activeProjectId)
         .catch((error) => onToast(`Could not open the current project in Terminal: ${errorText(error)}`));
     } else if (actionId === "return-personal-workspace") {
       returnToPersonalWorkspace();
@@ -125,8 +122,7 @@ export function useSearchPaletteActions({
     setSidebarCollapsed,
     stopMessage,
     activeProjectId,
-    openProject,
-    setActivePage,
+    openProjectInTerminal,
     returnToPersonalWorkspace,
     navigate,
     importLibraryFiles,
