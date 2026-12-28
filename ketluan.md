@@ -2140,3 +2140,9 @@ Chưa chạy TypeScript build/typecheck hoặc checker theo kế hoạch hoãn t
 Checker `scripts/check-ui-consistency.mjs` đã được tăng cường: so sánh tập lệnh Rust `generate_handler!` và `TauriCommandMap` theo cả hai chiều, phát hiện lệnh thiếu contract, contract thừa và tên bị trùng. Synthetic fixture giờ tự tạo Rust handler list từ typed map fixture; có negative fixture riêng cho contract không được Rust đăng ký.
 
 Đây chỉ là kiểm tra parity tên lệnh. Nó không thay thế TypeScript compiler trong việc chứng minh kiểu arguments/results khớp chữ ký Rust; vẫn để typecheck/build cho lượt xác minh tổng hợp.
+
+
+### P4 — Checker fixture parser correction — 28/12/2026
+
+Đã sửa parser đọc `TauriCommandMap` để nhận cả source nhiều dòng lẫn synthetic fixture rút gọn; fixture Rust handler hiện được sinh từ các tên command parse được. Đồng thời đánh lại số slice 20/21 để không trùng với P4 slice 19 Search Palette actions đã có trước đó.
+Chỉ sửa source/checker fixture; chưa chạy self-test theo yêu cầu hoãn kiểm tra.
