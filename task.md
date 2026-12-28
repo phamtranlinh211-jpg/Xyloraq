@@ -2218,3 +2218,13 @@ Acceptance:
 - [x] Extend check-ui-consistency.mjs with hook ownership, stale-response, removal invalidation and selected-model cleanup contracts plus negative fixtures.
 
 **Boundary:** this is an ownership refactor; provider commands, payloads, error copy, credential checks, model ordering and UI props are unchanged. No provider state is claimed to render less often. The source checker/build/CI were not run; they remain in the single consolidated test pass.
+
+
+### P4 — Workspace records ownership extraction (2026-12-28)
+- [x] Move Projects, Conversations and Library attachment record state into src/hooks/useWorkspaceRecords.ts.
+- [x] Move the three native refresh callbacks and the combined retry flow into the hook.
+- [x] Move workspace restore-complete/error state into the hook; expose record hydration, restore completion and error-reporting callbacks for the startup orchestrator.
+- [x] Keep active project/conversation IDs, selected-record resolution, message hydration and interrupted-message recovery in App.tsx.
+- [x] Extend check-ui-consistency.mjs to guard workspace hook ownership, all three refresh paths, retry coverage and startup restore completion.
+
+**Boundary:** native command names/arguments, list return values, local-storage ID selection, message restoration and user-facing toast copy are unchanged. The app shell still coordinates startup; the hook owns workspace record data and its refresh lifecycle. No checker/build/CI was run.
