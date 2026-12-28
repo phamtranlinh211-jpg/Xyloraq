@@ -439,16 +439,16 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, se
     && searchPaletteHook.includes('event.key !== "Tab"')
     && searchPaletteHook.includes('if (returnTarget?.isConnected) returnTarget.focus();'),
     'Search Palette state, keyboard navigation, focus trap and return-focus lifecycle must be owned by useSearchPalette.');
-  requireCheck(app.includes('button[data-search-result="true"]:not([disabled])')
-    && app.includes('event.key === "ArrowDown"')
-    && app.includes('event.key === "ArrowUp"')
-    && app.includes('event.key === "Home"')
-    && app.includes('event.key === "End"')
-    && app.includes('results[nextIndex].focus()')
-    && app.includes('event.key === "Enter" && document.activeElement === searchInputRef.current')
-    && /const firstResult = activeDialog\.querySelector<HTMLButtonElement>\(\s*'button\[data-search-result="true"\]:not\(\[disabled\]\)'\s*,?\s*\)/s.test(app)
-    && app.includes('firstResult.click()')
-    && app.includes('if (event.isComposing || event.keyCode === 229) return;')
+  requireCheck(searchPaletteHook.includes('button[data-search-result="true"]:not([disabled])')
+    && searchPaletteHook.includes('event.key === "ArrowDown"')
+    && searchPaletteHook.includes('event.key === "ArrowUp"')
+    && searchPaletteHook.includes('event.key === "Home"')
+    && searchPaletteHook.includes('event.key === "End"')
+    && searchPaletteHook.includes('results[nextIndex].focus()')
+    && searchPaletteHook.includes('event.key === "Enter" && document.activeElement === searchInputRef.current')
+    && /const firstResult = activeDialog\.querySelector<HTMLButtonElement>\(\s*'button\[data-search-result="true"\]:not\(\[disabled\]\)'\s*,?\s*\)/s.test(searchPaletteHook)
+    && searchPaletteHook.includes('firstResult.click()')
+    && searchPaletteHook.includes('if (event.isComposing || event.keyCode === 229) return;')
     && searchPalette.includes('data-search-result="true" onClick={() => onNavigate(page)}')
     && searchPalette.includes('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
