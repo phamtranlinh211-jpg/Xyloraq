@@ -14,11 +14,19 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { ConversationSummary, Page, ProjectRecord } from "../lib/types";
+
+const MIN_SIDEBAR_WIDTH = 224;
+const MAX_SIDEBAR_WIDTH = 360;
+const SIDEBAR_RESIZE_STEP = 8;
+const SIDEBAR_RESIZE_LARGE_STEP = 24;
 
 interface SidebarProps {
   activePage: Page;
   collapsed: boolean;
+  expandedWidth: number;
+  onExpandedWidthChange: (width: number) => void;
   onNavigate: (page: Page) => void;
   onNewChat: () => void;
   onSelectConversation: (conversationId: string) => void;
@@ -48,6 +56,8 @@ const mainNavigation: NavEntry[] = [
 export default function Sidebar({
   activePage,
   collapsed,
+  expandedWidth,
+  onExpandedWidthChange,
   onNavigate,
   onNewChat,
   onSelectConversation,
@@ -58,7 +68,48 @@ export default function Sidebar({
   conversations,
   projects,
 }: SidebarProps) {
+  const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (collapsed) return;
+    let nextWidth: number | null = null;
+    const step = event.shiftKey ? SIDEBAR_RESIZE_LARGE_STEP : SIDEBAR_RESIZE_STEP;
+    if (event.key === "ArrowLeft" || event.key === "ArrowDown") nextWidth = expandedWidth - step;
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") nextWidth = expandedWidth + step;
+    if (event.key === "Home") nextWidth = MIN_SIDEBAR_WIDTH;
+    if (event.key === "End") nextWidth = MAX_SIDEBAR_WIDTH;
+    if (nextWidth === null) return;
+    event.preventDefault();
+    onExpandedWidthChange(Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, nextWidth)));
+  };
+
+  const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (collapsed || event.button !== 0) return;
+    const sidebarElement = event.currentTarget.previousElementSibling;
+    if (!(sidebarElement instanceof HTMLElement)) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    onExpandedWidthChange(Math.min(
+      MAX_SIDEBAR_WIDTH,
+      Math.max(MIN_SIDEBAR_WIDTH, event.clientX - sidebarElement.getBoundingClientRect().left),
+    ));
+  };
+
+  const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (collapsed || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const sidebarElement = event.currentTarget.previousElementSibling;
+    if (!(sidebarElement instanceof HTMLElement)) return;
+    onExpandedWidthChange(Math.min(
+      MAX_SIDEBAR_WIDTH,
+      Math.max(MIN_SIDEBAR_WIDTH, event.clientX - sidebarElement.getBoundingClientRect().left),
+    ));
+  };
+
+  const handleResizePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
   return (
+    <>
     <aside id="main-sidebar" className={`sidebar ${collapsed ? "sidebar-collapsed" : ""}`} aria-label="Application sidebar">
       <div className="sidebar-scroll-area">
         <div className="sidebar-top-brand">
@@ -186,5 +237,24 @@ export default function Sidebar({
         </button>
       </div>
     </aside>
+    <div
+      className="sidebar-resize-handle"
+      role="separator"
+      aria-label="Resize sidebar"
+      aria-orientation="vertical"
+      aria-valuemin={MIN_SIDEBAR_WIDTH}
+      aria-valuemax={MAX_SIDEBAR_WIDTH}
+      aria-valuenow={expandedWidth}
+      aria-valuetext={`${expandedWidth} pixels`}
+      tabIndex={collapsed ? -1 : 0}
+      title="Resize sidebar (arrow keys; Shift for larger steps)"
+      onKeyDown={handleResizeKeyDown}
+      onPointerDown={handleResizePointerDown}
+      onPointerMove={handleResizePointerMove}
+      onPointerUp={handleResizePointerEnd}
+      onPointerCancel={handleResizePointerEnd}
+      onDoubleClick={() => onExpandedWidthChange(256)}
+    />
+    </>
   );
 }
