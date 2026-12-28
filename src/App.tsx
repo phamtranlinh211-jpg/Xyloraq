@@ -1456,6 +1456,7 @@ export default function App() {
               />
             ) : activePage !== "terminal" ? (
               <SecondaryPage
+                key={activePage}
                 page={activePage}
                 dark={dark}
                 themePreference={themePreference}
