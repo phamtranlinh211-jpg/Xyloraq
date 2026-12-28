@@ -2315,3 +2315,12 @@ Provider Hub test xác nhận API key input có `type=password`, accessible name
 Đã thêm SSR test cho Settings: Theme/Motion vẫn hiển thị lựa chọn system; năm thao tác database (backup, integrity, verify, restore, cancel) bị disable khi runtime chưa sẵn sàng; Check/Install update bị disable khi runtime/feed chưa cấu hình. Test cũng kiểm tra trạng thái fallback của Credential store, database, native core, version và `active=false` trả markup rỗng.
 
 Các database/updater callbacks là stub chỉ trả Promise, SSR không gọi chúng. Checker có guard/negative fixture. Chưa chạy bất kỳ test, checker, build hay typecheck nào; hoạt động SQLite/updater thật vẫn thuộc native integration QA.
+
+
+### P5 — Projects disclosure and Library metadata-only tests — 28/12/2026
+
+Projects page đã được bổ sung `aria-expanded`/`aria-controls` cho cả nút New project và Create your first project; form luôn mounted với `id=project-create-form`, liên kết heading `project-create-title`, dùng `hidden` khi đóng. CSS `[hidden]` đã mở rộng để form Projects không bị style layout ghi đè.
+
+Component SSR tests kiểm tra Projects empty state, thông báo việc đăng ký folder không tự cấp quyền Agent, form closed nhưng target tồn tại/liên kết đúng và `active=false` trả rỗng. Library tests kiểm tra trạng thái empty/populated, thông điệp metadata-only, file gốc ở nguyên vị trí, kích thước 1.5 KB, accessible name cho remove và inactive output. Không gọi folder picker/file import/remove callbacks.
+
+Checker có source guard và negative fixtures cho form disclosure Projects và coverage Library. Không chạy tests/checker/build/typecheck; native file/folder flows vẫn chờ QA tổng hợp.

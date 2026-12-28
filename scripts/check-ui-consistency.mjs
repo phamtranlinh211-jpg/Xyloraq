@@ -778,6 +778,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTests.includes('test("Computer Control remains disabled until the native runtime is ready')
     && componentTests.includes('test("Provider Hub keeps API keys masked')
     && componentTests.includes('test("Settings disables native database and updater actions without a ready runtime')
+    && componentTests.includes('test("Projects keeps its creation disclosure target mounted')
+    && componentTests.includes('test("Library keeps file references metadata-only')
     && componentTestRuntime.includes("async function copy(relativePath)")
     && componentTestRuntime.includes("copyFile(sourcePath, outputPath)")
     && componentTestRuntime.includes("specifier.endsWith(\\".mjs\\")")
@@ -801,6 +803,13 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTests.includes("renderToStaticMarkup"),
     'The dependency-free Node suite must cover presentation components, capped search results and safe focus fallback using the existing TypeScript dependency.');
 
+  requireCheck(projectsPage.includes('aria-expanded={projectFormOpen}')
+    && projectsPage.includes('aria-controls="project-create-form"')
+    && projectsPage.includes('<form id="project-create-form"')
+    && projectsPage.includes('aria-labelledby="project-create-title"')
+    && projectsPage.includes('hidden={!projectFormOpen}')
+    && styles.includes('.project-form-card[hidden], .task-create-card[hidden], .extension-form-card[hidden] { display: none !important; }'),
+    'The Project creation disclosure must expose expanded state, a stable labelled form target and a reliable hidden style.');
   requireCheck(sidebar.includes('aria-label="New chat"')
     && sidebar.includes('aria-label="Application sidebar"')
     && sidebar.includes('aria-label={label}')
@@ -1084,7 +1093,7 @@ if (process.argv.includes('--self-test')) {
     dialogKeyboard: 'export function dismissDialogOnEscape(event) { if (event.key !== "Escape") return false; event.preventDefault(); event.stopPropagation(); return true; } export function trapDialogTab(event, dialog, activeElement) { if (event.key !== "Tab") return false; return dialog.querySelectorAll("button:not([disabled])"); }',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
     componentTestRuntime: "import * as ts from \"typescript\"; await mkdtemp(); ts.transpileModule(source); const isComponent = relativePath.startsWith(\"src/components/\") && relativePath.endsWith(\".tsx\"); const isLibraryModule = relativePath.startsWith(\"src/lib/\") && relativePath.endsWith(\".ts\"); if ((!isComponent && !isLibraryModule) || relativePath.includes(\"..\")) throw new Error(); async function copy(relativePath) { if (!relativePath.startsWith(\"src/lib/\") || !relativePath.endsWith(\".mjs\") || relativePath.includes(\"..\")) throw new Error(); copyFile(sourcePath, outputPath); } const outputText = result.outputText.replace((match, prefix, specifier, suffix) => `${prefix}${specifier.endsWith(\".mjs\") ? specifier : `${specifier}.mjs`}${suffix}`); await rm(runtimeRoot);",
-    componentTests: "test(\"TitleBar exposes named window controls\"); test(\"Sidebar keeps collapsed navigation names\"); test(\"Search Palette labels its dialog\"); test(\"Search Palette handles closed and no-result states\"); test(\"Agent Tasks renders an accessible empty state\"); test(\"Skills renders inactive, empty, warning and trust/preview states\"); test(\"Search result model ranks all domains\"); result.filteredSearchProjects.length, 6; result.filteredSearchConversations.length, 8; result.filteredSearchActions.length, 9; buildSearchPaletteResults(); test(\"Focus restoration rejects invalid targets\"); canReceiveFocus(null); restoreFocus(invalid, fallback); test(\"Component test runtime rejects unapproved paths\"); test(\"Computer Control remains disabled until the native runtime is ready\"); test(\"Provider Hub keeps API keys masked and cannot submit an empty key\"); test(\"Settings disables native database and updater actions without a ready runtime\"); renderToStaticMarkup();",
+    componentTests: "test(\"TitleBar exposes named window controls\"); test(\"Sidebar keeps collapsed navigation names\"); test(\"Search Palette labels its dialog\"); test(\"Search Palette handles closed and no-result states\"); test(\"Agent Tasks renders an accessible empty state\"); test(\"Skills renders inactive, empty, warning and trust/preview states\"); test(\"Search result model ranks all domains\"); result.filteredSearchProjects.length, 6; result.filteredSearchConversations.length, 8; result.filteredSearchActions.length, 9; buildSearchPaletteResults(); test(\"Focus restoration rejects invalid targets\"); canReceiveFocus(null); restoreFocus(invalid, fallback); test(\"Component test runtime rejects unapproved paths\"); test(\"Projects keeps its creation disclosure target mounted\"); test(\"Library keeps file references metadata-only\"); test(\"Computer Control remains disabled until the native runtime is ready\"); test(\"Provider Hub keeps API keys masked and cannot submit an empty key\"); test(\"Settings disables native database and updater actions without a ready runtime\"); renderToStaticMarkup();",
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
 <div className="terminal-page-layer" style={{ display: activePage === "terminal" ? "flex" : "none" }}><TerminalWorkspace {...terminal} /></div>`,
@@ -1228,7 +1237,7 @@ if (!active) return null;
 <strong>Motion</strong><small>Full motion overrides the Windows reduced-motion preference.</small>
 <select aria-label="Motion preference" value={motionPreference}><option value="system">Follow system</option><option value="reduced">Reduced</option><option value="full">Full</option></select>
 ` ,
-    projectsPage: `export interface ProjectsPageProps { active: boolean; projects: ProjectRecord[]; runtimeReady: boolean; onChooseProjectFolder: () => Promise<WorkspaceFolder | null>; onCreateProject: (name: string, rootPath: string, instructions: string) => Promise<ProjectRecord>; onSelectProject: (projectId: string) => Promise<void>; }
+    projectsPage: `export interface ProjectsPageProps { active: boolean; projects: ProjectRecord[]; runtimeReady: boolean; onChooseProjectFolder: () => Promise<WorkspaceFolder | null>; onCreateProject: (name: string, rootPath: string, instructions: string) => Promise<ProjectRecord>; onSelectProject: (projectId: string) => Promise<void>; <button aria-expanded={projectFormOpen} aria-controls="project-create-form">New project</button><form id="project-create-form" aria-labelledby="project-create-title" hidden={!projectFormOpen}><strong id="project-create-title">Create a project</strong></form>`,
 export default function ProjectsPage({ active, projects, runtimeReady, onToast, onChooseProjectFolder, onCreateProject, onSelectProject }: ProjectsPageProps) {
 const [projectFormOpen, setProjectFormOpen] = useState(false);
 async function chooseFolder() { const folder = await onChooseProjectFolder(); if (folder) setSelectedFolder(folder); }
@@ -1496,6 +1505,8 @@ if (!active) return null;
     ['component suite drops Computer Control safe-default coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Computer Control remains disabled until the native runtime is ready\")', '') }],
     ['component suite drops Provider Hub masked-credential coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Provider Hub keeps API keys masked and cannot submit an empty key\")', '') }],
     ['component suite drops Settings disabled-native-action coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\\"Settings disables native database and updater actions without a ready runtime\\")', '') }],
+    ['Projects form disclosure loses expanded state', { ...fixture, projectsPage: fixture.projectsPage.replace('aria-expanded={projectFormOpen}', '') }],
+    ['Library component test drops metadata-only coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Library keeps file references metadata-only\")', '') }],
   ];
   const validFixtureErrors = validateUiConsistency(fixture);
   if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);

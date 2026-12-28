@@ -71,14 +71,13 @@ export default function ProjectsPage({
     <>
       <div className="section-toolbar">
         <div className="toolbar-label">{projects.length} saved project{projects.length === 1 ? "" : "s"} · Local metadata</div>
-        <button className="primary-button" type="button" onClick={() => setProjectFormOpen((open) => !open)}>
+        <button className="primary-button" type="button" onClick={() => setProjectFormOpen((open) => !open)} aria-expanded={projectFormOpen} aria-controls="project-create-form">
           <Plus size={16} /> New project
         </button>
       </div>
 
-      {projectFormOpen && (
-        <form className="project-form-card" onSubmit={submitProject}>
-          <div className="project-form-heading"><FolderPlus size={17} /><div><strong>Create a project</strong><small>Register a folder on this computer. Project files will remain where they are.</small></div></div>
+      <form id="project-create-form" className="project-form-card" aria-labelledby="project-create-title" onSubmit={submitProject} hidden={!projectFormOpen}>
+          <div className="project-form-heading"><FolderPlus size={17} /><div><strong id="project-create-title">Create a project</strong><small>Register a folder on this computer. Project files will remain where they are.</small></div></div>
           <label htmlFor="project-name">Project name</label>
           <input id="project-name" value={projectName} maxLength={120} onChange={(event) => setProjectName(event.target.value)} placeholder="e.g. My application" required />
           <label htmlFor="project-instructions">Project notes</label>
@@ -99,8 +98,7 @@ export default function ProjectsPage({
             <button className="secondary-button" type="button" onClick={() => { setProjectFormOpen(false); setSelectedFolder(null); setProjectName(""); setProjectInstructions(""); }}>Cancel</button>
             <button className="primary-button" type="submit" disabled={projectBusy || !selectedFolder || !projectName.trim()}>{projectBusy ? "Saving..." : "Create project"}</button>
           </div>
-        </form>
-      )}
+      </form>
 
       {projects.length ? (
         <div className="project-grid">
@@ -123,7 +121,7 @@ export default function ProjectsPage({
           <div className="empty-page-icon"><Folder size={23} /></div>
           <h3>No projects yet</h3>
           <p>Create a project by selecting an existing folder. Xyloraq stores its metadata but does not copy or modify project files in this release.</p>
-          <button className="secondary-button" type="button" onClick={() => setProjectFormOpen(true)}><Plus size={15} /> Create your first project</button>
+          <button className="secondary-button" type="button" onClick={() => setProjectFormOpen(true)} aria-expanded={projectFormOpen} aria-controls="project-create-form"><Plus size={15} /> Create your first project</button>
         </div>
       )}
       <div className="subtle-note"><HardDrive size={15} /> Project records are stored locally. Registering a folder does not grant an AI agent file access.</div>

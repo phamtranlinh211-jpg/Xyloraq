@@ -11,7 +11,7 @@ await runtime.copy("src/lib/paletteSearch.mjs");
 await runtime.load("src/lib/tauriCommands.ts");
 await runtime.load("src/lib/errorText.ts");
 const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
-const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
+const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { default: ProjectsPage }, { default: LibraryPage }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
   runtime.load("src/components/TitleBar.tsx"),
   runtime.load("src/components/Sidebar.tsx"),
   runtime.load("src/components/SearchPalette.tsx"),
@@ -20,6 +20,8 @@ const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, 
   runtime.load("src/components/ComputerControlPanel.tsx"),
   runtime.load("src/components/ProviderHubPanel.tsx"),
   runtime.load("src/components/SettingsPage.tsx"),
+  runtime.load("src/components/ProjectsPage.tsx"),
+  runtime.load("src/components/LibraryPage.tsx"),
   runtime.load("src/lib/searchPaletteModel.ts"),
   runtime.load("src/lib/focusManagement.ts"),
 ]);
@@ -584,4 +586,54 @@ test("Settings disables native database and updater actions without a ready runt
   assert.match(markup, /Not detected/);
   assert.match(markup, /v1\\.0\\.0/);
   assert.equal(renderToStaticMarkup(React.createElement(SettingsPage, { ...props, active: false })), "");
+});
+
+
+test("Projects keeps its creation disclosure target mounted and linked to its heading", () => {
+  const props = {
+    active: true,
+    projects: [],
+    runtimeReady: false,
+    onToast: () => {},
+    onChooseProjectFolder: async () => null,
+    onCreateProject: async () => { throw new Error("Unexpected render-time project creation"); },
+    onSelectProject: async () => {},
+  };
+  const markup = renderToStaticMarkup(React.createElement(ProjectsPage, props));
+
+  assert.match(markup, /No projects yet/);
+  assert.match(markup, /Registering a folder does not grant an AI agent file access/);
+  assert.match(markup, /aria-expanded="false"[^>]*aria-controls="project-create-form"/);
+  assert.match(markup, /id="project-create-form"[^>]*aria-labelledby="project-create-title"[^>]*hidden=""/);
+  assert.match(markup, /id="project-create-title"/);
+  assert.equal(renderToStaticMarkup(React.createElement(ProjectsPage, { ...props, active: false })), "");
+});
+
+test("Library keeps file references metadata-only in empty and populated states", () => {
+  const props = {
+    active: true,
+    attachments: [],
+    onToast: () => {},
+    onImportFiles: async () => {},
+    onRemoveAttachment: async () => {},
+  };
+  const emptyMarkup = renderToStaticMarkup(React.createElement(LibraryPage, props));
+  assert.match(emptyMarkup, /Metadata only/);
+  assert.match(emptyMarkup, /files are not copied, indexed or uploaded to an AI provider/);
+  assert.match(emptyMarkup, /Original files stay in place/);
+  assert.match(emptyMarkup, /Local metadata/);
+  assert.equal(renderToStaticMarkup(React.createElement(LibraryPage, { ...props, active: false })), "");
+
+  const populatedMarkup = renderToStaticMarkup(React.createElement(LibraryPage, {
+    ...props,
+    attachments: [{
+      id: "attachment-1",
+      displayName: "notes.txt",
+      filePath: "C:\\Work\\notes.txt",
+      sizeBytes: 1536,
+    }],
+  }));
+  assert.match(populatedMarkup, /notes\\.txt/);
+  assert.match(populatedMarkup, /1\\.5 KB/);
+  assert.match(populatedMarkup, /aria-label="Remove notes\\.txt from Library"/);
 });

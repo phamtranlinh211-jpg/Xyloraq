@@ -2432,3 +2432,14 @@ Acceptance:
 - [!] No tests/checker/build/typecheck were run; actual updater and database operation flows remain native QA work.
 
 **Boundary:** the Settings test uses inert promise-returning callback stubs; SSR does not call them and performs no database/update operation.
+
+
+#### P5 slice 12 — Projects disclosure and Library metadata-only tests — 28/12/2026
+- [x] Add `aria-expanded` and `aria-controls` to both Project creation triggers.
+- [x] Keep the Project form mounted with a stable ID, link it to its heading and hide it reliably when closed.
+- [x] Add SSR contracts for Projects empty state, access-boundary messaging and linked closed form.
+- [x] Add Library SSR contracts for empty/populated metadata-only states, preserved file-size formatting, accessible remove names and inactive output.
+- [x] Extend checker source guards and negative fixtures for the Project disclosure and Library metadata-only contract.
+- [!] No tests/checker/build/typecheck were run; actual folder picker, project creation, file import and remove callbacks remain native/application interaction tests.
+
+**Boundary:** the Project form still registers an existing folder and does not grant Agent file permissions. Library continues to store references/metadata only; no file content is copied, indexed, uploaded or read by these SSR tests.
