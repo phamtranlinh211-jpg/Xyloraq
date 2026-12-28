@@ -888,3 +888,10 @@ Tiếp tục P1 theo từng nhóm component: trước tiên chuẩn hóa control
 **Giới hạn còn lại:** theme preference mặc định là Light và chưa được lưu qua restart; lưu theme/sidebar/workspace preferences vẫn thuộc P2. Chưa có riêng tùy chọn Reduced/Full trong Xyloraq; hiện tuân theo OS request. CSS forced-colors và system-follow cần xác nhận bằng Windows desktop thật trước khi khẳng định accessibility acceptance.
 
 **CI và lỗi chuyển tiếp:** workflow Quality checks #138 phát hiện App đã truyền themePreference trước khi SecondaryPage props được cập nhật; đây là trạng thái commit chuyển tiếp. Workflow #139 tiếp tục phát hiện import ChevronRight không còn dùng sau khi thay nút theme; đã xóa import trong SecondaryPage.tsx ở commit af44f28. Các workflow trước khi dọn import không được tính là PASS. Chờ workflow chạy trên source đã đồng bộ sau commit này để xác nhận cuối.
+
+
+### P1 — Action button readability pass — 28/12/2026
+
+- Primary, secondary and quiet-danger action buttons now use the 11 px shared metadata token rather than fixed 10 px values.
+- Compact database action buttons and provider account-row actions also use the same 11 px token; their existing height (29–30 px), padding and wrapping behavior are retained.
+- This is deliberately limited to action labels. Remaining form fields, page-specific labels and metadata will be migrated in smaller groups after reviewing their actual roles and layout.
