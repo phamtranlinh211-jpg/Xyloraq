@@ -2150,3 +2150,21 @@ P3 source implementation đã khép lại:
 **Giới hạn:** typed map hiện chỉ bao phủ nhóm command của App + Provider Hub + Workspace records, chưa phải migration toàn bộ component IPC của dự án. Các feature component và Rust async/lock-scope audit vẫn cần rà tiếp. Không tuyên bố đây là kiểm tra compile đã qua.
 
 **Kiểm thử:** không chạy UI checker/self-test, TypeScript/Vite build, CI hay Windows build theo yêu cầu gom vào một lượt tổng hợp. Typed command integration và mọi contract mới vẫn chưa được compiler xác nhận.
+
+
+## P4 — Bổ sung typed IPC cho component gọn (28/12/2026)
+
+Đã chuyển thêm:
+
+- src/components/ProjectPermissionPanel.tsx: get_project_permissions và set_project_permissions đi qua loadNativeBridge; giữ nguyên projectId/readAccess/writeAccess, state permissions và thông báo.
+- src/components/SecondaryPage.tsx: install_signed_update đi qua loadNativeBridge; giữ package updater cho check/download và event tiến độ như hiện tại.
+
+Đã bổ sung ba contracts tương ứng vào NativeCommandMap và source guard/negative fixtures cho hai component.
+
+**Rà soát phạm vi còn lại:** bốn component vẫn import Tauri core trực tiếp và còn nhiều command đặc thù:
+- AgentTasksPage.tsx: task/plan/run/action/approval commands.
+- ComputerControlPanel.tsx: status, enable/disable, capture, inspect, prepare/approve/discard và emergency stop.
+- PluginsPanel.tsx: MCP server/tool/approval và Skills discovery/state.
+- TerminalWorkspace.tsx: terminal session/input/resize và project checks/Git inspection.
+
+Không gom các lệnh này vào map bằng any/unknown chỉ để tạo cảm giác đã typed. Cần đối chiếu từng feature type và Rust payload/result trước khi migration. Đây là phần còn mở trong P4.
