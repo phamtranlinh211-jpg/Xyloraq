@@ -120,3 +120,11 @@ export interface AgentRunSnapshot {
   message: string;
   updatedAt: number;
 }
+
+
+export interface AgentRunStartResult {
+  runId: string;
+  taskId: string;
+  maxActions: number;
+  status: string;
+}
