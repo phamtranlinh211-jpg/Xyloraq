@@ -4,6 +4,7 @@ import PluginsPanel from "./PluginsPanel";
 import ProjectsPage, { type ProjectsPageProps } from "./ProjectsPage";
 import LibraryPage, { type LibraryPageProps } from "./LibraryPage";
 import SettingsPage, { type SettingsPageProps } from "./SettingsPage";
+import PageHeading from "./PageHeading";
 import type { AiModel, Page, ProviderAccount, SaveProviderAccountInput } from "../lib/types";
 
 interface SecondaryPageProps {
@@ -74,11 +75,7 @@ export default function SecondaryPage({
   return (
     <div className="secondary-page">
       <div className="secondary-page-scroll">
-        <div className="secondary-page-heading">
-          <span className="eyebrow">{meta.eyebrow}</span>
-          <h1>{meta.title}</h1>
-          <p>{meta.description}</p>
-        </div>
+        <PageHeading eyebrow={meta.eyebrow} title={meta.title} description={meta.description} />
 
         {page === "accounts" && (
           <>
