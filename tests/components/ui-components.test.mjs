@@ -142,6 +142,7 @@ test("Sidebar keeps collapsed navigation names and selection state accessible", 
     conversations: ["conversation-1"],
     cleared: 1,
     newChats: 1,
+    widths: [264, 232, 224, 360],
   });
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, props)), /aria-label="Open project Xyloraq"/);
 });
