@@ -1504,3 +1504,8 @@ Quality checks #288 on commit `c2fcebd` passed `check:ui-consistency` but failed
 - UI checker có positive/negative fixtures cho các responsive contracts này.
 
 **Giới hạn:** đã làm phần 980–1050 px theo CSS source; chưa hoàn tất toàn dải 1051–1280 px và chưa chụp screenshot/render trên Windows. Cần xác minh 980×660, 1000×800, 1050×800, 1250×800 ở 100/125/150% DPI trước khi đánh dấu responsive P2 hoàn tất.
+
+
+### Responsive Project heading self-test fixture correction — 28/12/2026
+
+Quality checks #290 passed the ordinary UI/source checker but rejected the valid self-test fixture. The new responsive guard also checks that a truncated project heading retains the full name in its title attribute; the synthetic SecondaryPage fixture only contained Accounts metadata. Đã thêm một Project heading representative vào fixture, bổ sung negative fixture bỏ title attribute và sửa separator của responsive CSS fixture trước rule .field:focus. App/CSS runtime behavior không đổi.

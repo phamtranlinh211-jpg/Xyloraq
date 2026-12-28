@@ -137,7 +137,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Allow section toolbars and Project card metadata to wrap instead of forcing horizontal overflow.
 - [x] Use a two-column Library feature strip at this width; the existing <=620 px rule still collapses it to one column.
 - [x] Keep the full Project name available in the heading title attribute when visual truncation is applied.
-- [x] Extend UI source checks with positive assertions and negative fixtures for context truncation, metadata wrapping and feature-strip columns.
+- [x] Extend UI source checks with positive assertions and negative fixtures for context truncation, metadata wrapping, feature-strip columns and preservation of the full Project name in the heading title.
 
 **Boundary:** this is a CSS/source-level responsive refinement; screenshots at 980×660, 1000×800, 1050×800 and 1250×800 with 100/125/150% Windows scaling are still required before the 980–1280 acceptance item is complete.
 
