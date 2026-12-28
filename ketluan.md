@@ -1943,3 +1943,13 @@ Quality #337 reported `Valid UI consistency fixture rejected` at the new live-re
 4. `motion-accessibility.css` — motion, disabled states, focus/forced-colors và các shared accessibility rules.
 
 `index.css` chỉ còn bốn `@import` đúng thứ tự; `main.tsx` vẫn import entrypoint cũ. Checker được cập nhật để ghép bốn file theo cùng thứ tự khi kiểm tra token/selector, đồng thời xác nhận đủ import. Chưa chạy build hoặc visual regression.
+
+
+### P4 — Toast notification lifecycle — 28/12/2026
+
+Đã thêm `src/lib/useToast.ts` và chuyển toast state khỏi `App.tsx`:
+- Hook sở hữu `toast`, `showToast(text)`, `clearToast()` và bộ tự ẩn sau 4,2 giây.
+- Timeout được cleanup khi toast thay đổi hoặc component unmount; nút dismiss gọi callback ổn định từ hook.
+- Các thông báo hiện có (provider, Agent recovery, lỗi khởi tạo storage, thao tác project/chat/library) giữ nguyên nội dung và API gọi `showToast`.
+
+Chưa chạy test/build; checker có thêm guard bảo đảm timeout vẫn được cleanup. Cần xác minh notification nhanh liên tiếp và dismiss thủ công trong lượt chạy tổng hợp cuối.
