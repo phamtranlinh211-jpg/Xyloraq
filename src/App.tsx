@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import SearchPalette from "./components/SearchPalette";
-import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
+import { buildSearchPaletteResults } from "./lib/searchPaletteModel";
 import { useAppPreferences } from "./lib/useAppPreferences";
 import { useSearchPalette } from "./lib/useSearchPalette";
 import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
@@ -196,19 +196,7 @@ export default function App() {
     onToast: showToast,
   });
 
-  const normalizedSearchQuery = normalizePaletteText(searchQuery);
   const pageEntries = Object.entries(pageLabels) as [Page, string][];
-  const filteredSearchPages = rankPaletteItems(pageEntries, ([, label]) => [label], normalizedSearchQuery);
-  const filteredSearchProjects = normalizedSearchQuery
-    ? rankPaletteItems(projects, (project) => [project.name, project.rootPath], normalizedSearchQuery).slice(0, 6)
-    : [];
-  const filteredSearchConversations = normalizedSearchQuery
-    ? rankPaletteItems(conversations, (conversation) => [
-      conversation.title,
-      conversation.preview ?? "",
-      projects.find((project) => project.id === conversation.projectId)?.name ?? "",
-    ], normalizedSearchQuery).slice(0, 8)
-    : [];
   const { searchActions, runSearchAction } = useSearchPaletteActions({
     activeRequestId,
     activeProjectId,
@@ -225,15 +213,21 @@ export default function App() {
     closeSearch,
     onToast: showToast,
   });
-  const filteredSearchActions = normalizedSearchQuery
-    ? rankPaletteItems(searchActions, (action) => [action.label, action.detail, action.keywords], normalizedSearchQuery).slice(0, 9)
-    : [];
-  const searchResultCount = filteredSearchActions.length + filteredSearchPages.length + filteredSearchProjects.length + filteredSearchConversations.length;
-  const searchResultAnnouncement = normalizedSearchQuery
-    ? searchResultCount === 0
-      ? "No results for " + searchQuery + "."
-      : searchResultCount + (searchResultCount === 1 ? " result for " : " results for ") + searchQuery + "."
-    : "Search ready. " + filteredSearchPages.length + " pages available. Type to search projects, conversations and actions.";
+  const {
+    normalizedSearchQuery,
+    filteredSearchPages,
+    filteredSearchProjects,
+    filteredSearchConversations,
+    filteredSearchActions,
+    searchResultCount,
+    searchResultAnnouncement,
+  } = buildSearchPaletteResults({
+    query: searchQuery,
+    pageEntries,
+    projects,
+    conversations,
+    actions: searchActions,
+  });
   const activeConversationTitle = conversations.find((item) => item.id === activeConversationId)?.title ?? "New conversation";
   const activeProjectName = projects.find((item) => item.id === activeProjectId)?.name ?? null;
 
