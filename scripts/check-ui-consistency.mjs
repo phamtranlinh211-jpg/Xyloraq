@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -750,7 +750,24 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
   requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
     && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
     'The Terminal approval focus trap must capture a non-null HTMLDivElement before registering its keyboard callback.');
-  requireCheck(componentTestCommand === "node --test tests/components/*.test.mjs"
+  requireCheck(dialogKeyboard.includes('export function dismissDialogOnEscape(')
+    && dialogKeyboard.includes('event.key !== "Escape"')
+    && dialogKeyboard.includes('if (stopPropagation) event.stopPropagation();')
+    && dialogKeyboard.includes('export function trapDialogTab(')
+    && dialogKeyboard.includes('event.key !== "Tab"')
+    && dialogKeyboard.includes('element.getAttribute("aria-hidden") !== "true"')
+    && terminalWorkspace.includes('dismissDialogOnEscape(event, () => setProposal(null), true)')
+    && terminalWorkspace.includes('trapDialogTab(event, activeDialog, document.activeElement)')
+    && pluginsPanel.includes('dismissDialogOnEscape(event, () => setPendingConnectServer(null))')
+    && pluginsPanel.includes('trapDialogTab(event, event.currentTarget, document.activeElement)')
+    && searchPaletteHook.includes('dismissDialogOnEscape(event, () => setSearchOpen(false), true)')
+    && searchPaletteHook.includes('trapDialogTab(event, activeDialog, document.activeElement)')
+    && componentTests.includes('test("Dialog keyboard helpers dismiss Escape')
+    && componentTests.includes('dismissDialogOnEscape(escape')
+    && componentTests.includes('trapDialogTab(forwardFromLast')
+    && componentTests.includes('trapDialogTab(backwardFromFirst'),
+    'Terminal, MCP and Search Palette must share deterministic Escape/Tab dialog keyboard helpers with direct boundary tests.');
+    requireCheck(componentTestCommand === "node --test tests/components/*.test.mjs"
     && componentTestRuntime.includes('import * as ts from "typescript"')
     && componentTestRuntime.includes("ts.transpileModule")
     && componentTestRuntime.includes("src/lib/")
@@ -1057,6 +1074,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    dialogKeyboard: 'export function dismissDialogOnEscape(event) { if (event.key !== "Escape") return false; event.preventDefault(); event.stopPropagation(); return true; } export function trapDialogTab(event, dialog, activeElement) { if (event.key !== "Tab") return false; return dialog.querySelectorAll("button:not([disabled])"); }',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
     componentTestRuntime: "import * as ts from \"typescript\"; await mkdtemp(); ts.transpileModule(source); async function copy(relativePath) { copyFile(sourcePath, outputPath); } const outputText = result.outputText.replace((match, prefix, specifier, suffix) => `${prefix}${specifier.endsWith(\".mjs\") ? specifier : `${specifier}.mjs`}${suffix}`); await rm(runtimeRoot);",
     componentTests: "test(\"TitleBar exposes named window controls\"); test(\"Sidebar keeps collapsed navigation names\"); test(\"Search Palette labels its dialog\"); test(\"Search Palette handles closed and no-result states\"); test(\"Agent Tasks renders an accessible empty state\"); test(\"Skills renders inactive, empty, warning and trust/preview states\"); test(\"Search result model ranks all domains\"); result.filteredSearchProjects.length, 6; result.filteredSearchConversations.length, 8; result.filteredSearchActions.length, 9; buildSearchPaletteResults(); test(\"Focus restoration rejects invalid targets\"); canReceiveFocus(null); restoreFocus(invalid, fallback); renderToStaticMarkup();",
@@ -1288,6 +1306,8 @@ if (!active) return null;
     ['component TSX runtime no longer resolves extensionless relative imports', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replace('specifier.endsWith(".mjs")', 'false') }],
     ['component suite loses search result caps', { ...fixture, componentTests: fixture.componentTests.replace('result.filteredSearchProjects.length, 6', 'result.filteredSearchProjects.length, 5') }],
     ['component suite stops testing focus fallback', { ...fixture, componentTests: fixture.componentTests.replace('restoreFocus(invalid, fallback);', 'invalid.focus();') }],
+    ['shared dialog helper drops Escape behavior', { ...fixture, dialogKeyboard: fixture.dialogKeyboard.replace('event.key !== "Escape"', 'event.key !== "Enter"') }],
+    ['shared dialog helper drops Tab trapping', { ...fixture, dialogKeyboard: fixture.dialogKeyboard.replace('event.key !== "Tab"', 'event.key !== "Enter"') }],
   const unsafe = [
     ['App page rendering moved back into the shell', { ...fixture, app: fixture.app.replace('<AppPageContent', '<main className="main-panel"') }],
     ['Terminal page is no longer mounted while hidden', { ...fixture, appPageContent: fixture.appPageContent.replace('<TerminalWorkspace {...terminal} />', '') }],
@@ -1481,6 +1501,7 @@ const errors = validateUiConsistency({
   app: read('src/App.tsx'),
   appPageContent: read('src/components/AppPageContent.tsx'),
   focusManagement: read('src/lib/focusManagement.ts'),
+  dialogKeyboard: read('src/lib/dialogKeyboard.ts'),
   searchPalette: read('src/components/SearchPalette.tsx'),
   searchPaletteActionsHook: read('src/lib/useSearchPaletteActions.ts'),
   searchPaletteModel: read('src/lib/searchPaletteModel.ts'),

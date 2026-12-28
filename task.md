@@ -2390,3 +2390,14 @@ Acceptance:
 
 
 **P5 slice 5 implementation note:** the temporary TSX loader now adds `.mjs` to extensionless relative TypeScript imports in its generated ESM output. This is isolated to the disposable test-runtime tree; application source import paths are not rewritten.
+
+
+#### P5 slice 8 — Shared dialog keyboard primitives — 28/12/2026
+- [x] Add `dismissDialogOnEscape` with optional propagation stop and a boolean handled result.
+- [x] Add `trapDialogTab` for focusable discovery, `aria-hidden` filtering, forward/backward boundary wrapping, outside-focus recovery and empty-dialog fallback.
+- [x] Replace duplicated Terminal and MCP dialog Escape/Tab logic with the shared helpers; retain Search Palette IME, Arrow/Home/End and Enter result navigation while delegating Escape and Tab.
+- [x] Add direct helper tests for non-Escape, Escape/propagation, Tab boundary wrap, outside focus, middle-of-dialog pass-through and empty dialogs.
+- [x] Add source consistency assertions and negative fixtures for removing Escape or Tab handling.
+- [!] Do not run component tests/checker/build/typecheck; actual browser focus order and screen-reader integration remain for the consolidated QA pass.
+
+**Boundary:** this factors behavior only; it does not alter dialog opening, approval, dismissal callbacks, keyboard search navigation, process startup, or focus restoration semantics.

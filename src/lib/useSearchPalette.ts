@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { dismissDialogOnEscape, trapDialogTab } from "./dialogKeyboard";
 import { restoreFocus } from "./focusManagement";
 
 export function useSearchPalette() {
@@ -30,12 +31,7 @@ export function useSearchPalette() {
 
     function keepFocusInside(event: KeyboardEvent) {
       if (event.isComposing || event.keyCode === 229) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        setSearchOpen(false);
-        return;
-      }
+      if (dismissDialogOnEscape(event, () => setSearchOpen(false), true)) return;
       if (
         event.key === "ArrowDown"
         || event.key === "ArrowUp"
@@ -77,27 +73,7 @@ export function useSearchPalette() {
         return;
       }
 
-      if (event.key !== "Tab") return;
-
-      const focusable = Array.from(activeDialog.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      )).filter((element) => element.getAttribute("aria-hidden") !== "true");
-      if (!focusable.length) {
-        event.preventDefault();
-        activeDialog.focus();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === activeDialog)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (active === last || !activeDialog.contains(active))) {
-        event.preventDefault();
-        first.focus();
-      }
+      trapDialogTab(event, activeDialog, document.activeElement);
     }
 
     activeDialog.addEventListener("keydown", keepFocusInside);

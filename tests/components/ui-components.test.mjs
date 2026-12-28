@@ -10,6 +10,7 @@ after(() => runtime.dispose());
 await runtime.copy("src/lib/paletteSearch.mjs");
 await runtime.load("src/lib/tauriCommands.ts");
 await runtime.load("src/lib/errorText.ts");
+const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
   runtime.load("src/components/TitleBar.tsx"),
   runtime.load("src/components/Sidebar.tsx"),
@@ -20,6 +21,7 @@ const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, 
   runtime.load("src/lib/focusManagement.ts"),
 ]);
 const { canReceiveFocus, restoreFocus } = focusManagement;
+const { dismissDialogOnEscape, trapDialogTab } = dialogKeyboard;
 
 function collectElements(node, output = []) {
   if (Array.isArray(node)) {
@@ -382,4 +384,99 @@ test("Skills renders inactive, empty, warning and trust/preview states", () => {
   assert.match(skillMarkup, /Untrusted preview/);
   assert.match(skillMarkup, /aria-label="Remove Review checklist from catalog"/);
   assert.match(skillMarkup, /aria-label="Close skill preview"/);
+});
+
+
+test("Dialog keyboard helpers dismiss Escape and trap Tab at focus boundaries", () => {
+  function makeEvent(key, shiftKey = false) {
+    return {
+      key,
+      shiftKey,
+      defaultPrevented: false,
+      propagationStopped: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this.propagationStopped = true; },
+    };
+  }
+
+  let dismissed = 0;
+  const enter = makeEvent("Enter");
+  assert.equal(dismissDialogOnEscape(enter, () => { dismissed += 1; }, true), false);
+  assert.equal(enter.defaultPrevented, false);
+  assert.equal(dismissed, 0);
+
+  const escape = makeEvent("Escape");
+  assert.equal(dismissDialogOnEscape(escape, () => { dismissed += 1; }, true), true);
+  assert.equal(escape.defaultPrevented, true);
+  assert.equal(escape.propagationStopped, true);
+  assert.equal(dismissed, 1);
+
+  const escapeWithoutStop = makeEvent("Escape");
+  assert.equal(dismissDialogOnEscape(escapeWithoutStop, () => { dismissed += 1; }), true);
+  assert.equal(escapeWithoutStop.defaultPrevented, true);
+  assert.equal(escapeWithoutStop.propagationStopped, false);
+  assert.equal(dismissed, 2);
+
+  function makeFocusable(name, ariaHidden = null) {
+    return {
+      name,
+      focusCount: 0,
+      getAttribute(attribute) {
+        assert.equal(attribute, "aria-hidden");
+        return ariaHidden;
+      },
+      focus() { this.focusCount += 1; },
+    };
+  }
+
+  const first = makeFocusable("first");
+  const middle = makeFocusable("middle");
+  const last = makeFocusable("last");
+  const ignored = makeFocusable("ignored", "true");
+  const members = [first, middle, last, ignored];
+  const dialog = {
+    focusCount: 0,
+    focus() { this.focusCount += 1; },
+    querySelectorAll(selector) {
+      assert.match(selector, /button:not\\(\\[disabled\\]\\)/);
+      return members;
+    },
+    contains(element) { return members.includes(element); },
+  };
+
+  const forwardFromLast = makeEvent("Tab");
+  assert.equal(trapDialogTab(forwardFromLast, dialog, last), true);
+  assert.equal(forwardFromLast.defaultPrevented, true);
+  assert.equal(first.focusCount, 1);
+  assert.equal(ignored.focusCount, 0);
+
+  const backwardFromFirst = makeEvent("Tab", true);
+  assert.equal(trapDialogTab(backwardFromFirst, dialog, first), true);
+  assert.equal(last.focusCount, 1);
+
+  const backwardFromDialog = makeEvent("Tab", true);
+  assert.equal(trapDialogTab(backwardFromDialog, dialog, dialog), true);
+  assert.equal(last.focusCount, 2);
+
+  const forwardFromOutside = makeEvent("Tab");
+  assert.equal(trapDialogTab(forwardFromOutside, dialog, null), true);
+  assert.equal(first.focusCount, 2);
+
+  const forwardFromMiddle = makeEvent("Tab");
+  assert.equal(trapDialogTab(forwardFromMiddle, dialog, middle), false);
+  assert.equal(forwardFromMiddle.defaultPrevented, false);
+
+  const noItemsDialog = {
+    focusCount: 0,
+    focus() { this.focusCount += 1; },
+    querySelectorAll() { return []; },
+    contains() { return false; },
+  };
+  const emptyTab = makeEvent("Tab");
+  assert.equal(trapDialogTab(emptyTab, noItemsDialog, null), true);
+  assert.equal(noItemsDialog.focusCount, 1);
+
+  const nonTab = makeEvent("ArrowDown");
+  assert.equal(trapDialogTab(nonTab, dialog, middle), false);
+  assert.equal(nonTab.defaultPrevented, false);
 });

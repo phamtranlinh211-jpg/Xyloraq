@@ -2283,3 +2283,12 @@ Checker đã được mở rộng để giữ các test contract này và có ne
 ### P5 — Test-runtime ESM resolution correction — 28/12/2026
 
 Đã bổ sung chuẩn hóa import tương đối trong output TSX test tạm: các specifier tương đối chưa có phần mở rộng được thêm `.mjs`; `.mjs`/`.js` đã có thì giữ nguyên. Việc này cần thiết cho Node ESM khi Agent Tasks import các helper `tauriCommands` và `errorText` vốn được Vite resolve extensionless trong app. Chỉ thay đổi output test tạm, không rewrite source import của ứng dụng. Checker có guard và negative fixture cho bước này. Không chạy suite.
+
+
+### P5 — Shared dialog keyboard primitives — 28/12/2026
+
+Đã tạo `src/lib/dialogKeyboard.ts` với `dismissDialogOnEscape` và `trapDialogTab`. Terminal approval và MCP launch dialog dùng chung hai helper; Search Palette dùng chung Escape/Tab nhưng vẫn giữ nguyên IME composition guard, ArrowUp/Down, Home/End và Enter activation.
+
+Helper Tab tìm các phần tử focusable theo selector chung, lọc `[aria-hidden=true]`, wrap Shift+Tab ở đầu về cuối, Tab ở cuối về đầu, kéo focus về đầu nếu đang ở ngoài dialog và focus chính dialog nếu không có control hợp lệ. Escape có lựa chọn stopPropagation để giữ khác biệt hiện tại giữa Terminal/Search Palette và MCP.
+
+Đã bổ sung test logic trực tiếp cho nhánh Escape, propagation, ranh giới focus, pass-through ở giữa dialog và empty-dialog fallback; checker/negative fixtures cũng bảo vệ helper và wiring ở cả ba consumer. Không chạy tests/checker/build/typecheck. Browser thật, WebView2 và Narrator vẫn cần kiểm tra ở lượt tổng hợp.

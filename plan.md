@@ -844,3 +844,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 test-runner compatibility note (28/12/2026):** the isolated TSX loader rewrites only extensionless relative module specifiers in generated ESM to `.mjs`, allowing Node's strict ESM resolver to load app-local TypeScript modules. The application source itself remains untouched.
+
+
+**P5 keyboard QA follow-up (28/12/2026):** Terminal approval, MCP process-review and Search Palette dialogs now share small `dismissDialogOnEscape` and `trapDialogTab` primitives. Search Palette retains its custom IME, arrow/Home/End and Enter behavior around those calls. Direct Node tests cover Escape propagation options, forward/backward wrap, outside focus, pass-through inside a dialog and the no-focusable fallback. Browser/WebView2 focus sequencing remains deferred.

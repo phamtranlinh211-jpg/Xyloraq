@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import type { ProjectRecord } from "../lib/types";
+import { dismissDialogOnEscape, trapDialogTab } from "../lib/dialogKeyboard";
 import { restoreFocus } from "../lib/focusManagement";
 
 interface TerminalWorkspaceProps {
@@ -100,33 +101,8 @@ export default function TerminalWorkspace({
     approvalCancelRef.current?.focus();
 
     function keepApprovalFocusInside(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        setProposal(null);
-        return;
-      }
-      if (event.key !== "Tab") return;
-
-      const focusable = Array.from(activeDialog.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      )).filter((element) => element.getAttribute("aria-hidden") !== "true");
-      if (!focusable.length) {
-        event.preventDefault();
-        activeDialog.focus();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === activeDialog)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (active === last || !activeDialog.contains(active))) {
-        event.preventDefault();
-        first.focus();
-      }
+      if (dismissDialogOnEscape(event, () => setProposal(null), true)) return;
+      trapDialogTab(event, activeDialog, document.activeElement);
     }
 
     activeDialog.addEventListener("keydown", keepApprovalFocusInside);

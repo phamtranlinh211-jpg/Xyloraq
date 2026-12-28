@@ -5,6 +5,7 @@ import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import SkillsPanel from "./SkillsPanel";
 import { useSkillsCatalog } from "../lib/useSkillsCatalog";
+import { dismissDialogOnEscape, trapDialogTab } from "../lib/dialogKeyboard";
 import { restoreFocus } from "../lib/focusManagement";
 import {
   AlertTriangle,
@@ -518,23 +519,8 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
             aria-labelledby="mcp-launch-dialog-title"
             aria-describedby="mcp-launch-dialog-warning"
             onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setPendingConnectServer(null);
-                return;
-              }
-              if (event.key !== "Tab") return;
-              const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not([disabled])");
-              const first = buttons.item(0);
-              const last = buttons.item(buttons.length - 1);
-              if (!first || !last) return;
-              if (event.shiftKey && document.activeElement === first) {
-                event.preventDefault();
-                last.focus();
-              } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first.focus();
-              }
+              if (dismissDialogOnEscape(event, () => setPendingConnectServer(null))) return;
+              trapDialogTab(event, event.currentTarget, document.activeElement);
             }}
           >
             <div className="mcp-launch-dialog-heading">
