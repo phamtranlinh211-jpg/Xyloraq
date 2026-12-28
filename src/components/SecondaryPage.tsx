@@ -25,7 +25,7 @@ import {
 import ProviderHubPanel from "./ProviderHubPanel";
 import ProjectPermissionPanel from "./ProjectPermissionPanel";
 import PluginsPanel from "./PluginsPanel";
-import type { AiModel, AttachmentRecord, Page, ProjectRecord, ProviderAccount, ProviderStatus, SaveProviderAccountInput, StorageStatus, ThemePreference, WorkspaceFolder } from "../lib/types";
+import type { AiModel, AttachmentRecord, MotionPreference, Page, ProjectRecord, ProviderAccount, ProviderStatus, SaveProviderAccountInput, StorageStatus, ThemePreference, WorkspaceFolder } from "../lib/types";
 
 interface SecondaryPageProps {
   page: Exclude<Page, "chat" | "tasks" | "terminal" | "computer">;
@@ -36,6 +36,8 @@ interface SecondaryPageProps {
   activeProjectId: string | null;
   themePreference: ThemePreference;
   onThemePreferenceChange: (preference: ThemePreference) => void;
+  motionPreference: MotionPreference;
+  onMotionPreferenceChange: (preference: MotionPreference) => void;
   onToast: (message: string) => void;
   providerStatus: ProviderStatus | null;
   providerAccounts: ProviderAccount[];
@@ -98,6 +100,8 @@ export default function SecondaryPage({
   activeProjectId,
   themePreference,
   onThemePreferenceChange,
+  motionPreference,
+  onMotionPreferenceChange,
   onToast,
   providerStatus,
   providerAccounts,
@@ -416,6 +420,22 @@ export default function SecondaryPage({
                   <option value="system">Follow system</option>
                   <option value="light">Light</option>
                   <option value="dark">Dark</option>
+                </select>
+              </div>
+              <div className="setting-row">
+                <div className="setting-row-label">
+                  <strong>Motion</strong>
+                  <small>{motionPreference === "system" ? "Following Windows reduced-motion settings." : motionPreference === "reduced" ? "Animations and transitions are minimized." : "Full motion overrides the Windows reduced-motion preference."}</small>
+                </div>
+                <select
+                  className="theme-select"
+                  aria-label="Motion preference"
+                  value={motionPreference}
+                  onChange={(event) => onMotionPreferenceChange(event.target.value as MotionPreference)}
+                >
+                  <option value="system">Follow system</option>
+                  <option value="reduced">Reduced</option>
+                  <option value="full">Full</option>
                 </select>
               </div>
             </section>

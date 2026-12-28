@@ -1479,15 +1479,23 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 
-/* Respect the operating-system motion preference across the desktop UI. */
-@media (prefers-reduced-motion: reduce) {
-  html:focus-within {
-    scroll-behavior: auto !important;
-  }
+/* Explicit Reduced applies regardless of OS settings. */
+:root[data-motion-preference="reduced"],
+:root[data-motion-preference="reduced"] *,
+:root[data-motion-preference="reduced"] *::before,
+:root[data-motion-preference="reduced"] *::after {
+  animation: none !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+}
 
-  *,
-  *::before,
-  *::after {
+/* Follow system honors Windows; explicit Full is the only opt-out. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion-preference="full"]),
+  :root:not([data-motion-preference="full"]) *,
+  :root:not([data-motion-preference="full"]) *::before,
+  :root:not([data-motion-preference="full"]) *::after {
     animation: none !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;

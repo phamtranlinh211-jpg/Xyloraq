@@ -24,6 +24,7 @@ import type {
   StreamDeltaEvent,
   WorkMode,
   ThemePreference,
+  MotionPreference,
   WorkspaceFolder,
 } from "./lib/types";
 
@@ -51,6 +52,7 @@ function errorText(error: unknown): string {
 }
 
 const THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";
+const MOTION_PREFERENCE_STORAGE_KEY = "xyloraq.motion-preference";
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";
 const LAST_PROJECT_STORAGE_KEY = "xyloraq.last-project-id";
 const LAST_CONVERSATION_STORAGE_KEY = "xyloraq.last-conversation-id";
@@ -61,6 +63,15 @@ function readThemePreference(): ThemePreference {
     return stored === "system" || stored === "light" || stored === "dark" ? stored : "light";
   } catch {
     return "light";
+  }
+}
+
+function readMotionPreference(): MotionPreference {
+  try {
+    const stored = window.localStorage.getItem(MOTION_PREFERENCE_STORAGE_KEY);
+    return stored === "system" || stored === "reduced" || stored === "full" ? stored : "system";
+  } catch {
+    return "system";
   }
 }
 
@@ -98,6 +109,7 @@ export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
   const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
+  const [motionPreference, setMotionPreference] = useState<MotionPreference>(readMotionPreference);
   const [systemPrefersDark, setSystemPrefersDark] = useState(false);
   const dark = themePreference === "dark" || (themePreference === "system" && systemPrefersDark);
   const [mode, setMode] = useState<WorkMode>("Ask");
@@ -162,6 +174,18 @@ export default function App() {
       // Keep the in-memory theme preference when browser storage is unavailable.
     }
   }, [themePreference]);
+
+  useEffect(() => {
+    document.documentElement.dataset.motionPreference = motionPreference;
+  }, [motionPreference]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference);
+    } catch {
+      // Keep the in-memory motion preference when browser storage is unavailable.
+    }
+  }, [motionPreference]);
 
   useEffect(() => {
     try {
@@ -1036,6 +1060,8 @@ export default function App() {
                 dark={dark}
                 themePreference={themePreference}
                 onThemePreferenceChange={setThemePreference}
+                motionPreference={motionPreference}
+                onMotionPreferenceChange={setMotionPreference}
                 runtimeReady={runtimeInfo?.nativeRuntime === true}
                 updaterConfigured={runtimeInfo?.updaterConfigured === true}
                 appVersion={runtimeInfo?.appVersion ?? "1.0.0"}

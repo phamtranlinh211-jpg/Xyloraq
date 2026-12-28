@@ -152,7 +152,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 ### P3 — Motion system
 - [ ] Define duration/easing/distance tokens and use CSS first for simple hover, focus, pressed, menu, toast and panel transitions.
 - [ ] Add subtle purposeful transitions for navigation, dialog, sidebar, task progress and status changes; keep Emergency Stop immediate.
-- [~] Add `prefers-reduced-motion` support: animations are disabled, transitions become near-instant and smooth scrolling is disabled when the OS requests reduced motion. A separate Xyloraq motion selector (Follow system / Reduced / Full) remains unimplemented.
+- [~] Add OS and user motion preferences: Follow system honors Windows reduced motion, Reduced always minimizes animation, and explicit Full may override the OS setting. The selector is persisted; transition profiling and remaining feature-specific motion cleanup remain open.
 - [ ] Profile animated properties; prefer transform/opacity, avoid permanent particles/parallax/blur and avoid per-token chat animation.
 - [ ] Only evaluate Motion for React if shared-layout/gesture cases cannot be handled cleanly with CSS.
 
@@ -1911,3 +1911,12 @@ Acceptance:
 - [x] Keep per-call approval Pending and history statuses distinct from server trust/enablement.
 - [x] Add source guards and negative fixtures that reject merged/missing state labels.
 - [!] Verify state combinations and screen-reader output in the Windows UI with connected, disconnected, trusted-only, enabled and pending approval fixtures.
+
+
+### P3 — Motion preference selector — 28/12/2026
+- [x] Add Follow system / Reduced / Full in Settings.
+- [x] Persist the selection using a validated, exception-safe local preference; invalid/missing values fall back to Follow system.
+- [x] Follow system honors Windows prefers-reduced-motion; Reduced always applies; explicit Full is the only mode that overrides the OS reduced-motion request.
+- [x] Keep CSS-first behavior; no animation library added.
+- [x] Add source checks and negative fixtures for validation, persistence, Settings control and OS override behavior.
+- [!] Profile animation/render costs and audit feature-specific transition coverage before marking the P3 motion system complete.

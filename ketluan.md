@@ -1521,3 +1521,15 @@ Quality checks #290 passed the ordinary UI/source checker but rejected the valid
 - Source checker có positive guard và bốn negative fixtures: gộp configured/connected, gộp trust/enabled, mất Pending approval và mất history status.
 
 **Giới hạn:** chưa có Windows runtime/Narrator kiểm chứng các kết hợp trạng thái thật. Đây là source/UI copy change, không đổi backend permissions, trust rules, enablement requirements hoặc approval execution.
+
+
+### P3 — Motion preference selector — 28/12/2026
+
+Đã bổ sung mục Motion trong Settings với ba chế độ:
+- **Follow system**: theo prefers-reduced-motion của Windows/WebView.
+- **Reduced**: luôn tắt animation, đặt transition về 0.01ms và tắt smooth scrolling.
+- **Full**: giữ chuyển động bình thường kể cả khi Windows yêu cầu reduced motion; Settings mô tả rõ đây là lựa chọn override tường minh.
+
+Preference được lưu trong localStorage key `xyloraq.motion-preference`, xác thực đúng system/reduced/full; giá trị sai hoặc storage lỗi quay về Follow system. CSS vẫn là cơ chế duy nhất, không thêm Motion for React hay animation framework. UI checker có positive guard và negative fixtures cho giá trị không hợp lệ, mất persistence, thiếu control Settings, mất OS respect ở Follow system và mất Reduced mode.
+
+**Giới hạn:** chưa profile animation/CPU/GPU trên Windows và chưa audit từng feature transition. Người dùng chọn Full rõ ràng mới override OS setting; mặc định Follow system giữ tôn trọng thiết lập Windows.
