@@ -211,6 +211,13 @@
 .task-step-result { color: var(--status-success-foreground) !important; }
 .task-empty-steps { padding: 17px 0; color: var(--text-faint); font-size: var(--type-metadata); }
 .task-add-step-form { display: flex; gap: 8px; padding-top: 12px; }
+.task-journal-groups { display: flex; flex-direction: column; gap: 10px; margin-top: 9px; }
+.task-journal-group { min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); }
+.task-journal-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--surface-hover); }
+.task-journal-group-heading strong { color: var(--text-strong); font-size: var(--type-label); }
+.task-journal-group-heading span { color: var(--text-muted); font-size: var(--type-metadata); white-space: nowrap; }
+.task-journal-group .task-journal-row { margin-top: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; }
+.task-journal-group .task-journal-row:last-child { border-bottom: 0; }
 .task-journal-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px; margin-top: 8px; }
 .task-journal-row > div { display: flex; flex-direction: column; gap: 4px; }
 .task-journal-row strong { color: var(--text-strong); font-size: var(--type-label); }
