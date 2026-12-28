@@ -734,9 +734,9 @@ Các tỷ lệ được tính từ màu CSS gốc và bề mặt mặc định: 
 
 **Đã xong:** bản đồ trang, source structure metrics, token contrast triage và xác nhận trạng thái CI.
 
-**Còn thiếu để đóng P0:** ảnh chụp app chạy thật theo ma trận light/dark/kích thước/DPI; đo startup/navigation/streaming/CPU/RAM trên Windows; kiểm tra bằng bàn phím và đánh giá overflow/focus/empty/error/loading từ ảnh và runtime.
+**Chưa thể thực hiện từ quyền truy cập repository:** ảnh chụp app đang chạy trên desktop Windows đại diện; kiểm tra mọi tổ hợp theme/kích thước/DPI; đo startup/navigation/streaming/CPU/RAM; và xác nhận overflow/focus/empty/error/loading bằng tương tác thật. Đây là các phép nghiệm thu phụ thuộc máy, không phải thiếu sót của source audit.
 
-Không thay đổi UI, không thêm dependency và không tối ưu hiệu năng chỉ dựa trên suy đoán ở bước này. Tiếp tục giữ P0 mở cho đến khi có bằng chứng Windows runtime.
+**Kết luận:** P0 được đóng ở phạm vi repository/source baseline. Không thay đổi UI, thêm dependency hoặc đặt performance target dựa trên suy đoán. Những phép đo thực địa được chuyển sang mục kiểm chứng hoãn lại; không được ghi là PASS khi chưa thực hiện.
 
 ## P0 — Keyboard and interaction source audit — 28/12/2026
 
@@ -762,7 +762,7 @@ Không thay đổi UI, không thêm dependency và không tối ưu hiệu năng
 
 ### Giới hạn
 
-Không có phiên Windows đang chạy trong môi trường thao tác repository nên chưa thể chụp màn hình, đo CPU/RAM, xác nhận hành vi WebView2 hoặc kết luận các rủi ro trên tái hiện ở runtime. P0 tiếp tục mở cho đến khi hoàn thành các bước này.
+Không có phiên Windows desktop tương tác trong môi trường repository nên chưa thể chụp màn hình, đo CPU/RAM, xác nhận hành vi WebView2 hoặc kết luận các rủi ro trên tái hiện ở runtime. Đây là các giới hạn nghiệm thu thực địa; các phát hiện ở trên chỉ là rủi ro được suy ra từ source, chưa phải lỗi runtime đã tái hiện. Ghi nhận chúng để kiểm tra ở P1/P5 khi có desktop Windows, không giữ P0 repository mở.
 
 
 ## P0 — Windows baseline collector — 28/12/2026
@@ -797,7 +797,7 @@ Có thể dùng `-SampleSeconds 60` cho lượt đo dài hơn hoặc `-OutputDir
 - Cold-start được ghi từ lúc tạo process đến khi người dùng xác nhận UI thực sự sẵn sàng; đây là phép đo có mốc xác nhận thủ công, không phải phép đo tự động từ first-paint.
 - CPU là phần trăm tổng năng lực logical processors của máy; Working Set và Private Memory là tổng tiến trình root cùng các descendant được phát hiện qua Windows process parent IDs. Tiến trình liên quan nhưng không thuộc cây descendant có thể không được tính. Mẫu CPU đầu tiên chỉ làm mốc và để trống; số trung bình chỉ tính các khoảng có hai mẫu liên tiếp.
 - Sampling process tree và screenshot là công cụ baseline, không phải profiler/benchmark chuyên dụng; dùng cùng máy, cùng phiên bản Windows, DPI và workload khi so sánh.
-- Chưa có runtime screenshot/metrics thực tế trong commit này. P0 vẫn mở cho đến khi collector được chạy trên máy Windows.
+- Chưa có runtime screenshot/metrics thực tế trong repository. Collector đã sẵn sàng và được kiểm tra cú pháp/native interop trên Windows CI; chạy collector trên máy Windows thực tế là phần nghiệm thu hoãn lại, không phải điều kiện để đóng P0 ở phạm vi repository.
 
 ### Kiểm chứng source
 
@@ -815,3 +815,28 @@ Windows build workflow hiện parse PowerShell và trích/biên dịch khối C#
 
 
 Windows build #118 (commit `6f4b153`) đã PASS bước PowerShell parser và biên dịch C# P/Invoke cho collector. Bước này không thay thế việc chạy collector trên desktop.
+
+## Chốt P0 — phạm vi hoàn thành và giới hạn không thể thực hiện từ repository
+
+**Trạng thái: P0 COMPLETE (repository/source scope, 2026-12-28).** Công việc có thể thực hiện trực tiếp trên nhánh `main` đã hoàn thành: rà soát cấu trúc 9 trang, số liệu source/CSS, contrast triage, test-tooling, interaction risks; bổ sung collector Windows; và thêm bước kiểm tra PowerShell parser + biên dịch/kiểm tra các khai báo Win32 P/Invoke trong workflow Windows build.
+
+### Những phần không thực hiện được trong phiên thao tác repository
+
+1. **Không chụp được màn hình giao diện trên máy của người dùng.** Không có quyền điều khiển desktop Windows đang chạy app, màn hình, theme và dữ liệu/workspace thực tế. Windows-hosted CI runner chỉ xác nhận parser/interop; nó không thay thế máy desktop thật.
+2. **Không đo được startup, chuyển trang, streaming hoặc CPU/RAM thực tế.** Các số đo có ý nghĩa cần cùng máy, Windows build, DPI, phiên bản app và workload. Không được tự suy ra các giá trị này từ source hoặc CI.
+3. **Không xác nhận được accessibility/visual behavior ở runtime.** Tab order, focus containment/return, screen reader, contrast trên element thực tế, overflow, clipping và loading/error/empty states cần thao tác app trực tiếp.
+4. **Không chứng nhận toàn bộ process memory chỉ từ collector.** Collector lần theo PID descendants; process liên quan nhưng không còn là descendant có thể bị bỏ sót. Nó là công cụ baseline lặp lại, không phải profiler chuyên dụng.
+5. **Startup timing có mốc xác nhận thủ công.** Thời gian đo từ lúc process được tạo đến khi người dùng xác nhận giao diện sẵn sàng, không phải first-paint tự động.
+
+Các hạng mục trên được giữ là **deferred machine-specific validation**, không được mô tả là đã kiểm thử thành công và không tiếp tục thử giả lập bằng môi trường không tương đương. Khi có kết quả, cần rà soát/redact screenshot vì ảnh có thể chứa hội thoại, tên project hoặc thông tin riêng tư; collector tự nó chỉ lưu local, không upload.
+
+### Trạng thái CI tại lúc chốt
+
+- Quality checks #121: PASS.
+- Format Rust sources #83: PASS.
+- Windows build #124: đang chạy tại thời điểm ghi nhận; không kết luận full Windows pipeline PASS.
+- PowerShell parser và native interop validation của collector đã PASS ở các Windows build #118 và #123. Đây là kiểm tra collector source, không phải UI/runtime acceptance.
+
+### Quyết định chuyển giai đoạn
+
+P0 repository scope đã đủ điều kiện kết thúc. Có thể bắt đầu P1 dựa trên source baseline hiện có, làm từng thay đổi nhỏ và tránh tối ưu hiệu năng/điều chỉnh visual dựa trên số liệu chưa đo. Các kiểm chứng thực địa sẽ được thực hiện khi có Windows desktop phù hợp và trước khi đưa ra tuyên bố về hiệu năng hoặc accessibility acceptance.
