@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invokeTyped, type TauriCommandMap, type TauriCommandName } from "../lib/tauriCommands";
+import type { ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
 import type { FormEvent } from "react";
 import {
   AlertOctagon,
@@ -19,62 +20,6 @@ import {
 interface ComputerControlPanelProps {
   runtimeReady: boolean;
   onToast: (message: string) => void;
-}
-
-interface ComputerStatus {
-  supported: boolean;
-  enabled: boolean;
-  stopped: boolean;
-  pendingActions: number;
-  generation: number;
-}
-
-interface ScreenCapture {
-  dataUrl: string;
-  width: number;
-  height: number;
-  originX: number;
-  originY: number;
-  capturedAt: number;
-  format: string;
-}
-
-interface UiElementSummary {
-  depth: number;
-  name: string;
-  controlType: string;
-  className: string;
-  automationId: string;
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-  enabled: boolean;
-  offscreen: boolean;
-  password: boolean;
-  valueHidden: boolean;
-}
-
-interface UiTreeSnapshot {
-  capturedAt: number;
-  itemCount: number;
-  truncated: boolean;
-  items: UiElementSummary[];
-}
-
-interface PreparedAction {
-  id: string;
-  summary: string;
-  preview: string | null;
-  expiresAt: number;
-}
-
-interface ActionResult {
-  message: string;
-  dispatched: boolean;
-  verification: string;
-  cursorX: number;
-  cursorY: number;
 }
 
 type ActionKind = "click" | "typeText" | "pressKey" | "scroll";
