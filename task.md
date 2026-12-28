@@ -12,6 +12,7 @@
 - Terminal project-check approval: now focuses Cancel on open, contains Tab/Shift+Tab, treats Escape as cancel (never run), and restores focus to the Review & run trigger; real Windows keyboard/screen-reader walkthrough remains pending.
 - Chat streaming: unconditional smooth-scroll on every messages update may pull readers away from older content.
 - Model/mode popovers: triggers now expose `aria-expanded` / `aria-controls`; menus focus the model search/first available option, Escape dismisses and returns focus, and model/Ask selections return to their trigger. Runtime keyboard announcement/dismissal checks remain pending.
+- MCP launch consent: focus is returned to the Connect trigger on Cancel/Escape; when Start disables that trigger, focus falls back to the selected server detail. Existing initial focus and Tab cycle remain in place; Windows screen-reader verification is pending.
 - Typography hotspots: task/Computer Control labels and metadata contain many 8–10 px declarations.
 - Terminal is mounted and initializes xterm while hidden; benchmark its startup/idle footprint before changing mount strategy.
 
