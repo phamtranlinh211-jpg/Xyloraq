@@ -826,3 +826,12 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 - No animation library was added: current hover, pressed, toast and dialog cases remain CSS-first. Motion should explain state and must not become decoration.
 
 **P3 remains open:** audit every feature-specific transition and exit/entry path; profile CPU/GPU/frame time on Windows WebView2; manually verify Follow system / Reduced / Full behavior and keyboard interaction. No tests, source guards, builds or CI were run in this implementation increment, per the consolidated-test instruction. Do not claim performance gains until measured.
+
+
+### P3 page-entry motion increment (2026-12-28)
+
+- Added a single short page-entry effect to direct children of the main page layer, covering Chat, Computer Control, Tasks and secondary pages when navigation replaces the active page component.
+- The effect uses only opacity and a small transform with shared motion tokens; the global Follow system / Reduced overrides disable it, while Full remains the explicit OS reduced-motion opt-out.
+- Added source-level positive and negative checks for the page-entry contract and explicit Reduced preference.
+
+**Still open:** outgoing-page exit animation is deferred because the current route layer conditionally replaces components without an exit-presence lifecycle. Do not add timers or a dependency just to delay unmount. Windows visual/keyboard acceptance and profiling remain for the consolidated test pass.
