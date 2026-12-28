@@ -21,13 +21,6 @@ export interface SearchPaletteAction {
   keywords: string;
 }
 
-export interface SearchPaletteAction {
-  id: string;
-  label: string;
-  detail: string;
-  keywords: string;
-}
-
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
