@@ -720,7 +720,7 @@ Có 9 trang: Chat, Projects, Library, Plugins, Accounts, Settings, Tasks, Comput
 
 - Cửa sổ Tauri: mặc định 1440×920, tối thiểu 980×660. Title bar 44 px; sidebar 258 px mở và 70 px thu gọn.
 - `src/App.tsx`: 887 dòng, 38.087 ký tự; import tĩnh các workspace lớn. TerminalWorkspace vẫn được mount trong page layer ẩn khi người dùng ở trang khác.
-- `src/styles/index.css`: 1.117 dòng, 95.016 ký tự. Có 245 khai báo font-size dạng số; 216 khai báo dưới 12 px, 139 dưới 10 px, nhỏ nhất 7,5 px. Đây là số khai báo CSS, không phải số node chữ thực tế.
+- `src/styles/index.css`: 1.117 dòng, 95.016 ký tự. Có 245 khai báo font-size theo px; 216 khai báo dưới 12 px, 139 dưới 10 px, nhỏ nhất 7,5 px. Đây là số khai báo CSS, không phải số node chữ thực tế.
 - 16 media-query blocks tại 10 breakpoint khác nhau. Do native min-width là 980 px, phần lớn breakpoint dưới 980 px không chạy trong cửa sổ desktop native.
 - 5 keyframes, 7 animation declarations, 10 transition declarations; chưa có `prefers-reduced-motion`.
 - `package.json` có 14 scripts bắt đầu bằng `test:`, chủ yếu là custom Node checks/self-tests; chưa có dependency cho React component testing hoặc Tauri E2E.

@@ -693,7 +693,7 @@ Do not migrate wholesale to Fluent UI, shadcn/ui or Tailwind just to obtain a ne
 - **Screen inventory:** the app contains Chat, Projects, Library, Plugins, Accounts, Settings, Tasks, Computer Control and Terminal. Chat, Tasks, Terminal and Computer Control have dedicated workspace components; Projects/Library/Plugins/Accounts/Settings share SecondaryPage and feature panels.
 - **Native shell:** Tauri window default is 1440×920, minimum 980×660. The title bar is 44 px high; the sidebar is 258 px expanded and 70 px collapsed. The minimum native width leaves about 722 px for the content area before any page-specific inner gutters.
 - **Frontend orchestration:** src/App.tsx is 887 lines / 38,087 characters. It owns cross-page state and statically imports the main workspace components. TerminalWorkspace is mounted in a hidden page layer when another page is active; this preserves state but should be included in startup/idle measurements.
-- **Styles and type:** src/styles/index.css is 1,117 lines / 95,016 characters. A source scan found 245 numeric font-size declarations: 216 below 12 px, 139 below 10 px, and a minimum of 7.5 px. These are declaration counts, not a computed count of visible text nodes; audit actual rendered roles before changing them.
+- **Styles and type:** src/styles/index.css is 1,117 lines / 95,016 characters. A source scan found 245 px-form font-size declarations: 216 below 12 px, 139 below 10 px, and a minimum of 7.5 px. These are declaration counts, not a computed count of visible text nodes; audit actual rendered roles before changing them.
 - **Color contrast triage:** preliminary contrast calculations against the default surface tokens give light muted text #7b8494 on white ≈3.77:1, light faint text #a4acb9 on white ≈2.29:1, light accent #4778dc on white ≈4.21:1, and dark faint text #728096 on #19222e ≈4.00:1. If used for ordinary text, these pairings need review against the 4.5:1 WCAG AA target. This is a token-level triage, not a full rendered accessibility audit.
 - **Responsive rules:** the stylesheet has 16 media-query blocks across 10 distinct max-width breakpoints. Because the native window cannot shrink below 980 px, rules below 980 px do not activate in the desktop app; focus layout testing on 980–1120, 1120–1280 and 1280+.
 - **Motion:** five keyframe definitions, seven animation declarations and ten transition declarations exist in the stylesheet. No prefers-reduced-motion rule was found. Keep Emergency Stop immediate and add reduced-motion behavior before expanding animation.
@@ -706,8 +706,8 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 
 #### P0 — Measure and establish the visual baseline
 
-1. Capture reference screenshots of Chat, Projects, Library, Tasks, Terminal, Computer Control, Plugins and Settings in light and dark themes.
-2. Test at 980×660, 1280×800, 1440×920 and 1920×1080, with Windows display scaling at 100%, 125% and 150%.
+1. Capture all nine implemented pages—Chat, Projects, Library, Plugins, Accounts, Settings, Tasks, Computer Control and Terminal—in light and dark themes at 1440×920.
+2. Capture focused layout screenshots for Chat, Tasks, Terminal and Computer Control at 980×660, 1280×800 and 1920×1080; inspect at Windows display scaling 100%, 125% and 150%.
 3. Record startup-to-interactive, page-switch latency, chat streaming responsiveness, idle CPU, active CPU, memory for the complete WebView2 process group, and performance with long conversations/logs.
 4. Create a small issue inventory for truncation, overflow, clipped dialogs, focus visibility, inconsistent spacing, loading/error/empty states and keyboard navigation.
 

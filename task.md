@@ -8,7 +8,7 @@
 **Status: static source audit complete; P0 remains open until Windows runtime evidence is captured.**
 
 - [x] Inventory the nine implemented pages and map their primary workspace components.
-- [x] Record source baseline: native window size, title bar/sidebar geometry, App/CSS size, font-size declarations, responsive breakpoints, keyframes/transitions and test-tooling coverage.
+- [x] Record source baseline: native window size, title bar/sidebar geometry, App/CSS size, px-form font-size declarations, responsive breakpoints, keyframes/transitions and test-tooling coverage.
 - [x] Calculate preliminary contrast ratios for the light/dark semantic text and accent tokens; flag pairings that need rendered-use verification.
 - [x] Verify the existing CI baseline on the current source head: Windows build #105, Quality checks #102 and Format Rust sources #65 passed on `600b2e9`.
 - [ ] Capture light/dark screenshots for all nine pages at the standard 1440×920 window size.
