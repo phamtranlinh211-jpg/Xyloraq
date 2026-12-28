@@ -724,7 +724,7 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 3. Record startup-to-interactive, page-switch latency, chat streaming responsiveness, idle CPU, active CPU, memory for the complete WebView2 process group, and performance with long conversations/logs.
 4. Create a small issue inventory for truncation, overflow, clipped dialogs, focus visibility, inconsistent spacing, loading/error/empty states and keyboard navigation.
 
-5. Use `scripts/measure-ui-baseline.ps1` on the target Windows PC to capture the visible app window, its DPI, and one-second CPU/working-set/private-memory samples for the Xyloraq process tree. Keep output local and review/redact screenshots before sharing.
+5. Use `scripts/measure-ui-baseline.ps1` on the target Windows PC to capture the visible app window, DPI/monitor and hardware metadata, and one-second CPU/working-set/private-memory samples for the Xyloraq process tree. Keep output local and review/redact screenshots before sharing.
 
 **Exit:** the screenshots and metrics exist, and every later visual/performance change can be compared with the same baseline. Do not set a memory target from Reddit anecdotes or compare only the main Xyloraq process while ignoring WebView2 child processes.
 
