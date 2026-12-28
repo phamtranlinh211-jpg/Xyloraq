@@ -2304,3 +2304,8 @@ Bổ sung test render Agent Tasks với `projects=[]`, `models=[]`, `runtimeRead
 Bổ sung render test Computer Control với `runtimeReady=false`: yêu cầu có cảnh báo native desktop runtime, trạng thái Control disabled, copy “disabled by default on startup”, live status polite và các control Enable/Stop/Prepare/Inspect vẫn render disabled. Checker có source guard và negative fixtures tương ứng.
 
 Chưa chạy test. Test không mô phỏng Emergency Stop event, bật/tắt control, chuẩn bị/phê duyệt action hoặc gửi native Windows input.
+
+
+### P5 — Computer Control toggle accessibility state — 28/12/2026
+
+Nút Enable control/Disable trong Computer Control là một toggle và hiện có `aria-pressed={status?.enabled === true && !status.stopped}`. Vì vậy khi chưa có status, chưa bật, hoặc Emergency Stop đang active thì giá trị announced là false; chỉ status enabled và không stopped mới trả true. Render test safe-default được bổ sung assertion `aria-pressed="false"` và checker có guard/negative fixture. Chưa chạy test hay thao tác runtime.

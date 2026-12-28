@@ -356,6 +356,7 @@ test("Computer Control renders disabled-by-default controls outside the native r
   assert.match(markup, /<h1>Computer Control<\/h1>/);
   assert.match(markup, /Native desktop runtime required/);
   assert.match(markup, /Control disabled/);
+  assert.match(markup, /aria-pressed="false"/);
   assert.match(markup, /disabled by default on startup/);
   assert.match(markup, /aria-live="polite"/);
   assert.match(markup, /Stop now/);

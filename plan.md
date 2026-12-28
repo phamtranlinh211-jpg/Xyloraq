@@ -853,3 +853,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 component render follow-up (28/12/2026):** add Computer Control browser-preview markup coverage for its native-runtime warning, disabled-by-default state, and disabled Enable/Stop/Prepare/Inspect actions. This does not exercise the native backend or input dispatch.
+
+
+**P5 accessibility follow-up (28/12/2026):** the Computer Control Enable/Disable toggle now announces `aria-pressed` from the backend-enabled state, while no status or emergency stop maps to false. The render/source regression guards retain the browser-preview default.

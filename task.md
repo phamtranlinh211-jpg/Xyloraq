@@ -2416,3 +2416,10 @@ Acceptance:
 - [x] Assert that the screen state remains a polite live status and actions are rendered disabled in browser preview.
 - [x] Extend source guards and negative fixtures for the safe-default render coverage.
 - [!] Render test is not executed; emergency-stop events, toggling, action preparation/approval and native Windows input are not validated.
+
+
+#### P5 slice 12 — Computer Control toggle state semantics — 28/12/2026
+- [x] Expose the Enable/Disable control toggle's effective active state using `aria-pressed`.
+- [x] Treat absent status, disabled control and emergency-stopped control as `aria-pressed=false`.
+- [x] Extend the safe-default render test and source/negative guards for the toggle state.
+- [!] State transitions and emergency-stop timing are not runtime-tested; this remains a source-level accessibility change until the consolidated pass.

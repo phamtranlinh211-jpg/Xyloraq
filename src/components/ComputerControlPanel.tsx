@@ -304,7 +304,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
             <div><strong>{status?.stopped ? "Emergency stop active" : status?.enabled ? "Control enabled" : "Control disabled"}</strong><span>{status?.pendingActions ?? 0} pending approvals · disabled by default on startup</span></div>
           </div>
           <div className="computer-control-actions">
-            <button className="secondary-button" type="button" onClick={() => void toggleControl()} disabled={!runtimeReady || status?.supported === false || busy !== "" || stopping}>
+            <button className="secondary-button" type="button" onClick={() => void toggleControl()} aria-pressed={status?.enabled === true && !status.stopped} disabled={!runtimeReady || status?.supported === false || busy !== "" || stopping}>
               {status?.enabled && !status.stopped ? <ShieldOff size={14} /> : <ShieldCheck size={14} />}
               {status?.enabled && !status.stopped ? "Disable" : "Enable control"}
             </button>
