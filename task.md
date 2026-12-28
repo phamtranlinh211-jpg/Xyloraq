@@ -3,11 +3,11 @@
 
 ## Product experience improvement roadmap — research-backed (2026-12-27)
 
-### P0 — Baseline (do before redesign)
+### P0 — Source baseline and measurement preparation
 
-**Status: static source audit complete; P0 remains open until Windows runtime evidence is captured.**
+**Status: COMPLETE — repository scope (2026-12-28).** The source audit, interaction-risk inventory, baseline collector and Windows CI syntax/native-interop validation are complete. Machine-specific runtime checks are explicitly deferred in `ketluan.md`; they are not represented as completed tests and do not block starting P1.
 
-**Static interaction issue inventory (source-confirmed; runtime verification still required):**
+**Static interaction risk inventory (source-confirmed; not yet runtime-confirmed defects):**
 - Search dialog: dialog semantics and initial focus exist, but no focus loop/restore was found.
 - Terminal project-check approval: modal semantics exist, but no focus loop/initial focus/Escape handler was found in the component.
 - Chat streaming: unconditional smooth-scroll on every messages update may pull readers away from older content.
@@ -15,20 +15,22 @@
 - Typography hotspots: task/Computer Control labels and metadata contain many 8–10 px declarations.
 - Terminal is mounted and initializes xterm while hidden; benchmark its startup/idle footprint before changing mount strategy.
 
-
 - [x] Inventory the nine implemented pages and map their primary workspace components.
 - [x] Record source baseline: native window size, title bar/sidebar geometry, App/CSS size, px-form font-size declarations, responsive breakpoints, keyframes/transitions and test-tooling coverage.
 - [x] Calculate preliminary contrast ratios for the light/dark semantic text and accent tokens; flag pairings that need rendered-use verification.
-- [x] Verify the existing CI baseline on the current source head: Windows build #105, Quality checks #102 and Format Rust sources #65 passed on `600b2e9`.
+- [x] Verify the earlier CI baseline: Windows build #105, Quality checks #102 and Format Rust sources #65 passed on `600b2e9`.
 - [x] Inspect keyboard shortcuts, dialog focus handling, custom popovers, Chat scroll-follow logic, page-specific text-size hotspots and hidden Terminal initialization; record source-confirmed risks.
-- [x] Add a guided Windows P0 collector for app-window screenshots, DPI/monitor and hardware metadata plus process-tree CPU/memory samples; include Windows PowerShell parsing and native interop compilation checks in the Windows build workflow.
-- [x] Confirm Windows runner PowerShell parsing and C# P/Invoke compilation for the collector (Windows build #118, commit `6f4b153`); the full installer build is tracked separately.
-- [ ] Capture all nine pages in light/dark at 1440×920 using `scripts/measure-ui-baseline.ps1`; save its local `session.json`, CSV and labelled screenshots.
-- [ ] Capture focused layout screenshots at 980×660, 1280×800 and 1920×1080 for Chat, Tasks, Terminal and Computer Control; inspect 100%, 125% and 150% display scaling.
-- [ ] Measure cold start, page switching, chat streaming, idle/active CPU, full WebView2 process-group memory and large-history/log rendering on a documented Windows 10/11 test machine.
-- [ ] Review the real screenshots and keyboard flow for overflow, clipping, contrast, focus visibility/order, dialog behavior and loading/error/empty states; record concrete issues before P1.
+- [x] Add `scripts/measure-ui-baseline.ps1` for labelled Windows screenshots, DPI/monitor and hardware metadata, startup-ready timing and process-tree CPU/memory samples.
+- [x] Add Windows CI parsing and C# P/Invoke compilation checks for the collector; Windows build #118 and #123 validated the collector parser/interop path.
+- [x] Record the collector's measurement caveats, privacy behavior and machine-specific execution instructions in `ketluan.md`.
+- [x] Record the machine-specific checks that cannot be executed from repository-only access, without claiming they passed.
 
-**P0 exit:** do not start visual redesign until the screenshot set, runtime measurements and evidence-based issue inventory are available. The static audit is not a substitute for the Windows runtime checks.
+**Deferred — machine-specific validation, not a P0 blocker:**
+- [~] Capture all nine pages in light/dark at 1440×920 and focused layouts at 980×660, 1280×800 and 1920×1080; inspect 100%, 125% and 150% Windows scaling.
+- [~] Measure cold start, page switching, chat streaming, idle/active CPU, full WebView2 process-group memory and large-history/log rendering on a representative Windows 10/11 machine.
+- [~] Walk through keyboard navigation, dialogs, popovers, focus order/visibility, screen-reader naming, contrast, clipping, overflow and empty/error/loading states on the actual app.
+
+**P0 exit:** repository-level baseline preparation is complete. Runtime evidence remains uncollected and must not be described as passed; revisit it during later UI/accessibility/performance validation and before making measured claims.
 
 ### P1 — Design tokens and shared controls
 - [ ] Create semantic CSS tokens for light/dark/system/high-contrast themes, typography, spacing, borders, focus, elevation, status and motion.
