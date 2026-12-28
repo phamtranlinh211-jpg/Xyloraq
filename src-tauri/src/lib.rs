@@ -105,8 +105,10 @@ fn get_runtime_info() -> RuntimeInfo {
 #[tauri::command]
 async fn install_signed_update(
     app: tauri::AppHandle,
+    diagnostics: State<'_, diagnostics::DiagnosticsLogState>,
     expected_version: String,
 ) -> Result<(), String> {
+    diagnostics.track_async("updater", "install", async {
     if expected_version.trim().is_empty() || expected_version.len() > 64 {
         return Err("The expected update version is invalid.".to_string());
     }
@@ -171,6 +173,7 @@ async fn install_signed_update(
         let _ = app;
         Err("The signed updater is configured for Windows builds only.".to_string())
     }
+    }).await
 }
 
 #[tauri::command]
@@ -183,27 +186,36 @@ async fn list_provider_accounts(
 #[tauri::command]
 async fn save_provider_account(
     database: State<'_, storage::DatabaseState>,
+    diagnostics: State<'_, diagnostics::DiagnosticsLogState>,
     input: SaveProviderAccountInput,
 ) -> Result<ProviderAccount, String> {
+    diagnostics.track_async("provider", "account_save", async {
     providers::save_account(&database, input).await
+    }).await
 }
 
 #[tauri::command]
 async fn remove_provider_account(
     database: State<'_, storage::DatabaseState>,
+    diagnostics: State<'_, diagnostics::DiagnosticsLogState>,
     provider: String,
     account_id: String,
 ) -> Result<(), String> {
+    diagnostics.track_async("provider", "account_remove", async {
     providers::remove_account(&database, &provider, &account_id).await
+    }).await
 }
 
 #[tauri::command]
 async fn set_default_provider_account(
     database: State<'_, storage::DatabaseState>,
+    diagnostics: State<'_, diagnostics::DiagnosticsLogState>,
     provider: String,
     account_id: String,
 ) -> Result<(), String> {
+    diagnostics.track_async("provider", "account_default", async {
     providers::set_default_account(&database, &provider, &account_id).await
+    }).await
 }
 
 #[tauri::command]
