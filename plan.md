@@ -835,3 +835,8 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 - Added source-level positive and negative checks for the page-entry contract and explicit Reduced preference.
 
 **Still open:** outgoing-page exit animation is deferred because the current route layer conditionally replaces components without an exit-presence lifecycle. Do not add timers or a dependency just to delay unmount. Windows visual/keyboard acceptance and profiling remain for the consolidated test pass.
+
+
+### P3 route-key correction (2026-12-28)
+
+Source audit found that the shared `SecondaryPage` component type is reused across secondary routes, so a CSS animation on its root is not guaranteed to replay when only the `page` prop changes. Added `key={activePage}` to force a route-specific remount and added a checker assertion/negative fixture for that contract. This does not change route data or loading behavior; runtime acceptance remains deferred.
