@@ -605,7 +605,7 @@ export default function AgentTasksPage({
                       {step.description && <small>{step.description}</small>}
                       {step.resultSummary && <small className="task-step-result">{step.resultSummary}</small>}
                       {stepExecutions.length > 0 && (
-                        <div className="task-step-activity-list" aria-label={`Recorded actions for step ${step.position}`}>
+                        <div className="task-step-activity-list" role="group" aria-label={`Recorded actions for step ${step.position}`}>
                           {stepExecutions.map((tool) => (
                             <div className="task-step-activity" key={tool.id}>
                               <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
@@ -627,7 +627,7 @@ export default function AgentTasksPage({
                 );
               }) : <div className="task-empty-steps">No steps recorded. Generate an AI plan above or add the first step below.</div>}
               {selectedTask.toolExecutions.some((tool) => !tool.stepId || !selectedTask.steps.some((step) => step.id === tool.stepId)) && (
-                <div className="task-unassigned-executions">
+                <div className="task-unassigned-executions" role="group" aria-label="Other recorded actions">
                   <div className="task-unassigned-heading">Other recorded actions</div>
                   {selectedTask.toolExecutions.filter((tool) => !tool.stepId || !selectedTask.steps.some((step) => step.id === tool.stepId)).map((tool) => (
                     <div className="task-step-activity" key={tool.id}>
