@@ -377,7 +377,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .send-button:disabled { opacity: .38; cursor: default; box-shadow: none; }
 .composer-disclaimer { width: min(850px, 100%); margin: 7px auto 0; text-align: center; color: var(--text-faint); font-size: 9px; }
 .popover-anchor { position: relative; }
-.popover-menu { position: absolute; z-index: 20; bottom: calc(100% + 11px); left: 0; width: 275px; padding: 8px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface); box-shadow: var(--shadow); animation: pop-in .12s ease-out; }
+.popover-menu { position: absolute; z-index: 20; bottom: calc(100% + 11px); left: 0; width: 275px; padding: var(--space-1); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text-primary); box-shadow: var(--elevation-overlay); animation: pop-in var(--motion-fast) var(--ease-standard); }
 @keyframes pop-in { from { opacity: 0; transform: translateY(5px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .popover-heading { padding: 6px 8px 9px; color: var(--text-faint); font-size: 9px; font-weight: 800; letter-spacing: .9px; text-transform: uppercase; }
 .popover-option { width: 100%; display: flex; align-items: center; gap: 9px; padding: 9px 8px; border: 0; border-radius: 7px; background: transparent; text-align: left; cursor: pointer; }
