@@ -42,6 +42,61 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await settings.getAttribute("aria-label"), "Local profile and settings");
   });
 
+  it("resizes the sidebar with keyboard controls and persists width", async () => {
+    const originalWindow = await browser.getWindowSize();
+    const wasCollapsed = await $("#main-sidebar.sidebar-collapsed").isExisting();
+    let originalWidth = null;
+
+    try {
+      await browser.setWindowSize(1280, 800);
+      if (wasCollapsed) await $('button[aria-label="Expand sidebar"]').click();
+
+      const resizeHandle = await $('[role="separator"][aria-label="Resize sidebar"]');
+      await resizeHandle.waitForDisplayed();
+      originalWidth = Number(await resizeHandle.getAttribute("aria-valuenow"));
+      assert.ok(Number.isInteger(originalWidth) && originalWidth >= 224 && originalWidth <= 360);
+
+      const key = originalWidth < 360 ? "ArrowRight" : "ArrowLeft";
+      const inverseKey = key === "ArrowRight" ? "ArrowLeft" : "ArrowRight";
+      const changedWidth = originalWidth + (key === "ArrowRight" ? 8 : -8);
+      await browser.execute(() => {
+        document.querySelector('[role="separator"][aria-label="Resize sidebar"]')?.focus();
+      });
+      await browser.keys(key);
+      await browser.waitUntil(async () => Number(await resizeHandle.getAttribute("aria-valuenow")) === changedWidth, {
+        timeout: 5_000,
+        timeoutMsg: "Sidebar keyboard resizing did not update its accessible value.",
+      });
+      await browser.keys(inverseKey);
+      await browser.waitUntil(async () => Number(await resizeHandle.getAttribute("aria-valuenow")) === originalWidth, {
+        timeout: 5_000,
+        timeoutMsg: "Sidebar width did not return to its original value.",
+      });
+
+      const persistedWidth = await browser.execute(() => window.localStorage.getItem("xyloraq.sidebar-width"));
+      assert.equal(Number(persistedWidth), originalWidth);
+      assert.equal(await resizeHandle.getAttribute("aria-valuemin"), "224");
+      assert.equal(await resizeHandle.getAttribute("aria-valuemax"), "360");
+    } finally {
+      if (originalWidth !== null) {
+        const resizeHandle = await $('[role="separator"][aria-label="Resize sidebar"]');
+        if (await resizeHandle.isExisting()) {
+          const actualWidth = Number(await resizeHandle.getAttribute("aria-valuenow"));
+          if (actualWidth !== originalWidth) {
+            await browser.execute(() => {
+              document.querySelector('[role="separator"][aria-label="Resize sidebar"]')?.focus();
+            });
+            await browser.keys(actualWidth > originalWidth ? "ArrowLeft" : "ArrowRight");
+          }
+        }
+      }
+      if (wasCollapsed && !(await $("#main-sidebar.sidebar-collapsed").isExisting())) {
+        await $('button[aria-label="Collapse sidebar"]').click();
+      }
+      await browser.setWindowSize(originalWindow.width, originalWindow.height);
+    }
+  });
+
   it("passes axe WCAG A/AA checks for the collapsed sidebar", async () => {
     const wasCollapsed = await $("#main-sidebar.sidebar-collapsed").isExisting();
     const collapse = await $('button[aria-label="Collapse sidebar"]');
