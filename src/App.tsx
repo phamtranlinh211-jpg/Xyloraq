@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { X } from "lucide-react";
 import AppPageContent, { type AppPageContentProps } from "./components/AppPageContent";
@@ -51,6 +51,8 @@ export default function App() {
   const {
     sidebarCollapsed,
     setSidebarCollapsed,
+    sidebarWidth,
+    setSidebarWidth,
     themePreference,
     setThemePreference,
     motionPreference,
@@ -339,7 +341,7 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" style={{ "--sidebar-expanded-width": `${sidebarWidth}px` } as CSSProperties}>
       <TitleBar
         sidebarCollapsed={sidebarCollapsed}
         versionLabel={runtimeInfo?.appVersion ?? "1.0.0"}
@@ -353,6 +355,8 @@ export default function App() {
         <Sidebar
           activePage={activePage}
           collapsed={sidebarCollapsed}
+          expandedWidth={sidebarWidth}
+          onExpandedWidthChange={setSidebarWidth}
           onNavigate={handleNavigate}
           onNewChat={() => void handleStartNewChat()}
           onSelectConversation={(conversationId) => void openConversation(conversationId).catch((error) => showToast(`Could not open conversation: ${errorText(error)}`))}
