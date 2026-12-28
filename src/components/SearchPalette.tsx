@@ -1,13 +1,6 @@
 import type { RefObject } from "react";
 import { Search, X } from "lucide-react";
-import type { ConversationSummary, Page, ProjectRecord } from "../lib/types";
-
-export interface SearchPaletteAction {
-  id: string;
-  label: string;
-  detail: string;
-  keywords: string;
-}
+import type { ConversationSummary, Page, ProjectRecord, SearchPaletteAction } from "../lib/types";
 
 interface SearchPaletteProps {
   open: boolean;
