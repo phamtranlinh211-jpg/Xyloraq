@@ -149,8 +149,16 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [ ] Polish Chat composer/streaming/scroll behavior, Tasks run timeline/approval/unknown recovery, Terminal session/diagnostics layout and Computer Control safety presentation.
 - [~] MCP server cards now show Configured + Connected/Disconnected separately from Trusted/Not trusted + Tools enabled/disabled; per-call Pending/approved/completed states remain in the approval/history view. Source guards cover these distinct labels; Windows keyboard/runtime review remains open.
 
+### P3 — Shared motion tokens and transitions — 28/12/2026
+- [x] Add 5 px/8 px motion-distance tokens alongside the existing 120/160/220 ms duration and standard-easing tokens.
+- [x] Move TitleBar controls, starter cards, composer, Agent task cards/progress, Search/MCP dialogs, toast and MCP server cards to the shared duration/easing/distance tokens.
+- [x] Keep status spinners as continuous status indicators; this slice does not change their timing.
+- [x] Extend UI consistency checks with positive assertions and negative fixtures for fixed-duration/fixed-distance regressions.
+
+**Boundary:** this is source-token consistency, not a frame-time or CPU/GPU profile. Reduced-motion selector and OS behavior are covered separately; runtime Windows motion perception and emergency-stop immediacy still require manual review.
+
 ### P3 — Motion system
-- [ ] Define duration/easing/distance tokens and use CSS first for simple hover, focus, pressed, menu, toast and panel transitions.
+- [~] Define duration/easing/distance tokens and use CSS first for simple hover, focus, pressed, menu, toast and panel transitions. Core titlebar, cards, composer, tasks, progress, dialogs, toast and MCP server interactions are tokenized; remaining feature-specific literals and profiling remain open.
 - [ ] Add subtle purposeful transitions for navigation, dialog, sidebar, task progress and status changes; keep Emergency Stop immediate.
 - [~] Add OS and user motion preferences: Follow system honors Windows reduced motion, Reduced always minimizes animation, and explicit Full may override the OS setting. The selector is persisted; transition profiling and remaining feature-specific motion cleanup remain open.
 - [ ] Profile animated properties; prefer transform/opacity, avoid permanent particles/parallax/blur and avoid per-token chat animation.

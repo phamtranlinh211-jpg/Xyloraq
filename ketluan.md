@@ -1533,3 +1533,17 @@ Quality checks #290 passed the ordinary UI/source checker but rejected the valid
 Preference được lưu trong localStorage key `xyloraq.motion-preference`, xác thực đúng system/reduced/full; giá trị sai hoặc storage lỗi quay về Follow system. CSS vẫn là cơ chế duy nhất, không thêm Motion for React hay animation framework. UI checker có positive guard và negative fixtures cho giá trị không hợp lệ, mất persistence, thiếu control Settings, mất OS respect ở Follow system và mất Reduced mode.
 
 **Giới hạn:** chưa profile animation/CPU/GPU trên Windows và chưa audit từng feature transition. Người dùng chọn Full rõ ràng mới override OS setting; mặc định Follow system giữ tôn trọng thiết lập Windows.
+
+
+### P3 — Shared motion tokens and transitions — 28/12/2026
+
+Đã bổ sung distance tokens 5 px và 8 px bên cạnh duration 120/160/220 ms và easing chuẩn. Các tương tác chính đã chuyển từ fixed timing sang shared tokens:
+- Titlebar/window controls: fast.
+- Starter cards, Composer, Search/MCP dialogs, Toast, MCP server cards: normal.
+- Agent task cards: fast; task progress width: slow.
+- Pop-in và toast keyframes dùng motion-distance-sm/md thay cho translateY fixed px.
+- Spinner xyloraq/extension/computer vẫn giữ timing loop vì là chỉ báo hoạt động thực, không phải decoration.
+
+UI consistency checker có source assertions và negative fixtures để bắt fixed timing/distance trở lại ở các điểm chính.
+
+**Giới hạn:** chưa có frame-time/CPU/GPU profile hoặc Windows visual review. P3 vẫn partial vì còn các transition/feature-specific literals khác; cần rà theo từng workflow và xác minh Emergency Stop không bị delay bởi motion.
