@@ -248,7 +248,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Keep async native initialization and conversation loading in `App.tsx`; the hook does not own Tauri lifecycle or perform I/O commands.
 - [!] Verify restore order, corrupt/missing saved IDs and storage-denied behavior in the single deferred test pass.
 
-- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence and toast notification lifecycle are isolated; chat/provider/project domain controllers remain to be separated.
+- [~] Split App orchestration from chat/provider/project/preference/notification domain state. Preferences, workspace persistence, toast notifications and provider accounts/model catalog are isolated; chat/project domain controllers remain to be separated.
 - [~] Split the 1,650-line stylesheet into four consolidated layers (tokens/base, shell/shared components, feature styles, motion/accessibility); `index.css` remains the entrypoint and preserves import/cascade order. Runtime visual verification remains pending.
 
 #### P4 slice 3 — Consolidated CSS layers — 28/12/2026
@@ -263,6 +263,13 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Clean up the timeout whenever the toast changes or the component unmounts.
 - [!] Validate rapid consecutive notifications and manual dismissal in the single deferred verification pass.
 
+
+#### P4 slice 5 — Provider account/catalog domain — 28/12/2026
+- [x] Move provider account, model catalog, loading/error and selected-model state into `useProviderAccounts`.
+- [x] Move list/save/remove/default-account and per-account refresh actions into the hook, preserving native command names and payloads.
+- [x] Retain per-account generation guards so stale refreshes cannot repopulate a removed account or replace a newer catalog.
+- [x] Keep the existing `showToast` contract for post-save catalog errors; App continues to expose the same props to Accounts and Chat.
+- [!] Validate overlapping refresh, save/remove races and selected-model clearing in the single deferred test pass.
 - [ ] Evaluate lazy loading Terminal, Computer Control and rarely used pages against cold-start/bundle measurements.
 - [ ] Standardize typed Tauri IPC wrappers and normalized error handling; prototype generated bindings only if maintenance value is demonstrated.
 - [ ] Audit async commands, background/blocking work, progress events, cancellation/request IDs, event cleanup and lock scope.
