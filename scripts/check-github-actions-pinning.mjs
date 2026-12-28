@@ -31,6 +31,18 @@ const APPROVED = new Map([
     sha: 'd915a31d3cb64096b97269d1c7dd6373c82e7d31',
     version: 'master',
   }],
+  ['anchore/sbom-action', {
+    sha: '66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c',
+    version: 'v0.24.3',
+  }],
+  ['actions/attest-build-provenance', {
+    sha: '4d101475d8b20a2381f78447822ac1eab6504dd8',
+    version: 'v4.2.2',
+  }],
+  ['actions/attest', {
+    sha: '1e69f48acb82d1966a394da916b4c1698aa569d6',
+    version: 'v4.2.2',
+  }],
 ]);
 
 function parseUseLine(line) {
