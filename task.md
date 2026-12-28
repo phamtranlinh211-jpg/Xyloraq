@@ -203,7 +203,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [~] Refine the titlebar/sidebar/content grid for 980–1280 px desktop widths. The 980–1050 px and 1051–1280 px CSS slices now use compact sidebars/gutters and wrap long context/toolbars/metadata; actual Windows DPI/screenshot acceptance remains open.
 - [~] Persist theme preference and expanded/collapsed sidebar state in validated, exception-safe WebView local preferences. Last project/conversation IDs are now persisted and restored only after validating them against the live SQLite lists; stale IDs fall back to the latest valid conversation/project. Panel layout/width remains open.
 - [x] Correct the shared Enter hint to “Open / Run” because the same result list contains both navigation targets and commands.
-- [~] Evolve the existing search into a Ctrl+K command palette. Page/project/conversation/action results use the shared Vietnamese accent-insensitive fuzzy ranker; nine possible commands cover new chat, sidebar, stop response, project Terminal, personal workspace, Library import and Light/Dark/System appearance. Arrow/Home/End navigation works, Enter opens/runs the focused or first ranked result; IME composition is exempt from shortcut handling, and the Enter negative fixture mutates the first-result selector itself rather than the separate arrow-navigation selector. Page-specific commands and runtime keyboard acceptance remain open.
+- [~] Evolve the existing search into a Ctrl+K command palette. Matcher moved to `src/lib/paletteSearch.mjs` with TypeScript declarations; Quality now runs real behavior tests for Vietnamese normalization, score tiers, fuzzy cutoff, stable ties, multi-field and all-token matching. Nine commands, Arrow/Home/End, Enter first-result, IME guard and page/project/conversation search remain implemented; page-specific commands and runtime keyboard acceptance remain open.
 - [x] Fix a stray closing brace in the new Terminal/shared-heading negative fixture; Quality #324 had stopped at Node parsing before executing the checker.
 - [x] Update the Terminal title negative fixture to remove the new shared selector, rather than mutating the old fixed 29px declaration that no longer exists.
 - [x] Update the Terminal description negative fixture to mutate the shared type-label rule to 10px, rather than the removed standalone 12px rule.
@@ -2056,3 +2056,8 @@ Acceptance:
 - [x] Quality checks #322 on commit `c274ed8` passed, including UI regression tests, source/release gates and TypeScript/Vite build.
 - [x] Format Rust sources #283 passed.
 - [!] Windows build #325 was still running when this header-typography slice started.
+
+
+### CI — Ctrl+K source guard — 28/12/2026
+- [x] Quality checks #331 identified a missing IME-composition guard in the App key handler; it is now included in the refactor commit.
+- [x] Format Rust sources #292 passed on the pre-refactor commit. The module extraction has fresh Quality/Format/Windows workflows pending.

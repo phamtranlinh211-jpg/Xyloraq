@@ -2,9 +2,73 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { normalizePaletteText, scorePaletteMatch, rankPaletteItems } from '../src/lib/paletteSearch.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
+
+function runPaletteSearchBehaviorTests() {
+  const assert = (condition, label) => {
+    if (!condition) throw new Error(`Palette search behavior test failed: ${label}`);
+  };
+
+  assert(normalizePaletteText("Đặng Thị Hồng") === "dang thi hong", "Vietnamese accents and đ/Đ normalize to ASCII");
+
+  const exactScore = scorePaletteMatch("xyl", ["Xyl"]);
+  const prefixScore = scorePaletteMatch("xyl", ["Xyloraq"]);
+  const wordStartScore = scorePaletteMatch("tool", ["Workspace tool settings"]);
+  const substringScore = scorePaletteMatch("pace", ["workspace"]);
+  const fuzzyScore = scorePaletteMatch("xyrq", ["Xyloraq"]);
+  assert(exactScore === 100, "exact matches receive the top score");
+  assert(prefixScore === 88, "prefix score is deterministic");
+  assert(wordStartScore === 76, "word-start matches outrank substrings");
+  assert(Math.abs(substringScore - 60) < 0.0001, "substring score reflects the match offset");
+  assert(Math.abs(fuzzyScore - 30) < 0.0001, "fuzzy subsequence score penalizes gaps");
+  assert(scorePaletteMatch("xq", ["Xyloraq"]) === 0, "short tokens do not use fuzzy fallback");
+
+  const ordered = rankPaletteItems(
+    [
+      { id: "substring", label: "prexylsuffix" },
+      { id: "word", label: "Workspace Xyloraq" },
+      { id: "prefix", label: "Xyloraq" },
+      { id: "exact", label: "Xyl" },
+    ],
+    (item) => [item.label],
+    "xyl",
+  );
+  assert(ordered.map((item) => item.id).join(",") === "exact,prefix,word,substring", "ranking sorts exact, prefix, word and substring matches");
+
+  const ties = rankPaletteItems(
+    [
+      { id: "first", label: "Bảo" },
+      { id: "second", label: "Bao" },
+      { id: "prefix", label: "Bao mật" },
+    ],
+    (item) => [item.label],
+    "bao",
+  );
+  assert(ties.map((item) => item.id).join(",") === "first,second,prefix", "equal scores preserve source order");
+
+  const crossField = rankPaletteItems(
+    [{ id: "cross", title: "Bảo mật", project: "Xyloraq" }],
+    (item) => [item.title, item.project],
+    "bao xyl",
+  );
+  assert(crossField.length === 1 && crossField[0].id === "cross", "multi-token queries can match across item fields");
+
+  const missingToken = rankPaletteItems(
+    [{ id: "incomplete", label: "Bảo mật" }],
+    (item) => [item.label],
+    "bao missing",
+  );
+  assert(missingToken.length === 0, "every query token must match");
+
+  const original = [{ id: "one", label: "One" }, { id: "two", label: "Two" }];
+  assert(rankPaletteItems(original, (item) => [item.label], "  ") === original, "empty queries preserve the original list and order");
+  console.log("Palette search behavior tests passed (11 assertions).");
+}
+
+runPaletteSearchBehaviorTests();
 
 function extractThemeTokens(styles, dark) {
   const match = dark
@@ -74,7 +138,7 @@ function readMediaQueryBlock(styles, query) {
   return "";
 }
 
-export function validateUiConsistency({ version, app, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
+export function validateUiConsistency({ version, app, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -150,27 +214,26 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
     && app.includes('data-search-result="true" onClick={() => navigate(page)}')
     && app.includes('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
-  requireCheck(app.includes('function normalizePaletteText(value: string): string')
-    && app.includes('.normalize("NFD")')
-    && app.includes('.replace(/[đĐ]/g, "d")')
-    && app.includes('function scorePaletteMatch(query: string, values: string[]): number')
-    && app.includes('token.length >= 3')
-    && app.includes('function rankPaletteItems<T>(')
-    && app.includes('.sort((left, right) => right.score - left.score || left.index - right.index)')
+  requireCheck(app.includes('import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";')
+    && paletteSearch.includes('export function normalizePaletteText(value)')
+    && paletteSearch.includes('export function scorePaletteMatch(query, values)')
+    && paletteSearch.includes('token.length >= 3')
+    && paletteSearch.includes('export function rankPaletteItems(')
+    && paletteSearch.includes('.sort((left, right) => right.score - left.score || left.index - right.index)')
     && app.includes('const normalizedSearchQuery = normalizePaletteText(searchQuery);')
     && app.includes('rankPaletteItems(pageEntries')
     && app.includes('rankPaletteItems(projects')
     && app.includes('rankPaletteItems(conversations')
     && app.includes('rankPaletteItems(searchActions')
-    && /const filteredSearchProjects = normalizedSearchQuery\s*\?/.test(app)
+    && /const filteredSearchProjects = normalizedSearchQuery\\s*\\?/.test(app)
     && app.includes('(project) => [project.name, project.rootPath]')
-    && /const filteredSearchConversations = normalizedSearchQuery\s*\?/.test(app)
+    && /const filteredSearchConversations = normalizedSearchQuery\\s*\\?/.test(app)
     && app.includes('conversation.preview ?? ""')
     && app.includes('void openProject(project.id).catch')
     && app.includes('void openConversation(conversation.id).catch')
     && app.includes('PROJECTS') && app.includes('CONVERSATIONS')
     && app.includes('No matching pages, projects, conversations or actions.'),
-    'The Ctrl+K palette must normalize Vietnamese text, rank fuzzy matches and keep existing page/project/conversation open behavior.');
+    'The Ctrl+K palette must import the behavior-tested matcher and use it for Vietnamese-aware page/project/conversation/action ranking.');
   requireCheck(app.includes('id: "new-conversation"')
     && app.includes('id: "toggle-sidebar"')
     && app.includes('...(activeRequestId ? [{')
@@ -392,9 +455,12 @@ export function validateUiConsistency({ version, app, terminalWorkspace, agentTa
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    paletteSearch: `export function normalizePaletteText(value) { return value.normalize("NFD").replace(/[đĐ]/g, "d").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim(); }
+export function scorePaletteMatch(query, values) { const token = query; const field = values[0] ?? ""; if (field === token) return 100; if (field.startsWith(token)) return 88; if (token.length >= 3) return 20; return 0; }
+export function rankPaletteItems(items, getSearchFields, query) { const normalizedQuery = normalizePaletteText(query); if (!normalizedQuery) return items; return items.map((item, index) => ({ item, index, score: scorePaletteMatch(normalizedQuery, getSearchFields(item)) })).filter((entry) => entry.score > 0).sort((left, right) => right.score - left.score || left.index - right.index).map((entry) => entry.item); }`,
     computerControl: '<div className="eyebrow-label">WINDOWS DESKTOP · USER-OPERATED</div><div className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"><span className="computer-state-dot" aria-hidden="true"></span>Control disabled</div><div className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"><span id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true">One-time approval</span></div><div className="computer-result" role="status" aria-live="polite" aria-atomic="true">Input dispatched</div><button type="button" aria-label="Discard prepared action"><XCircle /></button>',
     agentTasksPage: '<button className="icon-action-button" aria-label="Mark step complete"><Check /></button><button className="icon-action-button" aria-label="Skip step"><X /></button><button className="secondary-button danger-outline">Cancel</button><div className="task-toolbar-actions"></div><span className="eyebrow">AGENT RUNTIME</span><div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">Loading saved tasks…</div><div>Refreshing saved tasks…</div><div className="agent-task-list" aria-busy={loading}></div><div className="task-recovery-warning" role="alert">Uncertain action outcome</div><div className="task-recovery-warning" role="alert">Manual recovery required</div><article className="task-journal-row"><span className={`journal-status journal-${tool.status}`} aria-hidden="true"></span><small><span className={`journal-status-label journal-label-${tool.status}`}>Awaiting approval</span></small><small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small></article>{selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && (<div>Uncertain action outcome</div>)}{selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert">Manual recovery required</div>}The Agent run stopped when Xyloraq closed.: loading ? null : (',
-    app: `const pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";\nconst SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";\nfunction readMotionPreference(): MotionPreference { try { const stored = window.localStorage.getItem(MOTION_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"; } catch { return "system"; } }
+    app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";\nconst pageLabels = { accounts: "Accounts" };\n<TitleBar versionLabel={runtimeInfo?.appVersion ?? "1.0.0"} />\n<SecondaryPage appVersion={runtimeInfo?.appVersion ?? "1.0.0"} />\nonNotify={() => showToast("Notifications are not available in this release.")}\nconst THEME_PREFERENCE_STORAGE_KEY = "xyloraq.theme-preference";\nconst SIDEBAR_COLLAPSED_STORAGE_KEY = "xyloraq.sidebar-collapsed";\nfunction readMotionPreference(): MotionPreference { try { const stored = window.localStorage.getItem(MOTION_PREFERENCE_STORAGE_KEY); return stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"; } catch { return "system"; } }
 const motionPreference = useState<MotionPreference>(readMotionPreference);
 document.documentElement.dataset.motionPreference = motionPreference;
 window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference);
@@ -426,9 +492,6 @@ if (event.key === "Enter" && document.activeElement === searchInputRef.current) 
 }
 <button type="button" data-search-result="true" onClick={() => navigate(page)} />
 ↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close
-function normalizePaletteText(value: string): string { return value.normalize("NFD").replace(/[đĐ]/g, "d"); }
-function scorePaletteMatch(query: string, values: string[]): number { const token = query; const field = values[0] ?? ""; if (field === token) return 100; if (field.startsWith(token)) return 88; if (token.length >= 3) return 20; return 0; }
-function rankPaletteItems<T>(items: T[], getSearchFields: (item: T) => string[], query: string): T[] { const normalizedQuery = normalizePaletteText(query); if (!normalizedQuery) return items; return items.map((item, index) => ({ item, index, score: scorePaletteMatch(normalizedQuery, getSearchFields(item)) })).filter((entry) => entry.score > 0).sort((left, right) => right.score - left.score || left.index - right.index).map((entry) => entry.item); }
 const normalizedSearchQuery = normalizePaletteText(searchQuery);
 const pageEntries = Object.entries(pageLabels) as [Page, string][];
 const filteredSearchPages = rankPaletteItems(pageEntries, ([, label]) => [label], normalizedSearchQuery);
@@ -533,9 +596,9 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['Emergency Stop inherits send transition', { ...fixture, styles: fixture.styles.replace('transition: none;', 'transition: var(--motion-fast) var(--ease-standard);') }],
     ['Emergency Stop inherits hover lift', { ...fixture, styles: fixture.styles.replace('transform: none;', 'transform: translateY(-1px);') }],
     ['project search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchProjects =', 'const missingSearchProjects =') }],
-    ['accent-insensitive search unavailable', { ...fixture, app: fixture.app.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
-    ['fuzzy match fallback unavailable', { ...fixture, app: fixture.app.replace('token.length >= 3', 'token.length > 100') }],
-    ['stable ranked ordering unavailable', { ...fixture, app: fixture.app.replace('.sort((left, right) => right.score - left.score || left.index - right.index)', '.sort((left, right) => left.index - right.index)') }],
+    ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
+    ['fuzzy match fallback unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('token.length >= 3', 'token.length > 100') }],
+    ['stable ranked ordering unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replace('.sort((left, right) => right.score - left.score || left.index - right.index)', '.sort((left, right) => left.index - right.index)') }],
     ['projects bypass ranked matcher', { ...fixture, app: fixture.app.replace('rankPaletteItems(projects,', 'projects.filter(') }],
     ['conversations bypass ranked matcher', { ...fixture, app: fixture.app.replace('rankPaletteItems(conversations,', 'conversations.filter(') }],
     ['conversation search unavailable', { ...fixture, app: fixture.app.replace('const filteredSearchConversations =', 'const missingSearchConversations =') }],
@@ -597,6 +660,7 @@ const pkg = JSON.parse(read('package.json'));
 const errors = validateUiConsistency({
   version: pkg.version,
   app: read('src/App.tsx'),
+  paletteSearch: read('src/lib/paletteSearch.mjs'),
   terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
   agentTasksPage: read('src/components/AgentTasksPage.tsx'),
   computerControl: read('src/components/ComputerControlPanel.tsx'),

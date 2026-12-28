@@ -1842,3 +1842,16 @@ UI checker yêu cầu guard này và có negative fixture để bắt trường 
 Quality checks #329 và #330 trên commit `ecd37f4` failed vì negative fixture `Enter from input does not select search result` dùng `String.replace` trên chuỗi selector chung. Nó thay occurrence đầu tiên của ArrowUp/Down, không phải selector của biến `firstResult`, nên test không làm thay đổi nhánh Enter.
 
 Đã siết source guard để xác nhận chính dòng `const firstResult = activeDialog.querySelector<HTMLButtonElement>(...data-search-result...)` và sửa negative fixture để mutate đúng dòng đó thành `button:not([disabled])`. Không đổi app behavior.
+
+
+### P2 — Palette matcher extraction and behavioral tests — 28/12/2026
+
+Đã tách fuzzy matcher khỏi React component thành module thuần:
+- `src/lib/paletteSearch.mjs`: Unicode NFD, bỏ dấu + map đ/Đ, exact/prefix/word/substring/fuzzy scoring, multi-token field matching và stable sort.
+- `src/lib/paletteSearch.d.mts`: generic TypeScript declarations cho import ESM.
+- `App.tsx` import module; giữ nguyên result sources, 6/8/9 limits và action/open handlers.
+- `scripts/check-ui-consistency.mjs` import cùng module và chạy 11 behavioral assertions thật trên thuật toán: Vietnamese normalization, score tiers, fuzzy cutoff, exact-to-fuzzy ranking order, equal-score stability, multi-field matching, yêu cầu đủ query tokens và empty query preservation.
+- Static source guard kiểm tra app import + các result groups dùng chung ranker; negative fixtures mutate module source để bắt regression accent mapping, fuzzy threshold và stable order.
+- Thêm IME guard vào actual keydown handler; Quality #331 trước refactor đã xác định guard này thiếu trong App snapshot.
+
+**Giới hạn:** matcher vẫn heuristic, chưa tune bằng relevance dataset thực tế; keyboard/IME/Narrator vẫn cần chạy thử trên Windows.
