@@ -2387,3 +2387,6 @@ Acceptance:
 - [!] These are initial server-rendered state checks only; dynamic React hook transitions, tab persistence, input filtering and actual click/keyboard behavior remain deferred.
 
 **Boundary:** use the app's real React components and existing TSX transpiler. Tauri IPC effects are not executed during server rendering; these checks do not start MCP, read Skills folders or run Agent tasks.
+
+
+**P5 slice 5 implementation note:** the temporary TSX loader now adds `.mjs` to extensionless relative TypeScript imports in its generated ESM output. This is isolated to the disposable test-runtime tree; application source import paths are not rewritten.

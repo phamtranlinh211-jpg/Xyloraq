@@ -2278,3 +2278,8 @@ Source checker có thêm coverage guards và negative fixtures cho việc mất 
 Đã thêm kiểm tra SSR cho Agent Tasks: màn hình chưa có task, nút mở form có `aria-expanded=false`, `aria-controls` trỏ tới form luôn mounted nhưng hidden, form có heading liên kết và nhắc tạo project trước khi lập task. Skills có test inactive, catalog rỗng, warnings vượt quá giới hạn hiển thị, trạng thái busy/disabled, trạng thái Untrusted/Enabled, nút Trust/Disable và vùng preview/close.
 
 Checker đã được mở rộng để giữ các test contract này và có negative fixture khi bỏ coverage Agent Tasks hoặc Skills. SSR không chạy effect/IPC, không scan thư mục Skills và không khởi chạy Agent. Chưa chạy bất kỳ test/check/build/typecheck nào; state transition, filter input, tab persistence và dialog keyboard vẫn cần DOM/browser test sau.
+
+
+### P5 — Test-runtime ESM resolution correction — 28/12/2026
+
+Đã bổ sung chuẩn hóa import tương đối trong output TSX test tạm: các specifier tương đối chưa có phần mở rộng được thêm `.mjs`; `.mjs`/`.js` đã có thì giữ nguyên. Việc này cần thiết cho Node ESM khi Agent Tasks import các helper `tauriCommands` và `errorText` vốn được Vite resolve extensionless trong app. Chỉ thay đổi output test tạm, không rewrite source import của ứng dụng. Checker có guard và negative fixture cho bước này. Không chạy suite.

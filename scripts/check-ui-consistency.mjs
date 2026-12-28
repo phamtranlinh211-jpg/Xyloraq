@@ -756,6 +756,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTestRuntime.includes("src/lib/")
     && componentTestRuntime.includes("async function copy(relativePath)")
     && componentTestRuntime.includes("copyFile(sourcePath, outputPath)")
+    && componentTestRuntime.includes("specifier.endsWith(\\".mjs\\")")
+    && componentTestRuntime.includes("outputText = result.outputText.replace")
     && componentTestRuntime.includes("mkdtemp")
     && componentTestRuntime.includes("await rm(runtimeRoot")
     && componentTests.includes('test("TitleBar exposes named window controls')
@@ -1056,7 +1058,7 @@ if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
-    componentTestRuntime: "import * as ts from \"typescript\"; await mkdtemp(); ts.transpileModule(source); async function copy(relativePath) { copyFile(sourcePath, outputPath); } await rm(runtimeRoot);",
+    componentTestRuntime: "import * as ts from \"typescript\"; await mkdtemp(); ts.transpileModule(source); async function copy(relativePath) { copyFile(sourcePath, outputPath); } const outputText = result.outputText.replace((match, prefix, specifier, suffix) => `${prefix}${specifier.endsWith(\".mjs\") ? specifier : `${specifier}.mjs`}${suffix}`); await rm(runtimeRoot);",
     componentTests: "test(\"TitleBar exposes named window controls\"); test(\"Sidebar keeps collapsed navigation names\"); test(\"Search Palette labels its dialog\"); test(\"Search Palette handles closed and no-result states\"); test(\"Agent Tasks renders an accessible empty state\"); test(\"Skills renders inactive, empty, warning and trust/preview states\"); test(\"Search result model ranks all domains\"); result.filteredSearchProjects.length, 6; result.filteredSearchConversations.length, 8; result.filteredSearchActions.length, 9; buildSearchPaletteResults(); test(\"Focus restoration rejects invalid targets\"); canReceiveFocus(null); restoreFocus(invalid, fallback); renderToStaticMarkup();",
     appPageContent: `export interface AppPageContentProps { chat: ComponentProps<typeof ChatWorkspace>; computer: ComponentProps<typeof ComputerControlPanel>; tasks: ComponentProps<typeof AgentTasksPage>; secondary: Omit<ComponentProps<typeof SecondaryPage>, "page">; terminal: ComponentProps<typeof TerminalWorkspace>; }
 <div className="main-page-layer" style={{ display: activePage === "terminal" ? "none" : "flex" }}><ChatWorkspace {...chat} /><SecondaryPage page={activePage} {...secondary} /></div>
@@ -1283,6 +1285,7 @@ if (!active) return null;
   fixture.rustLib = `tauri::generate_handler![\n${extractTypedTauriCommands(fixture.tauriCommands).join(",\n")}\n]`;
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Agent Tasks renders an accessible empty state")', '') }],
     ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Skills renders inactive, empty, warning and trust/preview states")', '') }],
+    ['component TSX runtime no longer resolves extensionless relative imports', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replace('specifier.endsWith(".mjs")', 'false') }],
     ['component suite loses search result caps', { ...fixture, componentTests: fixture.componentTests.replace('result.filteredSearchProjects.length, 6', 'result.filteredSearchProjects.length, 5') }],
     ['component suite stops testing focus fallback', { ...fixture, componentTests: fixture.componentTests.replace('restoreFocus(invalid, fallback);', 'invalid.focus();') }],
   const unsafe = [

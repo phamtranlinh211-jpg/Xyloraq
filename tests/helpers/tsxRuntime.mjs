@@ -36,7 +36,11 @@ export async function createTsxRuntime() {
     }
 
     await mkdir(dirname(outputPath), { recursive: true });
-    await writeFile(outputPath, result.outputText, "utf8");
+    const outputText = result.outputText.replace(
+      /((?:from\s+|import\s*)["'])(\.{1,2}\/[^"']+)(["'])/g,
+      (match, prefix, specifier, suffix) => `${prefix}${specifier.endsWith(".mjs") || specifier.endsWith(".js") ? specifier : `${specifier}.mjs`}${suffix}`,
+    );
+    await writeFile(outputPath, outputText, "utf8");
     return import(pathToFileURL(outputPath).href);
   }
 

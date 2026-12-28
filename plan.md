@@ -841,3 +841,6 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P5 component coverage follow-up (28/12/2026):** the Node component suite now includes SSR checks for Agent Tasks' initial empty/closed-form state and Skills' inactive/empty/busy/warnings/untrusted/enabled/preview states. Runtime IPC effects are not executed. A later DOM/browser layer is still required for state transitions, tab persistence, filtering, dialog interactions and keyboard behavior.
+
+
+**P5 test-runner compatibility note (28/12/2026):** the isolated TSX loader rewrites only extensionless relative module specifiers in generated ESM to `.mjs`, allowing Node's strict ESM resolver to load app-local TypeScript modules. The application source itself remains untouched.
