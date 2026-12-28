@@ -917,3 +917,10 @@ Introduce a small typed command map in src/lib/nativeBridge.ts for the Tauri com
 This increment is intentionally bounded: feature components and native commands outside these callers remain a later migration. Verify command names and argument shapes against the current Rust command registrations before broadening the map. No IPC payload or Rust behavior change is intended.
 
 **Validation deferred:** run UI/source consistency checks and the TypeScript/Vite build in the single consolidated test pass. Then continue the feature-component IPC sweep, Rust async/lock-scope source audit and Windows/WebView2 runtime profiling.
+
+
+### P4 — Feature-component IPC sweep (2026-12-28)
+
+The typed bridge now also covers ProjectPermissionPanel and SecondaryPage's signed-update install command. Keep the plugin-updater package's own download/progress event API separate; only the Tauri install command is routed through the native bridge.
+
+The remaining direct Tauri-core component users are AgentTasksPage, ComputerControlPanel, PluginsPanel and TerminalWorkspace. Each has a broader command family and feature-owned records/results. Before moving them, reconcile their exact Rust argument/result structs and error/approval lifecycle rather than widening NativeCommandMap with guessed any/unknown payloads. Keep the next migration bounded by feature domain and add source-guard coverage.
