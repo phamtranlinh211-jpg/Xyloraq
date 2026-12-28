@@ -170,7 +170,10 @@
 
 
 @media (forced-colors: active) {
-  :root {
+  :root,
+  :root[data-theme='dark'],
+  :root:not([data-theme]) {
+    color-scheme: light dark;
     --app-bg: Canvas;
     --surface: Canvas;
     --surface-soft: Canvas;
@@ -187,6 +190,21 @@
     --accent-strong: LinkText;
     --accent-soft: Highlight;
     --green: LinkText;
+    --status-warning: CanvasText;
+    --status-danger: Mark;
+    --action-primary-bg: ButtonFace;
+    --action-primary-hover: Highlight;
+    --action-primary-border: ButtonBorder;
+    --action-primary-text: ButtonText;
+    --action-secondary-bg: ButtonFace;
+    --action-secondary-hover: Highlight;
+    --action-secondary-border: ButtonBorder;
+    --action-secondary-text: ButtonText;
+    --action-danger-text: Mark;
+    --action-danger-border: Mark;
+    --action-danger-hover-bg: Highlight;
+    --action-stop-bg: Mark;
+    --action-stop-hover: Mark;
     --shadow: none;
     --shadow-soft: none;
     --focus-ring: 2px solid Highlight;
