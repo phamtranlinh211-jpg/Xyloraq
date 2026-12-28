@@ -241,6 +241,7 @@ export default function Sidebar({
       className="sidebar-resize-handle"
       role="separator"
       aria-label="Resize sidebar"
+      aria-controls="main-sidebar"
       aria-orientation="vertical"
       aria-valuemin={MIN_SIDEBAR_WIDTH}
       aria-valuemax={MAX_SIDEBAR_WIDTH}
