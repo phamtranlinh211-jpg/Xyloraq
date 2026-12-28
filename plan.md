@@ -748,7 +748,7 @@ These observations establish a static baseline only. Screenshots, Windows scalin
 5. Make the existing search surface evolve into a command palette: open with Ctrl+K, search pages/projects/conversations/actions, show contextual actions and their shortcuts, support arrow-key selection and Escape, and keep normal navigation visible for discoverability.
 6. Improve Chat around the composer, model/account identity, streaming state, stop/retry/copy, attachment state and scroll behavior. Streaming must not yank the reader to the bottom after they scroll away.
 7. Improve Tasks around a readable run timeline, step status, pending approvals, exact action arguments, cancellation, and a visually distinct unknown outcome with manual recovery guidance.
-8. Improve Terminal around session/project identity, visible running/stopped/error state, clear separation between terminal output and Git/project diagnostics, and resizable panels.
+8. Improve Terminal around session/project identity, visible running/stopped/error state, and clear separation between terminal output and Git/project diagnostics. The session panel now has a persisted 320–640 px height, pointer and keyboard resizing, double-click reset, and xterm refit through ResizeObserver; keep the native session and diagnostic surfaces distinct.
 9. Keep Computer Control deliberately utilitarian: disabled-by-default state, clear Stop control, screen-capture status, exact prepared action, approval and result. Never delay or decorate Emergency Stop with animation.
 10. Keep MCP server state visibly separate: configured, connected, trusted, enabled and tool-approved are different facts and must not collapse into one green “connected” badge.
 
