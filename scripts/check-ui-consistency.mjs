@@ -167,7 +167,7 @@ function extractRegisteredTauriCommands(source) {
     .filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
 }
 
-export function validateUiConsistency({ version, rustLib, app, searchPalette, searchPaletteHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
+export function validateUiConsistency({ version, rustLib, app, searchPalette, searchPaletteHook, globalShortcutsHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, styles, stylesEntry, credentials, providers, readme }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -452,6 +452,17 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, se
     && searchPalette.includes('data-search-result="true" onClick={() => onNavigate(page)}')
     && searchPalette.includes('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close'),
     'The Ctrl+K page search must support ArrowUp/Down, Home/End, native Enter activation and visible keyboard help.');
+  requireCheck(app.includes('import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";')
+    && app.includes('useGlobalShortcuts({')
+    && !app.includes('function handleShortcuts(event: KeyboardEvent)')
+    && globalShortcutsHook.includes('export function useGlobalShortcuts({')
+    && globalShortcutsHook.includes('event.key.toLowerCase() === "k"')
+    && globalShortcutsHook.includes('event.key.toLowerCase() === "n"')
+    && globalShortcutsHook.includes('event.key === "F12"')
+    && globalShortcutsHook.includes('invokeTyped(invoke, "computer_emergency_stop", {})')
+    && globalShortcutsHook.includes('window.addEventListener("keydown", handleShortcuts)')
+    && globalShortcutsHook.includes('return () => window.removeEventListener("keydown", handleShortcuts)'),
+    'Global Ctrl/Cmd shortcuts and F12 Emergency Stop must be registered and cleaned up by the dedicated shortcut hook.');
   requireCheck(app.includes('import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";')
     && paletteSearch.includes('export function normalizePaletteText(value)')
     && paletteSearch.includes('.replace(/[đĐ]/g, "d")')
@@ -728,6 +739,7 @@ export function validateUiConsistency({ version, rustLib, app, searchPalette, se
 if (process.argv.includes('--self-test')) {
   const fixture = {
     version: '1.0.0',
+    globalShortcutsHook: `export function useGlobalShortcuts({ openSearch, startNewChat, nativeRuntimeReady }) { function handleShortcuts(event) { if (event.key.toLowerCase() === "k") openSearch(); if (event.key.toLowerCase() === "n") startNewChat(); if (event.key === "F12") invokeTyped(invoke, "computer_emergency_stop", {}); } window.addEventListener("keydown", handleShortcuts); return () => window.removeEventListener("keydown", handleShortcuts); }`,
     searchPaletteHook: `export function useSearchPalette() { const searchReturnFocusRef = useRef(null); searchReturnFocusRef.current = activeElement; searchInputRef.current?.focus(); function keepFocusInside(event) { if (event.key === "Escape") setSearchOpen(false); if (event.key === "ArrowDown") results[0].focus(); if (event.key === "ArrowUp") results[0].focus(); if (event.key === "Home") results[0].focus(); if (event.key === "End") results[0].focus(); if (event.key === "Enter") firstResult.click(); if (event.key !== "Tab") return; } activeDialog.addEventListener("keydown", keepFocusInside); activeDialog.removeEventListener("keydown", keepFocusInside); if (returnTarget?.isConnected) returnTarget.focus(); }`,
     rustLib: 'tauri::generate_handler![\n get_runtime_info,\n workspace::list_projects,\n]',
     ipcTypes: `export interface ComputerStatus {} export interface ComputerActionInput {} export interface McpServerRecord {} export interface SkillRecord {} export interface TerminalSessionInfo {} export interface DeveloperCommandResult {} export interface FallbackCandidate {} export interface LegacyOpenAIModel {} export interface LegacyOpenAIChatRequest {}`,
@@ -778,6 +790,7 @@ export function rankPaletteItems(items, getSearchFields, query) { const normaliz
     app: `import { normalizePaletteText, rankPaletteItems } from "./lib/paletteSearch.mjs";
 import SearchPalette from "./components/SearchPalette";
 import { useSearchPalette } from "./lib/useSearchPalette";
+import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
 import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";\nimport { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
@@ -787,6 +800,7 @@ const { searchOpen, setSearchOpen, searchQuery, setSearchQuery, searchDialogRef,
 <SearchPalette open={searchOpen} onRunAction={runSearchAction} onNavigate={navigate} onOpenProject={(projectId) => openProject(projectId)} onOpenConversation={(conversationId) => openConversation(conversationId)} />\nconst invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); await invokeTyped(invoke, "computer_emergency_stop", {});
 const { activeRequestId, setActiveRequestId, sendMessage, stopMessage } = useChatStreaming({ activeConversationId, activeProjectId, messages, models, providerAccounts, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setMessages, onToast: showToast });
 const { openConversation, startNewChat } = useConversationActions({ activeRequestId, activeProjectId, storageReady: storageStatus?.ready === true, refreshConversations, setActiveConversationId, setActiveProjectId, setMessages, setActivePage, setActiveRequestId, setMode, setSearchOpen, onToast: showToast });
+useGlobalShortcuts({ openSearch, startNewChat, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, onToast: showToast });
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();
 const { chooseProjectFolder, createProject, openProject } = useProjectActions({ activeRequestId, openConversation, refreshConversations, refreshProjects, setActiveRequestId, setActiveProjectId, setActiveConversationId, setMessages, setActivePage, setSearchOpen, showToast });
@@ -885,6 +899,7 @@ function runSearchAction(actionId) { if (actionId === "new-conversation") void s
     ['search result selector missing', { ...fixture, app: fixture.app.replaceAll('button[data-search-result="true"]:not([disabled])', 'button:not([disabled])') }],
     ['Search Palette skips action callback', { ...fixture, searchPalette: fixture.searchPalette.replace('onRunAction(action.id)', 'onNavigate("chat")') }],
     ['Search Palette focus lifecycle missing cleanup', { ...fixture, searchPaletteHook: fixture.searchPaletteHook.replace('activeDialog.removeEventListener("keydown", keepFocusInside);', '') }],
+    ['global shortcuts listener lacks cleanup', { ...fixture, globalShortcutsHook: fixture.globalShortcutsHook.replace('return () => window.removeEventListener("keydown", handleShortcuts);', '') }],
     ['search keyboard hint missing', { ...fixture, app: fixture.app.replace('↑ ↓ Move · Home/End Jump · Enter Open / Run · Esc Close', 'ESC to close') }],
     ['palette result count not announced', { ...fixture, app: fixture.app.replace('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true"', 'className="search-result-announcement"') }],
     ['palette result count omits conversations', { ...fixture, app: fixture.app.replace('filteredSearchProjects.length + filteredSearchConversations.length', 'filteredSearchProjects.length') }],
@@ -1014,6 +1029,7 @@ const errors = validateUiConsistency({
   app: read('src/App.tsx'),
   searchPalette: read('src/components/SearchPalette.tsx'),
   searchPaletteHook: read('src/lib/useSearchPalette.ts'),
+  globalShortcutsHook: read('src/lib/useGlobalShortcuts.ts'),
   appPreferences: read('src/lib/useAppPreferences.ts'),
   toastHook: read('src/lib/useToast.ts'),
   providerAccountsHook: read('src/lib/useProviderAccounts.ts'),
