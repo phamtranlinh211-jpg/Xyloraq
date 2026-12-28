@@ -1215,3 +1215,12 @@ Giới hạn: không có local checkout/runtime trong phiên thao tác GitHub n�
 - `check-ui-consistency.mjs` giờ đọc PluginsPanel và có negative fixture để bắt lỗi mất phím điều hướng. 
 
 Đây là source-level keyboard semantics fix. Cần chạy thực tế bằng keyboard/Windows Narrator để xác nhận focus announcement và hành vi focus khi đổi tab; chưa tuyên bố manual accessibility acceptance hoàn tất.
+
+
+### P1 — Sidebar navigation semantics — 28/12/2026
+
+- Sidebar now has the stable `main-sidebar` id. Titlebar collapse/expand button exposes `aria-expanded` and `aria-controls`, in addition to the changing accessible label.
+- Main navigation announces the current page through `aria-current="page"`; Projects and Recents buttons expose their selected state through `aria-pressed`.
+- UI consistency source check now requires these attributes and includes negative fixtures for missing current-page and sidebar-expanded state.
+
+This makes the state available to assistive technology at source level; it does not replace manual keyboard/Windows Narrator acceptance or verify that all screen-reader combinations announce it identically.
