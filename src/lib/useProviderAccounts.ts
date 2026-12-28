@@ -1,11 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import type { AiModel, ProviderAccount, SaveProviderAccountInput } from "./types";
-
-function providerErrorText(error: unknown): string {
-  if (typeof error === "string") return error;
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
+import { errorText } from "./errorText";
 
 interface UseProviderAccountsOptions {
   onToast: (message: string) => void;
@@ -48,7 +43,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
       });
       return catalog.length;
     } catch (error) {
-      const message = providerErrorText(error);
+      const message = errorText(error);
       if (providerCatalogGenerationRef.current.get(account.id) === generation) {
         setModelErrorsByAccount((current) => ({ ...current, [account.id]: message }));
       }
@@ -90,7 +85,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
         });
         return { accountId: account.id, generation: generations.get(account.id), catalog, error: null as string | null };
       } catch (error) {
-        return { accountId: account.id, generation: generations.get(account.id), catalog: [] as AiModel[], error: providerErrorText(error) };
+        return { accountId: account.id, generation: generations.get(account.id), catalog: [] as AiModel[], error: errorText(error) };
       }
     }));
     for (const result of results) {
@@ -117,7 +112,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
     try {
       await refreshProviderModels(saved);
     } catch (error) {
-      onToast(`${saved.label} was saved, but its model catalog could not be loaded: ${providerErrorText(error)}`);
+      onToast(`${saved.label} was saved, but its model catalog could not be loaded: ${errorText(error)}`);
     }
     return saved;
   }, [onToast, refreshProviderModels]);
