@@ -256,6 +256,14 @@ describe("Xyloraq desktop shell", () => {
     await accountsNavigation.waitForClickable();
     await accountsNavigation.click();
 
+    const providerHub = await $(".provider-hub");
+    await providerHub.waitForDisplayed();
+    await browser.waitUntil(async () => (await providerHub.getAttribute("aria-busy")) === "false", {
+      timeout: 15_000,
+      timeoutMsg: "Provider account metadata did not finish loading.",
+    });
+    await expectNoAxeViolations(".provider-hub", "Provider Hub after account loading");
+
     const providerCard = await $(".provider-config-card");
     await providerCard.waitForDisplayed();
     await expectNoAxeViolations(".provider-config-card", "Provider credential form");
