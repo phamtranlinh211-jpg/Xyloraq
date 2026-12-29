@@ -321,14 +321,14 @@ describe("Xyloraq desktop shell", () => {
 
     const search = await $('input[aria-label="Search skills"]');
     await search.waitForDisplayed();
-    const initialSkillCards = await $("#extension-panel-skills .skill-card");
+    const initialSkillCards = await $$("#extension-panel-skills .skill-card");
     if (initialSkillCards.length > 0) {
       await search.setValue("__xyloraq_e2e_filter_no_match__");
       await browser.waitUntil(async () => await $("h3=No matching skills").isDisplayed(), {
         timeout: 5_000,
         timeoutMsg: "Skills search did not show its filtered-empty state.",
       });
-      assert.equal(await $("#extension-panel-skills .skill-card").length, 0);
+      assert.equal(await $$("#extension-panel-skills .skill-card").length, 0);
       await $("button=Clear search").click();
       await browser.waitUntil(async () => {
         return (await search.getValue()) === ""
@@ -368,7 +368,7 @@ describe("Xyloraq desktop shell", () => {
         await $("button=Clear tool filter").click();
         await browser.waitUntil(async () => {
           return (await toolFilter.getValue()) === ""
-            && (await $("#extension-panel-mcp .mcp-tool-row")).length === originalToolRows.length;
+            && (await $$("#extension-panel-mcp .mcp-tool-row")).length === originalToolRows.length;
         }, {
           timeout: 5_000,
           timeoutMsg: "Clear tool filter did not restore the discovered tools.",
@@ -391,7 +391,7 @@ describe("Xyloraq desktop shell", () => {
     await mcpTab.waitForDisplayed();
     if ((await mcpTab.getAttribute("aria-selected")) !== "true") await mcpTab.click();
 
-    const serverCards = await $("#extension-panel-mcp .mcp-server-card");
+    const serverCards = await $$("#extension-panel-mcp .mcp-server-card");
     let disconnectedServerCard = null;
     for (const card of serverCards) {
       if ((await card.getText()).includes("Disconnected")) {
