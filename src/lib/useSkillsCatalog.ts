@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SkillContent, SkillRecord } from "./ipcTypes";
 import { invokeTyped } from "./tauriCommands";
