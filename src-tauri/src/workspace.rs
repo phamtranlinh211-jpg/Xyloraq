@@ -936,17 +936,48 @@ fn mime_for_extension(extension: Option<&str>) -> Option<&'static str> {
 fn is_previewable_text_extension(extension: &str) -> bool {
     matches!(
         extension,
-        "txt" | "md" | "markdown" | "rs" | "py" | "js" | "jsx" | "ts" | "tsx"
-            | "mjs" | "cjs" | "json" | "toml" | "yaml" | "yml" | "log" | "csv"
-            | "html" | "htm" | "css" | "scss" | "sql" | "sh" | "ps1" | "xml"
-            | "svg" | "go" | "java" | "kt" | "c" | "h" | "cpp" | "hpp"
+        "txt"
+            | "md"
+            | "markdown"
+            | "rs"
+            | "py"
+            | "js"
+            | "jsx"
+            | "ts"
+            | "tsx"
+            | "mjs"
+            | "cjs"
+            | "json"
+            | "toml"
+            | "yaml"
+            | "yml"
+            | "log"
+            | "csv"
+            | "html"
+            | "htm"
+            | "css"
+            | "scss"
+            | "sql"
+            | "sh"
+            | "ps1"
+            | "xml"
+            | "svg"
+            | "go"
+            | "java"
+            | "kt"
+            | "c"
+            | "h"
+            | "cpp"
+            | "hpp"
     )
 }
 
 fn same_canonical_attachment_path(expected: &Path, actual: &Path) -> bool {
     #[cfg(windows)]
     {
-        expected.to_string_lossy().eq_ignore_ascii_case(&actual.to_string_lossy())
+        expected
+            .to_string_lossy()
+            .eq_ignore_ascii_case(&actual.to_string_lossy())
     }
     #[cfg(not(windows))]
     {
@@ -954,31 +985,42 @@ fn same_canonical_attachment_path(expected: &Path, actual: &Path) -> bool {
     }
 }
 
-fn read_bounded_text_attachment(path: &Path, stored_extension: &str) -> Result<(String, u64), String> {
+fn read_bounded_text_attachment(
+    path: &Path,
+    stored_extension: &str,
+) -> Result<(String, u64), String> {
     let extension = path
         .extension()
         .and_then(|value| value.to_str())
         .map(str::to_ascii_lowercase)
         .ok_or_else(|| "This file type does not support local text preview.".to_string())?;
-    if extension != stored_extension.to_ascii_lowercase() || !is_previewable_text_extension(&extension) {
+    if extension != stored_extension.to_ascii_lowercase()
+        || !is_previewable_text_extension(&extension)
+    {
         return Err("This file type does not support local text preview.".to_string());
     }
 
-    let path_metadata = fs::symlink_metadata(path)
-        .map_err(|_| "The saved file is no longer available at its original location.".to_string())?;
+    let path_metadata = fs::symlink_metadata(path).map_err(|_| {
+        "The saved file is no longer available at its original location.".to_string()
+    })?;
     if path_metadata.file_type().is_symlink() || !path_metadata.is_file() {
         return Err("The saved Library reference no longer points to a regular file.".to_string());
     }
 
-    let canonical = path.canonicalize()
-        .map_err(|_| "The saved file could not be resolved. Re-import it into Library.".to_string())?;
+    let canonical = path.canonicalize().map_err(|_| {
+        "The saved file could not be resolved. Re-import it into Library.".to_string()
+    })?;
     if !same_canonical_attachment_path(path, &canonical) {
-        return Err("The saved file location changed. Re-import it into Library before previewing.".to_string());
+        return Err(
+            "The saved file location changed. Re-import it into Library before previewing."
+                .to_string(),
+        );
     }
 
     let mut file = File::open(&canonical)
         .map_err(|_| "The saved file could not be opened for local preview.".to_string())?;
-    let opened_metadata = file.metadata()
+    let opened_metadata = file
+        .metadata()
         .map_err(|_| "The saved file metadata could not be read.".to_string())?;
     if !opened_metadata.is_file() {
         return Err("The saved Library reference no longer points to a regular file.".to_string());
@@ -999,8 +1041,9 @@ fn read_bounded_text_attachment(path: &Path, stored_extension: &str) -> Result<(
     }
 
     let size_bytes = bytes.len() as u64;
-    let mut content = String::from_utf8(bytes)
-        .map_err(|_| "This file is not valid UTF-8 text and cannot be previewed safely.".to_string())?;
+    let mut content = String::from_utf8(bytes).map_err(|_| {
+        "This file is not valid UTF-8 text and cannot be previewed safely.".to_string()
+    })?;
     if let Some(without_bom) = content.strip_prefix('\u{feff}') {
         content = without_bom.to_string();
     }
@@ -1184,11 +1227,14 @@ mod tests {
         let expected = "# Local note\n\nPreview only.";
         fs::write(&path, expected.as_bytes()).expect("text file should be written");
         let canonical = path.canonicalize().expect("test file should canonicalize");
-        let (content, size_bytes) = read_bounded_text_attachment(&canonical, "md")
-            .expect("supported text should preview");
+        let (content, size_bytes) =
+            read_bounded_text_attachment(&canonical, "md").expect("supported text should preview");
         assert_eq!(content, expected);
         assert_eq!(size_bytes, expected.len() as u64);
-        assert_eq!(fs::read_to_string(&path).expect("source file should remain readable"), expected);
+        assert_eq!(
+            fs::read_to_string(&path).expect("source file should remain readable"),
+            expected
+        );
         let _ = fs::remove_dir_all(root);
     }
 
@@ -1199,18 +1245,27 @@ mod tests {
 
         let image = root.join("image.png");
         fs::write(&image, b"not an image").expect("image fixture should be written");
-        let image = image.canonicalize().expect("image fixture should canonicalize");
+        let image = image
+            .canonicalize()
+            .expect("image fixture should canonicalize");
         assert!(read_bounded_text_attachment(&image, "png").is_err());
 
         let binary = root.join("binary.txt");
         fs::write(&binary, [b'a', 0, b'b']).expect("binary fixture should be written");
-        let binary = binary.canonicalize().expect("binary fixture should canonicalize");
+        let binary = binary
+            .canonicalize()
+            .expect("binary fixture should canonicalize");
         assert!(read_bounded_text_attachment(&binary, "txt").is_err());
 
         let large = root.join("large.txt");
-        fs::write(&large, vec![b'x'; MAX_ATTACHMENT_PREVIEW_BYTES as usize + 1])
-            .expect("large fixture should be written");
-        let large = large.canonicalize().expect("large fixture should canonicalize");
+        fs::write(
+            &large,
+            vec![b'x'; MAX_ATTACHMENT_PREVIEW_BYTES as usize + 1],
+        )
+        .expect("large fixture should be written");
+        let large = large
+            .canonicalize()
+            .expect("large fixture should canonicalize");
         assert!(read_bounded_text_attachment(&large, "txt").is_err());
         let _ = fs::remove_dir_all(root);
     }
@@ -1221,13 +1276,18 @@ mod tests {
         fs::create_dir_all(&root).expect("test directory should be created");
 
         let invalid_utf8 = root.join("invalid.txt");
-        fs::write(&invalid_utf8, [0xff, 0xfe, 0xfd]).expect("invalid UTF-8 fixture should be written");
-        let invalid_utf8 = invalid_utf8.canonicalize().expect("invalid fixture should canonicalize");
+        fs::write(&invalid_utf8, [0xff, 0xfe, 0xfd])
+            .expect("invalid UTF-8 fixture should be written");
+        let invalid_utf8 = invalid_utf8
+            .canonicalize()
+            .expect("invalid fixture should canonicalize");
         assert!(read_bounded_text_attachment(&invalid_utf8, "txt").is_err());
 
         let source = root.join("source.rs");
         fs::write(&source, "fn main() {}").expect("source fixture should be written");
-        let source = source.canonicalize().expect("source fixture should canonicalize");
+        let source = source
+            .canonicalize()
+            .expect("source fixture should canonicalize");
         assert!(read_bounded_text_attachment(&source, "txt").is_err());
         let _ = fs::remove_dir_all(root);
     }
