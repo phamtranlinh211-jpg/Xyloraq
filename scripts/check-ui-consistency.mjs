@@ -2369,7 +2369,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Skills E2E counts only one skill card', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const initialSkillCards = await $$("#extension-panel-skills .skill-card")', () => 'const initialSkillCards = await $("#extension-panel-skills .skill-card")') }],
     ['Extensions journey redeclares its MCP tab variable', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('    await mcpTab.click();', () => '    const mcpTab = await $("#extension-tab-mcp");' + String.fromCharCode(10) + '    await mcpTab.click();') }],
 
-    ['MCP E2E only selects a single server element instead of a collection', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const serverCards = await $$("#extension-panel-mcp .mcp-server-card")', 'const serverCards = await $("#extension-panel-mcp .mcp-server-card")') }],
+    ['MCP E2E only selects a single server element instead of a collection', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('const serverCards = await $("#extension-panel-mcp .mcp-server-card")', 'const serverCards = await $("#extension-panel-mcp .mcp-server-card")') }],
 
     ['component suite drops Provider Hub masked-credential coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Provider Hub keeps API keys masked and cannot submit an empty key\")', '') }],
     ['component suite drops Settings disabled-native-action coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\\"Settings disables native database and updater actions without a ready runtime\\")', '') }],
