@@ -1006,6 +1006,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && terminalWorkspace.includes('role="region" aria-label="Interactive terminal"')
     && wdioE2eSpec.includes('button[aria-label="Tasks"]')
     && wdioE2eSpec.includes('expectNoAxeViolations(".secondary-page", "Tasks page")')
+    && wdioE2eSpec.includes('expectNoAxeViolations("#agent-task-create-form", "Task creation form open")')
     && wdioE2eSpec.includes('createForm.isDisplayed(), false')
     && wdioE2eSpec.includes('createTask.getAttribute("aria-expanded"), "false"')
     && wdioE2eSpec.includes('button[aria-label="Computer Control"]')
