@@ -13,13 +13,24 @@ interface UseSkillsCatalogOptions {
 export function useSkillsCatalog({ runtimeReady, activeProjectId, onToast }: UseSkillsCatalogOptions) {
   const [skills, setSkills] = useState<SkillRecord[]>([]);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [scanWarnings, setScanWarnings] = useState<string[]>([]);
   const [skillPreview, setSkillPreview] = useState<SkillContent | null>(null);
 
   const refreshSkills = useCallback(async () => {
-    const next = await invokeTyped(invoke, "list_skills", { projectId: activeProjectId });
-    setSkills(next);
-    return next;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const next = await invokeTyped(invoke, "list_skills", { projectId: activeProjectId });
+      setSkills(next);
+      return next;
+    } catch (error) {
+      setLoadError(errorText(error));
+      throw error;
+    } finally {
+      setLoading(false);
+    }
   }, [activeProjectId]);
 
   const scanSkills = useCallback(async () => {
@@ -74,6 +85,8 @@ export function useSkillsCatalog({ runtimeReady, activeProjectId, onToast }: Use
   return {
     skills,
     busy,
+    loading,
+    loadError,
     scanWarnings,
     skillPreview,
     refreshSkills,
