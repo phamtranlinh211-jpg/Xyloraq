@@ -926,7 +926,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTests.includes('test("TitleBar exposes named window controls')
     && componentTests.includes('test("Sidebar keeps collapsed navigation names')
     && componentTests.includes('collapsedResizeHandle.props["aria-controls"], "main-sidebar"')
-    && componentTests.includes('resizeHandle.props.onKeyDown'),
+    && componentTests.includes('resizeHandle.props.onKeyDown')
     && componentTests.includes('test("Search Palette labels its dialog')
     && componentTests.includes('test("Search Palette handles closed and no-result states')
     && componentTests.includes('test("Agent Tasks renders an accessible empty state')
