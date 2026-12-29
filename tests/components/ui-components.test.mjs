@@ -482,7 +482,7 @@ test("Agent Tasks renders an accessible empty state and a closed task-creation d
   assert.match(markup, /aria-controls="agent-task-create-form"/);
   assert.match(markup, /id="agent-task-create-form"[^>]*hidden=""/);
   assert.match(markup, /id="agent-task-create-title"/);
-  assert.match(markup, /Create a project first; tasks are always scoped to a project\\./);
+  assert.match(markup, /Create a project first; tasks are always scoped to a project\./);
 });
 
 test("Skills renders inactive, empty, warning and trust/preview states", () => {
@@ -508,7 +508,7 @@ test("Skills renders inactive, empty, warning and trust/preview states", () => {
   assert.match(emptyMarkup, /Loading Skills catalog/);
   assert.match(emptyMarkup, /role="status" aria-live="polite"/);
   assert.doesNotMatch(emptyMarkup, /No skills discovered/);
-  assert.match(emptyMarkup, /And 2 more warning\\(s\\)\\./);
+  assert.match(emptyMarkup, /And 2 more warning\(s\)\./);
   assert.match(emptyMarkup, /aria-label="Search skills"/);
   assert.match(emptyMarkup, /aria-busy="true"/);
   assert.doesNotMatch(emptyMarkup, /Scan skill folders/);
@@ -711,7 +711,7 @@ test("Computer Control remains disabled until the native runtime is ready", () =
   assert.match(markup, /Control disabled/);
   assert.match(markup, /disabled by default on startup/);
   for (const label of ["Enable control", "Stop now", "Capture", "Prepare for approval", "Inspect UI"]) {
-    assert.match(markup, new RegExp('<button[^>]*disabled=""[^>]*>[\\\\s\\\\S]*?' + label + '[\\\\s\\\\S]*?<\\\\/button>'));
+    assert.match(markup, new RegExp('<button[^>]*disabled=""[^>]*>[\\s\\S]*?' + label + '[\\s\\S]*?<\\/button>'));
   }
   assert.match(markup, /No desktop capture yet/);
   assert.match(markup, /No input is sent until approval/);
@@ -771,7 +771,7 @@ test("Provider Hub keeps API keys masked and cannot submit an empty key", () => 
 
   assert.match(markup, /id="provider-api-key"[^>]*type="password"/);
   assert.match(markup, /aria-label="Show API key"/);
-  assert.match(markup, /<button[^>]*disabled=""[^>]*>[\\\\s\\\\S]*?Add provider account[\\\\s\\\\S]*?<\\\\/button>/);
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>[\s\S]*?Add provider account[\s\S]*?<\/button>/);
   assert.match(markup, /Keys are stored by Rust in the Windows credential store/);
   assert.match(markup, /API keys are never returned to the UI after saving/);
   assert.doesNotMatch(markup, /id="provider-api-key"[^>]*type="text"/);
@@ -805,12 +805,12 @@ test("Settings disables native database and updater actions without a ready runt
   assert.match(markup, /Following Windows appearance/);
   assert.match(markup, /Following Windows reduced-motion settings/);
   for (const label of ["Create backup", "Check integrity", "Verify backup", "Restore backup", "Cancel staged restore", "Check for updates", "Install update"]) {
-    assert.match(markup, new RegExp('<button[^>]*disabled=""[^>]*>[\\\\s\\\\S]*?' + label + '[\\\\s\\\\S]*?<\\\\/button>'));
+    assert.match(markup, new RegExp('<button[^>]*disabled=""[^>]*>[\\s\\S]*?' + label + '[\\s\\S]*?<\\/button>'));
   }
   assert.match(markup, /Not configured/);
   assert.match(markup, /Not connected/);
   assert.match(markup, /Not detected/);
-  assert.match(markup, /v1\\.0\\.0/);
+  assert.match(markup, /v1\.0\.0/);
   assert.equal(renderToStaticMarkup(React.createElement(SettingsPage, { ...props, active: false })), "");
 });
 
@@ -912,9 +912,9 @@ test("Library keeps file references metadata-only in empty and populated states"
       sizeBytes: 1536,
     }],
   }));
-  assert.match(populatedMarkup, /notes\\.txt/);
-  assert.match(populatedMarkup, /1\\.5 KB/);
-  assert.match(populatedMarkup, /aria-label="Remove notes\\.txt from Library"/);
+  assert.match(populatedMarkup, /notes\.txt/);
+  assert.match(populatedMarkup, /1\.5 KB/);
+  assert.match(populatedMarkup, /aria-label="Remove notes\.txt from Library"/);
 });
 
 
