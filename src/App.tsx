@@ -11,7 +11,7 @@ import { useDatabaseMaintenance } from "./lib/useDatabaseMaintenance";
 import { useWindowActions } from "./lib/useWindowActions";
 import { useAppNavigation } from "./lib/useAppNavigation";
 import { useSearchPaletteActions } from "./lib/useSearchPaletteActions";
-import { useWorkspacePersistence } from "./lib/useWorkspacePersistence";
+import { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";
 import { useToast } from "./lib/useToast";
 import { useProviderAccounts } from "./lib/useProviderAccounts";
 import { useWorkspaceCollections } from "./lib/useWorkspaceCollections";
@@ -21,6 +21,7 @@ import { useChatStreaming } from "./lib/useChatStreaming";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
 import { useConversationActions } from "./lib/useConversationActions";
 import { errorText } from "./lib/errorText";
+import { mapPersistedMessages } from "./lib/mapPersistedMessages";
 import { invokeTyped, type UiDiagnosticAction } from "./lib/tauriCommands";
 import Sidebar from "./components/Sidebar";
 import TitleBar from "./components/TitleBar";
@@ -171,6 +172,24 @@ export default function App() {
     setWorkspaceLoadStatus("loading");
     setWorkspaceLoadError(null);
     try {
+      const info = await invokeTyped(invoke, "get_runtime_info", {});
+      if (!info.nativeRuntime) throw new Error("Workspace data requires the native Xyloraq desktop app.");
+      const storage = await invokeTyped(invoke, "get_storage_status", {});
+      if (!storage.ready) throw new Error("Local database is not ready.");
+      setRuntimeInfo(info);
+      setStorageStatus(storage);
+
+      const recovery = await invokeTyped(invoke, "recover_agent_runtime", {});
+      if (
+        recovery.interruptedTasks > 0
+        || recovery.interruptedSteps > 0
+        || recovery.unknownToolOutcomes > 0
+        || recovery.unstartedActionsCancelled > 0
+        || recovery.pendingApprovalsCancelled > 0
+      ) {
+        showToast(`Agent recovery: ${recovery.interruptedTasks} interrupted tasks, ${recovery.unknownToolOutcomes} uncertain outcomes, ${recovery.unstartedActionsCancelled} unclaimed actions cancelled, ${recovery.pendingApprovalsCancelled} pending approvals cancelled. Review before continuing.`);
+      }
+
       const [projectList, conversationList, attachmentList] = await Promise.all([
         refreshProjects(),
         refreshConversations(),
@@ -179,6 +198,27 @@ export default function App() {
       setProjects(projectList);
       setConversations(conversationList);
       setAttachments(attachmentList);
+
+      const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);
+      if (initialConversation) {
+        const conversation = await invokeTyped(invoke, "load_conversation", { conversationId: initialConversation.id });
+        setActiveConversationId(conversation.conversation.id);
+        setActiveProjectId(conversation.conversation.projectId);
+        setMessages(mapPersistedMessages(conversation));
+        for (const message of conversation.messages.filter((item) => item.status === "streaming")) {
+          await invokeTyped(invoke, "update_message", {
+            messageId: message.id,
+            content: message.content,
+            status: "error",
+            errorMessage: "Xyloraq was closed before this response finished. The saved partial output is preserved.",
+          }).catch(() => undefined);
+        }
+      } else {
+        setActiveConversationId(null);
+        setActiveProjectId(savedProject?.id ?? null);
+        setMessages([]);
+      }
+      setWorkspaceRestoreComplete(true);
       setWorkspaceLoadStatus("ready");
     } catch (error) {
       const message = errorText(error);
