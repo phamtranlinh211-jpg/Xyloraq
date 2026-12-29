@@ -891,6 +891,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('input[aria-label="Search skills"]')
     && wdioE2eSpec.includes('__xyloraq_e2e_filter_no_match__')
     && wdioE2eSpec.includes('expectNoAxeViolations("#extension-panel-skills", "Agent Skills tab panel")')
+    && wdioE2eSpec.includes('await skillsPanel.$(".extension-panel").getAttribute("aria-busy")')
+    && wdioE2eSpec.includes('h3=No matching skills')
+    && wdioE2eSpec.includes('button=Clear search')
+    && wdioE2eSpec.includes('initialSkillCards.length > 0')
+    && wdioE2eSpec.includes('h3=No skills discovered')
     && wdioE2eSpec.includes('previews redacted diagnostics without exporting the report')
     && wdioE2eSpec.includes('button=Preview report')
     && wdioE2eSpec.includes('role="region"][aria-label="Diagnostics report preview"]')
@@ -1095,6 +1100,12 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && skillsCatalog.includes('setSkillPreview((current) => current?.skill.id === skill.id ? null : current)')
     && skillsPanel.includes('const [skillSearch, setSkillSearch] = useState("");')
     && skillsPanel.includes('if (!active) return null;')
+    && skillsPanel.includes('busy && skills.length === 0')
+    && skillsPanel.includes('Loading Skills catalog')
+    && skillsPanel.includes('skills.length > 0')
+    && skillsPanel.includes('No matching skills')
+    && skillsPanel.includes('onClick={() => setSkillSearch("")}')
+    && skillsPanel.includes('aria-busy={busy}')
     && skillsPanel.includes('onSetPermissions(skill, true, false)')
     && skillsPanel.includes('onSetPermissions(skill, false, false)')
     && skillsPanel.includes('onSetPermissions(skill, true, !skill.enabled)')
@@ -1754,7 +1765,7 @@ if (!active) return null;
     ['dark theme text token below AA contrast', { ...fixture, styles: fixture.styles.replace('--text-muted: #a3b0c2;', '--text-muted: #728096;') }],
     ['hard-coded LOCAL badge contrast color', { ...fixture, styles: fixture.styles.replace('color: var(--accent-strong); background: var(--accent-soft); font-size: var(--type-metadata);', 'color: #5d83c9; background: var(--accent-soft); font-size: var(--type-metadata);') }],
     ['undersized eyebrow label', { ...fixture, styles: fixture.styles.replace('.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: var(--type-metadata); }', '.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: 9px; }') }],
-    ['undersized Provider empty-state copy', { ...fixture, styles: fixture.styles.replace('color: var(--text-faint); font-size: var(--type-metadata); }', 'color: var(--text-faint); font-size: 9px; }') }],
+    ['undersized Provider empty-state copy', { ...fixture, styles: fixture.styles.replace('.provider-empty-state { min-height: 105px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-faint); font-size: var(--type-metadata); }', '.provider-empty-state { min-height: 105px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-faint); font-size: 9px; }') }],
     ['undersized Extensions empty-state description', { ...fixture, styles: fixture.styles.replace('.extension-empty-state p { max-width: 440px; margin: 0 0 4px; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.6; }', '.extension-empty-state p { max-width: 440px; margin: 0 0 4px; color: var(--text-muted); font-size: 9px; line-height: 1.6; }') }],
     ['undersized MCP consent metadata', { ...fixture, styles: fixture.styles.replace('.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }', '.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }') }],
 
@@ -1808,6 +1819,10 @@ if (!active) return null;
     ['Computer Control E2E loses its safe-default axe audit', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations(".computer-page", "Computer Control default state");', '') }],
     ['Computer Control E2E allows a prepared action while disabled', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('assert.equal(await prepare.isEnabled(), false)', 'assert.equal(await prepare.isEnabled(), true)') }],
     ['Tauri E2E removes Extensions tab and Skills filter coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('keeps Extensions tabs keyboard-operable and Skills search local', '') }],
+    ['Skills loading state is presented as a completed empty catalog', { ...fixture, skillsPanel: fixture.skillsPanel.replace('busy && skills.length === 0', 'false') }],
+    ['Skills filtered-empty state cannot be recovered', { ...fixture, skillsPanel: fixture.skillsPanel.replace('onClick={() => setSkillSearch("")}', '') }],
+    ['Skills catalog loading is not announced', { ...fixture, skillsPanel: fixture.skillsPanel.replace('role="status" aria-live="polite" aria-atomic="true"', 'role="note" aria-live="off"') }],
+
     ['Tauri E2E removes the Diagnostics preview privacy assertions', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('report.privacy.credentialsIncluded, false', '') }],
     ['Tauri E2E removes the Skills keyboard axe audit', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations("#extension-panel-skills", "Agent Skills tab panel");', '') }],
     ['Tauri E2E removes the no-export preview close step', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('await closeButton.click();', '') }],
