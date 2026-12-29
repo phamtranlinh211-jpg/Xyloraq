@@ -610,7 +610,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && providerAccountsHook.includes('setProviderAccountsLoading(true);\n    setProviderAccountsError(null);')
     && providerAccountsHook.includes('for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId);')
     && providerAccountsHook.includes('setProviderAccounts(accounts);\n      setProviderAccountsLoading(false);')
-    && providerAccountsHook.includes('if (generation === providerAccountsGenerationRef.current) setProviderAccountsLoading(false);'))
+    && providerAccountsHook.includes('if (generation === providerAccountsGenerationRef.current) setProviderAccountsLoading(false);')
     && componentTests.includes('Loading saved provider accounts')
     && componentTests.includes('Credential store unavailable')
     && providerAccountsHook.includes('const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map())')
