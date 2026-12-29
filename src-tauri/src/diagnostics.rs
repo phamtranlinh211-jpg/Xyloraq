@@ -503,6 +503,33 @@ pub async fn get_diagnostics_preview(
     build_preview(&database, &mcp, &diagnostics).await
 }
 
+fn write_diagnostics_report(destination: &Path, content: &[u8]) -> Result<(), String> {
+    // create_new is an atomic no-clobber boundary: an existing file or
+    // symlink is never opened, truncated or followed by the diagnostics export.
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(destination)
+        .map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                "The selected diagnostics report already exists. Choose a new file name; Xyloraq never overwrites a report.".to_string()
+            } else {
+                "Could not create the selected diagnostics report.".to_string()
+            }
+        })?;
+
+    let write_result = file
+        .write_all(content)
+        .and_then(|_| file.flush())
+        .and_then(|_| file.sync_all());
+    if write_result.is_err() {
+        drop(file);
+        let _ = fs::remove_file(destination);
+        return Err("Could not finish writing the diagnostics report.".to_string());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn export_diagnostics(
     database: State<'_, DatabaseState>,
@@ -533,9 +560,7 @@ pub async fn export_diagnostics(
     let Some(destination) = destination else {
         return Ok(None);
     };
-    std::fs::write(&destination, content).map_err(|_| {
-        "Could not write the diagnostics report to the selected location.".to_string()
-    })?;
+    write_diagnostics_report(&destination, &content)?;
 
     let operation_id = Uuid::new_v4().to_string();
     diagnostics.record(&operation_id, "diagnostics", "export", "succeeded", None);
@@ -548,4 +573,71 @@ pub fn record_ui_event(
     action: String,
 ) -> Result<(), String> {
     diagnostics.record_ui_action(&action)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_directory(label: &str) -> PathBuf {
+        let directory = std::env::temp_dir().join(format!(
+            "xyloraq-diagnostics-{label}-{}",
+            Uuid::new_v4()
+        ));
+        fs::create_dir_all(&directory).expect("temporary diagnostics directory should be created");
+        directory
+    }
+
+    #[test]
+    fn safe_events_are_uuid_correlated_and_reject_unlisted_metadata() {
+        let directory = temp_directory("events");
+        let log_path = directory.join("operations.jsonl");
+        let diagnostics = DiagnosticsLogState::new(log_path.clone());
+        let operation_id = Uuid::new_v4().to_string();
+
+        diagnostics.record(&operation_id, "ui", "navigate", "succeeded", Some(3));
+        diagnostics.record(
+            &Uuid::new_v4().to_string(),
+            "ui",
+            "private_marker_payload",
+            "succeeded",
+            Some(1),
+        );
+        diagnostics.record("not-a-uuid", "ui", "navigate", "succeeded", Some(1));
+
+        let events = diagnostics.recent_events();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].operation_id, operation_id);
+        assert_eq!(events[0].subsystem, "ui");
+        assert_eq!(events[0].operation, "navigate");
+        assert_eq!(events[0].outcome, "succeeded");
+        assert_eq!(events[0].duration_ms, Some(3));
+
+        let raw = fs::read_to_string(&log_path).expect("the allowed event should be persisted");
+        assert!(!raw.contains("private_marker_payload"));
+        assert!(!raw.contains("not-a-uuid"));
+        fs::remove_dir_all(directory).expect("temporary diagnostics directory should be removed");
+    }
+
+    #[test]
+    fn diagnostics_export_writer_never_overwrites_an_existing_file() {
+        let directory = temp_directory("export");
+        let existing = directory.join("existing.json");
+        fs::write(&existing, b"original report").expect("existing fixture should be written");
+
+        let error = write_diagnostics_report(&existing, b"replacement report")
+            .expect_err("existing reports must not be overwritten");
+        assert!(error.contains("never overwrites"));
+        assert_eq!(
+            fs::read(&existing).expect("existing report should remain readable"),
+            b"original report"
+        );
+
+        let fresh = directory.join("fresh.json");
+        write_diagnostics_report(&fresh, b"new report")
+            .expect("a new report path should be written");
+        assert_eq!(fs::read(&fresh).expect("new report should exist"), b"new report");
+        fs::remove_dir_all(directory).expect("temporary diagnostics directory should be removed");
+    }
 }
