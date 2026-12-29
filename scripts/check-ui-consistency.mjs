@@ -600,6 +600,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && providerHubPanel.includes('Loading saved provider accounts')
     && providerHubPanel.includes('Saved account list unavailable')
     && providerHubPanel.includes('Retry account list')
+    && providerAccountsHook.includes('setProviderAccounts(accounts);\n    setProviderAccountsError(null);\n    try {')
+    && providerAccountsHook.includes('setProviderAccounts(accounts);\n    setProviderAccountsError(null);\n    setModels(')
+    && providerAccountsHook.includes('setProviderAccounts(accounts);\n    setProviderAccountsError(null);\n  }, []);')
     && componentTests.includes('Loading saved provider accounts')
     && componentTests.includes('Credential store unavailable')
     && providerAccountsHook.includes('const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map())')
@@ -953,11 +956,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('h3=No matching skills')
     && wdioE2eSpec.includes('button=Clear search')
     && wdioE2eSpec.includes('const initialSkillCards = await $$("#extension-panel-skills .skill-card")')
-    && wdioE2eSpec.includes('(await $$("#extension-panel-skills .skill-card")).length')
+    && wdioE2eSpec.includes('(await $("#extension-panel-skills .skill-card")).length')
+    && !wdioE2eSpec.includes('(await $("#extension-panel-skills .skill-card").length)')
+    && ((wdioE2eSpec.split('it("keeps Extensions tabs keyboard-operable and Skills search local")[1]?.split('\\n  });')[0] ?? "").match(/const mcpTab =/g) ?? []).length === 1
     && wdioE2eSpec.includes('initialSkillCards.length > 0')
     && wdioE2eSpec.includes('h3=No skills discovered')
     && wdioE2eSpec.includes('const mcpTab = await $("#extension-tab-mcp")')
-    && wdioE2eSpec.includes('const originalToolRows = await $$("#extension-panel-mcp .mcp-tool-row")')
+    && wdioE2eSpec.includes('const originalToolRows = await $("#extension-panel-mcp .mcp-tool-row")')
+    && wdioE2eSpec.includes('(await $("#extension-panel-mcp .mcp-tool-row")).length')
+    && !wdioE2eSpec.includes('(await $("#extension-panel-mcp .mcp-tool-row")).length')
     && wdioE2eSpec.includes('input[aria-label="Filter MCP tools"]')
     && wdioE2eSpec.includes('__xyloraq_e2e_filter_no_tool_match__')
     && wdioE2eSpec.includes('h3=No matching tools')
@@ -1888,7 +1895,9 @@ if (!active) return null;
     ['Provider Hub account-list failure has no retry path', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('onRetryAccounts().catch(() => undefined)', 'Promise.resolve([])') }],
     ['Provider account refresh does not settle error state', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('setProviderAccountsError(errorText(error));', '') }],
     ['Workspace retry omits conversation hydration', { ...fixture, app: fixture.app.replace('refreshConversations(),', '') }],
-    ['Skills E2E counts only one skill card', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const initialSkillCards = await $$("#extension-panel-skills .skill-card")', 'const initialSkillCards = await $("#extension-panel-skills .skill-card")') }],
+    ['Skills E2E counts only one skill card', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const initialSkillCards = await $("#extension-panel-skills .skill-card")', 'const initialSkillCards = await $("#extension-panel-skills .skill-card")') }],
+    ['Extensions journey redeclares its MCP tab variable', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('    await mcpTab.click();', '    const mcpTab = await $("#extension-tab-mcp");\\n    await mcpTab.click();') }],
+
     ['MCP E2E only selects a single server element instead of a collection', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const serverCards = await $$("#extension-panel-mcp .mcp-server-card")', 'const serverCards = await $("#extension-panel-mcp .mcp-server-card")') }],
 
     ['component suite drops Provider Hub masked-credential coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Provider Hub keeps API keys masked and cannot submit an empty key\")', '') }],
