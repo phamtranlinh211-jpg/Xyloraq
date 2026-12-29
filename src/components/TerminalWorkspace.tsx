@@ -620,16 +620,16 @@ export default function TerminalWorkspace({
       )}
 
       {result && (
-        <section className="developer-result-card">
+        <section className={`developer-result-card developer-result-${result.success ? "succeeded" : result.timedOut ? "timed-out" : "failed"}`} aria-label="Project check result" aria-live="polite">
           <div className="developer-result-heading">
             <div className="developer-tool-heading">
               {result.success ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
-              <div><strong>{result.commandLabel}</strong><span>{result.success ? "Completed successfully" : result.timedOut ? "Timed out" : `Exited with code ${result.exitCode ?? "unknown"}`}</span></div>
+              <div><strong>{result.commandLabel}</strong><span className={`developer-result-status developer-result-status-${result.success ? "succeeded" : result.timedOut ? "timed-out" : "failed"}`}>{result.success ? "Completed successfully" : result.timedOut ? "Timed out" : `Exited with code ${result.exitCode ?? "unknown"}`}</span></div>
             </div>
             <div className="developer-result-meta"><span>{formatDuration(result.durationMs)}</span><button type="button" className="subtle-icon-button" onClick={() => setResult(null)} aria-label="Dismiss result"><X size={14} /></button></div>
           </div>
           {result.truncated && <div className="developer-truncated-note">Output was truncated at 1.5 MB to keep memory use bounded.</div>}
-          <pre className="developer-result-output">{[result.stdout, result.stderr].filter(Boolean).join("\n\n[stderr]\n") || (result.success ? "Command completed with no output." : "No output was captured.")}</pre>
+          <pre className="developer-result-output" aria-label="Captured project check output">{[result.stdout, result.stderr].filter(Boolean).join("\n\n[stderr]\n") || (result.success ? "Command completed with no output." : "No output was captured.")}</pre>
           <div className="developer-result-actions"><button type="button" className="secondary-button" onClick={appendResultToTerminal} disabled={!terminalRef.current}><Command size={13} /> Copy output to terminal</button></div>
         </section>
       )}

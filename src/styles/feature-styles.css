@@ -1258,3 +1258,12 @@
 
 .task-result-status .journal-status { width: 7px; height: 7px; margin: 0; }
 .task-result-card .task-journal-message { display: block; margin: 0; font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }
+
+
+/* P7.5 Terminal project-check result status */
+.developer-result-card { animation: pop-in var(--motion-message) var(--ease-enter); transition: border-color var(--motion-feedback) var(--ease-standard); }
+.developer-result-status { display: inline-flex; width: fit-content; align-items: center; min-height: 21px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface-soft); color: var(--text-muted); font-size: 10px; font-weight: 750; line-height: 1.25; }
+.developer-result-status-succeeded { border-color: color-mix(in srgb, var(--status-success) 35%, var(--border)); background: var(--status-success-background); color: var(--status-success-foreground); }
+.developer-result-status-failed { border-color: color-mix(in srgb, var(--status-danger) 35%, var(--border)); background: var(--status-danger-background); color: var(--status-danger-foreground); }
+.developer-result-status-timed-out { border-color: color-mix(in srgb, var(--status-warning) 40%, var(--border)); background: var(--status-warning-background); color: var(--status-warning-foreground); }
+@media (prefers-reduced-motion: reduce) { .developer-result-card { animation: none; } }
