@@ -297,7 +297,7 @@ test("Markdown renders common document blocks and keeps unsafe HTML and link sch
   assert.match(markup, /<del>removed text<\/del>/);
   assert.match(markup, /<code class="markdown-inline-code">inline code<\/code>/);
   assert.match(markup, /<ul>/);
-  assert.match(markup, /Nested child/);
+  assert.match(markup, /<li>First item<ul><li>Nested child/);
   assert.match(markup, /Second nested child/);
   assert.match(markup, /<ol>/);
   assert.match(markup, /<blockquote>/);
