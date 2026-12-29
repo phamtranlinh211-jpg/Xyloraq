@@ -2320,7 +2320,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['nullable Terminal-dialog capture', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('const activeDialog: HTMLDivElement = dialog;', 'const activeDialog = approvalDialogRef.current;') }],
     ['sidebar toggle state missing', { ...fixture, titleBar: fixture.titleBar.replace('aria-expanded={!sidebarCollapsed}', '') }],
     ['current sidebar page unannounced', { ...fixture, sidebar: fixture.sidebar.replace('aria-current={activePage === page ? "page" : undefined}', '') }],
-    ['missing shared disabled field state', { ...fixture, styles: fixture.styles.replace('textarea:disabled', '') }],
+    ['missing shared disabled field state', { ...fixture, styles: fixture.styles.replaceAll('textarea:disabled', '') }],
     ['undersized version badge', { ...fixture, styles: fixture.styles.replace('font: 600 var(--type-metadata) var(--font-family-sans);', 'font: 600 9px var(--font-family-sans);') }],
     ['hard-coded eyebrow contrast color', { ...fixture, styles: fixture.styles.replace('.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text);', '.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: #8190a8;') }],
     ['light theme text token below AA contrast', { ...fixture, styles: fixture.styles.replace('--text-faint: #5f6d80;', '--text-faint: #a4acb9;') }],
