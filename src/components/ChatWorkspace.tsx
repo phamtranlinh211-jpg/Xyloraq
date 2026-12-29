@@ -280,7 +280,7 @@ export default function ChatWorkspace({
                   <div className="message-author">{message.role === "user" ? "You" : "Xyloraq"}{message.status === "streaming" && <span className="message-streaming-label"><LoaderCircle size={11} /> Generating</span>}</div>
                   <div className={`message-text ${message.status === "error" ? "message-error" : ""}`}>
                     {message.role === "assistant"
-                      ? <MarkdownContent content={message.content || (message.status === "streaming" ? "Thinking..." : "")} />
+                      ? <MarkdownContent content={message.content || (message.status === "streaming" ? "Thinking..." : "")} onToast={onToast} />
                       : message.content}
                   </div>
                   {message.status === "cancelled" && <div className="message-status-note">Response stopped by you. Partial output is preserved.</div>}
