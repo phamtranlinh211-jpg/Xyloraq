@@ -16,6 +16,7 @@ const { buildProviderHistory } = chatHistory;
 const agentJournal = await runtime.load("src/lib/agentJournal.ts");
 const { groupToolExecutionsByStep } = agentJournal;
 await runtime.load("src/lib/data.ts");
+await runtime.load("src/components/PageEmptyState.tsx");
 const { default: ChatWorkspace } = await runtime.load("src/components/ChatWorkspace.tsx");
 const { default: PageHeading } = await runtime.load("src/components/PageHeading.tsx");
 const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { default: ProjectsPage }, { default: LibraryPage }, { default: ProjectPermissionPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
