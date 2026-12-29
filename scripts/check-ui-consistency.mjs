@@ -1097,8 +1097,13 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && mcpE2eFixture.includes('case "tools/list"')
     && mcpE2eFixture.includes('case "tools/call"')
     && mcpE2eFixture.includes('name: "echo"')
-    && mcpE2eFixture.includes('xyloraq-e2e:'),
-    'Manual Windows E2E must exercise a disposable local MCP process, explicit trust/enable and one-shot tool approval using a deterministic fixture.');
+    && mcpE2eFixture.includes('xyloraq-e2e:')
+    && mcpE2eFixture.includes('value.length > 256')
+    && !mcpE2eFixture.includes('fetch(')
+    && !mcpE2eFixture.includes('readFile')
+    && !mcpE2eFixture.includes('writeFile')
+    && !mcpE2eFixture.includes('spawn('),
+    'Manual Windows E2E must exercise a disposable local MCP process, explicit trust/enable and one-shot tool approval using a bounded offline fixture.');
   requireCheck(projectPermissionPanel.includes('!runtimeReady ? "Native runtime required" : permissions ? "Explicit permission" : "Loading permissions"')
     && projectPermissionPanel.includes('checked={permissions?.readAccess ?? false}')
     && projectPermissionPanel.includes('checked={permissions?.writeAccess ?? false}')
@@ -1563,7 +1568,7 @@ if (process.argv.includes('--self-test')) {
     e2eRunCommand: "npm run test:e2e:install && npm exec --no -- wdio run wdio.tauri.conf.mjs",
     wdioE2eConfig: "export const config = { services: [[\"@wdio/tauri-service\", { driverProvider: \"official\", autoInstallTauriDriver: true, autoDownloadEdgeDriver: true, appBinaryPath: process.env.XYLORAQ_E2E_APP_BINARY }]] };",
     wdioE2eSpec: 'const cards = await $$("#extension-panel-mcp .mcp-server-card"); const inputs = await form.$$("input"); const textareas = await form.$$("textarea"); const toolRows = await $$("#extension-panel-mcp .mcp-tool-row"); const rows = await $$("#extension-panel-mcp .mcp-history-row"); const historyRows = await $$("#extension-panel-mcp .mcp-history-row"); const openConsent = await; import { createRequire } from "node:module"; const axe = require("axe-core"); const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]; browser.execute(axe.source); window.axe.run(root, { runOnly: { type: "tag", values: tags } }); expectNoAxeViolations("#main-sidebar"); expectNoAxeViolations("#project-create-form"); expectNoAxeViolations(".provider-config-card"); button[aria-label="Accounts"]; $("#provider-api-key"); button[aria-label="Show API key"]; button[aria-label="Hide API key"]; apiKey.type === "password"; apiKey.type === "text"; submit.isEnabled() === false; focusedLabel = document.activeElement?.getAttribute("aria-label"); returnedFocusLabel = document.activeElement?.getAttribute("aria-label"); select[aria-label="Theme preference"]; select[aria-label="Motion preference"]; for (const value of ["light", "dark", "system"]); for (const value of ["reduced", "full", "system"]); document.documentElement.dataset.theme ?? "system"; document.documentElement.dataset.motionPreference; window.getComputedStyle(target).transitionDuration; window.matchMedia("(prefers-reduced-motion: reduce)").matches; motionProbe.durationMs <= 0.01; motionProbe.durationMs > 0.01; const originalTheme = await theme.getValue(); const originalMotion = await motion.getValue(); finally { restorePreferences(); } button[aria-label="Search"]; section[role="dialog"][aria-label="Search Xyloraq"]; button[aria-label="Projects"]; #project-create-form; resizes the sidebar with keyboard controls and persists width; xyloraq.sidebar-width; aria-valuemin; resizes the Terminal panel with keyboard controls and persists height; xyloraq.terminal-panel-height; changes Motion through Ctrl+K commands and restores the original preference; runMotionCommand(action.label, action.value); const originalLabel = actions.find((item) => item.value === originalMotion)?.label',
-    mcpE2eFixture: 'switch (message.method) { case "initialize": case "tools/list": case "tools/call": name: "echo"; xyloraq-e2e: }',
+    mcpE2eFixture: 'switch (message.method) { case "initialize": case "tools/list": case "tools/call": name: "echo"; if (value.length > 256) return; xyloraq-e2e: }',
     wdioE2eWorkflow: "on:\\n  workflow_dispatch:\\nrun: npm ci; npm run build; cargo build --locked --manifest-path src-tauri/Cargo.toml; npm run test:e2e; uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; name: Xyloraq-P5-Visual-Captures-; path: test-results/screenshots/",
     dialogKeyboard: 'export function dismissDialogOnEscape(event) { if (event.key !== "Escape") return false; event.preventDefault(); event.stopPropagation(); return true; } export function trapDialogTab(event, dialog, activeElement) { if (event.key !== "Tab") return false; return dialog.querySelectorAll("button:not([disabled])"); }',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
@@ -2184,6 +2189,9 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['MCP consent E2E no longer verifies the disconnected process state', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('disconnectedServerCard.getText(), /Disconnected/', 'disconnectedServerCard.getText(), /Connected/') }],
     ['MCP native echo journey is removed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('runs a disposable MCP echo process through consent, trust, approval and shutdown', '') }],
     ['MCP echo fixture no longer handles tool execution', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture.replace('case "tools/call"', 'case "tools/invoke"') }],
+    ['MCP echo fixture can access the network', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture + ' fetch("https://example.invalid");' }],
+    ['MCP echo fixture can spawn an extra process', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture + ' spawn("cmd.exe");' }],
+    ['MCP echo fixture loses its bounded input', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture.replace('value.length > 256', 'false') }],
     ['MCP E2E treats server cards as one element', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const cards = await $$("#extension-panel-mcp .mcp-server-card")', 'const cards = await $("#extension-panel-mcp .mcp-server-card")') }],
 
 
