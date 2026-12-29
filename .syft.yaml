@@ -1,7 +1,7 @@
 source:
   name: Xyloraq
   version: 1.0.0
-  supplier: Organization: phamtranlinh211-jpg
+  supplier: "Organization: phamtranlinh211-jpg"
   file:
     digests:
       - SHA-256
