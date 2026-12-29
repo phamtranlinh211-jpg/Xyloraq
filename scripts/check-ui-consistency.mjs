@@ -567,6 +567,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && app.includes('const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null)')
     && app.includes('refreshProjects(),\n        refreshConversations(),\n        refreshAttachments(),')
     && app.includes('setConversations(conversationList);')
+    && app.includes('const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);')
+    && app.includes('invokeTyped(invoke, "load_conversation", { conversationId: initialConversation.id })')
+    && app.includes('setMessages(mapPersistedMessages(conversation));')
+    && app.includes('setWorkspaceRestoreComplete(true);')
     && app.includes('loadStatus: workspaceLoadStatus')
     && app.includes('onRetryLoad: retryWorkspaceCollections')
     && nativeRuntimeHook.includes('setWorkspaceLoadStatus("unavailable")')
@@ -945,10 +949,12 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('await skillsPanel.$(".extension-panel").getAttribute("aria-busy")')
     && wdioE2eSpec.includes('h3=No matching skills')
     && wdioE2eSpec.includes('button=Clear search')
+    && wdioE2eSpec.includes('const initialSkillCards = await $$("#extension-panel-skills .skill-card")')
+    && wdioE2eSpec.includes('(await $$("#extension-panel-skills .skill-card")).length')
     && wdioE2eSpec.includes('initialSkillCards.length > 0')
     && wdioE2eSpec.includes('h3=No skills discovered')
     && wdioE2eSpec.includes('const mcpTab = await $("#extension-tab-mcp")')
-    && wdioE2eSpec.includes('const originalToolRows = await $("#extension-panel-mcp .mcp-tool-row")')
+    && wdioE2eSpec.includes('const originalToolRows = await $$("#extension-panel-mcp .mcp-tool-row")')
     && wdioE2eSpec.includes('input[aria-label="Filter MCP tools"]')
     && wdioE2eSpec.includes('__xyloraq_e2e_filter_no_tool_match__')
     && wdioE2eSpec.includes('h3=No matching tools')
@@ -972,9 +978,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('button[aria-label="Accounts"]')
     && wdioE2eSpec.includes('.provider-hub')
     && wdioE2eSpec.includes('Provider Hub after account loading')
-    && wdioE2eSpec.includes('const serverCards = await $("#extension-panel-mcp .mcp-server-card")')
-    && wdioE2eSpec.includes('const originalToolRows = await $("#extension-panel-mcp .mcp-tool-row")')
-    && wdioE2eSpec.includes('(await $("#extension-panel-mcp .mcp-tool-row")).length')
+    && wdioE2eSpec.includes('const serverCards = await $$("#extension-panel-mcp .mcp-server-card")')
+    && wdioE2eSpec.includes('const originalToolRows = await $$("#extension-panel-mcp .mcp-tool-row")')
+    && wdioE2eSpec.includes('(await $$("#extension-panel-mcp .mcp-tool-row")).length')
     && wdioE2eSpec.includes('aria-busy')
     && wdioE2eSpec.includes('$("#provider-api-key")')
     && wdioE2eSpec.includes('button[aria-label="Show API key"]')
@@ -1879,7 +1885,8 @@ if (!active) return null;
     ['Provider Hub account-list failure has no retry path', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('onRetryAccounts().catch(() => undefined)', 'Promise.resolve([])') }],
     ['Provider account refresh does not settle error state', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('setProviderAccountsError(errorText(error));', '') }],
     ['Workspace retry omits conversation hydration', { ...fixture, app: fixture.app.replace('refreshConversations(),', '') }],
-    ['MCP E2E only selects a single server element instead of a collection', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const serverCards = await $("#extension-panel-mcp .mcp-server-card")', 'const serverCards = await $("#extension-panel-mcp .mcp-server-card")') }],
+    ['Skills E2E counts only one skill card', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const initialSkillCards = await $$("#extension-panel-skills .skill-card")', 'const initialSkillCards = await $("#extension-panel-skills .skill-card")') }],
+    ['MCP E2E only selects a single server element instead of a collection', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const serverCards = await $$("#extension-panel-mcp .mcp-server-card")', 'const serverCards = await $("#extension-panel-mcp .mcp-server-card")') }],
 
     ['component suite drops Provider Hub masked-credential coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Provider Hub keeps API keys masked and cannot submit an empty key\")', '') }],
     ['component suite drops Settings disabled-native-action coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\\"Settings disables native database and updater actions without a ready runtime\\")', '') }],
