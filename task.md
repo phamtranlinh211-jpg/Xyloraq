@@ -2902,7 +2902,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 ### P7.5 — Structured operation/result cards
 - [x] Add structured Agent execution result cards for native file create/read, directory listing, project search and MCP journal records; derive summaries/status solely from SQLite-backed tool executions.
-- [ ] Extend shared cards to Task progress, Terminal results, downloads and approval requests; keep every status/action sourced from native Rust commands and existing SQLite journals.
+- [x] Use native Task/Agent progress and approval states; Terminal project checks render Completed/Timed out/exit-code results with duration, 1.5 MB truncation disclosure, bounded stdout/stderr and explicit Copy output action.
+- [ ] Add a download card only when the application has a real native artifact/export pipeline; do not invent download links.
 - [ ] Implement diff review before showing View changes.
 - [ ] Design reversible-operation journal and atomic rollback before showing Undo.
 - [ ] Keep Unknown outcomes clearly separate from Completed.
@@ -3138,3 +3139,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Tightened the Full-motion assertion to target the explicit `:root[data-motion-preference="full"]` selector, avoiding accidental matches against the separate System selector `:root:not([data-motion-preference="full"])`.
 - [ ] Re-run Quality and Windows checks on this correction commit.
+
+
+### P7.5 implementation log — Terminal project-check result card (29/12/2026)
+
+- [x] Added a whitelisted status class for Completed / Timed out / Failed from the native DeveloperCommandResult.
+- [x] Added a polite live region and labelled captured output, while retaining native duration, exit code, truncation disclosure, stdout/stderr and Copy output to terminal action.
+- [x] Preserved the existing explicit project-check approval dialog; command execution still requires the prepared one-use native proposal.
+- [ ] Download/export cards remain deferred until an actual native artifact pipeline exists.

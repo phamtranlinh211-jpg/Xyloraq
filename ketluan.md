@@ -3008,3 +3008,16 @@ Quality #1145 reported one source-check mismatch: the Library page historically 
 ## P7.5 result card — retain journal status and error semantics (29/12/2026)
 
 Quality #1147 flagged the existing UI/source contract requiring semantic journal classes for every persisted status. Retained the established `journal-status`, `journal-status-label` and `task-journal-message` classes within the new structured cards, so the existing status colors remain covered. Status badge text still comes from a normalized whitelist; the persisted status only selects the established CSS color. The original native error message is displayed once below the summary, including for Unknown outcomes, alongside the explicit verification warning.
+
+
+## P7.5 — Terminal project-check result card (29/12/2026)
+
+Đã chuẩn hóa thẻ kết quả Project checks trong Terminal từ `DeveloperCommandResult` native:
+
+- Trạng thái được ánh xạ an toàn thành Completed / Timed out / Failed, không dùng status text tùy ý làm class CSS.
+- Thẻ có vùng aria-live=polite, trạng thái có màu ngữ nghĩa, nhãn tên check và thời lượng thực tế.
+- Cờ output bị truncate (giới hạn 1.5 MB ở native), stdout/stderr trong vùng output cuộn và nút Copy output to terminal vẫn giữ nguyên.
+- Việc chạy check vẫn bắt buộc đi qua Review & run → exact prepared proposal → Approve and run; không thay đổi permission model.
+- Đã thêm source contract test cho status, live region, truncation note, labelled output và copy action.
+
+Download card chưa được thêm vì chưa có pipeline native artifact/export đủ để tạo link/file đúng nghĩa.

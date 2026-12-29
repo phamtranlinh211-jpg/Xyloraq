@@ -6,6 +6,7 @@ import { after, test } from "node:test";
 import { createTsxRuntime } from "../helpers/tsxRuntime.mjs";
 
 const runtime = await createTsxRuntime();
+const terminalWorkspaceSource = await readFile(new URL("../../src/components/TerminalWorkspace.tsx", import.meta.url), "utf8");
 const motionStyles = await Promise.all([
   readFile(new URL("../../src/styles/tokens-base.css", import.meta.url), "utf8"),
   readFile(new URL("../../src/styles/shell-components.css", import.meta.url), "utf8"),
@@ -64,6 +65,15 @@ test("MCP server search filters by name, executable and transport without inspec
   assert.deepEqual(filterMcpServers(servers, "github-mcp"), [servers[1]]);
   assert.deepEqual(filterMcpServers(servers, "HTTP"), [servers[2]]);
   assert.deepEqual(filterMcpServers(servers, "private-token-value"), []);
+});
+
+test("Terminal project-check results expose native outcome, duration, truncation and output states", () => {
+  assert.match(terminalWorkspaceSource, /developer-result-card developer-result-\$\{result\.success \? "succeeded" : result\.timedOut \? "timed-out" : "failed"\}/);
+  assert.match(terminalWorkspaceSource, /aria-label="Project check result" aria-live="polite"/);
+  assert.ok(terminalWorkspaceSource.includes('result.success ? "Completed successfully" : result.timedOut ? "Timed out" : '));
+  assert.match(terminalWorkspaceSource, /Output was truncated at 1\.5 MB/);
+  assert.match(terminalWorkspaceSource, /aria-label="Captured project check output"/);
+  assert.match(terminalWorkspaceSource, /Copy output to terminal/);
 });
 
 test("Motion system uses shared CSS timings and honors System, Reduced and Full preferences", () => {
