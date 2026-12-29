@@ -934,40 +934,43 @@ describe("Xyloraq desktop shell", () => {
         timeoutMsg: "Closing the stopped Terminal session did not clear the active session view.",
       });
     } finally {
-      if (projectId) {
-        // Native fallback cleanup protects the runner if a WebDriver assertion
-        // fails after the shell starts or while the UI is changing pages.
-        try {
-          const sessions = await invokeNativeCommand("list_terminal_sessions", {});
-          const projectSessions = sessions.filter((session) => session.projectId === projectId);
+      try {
+        if (projectId) {
+          // Native fallback cleanup protects the runner if a WebDriver assertion
+          // fails after the shell starts or while the UI is changing pages.
+          try {
+            const sessions = await invokeNativeCommand("list_terminal_sessions", {});
+            const projectSessions = sessions.filter((session) => session.projectId === projectId);
 
-          for (const session of projectSessions) {
-            if (session.status === "running") {
-              await invokeNativeCommand("stop_terminal_session", { sessionId: session.sessionId });
+            for (const session of projectSessions) {
+              if (session.status === "running") {
+                await invokeNativeCommand("stop_terminal_session", { sessionId: session.sessionId });
+              }
             }
-          }
 
-          if (projectSessions.some((session) => session.status === "running")) {
-            await browser.waitUntil(async () => {
-              const current = await invokeNativeCommand("list_terminal_sessions", {});
-              return current
-                .filter((session) => session.projectId === projectId)
-                .every((session) => session.status !== "running");
-            }, {
-              timeout: 15_000,
-              timeoutMsg: "The disposable Terminal PTY did not stop during fallback cleanup.",
-            });
-          }
+            if (projectSessions.some((session) => session.status === "running")) {
+              await browser.waitUntil(async () => {
+                const current = await invokeNativeCommand("list_terminal_sessions", {});
+                return current
+                  .filter((session) => session.projectId === projectId)
+                  .every((session) => session.status !== "running");
+              }, {
+                timeout: 15_000,
+                timeoutMsg: "The disposable Terminal PTY did not stop during fallback cleanup.",
+              });
+            }
 
-          const stoppedSessions = await invokeNativeCommand("list_terminal_sessions", {});
-          for (const session of stoppedSessions.filter((item) => item.projectId === projectId && item.status !== "running")) {
-            await invokeNativeCommand("close_terminal_session", { sessionId: session.sessionId });
+            const stoppedSessions = await invokeNativeCommand("list_terminal_sessions", {});
+            for (const session of stoppedSessions.filter((item) => item.projectId === projectId && item.status !== "running")) {
+              await invokeNativeCommand("close_terminal_session", { sessionId: session.sessionId });
+            }
+          } finally {
+            await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
           }
-        } finally {
-          await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
         }
+      } finally {
+        await rm(projectRoot, { recursive: true, force: true });
       }
-      await rm(projectRoot, { recursive: true, force: true });
     }
   });
 
