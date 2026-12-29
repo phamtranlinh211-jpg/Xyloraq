@@ -347,7 +347,7 @@ describe("Xyloraq desktop shell", () => {
       timeout: 5_000,
       timeoutMsg: "MCP tab did not become selected.",
     });
-    const serverCards = await $("#extension-panel-mcp .mcp-server-card");
+    const serverCards = await $$("#extension-panel-mcp .mcp-server-card");
     if (serverCards.length > 0) {
       await serverCards[0].click();
       const serverDetail = await $("#extension-panel-mcp .mcp-server-detail");
@@ -356,7 +356,7 @@ describe("Xyloraq desktop shell", () => {
         timeout: 10_000,
         timeoutMsg: "MCP tool details did not finish loading.",
       });
-      const originalToolRows = await $("#extension-panel-mcp .mcp-tool-row");
+      const originalToolRows = await $$("#extension-panel-mcp .mcp-tool-row");
       if (originalToolRows.length > 0) {
         const toolFilter = await $('input[aria-label="Filter MCP tools"]');
         await toolFilter.setValue("__xyloraq_e2e_filter_no_tool_match__");
@@ -364,7 +364,7 @@ describe("Xyloraq desktop shell", () => {
           timeout: 5_000,
           timeoutMsg: "MCP tools did not show the filtered-empty state.",
         });
-        assert.equal((await $("#extension-panel-mcp .mcp-tool-row")).length, 0);
+        assert.equal((await $$("#extension-panel-mcp .mcp-tool-row")).length, 0);
         await $("button=Clear tool filter").click();
         await browser.waitUntil(async () => {
           return (await toolFilter.getValue()) === ""
