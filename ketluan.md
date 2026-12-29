@@ -2730,3 +2730,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 The Stable release source now uses Azure Key Vault remote/HSM signing via Relic v8.2.0, authenticated by GitHub OIDC. The PFX secrets/import path has been removed from the signed release workflow and replaced with Key Vault certificate URL + expected signer thumbprint validation. This removes the need to export or upload the Windows signing private key.
 
 Not yet configured or accepted: Azure Key Vault, CA-issued Code Signing certificate, Entra federated credential, Key Vault RBAC, GitHub Environment variables, actual Authenticode signing run, and signed Windows installer verification. The source change is not proof that a signature exists. Do not create the v1.0.0 tag or publish Stable until those owner-side prerequisites and remaining native acceptance items are completed.
+
+
+## Signing approach decision — 29/12/2026
+
+The experimental Azure Key Vault / OIDC / Relic approach has been reverted. The active Stable release source is back on the original PFX-based Windows Authenticode signing flow. Required Environment secrets: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `WINDOWS_CERTIFICATE_PFX_BASE64`, and `WINDOWS_CERTIFICATE_PASSWORD`; variables: `XYLORAQ_UPDATER_PUBLIC_KEY` and optional `WINDOWS_TIMESTAMP_URL`. Azure setup is no longer required. No signing material or GitHub Environment settings were created by this rollback.
