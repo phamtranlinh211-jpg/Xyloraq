@@ -82,8 +82,8 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   const [tab, setTab] = useState<ExtensionTab>("mcp");
   const [mcpBusy, setMcpBusy] = useState(false);
   const [servers, setServers] = useState<McpServerRecord[]>([]);
-  const { skills, busy: skillsBusy, refreshSkills, scanWarnings, skillPreview, scanSkills, previewSkill, setSkillPermissions, removeSkill, closeSkillPreview } = useSkillsCatalog({ runtimeReady, activeProjectId, onToast });
-  const busy = mcpBusy || skillsBusy;
+  const { skills, busy: skillsBusy, loading: skillsLoading, loadError: skillsLoadError, refreshSkills, scanWarnings, skillPreview, scanSkills, previewSkill, setSkillPermissions, removeSkill, closeSkillPreview } = useSkillsCatalog({ runtimeReady, activeProjectId, onToast });
+  const busy = mcpBusy || skillsBusy || skillsLoading;
   const [selectedServerId, setSelectedServerId] = useState("");
   const [tools, setTools] = useState<McpToolRecord[]>([]);
   const [detailsBusy, setDetailsBusy] = useState(false);
@@ -534,12 +534,15 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       <div id="extension-panel-skills" role="tabpanel" aria-labelledby="extension-tab-skills" tabIndex={0} hidden={tab !== "skills"}>
         <SkillsPanel
           active={tab === "skills"}
+          runtimeReady={runtimeReady}
           skills={skills}
           busy={busy}
-          loading={skillsBusy}
+          loading={skillsLoading}
+          loadError={skillsLoadError}
           scanWarnings={scanWarnings}
           preview={skillPreview}
           onScan={scanSkills}
+          onRetryLoad={refreshSkills}
           onPreview={previewSkill}
           onSetPermissions={setSkillPermissions}
           onRemove={removeSkill}
