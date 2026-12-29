@@ -3058,3 +3058,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added assertions for the file chip, the prompt-attachment group and disclosure that file content is only sent after Send.
 - [x] Updated the Windows UI consistency gate to require filename-only clipboard serialization via stripPromptAttachmentMarkup, preventing hidden file bodies from being copied by the ordinary Copy action.
 - [ ] Re-run Quality and Windows source-gate validation on this commit.
+
+
+### P7 native Windows path correction (29/12/2026)
+
+- [x] Normalize the Windows `\\?\\` extended-length prefix when comparing a stored path with `std::fs::canonicalize` output.
+- [x] Normalize the `\\?\\UNC\\` prefix back to a regular UNC path before case-insensitive comparison.
+- [x] Add Windows-only tests for drive-letter paths, UNC paths and genuinely different files.
+- [ ] Verify Rust format and Windows build on this correction commit.

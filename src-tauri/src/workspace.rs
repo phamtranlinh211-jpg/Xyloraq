@@ -972,12 +972,25 @@ fn is_previewable_text_extension(extension: &str) -> bool {
     )
 }
 
+#[cfg(windows)]
+fn normalize_windows_path_for_comparison(path: &Path) -> String {
+    let value = path.to_string_lossy().replace('/', "\\");
+    let without_verbatim_prefix = if let Some(unc_path) = value.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc_path}")
+    } else if let Some(drive_path) = value.strip_prefix(r"\\?\") {
+        drive_path.to_string()
+    } else {
+        value
+    };
+
+    without_verbatim_prefix.trim_end_matches('\\').to_string()
+}
+
 fn same_canonical_attachment_path(expected: &Path, actual: &Path) -> bool {
     #[cfg(windows)]
     {
-        expected
-            .to_string_lossy()
-            .eq_ignore_ascii_case(&actual.to_string_lossy())
+        normalize_windows_path_for_comparison(expected)
+            .eq_ignore_ascii_case(&normalize_windows_path_for_comparison(actual))
     }
     #[cfg(not(windows))]
     {
@@ -1217,6 +1230,23 @@ mod tests {
             b"verified snapshot"
         );
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn canonical_windows_paths_accept_extended_drive_and_unc_prefixes() {
+        assert!(same_canonical_attachment_path(
+            Path::new(r"C:\Users\Admin\notes.txt"),
+            Path::new(r"\\?\C:\Users\Admin\notes.txt"),
+        ));
+        assert!(same_canonical_attachment_path(
+            Path::new(r"\\server\share\project\notes.txt"),
+            Path::new(r"\\?\UNC\server\share\project\notes.txt"),
+        ));
+        assert!(!same_canonical_attachment_path(
+            Path::new(r"C:\Users\Admin\notes.txt"),
+            Path::new(r"\\?\C:\Users\Admin\other.txt"),
+        ));
     }
 
     #[test]

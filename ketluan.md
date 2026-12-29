@@ -2957,3 +2957,8 @@ Added Rust unit tests for valid local preview and rejection of unsupported forma
 Quality #1140 had one failing test because the previous Chat SSR fixture did not provide the two new required props for staged prompt files (`promptAttachments` and `onRemovePromptAttachment`). Updated the fixture to represent a selected local Markdown file and added assertions that the composer renders the filename chip, attachment group and disclosure that file contents are sent only after Send.
 
 Windows build #1153 failed its source consistency gate because it still required `clipboard.writeText(content)`. The implementation intentionally copies `stripPromptAttachmentMarkup(content)` so hidden file bodies are not copied when the user chooses the ordinary message Copy action. Updated the source gate to require this safer behavior. No provider routing, retry history or native file-reading logic was weakened.
+
+
+## P7 native path fix — Windows extended-length canonical paths (29/12/2026)
+
+Rust's standard library documents that `std::fs::canonicalize` returns extended-length path syntax on Windows (`\\?\\`), whereas the file picker / stored Library reference normally has a regular drive-letter or UNC path. Comparing these strings directly can reject valid files. Updated the Windows comparison to remove the verbatim drive prefix and convert `\\?\\UNC\\server\\share` back to `\\\\server\\share` before case-insensitive comparison. Unix path comparison is unchanged. Added Windows-only assertions covering drive paths, UNC paths and different file targets. This prevents a likely native Windows preview failure that was not exercised by the previous tests, which supplied already-canonicalized paths.
