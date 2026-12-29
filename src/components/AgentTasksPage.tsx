@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -56,11 +56,23 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
   const [goal, setGoal] = useState("");
   const [stepTitle, setStepTitle] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const createTaskTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const createTaskProjectRef = useRef<HTMLSelectElement | null>(null);
+  const previousShowCreateRef = useRef(false);
   const [loading, setLoading] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [planInFlight, setPlanInFlight] = useState(false);
   const [toolTurnInFlight, setToolTurnInFlight] = useState(false);
   const [toolRunProgress, setToolRunProgress] = useState(0);
+  useEffect(() => {
+    if (showCreate) {
+      createTaskProjectRef.current?.focus();
+    } else if (previousShowCreateRef.current) {
+      createTaskTriggerRef.current?.focus();
+    }
+    previousShowCreateRef.current = showCreate;
+  }, [showCreate]);
+
   const plannerModel = models.find((model) => model.key === selectedModel) ?? null;
   const executionJournalGroups = selectedTask
     ? groupToolExecutionsByStep(selectedTask.steps, selectedTask.toolExecutions)
@@ -410,7 +422,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               <div className="toolbar-label"><ListTodo size={14} /> {tasks.length} saved task{tasks.length === 1 ? "" : "s"} · {approvals.length} pending approval{approvals.length === 1 ? "" : "s"}</div>
               <div className="task-toolbar-actions">
                 <button className="secondary-button" type="button" onClick={() => void refresh()} disabled={loading}><RefreshCw size={14} className={loading ? "spin" : ""} /> Refresh</button>
-                <button className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)} aria-expanded={showCreate} aria-controls="agent-task-create-form"><Plus size={15} /> New task</button>
+                <button ref={createTaskTriggerRef} className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)} aria-expanded={showCreate} aria-controls="agent-task-create-form"><Plus size={15} /> New task</button>
               </div>
             </div>
 
@@ -424,7 +436,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
             <form id="agent-task-create-form" className="task-create-card" aria-labelledby="agent-task-create-title" onSubmit={(event) => void createTask(event)} hidden={!showCreate}>
                 <div className="task-create-title"><ListTodo size={17} /><div><strong id="agent-task-create-title">Create a task record</strong><small>Choose a project workspace. This creates a persistent plan record, not an autonomous run.</small></div></div>
                 <label htmlFor="agent-task-project">Project workspace</label>
-                <select id="agent-task-project" value={selectedProject} onChange={(event) => setSelectedProject(event.target.value)} required>
+                <select ref={createTaskProjectRef} id="agent-task-project" value={selectedProject} onChange={(event) => setSelectedProject(event.target.value)} required>
                   <option value="">Select a project</option>
                   {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                 </select>
