@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -1224,7 +1224,7 @@ describe("Xyloraq desktop shell", () => {
 
       mock.setModelMode("timeout");
       await $("button=Test & refresh").click();
-      await browser.waitUntil(async () => document.body && (
+      await browser.waitUntil(async () => (
         await browser.execute(() => document.body.innerText.toLowerCase().includes("timeout"))
       ), {
         timeout: 55_000,
