@@ -2833,3 +2833,14 @@ Tiếp tục triển khai các tương tác có backend thật, đồng thời g
 **Kết quả xác minh:** Quality run #1115 trên code commit `be7ed660ed99c6e55410e850e2d57976f64baedd` hoàn tất thành công: 21/21 component tests pass, `check:ui-consistency` pass, `test:ui-consistency` pass và `npm run build` pass. Rust format pass trong run tương ứng. Commit `46aeddcbd235b540446b957cc7421c23d0403b40` bổ sung ellipsis cho label sau lượt Quality đã hoàn tất; đây chỉ là CSS text-overflow.
 
 **Chưa xác minh:** Windows native build #1127 vẫn ở trạng thái in progress tại lần kiểm tra gần nhất. Chưa có screenshot visual review trên Windows/WebView2, chưa chạy native E2E và chưa xác nhận file context attach vào prompt. P7.3/P7.4/P7.2 vẫn là các phần đang làm, không tuyên bố P7 hoàn tất.
+
+
+## P7 — Implementation slice 3: transcript return-to-latest (29/12/2026)
+
+- Thêm `.chat-scroll-region` để định vị một nút “Latest” trong vùng lịch sử hội thoại, không đè lên composer.
+- Khi người dùng ở gần cuối, giữ hành vi auto-follow hiện có. Khi khoảng cách tới cuối lớn hơn 160 px, hiển thị nút để quay lại tin nhắn mới nhất.
+- Click nút đặt lại cờ auto-follow và cuộn theo cài đặt chuyển động: Reduced hoặc OS reduced-motion dùng `auto`; các trường hợp còn lại dùng `smooth`.
+- Đưa logic ngưỡng vào `src/lib/chatScroll.ts` (`isAwayFromLatest`) và bổ sung test các trường hợp gần đáy, đúng/vượt ngưỡng, ngưỡng tùy chỉnh/không hợp lệ và metric không hữu hạn.
+- Kiểm tra source hiện tại của composer: textarea đã dùng `field-sizing: content`, `max-height: 180px`, `resize: none`; giữ cơ chế auto-grow sẵn có, không thêm giải pháp trùng lặp.
+
+**Trạng thái xác minh:** commit code `8aea2dcbe507036a4066cc3969dff929a053bcad` đã được đẩy lên main. Quality #1124 còn ở trạng thái queued tại lần kiểm tra gần nhất nên 22nd component test, TypeScript/build cho nhánh code mới và Windows build chưa được xác nhận. Kết quả Quality #1115 trên code slice trước đó vẫn là 21/21 tests pass, UI/source checks pass, `npm run build` pass; không dùng kết quả cũ để khẳng định slice mới đã pass.
