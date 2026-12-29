@@ -3084,3 +3084,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Show a disabled, busy-state composer trigger while the native picker/import/read sequence is active.
 - [x] Keep the picker menu item disabled during active import and show its progress label if the menu is reopened.
 - [ ] Verify Quality, source gate and Windows build on this follow-up commit.
+
+
+### P7 direct picker SSR test correction (29/12/2026)
+
+- [x] The normal Chat SSR fixture now checks the closed popover trigger/title instead of asserting that a menu item is visible before the user opens the menu.
+- [x] The busy-state test checks the composer plus trigger's disabled state, spinner/title while import is active.
+- [ ] Re-run component tests and source gates on the next commit.

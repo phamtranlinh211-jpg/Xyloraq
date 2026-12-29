@@ -2980,3 +2980,8 @@ Luồng Library → Add to prompt cũ vẫn hoạt động để thêm file đã
 ## Direct file picker — callback compatibility and busy state (29/12/2026)
 
 The Library importer now returns newly created AttachmentRecord objects so the Chat flow can read those exact references and stage supported files. Adapted the older Search Palette and Library UI callbacks to await and discard that result, preserving their Promise<void> contracts. The composer plus trigger now becomes disabled and shows a spinner/title while the file picker and bounded reads are active. The action menu item also reports progress if displayed during the import.
+
+
+## Direct file picker — SSR test expectation correction (29/12/2026)
+
+Quality #1143's two failures were test assertions that expected contents of the workspace popover while the popover was closed in server-rendered markup. The regular Chat fixture is changed to assert the visible plus trigger and its default title. The busy-state case is separately asserted using the disabled plus trigger and `Adding files to prompt…` title; it no longer assumes an unopened menu is rendered.

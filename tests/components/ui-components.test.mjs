@@ -521,8 +521,7 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
   assert.match(markup, /aria-label="Copy your message"/);
   assert.match(markup, /project-notes\.md/);
   assert.match(markup, /Files added to prompt/);
-  assert.match(markup, /Add files to prompt/);
-  assert.match(markup, /Choose text or source files/);
+  assert.match(markup, /title="Import local files or open a workspace tool"/);
   assert.match(markup, /Selected contents will be sent to the selected AI provider only when you send this message/);
   assert.match(markup, /aria-label="Retry response"/);
   assert.match(markup, /message-actions/);
