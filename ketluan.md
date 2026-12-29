@@ -2816,3 +2816,20 @@ Không làm marketplace giả, không gọi metadata Library là file đã attac
 **Giới hạn:** Đây là Markdown subset đầu tiên, chưa phải full CommonMark/GFM. Nested lists, nhiều edge case, syntax highlighting, render test sau thay đổi harness, visual review và native Windows E2E vẫn chưa được xác nhận. Không đánh dấu P7.3 hoặc P7 hoàn tất chỉ dựa trên source.
 
 **CI:** Rust format trên commit `cf6cff321e94b561744dfec90ab41f0b574309cf` đã success; Quality #1095 thất bại ở bước component tests vì thiếu module chuyển đổi trong sandbox test runtime (đã xác định nguyên nhân và cập nhật harness). Windows build #1107 lúc đó còn chạy. CI cho các commit sửa tiếp theo cần theo dõi riêng.
+
+
+## P7 — Implementation slice 2: composer actions and shell polish (29/12/2026)
+
+Tiếp tục triển khai các tương tác có backend thật, đồng thời giữ giới hạn năng lực hiện tại:
+
+- **Composer action launcher:** thay nút `+` đơn lẻ bằng menu nhóm và cuộn được. Các mục gọi trực tiếp hành động hiện có: Import local files (callback mở native file picker/Library), Browse Library, Projects, Tasks, Terminal, Computer Control, Integrations & Skills, AI providers. Mục menu có tên/mô tả đúng với luồng hiện có; không có mục Attach-to-prompt hay marketplace giả.
+- **Keyboard/accessibility:** focus vào mục đầu khi mở; ArrowUp/ArrowDown, Home/End di chuyển giữa menu items; Escape đóng và trả focus về nút mở; Tab đóng menu; pointer bên ngoài đóng menu. Nhóm menu dùng role và accessible name.
+- **Composer surface:** tăng bề rộng tối đa, padding, cỡ chữ nhập liệu 15 px ở desktop/14 px trên viewport nhỏ và target kích thước control; vẫn còn việc auto-grow và context chips.
+- **Sidebar:** giữ expanded default và saved collapse preference vốn đã có; giữ text nodes trong DOM để label có thể fade/slide khi collapse/expand. Chỉ opacity/transform được animate; pointer width-resize vẫn cập nhật tức thời, không transition flex-basis/width/min-width. Label ẩn có `aria-hidden`, button giữ accessible name/title.
+- **Message actions:** các action hiện có chỉ hiện khi hover/focus; trên touch/coarse pointer vẫn luôn hiện. Không tự thêm feedback/More vì chưa có handler.
+- **Parser:** bổ sung nested ordered/unordered list dựa trên indentation. Test kiểm tra quan hệ DOM cha-con, không chỉ text.
+- **Motion:** dùng token opacity/transform và giữ global System/Reduced overrides; không animate width/layout hoặc box-shadow.
+
+**Kết quả xác minh:** Quality run #1115 trên code commit `be7ed660ed99c6e55410e850e2d57976f64baedd` hoàn tất thành công: 21/21 component tests pass, `check:ui-consistency` pass, `test:ui-consistency` pass và `npm run build` pass. Rust format pass trong run tương ứng. Commit `46aeddcbd235b540446b957cc7421c23d0403b40` bổ sung ellipsis cho label sau lượt Quality đã hoàn tất; đây chỉ là CSS text-overflow.
+
+**Chưa xác minh:** Windows native build #1127 vẫn ở trạng thái in progress tại lần kiểm tra gần nhất. Chưa có screenshot visual review trên Windows/WebView2, chưa chạy native E2E và chưa xác nhận file context attach vào prompt. P7.3/P7.4/P7.2 vẫn là các phần đang làm, không tuyên bố P7 hoàn tất.
