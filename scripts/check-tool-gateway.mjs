@@ -91,7 +91,7 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
     && has(failUnclaimed, "UPDATE mcp_tool_approvals SET status = 'failed'"),
   'Agent MCP execution and MCP approval must be claimed atomically, with pre-dispatch failures reconciled without a running journal.');
   check(has(executor, 'if is_mcp_call')
-    && has(executor, 'execute_agent_mcp_tool(db, mcp_state, &execution_id)')
+    && has(executor, 'execute_agent_mcp_tool(db, mcp_state, diagnostics, &execution_id)')
     && has(executor, 'finalize_tool_execution')
     && has(executor, 'status.to_string()'),
   'MCP results must return through the shared executor and be finalized in the Agent execution journal.');
@@ -198,7 +198,7 @@ if (has(process.argv, '--self-test')) {
     ['bypass MCP execute approval gate', { ...fixture, mcp: fixture.mcp.replace(/if approval\.status != "approved"\s*\{\s*return Err\("MCP tool call must be explicitly approved before execution\."\.to_string\(\)\);\s*\}/, 'if false { return Err("blocked".to_string()); }') }],
     ['remove uncertain-session quarantine', { ...fixture, mcp: fixture.mcp.replace('let retire_session = mcp_outcome_requires_session_retirement(status);', 'let retire_session = false;') }],
     ['remove Agent MCP state wiring', { ...fixture, agent: fixture.agent.replace('app.state::<crate::mcp::McpState>()', 'unavailable_mcp_state()') }],
-    ['route MCP results outside shared journal', { ...fixture, agent: fixture.agent.replace('execute_agent_mcp_tool(db, mcp_state, &execution_id)', 'execute_approved_mcp_tool(db, mcp_state, &execution_id)') }],
+    ['route MCP results outside shared journal', { ...fixture, agent: fixture.agent.replace('execute_agent_mcp_tool(db, mcp_state, diagnostics, &execution_id)', 'execute_approved_mcp_tool(db, mcp_state, &execution_id)') }],
     ['remove unknown result state', { ...fixture, agent: fixture.agent.replace(/\(\s*"unknown"\.to_string\(\)\s*,\s*None\s*,\s*Some\(reason\.clone\(\)\)\s*,\s*"interrupted"\.to_string\(\)\s*,\s*reason\s*,?\s*\)/, '("failed".to_string(), None, Some(reason.clone()), "failed".to_string(), reason)') }],
     ['leave Agent approvals orphaned after MCP invalidation', { ...fixture, mcp: fixture.mcp.replace("UPDATE tool_approvals SET status = 'cancelled'", "UPDATE tool_approvals SET status = 'pending'") }],
     ['leave Agent execution approved after MCP preflight failure', { ...fixture, mcp: fixture.mcp.replace("UPDATE tool_executions SET status = 'failed'", "UPDATE tool_executions SET status = 'approved'") }],

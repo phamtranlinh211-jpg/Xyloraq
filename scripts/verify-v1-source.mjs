@@ -186,7 +186,8 @@ if (npmLockExists && cargoLockExists) {
     output: 'Skipped: both reviewed lockfiles are not present; readiness report contains the lockfile blockers.',
   });
 }
-const npmResult = spawnSync('npm', ['--version'], { cwd: root, encoding: 'utf8' });
+const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const npmResult = spawnSync(npmCommand, ['--version'], { cwd: root, encoding: 'utf8' });
 const rustResult = spawnSync('rustc', ['--version'], { cwd: root, encoding: 'utf8' });
 const cargoResult = spawnSync('cargo', ['--version'], { cwd: root, encoding: 'utf8' });
 const powershellResult = spawnSync('pwsh', ['--version'], { cwd: root, encoding: 'utf8' });

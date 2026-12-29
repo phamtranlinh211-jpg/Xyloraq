@@ -7,7 +7,7 @@ const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 const config = JSON.parse(read('src-tauri/tauri.conf.json'));
 const rust = read('src-tauri/src/lib.rs');
 const build = read('src-tauri/build.rs');
-const ui = read('src/components/SecondaryPage.tsx');
+const ui = read('src/components/SettingsPage.tsx');
 const release = read('scripts/build-release.ps1');
 const workflow = read('.github/workflows/release-windows.yml');
 const artifactVerifier = read('scripts/verify-release-artifacts.mjs');
@@ -28,9 +28,10 @@ requireCheck(config.bundle?.createUpdaterArtifacts === false, 'Base builds must 
 
 // Runtime-info, JavaScript check() and Rust installer must resolve the same compiled target.
 requireCheck(rust.includes('option_env!("XYLORAQ_UPDATER_TARGET")'), 'Rust updater target must be compile-time pinned.');
-requireCheck(rust.includes('.updater_builder()\n            .target(updater_target())'),
+const normalizedRust = rust.replace(/\s+/g, " ");
+requireCheck(normalizedRust.includes('.updater_builder() .target(updater_target())'),
   'Rust signed installer must use the compiled updater target.');
-requireCheck(rust.includes('tauri_plugin_updater::Builder::new()\n                    .target(updater_target())'),
+requireCheck(normalizedRust.includes('tauri_plugin_updater::Builder::new() .target(updater_target())'),
   'Tauri plugin builder must use the same updater target as the Rust installer.');
 requireCheck(rust.includes('.on_before_exit(move || shutdown_native_resources(&shutdown_handle))'),
   'Updater install must run native shutdown cleanup before Windows exits.');
@@ -46,7 +47,7 @@ requireCheck(build.includes('cargo:rerun-if-env-changed=XYLORAQ_UPDATER_PUBLIC_K
 requireCheck(ui.includes('import { check, type Update } from "@tauri-apps/plugin-updater"'),
   'Settings UI must use the official updater plugin check API.');
 requireCheck(ui.includes('const update = await check();'), 'Settings UI must check the signed update feed.');
-requireCheck(ui.includes('invoke("install_signed_update", { expectedVersion: availableUpdate.version })'),
+requireCheck(ui.includes('invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version })'),
   'Settings UI must send the exact selected version to the Rust installer.');
 requireCheck(ui.includes('window.confirm('), 'Update installation must require explicit user confirmation.');
 

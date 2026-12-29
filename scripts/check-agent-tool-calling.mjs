@@ -205,9 +205,9 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(storage, 'agent_skill_reference_loads'),
   'Agent run state, run-linked executions, Skill activation and reference-load audits must be covered by migrations 0006–0009 and schema version 9.');
 
-  requireCheck(has(ui, 'invoke<{ runId: string; taskId: string; maxActions: number; status: string }>("start_agent_run"')
+  requireCheck(has(ui, 'invokeTyped(invoke, "start_agent_run"')
     && has(ui, 'listen<AgentRunEvent>("xyloraq-agent-run"')
-    && has(ui, 'invoke<AgentRunSnapshot | null>("load_latest_agent_run"')
+    && has(ui, 'invokeTyped(invoke, "load_latest_agent_run"')
     && !has(ui, 'for (let turnIndex = 0; turnIndex < MAX_AGENT_ACTIONS_PER_RUN')
     && !has(ui, 'invoke<AgentToolTurnResult>("generate_agent_tool_proposal"'),
   'The UI must start/observe a Rust-owned run and must not own the model/tool execution loop.');

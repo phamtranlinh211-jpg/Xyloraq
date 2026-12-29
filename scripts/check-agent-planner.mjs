@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
-export function validateAgentPlanner({ agent, providerModule, openai, anthropic, gemini, compatible, lib, ui, app, readme, plan, task }) {
+export function validateAgentPlanner({ agent, providerModule, openai, anthropic, gemini, compatible, lib, ui, app, appPageContent, readme, plan, task }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   const start = agent.indexOf('pub async fn generate_agent_plan(');
@@ -70,7 +70,7 @@ export function validateAgentPlanner({ agent, providerModule, openai, anthropic,
   requireCheck(lib.includes('async fn generate_agent_plan(') && lib.includes('agent::generate_agent_plan(')
     && lib.includes('            generate_agent_plan,'),
   'The model-assisted plan command must be exposed through the Tauri invoke handler.');
-  requireCheck(ui.includes('invoke<AgentTaskDetail>("generate_agent_plan"')
+  requireCheck(ui.includes('invokeTyped(invoke, "generate_agent_plan"')
     && ui.includes('provider: plannerModel.provider')
     && ui.includes('accountId: plannerModel.accountId')
     && ui.includes('model: plannerModel.id'),
@@ -82,8 +82,14 @@ export function validateAgentPlanner({ agent, providerModule, openai, anthropic,
     && ui.includes('disabled={!!busyAction} onClick={() => void taskAction("pause")}')
     && ui.includes('disabled={!!busyAction} onClick={() => void taskAction("cancel")}'),
   'Pause and Cancel must remain available during generation while other task mutations stay locked.');
-  requireCheck(app.includes('<AgentTasksPage') && app.includes('models={models}') && app.includes('selectedModel={selectedModel}'),
-    'The selected model catalog must be passed into Agent Tasks.');
+  const taskPropsStart = app.indexOf('const tasksPageProps: AppPageContentProps["tasks"] = {');
+  const taskPropsEnd = app.indexOf("\n  };", taskPropsStart);
+  const taskProps = taskPropsStart >= 0 && taskPropsEnd > taskPropsStart ? app.slice(taskPropsStart, taskPropsEnd) : "";
+  requireCheck(taskProps.includes("models,")
+    && taskProps.includes("selectedModel,")
+    && app.includes("tasks={tasksPageProps}")
+    && appPageContent.includes("<AgentTasksPage {...tasks} />"),
+    'The selected model catalog must be passed into Agent Tasks through AppPageContent.');
   requireCheck(readme.includes('Generate an AI task plan') && readme.includes('does not read project files')
     && plan.includes('bounded AI planning') && task.includes('Agent Runtime implementation — AI plan generation'),
   'README, plan.md and task.md must document the current planner feature and its limits.');
@@ -100,6 +106,7 @@ const fixture = {
   lib: read('src-tauri/src/lib.rs'),
   ui: read('src/components/AgentTasksPage.tsx'),
   app: read('src/App.tsx'),
+  appPageContent: read('src/components/AppPageContent.tsx'),
   readme: read('README.md'),
   plan: read('plan.md'),
   task: read('task.md'),

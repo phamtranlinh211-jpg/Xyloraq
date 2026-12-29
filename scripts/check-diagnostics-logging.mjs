@@ -40,9 +40,17 @@ function validate(source) {
     && source.diagnostics.includes("line.len() > 1024")
     && source.diagnostics.includes("self.rotate_if_needed()"),
   "The local operation log must retain its line, file, rotation and recent-event bounds.");
-  requireCheck(source.diagnostics.includes("pub async fn track_async")
-    && source.diagnostics.includes("pub fn track_sync")
-    && source.diagnostics.includes('if result.is_ok() { "succeeded" } else { "failed" }'),
+  const asyncTrackerStart = source.diagnostics.indexOf("pub async fn track_async");
+  const syncTrackerStart = source.diagnostics.indexOf("pub fn track_sync", asyncTrackerStart);
+  const eventRecorderStart = source.diagnostics.indexOf("/// Append one bounded JSONL event", syncTrackerStart);
+  const asyncTracker = asyncTrackerStart >= 0 && syncTrackerStart > asyncTrackerStart
+    ? source.diagnostics.slice(asyncTrackerStart, syncTrackerStart) : "";
+  const syncTracker = syncTrackerStart >= 0 && eventRecorderStart > syncTrackerStart
+    ? source.diagnostics.slice(syncTrackerStart, eventRecorderStart) : "";
+  const tracksRedactedLifecycle = (body) => body.includes("self.record(")
+    && body.includes('"started"') && body.includes('"succeeded"')
+    && body.includes('"failed"') && body.includes("result.is_ok()");
+  requireCheck(tracksRedactedLifecycle(asyncTracker) && tracksRedactedLifecycle(syncTracker),
   "Async and sync operations must share the redacted lifecycle tracker.");
 
   const preview = source.diagnostics.match(/async fn build_preview\([\s\S]*?\n\}\n\n#\[tauri::command\]/)?.[0] ?? "";
@@ -92,10 +100,14 @@ function validate(source) {
     && source.e2eSpec.includes('export_diagnostics", { confirmed: false }')
     && source.e2eSpec.includes('updaterCheck.isEnabled(), false'),
   "The Windows native journey must validate Preview channel metadata, truthful not-probed states, unconfirmed-export rejection and disabled Preview updater access.");
-  requireCheck(source.diagnostics.includes("pub fn record_ui_action")
+  const uiActionStart = source.diagnostics.indexOf("pub fn record_ui_action");
+  const uiRecordStart = source.diagnostics.indexOf("pub async fn track_async", uiActionStart);
+  const uiAction = uiActionStart >= 0 && uiRecordStart > uiActionStart
+    ? source.diagnostics.slice(uiActionStart, uiRecordStart) : "";
+  const allowedUiActions = ["navigate", "new_chat", "chat_submit", "stop_generation", "search_open", "diagnostics_preview"];
+  requireCheck(uiAction.includes("matches!")
+    && allowedUiActions.every((action) => uiAction.includes('"'+action+'"'))
     && source.diagnostics.includes("const MAX_UI_EVENTS_PER_MINUTE: u32 = 90;")
-    && source.diagnostics.includes('"navigate" | "new_chat" | "chat_submit" | "stop_generation"')
-    && source.diagnostics.includes('"search_open" | "diagnostics_preview"')
     && source.diagnostics.includes("if rate_limit.1 >= MAX_UI_EVENTS_PER_MINUTE")
     && source.diagnostics.includes("pub fn record_ui_event"),
   "UI events must be limited to fixed action names, rate-limited and accepted by a dedicated command.");

@@ -919,7 +919,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTests.includes('test("Library keeps file references metadata-only')
     && componentTestRuntime.includes("async function copy(relativePath)")
     && componentTestRuntime.includes("copyFile(sourcePath, outputPath)")
-    && componentTestRuntime.includes("specifier.endsWith(\\".mjs\\")")
+    && componentTestRuntime.includes('specifier.endsWith(".mjs")')
     && componentTestRuntime.includes("outputText = result.outputText.replace")
     && componentTestRuntime.includes("mkdtemp")
     && componentTestRuntime.includes("await rm(runtimeRoot")

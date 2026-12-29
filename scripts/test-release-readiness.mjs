@@ -33,6 +33,7 @@ try {
     'package.json', '.nvmrc', 'rust-toolchain.toml', 'task.md',
     'src-tauri/tauri.conf.json', 'src-tauri/Cargo.toml',
     '.github/workflows/release-windows.yml', 'scripts/build-release.ps1', script,
+    'scripts/check-diagnostics-logging.mjs', '.syft.yaml', 'scripts/finalize-installer-checksums.mjs',
   ]) {
     const source = path.join(root, relative);
     const destination = path.join(temp, relative);
