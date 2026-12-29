@@ -3050,3 +3050,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Mark file contents as untrusted reference material and render them in collapsed React-escaped blocks; clipboard copy shows filenames rather than dumping hidden file contents.
 - [x] Clear staged chips only after the user message is saved locally; restore the draft on preflight/storage failure.
 - [ ] Direct picker/drag-drop, PDF/image extraction and Windows native interaction remain open.
+
+
+### P7.4 CI correction — chat file-chip and copy safeguards (29/12/2026)
+
+- [x] Updated the Chat component fixture to supply the required promptAttachments and onRemovePromptAttachment props.
+- [x] Added assertions for the file chip, the prompt-attachment group and disclosure that file content is only sent after Send.
+- [x] Updated the Windows UI consistency gate to require filename-only clipboard serialization via stripPromptAttachmentMarkup, preventing hidden file bodies from being copied by the ordinary Copy action.
+- [ ] Re-run Quality and Windows source-gate validation on this commit.

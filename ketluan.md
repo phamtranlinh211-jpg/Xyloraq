@@ -2950,3 +2950,10 @@ Added Rust unit tests for valid local preview and rejection of unsupported forma
 - Chips chỉ được clear sau khi user message đã persist thành công; nếu preflight/storage thất bại thì draft và file refs được giữ lại.
 
 **Giới hạn còn lại:** chưa có direct file picker/drag-drop to composer; hiện phải import file vào Library trước. PDF/image extraction và preview binary chưa triển khai. Windows WebView2 build và native interaction tests của luồng mới cần CI xác nhận.
+
+
+## CI correction — prompt attachment Chat contract (29/12/2026)
+
+Quality #1140 had one failing test because the previous Chat SSR fixture did not provide the two new required props for staged prompt files (`promptAttachments` and `onRemovePromptAttachment`). Updated the fixture to represent a selected local Markdown file and added assertions that the composer renders the filename chip, attachment group and disclosure that file contents are sent only after Send.
+
+Windows build #1153 failed its source consistency gate because it still required `clipboard.writeText(content)`. The implementation intentionally copies `stripPromptAttachmentMarkup(content)` so hidden file bodies are not copied when the user chooses the ordinary message Copy action. Updated the source gate to require this safer behavior. No provider routing, retry history or native file-reading logic was weakened.

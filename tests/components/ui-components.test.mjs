@@ -506,10 +506,21 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
     selectedModel: "openai:account:model",
     onModelChange: () => {},
     isStreaming: false,
+    promptAttachments: [{
+      attachmentId: "attachment-chat-test",
+      displayName: "project-notes.md",
+      extension: "md",
+      sizeBytes: 64,
+      content: "Local file context for testing.",
+    }],
+    onRemovePromptAttachment: () => {},
     onStop: () => {},
   }));
 
   assert.match(markup, /aria-label="Copy your message"/);
+  assert.match(markup, /project-notes\.md/);
+  assert.match(markup, /Files added to prompt/);
+  assert.match(markup, /Selected contents will be sent to the selected AI provider only when you send this message/);
   assert.match(markup, /aria-label="Retry response"/);
   assert.match(markup, /message-actions/);
   assert.match(markup, /aria-label="Open workspace actions"/);

@@ -1478,7 +1478,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatWorkspace.includes('window.matchMedia("(prefers-reduced-motion: reduce)").matches')
     && chatWorkspace.includes('behavior: reduceMotion ? "auto" : "smooth"'),
     'Chat auto-scroll must honor the in-app Reduced/Full preference as well as the operating-system setting.');
-  requireCheck(chatWorkspace.includes('window.navigator.clipboard.writeText(content)')
+  requireCheck(chatWorkspace.includes('window.navigator.clipboard.writeText(stripPromptAttachmentMarkup(content))')
     && chatWorkspace.includes('aria-label={`Copy ${message.role') && chatWorkspace.includes('title="Copy message"')
     && chatWorkspace.includes('aria-label="Retry response"')
     && chatWorkspace.includes('const lastAssistantMessageId = [...messages].reverse().find')
