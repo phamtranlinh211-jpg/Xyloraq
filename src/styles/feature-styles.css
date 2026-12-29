@@ -419,12 +419,13 @@
   border-radius: 2px;
   background: var(--border-strong);
   content: "";
-  transition: background-color var(--motion-fast) var(--ease-standard), width var(--motion-fast) var(--ease-standard);
+  transform: scaleX(1);
+  transform-origin: center;
+  transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 .terminal-resize-handle:hover::before,
 .terminal-resize-handle:focus-visible::before {
-  width: 64px;
-  left: calc(50% - 32px);
+  transform: scaleX(1.333333);
   background: var(--focus-border);
 }
 .terminal-resize-handle:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
