@@ -501,10 +501,21 @@ test("Skills renders inactive, empty, warning and trust/preview states", () => {
 
   assert.equal(renderToStaticMarkup(React.createElement(SkillsPanel, { ...baseProps, active: false })), "");
   const emptyMarkup = renderToStaticMarkup(React.createElement(SkillsPanel, baseProps));
-  assert.match(emptyMarkup, /No skills discovered/);
+  assert.match(emptyMarkup, /Loading Skills catalog/);
+  assert.match(emptyMarkup, /role="status" aria-live="polite"/);
+  assert.doesNotMatch(emptyMarkup, /No skills discovered/);
   assert.match(emptyMarkup, /And 2 more warning\\(s\\)\\./);
   assert.match(emptyMarkup, /aria-label="Search skills"/);
-  assert.match(emptyMarkup, /disabled=""/);
+  assert.match(emptyMarkup, /aria-busy="true"/);
+  assert.doesNotMatch(emptyMarkup, /Scan skill folders/);
+
+  const completedEmptyMarkup = renderToStaticMarkup(React.createElement(SkillsPanel, {
+    ...baseProps,
+    busy: false,
+    scanWarnings: [],
+  }));
+  assert.match(completedEmptyMarkup, /No skills discovered/);
+  assert.match(completedEmptyMarkup, /Scan skill folders/);
 
   const untrustedSkill = {
     id: "skill-untrusted",
