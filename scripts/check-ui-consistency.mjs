@@ -361,8 +361,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && settingsPage.includes('Full motion overrides the Windows reduced-motion preference.'),
     'Motion preference must live in the preference hook, offer validated Follow system/Reduced/Full choices and persist safely.');
   requireCheck(styles.includes(':root[data-motion-preference="reduced"]')
-    && styles.includes(':root:not([data-motion-preference="full"])')
-    && styles.includes('@media (prefers-reduced-motion: reduce)')
+    && styles.includes(':root[data-motion-preference="reduced"] *::after')
+    && styles.includes('@media (prefers-reduced-motion: reduce) {\\n  :root:not([data-motion-preference="full"]),\\n  :root:not([data-motion-preference="full"]) *,\\n  :root:not([data-motion-preference="full"]) *::before,\\n  :root:not([data-motion-preference="full"]) *::after {')
     && styles.includes('animation: none !important;')
     && styles.includes('transition-duration: 0.01ms !important;'),
     'Explicit Reduced and OS Follow system must reduce motion while explicit Full may override the OS request.');
@@ -2220,8 +2220,8 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['motion preference not validated', { ...fixture, appPreferences: fixture.appPreferences.replace('stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"', 'stored as MotionPreference') }],
     ['motion preference not persisted', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)', 'window.localStorage.setItem("motion", motionPreference)') }],
     ['Motion settings control missing', { ...fixture, settingsPage: fixture.settingsPage.replace('aria-label="Motion preference"', 'aria-label="Animation preference"') }],
-    ['Follow system no longer honors OS reduced motion', { ...fixture, styles: fixture.styles.replace(':root:not([data-motion-preference="full"])', ':root') }],
-    ['explicit Reduced motion no longer applies', { ...fixture, styles: fixture.styles.replace(':root[data-motion-preference="reduced"]', ':root[data-motion-preference="system"]') }],
+    ['Follow system no longer honors OS reduced motion', { ...fixture, styles: fixture.styles.replaceAll(':root:not([data-motion-preference="full"])', ':root') }],
+    ['explicit Reduced motion no longer applies', { ...fixture, styles: fixture.styles.replaceAll(':root[data-motion-preference="reduced"]', ':root[data-motion-preference="system"]') }],
     ['titlebar motion uses a fixed duration', { ...fixture, styles: fixture.styles.replace('transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);', 'transition: background .14s ease, color .14s ease;') }],
     ['task card motion uses a fixed duration', { ...fixture, styles: fixture.styles.replace('transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);', 'transition: border-color .14s ease, transform .14s ease, box-shadow .14s ease;') }],
     ['toast motion uses a fixed duration', { ...fixture, styles: fixture.styles.replace('animation: toast-in var(--motion-normal) var(--ease-standard);', 'animation: toast-in .18s ease-out;') }],
