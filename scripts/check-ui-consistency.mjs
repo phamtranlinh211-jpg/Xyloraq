@@ -1356,7 +1356,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && pluginsPanel.includes('MCP requires the desktop app')
     && pluginsPanel.includes('aria-hidden="true"')
     && pluginsPanel.includes('<span className="status-chip pending">Pending</span>')
-    && pluginsPanel.includes('{entry.status}'),
+    && pluginsPanel.includes('<span className={`status-chip ${entry.status === "succeeded" ? "ready" : entry.status === "pending" || entry.status === "approved" ? "pending" : "danger"}`}>{entry.status}</span>'),
     'MCP configured, connected, trusted, tools-enabled and per-call approval states must remain explicitly distinct.');
   requireCheck(pluginsPanel.includes('dismissDialogOnEscape(event, () => setPendingConnectServer(null))')
     && pluginsPanel.includes('trapDialogTab(event, event.currentTarget, document.activeElement)')
@@ -2215,7 +2215,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['MCP server configured and connected states merged', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('Configured · {server.connected ? "Connected" : "Disconnected"}', 'Connected') }],
     ['MCP trust and enabled states merged', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('{server.trusted ? "Trusted" : "Not trusted"} · Tools {server.enabled ? "enabled" : "disabled"}', 'Ready') }],
     ['MCP approval state hidden', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('<span className="status-chip pending">Pending</span>', '') }],
-    ['MCP history status hidden', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('{entry.status}', '"Recorded"') }],
+    ['MCP history status hidden', { ...fixture, pluginsPanel: fixture.pluginsPanel.replaceAll('{entry.status}', '"Recorded"') }],
     ['project name title tooltip missing at desktop narrow width', { ...fixture, projectsPage: fixture.projectsPage.replace('<h3 title={project.name}>{project.name}</h3>', '<h3>{project.name}</h3>') }],
     ['motion preference not validated', { ...fixture, appPreferences: fixture.appPreferences.replace('stored === "system" || stored === "reduced" || stored === "full" ? stored : "system"', 'stored as MotionPreference') }],
     ['motion preference not persisted', { ...fixture, appPreferences: fixture.appPreferences.replace('window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, motionPreference)', 'window.localStorage.setItem("motion", motionPreference)') }],
