@@ -15,14 +15,6 @@ const APPROVED = new Map([
     sha: '8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce',
     version: 'v7.2.0',
   }],
-  ['actions/setup-go', {
-    sha: '924ae3a1cded613372ab5595356fb5720e22ba16',
-    version: 'v6',
-  }],
-  ['Azure/login', {
-    sha: 'a457da9ea143d694b1b9c7c869ebb04ebe844ef5',
-    version: 'v2.3.0',
-  }],
   ['actions/upload-artifact', {
     sha: 'cf430e030ddbb5b0abf93d22962f4752f3646cd9',
     version: 'v7.0.2',
@@ -194,12 +186,7 @@ for (const repository of APPROVED.keys()) {
 }
 
 if (process.argv.includes('--self-test')) {
-  const fixtureBase = `steps:\n  - uses: actions/checkout@${APPROVED.get('actions/checkout').sha} # v6.0.2\n  - uses: actions/setup-node@${APPROVED.get('actions/setup-node').sha} # v7.2.0\n    with:\n      node-version-file: .nvmrc\n      package-manager-cache: false\n  - uses: actions/setup-go@${APPROVED.get('actions/setup-go').sha} # v6
-    with:
-      go-version: 1.25.5
-      cache: false
-  - uses: Azure/login@${APPROVED.get('Azure/login').sha} # v2.3.0
-  - uses: actions/upload-artifact@${APPROVED.get('actions/upload-artifact').sha} # v7.0.2\n  - uses: actions/download-artifact@${APPROVED.get('actions/download-artifact').sha} # v8.0.2\n  - uses: softprops/action-gh-release@${APPROVED.get('softprops/action-gh-release').sha} # v3.1.1\n  - uses: dtolnay/rust-toolchain@${APPROVED.get('dtolnay/rust-toolchain').sha} # master\n`;
+  const fixtureBase = `steps:\n  - uses: actions/checkout@${APPROVED.get('actions/checkout').sha} # v6.0.2\n  - uses: actions/setup-node@${APPROVED.get('actions/setup-node').sha} # v7.2.0\n    with:\n      node-version-file: .nvmrc\n      package-manager-cache: false\n  - uses: actions/upload-artifact@${APPROVED.get('actions/upload-artifact').sha} # v7.0.2\n  - uses: actions/download-artifact@${APPROVED.get('actions/download-artifact').sha} # v8.0.2\n  - uses: softprops/action-gh-release@${APPROVED.get('softprops/action-gh-release').sha} # v3.1.1\n  - uses: dtolnay/rust-toolchain@${APPROVED.get('dtolnay/rust-toolchain').sha} # master\n`;
   const fixtures = [
     ['floating version tag', fixtureBase.replace(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v6')],
     ['short commit SHA', fixtureBase.replace(APPROVED.get('actions/checkout').sha, 'de0fac2')],
