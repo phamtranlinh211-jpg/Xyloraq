@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 
 interface MarkdownContentProps {
   content: string;
+  onToast: (message: string) => void;
 }
 
 const inlineTokenPattern = /(`[^`\n]+`|\[[^\]\n]+\]\([^)]*\)|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|_[^_\n]+_)/g;
@@ -28,7 +29,7 @@ function renderInline(source: string, keyPrefix: string): ReactNode[] {
     let rendered: ReactNode = token;
     if (token.startsWith("`")) {
       rendered = <code className="markdown-inline-code">{token.slice(1, -1)}</code>;
-    } else if (token.startsWith("[") ) {
+    } else if (token.startsWith("[")) {
       const linkMatch = token.match(/^\[([^\]]+)\]\(([^\s)]+)(?:\s+"([^"]*)")?\)$/);
       const safeTarget = linkMatch ? safeLinkTarget(linkMatch[2]) : null;
       if (linkMatch && safeTarget) {
@@ -59,6 +60,15 @@ function renderInline(source: string, keyPrefix: string): ReactNode[] {
 
   if (lastIndex < source.length) output.push(source.slice(lastIndex));
   return output;
+}
+
+async function copyCode(code: string, onToast: (message: string) => void) {
+  try {
+    await window.navigator.clipboard.writeText(code);
+    onToast("Code copied to clipboard.");
+  } catch {
+    onToast("Could not access the clipboard. Check Xyloraq's clipboard permission and try again.");
+  }
 }
 
 function splitTableRow(line: string): string[] {
@@ -93,7 +103,7 @@ function isBlockStart(lines: string[], index: number): boolean {
   );
 }
 
-function renderBlocks(source: string, keyPrefix: string): ReactNode[] {
+function renderBlocks(source: string, keyPrefix: string, onToast: (message: string) => void): ReactNode[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let index = 0;
@@ -118,10 +128,19 @@ function renderBlocks(source: string, keyPrefix: string): ReactNode[] {
         index += 1;
       }
       if (index < lines.length) index += 1;
+      const code = codeLines.join("\n");
       blocks.push(
-        <pre className="markdown-code-block" key={`${keyPrefix}-block-${blockIndex}`}>
-          <code className={language ? `language-${language}` : undefined}>{codeLines.join("\n")}</code>
-        </pre>,
+        <section className="markdown-code-card" key={`${keyPrefix}-block-${blockIndex}`}>
+          <div className="markdown-code-toolbar">
+            <span>{language || "Code"}</span>
+            <button type="button" onClick={() => void copyCode(code, onToast)} aria-label="Copy code block">
+              Copy code
+            </button>
+          </div>
+          <pre className="markdown-code-block">
+            <code className={language ? `language-${language}` : undefined}>{code}</code>
+          </pre>
+        </section>,
       );
       blockIndex += 1;
       continue;
@@ -201,7 +220,7 @@ function renderBlocks(source: string, keyPrefix: string): ReactNode[] {
         const itemContent = taskMatch ? taskMatch[2] : itemMatch[1];
         items.push(
           <li className={taskMatch ? "markdown-task-list-item" : undefined} key={`${keyPrefix}-list-${blockIndex}-${items.length}`}>
-            {taskMatch && <span className="markdown-task-checkbox" role="img" aria-label={taskMatch[1].toLowerCase() === "x" ? "Completed" : "Not completed"}>{taskMatch[1].toLowerCase() === "x" ? "✓" : ""}</span>}
+            {taskMatch && <span className={`markdown-task-checkbox ${taskMatch[1].toLowerCase() === "x" ? "is-complete" : "is-open"}`} role="img" aria-label={taskMatch[1].toLowerCase() === "x" ? "Completed" : "Not completed"}>{taskMatch[1].toLowerCase() === "x" ? "✓" : ""}</span>}
             {renderInline(itemContent, `${keyPrefix}-list-inline-${blockIndex}-${items.length}`)}
           </li>,
         );
@@ -224,7 +243,7 @@ function renderBlocks(source: string, keyPrefix: string): ReactNode[] {
       }
       blocks.push(
         <blockquote key={`${keyPrefix}-block-${blockIndex}`}>
-          {renderBlocks(quoteLines.join("\n"), `${keyPrefix}-quote-${blockIndex}`)}
+          {renderBlocks(quoteLines.join("\n"), `${keyPrefix}-quote-${blockIndex}`, onToast)}
         </blockquote>,
       );
       blockIndex += 1;
@@ -253,6 +272,6 @@ function renderBlocks(source: string, keyPrefix: string): ReactNode[] {
   return blocks;
 }
 
-export default function MarkdownContent({ content }: MarkdownContentProps) {
-  return <div className="markdown-content">{renderBlocks(content, "markdown")}</div>;
+export default function MarkdownContent({ content, onToast }: MarkdownContentProps) {
+  return <div className="markdown-content">{renderBlocks(content, "markdown", onToast)}</div>;
 }
