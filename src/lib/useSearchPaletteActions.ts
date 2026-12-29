@@ -6,6 +6,7 @@ import { errorText } from "./errorText";
 interface UseSearchPaletteActionsOptions {
   activeRequestId: string | null;
   activeProjectId: string | null;
+  activeConversationId: string | null;
   sidebarCollapsed: boolean;
   startNewChat: () => Promise<void>;
   setSidebarCollapsed: Dispatch<SetStateAction<boolean>>;
@@ -23,6 +24,7 @@ interface UseSearchPaletteActionsOptions {
 export function useSearchPaletteActions({
   activeRequestId,
   activeProjectId,
+  activeConversationId,
   sidebarCollapsed,
   startNewChat,
   setSidebarCollapsed,
@@ -57,6 +59,12 @@ export function useSearchPaletteActions({
     }] : []),
     ...(activeProjectId ? [
       {
+        id: "view-current-project",
+        label: "Open current project in Projects",
+        detail: "View the active project in the Projects workspace",
+        keywords: "project current workspace manage view",
+      },
+      {
         id: "open-project-terminal",
         label: "Open current project in Terminal",
         detail: "Open the selected project in the Terminal workspace",
@@ -69,6 +77,12 @@ export function useSearchPaletteActions({
         keywords: "personal workspace clear project",
       },
     ] : []),
+    ...(activeConversationId ? [{
+      id: "open-current-conversation",
+      label: "Open current conversation in Chat",
+      detail: "Return to the active conversation in the Chat workspace",
+      keywords: "chat current conversation messages return",
+    }] : []),
     {
       id: "import-library-files",
       label: "Import files to Library",
@@ -121,6 +135,10 @@ export function useSearchPaletteActions({
       setSidebarCollapsed((current) => !current);
     } else if (actionId === "stop-response") {
       void stopMessage();
+    } else if (actionId === "view-current-project" && activeProjectId) {
+      navigate("projects");
+    } else if (actionId === "open-current-conversation" && activeConversationId) {
+      navigate("chat");
     } else if (actionId === "open-project-terminal" && activeProjectId) {
       void openProjectInTerminal(activeProjectId)
         .catch((error) => onToast(`Could not open the current project in Terminal: ${errorText(error)}`));
@@ -148,6 +166,7 @@ export function useSearchPaletteActions({
     setSidebarCollapsed,
     stopMessage,
     activeProjectId,
+    activeConversationId,
     openProjectInTerminal,
     returnToPersonalWorkspace,
     navigate,
