@@ -2933,9 +2933,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Measure responsiveness/frame smoothness on the Windows desktop target.
 
 ### P7.9 — Acceptance and rollout
-- [ ] Resolve the WebView2/EdgeDriver mismatch so native E2E creates a real session before counting journeys.
-- [ ] Add component contracts for Markdown, composer action parity, profile, result cards, Integrations and Library.
-- [ ] Add native journeys for every high-priority interaction listed in plan.md.
+- [x] Add dynamic Evergreen WebView2/Edge version detection and pass the detected four-part version to WDIO EdgeDriver resolution; the previous hard-coded 159-vs-158 mismatch is no longer hard-coded.
+- [ ] Run the manual native E2E workflow and confirm an actual WebDriver/WebView2 session is created; the source fix alone does not prove session success.
+- [x] Add component contracts for Markdown, prompt attachments/composer file-picker state, profile popover, Agent execution result cards, Terminal project-check results, Skills/Library states and System/Reduced/Full motion. Quality #1157 and #1156 pass 41/41 on the documented commits.
+- [x] Add source-consistency contracts for MCP connected/trusted/enabled/per-call approval states, integration/Skills mounting and search, plus composer/Library importer parity.
+- [ ] Add/run native Windows journeys for profile popover, file attachment/send, Markdown interaction and structured result cards; source/component tests do not replace native E2E.
+
 - [ ] Review screenshots at 1444×923, 1280×800 and 1024×768; light/dark; 100/125/150% scaling; forced-colors; keyboard-only and screen reader.
 - [ ] Measure startup, first paint, large transcript scrolling, composer typing, Markdown render and animation performance.
 - [ ] Obtain visual review against references 1–9 and prove all visible controls work before marking P7 complete.
@@ -3147,3 +3150,14 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added a polite live region and labelled captured output, while retaining native duration, exit code, truncation disclosure, stdout/stderr and Copy output to terminal action.
 - [x] Preserved the existing explicit project-check approval dialog; command execution still requires the prepared one-use native proposal.
 - [ ] Download/export cards remain deferred until an actual native artifact pipeline exists.
+
+
+### P7.9 acceptance coverage update (29/12/2026)
+
+- [x] Component coverage: Markdown safe rendering and attached-file blocks; Chat composer attachment chip/picker busy state; profile popover/status/focus/keyboard; Agent execution results and unknown outcomes; Terminal native check states/output/truncation/copy; Skills loading/trust/preview; Library loading/error/grid/list/metadata/preview/prompt action; motion token and reduced-motion contract.
+- [x] Source consistency checks: MCP connected/trusted/enabled/pending/succeeded state visibility, Skills integration, composer/importer contracts and safe clipboard handling.
+- [x] E2E workflow source now resolves installed Evergreen WebView2/Edge ProductVersion and passes it to WDIO as EDGEDRIVER_VERSION rather than pinning EdgeDriver 159.
+- [ ] Native E2E session still needs a manual workflow_dispatch run; no matching EdgeDriver/WebView2 session success is claimed.
+- [ ] E2E journeys for prompt attachments, profile popover, Markdown result content and structured execution results remain to be authored/executed.
+- [ ] Screenshot review at 1444×923, 1280×800 and 1024×768; light/dark; 100/125/150% scaling; forced colors; keyboard/screen reader; startup/scroll/composer/frame-time benchmarks remain open.
+- [ ] Final Windows build must finish on latest main before generating/recommending a new installer.

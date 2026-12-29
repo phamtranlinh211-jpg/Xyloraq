@@ -3040,3 +3040,12 @@ Download card chưa được thêm vì chưa có pipeline native artifact/export
 - Quality #1154 for motion contract: PASS 41/41. Quality #1155 for Terminal result card and its source contract: PASS 41/41. Rust Format #1023: PASS 9/9. Windows builds #1167/#1168/#1169 were still in progress at the latest check; no installer or native visual/performance sign-off is claimed here.
 
 **Còn mở:** Windows WebView2 native build/runtime verification; screenshots and frame-time review at supported DPI; file Open/Reveal; download/export pipeline; diff and reversible rollback.
+
+
+## P7.9 acceptance inventory update (29/12/2026)
+
+Component and source-level contract coverage is now in place for Markdown safe rendering, composer prompt files, profile popover, Agent structured results, Terminal project-check result, Skills/Library states, and System/Reduced/Full motion. The Quality runs recorded for the motion contract and Terminal result card passed 41/41 each; Rust format passed 9/9 on the corresponding tested commits. The UI/source checker also preserves MCP connection/trust/tool-enable/per-call approval distinctions and Library/composer importer parity.
+
+The E2E workflow source detects the installed Evergreen WebView2 runtime (or Edge fallback), validates a four-part ProductVersion and passes that exact version to WDIO as EDGEDRIVER_VERSION. This removes the old hard-coded 159-vs-158 mismatch, but no post-fix manual E2E run has yet demonstrated that a real WebDriver/WebView2 desktop session starts. Profile, prompt-file submission, Markdown interactions and structured results still need dedicated native E2E journeys.
+
+**Native acceptance remains open:** Windows build #1170 for docs/main and preceding Windows builds #1167-#1169 were still running Rust unit/integration/Clippy at latest inspection; no final MSI/artifact success is claimed. DPI screenshots (100/125/150%), light/dark/forced-colors, keyboard and screen-reader review, startup/scroll/composer/frame-time benchmarks are still outstanding. Do not call P7 complete until these gates close.
