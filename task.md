@@ -3126,3 +3126,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added a restrained entrance for message utility actions when displayed; streaming token updates and full transcript rows are not animated.
 - [x] Added component-suite contract assertions for the shared tokens and System/Reduced/Full CSS gates.
 - [ ] Windows visual/frame-time review remains open; no native screenshot or performance benchmark is claimed.
+
+
+### P7.8 motion test adjustment — task result cards (29/12/2026)
+
+- [x] Moved the structured Agent result-card hover/state transitions from the legacy fast token to the shared feedback token, matching the new motion contract.
+- [ ] Re-run Quality/component tests and Windows source gate on this correction commit.

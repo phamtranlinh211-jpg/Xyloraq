@@ -1223,7 +1223,7 @@
 
 
 /* P7.5 structured Agent execution result cards */
-.task-result-card { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 10px; padding: 12px; border: 1px solid var(--border); border-bottom: 0; background: var(--surface); transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
+.task-result-card { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 10px; padding: 12px; border: 1px solid var(--border); border-bottom: 0; background: var(--surface); transition: background var(--motion-feedback) var(--ease-standard), border-color var(--motion-feedback) var(--ease-standard), transform var(--motion-feedback) var(--ease-standard); }
 .task-journal-group .task-result-card:last-child { border-bottom: 0; }
 .task-result-card:hover { background: var(--surface-soft); transform: translateY(-1px); }
 .task-result-kind-icon { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); color: var(--accent); }
