@@ -2854,7 +2854,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 ## P7 — Conversation experience and app-surface redesign (29/12/2026)
 
-**Status: PLANNED — no P7 implementation is claimed complete.** This milestone is based on the 10 user-provided screenshots (1–9 are the target interaction/style references; 10 is the current Xyloraq screen), a current-main source audit and an open-source implementation review. Full scope, boundaries, references and exit criteria are in section P7 of plan.md.
+**Status: IN PROGRESS — first P7.3 implementation slice committed; P7 is not complete.** This milestone is based on the 10 user-provided screenshots (1–9 are the target interaction/style references; 10 is the current Xyloraq screen), a current-main source audit and an open-source implementation review. Full scope, boundaries, references and exit criteria are in section P7 of plan.md.
 
 ### P7.0 — Experience specification and truth table
 - [ ] Map each reference to a Xyloraq screen/component and its real data/action source.
@@ -2865,6 +2865,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 ### P7.1 — Visual foundation
 - [ ] Refine semantic color, type, spacing, radius, shadow, focus and overlay tokens.
 - [ ] Improve main reading typography and metadata hierarchy without sacrificing dense-layout fit.
+- [x] Establish an initial 15 px assistant-document reading surface with responsive 14 px sizing and readable paragraph/heading spacing.
 - [ ] Build shared button, icon-action, badge, chip, card, empty state, tooltip and skeleton variants.
 - [ ] Verify light/dark/system/forced-colors and contrast before page migration.
 
@@ -2875,8 +2876,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Replace the current profile stub with a real local desktop/status popover (providers, Settings, Diagnostics, About, Quit).
 
 ### P7.3 — Chat transcript and rich Markdown
-- [ ] Implement safe Markdown/GFM rendering; no raw HTML by default.
-- [ ] Add syntax-highlighted fenced code with Copy code, language label and overflow handling.
+- [x] Implement an initial dependency-free safe renderer for headings, paragraphs, inline emphasis/code, ordered/unordered lists, static task items, blockquotes, simple tables, horizontal rules, fenced code and sanitized links; raw HTML is never interpreted as DOM.
+- [x] Add fenced-code language labels, Copy code action, and horizontal overflow handling.
+- [ ] Complete remaining GFM semantics, nested lists and parser edge cases; retain raw HTML disabled.
+- [ ] Add syntax highlighting for supported languages after runtime/bundle evaluation.
 - [ ] Improve user/assistant message hierarchy and reveal meaningful actions on hover/focus.
 - [ ] Add Copy, valid Retry and feedback/More actions only when handlers exist.
 - [ ] Preserve reader scroll position and show a scroll-to-latest affordance.
@@ -2933,3 +2936,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 4. **Acceptance:** native E2E, accessibility, screenshots, responsive layout and performance.
 
 **Guardrails:** do not claim P7 complete from source declarations alone. Do not make fake marketplace entries, attach-to-chat labels, model reasoning sliders or Undo controls. Do not loosen Rust permission, MCP trust/approval, file-scope or unknown-outcome safety rules to achieve visual parity.
+
+
+### P7 implementation log — 29/12/2026
+
+- [x] Added `src/components/MarkdownContent.tsx` and wired assistant message rendering in `ChatWorkspace.tsx`.
+- [x] Added `src/styles/chat-markdown.css` and imported it from `src/styles/index.css`.
+- [x] Added a fenced-code header with language label and a real Copy code clipboard action.
+- [x] Added component regression coverage for common Markdown blocks, unsafe HTML inertness and dangerous link schemes.
+- [ ] Full CI confirmation for commit `f264091c84b2c1b9d7ce365c99dc2815bd4a1560` is pending; an earlier run on the preceding slice exposed a missing dependency in the component-test sandbox, now explicitly loaded by the test suite.
+- [ ] This is an initial Markdown subset, not full GFM; syntax highlighting and nested-list handling remain open. No new runtime dependency or lockfile change was made.
