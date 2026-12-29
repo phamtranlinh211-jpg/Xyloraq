@@ -18,6 +18,7 @@ import { useWorkspaceCollections } from "./lib/useWorkspaceCollections";
 import { useProjectActions } from "./lib/useProjectActions";
 import { useLibraryActions } from "./lib/useLibraryActions";
 import { useChatStreaming } from "./lib/useChatStreaming";
+import { addPromptAttachment, buildMessageWithPromptAttachments } from "./lib/promptAttachments";
 import { useNativeRuntime } from "./lib/useNativeRuntime";
 import { useConversationActions } from "./lib/useConversationActions";
 import { errorText } from "./lib/errorText";
@@ -85,6 +86,7 @@ export default function App() {
   } = useAppPreferences();
   const [mode, setMode] = useState<WorkMode>("Ask");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [promptAttachments, setPromptAttachments] = useState<AttachmentPreview[]>([]);
   const { toast, showToast, clearToast } = useToast();
   const {
     providerAccounts,
@@ -148,6 +150,7 @@ export default function App() {
     setActiveConversationId,
     setMessages,
     onToast: showToast,
+    onMessageAccepted: () => setPromptAttachments([]),
   });
   const { openConversation, startNewChat } = useConversationActions({
     activeRequestId,
@@ -295,12 +298,31 @@ export default function App() {
   };
   const handleSendMessage = (message: string, model: string) => {
     recordUiEvent("chat_submit");
-    sendMessage(message, model);
+    const outboundMessage = buildMessageWithPromptAttachments(message, promptAttachments);
+    return sendMessage(outboundMessage, model);
+  };
+  const handleAddLibraryFileToPrompt = async (attachmentId: string) => {
+    if (runtimeInfo?.nativeRuntime !== true) {
+      throw new Error("Adding local file context requires the native desktop app.");
+    }
+    const attachment = await invokeTyped(invoke, "read_attachment_preview", { attachmentId });
+    const result = addPromptAttachment(promptAttachments, attachment);
+    if (result.error) throw new Error(result.error);
+    if (result.attachments === promptAttachments) {
+      showToast(attachment.displayName + " is already in the composer.");
+      return;
+    }
+    setPromptAttachments(result.attachments);
+    handleNavigate("chat");
+    showToast(attachment.displayName + " added. Its contents will only be sent when you submit a message.");
+  };
+  const handleRemovePromptAttachment = (attachmentId: string) => {
+    setPromptAttachments((current) => current.filter((item) => item.attachmentId !== attachmentId));
   };
   const handleRetryMessage = (message: string, assistantMessageId: string) => {
     if (!selectedModel) {
       showToast("Choose a connected model before retrying this response.");
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
     recordUiEvent("chat_submit");
     return sendMessage(message, selectedModel, assistantMessageId);
@@ -361,6 +383,8 @@ export default function App() {
     motionPreference,
     onModeChange: setMode,
     onSend: handleSendMessage,
+    promptAttachments,
+    onRemovePromptAttachment: handleRemovePromptAttachment,
     onRetry: handleRetryMessage,
     onAttach: () => {
       handleNavigate("library");
@@ -418,6 +442,7 @@ export default function App() {
         if (runtimeInfo?.nativeRuntime !== true) throw new Error("Local text preview requires the native desktop app.");
         return invokeTyped(invoke, "read_attachment_preview", { attachmentId });
       },
+      onAddToPrompt: handleAddLibraryFileToPrompt,
       attachments,
       loadStatus: workspaceLoadStatus,
       loadError: workspaceLoadError,

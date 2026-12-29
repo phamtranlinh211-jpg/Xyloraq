@@ -24,6 +24,7 @@ interface UseChatStreamingOptions {
   setActiveConversationId: Dispatch<SetStateAction<string | null>>;
   setMessages: Dispatch<SetStateAction<ChatMessage[]>>;
   onToast: (message: string) => void;
+  onMessageAccepted?: () => void;
 }
 
 export function useChatStreaming({
@@ -38,6 +39,7 @@ export function useChatStreaming({
   setActiveConversationId,
   setMessages,
   onToast,
+  onMessageAccepted,
 }: UseChatStreamingOptions) {
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const streamContentRef = useRef<Map<string, string>>(new Map());
@@ -48,22 +50,22 @@ export function useChatStreaming({
     const selected = models.find((item) => item.key === modelKey);
     if (!nativeRuntimeReady || !storageReady) {
       onToast("The native desktop runtime and local storage must be ready before sending a real request.");
-      return;
+      return false;
     }
     if (!selected) {
       onToast("The selected model is no longer in the catalog. Refresh its provider account and choose a model again.");
-      return;
+      return false;
     }
     const account = providerAccounts.find((item) => item.id === selected.accountId && item.provider === selected.provider);
     if (!account?.credentialConfigured) {
       onToast("The selected provider account has no saved API key. Open Accounts to reconnect it.");
-      return;
+      return false;
     }
 
     const history = buildProviderHistory(messages, content, retryAssistantId);
     if (!history) {
       onToast("The original user message for this retry could not be found. Nothing was sent.");
-      return;
+      return false;
     }
 
     const requestId = globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -120,10 +122,11 @@ export function useChatStreaming({
       });
     } catch (error) {
       onToast(`Could not save this message locally: ${errorText(error)}`);
-      return;
+      return false;
     }
 
     setMessages((current) => [...current, userMessage, assistantMessage]);
+    if (!retryAssistantId) onMessageAccepted?.();
     setActiveRequestId(requestId);
     streamContentRef.current.set(assistantId, "");
 
@@ -226,12 +229,14 @@ export function useChatStreaming({
       setActiveRequestId((current) => current === requestId ? null : current);
       void refreshConversations().catch((error) => console.error("Could not refresh recent conversations:", error));
     }
+    return true;
   }, [
     activeConversationId,
     activeProjectId,
     messages,
     models,
     nativeRuntimeReady,
+    onMessageAccepted,
     onToast,
     providerAccounts,
     refreshConversations,

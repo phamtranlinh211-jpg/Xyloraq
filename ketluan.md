@@ -2936,3 +2936,17 @@ Added a read-only Library preview path backed by a Tauri/Rust command. The rende
 Added Rust unit tests for valid local preview and rejection of unsupported formats, binary data, oversized content, invalid UTF-8 and extension mismatch. Added component assertions to verify preview controls are exposed only for allow-listed text extensions.
 
 **Remaining:** this preview is not prompt attachment. User-selected content must still be explicitly added to the composer, visibly identified, size-bounded across files, and sent only when the user submits the message. Open/Reveal and image/PDF/document binary preview remain unimplemented. No content is sent to a provider by opening Preview.
+
+
+## P7 — Implementation slice 8: explicit prompt file context (29/12/2026)
+
+Đã nối Library vào composer theo luồng consent rõ ràng:
+
+- Người dùng bấm Add to prompt trên một file text/source ở Library. App đọc bằng `read_attachment_preview` (native, tối đa 128 KB/file); thao tác này không gửi provider.
+- Nội dung được giữ trong state của App để không mất khi chuyển từ Library về Chat. Composer hiển thị chip tên file/dung lượng, nút remove và thông báo rằng nội dung chỉ được gửi tới provider đã chọn khi người dùng nhấn Send.
+- Giới hạn 3 file, 128 KB/file và 384 KB tổng. Có kiểm tra ID, extension allow-list, UTF-8 byte count, duplicate và tổng dung lượng trước khi thêm.
+- Khi Send, nội dung file được serialize vào user message, kèm chỉ dẫn xem chúng là untrusted reference data. Nội dung được lưu vào lịch sử chat cục bộ và đi theo provider history như phần context của chính message. Không có request nào được gửi khi chỉ Preview hoặc Add to prompt.
+- Lịch sử hiển thị file trong `<details>` thu gọn; nội dung dùng React text escaping, không thực thi HTML. Copy message chỉ sao chép câu hỏi và tên file, không tự động sao chép toàn bộ nội dung ẩn.
+- Chips chỉ được clear sau khi user message đã persist thành công; nếu preflight/storage thất bại thì draft và file refs được giữ lại.
+
+**Giới hạn còn lại:** chưa có direct file picker/drag-drop to composer; hiện phải import file vào Library trước. PDF/image extraction và preview binary chưa triển khai. Windows WebView2 build và native interaction tests của luồng mới cần CI xác nhận.

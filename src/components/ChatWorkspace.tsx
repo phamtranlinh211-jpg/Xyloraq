@@ -33,7 +33,7 @@ interface ChatWorkspaceProps {
   motionPreference: MotionPreference;
   onModeChange: (mode: WorkMode) => void;
   onSend: (message: string, model: string) => Promise<boolean>;
-  onRetry: (message: string, assistantMessageId: string) => Promise<void>;
+  onRetry: (message: string, assistantMessageId: string) => Promise<boolean>;
   onAttach: () => void;
   onNavigate: (page: Page) => void;
   onToast: (message: string) => void;

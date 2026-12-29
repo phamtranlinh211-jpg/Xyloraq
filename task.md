@@ -3039,3 +3039,14 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added Rust unit tests for valid UTF-8 preview, unsupported extensions, binary bytes, size limit and extension mismatch; component contract asserts preview controls.
 - [ ] Wire explicit user-selected text context into the composer/provider request. Preview alone does not attach a file to a prompt.
 - [ ] Validate the read path and WebView2 display on Windows CI/build.
+
+
+### P7 implementation log — explicit prompt file context (29/12/2026)
+
+- [x] Added a Library Add to prompt action for supported text/source references; it reads content through the native bounded preview command.
+- [x] App-level draft state survives navigation between Library and Chat; composer shows removable file chips and provider-disclosure copy.
+- [x] Added limits of 3 files, 128 KB per file and 384 KB total, with extension, ID and UTF-8 byte-count validation.
+- [x] Include file contents in the user message only when Send is pressed; the same serialized message is persisted to local conversation history and sent in provider history.
+- [x] Mark file contents as untrusted reference material and render them in collapsed React-escaped blocks; clipboard copy shows filenames rather than dumping hidden file contents.
+- [x] Clear staged chips only after the user message is saved locally; restore the draft on preflight/storage failure.
+- [ ] Direct picker/drag-drop, PDF/image extraction and Windows native interaction remain open.

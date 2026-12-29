@@ -14,7 +14,9 @@ const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const chatHistory = await runtime.load("src/lib/chatHistory.ts");
 const chatScroll = await runtime.load("src/lib/chatScroll.ts");
 const mcpServerSearch = await runtime.load("src/lib/mcpServerSearch.ts");
+const promptAttachmentTools = await runtime.load("src/lib/promptAttachments.ts");
 const { filterMcpServers } = mcpServerSearch;
+const { addPromptAttachment, buildMessageWithPromptAttachments, stripPromptAttachmentMarkup } = promptAttachmentTools;
 const { isAwayFromLatest } = chatScroll;
 const { buildProviderHistory } = chatHistory;
 const agentJournal = await runtime.load("src/lib/agentJournal.ts");
@@ -54,6 +56,82 @@ test("MCP server search filters by name, executable and transport without inspec
   assert.deepEqual(filterMcpServers(servers, "github-mcp"), [servers[1]]);
   assert.deepEqual(filterMcpServers(servers, "HTTP"), [servers[2]]);
   assert.deepEqual(filterMcpServers(servers, "private-token-value"), []);
+});
+
+test("Prompt attachment context validates limits, persists with messages and keeps file data untrusted", () => {
+  const makeAttachment = (id, name, content = "small local note") => ({
+    attachmentId: id,
+    displayName: name,
+    extension: "txt",
+    sizeBytes: Buffer.byteLength(content, "utf8"),
+    content,
+  });
+
+  const first = makeAttachment("attachment-one", "notes.txt", "Remember the release date.");
+  const second = makeAttachment("attachment-two", "script.py", "print('hello')");
+  const addedFirst = addPromptAttachment([], first);
+  assert.equal(addedFirst.error, null);
+  assert.equal(addedFirst.attachments.length, 1);
+
+  const duplicate = addPromptAttachment(addedFirst.attachments, first);
+  assert.equal(duplicate.error, null);
+  assert.equal(duplicate.attachments.length, 1);
+
+  const addedSecond = addPromptAttachment(addedFirst.attachments, second);
+  assert.equal(addedSecond.error, null);
+  assert.equal(addedSecond.attachments.length, 2);
+
+  const invalid = addPromptAttachment([], { ...first, extension: "exe" });
+  assert.match(invalid.error, /Only supported text and source files/);
+
+  const mismatchedSize = addPromptAttachment([], { ...first, sizeBytes: 500000 });
+  assert.match(mismatchedSize.error, /size did not match/);
+
+  const oversizedContent = "x".repeat(128 * 1024 + 1);
+  const oversized = addPromptAttachment([], {
+    ...first,
+    content: oversizedContent,
+    sizeBytes: Buffer.byteLength(oversizedContent, "utf8"),
+  });
+  assert.match(oversized.error, /safe preview limit/);
+
+  const tooMany = addPromptAttachment(
+    [first, second, makeAttachment("attachment-three", "third.md")],
+    makeAttachment("attachment-four", "fourth.txt"),
+  );
+  assert.match(tooMany.error, /up to 3 local text files/);
+
+  const message = buildMessageWithPromptAttachments("Summarize these notes.", [first, second]);
+  assert.match(message, /Summarize these notes\./);
+  assert.match(message, /untrusted reference data/);
+  assert.match(message, /:::xyloraq-attachment attachment-one notes\.txt txt/);
+  assert.match(message, /Remember the release date\./);
+
+  const copied = stripPromptAttachmentMarkup(message);
+  assert.match(copied, /Attached local file: notes\.txt/);
+  assert.match(copied, /Attached local file: script\.py/);
+  assert.doesNotMatch(copied, /:::xyloraq-/);
+  assert.doesNotMatch(copied, /Remember the release date/);
+});
+
+test("MarkdownContent renders attached prompt files as collapsed escaped reference blocks", () => {
+  const attachment = {
+    attachmentId: "attachment-markdown",
+    displayName: "unsafe <notes>.txt",
+    extension: "txt",
+    sizeBytes: 14,
+    content: "<script>alert(1)</script>",
+  };
+  const prompt = buildMessageWithPromptAttachments("Review this file.", [attachment]);
+  const markup = renderToStaticMarkup(React.createElement(MarkdownContent, {
+    content: prompt,
+    onToast: () => {},
+  }));
+
+  assert.match(markup, /<details class="markdown-attachment-block">/);
+  assert.match(markup, /unsafe &lt;notes&gt;\.txt/);
+  assert.match(markup, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(markup, /<script>alert\(1\)<\/script>/);
 });
 
 function collectElements(node, output = []) {
@@ -1032,6 +1110,7 @@ test("Library keeps file references metadata-only in empty and populated states,
     loadError: null,
     onRetryLoad: async () => {},
     runtimeReady: true,
+    onAddToPrompt: async () => {},
     onPreviewAttachment: async () => ({
       attachmentId: "attachment-1",
       displayName: "notes.txt",
@@ -1100,6 +1179,7 @@ test("Library keeps file references metadata-only in empty and populated states,
   assert.match(populatedMarkup, /Sort Library files/);
   assert.match(populatedMarkup, /Show list view/);
   assert.match(populatedMarkup, /Preview notes\.txt locally/);
+  assert.match(populatedMarkup, /Add notes\.txt to prompt/);
   assert.match(populatedMarkup, /Preview main\.tsx locally/);
   assert.match(populatedMarkup, /Show grid view/);
   assert.match(populatedMarkup, /Show file location for notes\.txt/);
