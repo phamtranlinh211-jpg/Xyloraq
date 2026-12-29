@@ -284,7 +284,6 @@ describe("Xyloraq desktop shell", () => {
 
     const workspace = await $(".extensions-workspace");
     await workspace.waitForDisplayed();
-    const tablist = await $('[role="tablist"][aria-label="Extension types"]');
     const mcpTab = await $("#extension-tab-mcp");
     const skillsTab = await $("#extension-tab-skills");
 
@@ -303,17 +302,36 @@ describe("Xyloraq desktop shell", () => {
 
     const skillsPanel = await $("#extension-panel-skills");
     await skillsPanel.waitForDisplayed();
+    await browser.waitUntil(async () => {
+      const busy = await skillsPanel.$(".extension-panel").getAttribute("aria-busy");
+      return busy === "false";
+    }, {
+      timeout: 15_000,
+      timeoutMsg: "Skills catalog did not finish its initial refresh.",
+    });
     await expectNoAxeViolations("#extension-panel-skills", "Agent Skills tab panel");
 
     const search = await $('input[aria-label="Search skills"]');
     await search.waitForDisplayed();
-    await search.setValue("__xyloraq_e2e_filter_no_match__");
-    await browser.waitUntil(async () => await $(".extension-empty-state.compact").isDisplayed(), {
-      timeout: 5_000,
-      timeoutMsg: "Skills search did not show its empty-filter state.",
-    });
-    assert.equal(await $(".skill-card").isExisting(), false);
-    await search.clearValue();
+    const initialSkillCards = await $("#extension-panel-skills .skill-card");
+    if (initialSkillCards.length > 0) {
+      await search.setValue("__xyloraq_e2e_filter_no_match__");
+      await browser.waitUntil(async () => await $("h3=No matching skills").isDisplayed(), {
+        timeout: 5_000,
+        timeoutMsg: "Skills search did not show its filtered-empty state.",
+      });
+      assert.equal(await $("#extension-panel-skills .skill-card").length, 0);
+      await $("button=Clear search").click();
+      await browser.waitUntil(async () => {
+        return (await search.getValue()) === ""
+          && (await $("#extension-panel-skills .skill-card").length) === initialSkillCards.length;
+      }, {
+        timeout: 5_000,
+        timeoutMsg: "Clear search did not restore the original Skills catalog.",
+      });
+    } else {
+      assert.equal(await $("h3=No skills discovered").isDisplayed(), true);
+    }
 
     const refresh = await $('button[aria-label="Refresh extensions"]');
     assert.equal(await browser.execute(() => {
