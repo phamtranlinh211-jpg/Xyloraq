@@ -26,6 +26,9 @@ const PROVIDER_OPTIONS = [
 interface ProviderHubPanelProps {
   runtimeReady: boolean;
   accounts: ProviderAccount[];
+  accountsLoading: boolean;
+  accountsError: string | null;
+  onRetryAccounts: () => Promise<ProviderAccount[]>;
   models: AiModel[];
   loadingByAccount: Record<string, boolean>;
   errorsByAccount: Record<string, string>;
@@ -38,6 +41,9 @@ interface ProviderHubPanelProps {
 export default function ProviderHubPanel({
   runtimeReady,
   accounts,
+  accountsLoading,
+  accountsError,
+  onRetryAccounts,
   models,
   loadingByAccount,
   errorsByAccount,
@@ -154,7 +160,7 @@ export default function ProviderHubPanel({
   }
 
   return (
-    <div className="provider-hub">
+    <div className="provider-hub" aria-busy={accountsLoading}>
       {!runtimeReady ? (
         <div className="provider-inline-notice warning"><ShieldCheck size={16} /><span>Provider credentials require the native Xyloraq desktop app. Browser preview cannot save API keys.</span></div>
       ) : (
@@ -210,8 +216,17 @@ export default function ProviderHubPanel({
         </section>
       )}
 
-      <div className="section-subheading"><div><h2>Connected accounts</h2><p>{accounts.length} saved account{accounts.length === 1 ? "" : "s"} · {models.length.toLocaleString()} catalog models loaded</p></div></div>
-      {accounts.length === 0 ? (
+      <div className="section-subheading"><div><h2>Connected accounts</h2><p>{accountsLoading ? "Loading saved account entries…" : accountsError ? "Saved account list unavailable" : `${accounts.length} saved account${accounts.length === 1 ? "" : "s"} · ${models.length.toLocaleString()} catalog models loaded`}</p></div></div>
+      {!runtimeReady ? (
+        <div className="provider-empty-state"><KeyRound size={18} /><strong>Provider accounts require the desktop app</strong><span>Saved credentials and account metadata are available only in the installed Xyloraq application.</span></div>
+      ) : accountsLoading ? (
+        <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true"><RefreshCw size={14} className="spinning" aria-hidden="true" /> Loading saved provider accounts…</div>
+      ) : accountsError ? (
+        <div className="provider-feedback error" role="alert">
+          Could not load saved provider accounts: {accountsError}
+          <button type="button" className="secondary-button" onClick={() => void onRetryAccounts().catch(() => undefined)}>Retry account list</button>
+        </div>
+      ) : accounts.length === 0 ? (
         <div className="provider-empty-state"><KeyRound size={18} /><strong>No provider accounts yet</strong><span>Add an API account above to load models.</span></div>
       ) : (
         <div className="provider-account-list">
