@@ -332,7 +332,7 @@ describe("Xyloraq desktop shell", () => {
       await $("button=Clear search").click();
       await browser.waitUntil(async () => {
         return (await search.getValue()) === ""
-          && (await $("#extension-panel-skills .skill-card").length) === initialSkillCards.length;
+          && (await $$("#extension-panel-skills .skill-card").length) === initialSkillCards.length;
       }, {
         timeout: 5_000,
         timeoutMsg: "Clear search did not restore the original Skills catalog.",
@@ -341,7 +341,6 @@ describe("Xyloraq desktop shell", () => {
       assert.equal(await $("h3=No skills discovered").isDisplayed(), true);
     }
 
-    const mcpTab = await $("#extension-tab-mcp");
     await mcpTab.click();
     await browser.waitUntil(async () => (await mcpTab.getAttribute("aria-selected")) === "true", {
       timeout: 5_000,
