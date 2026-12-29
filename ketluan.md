@@ -2397,7 +2397,7 @@ Checker có guard và fixture âm nếu chỉ còn kiểm tra data attribute mà
 
 ### P5 tracker reconciliation — 29/12/2026
 
-Đã đồng bộ checklist tổng P5 với các slice 1–22. Các mục component tests, E2E, accessibility, visual capture và Windows acceptance được chuyển sang `[~]` khi đã có source/config, nhưng vẫn ghi rõ chưa chạy/chưa nghiệm thu. P5 hiện có 20 component/logic/SSR contracts và 17 journey E2E được author, axe audits cho Sidebar, Search, Projects, Provider, Settings, Chat, Terminal, Tasks và Computer Control, cùng sáu visual review captures dự kiến từ workflow thủ công. Chưa có kết quả chạy test, chưa có pixel-diff baseline, chưa có Windows DPI scale matrix và manual Narrator/forced-colors vẫn mở.
+Đã đồng bộ checklist tổng P5 với các slice 1–22. Các mục component tests, E2E, accessibility, visual capture và Windows acceptance được chuyển sang `[~]` khi đã có source/config, nhưng vẫn ghi rõ chưa chạy/chưa nghiệm thu. P5 hiện có 20 component/logic/SSR contracts và 18 journey E2E được author, axe audits cho Sidebar, Search, Projects, Provider, Settings, Chat, Terminal, Tasks và Computer Control, cùng sáu visual review captures dự kiến từ workflow thủ công. Chưa có kết quả chạy test, chưa có pixel-diff baseline, chưa có Windows DPI scale matrix và manual Narrator/forced-colors vẫn mở.
 
 ### P5 — Chat and Terminal idle accessibility E2E — 29/12/2026
 
@@ -2452,7 +2452,7 @@ P6 UI operation events: React shell records only fixed action labels for navigat
 - Chat: thêm Copy cho message không rỗng/không streaming và Retry cho assistant message cuối khi lỗi/cancelled. Retry yêu cầu còn prompt user tương ứng và model được chọn; buildProviderHistory thay thế turn lỗi trong provider context, giữ tối đa 48 message, tránh gửi trùng prompt. Target retry không hợp lệ bị chặn trước lúc tạo message/persist.
 - Theme consistency: chuyển focus border/halo của Composer, một số icon accent của shell/Skills, neutral status dots, MCP selected border và mode success dot sang semantic tokens. Các màu nhận diện thương hiệu/provider, project art, nền Terminal tối và cursor preview Computer Control được giữ có chủ ý.
 
-Đã bổ sung component/source guards và manual E2E source cho Sidebar resize, Motion commands, PageHeading và Chat. Component/logic/SSR suite có 20 test declarations; manual WebView E2E có 17 journey declarations. Đây chỉ là số lượng test source; chưa chạy checker, self-test, unit/component test, E2E, build, typecheck hoặc workflow theo yêu cầu giữ lại một lượt kiểm tra tổng hợp.
+Đã bổ sung component/source guards và manual E2E source cho Sidebar resize, Motion commands, PageHeading và Chat. Component/logic/SSR suite có 20 test declarations; manual WebView E2E có 18 journey declarations. Đây chỉ là số lượng test source; chưa chạy checker, self-test, unit/component test, E2E, build, typecheck hoặc workflow theo yêu cầu giữ lại một lượt kiểm tra tổng hợp.
 
 Files chính: src/lib/useAppPreferences.ts, src/components/Sidebar.tsx, src/App.tsx, src/styles/shell-components.css, src/lib/useSearchPaletteActions.ts, src/lib/searchPaletteModel.ts, src/components/PageHeading.tsx, src/components/SecondaryPage.tsx, src/components/AgentTasksPage.tsx, src/components/ComputerControlPanel.tsx, src/components/TerminalWorkspace.tsx, src/lib/chatHistory.ts, src/lib/useChatStreaming.ts, src/components/ChatWorkspace.tsx, src/styles/feature-styles.css, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs.
 
@@ -2464,7 +2464,7 @@ Giới hạn chưa đóng: Page-level loading/error/empty state còn khác nhau 
 Đã hoàn thiện thêm hai phần workflow:
 - **Terminal panel:** thanh chia ngang có role separator, accessible min/max/current value, focus ring, phím Arrow (±12 px), Shift (±36 px), Home/End và double-click reset. Chiều cao giới hạn 260–620 px, mặc định 380 px, lưu vào local preference có kiểm tra dữ liệu. Pointer resize giữ offset ban đầu, tránh panel nhảy khi bắt đầu kéo. ResizeObserver của xterm tiếp tục fit lại terminal và gửi kích thước mới cho PTY đang chạy.
 - **Agent execution journal:** thêm src/lib/agentJournal.ts để nhóm tool executions theo plan step, sắp theo createdAt tăng dần trong nhóm, không hiện nhóm rỗng. Bản ghi có stepId null hoặc step đã bị xóa/không còn trong task vẫn được giữ trong nhóm Unlinked actions.
-- **Coverage source:** thêm một test logic cho thứ tự/nhóm/unlinked actions; thêm manual Windows E2E cho Terminal panel height (keyboard/persist/restore, không start shell); source checker có guard và negative fixtures. Tổng hiện tại là 20 component/logic/SSR test declarations và 14 E2E journey declarations, đều chưa chạy.
+- **Coverage source:** thêm một test logic cho thứ tự/nhóm/unlinked actions; thêm manual Windows E2E cho Terminal panel height (keyboard/persist/restore, không start shell); source checker có guard và negative fixtures. Tổng hiện tại là 20 component/logic/SSR test declarations và 18 E2E journey declarations, đều chưa chạy.
 
 Các file chính: src/components/TerminalWorkspace.tsx, src/styles/feature-styles.css, src/lib/agentJournal.ts, src/components/AgentTasksPage.tsx, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs.
 
@@ -2486,4 +2486,21 @@ Chưa xác minh pointer drag thực tế, WebView2 layout, xterm/ConPTY resize, 
 
 Files chính: src/styles/feature-styles.css, src/components/SkillsPanel.tsx, src/components/PluginsPanel.tsx, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs, task.md, plan.md.
 
-Giới hạn: 20 component/logic/SSR test declarations và 17 E2E journey declarations hiện là số lượng source được author, không phải kết quả thực thi. Không chạy checker, self-test, component test, E2E, axe, build, typecheck, cargo fmt/test/Clippy hay workflow. Toàn bộ xác minh vẫn để dành cho lượt tổng hợp cuối theo yêu cầu; Windows WebView2, MCP process lifecycle thật, Narrator/forced-colors/DPI và release signing vẫn chưa được nghiệm thu.
+Giới hạn: 20 component/logic/SSR test declarations và 18 E2E journey declarations hiện là số lượng source được author, không phải kết quả thực thi. Không chạy checker, self-test, component test, E2E, axe, build, typecheck, cargo fmt/test/Clippy hay workflow. Toàn bộ xác minh vẫn để dành cho lượt tổng hợp cuối theo yêu cầu; Windows WebView2, MCP process lifecycle thật, Narrator/forced-colors/DPI và release signing vẫn chưa được nghiệm thu.
+
+
+
+### P2/P5 — Projects, Library and Provider Hub initial-load recovery — 29/12/2026
+
+Đã khép thêm một nhóm trạng thái tải dữ liệu ban đầu ở ba khu vực:
+
+- Projects / Library: không còn hiện empty state trước khi danh sách được nạp. Hai vùng có aria-busy, live loading status, lỗi đọc dữ liệu và Retry. Projects có nhánh native runtime unavailable riêng; lỗi bootstrap vẫn giữ nguyên thông báo và nút Retry. Nút New project / Add files chỉ hoạt động khi workspace metadata đã sẵn sàng.
+- Workspace retry: khi dữ liệu ban đầu lỗi, thao tác Retry xác nhận lại get_runtime_info và get_storage_status, gọi recovery an toàn cho Agent, nạp lại Projects / Conversations / Library attachments, khôi phục conversation/project hợp lệ cuối cùng, chuyển message streaming còn dở về trạng thái lỗi có giữ partial output, rồi mới đánh dấu workspaceRestoreComplete và loadStatus=ready. Không đưa prompt hoặc file content vào diagnostics.
+- Provider Hub: danh sách tài khoản có trạng thái loading/error/empty riêng; Accounts toolbar không còn hiển thị số 0 giả khi chưa tải xong. Có nút Retry list, và lỗi list cũ được xóa sau thao tác save/remove/default thành công. API key vẫn không được đọc ngược về UI.
+- SSR contracts: cập nhật initial-load / unavailable / error / retry cho Projects, Library và Provider Hub; thêm trường hợp lỗi bootstrap Projects khi runtimeReady=false.
+- Desktop E2E: thêm journey chờ Projects/Library hydration trước axe audit; Provider Hub journey chờ aria-busy=false trước khi kiểm tra credential UI. Các thao tác không tạo Project, không mở folder picker, không import file, không nhập API key và không gửi provider request.
+- Source guards: check-ui-consistency.mjs bảo vệ retry/hydration, retry restore, Provider account error/empty/loading và multi-element selectors trong Skills/MCP E2E. Trong lúc source review, đã chỉnh các truy vấn nhiều phần tử WebDriver từ $() sang $$() để những journey có thể duyệt và đếm danh sách đúng cách.
+
+Files chính: src/lib/useNativeRuntime.ts, src/lib/useProviderAccounts.ts, src/App.tsx, src/components/ProjectsPage.tsx, src/components/LibraryPage.tsx, src/components/ProviderHubPanel.tsx, src/components/SecondaryPage.tsx, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs, task.md, plan.md.
+
+Giới hạn: hiện có 20 component/logic/SSR test declarations và 18 E2E journey declarations. Đây là số source đã viết, không phải kết quả test. Không chạy checker, self-test, test, axe, build, typecheck, cargo fmt/test/Clippy hay workflow. Chưa có xác minh Windows WebView2 hoặc live provider/MCP/Agent/Terminal/Computer Control/backup/updater; những phần này vẫn thuộc lượt nghiệm thu tổng hợp.
