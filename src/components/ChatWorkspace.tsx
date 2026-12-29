@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowUp,
+  ArrowDown,
   Bot,
   ClipboardCopy,
   LoaderCircle,
@@ -75,6 +76,7 @@ export default function ChatWorkspace({
   onStop,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
+  const [showScrollToLatest, setShowScrollToLatest] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
@@ -170,6 +172,7 @@ export default function ChatWorkspace({
     if (!hasMessages) {
       container.scrollTo({ top: 0, behavior: "auto" });
       shouldAutoScrollRef.current = true;
+      setShowScrollToLatest(false);
       return;
     }
 
@@ -180,6 +183,18 @@ export default function ChatWorkspace({
       behavior: reduceMotion ? "auto" : "smooth",
     });
   }, [messages, hasMessages]);
+
+  function scrollToLatest() {
+    const container = chatScrollRef.current;
+    if (!container) return;
+    shouldAutoScrollRef.current = true;
+    setShowScrollToLatest(false);
+    const reduceMotion = motionPreference === "reduced" || (motionPreference !== "full" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -219,15 +234,17 @@ export default function ChatWorkspace({
         </div>
       </div>
 
-      <div
-        ref={chatScrollRef}
-        className={`chat-scroll ${hasMessages ? "chat-scroll-with-messages" : ""}`}
-        onScroll={(event) => {
-          const container = event.currentTarget;
-          const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
-          shouldAutoScrollRef.current = distanceFromBottom <= 120;
-        }}
-      >
+      <div className="chat-scroll-region">
+        <div
+          ref={chatScrollRef}
+          className={`chat-scroll ${hasMessages ? "chat-scroll-with-messages" : ""}`}
+          onScroll={(event) => {
+            const container = event.currentTarget;
+            const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+            shouldAutoScrollRef.current = distanceFromBottom <= 120;
+            setShowScrollToLatest(hasMessages && distanceFromBottom > 160);
+          }}
+        >
         {!hasMessages ? (
           <div className="welcome-state">
             <div className="welcome-emblem">
@@ -313,6 +330,19 @@ export default function ChatWorkspace({
               );
             })}
           </div>
+        )}
+        </div>
+        {showScrollToLatest && (
+          <button
+            type="button"
+            className="scroll-to-latest-button"
+            onClick={scrollToLatest}
+            aria-label="Scroll to latest message"
+            title="Scroll to latest"
+          >
+            <ArrowDown size={15} />
+            <span>Latest</span>
+          </button>
         )}
       </div>
 
