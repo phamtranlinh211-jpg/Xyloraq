@@ -2880,3 +2880,19 @@ No scroll helper behavior was changed. A new Quality run is required to verify t
 ## CI correction — preserve Library test contract name (29/12/2026)
 
 The Windows build's pre-dependency source verification checks the established Library component-test name as a source contract. Renaming the test caused that exact guard to reject the otherwise expanded test coverage. Restored the original title prefix and kept the newly added grid/list, search/filter/sort and path-privacy assertions unchanged. This is a test/source-contract compatibility correction; it does not change Library runtime behavior.
+
+
+## P7 — Implementation slice 5: local workspace profile popover (29/12/2026)
+
+Đã thay nút profile cuối sidebar bằng menu Local workspace:
+
+- Header dùng nhận diện Xyloraq/local workspace, không tự đặt tên cá nhân hoặc email.
+- Trạng thái Desktop runtime ready / Local preview lấy từ kết quả native runtime hiện có.
+- Số connected provider accounts lấy từ các account có credential được cấu hình; số available models lấy từ model catalog hiện tại.
+- Shortcut điều hướng đến AI accounts, Projects, Library, Tasks và Settings, tất cả là route đã tồn tại.
+- Menu mở bằng nút có aria-haspopup/expanded, focus vào mục đầu, đóng khi click bên ngoài, Escape trả focus về trigger, ArrowUp/Down và Home/End di chuyển, Tab đóng menu.
+- CSS popover có vị trí nổi trên footer, hỗ trợ sidebar collapsed và có Reduced Motion override.
+
+Không hiển thị cloud profile, subscription, usage quota, tên/email người dùng hoặc trạng thái dịch vụ không có dữ liệu nguồn.
+
+**Chưa xác minh:** CI cho profile slice, thao tác focus/menu trên Windows WebView2, visual overflow khi sidebar collapsed, và DPI 100/125/150%. Cần đợi Quality/Windows build của commit này trước khi đánh dấu đã nghiệm thu.

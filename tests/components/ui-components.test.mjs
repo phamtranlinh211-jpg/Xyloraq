@@ -96,8 +96,9 @@ test("TitleBar exposes named window controls and dispatches their callbacks", ()
   assert.match(renderToStaticMarkup(React.createElement(TitleBar, props)), /aria-label="Expand sidebar"/);
 });
 
-test("Sidebar keeps collapsed navigation names and selection state accessible", () => {
-  const calls = { navigated: [], projects: [], conversations: [], cleared: 0, newChats: 0, widths: [] };
+test("Sidebar keeps collapsed navigation names and selection state accessible and exposes the local profile menu", () => {
+  const calls = { navigated: [], projects: [], conversations: [], cleared: 0, newChats: 0, widths: [], profileToggles: 0, profileCloses: 0 };
+  const profileTrigger = { focusCount: 0, focus() { this.focusCount += 1; } };
   const props = {
     activePage: "accounts",
     collapsed: true,
@@ -107,6 +108,14 @@ test("Sidebar keeps collapsed navigation names and selection state accessible", 
     activeProjectId: "project-1",
     conversations: [{ id: "conversation-1", title: "Release review" }],
     projects: [{ id: "project-1", name: "Xyloraq", rootPath: "C:\\Work\\Xyloraq" }],
+    profileMenuOpen: false,
+    profileMenuAnchorRef: { current: null },
+    profileTriggerRef: { current: profileTrigger },
+    runtimeReady: true,
+    connectedProviderCount: 2,
+    availableModelCount: 17,
+    onToggleProfileMenu: () => { calls.profileToggles += 1; },
+    onCloseProfileMenu: () => { calls.profileCloses += 1; },
     onNavigate: (page) => { calls.navigated.push(page); },
     onNewChat: () => { calls.newChats += 1; },
     onSelectConversation: (id) => { calls.conversations.push(id); },
@@ -141,16 +150,70 @@ test("Sidebar keeps collapsed navigation names and selection state accessible", 
   findButton(tree, "Open conversation Release review").props.onClick();
   findButton(tree, "Return to personal workspace").props.onClick();
   findButton(tree, "Create project").props.onClick();
-  findButton(tree, "Local profile and settings").props.onClick();
+  const profileTriggerButton = findButton(tree, "Local profile and settings");
+  assert.equal(profileTriggerButton.props["aria-haspopup"], "menu");
+  assert.equal(profileTriggerButton.props["aria-expanded"], false);
+  profileTriggerButton.props.onClick();
 
   assert.deepEqual(calls, {
-    navigated: ["tasks", "projects", "settings"],
+    navigated: ["tasks", "projects"],
     projects: ["project-1"],
     conversations: ["conversation-1"],
     cleared: 1,
     newChats: 1,
     widths: [264, 232, 224, 360],
+    profileToggles: 1,
+    profileCloses: 0,
   });
+
+  const openTree = Sidebar({ ...props, profileMenuOpen: true });
+  const profileMenu = findElement(openTree, (element) => element.props.role === "menu" && element.props["aria-label"] === "Local workspace menu", "local workspace menu");
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Desktop runtime ready/);
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Connected accounts/);
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Available models/);
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Personal Xyloraq workspace/);
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Local-first/);
+  findButton(openTree, "Open AI accounts").props.onClick();
+  findButton(openTree, "Open Projects").props.onClick();
+  assert.equal(calls.navigated.at(-2), "accounts");
+  assert.equal(calls.navigated.at(-1), "projects");
+  assert.equal(calls.profileCloses, 2);
+
+  const menuFocus = [{ focusCount: 0, focus() { this.focusCount += 1; } }, { focusCount: 0, focus() { this.focusCount += 1; } }];
+  const fakeMenuRoot = {
+    querySelectorAll() { return menuFocus; },
+    ownerDocument: { activeElement: menuFocus[0] },
+  };
+  profileMenu.props.onKeyDown({
+    key: "ArrowDown",
+    currentTarget: fakeMenuRoot,
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  assert.equal(menuFocus[1].focusCount, 1);
+  fakeMenuRoot.ownerDocument.activeElement = menuFocus[1];
+  profileMenu.props.onKeyDown({
+    key: "Home",
+    currentTarget: fakeMenuRoot,
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  assert.equal(menuFocus[0].focusCount, 1);
+  profileMenu.props.onKeyDown({
+    key: "Escape",
+    currentTarget: fakeMenuRoot,
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  assert.equal(calls.profileCloses, 3);
+  assert.equal(profileTrigger.focusCount, 1);
+  profileMenu.props.onKeyDown({
+    key: "Tab",
+    currentTarget: fakeMenuRoot,
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  assert.equal(calls.profileCloses, 4);
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, props)), /aria-label="Open project Xyloraq"/);
 });
 

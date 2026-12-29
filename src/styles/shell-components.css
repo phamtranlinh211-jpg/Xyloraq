@@ -431,3 +431,37 @@
   .connection-notice button { margin-left: 25px; }
 }
 
+
+
+/* P7 local workspace profile popover */
+.sidebar { overflow: visible; }
+.sidebar-footer { position: relative; z-index: 31; }
+.profile-menu-anchor { position: relative; min-width: 0; }
+.profile-button-open { background: var(--surface-hover); }
+.profile-menu { position: absolute; z-index: 40; left: 0; bottom: calc(100% + 9px); width: min(282px, calc(100vw - 92px)); padding: 13px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text); box-shadow: var(--elevation-overlay, 0 14px 38px rgba(0,0,0,.24)); animation: pop-in var(--motion-fast) var(--ease-standard); }
+.profile-menu-heading { display: flex; align-items: center; gap: 10px; padding: 2px 2px 12px; }
+.profile-menu-avatar { width: 36px; height: 36px; font-size: 14px; }
+.profile-menu-heading-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.profile-menu-heading-copy strong { color: var(--text-strong); font-size: var(--type-label); font-weight: 750; }
+.profile-menu-heading-copy small { color: var(--text-faint); font-size: var(--type-metadata); }
+.profile-menu-runtime { display: grid; grid-template-columns: 8px minmax(0, 1fr); align-items: center; gap: 3px 8px; padding: 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); }
+.profile-runtime-dot { width: 7px; height: 7px; border-radius: 50%; grid-column: 1; grid-row: 1; background: var(--status-warning); }
+.profile-runtime-dot.ready { background: var(--status-success); }
+.profile-runtime-dot.preview { background: var(--status-warning); }
+.profile-menu-runtime strong { grid-column: 2; color: var(--text); font-size: var(--type-metadata); font-weight: 750; }
+.profile-menu-runtime small { grid-column: 2; color: var(--text-faint); font-size: var(--type-metadata); line-height: 1.35; }
+.profile-menu-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 11px 1px; }
+.profile-menu-stats > div { display: flex; flex-direction: column; gap: 3px; }
+.profile-menu-stats strong { color: var(--text-strong); font-size: 17px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.profile-menu-stats span { color: var(--text-faint); font-size: var(--type-metadata); line-height: 1.35; }
+.profile-menu-divider { height: 1px; background: var(--border); margin: 1px 0 9px; }
+.profile-menu-section-label { padding: 0 5px 6px; color: var(--text-faint); font-size: var(--type-metadata); font-weight: 800; letter-spacing: .7px; text-transform: uppercase; }
+.profile-menu-navigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.profile-menu-navigation button { min-width: 0; min-height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-muted); font-size: var(--type-metadata); font-weight: 650; text-align: left; cursor: pointer; transition: color var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
+.profile-menu-navigation button:hover, .profile-menu-navigation button[aria-current="page"] { border-color: var(--border); background: var(--surface-hover); color: var(--text-strong); }
+.profile-menu-navigation button svg { flex: 0 0 auto; color: var(--accent); }
+.profile-menu-footer { margin-top: 9px; padding: 9px 4px 1px; border-top: 1px solid var(--border); color: var(--text-faint); font-size: var(--type-metadata); line-height: 1.4; }
+.profile-button:focus-visible, .profile-menu-navigation button:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .profile-menu, .profile-menu-navigation button { animation: none; transition: none; }
+}

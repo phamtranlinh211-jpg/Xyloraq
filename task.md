@@ -2993,3 +2993,14 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Preserve the repository's established Library test title prefix while retaining the expanded assertions for grid/list, search/filter/sort and hidden paths.
 - [ ] Re-run the full Windows source gate and Quality workflow against this exact commit.
+
+
+### P7 implementation log — local workspace profile popover (29/12/2026)
+
+- [x] Replaced the profile footer's direct Settings navigation with an accessible Local workspace menu.
+- [x] Show runtime readiness from the detected native runtime only; browser/preview state is labelled as Local preview.
+- [x] Show connected provider-account and available-model counts from current application state.
+- [x] Added shortcuts to Accounts, Projects, Library, Tasks and Settings; all navigate to existing pages.
+- [x] Added outside-pointer dismissal, first-item focus on open, Escape focus return, ArrowUp/Down and Home/End movement, and Tab dismissal.
+- [x] Kept the menu presentable when the sidebar is collapsed, without fake personal identities, cloud subscription tiers or usage figures.
+- [ ] Verify native keyboard/focus behavior and visual placement at narrow sidebar widths and 100/125/150% display scaling.

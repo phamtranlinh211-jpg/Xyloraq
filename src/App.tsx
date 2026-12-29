@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { X } from "lucide-react";
 import AppPageContent, { type AppPageContentProps } from "./components/AppPageContent";
@@ -49,6 +49,28 @@ const pageLabels: Record<Page, string> = {
 
 export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuAnchorRef = useRef<HTMLDivElement>(null);
+  const profileTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+
+    profileMenuAnchorRef.current
+      ?.querySelector<HTMLButtonElement>('button[role="menuitem"]')
+      ?.focus();
+
+    function dismissProfileMenu(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (!profileMenuAnchorRef.current?.contains(target)) {
+        setProfileMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", dismissProfileMenu);
+    return () => document.removeEventListener("pointerdown", dismissProfileMenu);
+  }, [profileMenuOpen]);
   const {
     sidebarCollapsed,
     setSidebarCollapsed,
@@ -453,6 +475,14 @@ export default function App() {
           activeProjectId={activeProjectId}
           conversations={conversations}
           projects={projects}
+          profileMenuOpen={profileMenuOpen}
+          profileMenuAnchorRef={profileMenuAnchorRef}
+          profileTriggerRef={profileTriggerRef}
+          runtimeReady={runtimeInfo?.nativeRuntime === true}
+          connectedProviderCount={providerAccounts.filter((account) => account.credentialConfigured).length}
+          availableModelCount={models.length}
+          onToggleProfileMenu={() => setProfileMenuOpen((open) => !open)}
+          onCloseProfileMenu={() => setProfileMenuOpen(false)}
         />
 
         <AppPageContent

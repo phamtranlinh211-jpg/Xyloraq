@@ -14,7 +14,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, RefObject } from "react";
 import type { ConversationSummary, Page, ProjectRecord } from "../lib/types";
 
 const MIN_SIDEBAR_WIDTH = 224;
@@ -36,6 +36,14 @@ interface SidebarProps {
   activeProjectId: string | null;
   conversations: ConversationSummary[];
   projects: ProjectRecord[];
+  profileMenuOpen: boolean;
+  profileMenuAnchorRef: RefObject<HTMLDivElement | null>;
+  profileTriggerRef: RefObject<HTMLButtonElement | null>;
+  runtimeReady: boolean;
+  connectedProviderCount: number;
+  availableModelCount: number;
+  onToggleProfileMenu: () => void;
+  onCloseProfileMenu: () => void;
 }
 
 interface NavEntry {
@@ -67,7 +75,45 @@ export default function Sidebar({
   activeProjectId,
   conversations,
   projects,
+  profileMenuOpen,
+  profileMenuAnchorRef,
+  profileTriggerRef,
+  runtimeReady,
+  connectedProviderCount,
+  availableModelCount,
+  onToggleProfileMenu,
+  onCloseProfileMenu,
 }: SidebarProps) {
+  const handleProfileMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onCloseProfileMenu();
+      profileTriggerRef.current?.focus();
+      return;
+    }
+    if (event.key === "Tab") {
+      onCloseProfileMenu();
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
+    if (!items.length) return;
+    event.preventDefault();
+    const currentIndex = items.indexOf(event.currentTarget.ownerDocument.activeElement as HTMLButtonElement);
+    const nextIndex = event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? items.length - 1
+        : currentIndex < 0
+          ? (event.key === "ArrowUp" ? items.length - 1 : 0)
+          : event.key === "ArrowDown"
+            ? (currentIndex + 1) % items.length
+            : (currentIndex - 1 + items.length) % items.length;
+    items[nextIndex]?.focus();
+  };
+
   const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (collapsed) return;
     let nextWidth: number | null = null;
@@ -224,20 +270,85 @@ export default function Sidebar({
       </div>
 
       <div className="sidebar-footer">
-        <button
-          className="profile-button"
-          type="button"
-          onClick={() => onNavigate("settings")}
-          aria-label="Local profile and settings"
-          title="Local profile and settings"
-        >
-          <span className="profile-avatar">X</span>
-          <span className={`profile-copy sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>
-            <strong>Local workspace</strong>
-            <small>Provider account settings</small>
-          </span>
-          <Settings size={15} className={`profile-settings-icon sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed} />
-        </button>
+        <div className="profile-menu-anchor" ref={profileMenuAnchorRef}>
+          {profileMenuOpen && (
+            <div
+              className="profile-menu"
+              role="menu"
+              aria-label="Local workspace menu"
+              onKeyDown={handleProfileMenuKeyDown}
+            >
+              <div className="profile-menu-heading">
+                <span className="profile-avatar profile-menu-avatar">X</span>
+                <span className="profile-menu-heading-copy">
+                  <strong>Local workspace</strong>
+                  <small>Personal Xyloraq workspace</small>
+                </span>
+              </div>
+              <div className="profile-menu-runtime">
+                <span className={`profile-runtime-dot ${runtimeReady ? "ready" : "preview"}`} />
+                <strong>{runtimeReady ? "Desktop runtime ready" : "Local preview"}</strong>
+                <small>{runtimeReady ? "Native workspace connected" : "Open the desktop app for local tools"}</small>
+              </div>
+              <div className="profile-menu-stats" aria-label="Workspace status">
+                <div>
+                  <strong>{connectedProviderCount}</strong>
+                  <span>Connected accounts</span>
+                </div>
+                <div>
+                  <strong>{availableModelCount.toLocaleString()}</strong>
+                  <span>Available models</span>
+                </div>
+              </div>
+              <div className="profile-menu-divider" />
+              <div className="profile-menu-section-label">Workspace</div>
+              <nav className="profile-menu-navigation" aria-label="Workspace shortcuts">
+                {[
+                  { page: "accounts" as Page, label: "AI accounts", icon: Users },
+                  { page: "projects" as Page, label: "Projects", icon: Folder },
+                  { page: "library" as Page, label: "Library", icon: BookOpen },
+                  { page: "tasks" as Page, label: "Tasks", icon: ListTodo },
+                  { page: "settings" as Page, label: "Settings", icon: Settings },
+                ].map(({ page, label, icon: Icon }) => (
+                  <button
+                    key={page}
+                    type="button"
+                    role="menuitem"
+                    aria-label={`Open ${label}`}
+                    aria-current={activePage === page ? "page" : undefined}
+                    onClick={() => {
+                      onCloseProfileMenu();
+                      onNavigate(page);
+                    }}
+                  >
+                    <Icon size={15} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </nav>
+              <div className="profile-menu-footer">
+                <span>Local-first · Data stays on this device</span>
+              </div>
+            </div>
+          )}
+          <button
+            ref={profileTriggerRef}
+            className={`profile-button ${profileMenuOpen ? "profile-button-open" : ""}`}
+            type="button"
+            onClick={onToggleProfileMenu}
+            aria-label="Local profile and settings"
+            aria-haspopup="menu"
+            aria-expanded={profileMenuOpen}
+            title="Local profile and settings"
+          >
+            <span className="profile-avatar">X</span>
+            <span className={`profile-copy sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>
+              <strong>Local workspace</strong>
+              <small>Local app and provider status</small>
+            </span>
+            <Settings size={15} className={`profile-settings-icon sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed} />
+          </button>
+        </div>
       </div>
     </aside>
     <div
