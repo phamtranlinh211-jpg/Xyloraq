@@ -2,7 +2,7 @@
 .titlebar { height: 44px; min-height: 44px; display: flex; align-items: center; justify-content: space-between; background: var(--surface); border-bottom: 1px solid var(--border); padding-left: 12px; user-select: none; }
 .titlebar-left, .titlebar-actions, .titlebar-brand { display: flex; align-items: center; }
 .titlebar-left { gap: 11px; height: 100%; }
-.titlebar-brand { gap: 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: 13px; font-weight: 800; letter-spacing: -.3px; }
+.titlebar-brand { gap: 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: var(--type-control); font-weight: 800; letter-spacing: -.3px; }
 .brand-mark { width: 31px; height: 31px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; color: #fff; border-radius: 10px; background: linear-gradient(145deg, #6e9cf0 0%, #426bd0 58%, #695fca 100%); box-shadow: 0 3px 9px rgba(67, 111, 211, .25); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-weight: 800; font-size: 17px; }
 .brand-mark-small { width: 20px; height: 20px; border-radius: 6px; font-size: 12px; }
 .version-pill { padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; color: var(--text-faint); font: 600 var(--type-metadata) var(--font-family-sans); letter-spacing: .2px; }
