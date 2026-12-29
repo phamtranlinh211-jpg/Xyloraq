@@ -13,6 +13,8 @@ await runtime.load("src/lib/errorText.ts");
 const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const chatHistory = await runtime.load("src/lib/chatHistory.ts");
 const chatScroll = await runtime.load("src/lib/chatScroll.ts");
+const mcpServerSearch = await runtime.load("src/lib/mcpServerSearch.ts");
+const { filterMcpServers } = mcpServerSearch;
 const { isAwayFromLatest } = chatScroll;
 const { buildProviderHistory } = chatHistory;
 const agentJournal = await runtime.load("src/lib/agentJournal.ts");
@@ -39,6 +41,20 @@ const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, 
 ]);
 const { canReceiveFocus, restoreFocus } = focusManagement;
 const { dismissDialogOnEscape, trapDialogTab } = dialogKeyboard;
+
+test("MCP server search filters by name, executable and transport without inspecting environment values", () => {
+  const servers = [
+    { id: "fs", name: "Filesystem", command: "node.exe", transport: "stdio", envKeys: ["API_TOKEN"] },
+    { id: "git", name: "GitHub bridge", command: "github-mcp.exe", transport: "stdio", envKeys: ["GITHUB_TOKEN"] },
+    { id: "web", name: "Remote relay", command: "https://mcp.example.invalid", transport: "http", envKeys: [] },
+  ];
+
+  assert.deepEqual(filterMcpServers(servers, ""), servers);
+  assert.deepEqual(filterMcpServers(servers, "  FILESYSTEM "), [servers[0]]);
+  assert.deepEqual(filterMcpServers(servers, "github-mcp"), [servers[1]]);
+  assert.deepEqual(filterMcpServers(servers, "HTTP"), [servers[2]]);
+  assert.deepEqual(filterMcpServers(servers, "private-token-value"), []);
+});
 
 function collectElements(node, output = []) {
   if (Array.isArray(node)) {

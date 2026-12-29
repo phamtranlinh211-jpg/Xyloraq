@@ -2896,3 +2896,18 @@ The Windows build's pre-dependency source verification checks the established Li
 Không hiển thị cloud profile, subscription, usage quota, tên/email người dùng hoặc trạng thái dịch vụ không có dữ liệu nguồn.
 
 **Chưa xác minh:** CI cho profile slice, thao tác focus/menu trên Windows WebView2, visual overflow khi sidebar collapsed, và DPI 100/125/150%. Cần đợi Quality/Windows build của commit này trước khi đánh dấu đã nghiệm thu.
+
+
+## P7 — Implementation slice 6: Integrations and Skills card workspace (29/12/2026)
+
+Đã cải thiện bề mặt Integrations theo dữ liệu thực tế đang có:
+
+- MCP servers hiển thị thành responsive card grid; mỗi card vẫn hiển thị Configured / Connected / Disconnected, Trusted / Not trusted và Tools enabled / disabled.
+- Có search MCP servers theo display name, executable/command và transport. Không tìm hoặc hiển thị giá trị biến môi trường/credential.
+- MCP details vẫn hiển thị bên dưới vùng card đã chọn: executable/argv, trạng thái trust/enable, discovered tools, yêu cầu phê duyệt từng lần và recent activity. Không thay đổi cơ chế đồng ý chạy process.
+- Skills được đặt tên rõ hơn là Installed Agent Skills và hiển thị dưới dạng responsive cards; search Skills, preview, Trust/Revoke, Enable/Disable vẫn dùng catalog local hiện có.
+- Không thêm item Featured/Popular hoặc chợ plugin giả. Xyloraq hiện chưa có remote catalog cùng pipeline cài đặt/cập nhật/gỡ plugin từ xa.
+
+Đã thêm unit test cho bộ lọc MCP server theo tên, executable và transport; kiểm tra không dùng giá trị secret trong tìm kiếm.
+
+**Chưa xác minh:** Windows WebView2 runtime, điều hướng bàn phím/thẻ trên màn hình hẹp, 100/125/150% scaling và screenshots thực tế. CI của commit chứa thay đổi này sẽ được theo dõi riêng.

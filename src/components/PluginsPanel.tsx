@@ -7,6 +7,7 @@ import SkillsPanel from "./SkillsPanel";
 import { useSkillsCatalog } from "../lib/useSkillsCatalog";
 import { dismissDialogOnEscape, trapDialogTab } from "../lib/dialogKeyboard";
 import { restoreFocus } from "../lib/focusManagement";
+import { filterMcpServers } from "../lib/mcpServerSearch";
 import {
   AlertTriangle,
   Check,
@@ -90,6 +91,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   const [history, setHistory] = useState<McpApprovalRecord[]>([]);
   const [selectedToolId, setSelectedToolId] = useState("");
   const [toolQuery, setToolQuery] = useState("");
+  const [serverQuery, setServerQuery] = useState("");
   const [showServerForm, setShowServerForm] = useState(false);
   const [pendingConnectServer, setPendingConnectServer] = useState<McpServerRecord | null>(null);
   const [serverName, setServerName] = useState("");
@@ -395,6 +397,8 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
     }
   }
 
+  const filteredServers = useMemo(() => filterMcpServers(servers, serverQuery), [servers, serverQuery]);
+
   const filteredTools = useMemo(() => {
     const query = toolQuery.trim().toLowerCase();
     if (!query) return tools;
@@ -453,8 +457,19 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
             <div className="extension-empty-state compact"><Plug size={22} /><h3>No MCP servers configured</h3><p>Add a local stdio MCP server. Its tools will remain unavailable until you inspect, trust and enable the server.</p><button type="button" className="secondary-button" onClick={() => setShowServerForm(true)} aria-expanded={showServerForm} aria-controls="mcp-server-config-form"><Plus size={14} /> Add your first server</button></div>
           ) : (
             <div className="mcp-layout">
+              <div className="mcp-server-browser-toolbar">
+                <div>
+                  <strong>Configured integrations</strong>
+                  <small>{filteredServers.length} of {servers.length} server(s) · Search name, executable or transport</small>
+                </div>
+                <label className="extension-search mcp-server-search">
+                  <Search size={14} aria-hidden="true" />
+                  <input value={serverQuery} onChange={(event) => setServerQuery(event.target.value)} placeholder="Search MCP servers" aria-label="Search MCP servers" disabled={busy} />
+                  {serverQuery && <button type="button" className="mcp-clear-search" onClick={() => setServerQuery("")} aria-label="Clear MCP server search"><X size={13} /></button>}
+                </label>
+              </div>
               <div className="mcp-server-list">
-                {servers.map((server) => (
+                {filteredServers.map((server) => (
                   <button type="button" key={server.id} className={`mcp-server-card ${selectedServerId === server.id ? "selected" : ""}`} aria-pressed={selectedServerId === server.id} onClick={() => { setSelectedServerId(server.id); setPendingApproval(null); }}>
                     <span className="mcp-server-icon"><Plug size={17} /></span>
                     <span className="mcp-server-copy">
@@ -467,6 +482,14 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
                   </button>
                 ))}
               </div>
+              {!filteredServers.length && (
+                <div className="extension-empty-state compact mcp-server-filter-empty" role="status">
+                  <Search size={20} />
+                  <h3>No matching MCP servers</h3>
+                  <p>Try another name, executable or transport.</p>
+                  <button type="button" className="secondary-button" onClick={() => setServerQuery("")}>Clear server search</button>
+                </div>
+              )}
 
               {selectedServer ? (
                 <div ref={mcpServerDetailRef} className="mcp-server-detail" tabIndex={-1} aria-busy={detailsBusy}>

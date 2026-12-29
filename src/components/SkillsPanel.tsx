@@ -47,7 +47,7 @@ export default function SkillsPanel({
   return (
     <section className="extension-panel" aria-busy={loading}>
       <div className="extension-panel-heading">
-        <div><h2>Agent Skills</h2><p>Discover reusable instructions from user, application and current-project folders.</p></div>
+        <div><h2>Installed Agent Skills</h2><p>Discover reusable instructions from user, application and current-project folders.</p></div>
         <button type="button" className="primary-button" onClick={() => void onScan()} disabled={!runtimeReady || busy || loading}><RefreshCw size={14} className={busy || loading ? "spinning" : ""} /> Scan folders</button>
       </div>
       <div className="extension-security-note"><ShieldCheck size={17} /><p><strong>Skills are instructions, not isolated code.</strong> A skill may contain prompts that influence an agent. New skills are untrusted and disabled until you preview and approve them.</p></div>

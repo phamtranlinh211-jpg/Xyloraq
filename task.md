@@ -2908,10 +2908,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Keep Unknown outcomes clearly separate from Completed.
 
 ### P7.6 — Integrations and Skills
-- [ ] Redesign MCP/Skills into searchable, responsive cards with trust, connection, enabled and discovered-tool states.
-- [ ] Preserve process consent, explicit trust and per-call approval.
-- [ ] Use honest local sections (Configured integrations, Discovered tools, Installed skills).
-- [ ] Defer featured/popular marketplace panels until a verified catalogue and real install/update/uninstall pipeline exist.
+- [x] Redesign MCP/Skills into searchable, responsive cards with trust, connection, enabled and discovered-tool states; Skills and discovered-tool search remain within their existing local catalogs.
+- [x] Add MCP server search by display name, executable/command and transport; do not search or render environment variable values.
+- [x] Preserve process consent, explicit trust and per-call approval while moving to responsive cards.
+- [x] Use honest local sections (Configured integrations, Discovered tools, Installed Agent Skills).
+- [x] Defer featured/popular marketplace panels until a verified catalogue and real install/update/uninstall pipeline exist.
 
 ### P7.7 — Library
 - [x] Add grid/list toggle and search using current metadata fields.
@@ -3004,3 +3005,14 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added outside-pointer dismissal, first-item focus on open, Escape focus return, ArrowUp/Down and Home/End movement, and Tab dismissal.
 - [x] Kept the menu presentable when the sidebar is collapsed, without fake personal identities, cloud subscription tiers or usage figures.
 - [ ] Verify native keyboard/focus behavior and visual placement at narrow sidebar widths and 100/125/150% display scaling.
+
+
+### P7 implementation log — Integrations and Skills card workspace (29/12/2026)
+
+- [x] Converted configured MCP servers into responsive cards that keep connection, trust and tool-enabled states visible at a glance.
+- [x] Added a search field that filters MCP server display name, executable/command and transport; it does not inspect environment values or credential material.
+- [x] Kept the selected MCP server's tool discovery, per-call approval and recent activity panel intact below the card grid.
+- [x] Changed the Skills section label to Installed Agent Skills and converted the actual local Skills catalog into responsive cards.
+- [x] Preserved explicit process consent, trust/revoke controls, enable/disable state and Preview actions.
+- [x] Added pure unit coverage for MCP server search by name, executable and transport.
+- [ ] Windows WebView2 visual/keyboard verification and 100/125/150% DPI screenshots remain open.
