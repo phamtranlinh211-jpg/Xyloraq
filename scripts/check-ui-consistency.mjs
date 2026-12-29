@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -1503,6 +1503,29 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('xyloraq.terminal-panel-height')
     && styles.includes('.terminal-resize-handle:focus-visible'),
     'Terminal panel height must be bounded, persisted and pointer/keyboard accessible with a manual Windows E2E journey.');
+  requireCheck(wdioE2eSpec.includes('starts, streams output from, stops and closes a disposable Terminal PTY session')
+    && wdioE2eSpec.includes('invokeNativeCommand("create_project"')
+    && wdioE2eSpec.includes('invokeNativeCommand("list_terminal_sessions"')
+    && wdioE2eSpec.includes('invokeNativeCommand("stop_terminal_session"')
+    && wdioE2eSpec.includes('invokeNativeCommand("close_terminal_session"')
+    && wdioE2eSpec.includes('invokeNativeCommand("delete_project"')
+    && wdioE2eSpec.includes('await browser.refresh()')
+    && wdioE2eSpec.includes('selectByAttribute("value", "cmd")')
+    && wdioE2eSpec.includes('echo XYLORAQ_TERMINAL_E2E_%RANDOM%')
+    && wdioE2eSpec.includes('Command Prompt · running')
+    && wdioE2eSpec.includes('Command Prompt · stopped')
+    && wdioE2eSpec.includes('await rm(projectRoot, { recursive: true, force: true })')
+    && nativeTerminal.includes('fn shell_command(shell: &str)')
+    && nativeTerminal.includes('"powershell"')
+    && nativeTerminal.includes('"cmd"')
+    && nativeTerminal.includes('Unsupported shell. Choose PowerShell or Command Prompt.')
+    && nativeTerminal.includes('ProcessGuard::attach(child.as_ref())')
+    && nativeTerminal.includes('pub async fn stop_terminal_session')
+    && nativeTerminal.includes('pub fn close_terminal_session')
+    && nativeTerminal.includes('track_async("terminal", "session_start"')
+    && nativeTerminal.includes('track_async("terminal", "session_stop"'),
+    'Terminal native E2E must create a disposable project, exercise one harmless real PTY command, assert output/running/stopped/closed states and guarantee process/workspace cleanup.');
+
   requireCheck(agentJournal.includes('export function groupToolExecutionsByStep')
     && agentJournal.includes('execution.stepId === step.id')
     && agentJournal.includes('execution.stepId === null || !knownStepIds.has(execution.stepId)')
@@ -1567,7 +1590,8 @@ if (process.argv.includes('--self-test')) {
     e2eInstallCommand: "npm install --no-save --package-lock=false @wdio/cli@10.2.0 @wdio/local-runner@10.2.0 @wdio/mocha-framework@10.2.0 @wdio/spec-reporter@10.2.0 @wdio/tauri-service@2.0.0 axe-core@4.14.1",
     e2eRunCommand: "npm run test:e2e:install && npm exec --no -- wdio run wdio.tauri.conf.mjs",
     wdioE2eConfig: "export const config = { services: [[\"@wdio/tauri-service\", { driverProvider: \"official\", autoInstallTauriDriver: true, autoDownloadEdgeDriver: true, appBinaryPath: process.env.XYLORAQ_E2E_APP_BINARY }]] };",
-    wdioE2eSpec: 'const cards = await $$("#extension-panel-mcp .mcp-server-card"); const inputs = await form.$$("input"); const textareas = await form.$$("textarea"); const toolRows = await $$("#extension-panel-mcp .mcp-tool-row"); const rows = await $$("#extension-panel-mcp .mcp-history-row"); const historyRows = await $$("#extension-panel-mcp .mcp-history-row"); const openConsent = await; import { createRequire } from "node:module"; const axe = require("axe-core"); const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]; browser.execute(axe.source); window.axe.run(root, { runOnly: { type: "tag", values: tags } }); expectNoAxeViolations("#main-sidebar"); expectNoAxeViolations("#project-create-form"); expectNoAxeViolations(".provider-config-card"); button[aria-label="Accounts"]; $("#provider-api-key"); button[aria-label="Show API key"]; button[aria-label="Hide API key"]; apiKey.type === "password"; apiKey.type === "text"; submit.isEnabled() === false; focusedLabel = document.activeElement?.getAttribute("aria-label"); returnedFocusLabel = document.activeElement?.getAttribute("aria-label"); select[aria-label="Theme preference"]; select[aria-label="Motion preference"]; for (const value of ["light", "dark", "system"]); for (const value of ["reduced", "full", "system"]); document.documentElement.dataset.theme ?? "system"; document.documentElement.dataset.motionPreference; window.getComputedStyle(target).transitionDuration; window.matchMedia("(prefers-reduced-motion: reduce)").matches; motionProbe.durationMs <= 0.01; motionProbe.durationMs > 0.01; const originalTheme = await theme.getValue(); const originalMotion = await motion.getValue(); finally { restorePreferences(); } button[aria-label="Search"]; section[role="dialog"][aria-label="Search Xyloraq"]; button[aria-label="Projects"]; #project-create-form; resizes the sidebar with keyboard controls and persists width; xyloraq.sidebar-width; aria-valuemin; resizes the Terminal panel with keyboard controls and persists height; xyloraq.terminal-panel-height; changes Motion through Ctrl+K commands and restores the original preference; runMotionCommand(action.label, action.value); const originalLabel = actions.find((item) => item.value === originalMotion)?.label',
+    wdioE2eSpec: 'it("starts, streams output from, stops and closes a disposable Terminal PTY session"); invokeNativeCommand("create_project"); invokeNativeCommand("list_terminal_sessions"); invokeNativeCommand("stop_terminal_session"); invokeNativeCommand("close_terminal_session"); invokeNativeCommand("delete_project"); await browser.refresh(); selectByAttribute("value", "cmd"); echo XYLORAQ_TERMINAL_E2E_%RANDOM%; Command Prompt · running; Command Prompt · stopped; await rm(projectRoot, { recursive: true, force: true }); const cards = await $$("#extension-panel-mcp .mcp-server-card"); const inputs = await form.$$("input"); const textareas = await form.$$("textarea"); const toolRows = await $$("#extension-panel-mcp .mcp-tool-row"); const rows = await $$("#extension-panel-mcp .mcp-history-row"); const historyRows = await $$("#extension-panel-mcp .mcp-history-row"); const openConsent = await; import { createRequire } from "node:module"; const axe = require("axe-core"); const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]; browser.execute(axe.source); window.axe.run(root, { runOnly: { type: "tag", values: tags } }); expectNoAxeViolations("#main-sidebar"); expectNoAxeViolations("#project-create-form"); expectNoAxeViolations(".provider-config-card"); button[aria-label="Accounts"]; $("#provider-api-key"); button[aria-label="Show API key"]; button[aria-label="Hide API key"]; apiKey.type === "password"; apiKey.type === "text"; submit.isEnabled() === false; focusedLabel = document.activeElement?.getAttribute("aria-label"); returnedFocusLabel = document.activeElement?.getAttribute("aria-label"); select[aria-label="Theme preference"]; select[aria-label="Motion preference"]; for (const value of ["light", "dark", "system"]); for (const value of ["reduced", "full", "system"]); document.documentElement.dataset.theme ?? "system"; document.documentElement.dataset.motionPreference; window.getComputedStyle(target).transitionDuration; window.matchMedia("(prefers-reduced-motion: reduce)").matches; motionProbe.durationMs <= 0.01; motionProbe.durationMs > 0.01; const originalTheme = await theme.getValue(); const originalMotion = await motion.getValue(); finally { restorePreferences(); } button[aria-label="Search"]; section[role="dialog"][aria-label="Search Xyloraq"]; button[aria-label="Projects"]; #project-create-form; resizes the sidebar with keyboard controls and persists width; xyloraq.sidebar-width; aria-valuemin; resizes the Terminal panel with keyboard controls and persists height; xyloraq.terminal-panel-height; changes Motion through Ctrl+K commands and restores the original preference; runMotionCommand(action.label, action.value); const originalLabel = actions.find((item) => item.value === originalMotion)?.label',
+    nativeTerminal: 'fn shell_command(shell: &str) { "powershell"; "cmd"; "Unsupported shell. Choose PowerShell or Command Prompt." } ProcessGuard::attach(child.as_ref()); pub async fn stop_terminal_session(); pub fn close_terminal_session(); track_async("terminal", "session_start"); track_async("terminal", "session_stop");',
     mcpE2eFixture: 'switch (message.method) { case "initialize": case "tools/list": case "tools/call": name: "echo"; if (value.length > 256) return; xyloraq-e2e: }',
     wdioE2eWorkflow: "on:\\n  workflow_dispatch:\\nrun: npm ci; npm run build; cargo build --locked --manifest-path src-tauri/Cargo.toml; npm run test:e2e; uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; name: Xyloraq-P5-Visual-Captures-; path: test-results/screenshots/",
     dialogKeyboard: 'export function dismissDialogOnEscape(event) { if (event.key !== "Escape") return false; event.preventDefault(); event.stopPropagation(); return true; } export function trapDialogTab(event, dialog, activeElement) { if (event.key !== "Tab") return false; return dialog.querySelectorAll("button:not([disabled])"); }',
@@ -2192,6 +2216,9 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['MCP echo fixture can access the network', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture + ' fetch("https://example.invalid");' }],
     ['MCP echo fixture can spawn an extra process', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture + ' spawn("cmd.exe");' }],
     ['MCP echo fixture loses its bounded input', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture.replace('value.length > 256', 'false') }],
+    ['Terminal native E2E skips the real PTY stop path', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('invokeNativeCommand("stop_terminal_session")', '') }],
+    ['Terminal native E2E loses temporary project cleanup', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('invokeNativeCommand("delete_project")', '') }],
+    ['Terminal native shell accepts an unsupported executable', { ...fixture, nativeTerminal: fixture.nativeTerminal.replace('"Unsupported shell. Choose PowerShell or Command Prompt."', '') }],
     ['MCP E2E treats server cards as one element', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const cards = await $$("#extension-panel-mcp .mcp-server-card")', 'const cards = await $("#extension-panel-mcp .mcp-server-card")') }],
 
 
@@ -2255,6 +2282,7 @@ const errors = validateUiConsistency({
   workspacePersistence: read('src/lib/useWorkspacePersistence.ts'),
   paletteSearch: read('src/lib/paletteSearch.mjs'),
   terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
+  nativeTerminal: read('src-tauri/src/terminal.rs'),
   agentTasksPage: read('src/components/AgentTasksPage.tsx'),
   agentJournal: read('src/lib/agentJournal.ts'),
   computerControl: read('src/components/ComputerControlPanel.tsx'),
