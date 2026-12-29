@@ -1241,6 +1241,26 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('.mcp-launch-dialog-label { margin: 0; color: var(--text-muted); font-size: var(--type-metadata); font-weight: 800; letter-spacing: .45px; }')
     && styles.includes('.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }'),
     'Provider empty-state copy, Extensions descriptions and MCP consent metadata must use the shared readable type scale.');
+  requireCheck(styles.includes('.task-create-title strong, .task-approval-copy strong, .task-step-copy strong { color: var(--text-strong); font-size: var(--type-label); }')
+    && styles.includes('.agent-task-card > strong { color: var(--text-strong); font-size: var(--type-label); }')
+    && styles.includes('.task-goal-text { margin: 12px 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }')
+    && styles.includes('.mcp-detail-title h3 { margin: 0 0 3px; color: var(--text); font-size: var(--type-label); }')
+    && styles.includes('.computer-control-state strong { color: var(--text-strong); font-size: var(--type-label); }')
+    && styles.includes('.computer-empty-preview strong { color: var(--text-muted); font-size: var(--type-metadata); }')
+    && styles.includes('.sidebar-project { height: 33px; font-size: var(--type-metadata); }')
+    && styles.includes('.profile-copy strong { color: var(--text); font-size: var(--type-metadata); font-weight: 700; }')
+    && styles.includes('.context-title { color: var(--text); font-size: var(--type-metadata); font-weight: 700; }')
+    && styles.includes('.welcome-copy p { margin: 0 auto; max-width: 515px; color: var(--text-muted); font-size: var(--type-label); line-height: 1.7; }')
+    && styles.includes('.starter-card-copy strong { color: var(--text); font-size: var(--type-metadata); font-weight: 700; }')
+    && styles.includes('.message-author { margin-bottom: 7px; color: var(--text); font-size: var(--type-metadata); font-weight: 700; }')
+    && styles.includes('.message-text { color: var(--text); font-size: var(--type-label); line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }')
+    && styles.includes('.composer textarea { display: block; width: 100%; min-height: 37px; max-height: 180px; padding: 2px 2px 8px; resize: none; field-sizing: content; overflow-y: auto; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--type-label); line-height: 1.6; }')
+    && styles.includes('.provider-card-copy h3, .project-card-content h3 { margin: 0 0 4px; color: var(--text); font-size: var(--type-label); font-weight: 700; }')
+    && styles.includes('.project-create-card strong { color: var(--text); font-size: var(--type-metadata); }')
+    && styles.includes('.plugin-intro-card h3 { margin: 1px 0 5px; color: var(--text); font-size: var(--type-label); }')
+    && styles.includes('.search-modal-input-wrap input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--type-label); }'),
+    'Tasks, shell, Chat, MCP and Computer Control labels must share the semantic type scale.');
+
   requireCheck(styles.includes('.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text);')
     && styles.includes('.local-tag { padding: 3px 5px; border-radius: 4px; color: var(--accent-strong); background: var(--accent-soft);'),
     'Small visible eyebrow and local-status labels must use theme-aware high-contrast text tokens.');
@@ -1669,6 +1689,27 @@ if (!active) return null;
     readme: 'Open Accounts.',
   };
   fixture.rustLib = `tauri::generate_handler![\n${extractTypedTauriCommands(fixture.tauriCommands).join(",\n")}\n]`;
+  fixture.styles += `
+.task-create-title strong, .task-approval-copy strong, .task-step-copy strong { color: var(--text-strong); font-size: var(--type-label); }
+.agent-task-card > strong { color: var(--text-strong); font-size: var(--type-label); }
+.task-goal-text { margin: 12px 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mcp-detail-title h3 { margin: 0 0 3px; color: var(--text); font-size: var(--type-label); }
+.computer-control-state strong { color: var(--text-strong); font-size: var(--type-label); }
+.computer-empty-preview strong { color: var(--text-muted); font-size: var(--type-metadata); }
+.sidebar-project { height: 33px; font-size: var(--type-metadata); }
+.profile-copy strong { color: var(--text); font-size: var(--type-metadata); font-weight: 700; }
+.context-title { color: var(--text); font-size: var(--type-metadata); font-weight: 700; }
+.welcome-copy p { margin: 0 auto; max-width: 515px; color: var(--text-muted); font-size: var(--type-label); line-height: 1.7; }
+.starter-card-copy strong { color: var(--text); font-size: var(--type-metadata); font-weight: 700; }
+.message-author { margin-bottom: 7px; color: var(--text); font-size: var(--type-metadata); font-weight: 700; }
+.message-text { color: var(--text); font-size: var(--type-label); line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.composer textarea { display: block; width: 100%; min-height: 37px; max-height: 180px; padding: 2px 2px 8px; resize: none; field-sizing: content; overflow-y: auto; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--type-label); line-height: 1.6; }
+.provider-card-copy h3, .project-card-content h3 { margin: 0 0 4px; color: var(--text); font-size: var(--type-label); font-weight: 700; }
+.project-create-card strong { color: var(--text); font-size: var(--type-metadata); }
+.plugin-intro-card h3 { margin: 1px 0 5px; color: var(--text); font-size: var(--type-label); }
+.search-modal-input-wrap input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--type-label); }
+`;
+
   const unsafe = [
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Agent Tasks renders an accessible empty state")', '') }],
     ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Skills renders inactive, empty, warning and trust/preview states")', '') }],
@@ -1869,6 +1910,10 @@ if (!active) return null;
     ['undersized Provider empty-state copy', { ...fixture, styles: fixture.styles.replace('.provider-empty-state { min-height: 105px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-faint); font-size: var(--type-metadata); }', '.provider-empty-state { min-height: 105px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-faint); font-size: 9px; }') }],
     ['undersized Extensions empty-state description', { ...fixture, styles: fixture.styles.replace('.extension-empty-state p { max-width: 440px; margin: 0 0 4px; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.6; }', '.extension-empty-state p { max-width: 440px; margin: 0 0 4px; color: var(--text-muted); font-size: 9px; line-height: 1.6; }') }],
     ['undersized MCP consent metadata', { ...fixture, styles: fixture.styles.replace('.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }', '.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }') }],
+
+    ['undersized Task title typography', { ...fixture, styles: fixture.styles.replace('.task-create-title strong, .task-approval-copy strong, .task-step-copy strong { color: var(--text-strong); font-size: var(--type-label); }', '.task-create-title strong, .task-approval-copy strong, .task-step-copy strong { color: var(--text-strong); font-size: 10px; }') }],
+    ['hard-coded Sidebar metadata typography', { ...fixture, styles: fixture.styles.replace('.sidebar-project { height: 33px; font-size: var(--type-metadata); }', '.sidebar-project { height: 33px; font-size: 10px; }') }],
+    ['hard-coded Chat body typography', { ...fixture, styles: fixture.styles.replace('.message-text { color: var(--text); font-size: var(--type-label); line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }', '.message-text { color: var(--text); font-size: 11px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }') }],
 
     ['undersized Computer Control approval preview', { ...fixture, styles: fixture.styles.replace('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);', 'font: 500 10px/1.55 var(--font-family-sans);') }],
     ['undersized Computer Control discard target', { ...fixture, styles: fixture.styles.replace('min-width: 24px; min-height: 24px;', 'min-width: 18px; min-height: 18px;') }],
