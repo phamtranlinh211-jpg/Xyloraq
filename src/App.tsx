@@ -284,7 +284,7 @@ export default function App() {
   };
   const handleStopMessage = () => {
     recordUiEvent("stop_generation");
-    stopMessage();
+    return stopMessage();
   };
   const { handleWindowAction } = useWindowActions({ onToast: showToast });
 
