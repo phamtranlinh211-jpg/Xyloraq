@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture, nativeComputer, nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -1586,6 +1586,37 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && nativeDevtools.includes('PROPOSAL_LIFETIME_SECONDS'),
     'Terminal E2E must inspect only a disposable Git repository and run a known npm script only after the fixed, expiring native project-check approval is accepted.');
 
+  requireCheck(wdioE2eSpec.includes('captures the desktop, redacts UIA values, approves one-time input and honors Emergency Stop')
+    && wdioE2eSpec.includes('computer_inspect_ui_tree')
+    && wdioE2eSpec.includes('valueHidden')
+    && wdioE2eSpec.includes('computer_approve_action')
+    && wdioE2eSpec.includes('computer_capture_screen')
+    && wdioE2eSpec.includes('pendingActions, 0')
+    && computerControl.includes('data-action-id={prepared.id}')
+    && computerTargetFixture.includes('XYLORAQ_PRIVATE_INPUT_SHOULD_REDACT')
+    && computerTargetFixture.includes('SetForegroundWindow')
+    && nativeComputer.includes('pub async fn computer_capture_screen')
+    && nativeComputer.includes('pub async fn computer_inspect_ui_tree')
+    && nativeComputer.includes('pub fn computer_emergency_stop')
+    && nativeComputer.includes('take_pending_action')
+    && nativeComputer.includes('dispatch_gate'),
+    'Computer Control E2E must exercise a disposable foreground input target, screenshot/UIA redaction, one-shot approval, replay rejection and emergency-stop invalidation.');
+  requireCheck(wdioE2eSpec.includes('backs up, verifies, stages and cancels a disposable SQLite restore and checks Preview diagnostics')
+    && wdioE2eSpec.includes('Save Xyloraq database backup')
+    && wdioE2eSpec.includes('Verify a Xyloraq database backup')
+    && wdioE2eSpec.includes('Choose a verified Xyloraq database backup')
+    && wdioE2eSpec.includes('export_diagnostics')
+    && wdioE2eSpec.includes('cancel_staged_database_restore')
+    && windowsFileDialogFixture.includes('FindWindow("#32770", $DialogTitle)')
+    && windowsFileDialogFixture.includes('SendWait($FilePath)')
+    && nativeWorkspace.includes('track_async("database", "backup"')
+    && nativeWorkspace.includes('track_async("database", "backup_verify"')
+    && nativeWorkspace.includes('track_async("database", "restore_stage"')
+    && nativeWorkspace.includes('track_async("database", "restore_cancel"')
+    && nativeStorage.includes('VACUUM INTO ?')
+    && nativeStorage.includes('PRAGMA integrity_check')
+    && nativeStorage.includes('apply_staged_restore'),
+    'Database E2E must create and verify a standalone SQLite backup, stage/cancel restore with native dialogs and preserve integrity.');
   requireCheck(agentJournal.includes('export function groupToolExecutionsByStep')
     && agentJournal.includes('execution.stepId === step.id')
     && agentJournal.includes('execution.stepId === null || !knownStepIds.has(execution.stepId)')
@@ -1656,6 +1687,11 @@ if (process.argv.includes('--self-test')) {
     nativeProviders: 'pub async fn fetch_account_models; .timeout(common::bounded_page_limit()); pub fn bounded_page_limit() { Duration::from_secs(40) }; ProviderErrorKind::Timeout; pub async fn stream_chat; common::consume_sse; assistant-stream-delta;',
     nativeDevtools: 'fn git_diagnostic_args(operation: &str); "status", "--short", "--branch"; "diff", "--no-ext-diff", "--no-textconv"; "log", "-8"; pub async fn prepare_project_check; pub async fn run_prepared_project_check; .remove(&proposal_id); PROPOSAL_LIFETIME_SECONDS;',
     providerE2eFixture: 'export async function createProviderMockServer(); /v1/models; /v1/chat/completions; 45_000; text/event-stream; Bearer ${API_KEY}; modelMode = "timeout"; data: [DONE];',
+    nativeComputer: 'pub async fn computer_capture_screen; pub async fn computer_inspect_ui_tree; pub fn computer_emergency_stop; fn take_pending_action; dispatch_gate; MAX_SCREEN_PIXELS;',
+    nativeWorkspace: 'track_async("database", "backup"; track_async("database", "backup_verify"; track_async("database", "restore_stage"; track_async("database", "restore_cancel";',
+    nativeStorage: 'VACUUM INTO ?; PRAGMA integrity_check; async fn apply_staged_restore;',
+    computerTargetFixture: 'XYLORAQ_PRIVATE_INPUT_SHOULD_REDACT; SetForegroundWindow; FocusSignalPath;',
+    windowsFileDialogFixture: 'FindWindow("#32770", $DialogTitle); SendWait($FilePath);',
 
     mcpE2eFixture: 'switch (message.method) { case "initialize": case "tools/list": case "tools/call": name: "echo"; if (value.length > 256) return; xyloraq-e2e: }',
     wdioE2eWorkflow: "on:\\n  workflow_dispatch:\\nrun: npm ci; npm run build; cargo build --locked --manifest-path src-tauri/Cargo.toml; npm run test:e2e; uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; name: Xyloraq-P5-Visual-Captures-; path: test-results/screenshots/",
@@ -2300,6 +2336,10 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Provider E2E mock loses its streaming endpoint', { ...fixture, providerE2eFixture: fixture.providerE2eFixture.replace('/v1/chat/completions', '') }],
     ['Terminal E2E drops prepared-check approval before execution', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('button=Approve and run', '') }],
     ['Terminal native project-check approval is no longer one-shot', { ...fixture, nativeDevtools: fixture.nativeDevtools.replace('.remove(&proposal_id)', '') }],
+    ['Computer Control approval and Emergency Stop E2E is removed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('captures the desktop, redacts UIA values, approves one-time input and honors Emergency Stop', '') }],
+    ['Database backup and staged restore E2E is removed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('backs up, verifies, stages and cancels a disposable SQLite restore and checks Preview diagnostics', '') }],
+    ['Computer Control target no longer exercises foreground handoff', { ...fixture, computerTargetFixture: fixture.computerTargetFixture.replace('SetForegroundWindow', '') }],
+    ['Database restore source no longer stages a candidate', { ...fixture, nativeStorage: fixture.nativeStorage.replace('apply_staged_restore', '') }],
 
   ];
   const validFixtureErrors = validateUiConsistency(fixture);
@@ -2365,6 +2405,11 @@ const errors = validateUiConsistency({
   ].join("\\n"),
   nativeDevtools: read('src-tauri/src/devtools.rs'),
   providerE2eFixture: read('tests/fixtures/provider-http-server.mjs'),
+  nativeComputer: read('src-tauri/src/computer.rs'),
+  nativeWorkspace: read('src-tauri/src/workspace.rs'),
+  nativeStorage: read('src-tauri/src/storage/mod.rs'),
+  computerTargetFixture: read('tests/fixtures/computer-control-target.ps1'),
+  windowsFileDialogFixture: read('tests/fixtures/complete-windows-file-dialog.ps1'),
   agentTasksPage: read('src/components/AgentTasksPage.tsx'),
   agentJournal: read('src/lib/agentJournal.ts'),
   computerControl: read('src/components/ComputerControlPanel.tsx'),
