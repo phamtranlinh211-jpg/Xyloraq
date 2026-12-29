@@ -122,6 +122,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
     const saved = await invokeTyped(invoke, "save_provider_account", { input });
     const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
     setProviderAccounts(accounts);
+    setProviderAccountsError(null);
     try {
       await refreshProviderModels(saved);
     } catch (error) {
@@ -136,6 +137,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
     await invokeTyped(invoke, "remove_provider_account", { provider: account.provider, accountId: account.id });
     const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
     setProviderAccounts(accounts);
+    setProviderAccountsError(null);
     setModels((current) => current.filter((model) => model.accountId !== account.id));
     setModelErrorsByAccount((current) => {
       const next = { ...current };
@@ -155,6 +157,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
     await invokeTyped(invoke, "set_default_provider_account", { provider: account.provider, accountId: account.id });
     const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
     setProviderAccounts(accounts);
+    setProviderAccountsError(null);
   }, []);
 
   return {
