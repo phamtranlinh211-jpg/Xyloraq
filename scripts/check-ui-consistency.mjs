@@ -1202,6 +1202,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && skillsCatalog.includes('export function useSkillsCatalog')
     && skillsCatalog.includes('if (!runtimeReady || !isTauri()) return;')
     && skillsCatalog.includes('const [loading, setLoading] = useState(false);')
+    && skillsCatalog.includes('const refreshGenerationRef = useRef(0);')
+    && skillsCatalog.includes('const generation = ++refreshGenerationRef.current;')
+    && skillsCatalog.includes('if (generation !== refreshGenerationRef.current) return next;')
+    && skillsCatalog.includes('if (generation === refreshGenerationRef.current) setLoadError(errorText(error));')
+    && skillsCatalog.includes('if (generation === refreshGenerationRef.current) setLoading(false);')
     && skillsCatalog.includes('const [loadError, setLoadError] = useState<string | null>(null);')
     && skillsCatalog.includes('setLoading(true);')
     && skillsCatalog.includes('setLoadError(errorText(error));')
@@ -1793,6 +1798,13 @@ if (generation === providerAccountsGenerationRef.current) setProviderAccountsErr
 if (generation === providerAccountsGenerationRef.current) setProviderAccountsLoading(false);
 const accountsGeneration = nextProviderAccountsGeneration();
 `;
+  fixture.skillsCatalog += `
+const refreshGenerationRef = useRef(0);
+const generation = ++refreshGenerationRef.current;
+if (generation !== refreshGenerationRef.current) return next;
+if (generation === refreshGenerationRef.current) setLoadError(errorText(error));
+if (generation === refreshGenerationRef.current) setLoading(false);
+`;
 
   const unsafe = [
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Agent Tasks renders an accessible empty state")', '') }],
@@ -2076,6 +2088,8 @@ const accountsGeneration = nextProviderAccountsGeneration();
     ['MCP browser preview is represented as an empty server catalog', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('MCP requires the desktop app', 'No MCP servers configured') }],
     ['Skills browser preview incorrectly shows an empty catalog', { ...fixture, skillsPanel: fixture.skillsPanel.replace('if (!runtimeReady) return "Skills require the desktop app";', '') }],
     ['Skills load failure has no retry action', { ...fixture, skillsPanel: fixture.skillsPanel.replace('onClick={() => void onRetryLoad().catch(() => undefined)}', 'onClick={() => undefined') }],
+    ['Skills stale refresh can overwrite a newer catalog', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('if (generation !== refreshGenerationRef.current) return next;', 'if (false) return next;') }],
+    ['Skills stale refresh can clear a newer loading state', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('if (generation === refreshGenerationRef.current) setLoading(false);', 'setLoading(false);') }],
     ['Skills refresh hides its loading state', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('setLoading(true);', '') }],
     ['Skills refresh failure is silently converted to an empty catalog', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('setLoadError(errorText(error));', '') }],
 
