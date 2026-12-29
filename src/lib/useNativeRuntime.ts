@@ -57,6 +57,7 @@ export function useNativeRuntime({
         if (!core.isTauri()) {
           setWorkspaceLoadStatus("unavailable");
           setWorkspaceLoadError(null);
+          void refreshProviderAccounts().catch(() => undefined);
           return;
         }
         invoke = core.invoke;
@@ -68,6 +69,7 @@ export function useNativeRuntime({
           setRuntimeInfo(null);
           setWorkspaceLoadStatus("error");
           setWorkspaceLoadError(errorText(error));
+          void refreshProviderAccounts().catch(() => undefined);
         }
         return;
       }
