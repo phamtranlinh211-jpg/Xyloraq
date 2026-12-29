@@ -1194,15 +1194,34 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !pluginsPanel.includes('const [skills, setSkills')
     && skillsCatalog.includes('export function useSkillsCatalog')
     && skillsCatalog.includes('if (!runtimeReady || !isTauri()) return;')
+    && skillsCatalog.includes('const [loading, setLoading] = useState(false);')
+    && skillsCatalog.includes('const [loadError, setLoadError] = useState<string | null>(null);')
+    && skillsCatalog.includes('setLoading(true);')
+    && skillsCatalog.includes('setLoadError(errorText(error));')
+    && skillsCatalog.includes('finally {\\n      setLoading(false);')
     && skillsCatalog.includes('setScanWarnings(warnings);')
     && skillsCatalog.includes('await refreshSkills();')
     && skillsCatalog.includes('setSkillPermissions')
     && skillsCatalog.includes('setSkillPreview((current) => current?.skill.id === skill.id ? null : current)')
     && skillsPanel.includes('const [skillSearch, setSkillSearch] = useState("");')
     && skillsPanel.includes('if (!active) return null;')
+    && skillsPanel.includes('runtimeReady: boolean;')
+    && skillsPanel.includes('loadError: string | null;')
+    && skillsPanel.includes('onRetryLoad: () => Promise<SkillRecord[]>;')
+    && skillsPanel.includes('!runtimeReady ? (')
+    && skillsPanel.includes('Skills require the desktop app')
+    && skillsPanel.includes('loadError && skills.length === 0')
+    && skillsPanel.includes('Retry loading Skills')
+    && skillsPanel.includes('onRetryLoad().catch(() => undefined)')
     && skillsPanel.includes('loading && skills.length === 0')
     && skillsPanel.includes('aria-busy={loading}')
-    && pluginsPanel.includes('loading={skillsBusy}')
+    && pluginsPanel.includes('loading: skillsLoading')
+    && pluginsPanel.includes('loadError={skillsLoadError}')
+    && pluginsPanel.includes('onRetryLoad={refreshSkills}')
+    && pluginsPanel.includes('runtimeReady={runtimeReady}')
+    && componentTests.includes('Skills require the desktop app')
+    && componentTests.includes('Skill directory could not be read')
+    && componentTests.includes('Retry loading Skills')
     && componentTests.includes('loading: true,')
     && componentTests.includes('loading: false,')
     && skillsPanel.includes('Loading Skills catalog')
@@ -1682,11 +1701,13 @@ await invokeTyped(invoke, "remove_skill", { skillId: skill.id });
 setSkillPreview((current) => current?.skill.id === skill.id ? null : current);
 }`,
     skillsPanel: `import { useMemo, useState } from "react"; import type { SkillContent, SkillRecord } from "../lib/ipcTypes";
-export default function SkillsPanel({ active, skills, busy, loading, scanWarnings, preview, onScan, onPreview, onSetPermissions, onRemove, onClosePreview }) {
+export default function SkillsPanel({ active, runtimeReady, skills, busy, loading, loadError, scanWarnings, preview, onScan, onRetryLoad, onPreview, onSetPermissions, onRemove, onClosePreview }) {
 const [skillSearch, setSkillSearch] = useState("");
 if (!active) return null;
-<section className="extension-panel" aria-busy={loading}>{loading && skills.length === 0 ? "Loading Skills catalog" : "Skills catalog"}</section>
-<button onClick={() => void onScan()} disabled={busy}>Scan folders</button>
+if (!runtimeReady) return "Skills require the desktop app";
+<section className="extension-panel" aria-busy={loading}>{loading && skills.length === 0 ? "Loading Skills catalog" : loadError && skills.length === 0 ? "Skills catalog unavailable" : "Skills catalog"}</section>
+<button onClick={() => void onScan()} disabled={!runtimeReady || busy || loading}>Scan folders</button>
+<button onClick={() => void onRetryLoad().catch(() => undefined)}>Retry loading Skills</button>
 <input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} aria-label="Search skills" />
 <button onClick={() => void onPreview(skill)}>Preview</button>
 <button onClick={() => void onSetPermissions(skill, true, false)}>Trust</button>
@@ -2006,6 +2027,11 @@ if (!active) return null;
     ['Skills loading state is presented as a completed empty catalog', { ...fixture, skillsPanel: fixture.skillsPanel.replace('busy && skills.length === 0', 'false') }],
     ['Skills filtered-empty state cannot be recovered', { ...fixture, skillsPanel: fixture.skillsPanel.replace('onClick={() => setSkillSearch("")}', '') }],
     ['Skills catalog loading is not announced', { ...fixture, skillsPanel: fixture.skillsPanel.replace('role="status" aria-live="polite" aria-atomic="true"', 'role="note" aria-live="off"') }],
+    ['Skills browser preview incorrectly shows an empty catalog', { ...fixture, skillsPanel: fixture.skillsPanel.replace('if (!runtimeReady) return "Skills require the desktop app";', '') }],
+    ['Skills load failure has no retry action', { ...fixture, skillsPanel: fixture.skillsPanel.replace('onClick={() => void onRetryLoad().catch(() => undefined)}', 'onClick={() => undefined') }],
+    ['Skills refresh hides its loading state', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('setLoading(true);', '') }],
+    ['Skills refresh failure is silently converted to an empty catalog', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('setLoadError(errorText(error));', '') }],
+
     ['Skills catalog incorrectly uses global Extensions busy state', { ...fixture, skillsPanel: fixture.skillsPanel.replace('loading && skills.length === 0', 'busy && skills.length === 0') }],
     ['Skills panel busy state incorrectly follows MCP activity', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('loading={skillsBusy}', 'loading={mcpBusy}') }],
 
