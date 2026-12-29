@@ -896,6 +896,12 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('button=Clear search')
     && wdioE2eSpec.includes('initialSkillCards.length > 0')
     && wdioE2eSpec.includes('h3=No skills discovered')
+    && wdioE2eSpec.includes('const mcpTab = await $("#extension-tab-mcp")')
+    && wdioE2eSpec.includes('const originalToolRows = await $("#extension-panel-mcp .mcp-tool-row")')
+    && wdioE2eSpec.includes('input[aria-label="Filter MCP tools"]')
+    && wdioE2eSpec.includes('__xyloraq_e2e_filter_no_tool_match__')
+    && wdioE2eSpec.includes('h3=No matching tools')
+    && wdioE2eSpec.includes('button=Clear tool filter')
     && wdioE2eSpec.includes('previews redacted diagnostics without exporting the report')
     && wdioE2eSpec.includes('button=Preview report')
     && wdioE2eSpec.includes('role="region"][aria-label="Diagnostics report preview"]')
@@ -1087,6 +1093,16 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'The Extensions tablist must expose arrow/Home/End navigation, roving focus and linked tab panels.');
   requireCheck(pluginsPanel.includes('const { skills, busy: skillsBusy, refreshSkills')
     && pluginsPanel.includes('const busy = mcpBusy || skillsBusy;')
+    && pluginsPanel.includes('const [detailsBusy, setDetailsBusy] = useState(false);')
+    && pluginsPanel.includes('setDetailsBusy(true)')
+    && pluginsPanel.includes('setDetailsBusy(false)')
+    && pluginsPanel.includes('aria-busy={detailsBusy}')
+    && pluginsPanel.includes('Loading discovered tools')
+    && pluginsPanel.includes('tools.length > 0')
+    && pluginsPanel.includes('No matching tools')
+    && pluginsPanel.includes('onClick={() => setToolQuery("")}')
+    && pluginsPanel.includes('Clear tool filter')
+    && pluginsPanel.includes('No tools were discovered for this server')
     && pluginsPanel.includes('Promise.all([refreshServers(), refreshSkills()])')
     && pluginsPanel.includes('<SkillsPanel\n          active={tab === "skills"}')
     && !/\{tab === "skills" && <SkillsPanel/.test(pluginsPanel)
@@ -1822,6 +1838,11 @@ if (!active) return null;
     ['Skills loading state is presented as a completed empty catalog', { ...fixture, skillsPanel: fixture.skillsPanel.replace('busy && skills.length === 0', 'false') }],
     ['Skills filtered-empty state cannot be recovered', { ...fixture, skillsPanel: fixture.skillsPanel.replace('onClick={() => setSkillSearch("")}', '') }],
     ['Skills catalog loading is not announced', { ...fixture, skillsPanel: fixture.skillsPanel.replace('role="status" aria-live="polite" aria-atomic="true"', 'role="note" aria-live="off"') }],
+    ['MCP filtered-empty state cannot be recovered', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('onClick={() => setToolQuery("")}', '') }],
+    ['MCP tool loading state is not exposed', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-busy={detailsBusy}', '') }],
+    ['MCP filtered-empty state is shown as disconnected guidance', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('No matching tools', 'Connect the server to discover tools') }],
+    ['Tauri E2E removes MCP tool-filter recovery coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('button=Clear tool filter', '') }],
+
 
     ['Tauri E2E removes the Diagnostics preview privacy assertions', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('report.privacy.credentialsIncluded, false', '') }],
     ['Tauri E2E removes the Skills keyboard axe audit', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations("#extension-panel-skills", "Agent Skills tab panel");', '') }],
