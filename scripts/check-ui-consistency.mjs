@@ -2166,7 +2166,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['MCP dialog has no stable focus fallback', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('restoreFocus(returnTarget, mcpServerDetailRef.current)', 'returnTarget?.focus()') }],
     ['Search dialog has no title-bar fallback', { ...fixture, searchPaletteHook: fixture.searchPaletteHook.replace('titlebar-search-button', 'missing-search-button') }],
     ['Search Palette result groups lose accessible labels', { ...fixture, searchPalette: fixture.searchPalette.replace('aria-labelledby="search-actions-heading"', '') }],
-    ['Search Palette dialog no longer describes keyboard help', { ...fixture, searchPalette: fixture.searchPalette.replace('aria-describedby="search-result-announcement search-keyboard-help"', '') }],
+    ['Search Palette dialog no longer describes keyboard help', { ...fixture, searchPalette: fixture.searchPalette.replaceAll('aria-describedby="search-result-announcement search-keyboard-help"', '') }],
     ['Search Palette input loses its result relationship', { ...fixture, searchPalette: fixture.searchPalette.replace('aria-controls="search-modal-result-list"', '') }],
     ['palette result count not announced', { ...fixture, app: fixture.app.replace('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true"', 'className="search-result-announcement"') }],
     ['palette result count omits conversations', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replace('filteredSearchProjects.length + filteredSearchConversations.length', 'filteredSearchProjects.length') }],
