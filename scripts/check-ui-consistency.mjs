@@ -614,6 +614,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && secondaryPage.includes('accountsLoading={providerAccountsLoading}')
     && secondaryPage.includes('onRetryAccounts={onRetryProviderAccounts}')
     && providerHubPanel.includes('aria-busy={accountsLoading}')
+    && providerHubPanel.includes('accountsLoading ? (')
     && providerHubPanel.includes('Loading saved provider accounts')
     && providerHubPanel.includes('Saved account list unavailable')
     && providerHubPanel.includes('Retry account list')
