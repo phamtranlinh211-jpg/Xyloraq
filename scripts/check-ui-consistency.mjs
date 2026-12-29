@@ -1169,7 +1169,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && agentTasksPage.includes('hidden={!showCreate}'),
     'The task-creation disclosure must expose expanded state, reference a stable hidden form and label it from its heading.');
   requireCheck(pluginsPanel.includes('aria-expanded={showServerForm}')
-    && pluginsPanel.includes('aria-controls="mcp-server-config-form"')
+    && pluginsPanel.split('aria-controls="mcp-server-config-form"').length - 1 >= 2
     && pluginsPanel.includes('<form id="mcp-server-config-form"')
     && pluginsPanel.includes('hidden={!showServerForm}')
     && pluginsPanel.includes('aria-pressed={selectedServerId === server.id}')
@@ -2293,7 +2293,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
 ['Tasks E2E can submit instead of cancelling the create form', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('await createForm.$("button=Cancel").click();', '') }],
     ['task-create disclosure loses expanded state', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-expanded={showCreate}', '') }],
         ['task-create disclosure target is removed', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('id="agent-task-create-form"', 'id="task-form"') }],
-        ['MCP Add server disclosure loses controls relationship', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-controls="mcp-server-config-form"', '') }],
+        ['MCP Add server disclosure loses controls relationship', { ...fixture, pluginsPanel: fixture.pluginsPanel.replaceAll('aria-controls="mcp-server-config-form"', '') }],
     ['MCP launch dialog no longer closes on Escape', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('event.key === "Escape"', 'event.key === "Enter"') }],
         ['MCP selected server state is no longer exposed', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-pressed={selectedServerId === server.id}', '') }],
         ['model selector no longer announces selected model', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('AI model:', '') }],
