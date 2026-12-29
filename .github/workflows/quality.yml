@@ -27,6 +27,7 @@ jobs:
       - name: Verify pinned npm version
         run: test "$(npm --version)" = "10.9.2"
       - run: npm ci --no-audit --no-fund
+      - run: npm run test:components
       - run: npm run check:security-config
       - run: npm run check:diagnostics-logging
       - run: npm run test:diagnostics-logging
