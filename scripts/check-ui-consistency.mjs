@@ -885,6 +885,21 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('document.activeElement?.getAttribute("aria-label")')
     && wdioE2eSpec.includes('select[aria-label="Theme preference"]')
     && wdioE2eSpec.includes('select[aria-label="Motion preference"]')
+    && wdioE2eSpec.includes('keeps Extensions tabs keyboard-operable and Skills search local')
+    && wdioE2eSpec.includes('$("#extension-tab-skills")')
+    && wdioE2eSpec.includes('await browser.keys("ArrowRight")')
+    && wdioE2eSpec.includes('input[aria-label="Search skills"]')
+    && wdioE2eSpec.includes('__xyloraq_e2e_filter_no_match__')
+    && wdioE2eSpec.includes('expectNoAxeViolations("#extension-panel-skills", "Agent Skills tab panel")')
+    && wdioE2eSpec.includes('previews redacted diagnostics without exporting the report')
+    && wdioE2eSpec.includes('button=Preview report')
+    && wdioE2eSpec.includes('role="region"][aria-label="Diagnostics report preview"]')
+    && wdioE2eSpec.includes('report.storage.integrityCheck, "not_run"')
+    && wdioE2eSpec.includes('report.providerConnectivity, "not_probed"')
+    && wdioE2eSpec.includes('report.privacy.credentialsIncluded, false')
+    && wdioE2eSpec.includes('expectedEventKeys')
+    && wdioE2eSpec.includes('button=Confirm & export report')
+    && wdioE2eSpec.includes('button=Close preview')
     && wdioE2eSpec.includes('button[aria-label="Accounts"]')
     && wdioE2eSpec.includes('$("#provider-api-key")')
     && wdioE2eSpec.includes('button[aria-label="Show API key"]')
@@ -1108,6 +1123,13 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: var(--type-metadata);')
     && styles.includes('.computer-approval-preview') && styles.includes('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);'),
     'Visible version, eyebrow and Computer Control approval text must use the shared readable metadata type token.');
+  requireCheck(styles.includes('.provider-empty-state { min-height: 105px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-faint); font-size: var(--type-metadata); }')
+    && styles.includes('.provider-empty-state strong { color: var(--text); font-size: var(--type-label); }')
+    && styles.includes('.extension-empty-state p { max-width: 440px; margin: 0 0 4px; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.6; }')
+    && styles.includes('.mcp-launch-dialog-heading small { color: var(--text-muted); font-size: var(--type-metadata); overflow-wrap: anywhere; }')
+    && styles.includes('.mcp-launch-dialog-label { margin: 0; color: var(--text-muted); font-size: var(--type-metadata); font-weight: 800; letter-spacing: .45px; }')
+    && styles.includes('.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }'),
+    'Provider empty-state copy, Extensions descriptions and MCP consent metadata must use the shared readable type scale.');
   requireCheck(styles.includes('.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text);')
     && styles.includes('.local-tag { padding: 3px 5px; border-radius: 4px; color: var(--accent-strong); background: var(--accent-soft);'),
     'Small visible eyebrow and local-status labels must use theme-aware high-contrast text tokens.');
@@ -1732,6 +1754,10 @@ if (!active) return null;
     ['dark theme text token below AA contrast', { ...fixture, styles: fixture.styles.replace('--text-muted: #a3b0c2;', '--text-muted: #728096;') }],
     ['hard-coded LOCAL badge contrast color', { ...fixture, styles: fixture.styles.replace('color: var(--accent-strong); background: var(--accent-soft); font-size: var(--type-metadata);', 'color: #5d83c9; background: var(--accent-soft); font-size: var(--type-metadata);') }],
     ['undersized eyebrow label', { ...fixture, styles: fixture.styles.replace('.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: var(--type-metadata); }', '.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: 9px; }') }],
+    ['undersized Provider empty-state copy', { ...fixture, styles: fixture.styles.replace('color: var(--text-faint); font-size: var(--type-metadata); }', 'color: var(--text-faint); font-size: 9px; }') }],
+    ['undersized Extensions empty-state description', { ...fixture, styles: fixture.styles.replace('.extension-empty-state p { max-width: 440px; margin: 0 0 4px; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.6; }', '.extension-empty-state p { max-width: 440px; margin: 0 0 4px; color: var(--text-muted); font-size: 9px; line-height: 1.6; }') }],
+    ['undersized MCP consent metadata', { ...fixture, styles: fixture.styles.replace('.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }', '.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }') }],
+
     ['undersized Computer Control approval preview', { ...fixture, styles: fixture.styles.replace('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);', 'font: 500 10px/1.55 var(--font-family-sans);') }],
     ['undersized Computer Control discard target', { ...fixture, styles: fixture.styles.replace('min-width: 24px; min-height: 24px;', 'min-width: 18px; min-height: 18px;') }],
     ['unnamed Computer Control discard action', { ...fixture, computerControl: fixture.computerControl.replace('aria-label="Discard prepared action"', '') }],
@@ -1781,6 +1807,10 @@ if (!active) return null;
     ['Tasks E2E no longer verifies the create form stays closed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('createTask.getAttribute("aria-expanded"), "false"', 'createTask.getAttribute("aria-expanded"), "true"') }],
     ['Computer Control E2E loses its safe-default axe audit', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations(".computer-page", "Computer Control default state");', '') }],
     ['Computer Control E2E allows a prepared action while disabled', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('assert.equal(await prepare.isEnabled(), false)', 'assert.equal(await prepare.isEnabled(), true)') }],
+    ['Tauri E2E removes Extensions tab and Skills filter coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('keeps Extensions tabs keyboard-operable and Skills search local', '') }],
+    ['Tauri E2E removes the Diagnostics preview privacy assertions', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('report.privacy.credentialsIncluded, false', '') }],
+    ['Tauri E2E removes the Skills keyboard axe audit', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('expectNoAxeViolations("#extension-panel-skills", "Agent Skills tab panel");', '') }],
+    ['Tauri E2E removes the no-export preview close step', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('await closeButton.click();', '') }],
     ['Tauri E2E visual captures are not uploaded as artifacts', { ...fixture, wdioE2eWorkflow: fixture.wdioE2eWorkflow.replace('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9', '') }],
   ];
   const validFixtureErrors = validateUiConsistency(fixture);
