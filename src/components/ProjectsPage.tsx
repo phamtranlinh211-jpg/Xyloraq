@@ -75,7 +75,7 @@ export default function ProjectsPage({
   if (!active) return null;
 
   return (
-    <>
+    <div className="projects-page-content" aria-busy={loadStatus === "loading"}>
       <div className="section-toolbar">
         <div className="toolbar-label">{loadStatus === "loading" ? "Loading saved projects…" : loadStatus === "error" ? "Projects unavailable" : `${projects.length} saved project${projects.length === 1 ? "" : "s"} · Local metadata`}</div>
         <button className="primary-button" type="button" onClick={() => setProjectFormOpen((open) => !open)} aria-expanded={projectFormOpen} aria-controls="project-create-form" disabled={!runtimeReady || loadStatus !== "ready"}>
@@ -151,6 +151,6 @@ export default function ProjectsPage({
         </PageEmptyState>
       )}
       <div className="subtle-note"><HardDrive size={15} /> Project records are stored locally. Registering a folder does not grant an AI agent file access.</div>
-    </>
+    </div>
   );
 }
