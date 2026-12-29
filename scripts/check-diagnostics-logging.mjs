@@ -66,6 +66,15 @@ function validate(source) {
     && source.diagnostics.includes("rfd::FileDialog::new()")
     && source.diagnostics.includes("if content.len() > 512 * 1024"),
   "Diagnostics export must require explicit confirmation, use a native save dialog and enforce a report size limit.");
+  requireCheck(source.diagnostics.includes("fn write_diagnostics_report(")
+    && source.diagnostics.includes(".create_new(true)")
+    && source.diagnostics.includes(".and_then(|_| file.sync_all())")
+    && source.diagnostics.includes("write_diagnostics_report(&destination, &content)?")
+    && !source.diagnostics.includes("std::fs::write(&destination, content)"),
+  "Diagnostics export must create a new file atomically, flush it to disk and refuse to overwrite an existing path.");
+  requireCheck(source.diagnostics.includes("fn safe_events_are_uuid_correlated_and_reject_unlisted_metadata()")
+    && source.diagnostics.includes("fn diagnostics_export_writer_never_overwrites_an_existing_file()"),
+  "Rust regression tests must cover UUID/allow-list logging and no-clobber diagnostics export.");
   requireCheck(source.settings.includes('window.confirm(')
     && source.settings.includes('"get_diagnostics_preview"')
     && source.settings.includes('"export_diagnostics"')
@@ -231,6 +240,8 @@ if (process.argv.includes("--self-test")) {
     ["Stable release omits SBOM generation", { ...source, releaseWorkflow: source.releaseWorkflow.replace("anchore/sbom-action@", "attacker/sbom-action@") }],
     ["Stable release skips provenance verification", { ...source, releaseWorkflow: source.releaseWorkflow.replace("gh attestation verify", "echo skipped") }],
     ["Checksum finalizer omits SHA-256", { ...source, checksum: source.checksum.replace('createHash("sha256")', 'createHash("md5")') }],
+    ["Diagnostics export can overwrite an existing file", { ...source, diagnostics: source.diagnostics.replace(".create_new(true)", ".create(true)") }],
+    ["Diagnostics export skips flushing the report to disk", { ...source, diagnostics: source.diagnostics.replace(".and_then(|_| file.sync_all())", ".and_then(|_| Ok(()))") }],
   ];
   for (const [label, candidate] of fixtures) {
     if (validate(candidate).length === 0) {
