@@ -2382,7 +2382,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Projects remain creatable before local data is ready', { ...fixture, projectsPage: fixture.projectsPage.replace('disabled={!runtimeReady || loadStatus !== "ready"}', '') }],
     ['Library loading state appears as an empty file-reference list', { ...fixture, libraryPage: fixture.libraryPage.replaceAll('loadStatus === "loading" ? (', 'false ? (').replaceAll('Loading local Library metadata…', '') }],
     ['Library allows imports before local data is ready', { ...fixture, libraryPage: fixture.libraryPage.replaceAll('disabled={libraryBusy || loadStatus !== "ready"}', '') }],
-    ['Workspace load failure is not exposed to feature pages', { ...fixture, nativeRuntimeHook: fixture.nativeRuntimeHook.replace('setWorkspaceLoadStatus("error")', '') }],
+    ['Workspace load failure is not exposed to feature pages', { ...fixture, nativeRuntimeHook: fixture.nativeRuntimeHook.replaceAll('setWorkspaceLoadStatus("error")', '') }],
     ['Projects form disclosure loses expanded state', { ...fixture, projectsPage: fixture.projectsPage.replaceAll('aria-expanded={projectFormOpen}', '') }],
     ['Library component test drops metadata-only coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Library keeps file references metadata-only\")', '') }],
     ['project permissions can enable controls before native state loads', { ...fixture, projectPermissionPanel: fixture.projectPermissionPanel.replace('disabled={!runtimeReady || !permissions || busy}', '') }],
