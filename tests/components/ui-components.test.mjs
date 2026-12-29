@@ -753,7 +753,10 @@ test("Projects keeps its creation disclosure target mounted and linked to its he
   const props = {
     active: true,
     projects: [],
-    runtimeReady: false,
+    loadStatus: "ready",
+    loadError: null,
+    onRetryLoad: async () => {},
+    runtimeReady: true,
     onToast: () => {},
     onChooseProjectFolder: async () => null,
     onCreateProject: async () => { throw new Error("Unexpected render-time project creation"); },
@@ -763,6 +766,27 @@ test("Projects keeps its creation disclosure target mounted and linked to its he
 
   assert.match(markup, /No projects yet/);
   assert.match(markup, /Registering a folder does not grant an AI agent file access/);
+
+  const loadingMarkup = renderToStaticMarkup(React.createElement(ProjectsPage, { ...props, loadStatus: "loading" }));
+  assert.match(loadingMarkup, /Loading saved projects/);
+  assert.doesNotMatch(loadingMarkup, /No projects yet/);
+  assert.match(loadingMarkup, /role="status" aria-live="polite"/);
+
+  const errorMarkup = renderToStaticMarkup(React.createElement(ProjectsPage, {
+    ...props,
+    loadStatus: "error",
+    loadError: "Project database unavailable",
+  }));
+  assert.match(errorMarkup, /Projects couldn't be loaded/);
+  assert.match(errorMarkup, /Project database unavailable/);
+  assert.match(errorMarkup, /Retry loading projects/);
+
+  const unavailableMarkup = renderToStaticMarkup(React.createElement(ProjectsPage, {
+    ...props,
+    runtimeReady: false,
+    loadStatus: "unavailable",
+  }));
+  assert.match(unavailableMarkup, /Projects require the desktop app/);
   assert.match(markup, /aria-expanded="false"[^>]*aria-controls="project-create-form"/);
   assert.match(markup, /id="project-create-form"[^>]*aria-labelledby="project-create-title"[^>]*hidden=""/);
   assert.match(markup, /id="project-create-title"/);
@@ -773,6 +797,9 @@ test("Library keeps file references metadata-only in empty and populated states"
   const props = {
     active: true,
     attachments: [],
+    loadStatus: "ready",
+    loadError: null,
+    onRetryLoad: async () => {},
     onToast: () => {},
     onImportFiles: async () => {},
     onRemoveAttachment: async () => {},
@@ -780,6 +807,23 @@ test("Library keeps file references metadata-only in empty and populated states"
   const emptyMarkup = renderToStaticMarkup(React.createElement(LibraryPage, props));
   assert.match(emptyMarkup, /Metadata only/);
   assert.match(emptyMarkup, /files are not copied, indexed or uploaded to an AI provider/);
+
+  const loadingMarkup = renderToStaticMarkup(React.createElement(LibraryPage, { ...props, loadStatus: "loading" }));
+  assert.match(loadingMarkup, /Loading local Library metadata/);
+  assert.doesNotMatch(loadingMarkup, /Your library starts here/);
+  assert.match(loadingMarkup, /role="status" aria-live="polite"/);
+
+  const errorMarkup = renderToStaticMarkup(React.createElement(LibraryPage, {
+    ...props,
+    loadStatus: "error",
+    loadError: "Library database unavailable",
+  }));
+  assert.match(errorMarkup, /Library couldn't be loaded/);
+  assert.match(errorMarkup, /Library database unavailable/);
+  assert.match(errorMarkup, /Retry loading Library/);
+
+  const unavailableMarkup = renderToStaticMarkup(React.createElement(LibraryPage, { ...props, loadStatus: "unavailable" }));
+  assert.match(unavailableMarkup, /Library requires the desktop app/);
   assert.match(emptyMarkup, /Original files stay in place/);
   assert.match(emptyMarkup, /Local metadata/);
   assert.equal(renderToStaticMarkup(React.createElement(LibraryPage, { ...props, active: false })), "");
