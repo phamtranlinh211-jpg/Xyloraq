@@ -820,6 +820,15 @@ test("Projects keeps its creation disclosure target mounted and linked to its he
   assert.match(errorMarkup, /Project database unavailable/);
   assert.match(errorMarkup, /Retry loading projects/);
 
+  const bootstrapErrorMarkup = renderToStaticMarkup(React.createElement(ProjectsPage, {
+    ...props,
+    runtimeReady: false,
+    loadStatus: "error",
+    loadError: "Runtime metadata request failed",
+  }));
+  assert.match(bootstrapErrorMarkup, /Runtime metadata request failed/);
+  assert.match(bootstrapErrorMarkup, /Retry loading projects/);
+
   const unavailableMarkup = renderToStaticMarkup(React.createElement(ProjectsPage, {
     ...props,
     runtimeReady: false,
