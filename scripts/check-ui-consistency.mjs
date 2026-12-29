@@ -1680,10 +1680,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     '@import "./feature-styles.css";',
     '@import "./motion-accessibility.css";',
   ];
+  const styleEntryLines = stylesEntry.trim().split(/\r?\n/);
+  const optionalFeatureStyleImports = ['@import "./chat-markdown.css";'];
+  const hasOnlyApprovedStyleLayers = styleEntryLines.length === expectedStyleImports.length
+    || (styleEntryLines.length === expectedStyleImports.length + 1
+      && optionalFeatureStyleImports.includes(styleEntryLines.at(-1)));
   requireCheck(expectedStyleImports.every((entry) => stylesEntry.includes(entry))
     && expectedStyleImports.every((entry, index) => index === 0 || stylesEntry.indexOf(expectedStyleImports[index - 1]) < stylesEntry.indexOf(entry))
-    && stylesEntry.trim().split(/\r?\n/).length === expectedStyleImports.length,
-    'The stylesheet entrypoint must import the four consolidated layers in their original cascade order.');
+    && hasOnlyApprovedStyleLayers,
+    'The stylesheet entrypoint must retain the four consolidated layers in their original order; only an approved feature layer may follow them.');
   requireCheck(styles.includes('--motion-fast: 120ms;')
     && styles.includes('--motion-normal: 160ms;')
     && styles.includes('--motion-slow: 220ms;')
@@ -2135,6 +2140,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   };
 
   const unsafe = [
+    ['Stylesheet entrypoint adds an unapproved import', { ...fixture, stylesEntry: fixture.stylesEntry + '\n@import "./unreviewed-feature.css";' }],
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replaceAll('test("Agent Tasks renders an accessible empty state")', '') }],
     ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replaceAll('test("Skills renders inactive, empty, warning and trust/preview states")', '') }],
     ['component TSX runtime no longer resolves extensionless relative imports', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('specifier.endsWith(".mjs")', 'false') }],
