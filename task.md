@@ -2602,7 +2602,7 @@ Acceptance:
 
 ### P5 coverage reconciliation
 - [x] The authored component/logic/SSR suite now contains 20 test declarations.
-- [x] The manual Windows Tauri E2E suite now contains 18 journey declarations, including Sidebar/Terminal resize, Ctrl+K Motion commands, Projects/Library hydration, Provider loading, Extensions/Skills and MCP filter recovery, MCP consent cancellation, and Diagnostics privacy preview.
+- [~] The manual Windows Tauri E2E suite now contains 19 authored journey declarations, including a disposable local MCP process handshake, explicit trust/enable, one-shot tool approval/result verification, disconnect and cleanup. The suite remains unexecuted.
 - [!] All new and existing tests/checkers/builds/typechecks/workflows remain deferred to the single consolidated verification pass. No test or workflow was executed for this follow-up.
 
 
@@ -2648,3 +2648,13 @@ Acceptance:
 - [!] Keep visual confirmation of tokenized surfaces, wrapped toolbars, persisted sidebar resizing and page-specific layouts in the consolidated Windows acceptance pass. No visual/runtime checks were run during this source pass.
 
 **Boundary:** these changes close the identified source gaps for compact repeated radii and contextual page commands. They do not close the remaining P2 page workflow polish (Chat streaming perception, Agent timeline/history grouping, Terminal diagnostics presentation, Computer Control safety review) or Windows DPI/Narrator acceptance.
+
+### P5 slice 24 — Disposable MCP process and one-shot approval E2E — 29/12/2026
+- [x] Add `tests/fixtures/mcp-echo-server.mjs`, a local stdio JSON-RPC fixture that supports MCP initialize, ping, tools/list and a single bounded `echo` tool. It performs no network or file operations and launches no child process.
+- [x] Add a manual Windows WebDriver journey that creates a disposable server configuration using the current Node executable and the fixture path, then inspects the exact command/argv in the existing launch-consent dialog before starting it.
+- [x] Verify the actual MCP initialize/tool-discovery lifecycle, user-controlled Trust and Enable transitions, exact argument review, one-shot Allow & run approval, deterministic result content, disconnect and removal of the temporary configuration.
+- [x] Add source-checker contracts and negative fixtures for the MCP journey, fixture methods and WebDriver collection selectors.
+- [!] The journey is authored only. Do not count it as a passing native test until the manual Windows WebView2/tauri-driver workflow is run and its artifact reviewed.
+- [!] Keep the broader Agent/provider/Terminal/Computer Control/database/updater acceptance items listed below open; this fixture does not prove those separate workflows.
+
+**Boundary:** only a local deterministic echo method is executed, only after the user-approval control is activated in the test. The fixture uses no API key, remote endpoint, host file operation or shell command. The source has not been executed in this session.
