@@ -506,7 +506,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && nativeRuntimeHook.includes('invokeTyped(invoke, "get_runtime_info", {})')
     && nativeRuntimeHook.includes('invokeTyped(invoke, "get_storage_status", {})')
     && nativeRuntimeHook.includes('invokeTyped(invoke, "load_conversation", {')
-    && nativeRuntimeHook.includes('>("recover_agent_runtime")')
+    && nativeRuntimeHook.includes('invokeTyped(invoke, "recover_agent_runtime", {})')
     && nativeRuntimeHook.includes('invokeTyped(invoke, "get_provider_status", {})')
     && nativeRuntimeHook.includes('return () => { active = false; }')
     && persistedMessageMapper.includes('export function mapPersistedMessages(data: ConversationData): ChatMessage[]')
@@ -607,9 +607,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && providerHubPanel.includes('Loading saved provider accounts')
     && providerHubPanel.includes('Saved account list unavailable')
     && providerHubPanel.includes('Retry account list')
-    && providerAccountsHook.includes('setProviderAccounts(accounts);\n    setProviderAccountsError(null);\n    try {')
-    && providerAccountsHook.includes('setProviderAccounts(accounts);\n    setProviderAccountsError(null);\n    setModels(')
-    && providerAccountsHook.includes('setProviderAccounts(accounts);\n    setProviderAccountsError(null);\n  }, []);')
+    && providerAccountsHook.includes('setProviderAccountsLoading(true);\n    setProviderAccountsError(null);')
+    && providerAccountsHook.includes('for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId);')
+    && providerAccountsHook.includes('setProviderAccounts(accounts);\n      setProviderAccountsLoading(false);')
+    && providerAccountsHook.includes('if (generation === providerAccountsGenerationRef.current) setProviderAccountsLoading(false);'))
     && componentTests.includes('Loading saved provider accounts')
     && componentTests.includes('Credential store unavailable')
     && providerAccountsHook.includes('const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map())')
@@ -620,7 +621,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && providerAccountsHook.includes('await invokeTyped(invoke, "remove_provider_account", {')
     && providerAccountsHook.includes('await invokeTyped(invoke, "set_default_provider_account", {'),
     'Provider accounts, model loading/errors and generation-guarded catalog refresh must be owned by the provider domain hook.');
-  requireCheck(app.includes('import { useWorkspacePersistence } from "./lib/useWorkspacePersistence";')
+  requireCheck(app.includes('import { resolveInitialWorkspaceSelection, useWorkspacePersistence } from "./lib/useWorkspacePersistence";')
     && app.includes('useWorkspacePersistence({ activeProjectId, activeConversationId, restoreComplete: workspaceRestoreComplete });')
     && nativeRuntimeHook.includes('resolveInitialWorkspaceSelection(projectList, conversationList)')
     && nativeRuntimeHook.includes('if (!active) return;\\n        setWorkspaceRestoreComplete(true);')
@@ -715,14 +716,14 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && searchPaletteHook.includes('searchInputRef.current?.focus()')
     && searchPaletteHook.includes('activeDialog.addEventListener("keydown", keepFocusInside)')
     && searchPaletteHook.includes('activeDialog.removeEventListener("keydown", keepFocusInside)')
-    && searchPaletteHook.includes('event.key === "Escape"')
+    && searchPaletteHook.includes('dismissDialogOnEscape(event, () => setSearchOpen(false), true)')
     && searchPaletteHook.includes('event.key === "ArrowDown"')
     && searchPaletteHook.includes('event.key === "ArrowUp"')
     && searchPaletteHook.includes('event.key === "Home"')
     && searchPaletteHook.includes('event.key === "End"')
     && searchPaletteHook.includes('event.key === "Enter"')
-    && searchPaletteHook.includes('event.key !== "Tab"')
-    && searchPaletteHook.includes('if (returnTarget?.isConnected) returnTarget.focus();'),
+    && searchPaletteHook.includes('trapDialogTab(event, activeDialog, document.activeElement)')
+    && searchPaletteHook.includes('restoreFocus(returnTarget, document.getElementById("titlebar-search-button"))'),
     'Search Palette state, keyboard navigation, focus trap and return-focus lifecycle must be owned by useSearchPalette.');
   requireCheck(searchPaletteHook.includes('button[data-search-result="true"]:not([disabled])')
     && searchPaletteHook.includes('event.key === "ArrowDown"')
@@ -794,9 +795,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && paletteSearch.includes('.sort((left, right) => right.score - left.score || left.index - right.index)')
     && searchPaletteModel.includes('const normalizedSearchQuery = normalizePaletteText(query)')
     && searchPaletteModel.includes('rankPaletteItems(pageEntries')
-    && searchPaletteModel.includes('rankPaletteItems(projects')
-    && searchPaletteModel.includes('rankPaletteItems(conversations')
-    && searchPaletteModel.includes('rankPaletteItems(actions')
+    && /rankPaletteItems\(\s*projects/.test(searchPaletteModel)
+    && /rankPaletteItems\(\s*conversations/.test(searchPaletteModel)
+    && /rankPaletteItems\(\s*actions/.test(searchPaletteModel)
     && /const filteredSearchProjects = normalizedSearchQuery\s*\?/.test(searchPaletteModel)
     && searchPaletteModel.includes('(project) => [project.name, project.rootPath]')
     && /const filteredSearchConversations = normalizedSearchQuery\s*\?/.test(searchPaletteModel)
@@ -865,10 +866,28 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && searchPaletteActionsHook.includes('setThemePreference("light")')
     && searchPaletteActionsHook.includes('setThemePreference("dark")')
     && searchPaletteActionsHook.includes('setThemePreference("system")')
-    && app.includes(').slice(0, 12)')
+    && searchPaletteModel.includes('.slice(0, 12)')
     && wdioE2eSpec.includes('changes Motion through Ctrl+K commands and restores the original preference')
     && wdioE2eSpec.includes('runMotionCommand(action.label, action.value)')
-    && wdioE2eSpec.includes('const originalLabel = actions.find((item) => item.value === originalMotion)?.label; it("denies and executes one-shot Agent file approvals without replaying completed actions"); invokeNativeCommand("set_project_permissions"); invokeNativeCommand("propose_project_tool"); invokeNativeCommand("decide_tool_approval"); button=Deny; button=Approve & run; invokeNativeCommand("execute_project_tool"); xyloraq-agent-approved.txt; xyloraq-agent-denied.txt; it("connects a local OpenAI-compatible provider, streams chat and reports a provider timeout"); setModelMode("timeout"); XYLORAQ_PROVIDER_STREAM_FIRST_; list_provider_accounts; remove_provider_account; it("inspects a disposable Git project and approves a prepared project check explicitly"); execFileSync("git"); button=Status; button=Diff; button=Log; button=Review & run; button=Approve and run; XYLORAQ_PREPARED_CHECK_E2E')
+    && wdioE2eSpec.includes('const originalLabel = actions.find((item) => item.value === originalMotion)?.label')
+    && wdioE2eSpec.includes('await runMotionCommand(action.label, action.value)')
+    && wdioE2eSpec.includes('await runMotionCommand(originalLabel, originalMotion)')
+    && wdioE2eSpec.includes('denies and executes one-shot Agent file approvals without replaying completed actions')
+    && wdioE2eSpec.includes('button=Deny')
+    && wdioE2eSpec.includes('button=Approve & run')
+    && wdioE2eSpec.includes('xyloraq-agent-approved.txt')
+    && wdioE2eSpec.includes('xyloraq-agent-denied.txt')
+    && wdioE2eSpec.includes('connects a local OpenAI-compatible provider, streams chat and reports a provider timeout')
+    && wdioE2eSpec.includes('setModelMode("timeout")')
+    && wdioE2eSpec.includes('XYLORAQ_PROVIDER_STREAM_FIRST_')
+    && wdioE2eSpec.includes('inspects a disposable Git project and approves a prepared project check explicitly')
+    && wdioE2eSpec.includes('execFileSync("git"')
+    && wdioE2eSpec.includes('button=Status')
+    && wdioE2eSpec.includes('button=Diff')
+    && wdioE2eSpec.includes('button=Log')
+    && wdioE2eSpec.includes('button=Review & run')
+    && wdioE2eSpec.includes('button=Approve and run')
+    && wdioE2eSpec.includes('XYLORAQ_PREPARED_CHECK_E2E')
     && searchPalette.includes('onClick={() => onRunAction(action.id)}')
     && searchPalette.includes('ACTIONS'),
     'The Ctrl+K palette must expose context-aware actions through its dedicated action hook.');
@@ -885,7 +904,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && titleBar.includes('id="titlebar-search-button"'),
     'Dialog focus restoration must skip detached, disabled or hidden controls and use a stable per-dialog fallback.');
   requireCheck(terminalWorkspace.includes('const activeDialog: HTMLDivElement = dialog;')
-    && terminalWorkspace.includes('activeDialog.querySelectorAll') && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
+    && terminalWorkspace.includes('trapDialogTab(event, activeDialog, document.activeElement)')
+    && terminalWorkspace.includes('activeDialog.addEventListener("keydown", keepApprovalFocusInside)'),
     'The Terminal approval focus trap must capture a non-null HTMLDivElement before registering its keyboard callback.');
   requireCheck(dialogKeyboard.includes('export function dismissDialogOnEscape(')
     && dialogKeyboard.includes('event.key !== "Escape"')
@@ -1182,7 +1202,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && agentTasksPage.includes('Refreshing saved tasks…')
     && agentTasksPage.includes(': loading ? null : ('),
     'Agent Tasks loading must be announced, mark the list busy, and not show an empty state before the initial load completes.');
-  requireCheck(terminalWorkspace.includes('<section className="developer-tool-card" aria-busy={checksBusy}>')
+  requireCheck(/<section ref=\{projectChecksFallbackRef\} className="developer-tool-card" tabIndex=\{-1\} aria-labelledby="project-checks-heading" aria-busy=\{checksBusy\}>/.test(terminalWorkspace)
     && (terminalWorkspace.match(/role="status" aria-live="polite" aria-atomic="true"/g) ?? []).length >= 2
     && terminalWorkspace.includes('Inspecting project...')
     && terminalWorkspace.includes('No supported test/build script was detected for this project.')
@@ -1193,7 +1213,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('.icon-action-button):disabled'),
     'Agent task step icon actions must use a 24-by-24-pixel target with hover and disabled states.');
   const narrowDesktopRules = readMediaQueryBlock(styles, "@media (max-width: 1050px)");
-  requireCheck(narrowDesktopRules.includes('.sidebar { width: 224px; min-width: 224px; }')
+  requireCheck(narrowDesktopRules.includes('.sidebar:not(.sidebar-collapsed) { flex-basis: var(--sidebar-expanded-width, 256px); width: var(--sidebar-expanded-width, 256px); min-width: var(--sidebar-expanded-width, 256px); }')
     && narrowDesktopRules.includes('.secondary-page { padding-left: 28px; padding-right: 28px; }')
     && narrowDesktopRules.includes('.context-left { flex: 1; min-width: 0; overflow: hidden; }')
     && narrowDesktopRules.includes('.context-title, .context-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
@@ -1204,7 +1224,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && projectsPage.includes('<h3 title={project.name}>{project.name}</h3>'),
     'The 980–1050 px desktop layout must prevent long context/project labels and card metadata from overflowing.');
   const mediumDesktopRules = readMediaQueryBlock(styles, "@media (min-width: 1051px) and (max-width: 1280px)");
-  requireCheck(mediumDesktopRules.includes('.sidebar:not(.sidebar-collapsed) { width: 242px; min-width: 242px; }')
+  requireCheck(mediumDesktopRules.includes('.sidebar:not(.sidebar-collapsed) { flex-basis: var(--sidebar-expanded-width, 256px); width: var(--sidebar-expanded-width, 256px); min-width: var(--sidebar-expanded-width, 256px); }')
     && mediumDesktopRules.includes('.secondary-page { padding-left: 36px; padding-right: 36px; }')
     && mediumDesktopRules.includes('.chat-scroll { padding-left: 24px; padding-right: 24px; }')
     && mediumDesktopRules.includes('.composer-zone { padding-left: 20px; padding-right: 20px; }')
@@ -1327,12 +1347,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && pluginsPanel.includes('<span className="status-chip pending">Pending</span>')
     && pluginsPanel.includes('{entry.status}'),
     'MCP configured, connected, trusted, tools-enabled and per-call approval states must remain explicitly distinct.');
-  requireCheck(pluginsPanel.includes('if (event.key === "Escape")')
-    && pluginsPanel.includes('event.preventDefault();')
-    && pluginsPanel.includes('setPendingConnectServer(null);')
-    && pluginsPanel.includes('if (event.key !== "Tab") return;')
+  requireCheck(pluginsPanel.includes('dismissDialogOnEscape(event, () => setPendingConnectServer(null))')
+    && pluginsPanel.includes('trapDialogTab(event, event.currentTarget, document.activeElement)')
     && pluginsPanel.includes('mcpLaunchReturnFocusRef.current = null;')
-    && pluginsPanel.includes('returnTarget.focus();'),
+    && pluginsPanel.includes('restoreFocus(returnTarget, mcpServerDetailRef.current)'),
     'The MCP launch dialog must close on Escape, keep Tab focus inside, and return focus to its invoker or safe fallback.');
     requireCheck(hasReadableThemeTokens(styles),
     'Light and dark primary, muted, faint and accent-strong text tokens must achieve at least 4.5:1 against all six configured application surfaces.');
@@ -1342,7 +1360,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: var(--type-metadata);')
     && styles.includes('.computer-approval-preview') && styles.includes('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);'),
     'Visible version, eyebrow and Computer Control approval text must use the shared readable metadata type token.');
-  requireCheck(styles.includes('.provider-empty-state { min-height: 105px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-faint); font-size: var(--type-metadata); }')
+  requireCheck(styles.includes('.provider-empty-state { min-height: 105px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--border-strong); border-radius: var(--radius-feature); color: var(--text-faint); font-size: var(--type-metadata); }')
     && styles.includes('.provider-empty-state strong { color: var(--text); font-size: var(--type-label); }')
     && styles.includes('.extension-empty-state p { max-width: 440px; margin: 0 0 4px; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.6; }')
     && styles.includes('.mcp-launch-dialog-heading small { color: var(--text-muted); font-size: var(--type-metadata); overflow-wrap: anywhere; }')
@@ -1385,7 +1403,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && computerControl.includes('aria-label="Discard prepared action"'),
     'The Computer Control discard action must retain an accessible name and a 24-by-24-pixel minimum hit target.');
   requireCheck(computerControl.includes('className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"')
-    && computerControl.includes('className="computer-approval-card" role="region" aria-labelledby="computer-approval-heading"')
+    && /className="computer-approval-card"[^>]*role="region"[^>]*aria-labelledby="computer-approval-heading"/.test(computerControl)
     && computerControl.includes('id="computer-approval-heading" role="status" aria-live="polite" aria-atomic="true"')
     && computerControl.includes('className="computer-result" role="status" aria-live="polite" aria-atomic="true"')
     && computerControl.includes('aria-hidden="true"'),
@@ -1435,7 +1453,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatWorkspace.includes('behavior: reduceMotion ? "auto" : "smooth"'),
     'Chat auto-scroll must honor the in-app Reduced/Full preference as well as the operating-system setting.');
   requireCheck(chatWorkspace.includes('window.navigator.clipboard.writeText(content)')
-    && chatWorkspace.includes('aria-label="Copy your message"')
+    && chatWorkspace.includes('aria-label={`Copy ${message.role') && chatWorkspace.includes('title="Copy message"')
     && chatWorkspace.includes('aria-label="Retry response"')
     && chatWorkspace.includes('const lastAssistantMessageId = [...messages].reverse().find')
     && chatWorkspace.includes('message.status === "error" || message.status === "cancelled"')
