@@ -158,3 +158,27 @@
   .markdown-content th,
   .markdown-content td { padding: 8px; }
 }
+
+
+/* Message utilities appear on intent, but stay visible on touch devices. */
+.message-row .message-actions {
+  opacity: 0;
+  transform: translateY(-3px);
+  pointer-events: none;
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+.message-row:hover .message-actions,
+.message-row:focus-within .message-actions {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+@media (hover: none), (pointer: coarse) {
+  .message-row .message-actions {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
