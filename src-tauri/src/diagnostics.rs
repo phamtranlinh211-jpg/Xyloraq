@@ -618,6 +618,72 @@ mod tests {
     }
 
     #[test]
+    fn ui_events_enforce_the_per_minute_allowlist_limit() {
+        let directory = temp_directory("ui-limit");
+        let diagnostics = DiagnosticsLogState::new(directory.join("operations.jsonl"));
+
+        for _ in 0..MAX_UI_EVENTS_PER_MINUTE {
+            diagnostics
+                .record_ui_action("navigate")
+                .expect("an allow-listed UI event should be recorded under the limit");
+        }
+        assert!(diagnostics.record_ui_action("navigate").is_err());
+        assert!(diagnostics.record_ui_action("https://private.example/path").is_err());
+        assert_eq!(diagnostics.recent_events().len(), MAX_UI_EVENTS_PER_MINUTE as usize);
+
+        fs::remove_dir_all(directory).expect("temporary diagnostics directory should be removed");
+    }
+
+    #[test]
+    fn operation_log_rotation_keeps_only_the_newest_three_archives() {
+        let directory = temp_directory("rotation");
+        let log_path = directory.join("operations.jsonl");
+        let archive_one = rotated_path(&log_path, 1);
+        let archive_two = rotated_path(&log_path, 2);
+        let archive_three = rotated_path(&log_path, 3);
+
+        fs::write(&log_path, vec![b'x'; MAX_LOG_BYTES as usize])
+            .expect("the active log should reach the rotation threshold");
+        fs::write(&archive_one, b"archive-one").expect("archive one should be written");
+        fs::write(&archive_two, b"archive-two").expect("archive two should be written");
+        fs::write(&archive_three, b"archive-three").expect("archive three should be written");
+
+        let diagnostics = DiagnosticsLogState::new(log_path.clone());
+        diagnostics.record(
+            &Uuid::new_v4().to_string(),
+            "ui",
+            "navigate",
+            "succeeded",
+            Some(1),
+        );
+
+        assert_eq!(
+            fs::read(&archive_one).expect("newest archive should exist"),
+            vec![b'x'; MAX_LOG_BYTES as usize]
+        );
+        assert_eq!(
+            fs::read(&archive_two).expect("second archive should exist"),
+            b"archive-one"
+        );
+        assert_eq!(
+            fs::read(&archive_three).expect("third archive should exist"),
+            b"archive-two"
+        );
+        let active = fs::read_to_string(&log_path).expect("a new active log should be created");
+        assert!(active.contains("\"operation\":\"navigate\""));
+        assert!(!active.contains("archive-three"));
+        assert_eq!(
+            fs::read_dir(&directory)
+                .expect("rotation directory should be readable")
+                .count(),
+            4,
+            "the active log plus exactly three rotated archives should remain",
+        );
+
+        fs::remove_dir_all(directory).expect("temporary diagnostics directory should be removed");
+    }
+
+    #[test]
     fn diagnostics_export_writer_never_overwrites_an_existing_file() {
         let directory = temp_directory("export");
         let existing = directory.join("existing.json");
