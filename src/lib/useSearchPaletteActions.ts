@@ -198,7 +198,7 @@ export function useSearchPaletteActions({
     } else if (actionId === "open-provider-accounts") {
       navigate("accounts");
     } else if (actionId === "open-extensions") {
-      navigate("extensions");
+      navigate("plugins");
     } else if (actionId === "open-settings") {
       navigate("settings");
     } else if (actionId === "open-library") {
