@@ -47,7 +47,7 @@ export default function LibraryPage({
   if (!active) return null;
 
   return (
-    <>
+    <div className="library-page-content" aria-busy={loadStatus === "loading"}>
       <div className="section-toolbar">
         <div className="toolbar-label">{loadStatus === "loading" ? "Loading library metadata…" : loadStatus === "error" ? "Library unavailable" : `${attachments.length} library item${attachments.length === 1 ? "" : "s"} · Metadata only`}</div>
         <button className="secondary-button" type="button" onClick={() => void importFiles()} disabled={libraryBusy || loadStatus !== "ready"}><Plus size={15} /> {libraryBusy ? "Opening..." : "Add files"}</button>
@@ -95,6 +95,6 @@ export default function LibraryPage({
         <div><Database size={17} /><strong>Local metadata</strong><small>Name, path, type and size</small></div>
         <div><Layers size={17} /><strong>Collections</strong><small>Project grouping foundation</small></div>
       </div>
-    </>
+    </div>
   );
 }
