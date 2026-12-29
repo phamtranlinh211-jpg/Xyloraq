@@ -377,6 +377,54 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await refresh.isDisplayed(), true);
   });
 
+  it("cancels the MCP process consent dialog without starting a server", async () => {
+    await $('button[aria-label="Plugins"]').click();
+    const mcpTab = await $("#extension-tab-mcp");
+    await mcpTab.waitForDisplayed();
+    if ((await mcpTab.getAttribute("aria-selected")) !== "true") await mcpTab.click();
+
+    const serverCards = await $("#extension-panel-mcp .mcp-server-card");
+    let disconnectedServerCard = null;
+    for (const card of serverCards) {
+      if ((await card.getText()).includes("Disconnected")) {
+        disconnectedServerCard = card;
+        break;
+      }
+    }
+
+    if (!disconnectedServerCard) return;
+
+    await disconnectedServerCard.click();
+    const serverDetail = await $("#extension-panel-mcp .mcp-server-detail");
+    await serverDetail.waitForDisplayed();
+    await browser.waitUntil(async () => (await serverDetail.getAttribute("aria-busy")) === "false", {
+      timeout: 10_000,
+      timeoutMsg: "MCP server details did not finish loading.",
+    });
+
+    const connect = await serverDetail.$("button=Connect & inspect");
+    await connect.waitForClickable();
+    await connect.click();
+
+    const dialog = await $('section[role="dialog"][aria-labelledby="mcp-launch-dialog-title"]');
+    await dialog.waitForDisplayed();
+    await expectNoAxeViolations(".mcp-launch-dialog", "MCP process consent dialog");
+    assert.match(await dialog.getText(), /This starts code on your computer/);
+    assert.match(await dialog.getText(), /not sandboxed/);
+
+    await browser.waitUntil(async () => {
+      const focusedText = await browser.execute(() => document.activeElement?.textContent?.trim() ?? "");
+      return focusedText === "Cancel";
+    }, {
+      timeout: 5_000,
+      timeoutMsg: "MCP consent did not initially focus its safe Cancel action.",
+    });
+
+    await browser.keys("Escape");
+    await dialog.waitForDisplayed({ reverse: true });
+    assert.match(await disconnectedServerCard.getText(), /Disconnected/);
+  });
+
   it("previews redacted diagnostics without exporting the report", async () => {
     const settingsButton = await $('button[aria-label="Local profile and settings"]');
     await settingsButton.waitForClickable();
