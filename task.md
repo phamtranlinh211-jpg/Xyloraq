@@ -2854,7 +2854,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 ## P7 — Conversation experience and app-surface redesign (29/12/2026)
 
-**Status: IN PROGRESS — first P7.3 implementation slice committed; P7 is not complete.** This milestone is based on the 10 user-provided screenshots (1–9 are the target interaction/style references; 10 is the current Xyloraq screen), a current-main source audit and an open-source implementation review. Full scope, boundaries, references and exit criteria are in section P7 of plan.md.
+**Status: IN PROGRESS — Markdown, composer launcher and shell-motion slices are committed; P7 is not complete.** This milestone is based on the 10 user-provided screenshots (1–9 are the target interaction/style references; 10 is the current Xyloraq screen), a current-main source audit and an open-source implementation review. Full scope, boundaries, references and exit criteria are in section P7 of plan.md.
 
 ### P7.0 — Experience specification and truth table
 - [ ] Map each reference to a Xyloraq screen/component and its real data/action source.
@@ -2872,26 +2872,31 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 ### P7.2 — Desktop shell and navigation
 - [ ] Make expanded labelled navigation the first-run default while preserving saved user preference.
 - [ ] Group navigation and recent conversations; clarify active project/conversation context.
-- [ ] Animate sidebar collapse/expand and resize with accessible labels and tooltips.
+- [x] Add reduced-motion-aware opacity/transform transitions for persistent sidebar labels during collapse/expand; keep pointer width-resizing immediate to avoid layout-transition lag.
+- [ ] Visually verify expanded/collapsed navigation, label spacing and tooltip discoverability at target window scales.
 - [ ] Replace the current profile stub with a real local desktop/status popover (providers, Settings, Diagnostics, About, Quit).
 
 ### P7.3 — Chat transcript and rich Markdown
 - [x] Implement an initial dependency-free safe renderer for headings, paragraphs, inline emphasis/code, ordered/unordered lists, static task items, blockquotes, simple tables, horizontal rules, fenced code and sanitized links; raw HTML is never interpreted as DOM.
 - [x] Add fenced-code language labels, Copy code action, and horizontal overflow handling.
-- [ ] Complete remaining GFM semantics, nested lists and parser edge cases; retain raw HTML disabled.
+- [x] Support nested ordered/unordered lists using indentation and keep static checklist markers non-interactive.
+- [ ] Complete remaining CommonMark/GFM edge cases (blank lines, mixed nested blocks, reference links, autolinks and malformed syntax); retain raw HTML disabled.
 - [ ] Add syntax highlighting for supported languages after runtime/bundle evaluation.
-- [ ] Improve user/assistant message hierarchy and reveal meaningful actions on hover/focus.
+- [ ] Improve the complete user/assistant message hierarchy and add any remaining semantic spacing/metadata refinements.
+- [x] Reveal the existing message utilities on hover and keyboard focus; keep them visible on touch/coarse-pointer devices.
 - [ ] Add Copy, valid Retry and feedback/More actions only when handlers exist.
 - [ ] Preserve reader scroll position and show a scroll-to-latest affordance.
 - [ ] Test streaming, long history, headings/lists/tables/code/links and malformed markdown.
 
 ### P7.4 — Composer and action launcher
-- [ ] Redesign bottom composer with auto-growing input, stronger focus state, toolbar and removable context chips.
-- [ ] Build a grouped, scrollable plus menu using only real Xyloraq actions.
+- [x] Increase composer reading/input size, padding and toolbar control targets; provide responsive sizing.
+- [ ] Finish bottom composer with auto-growing input, stronger focus state and removable context chips.
+- [x] Build a grouped, scrollable plus menu using only real Xyloraq actions: Import local files, Browse Library, Projects, Tasks, Terminal, Computer Control, Integrations/Skills and AI providers.
 - [ ] Implement native file selection and a real bounded prompt-context pipeline before labelling any file as attached.
 - [ ] Keep model picker searchable; show reasoning controls only when supported by the selected model adapter.
 - [ ] Distinguish current Ask chat mode from Plan/Agent navigation to Tasks until those become real chat execution modes.
-- [ ] Test keyboard navigation, Escape, focus return, overflow and disabled/error states.
+- [x] Implement menu keyboard movement (ArrowUp/Down, Home/End), Escape focus return, Tab dismissal and outside-pointer dismissal.
+- [ ] Add automated interaction tests and verify menu focus/overflow/disabled/error states in the Windows desktop UI.
 
 ### P7.5 — Structured operation/result cards
 - [ ] Add shared cards for Agent/Task progress, execution status, file results, terminal results, downloads and approval requests.
@@ -2917,6 +2922,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 ### P7.8 — Motion system
 - [ ] Evaluate Motion for React against the existing CSS system, Tauri/WebView2 runtime and bundle/startup cost.
 - [ ] Define shared durations/easing/distances and apply enter/exit, hover/press, popover, sidebar, message, toast and card-layout motion.
+- [x] Apply token-based fade/slide transitions to sidebar labels and message actions; retain the global System/Reduced motion overrides.
 - [ ] Avoid repeated full-transcript animation, per-token layout motion, excessive bounce and decorative loops.
 - [ ] Ensure System follows OS preference and Reduced removes non-essential animation/scroll motion.
 - [ ] Measure responsiveness/frame smoothness on the Windows desktop target.
@@ -2942,7 +2948,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Added `src/components/MarkdownContent.tsx` and wired assistant message rendering in `ChatWorkspace.tsx`.
 - [x] Added `src/styles/chat-markdown.css` and imported it from `src/styles/index.css`.
-- [x] Added a fenced-code header with language label and a real Copy code clipboard action.
-- [x] Added component regression coverage for common Markdown blocks, unsafe HTML inertness and dangerous link schemes.
-- [ ] Full CI confirmation for commit `f264091c84b2c1b9d7ce365c99dc2815bd4a1560` is pending; an earlier run on the preceding slice exposed a missing dependency in the component-test sandbox, now explicitly loaded by the test suite.
-- [ ] This is an initial Markdown subset, not full GFM; syntax highlighting and nested-list handling remain open. No new runtime dependency or lockfile change was made.
+- [x] Added fenced-code language labels, a Copy code clipboard action, and horizontal code/table overflow.
+- [x] Added regression coverage for headings, inline formatting, tables, blockquotes, nested ordered/unordered lists, safe links and inert raw HTML.
+- [x] Replaced the single plus-button action with a grouped launcher wired to real Library/import, Projects, Tasks, Terminal, Computer Control, Integrations/Skills and provider-account navigation.
+- [x] Added keyboard movement, Escape focus return, Tab/outside-click dismissal for the menu.
+- [x] Increased composer size/typography and added token-based message-action and sidebar-label transitions. Sidebar width resize remains immediate; no width/layout animation is used.
+- [x] GitHub Quality run #1115 passed on tested code commit `be7ed660ed99c6e55410e850e2d57976f64baedd`: 21 component tests passed, UI/source consistency passed, and `npm run build` passed. Rust format also passed on that code line.
+- [ ] Windows build run #1127 was still running at last status check; it is not marked successful here. A later CSS-only ellipsis adjustment is present in main after the verified code commit.
+- [ ] Remaining renderer work: syntax highlighting and broader CommonMark/GFM/malformed-input edge coverage. No new runtime dependency or lockfile change was made.
