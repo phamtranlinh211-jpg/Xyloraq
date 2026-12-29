@@ -1031,7 +1031,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('const initialSkillCards = await $$("#extension-panel-skills .skill-card")')
     && wdioE2eSpec.includes('(await $$("#extension-panel-skills .skill-card").length)')
     && !wdioE2eSpec.includes('await $("#extension-panel-skills .skill-card")') && wdioE2eSpec.includes('=== initialSkillCards.length')
-    && ((wdioE2eSpec.split('it("keeps Extensions tabs keyboard-operable and Skills search local")')[1]?.split('it("cancels the MCP process consent dialog without starting a server")')[0] ?? "").match(/const mcpTab =/g) ?? []).length === 1
+    && ((wdioE2eSpec.split('it("keeps Extensions tabs keyboard-operable and Skills search local"')[1]?.split('it("cancels the MCP process consent dialog without starting a server"')[0] ?? "").match(/const mcpTab =/g) ?? []).length === 1
     && wdioE2eSpec.includes('initialSkillCards.length > 0')
     && wdioE2eSpec.includes('h3=No skills discovered')
     && wdioE2eSpec.includes('const mcpTab = await $("#extension-tab-mcp")')
@@ -1437,8 +1437,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('font-size: var(--type-label);')
     && styles.includes('line-height: 1.7;')
     && terminalWorkspace.includes('eyebrowClassName="page-eyebrow"')
-    && computerControl.includes('className="eyebrow-label"')
-    && agentTasksPage.includes('className="eyebrow"'),
+    && computerControl.includes('eyebrowClassName="eyebrow-label"')
+    && agentTasksPage.includes('PageHeading eyebrow="AGENT RUNTIME" title="Tasks"'),
     'Terminal, Computer Control, Tasks and Secondary pages must use one shared title/description scale and eyebrow styles.');
   requireCheck(styles.includes('@media (forced-colors: active)'),
     'The shared UI styles must retain Windows forced-colors support.');
@@ -1475,8 +1475,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatHistory.includes('originalUserMessage.content !== content')
     && chatHistory.includes('.slice(-48)')
     && chatHistory.includes('return null;')
-    && componentTests.includes('test("Chat exposes copy actions and a retry action for the latest failed response")')
-    && componentTests.includes('test("Provider retry history replaces the failed turn without duplicating its prompt")')
+    && componentTests.includes('test("Chat exposes copy actions and a retry action for the latest failed response"')
+    && componentTests.includes('test("Provider retry history replaces the failed turn without duplicating its prompt"')
     && componentTests.includes("missing-assistant")
     && styles.includes('.message-actions {')
     && styles.includes('.message-action-button:focus-visible')
@@ -1509,7 +1509,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && terminalWorkspace.includes('contentClassName="terminal-page-heading"')
     && terminalWorkspace.includes('className="terminal-page-status"')
     && styles.includes('.terminal-page-heading { min-width: 0; flex: 1 1 auto; }')
-    && componentTests.includes('test("Shared PageHeading provides a semantic heading and supports a trailing status slot")'),
+    && componentTests.includes('test("Shared PageHeading provides a semantic heading and supports a trailing status slot"'),
     'Secondary, Tasks, Computer Control and Terminal must share the semantic PageHeading contract while preserving Terminal status.');
   requireCheck(terminalWorkspace.includes('TERMINAL_PANEL_HEIGHT_KEY = "xyloraq.terminal-panel-height"')
     && terminalWorkspace.includes('TERMINAL_PANEL_MIN_HEIGHT = 260')
@@ -1649,7 +1649,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && agentTasksPage.includes('executionJournalGroups.map((group)')
     && agentTasksPage.includes('{group.title}')
     && styles.includes('.task-journal-group-heading {')
-    && componentTests.includes('test("Agent execution journal groups actions by plan step and retains unlinked history")'),
+    && componentTests.includes('test("Agent execution journal groups actions by plan step and retains unlinked history"'),
     'Agent execution journal must preserve chronological tool actions grouped by plan step, including unlinked history.');
   const expectedStyleImports = [
     '@import "./tokens-base.css";',
