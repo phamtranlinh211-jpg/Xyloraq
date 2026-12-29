@@ -2885,8 +2885,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Improve the complete user/assistant message hierarchy and add any remaining semantic spacing/metadata refinements.
 - [x] Reveal the existing message utilities on hover and keyboard focus; keep them visible on touch/coarse-pointer devices.
 - [ ] Add Copy, valid Retry and feedback/More actions only when handlers exist.
-- [ ] Preserve reader scroll position and show a scroll-to-latest affordance.
+- [x] Preserve the existing near-bottom auto-follow behavior and show a scroll-to-latest button when the reader is more than 160 px from the end.
+- [x] Extract and test the scroll-button threshold helper for near-bottom, away-from-bottom and invalid geometry cases.
 - [ ] Test streaming, long history, headings/lists/tables/code/links and malformed markdown.
+- [ ] Test the scroll-to-latest interaction with actual pointer/keyboard input in the native Windows UI.
 
 ### P7.4 — Composer and action launcher
 - [x] Increase composer reading/input size, padding and toolbar control targets; provide responsive sizing.
@@ -2956,3 +2958,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] GitHub Quality run #1115 passed on tested code commit `be7ed660ed99c6e55410e850e2d57976f64baedd`: 21 component tests passed, UI/source consistency passed, and `npm run build` passed. Rust format also passed on that code line.
 - [ ] Windows build run #1127 was still running at last status check; it is not marked successful here. A later CSS-only ellipsis adjustment is present in main after the verified code commit.
 - [ ] Remaining renderer work: syntax highlighting and broader CommonMark/GFM/malformed-input edge coverage. No new runtime dependency or lockfile change was made.
+
+
+### P7 implementation log — chat reading controls (29/12/2026)
+
+- [x] Added a transcript viewport wrapper and a conditional “Latest” control at the bottom of the chat reading area.
+- [x] Keep existing auto-follow only when the reader is near the bottom; display the return control once the distance exceeds 160 px.
+- [x] Scroll-to-latest click resets auto-follow and respects the in-app Reduced setting and the Windows `prefers-reduced-motion` preference.
+- [x] Extracted `isAwayFromLatest` to `src/lib/chatScroll.ts`; added unit cases for near-bottom, threshold boundary, explicit threshold, invalid threshold and non-finite metrics.
+- [x] Confirmed the existing composer textarea already uses `field-sizing: content`, `max-height: 180px` and `resize: none`; no duplicate auto-grow mechanism was added.
+- [ ] Quality run #1124 for commit `8aea2dcbe507036a4066cc3969dff929a053bcad` was queued at the last status check; the new 22nd component test and latest scroll-control build are not yet CI-confirmed.
