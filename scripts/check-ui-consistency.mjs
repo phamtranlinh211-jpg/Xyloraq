@@ -1431,14 +1431,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('.developer-approval-icon')
     && styles.includes('color: var(--status-warning-foreground);'),
     'Status indicators and approval warnings must use semantic theme tokens.');
-  requireCheck(styles.includes('.welcome-copy h1, .secondary-page-heading h1, .terminal-page-header h1 {')
-    && styles.includes('font-family: var(--font-family-sans);')
-    && styles.includes('font-size: var(--type-page-title);')
+  requireCheck(styles.includes('.welcome-copy h1, .secondary-page-heading h1, .terminal-page-header h1 { margin: 9px 0 8px; color: var(--text-strong); font-family: var(--font-family-sans); font-size: var(--type-page-title); letter-spacing: -1.2px; line-height: 1.2; font-weight: 800; }')
     && styles.includes('.secondary-page-heading h1, .terminal-page-header h1 { margin-top: 8px; }')
     && styles.includes('.terminal-page-header h1 { margin: 8px 0; }')
-    && styles.includes('.secondary-page-heading p, .terminal-page-header p { max-width: 650px;')
-    && styles.includes('font-size: var(--type-label);')
-    && styles.includes('line-height: 1.7;')
+    && styles.includes('.secondary-page-heading p, .terminal-page-header p { max-width: 650px; margin: 0; color: var(--text-muted); font-size: var(--type-label); line-height: 1.7; }')
     && terminalWorkspace.includes('eyebrowClassName="page-eyebrow"')
     && computerControl.includes('eyebrowClassName="eyebrow-label"')
     && agentTasksPage.includes('PageHeading eyebrow="AGENT RUNTIME" title="Tasks"'),
