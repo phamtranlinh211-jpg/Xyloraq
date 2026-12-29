@@ -232,6 +232,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && secondaryPage.includes('import ProjectsPage, { type ProjectsPageProps } from "./ProjectsPage";')
     && secondaryPage.includes('projectsPage: Omit<ProjectsPageProps, "active">;')
     && secondaryPage.includes('<ProjectsPage active={page === "projects"} {...projectsPage} />')
+    && !secondaryPage.includes('{page === "projects" && <ProjectsPage')
     && !secondaryPage.includes('const [projectFormOpen')
     && !secondaryPage.includes('async function submitProject(')
     && projectsPage.includes('export interface ProjectsPageProps')
@@ -262,6 +263,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && secondaryPage.includes('import LibraryPage, { type LibraryPageProps } from "./LibraryPage";')
     && secondaryPage.includes('libraryPage: Omit<LibraryPageProps, "active">;')
     && secondaryPage.includes('<LibraryPage active={page === "library"} {...libraryPage} />')
+    && !secondaryPage.includes('{page === "library" && <LibraryPage')
     && !secondaryPage.includes('const [libraryBusy')
     && !secondaryPage.includes('async function importFiles(')
     && !secondaryPage.includes('function formatBytes(')
@@ -295,6 +297,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && secondaryPage.includes('import SettingsPage, { type SettingsPageProps } from "./SettingsPage";')
     && secondaryPage.includes('settingsPage: Omit<SettingsPageProps, "active">;')
     && secondaryPage.includes('<SettingsPage active={page === "settings"} {...settingsPage} />')
+    && !secondaryPage.includes('{page === "settings" && <SettingsPage')
     && !secondaryPage.includes('const [databaseBusy')
     && !secondaryPage.includes('const [updateBusy')
     && !secondaryPage.includes('async function checkForUpdates(')
@@ -2104,7 +2107,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
       "shell-components.css",
       "feature-styles.css",
       "motion-accessibility.css",
-    ].map((file) => read(`src/styles/${file}`)).join("\\n"),
+    ].map((file) => read(`src/styles/${file}`)).join("\n"),
     stylesEntry: read("src/styles/index.css"),
     credentials: read("src-tauri/src/credentials.rs"),
     providers: read("src-tauri/src/providers/mod.rs"),
