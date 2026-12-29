@@ -1450,6 +1450,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('transition: none;')
     && styles.includes('.send-button.stop-send-button:hover:not(:disabled) { background: var(--action-stop-hover); transform: none; }'),
     'Emergency Stop must remain immediate and must not inherit animated send-button hover movement.');
+  const titlebarMotionRule = styles.match(/\.titlebar-icon-button,\s*\.window-control\s*\{([^}]*)\}/)?.[1] ?? "";
   const composerMotionRule = styles.match(/\.composer\s*\{([^}]*)\}/)?.[1] ?? "";
   const taskCardMotionRule = styles.match(/\.agent-task-card\s*\{([^}]*)\}/)?.[1] ?? "";
   const progressMotionRule = styles.match(/\.agent-progress-track > span\s*\{([^}]*)\}/)?.[1] ?? "";
@@ -1669,7 +1670,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('--motion-distance-sm: 5px;')
     && styles.includes('--motion-distance-md: 8px;')
     && styles.includes('--ease-standard: cubic-bezier(.2, 0, 0, 1);')
-    && styles.includes('transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);')
+    && titlebarMotionRule.includes('transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);')
     && styles.includes('transition: border-color var(--motion-normal) var(--ease-standard), transform var(--motion-normal) var(--ease-standard), background var(--motion-normal) var(--ease-standard);')
     && composerMotionRule.includes('transition: border-color var(--motion-normal) var(--ease-standard);')
     && !/transition:[^;]*box-shadow/.test(composerMotionRule)
