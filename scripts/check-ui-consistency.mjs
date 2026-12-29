@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -578,6 +578,22 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !app.includes('providerCatalogGenerationRef')
     && !app.includes('const refreshProviderModels = useCallback(')
     && providerAccountsHook.includes('export function useProviderAccounts({ onToast }: UseProviderAccountsOptions)')
+    && providerAccountsHook.includes('const [providerAccountsLoading, setProviderAccountsLoading] = useState(true);')
+    && providerAccountsHook.includes('const [providerAccountsError, setProviderAccountsError] = useState<string | null>(null);')
+    && providerAccountsHook.includes('setProviderAccountsLoading(true);')
+    && providerAccountsHook.includes('setProviderAccountsError(errorText(error));')
+    && providerAccountsHook.includes('providerAccountsLoading,')
+    && providerAccountsHook.includes('providerAccountsError,')
+    && app.includes('providerAccountsLoading,')
+    && app.includes('providerAccountsError,')
+    && secondaryPage.includes('accountsLoading={providerAccountsLoading}')
+    && secondaryPage.includes('onRetryAccounts={onRetryProviderAccounts}')
+    && providerHubPanel.includes('aria-busy={accountsLoading}')
+    && providerHubPanel.includes('Loading saved provider accounts')
+    && providerHubPanel.includes('Saved account list unavailable')
+    && providerHubPanel.includes('Retry account list')
+    && componentTests.includes('Loading saved provider accounts')
+    && componentTests.includes('Credential store unavailable')
     && providerAccountsHook.includes('const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map())')
     && providerAccountsHook.includes('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;')
     && providerAccountsHook.includes('if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue;')
@@ -953,6 +969,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('button=Confirm & export report')
     && wdioE2eSpec.includes('button=Close preview')
     && wdioE2eSpec.includes('button[aria-label="Accounts"]')
+    && wdioE2eSpec.includes('.provider-hub')
+    && wdioE2eSpec.includes('Provider Hub after account loading')
+    && wdioE2eSpec.includes('aria-busy')
     && wdioE2eSpec.includes('$("#provider-api-key")')
     && wdioE2eSpec.includes('button[aria-label="Show API key"]')
     && wdioE2eSpec.includes('button[aria-label="Hide API key"]')
@@ -1429,7 +1448,8 @@ const searchResultAnnouncement = normalizedSearchQuery ? searchResultCount === 0
     libraryActions: `export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryActionsOptions) { const importLibraryFiles = useCallback(async () => invokeTyped(invoke, "import_library_files", { projectId: null }), [refreshAttachments]); const removeLibraryAttachment = useCallback(async (attachmentId) => { await invokeTyped(invoke, "remove_attachment", { attachmentId }); await refreshAttachments(); }, [refreshAttachments]); }`,
     projectActions: `export function useProjectActions({ activeRequestId }) { const chooseProjectFolder = async () => invokeTyped(invoke, "choose_project_folder", {}); const createProject = async () => invokeTyped(invoke, "create_project", { name, rootPath, instructions }); const openProject = async (projectId) => { if (activeRequestId) await invokeTyped(invoke, "cancel_provider_request", { requestId: activeRequestId }); await invokeTyped(invoke, "mark_project_opened", { projectId }); await refreshProjects(); if (projectConversations.length) await openConversation(projectConversations[0].id); else await invokeTyped(invoke, "create_conversation", { projectId }); }; const openProjectInTerminal = async (projectId) => { await openProject(projectId); setActivePage("terminal"); }; }`,
     workspaceCollections: `export function useWorkspaceCollections() { const [projects, setProjects] = useState<ProjectRecord[]>([]); const [conversations, setConversations] = useState<ConversationSummary[]>([]); const [attachments, setAttachments] = useState<AttachmentRecord[]>([]); const refreshConversations = useCallback(async () => invokeTyped(invoke, "list_conversations", { projectId: null }), []); const refreshProjects = useCallback(async () => invokeTyped(invoke, "list_projects", {}), []); const refreshAttachments = useCallback(async () => invokeTyped(invoke, "list_attachments", {}), []); }`,
-    providerAccountsHook: `export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) { const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map()); await invokeTyped(invoke, "fetch_provider_models", { provider, accountId }); if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length; if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue; const results = await Promise.all(configured.map(async (account) => account)); if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel(""); await invokeTyped(invoke, "remove_provider_account", { provider, accountId }); await invokeTyped(invoke, "set_default_provider_account", { provider, accountId }); }`,
+    providerHubPanel: `<div className="provider-hub" aria-busy={accountsLoading}>accountsLoading ? ( "Loading saved provider accounts" ) : accountsError ? ( "Saved account list unavailable" <button onClick={() => void onRetryAccounts().catch(() => undefined)}>Retry account list</button> ) : accounts.length === 0 ? ( "No provider accounts yet" ) : ( "Provider account list" )}`,
+    providerAccountsHook: `export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) { const [providerAccountsLoading, setProviderAccountsLoading] = useState(true); const [providerAccountsError, setProviderAccountsError] = useState(null); const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map()); await invokeTyped(invoke, "fetch_provider_models", { provider, accountId }); if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length; if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue; const results = await Promise.all(configured.map(async (account) => account)); if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel(""); await invokeTyped(invoke, "remove_provider_account", { provider, accountId }); await invokeTyped(invoke, "set_default_provider_account", { provider, accountId }); }`,
     toastHook: `export function useToast() { const [toast, setToast] = useState(null); const showToast = useCallback((text) => setToast({ id: Date.now(), text }), []); const clearToast = useCallback(() => setToast(null), []); useEffect(() => { if (!toast) return; const timeout = window.setTimeout(() => setToast(null), 4200); return () => window.clearTimeout(timeout); }, [toast]); return { toast, showToast, clearToast }; }`,
     stylesEntry: '@import "./tokens-base.css";\n@import "./shell-components.css";\n@import "./feature-styles.css";\n@import "./motion-accessibility.css";',
     workspacePersistence: `export function resolveInitialWorkspaceSelection(projectList, conversationList) {
@@ -1850,6 +1870,10 @@ if (!active) return null;
     ['component test loader no longer rejects path traversal', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.includes("..")', 'false') }],
     ['component test loader allows files outside component and library roots', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.startsWith("src/lib/")', 'true') }],
     ['component suite drops Computer Control safe-default coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Computer Control remains disabled until the native runtime is ready\")', '') }],
+    ['Provider Hub shows an empty account state before the list has loaded', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('accountsLoading ? (', 'false ? (') }],
+    ['Provider Hub does not expose account-list loading', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('aria-busy={accountsLoading}', '') }],
+    ['Provider Hub account-list failure has no retry path', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('onRetryAccounts().catch(() => undefined)', 'Promise.resolve([])') }],
+    ['Provider account refresh does not settle error state', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('setProviderAccountsError(errorText(error));', '') }],
     ['component suite drops Provider Hub masked-credential coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Provider Hub keeps API keys masked and cannot submit an empty key\")', '') }],
     ['component suite drops Settings disabled-native-action coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\\"Settings disables native database and updater actions without a ready runtime\\")', '') }],
     ['Projects loading state appears as an empty project catalog', { ...fixture, projectsPage: fixture.projectsPage.replace('loadStatus === "loading" ? (', 'false ? (') }],
@@ -1941,6 +1965,7 @@ const errors = validateUiConsistency({
   appPreferences: read('src/lib/useAppPreferences.ts'),
   toastHook: read('src/lib/useToast.ts'),
   providerAccountsHook: read('src/lib/useProviderAccounts.ts'),
+  providerHubPanel: read('src/components/ProviderHubPanel.tsx'),
   workspaceCollections: read('src/lib/useWorkspaceCollections.ts'),
   projectActions: read('src/lib/useProjectActions.ts'),
   libraryActions: read('src/lib/useLibraryActions.ts'),
