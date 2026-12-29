@@ -20,13 +20,27 @@
 .sidebar-collapsed { flex-basis: 70px; width: 70px; min-width: 70px; }
 .sidebar {
   transition:
-    flex-basis var(--motion-slow) var(--ease-standard),
-    width var(--motion-slow) var(--ease-standard),
-    min-width var(--motion-slow) var(--ease-standard),
     background-color var(--motion-normal) var(--ease-standard),
     border-color var(--motion-normal) var(--ease-standard);
 }
 .sidebar.is-resizing { transition: none; }
+.sidebar-label {
+  max-width: 210px;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 1;
+  transform: translateX(0);
+  white-space: nowrap;
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+.sidebar-label-hidden {
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(-5px);
+  pointer-events: none;
+}
 .sidebar-resize-handle { position: relative; z-index: 6; flex: 0 0 24px; width: 24px; min-width: 24px; min-height: 24px; margin-left: -12px; margin-right: -12px; padding: 0; border: 0; background: transparent; cursor: col-resize; touch-action: none; outline: none; }
 .sidebar-resize-handle::before { position: absolute; top: 0; bottom: 0; left: 11px; width: 2px; background: transparent; content: ""; transition: background-color var(--motion-fast) var(--ease-standard); }
 .sidebar-resize-handle:hover::before, .sidebar-resize-handle:focus-visible::before { background: var(--focus-border); }
