@@ -618,6 +618,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && providerHubPanel.includes('Loading saved provider accounts')
     && providerHubPanel.includes('Saved account list unavailable')
     && providerHubPanel.includes('Retry account list')
+    && providerHubPanel.includes('onClick={() => void onRetryAccounts().catch(() => undefined)}')
     && providerAccountsHook.includes('setProviderAccountsLoading(true);\n    setProviderAccountsError(null);')
     && providerAccountsHook.includes('for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId);')
     && providerAccountsHook.includes('setProviderAccounts(accounts);\n      setProviderAccountsLoading(false);')
