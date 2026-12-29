@@ -410,14 +410,15 @@ export default function ChatWorkspace({
                   aria-haspopup="menu"
                   aria-expanded={actionMenuOpen}
                   aria-controls="xyloraq-workspace-action-menu"
-                  title="Import local files or open a workspace tool"
+                  title={isImportingAttachments ? "Adding files to prompt…" : "Import local files or open a workspace tool"}
+                  disabled={isImportingAttachments}
                   onClick={() => {
                     setActionMenuOpen((open) => !open);
                     setModelMenuOpen(false);
                     setModeMenuOpen(false);
                   }}
                 >
-                  <Plus size={18} />
+                  {isImportingAttachments ? <LoaderCircle size={18} className="spin" /> : <Plus size={18} />}
                 </button>
                 {actionMenuOpen && (
                   <div

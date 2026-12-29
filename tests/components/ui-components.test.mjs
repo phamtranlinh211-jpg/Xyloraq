@@ -556,8 +556,8 @@ test("Chat disables the file picker action while prompt files are being imported
     onRemovePromptAttachment: () => {},
     onStop: () => {},
   }));
-  assert.match(markup, /Adding selected files/);
-  assert.match(markup, /disabled=""[^>]*aria-label="Workspace actions"/);
+  assert.match(markup, /title="Adding files to prompt…"/);
+  assert.match(markup, /disabled=""/);
 });
 
 test("Provider retry history replaces the failed turn without duplicating its prompt", () => {

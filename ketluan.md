@@ -2975,3 +2975,8 @@ Rust's standard library documents that `std::fs::canonicalize` returns extended-
 - Có khóa chống mở nhiều file picker đồng thời và trạng thái `Adding selected files…` trên action menu.
 
 Luồng Library → Add to prompt cũ vẫn hoạt động để thêm file đã lưu từ trước. Drag/drop, PDF/image extraction, Windows interaction test và clean-VM installer validation chưa hoàn thành.
+
+
+## Direct file picker — callback compatibility and busy state (29/12/2026)
+
+The Library importer now returns newly created AttachmentRecord objects so the Chat flow can read those exact references and stage supported files. Adapted the older Search Palette and Library UI callbacks to await and discard that result, preserving their Promise<void> contracts. The composer plus trigger now becomes disabled and shows a spinner/title while the file picker and bounded reads are active. The action menu item also reports progress if displayed during the import.

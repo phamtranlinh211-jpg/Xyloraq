@@ -406,7 +406,7 @@ export default function App() {
     openProjectInTerminal,
     returnToPersonalWorkspace,
     navigate: handleNavigate,
-    importLibraryFiles,
+    importLibraryFiles: async () => { await importLibraryFiles(); },
     setThemePreference,
     setMotionPreference,
     closeSearch,
@@ -500,7 +500,7 @@ export default function App() {
       loadError: workspaceLoadError,
       onRetryLoad: retryWorkspaceCollections,
       onToast: showToast,
-      onImportFiles: importLibraryFiles,
+      onImportFiles: async () => { await importLibraryFiles(); },
       onRemoveAttachment: removeLibraryAttachment,
     },
     settingsPage: {

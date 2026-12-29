@@ -3076,3 +3076,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Stage eligible content in the same 3-file / 384 KB composer limits, with busy locking and a visible menu progress state.
 - [x] Report skipped file names and reasons while leaving those references in Library.
 - [ ] Drag/drop, PDF/image extraction, Windows interaction verification and clean-VM installer testing remain open.
+
+
+### P7 direct file picker callback contract correction (29/12/2026)
+
+- [x] Adapt existing Search Palette and Library call sites to the file importer's new AttachmentRecord[] result while retaining their Promise<void> UI contracts.
+- [x] Show a disabled, busy-state composer trigger while the native picker/import/read sequence is active.
+- [x] Keep the picker menu item disabled during active import and show its progress label if the menu is reopened.
+- [ ] Verify Quality, source gate and Windows build on this follow-up commit.
