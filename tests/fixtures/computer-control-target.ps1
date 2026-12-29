@@ -23,7 +23,7 @@ $form.Text = "Xyloraq E2E Computer Target"
 $form.StartPosition = "Manual"
 $form.Location = New-Object System.Drawing.Point(160, 140)
 $form.Size = New-Object System.Drawing.Size(720, 260)
-$form.TopMost = $true
+$form.TopMost = $false
 $form.FormBorderStyle = "FixedDialog"
 $form.MaximizeBox = $false
 
