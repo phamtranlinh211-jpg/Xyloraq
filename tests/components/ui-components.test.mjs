@@ -490,6 +490,7 @@ test("Skills renders inactive, empty, warning and trust/preview states", () => {
     active: true,
     skills: [],
     busy: true,
+    loading: true,
     scanWarnings: Array.from({ length: 10 }, (_, index) => "Scan warning " + index),
     preview: null,
     onScan: async () => {},
@@ -512,6 +513,7 @@ test("Skills renders inactive, empty, warning and trust/preview states", () => {
   const completedEmptyMarkup = renderToStaticMarkup(React.createElement(SkillsPanel, {
     ...baseProps,
     busy: false,
+    loading: false,
     scanWarnings: [],
   }));
   assert.match(completedEmptyMarkup, /No skills discovered/);
@@ -538,6 +540,7 @@ test("Skills renders inactive, empty, warning and trust/preview states", () => {
   const skillMarkup = renderToStaticMarkup(React.createElement(SkillsPanel, {
     ...baseProps,
     busy: false,
+    loading: false,
     scanWarnings: [],
     skills: [untrustedSkill, enabledSkill],
     preview: { skill: untrustedSkill, content: "Review the changes before release." },
