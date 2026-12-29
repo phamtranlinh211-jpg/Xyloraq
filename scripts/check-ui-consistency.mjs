@@ -1238,6 +1238,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'Agent Skills catalog actions and UI must be isolated from MCP orchestration, with the tab child remaining mounted and retaining its local filter draft.');
   requireCheck(pluginsPanel.includes('<small>Configured · {server.connected ? "Connected" : "Disconnected"}</small>')
     && pluginsPanel.includes('<small>{server.trusted ? "Trusted" : "Not trusted"} · Tools {server.enabled ? "enabled" : "disabled"}</small>')
+    && pluginsPanel.includes('disabled={!runtimeReady || busy} aria-label="Refresh extensions"')
+    && pluginsPanel.includes('disabled={!runtimeReady || busy}><Plus size={15} /> Add server</button>')
+    && pluginsPanel.includes('MCP requires the desktop app')
     && pluginsPanel.includes('aria-hidden="true"')
     && pluginsPanel.includes('<span className="status-chip pending">Pending</span>')
     && pluginsPanel.includes('{entry.status}'),
@@ -1752,6 +1755,25 @@ if (!runtimeReady) return "Skills require the desktop app";
 .mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: var(--type-control); }
 .titlebar-brand { gap: 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: var(--type-control); font-weight: 800; letter-spacing: -.3px; }
 `;
+  fixture.pluginsPanel += `
+const { skills, busy: skillsBusy, loading: skillsLoading, loadError: skillsLoadError, refreshSkills } = useSkillsCatalog();
+const busy = mcpBusy || skillsBusy || skillsLoading;
+<SkillsPanel runtimeReady={runtimeReady} loading={skillsLoading} loadError={skillsLoadError} onRetryLoad={refreshSkills} />
+<button disabled={!runtimeReady || busy} aria-label="Refresh extensions"></button>
+<button disabled={!runtimeReady || busy}><Plus size={15} /> Add server</button>
+{!runtimeReady ? "MCP requires the desktop app" : "No MCP servers configured"}
+`;
+  fixture.skillsCatalog += `
+const [loading, setLoading] = useState(false);
+const [loadError, setLoadError] = useState<string | null>(null);
+setLoading(true);
+setLoadError(null);
+setLoadError(errorText(error));
+finally {
+  setLoading(false);
+}
+`;
+
   const unsafe = [
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Agent Tasks renders an accessible empty state")', '') }],
     ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Skills renders inactive, empty, warning and trust/preview states")', '') }],
@@ -2027,6 +2049,9 @@ if (!runtimeReady) return "Skills require the desktop app";
     ['Skills loading state is presented as a completed empty catalog', { ...fixture, skillsPanel: fixture.skillsPanel.replace('busy && skills.length === 0', 'false') }],
     ['Skills filtered-empty state cannot be recovered', { ...fixture, skillsPanel: fixture.skillsPanel.replace('onClick={() => setSkillSearch("")}', '') }],
     ['Skills catalog loading is not announced', { ...fixture, skillsPanel: fixture.skillsPanel.replace('role="status" aria-live="polite" aria-atomic="true"', 'role="note" aria-live="off"') }],
+
+    ['MCP browser preview still permits local server setup', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('disabled={!runtimeReady || busy}><Plus size={15} /> Add server</button>', 'disabled={busy}><Plus size={15} /> Add server</button>') }],
+    ['MCP browser preview is represented as an empty server catalog', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('MCP requires the desktop app', 'No MCP servers configured') }],
     ['Skills browser preview incorrectly shows an empty catalog', { ...fixture, skillsPanel: fixture.skillsPanel.replace('if (!runtimeReady) return "Skills require the desktop app";', '') }],
     ['Skills load failure has no retry action', { ...fixture, skillsPanel: fixture.skillsPanel.replace('onClick={() => void onRetryLoad().catch(() => undefined)}', 'onClick={() => undefined') }],
     ['Skills refresh hides its loading state', { ...fixture, skillsCatalog: fixture.skillsCatalog.replace('setLoading(true);', '') }],
