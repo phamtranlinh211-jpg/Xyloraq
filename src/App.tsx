@@ -99,6 +99,8 @@ export default function App() {
   const [runtimeInfo, setRuntimeInfo] = useState<NativeRuntimeInfo | null>(null);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
+  const [workspaceLoadStatus, setWorkspaceLoadStatus] = useState<"loading" | "ready" | "unavailable" | "error">("loading");
+  const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [workspaceRestoreComplete, setWorkspaceRestoreComplete] = useState(false);
@@ -163,11 +165,29 @@ export default function App() {
     onToast: showToast,
   });
 
+  async function retryWorkspaceCollections() {
+    setWorkspaceLoadStatus("loading");
+    setWorkspaceLoadError(null);
+    try {
+      const [projectList, attachmentList] = await Promise.all([refreshProjects(), refreshAttachments()]);
+      setProjects(projectList);
+      setAttachments(attachmentList);
+      setWorkspaceLoadStatus("ready");
+    } catch (error) {
+      const message = errorText(error);
+      setWorkspaceLoadError(message);
+      setWorkspaceLoadStatus("error");
+      showToast(`Workspace lists could not be refreshed: ${message}`);
+    }
+  }
+
   useNativeRuntime({
     refreshProviderAccounts,
     setRuntimeInfo,
     setProviderStatus,
     setStorageStatus,
+    setWorkspaceLoadStatus,
+    setWorkspaceLoadError,
     setProjects,
     setConversations,
     setAttachments,
@@ -309,6 +329,9 @@ export default function App() {
     onSetDefaultProviderAccount: setDefaultProviderAccount,
     projectsPage: {
       projects,
+      loadStatus: workspaceLoadStatus,
+      loadError: workspaceLoadError,
+      onRetryLoad: retryWorkspaceCollections,
       runtimeReady: runtimeInfo?.nativeRuntime === true,
       onToast: showToast,
       onChooseProjectFolder: chooseProjectFolder,
@@ -317,6 +340,9 @@ export default function App() {
     },
     libraryPage: {
       attachments,
+      loadStatus: workspaceLoadStatus,
+      loadError: workspaceLoadError,
+      onRetryLoad: retryWorkspaceCollections,
       onToast: showToast,
       onImportFiles: importLibraryFiles,
       onRemoveAttachment: removeLibraryAttachment,
