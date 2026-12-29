@@ -902,6 +902,13 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('__xyloraq_e2e_filter_no_tool_match__')
     && wdioE2eSpec.includes('h3=No matching tools')
     && wdioE2eSpec.includes('button=Clear tool filter')
+    && wdioE2eSpec.includes('cancels the MCP process consent dialog without starting a server')
+    && wdioE2eSpec.includes('button=Connect & inspect')
+    && wdioE2eSpec.includes('This starts code on your computer')
+    && wdioE2eSpec.includes('not sandboxed')
+    && wdioE2eSpec.includes('await browser.keys("Escape")')
+    && wdioE2eSpec.includes('disconnectedServerCard.getText(), /Disconnected/')
+    && !wdioE2eSpec.includes('await dialog.$("button=Start this process").click()')
     && wdioE2eSpec.includes('previews redacted diagnostics without exporting the report')
     && wdioE2eSpec.includes('button=Preview report')
     && wdioE2eSpec.includes('role="region"][aria-label="Diagnostics report preview"]')
@@ -1849,6 +1856,9 @@ if (!active) return null;
 
     ['MCP filtered-empty state is shown as disconnected guidance', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('No matching tools', 'Connect the server to discover tools') }],
     ['Tauri E2E removes MCP tool-filter recovery coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('button=Clear tool filter', '') }],
+    ['MCP consent E2E no longer cancels before process launch', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('await browser.keys("Escape");', '') }],
+    ['MCP consent E2E no longer verifies the disconnected process state', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('disconnectedServerCard.getText(), /Disconnected/', 'disconnectedServerCard.getText(), /Connected/') }],
+
 
 
     ['Tauri E2E removes the Diagnostics preview privacy assertions', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('report.privacy.credentialsIncluded, false', '') }],
