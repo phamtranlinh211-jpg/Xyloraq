@@ -1,18 +1,14 @@
 import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import * as tsModule from "typescript";
-
-const ts = tsModule.default ?? tsModule;
-if (typeof ts.transpileModule !== "function" || !ts.ModuleKind || !ts.ScriptTarget || !ts.JsxEmit || !ts.DiagnosticCategory) {
-  throw new Error("The installed TypeScript package does not expose the compiler APIs required by the component test runtime.");
-}
+import { API, DiagnosticCategory, JsxEmit, ModuleKind, ScriptTarget } from "typescript/sync";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 export async function createTsxRuntime() {
   const runtimeRoot = await mkdtemp(join(repositoryRoot, ".component-test-runtime-"));
   let disposed = false;
+  const compiler = new API({ cwd: repositoryRoot });
 
   async function load(relativePath) {
     const isComponent = relativePath.startsWith("src/components/") && relativePath.endsWith(".tsx");
@@ -24,17 +20,17 @@ export async function createTsxRuntime() {
     const sourcePath = join(repositoryRoot, relativePath);
     const source = await readFile(sourcePath, "utf8");
     const outputPath = join(runtimeRoot, relativePath.replace(/\.(?:tsx|ts)$/, ".mjs"));
-    const result = ts.transpileModule(source, {
+    const result = compiler.transpileModule(source, {
       fileName: sourcePath,
       reportDiagnostics: true,
       compilerOptions: {
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ES2022,
-        jsx: ts.JsxEmit.ReactJSX,
+        module: ModuleKind.ESNext,
+        target: ScriptTarget.ES2022,
+        jsx: JsxEmit.ReactJSX,
         verbatimModuleSyntax: true,
       },
     });
-    const errors = (result.diagnostics ?? []).filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error);
+    const errors = (result.diagnostics ?? []).filter((diagnostic) => diagnostic.category === DiagnosticCategory.Error);
     if (errors.length) {
       const messages = errors.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
       throw new Error(`Could not transpile ${relativePath}:\n${messages.join("\n")}`);
@@ -66,7 +62,11 @@ export async function createTsxRuntime() {
     async dispose() {
       if (disposed) return;
       disposed = true;
-      await rm(runtimeRoot, { recursive: true, force: true });
+      try {
+        compiler.close();
+      } finally {
+        await rm(runtimeRoot, { recursive: true, force: true });
+      }
     },
   };
 }
