@@ -12,6 +12,8 @@ await runtime.load("src/lib/tauriCommands.ts");
 await runtime.load("src/lib/errorText.ts");
 const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const chatHistory = await runtime.load("src/lib/chatHistory.ts");
+const chatScroll = await runtime.load("src/lib/chatScroll.ts");
+const { isAwayFromLatest } = chatScroll;
 const { buildProviderHistory } = chatHistory;
 const agentJournal = await runtime.load("src/lib/agentJournal.ts");
 const { groupToolExecutionsByStep } = agentJournal;
@@ -256,6 +258,18 @@ test("Shared PageHeading provides a semantic heading and supports a trailing sta
   assert.match(markup, /terminal-page-status/);
 });
 
+test("Chat scroll-to-latest threshold avoids flicker and rejects invalid metrics", () => {
+  assert.equal(isAwayFromLatest(1200, 880, 300), false);
+  assert.equal(isAwayFromLatest(1200, 850, 300), false);
+  assert.equal(isAwayFromLatest(1200, 839, 300), true);
+  assert.equal(isAwayFromLatest(1200, 200, 300), true);
+  assert.equal(isAwayFromLatest(1200, 850, 300, 100), true);
+  assert.equal(isAwayFromLatest(1200, 850, 300, 0), true);
+  assert.equal(isAwayFromLatest(1200, 850, 300, -1), false);
+  assert.equal(isAwayFromLatest(Number.NaN, 0, 0), false);
+  assert.equal(isAwayFromLatest(1200, Number.POSITIVE_INFINITY, 300), false);
+});
+
 test("Markdown renders common document blocks and keeps unsafe HTML and link schemes inert", () => {
   const source = [
     "# Release overview",
@@ -341,6 +355,7 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
   assert.match(markup, /aria-label="Retry response"/);
   assert.match(markup, /message-actions/);
   assert.match(markup, /aria-label="Open workspace actions"/);
+  assert.match(markup, /class="chat-scroll-region"/);
   assert.match(markup, /aria-haspopup="menu"/);
   assert.match(markup, /title="Import local files or open a workspace tool"/);
   assert.doesNotMatch(markup, /aria-label="Open Library and add files"/);
