@@ -2717,5 +2717,7 @@ Acceptance:
 - [!] All source and E2E declarations remain unexecuted. The file-dialog helper relies on the Windows common-dialog title and keyboard field; its interactive behavior must be confirmed on the manual Windows runner. Backup/restore data safety must be checked from actual run artifacts before marking acceptance complete.
 
 **Boundary:** the backup is written into a fresh OS temporary folder; restore is only staged and then cancelled, never applied to the app's active database. Diagnostics are previewed only and are not exported or uploaded.
-
-
+### P6 — SPDX Syft configuration CI repair — 29/12/2026
+- [x] Quote the supplier scalar in .syft.yaml; the literal Organization: value contains a colon and must be quoted to remain valid YAML.
+- [x] Extend check-release-readiness.mjs to reject an unquoted supplier and add a negative fixture in test-release-readiness.mjs.
+- [!] The failing Windows build at commit 4bfe2c90 passed source guards, Rust tests/Clippy, component contracts, TypeScript/Vite build and NSIS/MSI packaging, then failed only when Syft parsed .syft.yaml (line 4: mapping values are not allowed). Re-run CI after this repair; SBOM generation, checksum finalization and provenance attestations remain unverified until a new Windows build passes.
