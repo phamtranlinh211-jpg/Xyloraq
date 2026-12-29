@@ -1,7 +1,12 @@
 import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import * as ts from "typescript";
+import * as tsModule from "typescript";
+
+const ts = tsModule.default ?? tsModule;
+if (typeof ts.transpileModule !== "function" || !ts.ModuleKind || !ts.ScriptTarget || !ts.JsxEmit || !ts.DiagnosticCategory) {
+  throw new Error("The installed TypeScript package does not expose the compiler APIs required by the component test runtime.");
+}
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
