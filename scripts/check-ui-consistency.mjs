@@ -667,6 +667,20 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && searchPaletteActionsHook.includes('id: "open-project-terminal"')
     && searchPaletteActionsHook.includes('id: "return-personal-workspace"')
     && searchPaletteActionsHook.includes('id: "import-library-files"')
+    && searchPaletteActionsHook.includes('id: "open-agent-tasks"')
+    && searchPaletteActionsHook.includes('id: "open-terminal"')
+    && searchPaletteActionsHook.includes('id: "open-computer-control"')
+    && searchPaletteActionsHook.includes('id: "open-provider-accounts"')
+    && searchPaletteActionsHook.includes('id: "open-extensions"')
+    && searchPaletteActionsHook.includes('id: "open-settings"')
+    && searchPaletteActionsHook.includes('id: "open-library"')
+    && searchPaletteActionsHook.includes('navigate("tasks")')
+    && searchPaletteActionsHook.includes('navigate("terminal")')
+    && searchPaletteActionsHook.includes('navigate("computer")')
+    && searchPaletteActionsHook.includes('navigate("accounts")')
+    && searchPaletteActionsHook.includes('navigate("extensions")')
+    && searchPaletteActionsHook.includes('navigate("settings")')
+    && searchPaletteActionsHook.includes('navigate("library")')
     && searchPaletteActionsHook.includes('id: "theme-light"')
     && searchPaletteActionsHook.includes('id: "theme-dark"')
     && searchPaletteActionsHook.includes('id: "theme-system"')
@@ -816,6 +830,20 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && searchPaletteActionsHook.includes('id: "open-project-terminal"')
     && searchPaletteActionsHook.includes('id: "return-personal-workspace"')
     && searchPaletteActionsHook.includes('id: "import-library-files"')
+    && searchPaletteActionsHook.includes('id: "open-agent-tasks"')
+    && searchPaletteActionsHook.includes('id: "open-terminal"')
+    && searchPaletteActionsHook.includes('id: "open-computer-control"')
+    && searchPaletteActionsHook.includes('id: "open-provider-accounts"')
+    && searchPaletteActionsHook.includes('id: "open-extensions"')
+    && searchPaletteActionsHook.includes('id: "open-settings"')
+    && searchPaletteActionsHook.includes('id: "open-library"')
+    && searchPaletteActionsHook.includes('navigate("tasks")')
+    && searchPaletteActionsHook.includes('navigate("terminal")')
+    && searchPaletteActionsHook.includes('navigate("computer")')
+    && searchPaletteActionsHook.includes('navigate("accounts")')
+    && searchPaletteActionsHook.includes('navigate("extensions")')
+    && searchPaletteActionsHook.includes('navigate("settings")')
+    && searchPaletteActionsHook.includes('navigate("library")')
     && searchPaletteActionsHook.includes('id: "theme-light"')
     && searchPaletteActionsHook.includes('id: "theme-dark"')
     && searchPaletteActionsHook.includes('id: "theme-system"')
@@ -1528,7 +1556,7 @@ const filteredSearchActions = normalizedSearchQuery ? rankPaletteItems(actions, 
 const searchResultCount = filteredSearchActions.length + filteredSearchPages.length + filteredSearchProjects.length + filteredSearchConversations.length;
 const searchResultAnnouncement = normalizedSearchQuery ? searchResultCount === 0 ? "No results for " + query + "." : searchResultCount + (searchResultCount === 1 ? " result for " : " results for ") + query + "." : "Search ready. " + filteredSearchPages.length + " pages available.";
 }`,
-    searchPaletteActionsHook: `export function useSearchPaletteActions({ activeRequestId, activeProjectId, activeConversationId }) { const searchActions = [{ id: "new-conversation" }, { id: "toggle-sidebar" }, ...(activeRequestId ? [{ id: "stop-response" }] : []), ...(activeProjectId ? [{ id: "view-current-project" }, { id: "open-project-terminal" }, { id: "return-personal-workspace" }] : []), ...(activeConversationId ? [{ id: "open-current-conversation" }] : []), { id: "import-library-files" }, { id: "theme-light" }, { id: "theme-dark" }, { id: "theme-system" }, { id: "motion-reduced" }, { id: "motion-full" }, { id: "motion-system" }]; const runSearchAction = (actionId) => { void startNewChat().catch(() => {}); setSidebarCollapsed((current) => !current); void stopMessage(); if (actionId === "view-current-project") navigate("projects"); if (actionId === "open-current-conversation") navigate("chat"); void openProjectInTerminal(activeProjectId).catch(() => {}); returnToPersonalWorkspace(); navigate("library"); void importLibraryFiles().catch(() => {}); setThemePreference("light"); setThemePreference("dark"); setThemePreference("system"); setMotionPreference("reduced"); setMotionPreference("full"); setMotionPreference("system"); }; }`,
+    searchPaletteActionsHook: `export function useSearchPaletteActions({ activeRequestId, activeProjectId, activeConversationId }) { const searchActions = [{ id: "new-conversation" }, { id: "toggle-sidebar" }, ...(activeRequestId ? [{ id: "stop-response" }] : []), ...(activeProjectId ? [{ id: "view-current-project" }, { id: "open-project-terminal" }, { id: "return-personal-workspace" }] : []), ...(activeConversationId ? [{ id: "open-current-conversation" }] : []), { id: "import-library-files" }, { id: "open-agent-tasks" }, { id: "open-terminal" }, { id: "open-computer-control" }, { id: "open-provider-accounts" }, { id: "open-extensions" }, { id: "open-settings" }, { id: "open-library" }, { id: "theme-light" }, { id: "theme-dark" }, { id: "theme-system" }, { id: "motion-reduced" }, { id: "motion-full" }, { id: "motion-system" }]; const runSearchAction = (actionId) => { void startNewChat().catch(() => {}); setSidebarCollapsed((current) => !current); void stopMessage(); if (actionId === "view-current-project") navigate("projects"); if (actionId === "open-current-conversation") navigate("chat"); void openProjectInTerminal(activeProjectId).catch(() => {}); returnToPersonalWorkspace(); navigate("library"); void importLibraryFiles().catch(() => {}); navigate("tasks"); navigate("terminal"); navigate("computer"); navigate("accounts"); navigate("extensions"); navigate("settings"); navigate("library"); setThemePreference("light"); setThemePreference("dark"); setThemePreference("system"); setMotionPreference("reduced"); setMotionPreference("full"); setMotionPreference("system"); }; }`,
     windowActionsHook: `export function useWindowActions({ onToast }: UseWindowActionsOptions) { const handleWindowAction = async (action) => { const appWindow = getCurrentWindow(); if (action === "minimize") await appWindow.minimize(); if (action === "maximize") await appWindow.toggleMaximize(); if (action === "close") await appWindow.close(); onToast("Window controls are available when Xyloraq runs as a native Tauri desktop app."); }; }`,
     appNavigationHook: `export function useAppNavigation({ setActivePage, setActiveProjectId, setActiveConversationId, setMessages, setSearchOpen }) { const navigate = (page) => { setActivePage(page); setSearchOpen(false); }; const returnToPersonalWorkspace = () => { setActiveProjectId(null); setActiveConversationId(null); setMessages([]); setActivePage("chat"); setSearchOpen(false); }; }`,
     databaseMaintenanceHook: `export function useDatabaseMaintenance() { const invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); const backupDatabase = () => invokeDatabaseAction("backup_database"); const checkDatabaseIntegrity = () => invokeDatabaseAction("check_database_integrity"); const verifyDatabaseBackup = () => invokeDatabaseAction("verify_database_backup"); const stageDatabaseRestore = () => invokeDatabaseAction("stage_database_restore"); const cancelDatabaseRestore = () => invokeDatabaseAction("cancel_staged_database_restore"); }`,
@@ -1888,6 +1916,13 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['project Terminal command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "open-project-terminal"', 'id: "missing-open-project-terminal"') }],
     ['personal workspace command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "return-personal-workspace"', 'id: "missing-return-personal-workspace"') }],
     ['Library import command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "import-library-files"', 'id: "missing-import-library-files"') }],
+    ['Agent Tasks command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "open-agent-tasks"', 'id: "missing-open-agent-tasks"') }],
+    ['Terminal command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "open-terminal"', 'id: "missing-open-terminal"') }],
+    ['Computer Control command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "open-computer-control"', 'id: "missing-open-computer-control"') }],
+    ['Provider Accounts command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "open-provider-accounts"', 'id: "missing-open-provider-accounts"') }],
+    ['Extensions command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "open-extensions"', 'id: "missing-open-extensions"') }],
+    ['Settings command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "open-settings"', 'id: "missing-open-settings"') }],
+    ['Library command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "open-library"', 'id: "missing-open-library"') }],
     ['Light appearance command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "theme-light"', 'id: "missing-theme-light"') }],
     ['Dark appearance command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "theme-dark"', 'id: "missing-theme-dark"') }],
     ['system appearance command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "theme-system"', 'id: "missing-theme-system"') }],
