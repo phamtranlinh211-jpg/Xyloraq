@@ -3091,3 +3091,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] The normal Chat SSR fixture now checks the closed popover trigger/title instead of asserting that a menu item is visible before the user opens the menu.
 - [x] The busy-state test checks the composer plus trigger's disabled state, spinner/title while import is active.
 - [ ] Re-run component tests and source gates on the next commit.
+
+
+### P7.4 Library importer source gate alignment (29/12/2026)
+
+- [x] Update the UI consistency contract to accept the explicit Promise<void> adapter used by the Library page while requiring the Chat flow to consume and stage returned AttachmentRecord rows.
+- [x] Require the library action helper to return imported records so the composer can attach their bounded native contents.
+- [ ] Re-run Quality and Windows source gate against the latest commit.

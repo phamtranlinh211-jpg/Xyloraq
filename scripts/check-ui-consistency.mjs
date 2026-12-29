@@ -260,7 +260,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && projectsPage.includes('<ProjectPermissionPanel projectId={project.id} runtimeReady={runtimeReady} onToast={onToast} />'),
     'Projects page UI and registration flow must live in an always-mounted feature component, retain its draft state across secondary-page switches, and mount permission panels only while active.');
   requireCheck(app.includes('libraryPage: {')
-    && app.includes('onImportFiles: importLibraryFiles,')
+    && (app.includes('onImportFiles: importLibraryFiles,') || app.includes('onImportFiles: async () => { await importLibraryFiles(); },'))
+    && app.includes('const imported = await importLibraryFiles({ showToast: false });')
+    && libraryActions.includes('return imported;')
     && app.includes('onRemoveAttachment: removeLibraryAttachment,')
     && secondaryPage.includes('import LibraryPage, { type LibraryPageProps } from "./LibraryPage";')
     && secondaryPage.includes('libraryPage: Omit<LibraryPageProps, "active">;')

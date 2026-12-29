@@ -2985,3 +2985,8 @@ The Library importer now returns newly created AttachmentRecord objects so the C
 ## Direct file picker — SSR test expectation correction (29/12/2026)
 
 Quality #1143's two failures were test assertions that expected contents of the workspace popover while the popover was closed in server-rendered markup. The regular Chat fixture is changed to assert the visible plus trigger and its default title. The busy-state case is separately asserted using the disabled plus trigger and `Adding files to prompt…` title; it no longer assumes an unopened menu is rendered.
+
+
+## Source consistency — Library importer result adapter
+
+Quality #1145 reported one source-check mismatch: the Library page historically received `importLibraryFiles` directly, but the helper now returns `AttachmentRecord[]`; the page still exposes a `Promise<void>` callback contract and intentionally uses a small adapter. Updated the source check to allow that adapter while adding stronger assertions that Chat consumes the returned records for the direct prompt flow and the helper really returns them. The runtime contract is preserved; no behavior has been skipped.
