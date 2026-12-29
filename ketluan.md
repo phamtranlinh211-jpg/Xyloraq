@@ -2601,3 +2601,13 @@ P5 hiện có **20 component/logic/SSR contracts và 23 hành trình E2E đã vi
 **Giới hạn:** script chỉ là fixture tạm do test sinh ra; không đụng project người dùng. Journey đã được author nhưng chưa chạy, do đó chưa có bằng chứng runtime trên Windows.
 
 **Trạng thái tổng (29/12/2026):** 20 component/logic/SSR contracts và 25 manual Windows E2E journeys hiện có ở dạng source. Hai journey mới bao phủ Computer Control capture/UIA redaction/approved input/Emergency Stop và SQLite backup/verify/stage/cancel kèm Diagnostics Preview. Không chạy checker, self-test, component/E2E test, axe, build, typecheck, cargo fmt/test/Clippy hoặc workflow trong lượt này. Giữ đợt kiểm tra tổng hợp đến cuối như đã thống nhất.
+### CI tổng hợp — lỗi Syft SPDX và bản sửa nguồn — 29/12/2026
+
+Đối chiếu GitHub Actions trên main, commit 4bfe2c90d1e45d3b3a5104f952def20c45a1cbd5:
+
+- Quality checks #1064: thành công. Các bước gồm component contracts, diagnostics logging, UI/source consistency và negative self-tests, provider credential flow, Agent planner/tool gateway/Skills, release/security checks, source verifier và TypeScript/Vite build.
+- Format Rust sources #932: thành công.
+- Windows build #1076: Rust formatting, Rust unit/integration tests, Clippy, frontend component tests, TypeScript/Vite build và đóng gói Windows installers đều thành công. Job dừng tại bước tạo SPDX SBOM.
+- Log Syft 1.54.0 báo invalid application config, YAML line 4: mapping values are not allowed in this context. Nguyên nhân xác định từ .syft.yaml: supplier: Organization: phamtranlinh211-jpg có dấu hai chấm nhưng không được quote.
+
+Đã sửa source bằng cách quote supplier scalar, đồng thời thêm guard trong release-readiness và negative fixture để ngăn lỗi YAML này quay lại. Chưa có kết quả CI sau bản sửa tại thời điểm ghi chú này; chưa được kết luận SBOM/checksum/provenance đã chạy thành công. Manual Windows E2E, signed-release secrets/certificates, clean-VM updater/install và DPI/Narrator acceptance vẫn là các mục cần bằng chứng riêng.
