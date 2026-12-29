@@ -17,6 +17,7 @@ const agentJournal = await runtime.load("src/lib/agentJournal.ts");
 const { groupToolExecutionsByStep } = agentJournal;
 await runtime.load("src/lib/data.ts");
 await runtime.load("src/components/PageEmptyState.tsx");
+const { default: MarkdownContent } = await runtime.load("src/components/MarkdownContent.tsx");
 const { default: ChatWorkspace } = await runtime.load("src/components/ChatWorkspace.tsx");
 const { default: PageHeading } = await runtime.load("src/components/PageHeading.tsx");
 const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { default: ProjectsPage }, { default: LibraryPage }, { default: ProjectPermissionPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
@@ -253,6 +254,56 @@ test("Shared PageHeading provides a semantic heading and supports a trailing sta
   assert.match(markup, /<h1>Terminal<\/h1>/);
   assert.match(markup, /<p>A bounded Windows shell\.<\/p>/);
   assert.match(markup, /terminal-page-status/);
+});
+
+test("Markdown renders common document blocks and keeps unsafe HTML and link schemes inert", () => {
+  const source = [
+    "# Release overview",
+    "",
+    "This is **important**, with *emphasis*, ~~removed text~~ and `inline code`.",
+    "",
+    "- First item",
+    "- [x] Completed item",
+    "- [ ] Open item",
+    "",
+    "1. First step",
+    "2. Second step",
+    "",
+    "> A quoted note.",
+    "",
+    "| Name | State |",
+    "| :--- | ---: |",
+    "| Chat | Ready |",
+    "",
+    "[Official site](https://example.com) and [unsafe](javascript:alert(1)).",
+    "",
+    "```typescript",
+    "const answer: number = 42;",
+    "```",
+    "",
+    "<img src=x onerror=alert(1)>",
+  ].join("\n");
+  const markup = renderToStaticMarkup(React.createElement(MarkdownContent, {
+    content: source,
+    onToast: () => {},
+  }));
+
+  assert.match(markup, /<h1>Release overview<\/h1>/);
+  assert.match(markup, /<strong>important<\/strong>/);
+  assert.match(markup, /<em>emphasis<\/em>/);
+  assert.match(markup, /<del>removed text<\/del>/);
+  assert.match(markup, /<code class="markdown-inline-code">inline code<\/code>/);
+  assert.match(markup, /<ul>/);
+  assert.match(markup, /<ol>/);
+  assert.match(markup, /<blockquote>/);
+  assert.match(markup, /<table>/);
+  assert.match(markup, /href="https:\/\/example.com"/);
+  assert.match(markup, /target="_blank" rel="noreferrer noopener"/);
+  assert.doesNotMatch(markup, /href="javascript:/);
+  assert.match(markup, /language-typescript/);
+  assert.match(markup, /Copy code/);
+  assert.match(markup, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(markup, /<img src=/i);
 });
 
 test("Chat exposes copy actions and a retry action for the latest failed response", () => {
