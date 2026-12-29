@@ -1003,3 +1003,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [!] Signed-release environment/secrets/variables/reviewer protection not configured from this session; requires owner-side configuration and valid signing material.
 - [!] Preview NSIS/MSI are still Authenticode NotSigned; Sigstore provenance/SBOM attestations do not replace code signing.
 - [!] Computer Control native acceptance, DPI 100/125/150%, Narrator/forced-colors, clean-VM install/update/uninstall, updater interruption/recovery and database restore apply/rollback remain open. Do not push the `v1.0.0` tag or claim Stable readiness until these are evidenced.
+
+
+## Release signing — Azure Key Vault HSM path
+
+Use remote Authenticode signing with Relic v8.2.0 and Azure Key Vault rather than exporting a PFX. GitHub Actions obtains Azure access through OIDC. Required owner-side values: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL`, and `WINDOWS_SIGNING_CERT_THUMBPRINT` as Environment variables; updater private key and passphrase remain Environment secrets. Configure the Azure federated identity subject to the exact GitHub Environment and grant Key Vault Certificate User + Crypto User roles. A trusted CA-issued Code Signing certificate is still required; Azure Key Vault/HSM protects the private key but does not itself create public-trust publisher identity.

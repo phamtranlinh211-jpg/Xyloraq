@@ -33,6 +33,15 @@ if (!workflow.includes('tags: [\"v1.0.0\"]') || /^\s*workflow_dispatch\s*:/m.tes
 if (!workflow.includes('XYLORAQ_RELEASE_CHANNEL: stable') || !releaseScript.includes('$env:XYLORAQ_RELEASE_CHANNEL = "stable"')) {
   errors.push('Signed release builds must be explicitly labelled stable.');
 }
+if (!workflow.includes('Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5')
+  || !workflow.includes('go install github.com/sassoftware/relic/v8@v8.2.0')
+  || !releaseScript.includes('signCommand')
+  || !releaseScript.includes('WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL')
+  || !releaseScript.includes('WINDOWS_SIGNING_CERT_THUMBPRINT')
+  || releaseScript.includes('WINDOWS_CERTIFICATE_PFX_BASE64')
+  || workflow.includes('WINDOWS_CERTIFICATE_PFX_BASE64')) {
+  errors.push('Windows Authenticode signing must use the pinned Relic/Azure Key Vault remote signer, not an exportable PFX.');
+}
 if (!fs.existsSync(path.join(root, 'scripts/check-diagnostics-logging.mjs'))) {
   errors.push('The consolidated diagnostics/release source guard is missing.');
 }

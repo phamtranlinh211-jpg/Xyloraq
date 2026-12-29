@@ -2822,3 +2822,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [!] Signed-release environment/secrets/variables/reviewer protection not configured from this session; requires owner-side configuration and valid signing material.
 - [!] Preview NSIS/MSI are still Authenticode NotSigned; Sigstore provenance/SBOM attestations do not replace code signing.
 - [!] Computer Control native acceptance, DPI 100/125/150%, Narrator/forced-colors, clean-VM install/update/uninstall, updater interruption/recovery and database restore apply/rollback remain open. Do not push the `v1.0.0` tag or claim Stable readiness until these are evidenced.
+
+
+## Windows Authenticode Cloud/HSM signing implementation — 29/12/2026
+
+- Replaced the Stable release workflow's exportable PFX import with Azure Key Vault remote signing through the pinned Relic v8.2.0 client.
+- The Windows signing command is injected into Tauri's per-build config overlay, so both app executables and NSIS/MSI installers use the remote certificate key. Relic configuration is generated in the OS temp directory and removed during cleanup.
+- GitHub Actions authenticates to Azure using OIDC via the pinned Azure/login action; no Azure client secret or exportable Windows private key is required in GitHub.
+- Added strict validation of the Key Vault certificate URL and expected SHA-1 signer thumbprint; release artifacts are still rejected unless Authenticode status is Valid and the signer thumbprint matches.
+- Owner setup still required: Azure Key Vault Premium/HSM-backed Code Signing certificate issued by a trusted CA; Entra federated credential for subject `repo:phamtranlinh211-jpg/Xyloraq:environment:signed-release`; Key Vault Certificate User + Crypto User roles; GitHub Environment variables listed in the handoff.
+- Source implementation only. No Azure resource, certificate, federated credential or GitHub Environment variable was created from this session. No signed release was triggered.

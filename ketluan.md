@@ -2723,3 +2723,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [!] Signed-release environment/secrets/variables/reviewer protection not configured from this session; requires owner-side configuration and valid signing material.
 - [!] Preview NSIS/MSI are still Authenticode NotSigned; Sigstore provenance/SBOM attestations do not replace code signing.
 - [!] Computer Control native acceptance, DPI 100/125/150%, Narrator/forced-colors, clean-VM install/update/uninstall, updater interruption/recovery and database restore apply/rollback remain open. Do not push the `v1.0.0` tag or claim Stable readiness until these are evidenced.
+
+
+## Windows signing architecture update — 29/12/2026
+
+The Stable release source now uses Azure Key Vault remote/HSM signing via Relic v8.2.0, authenticated by GitHub OIDC. The PFX secrets/import path has been removed from the signed release workflow and replaced with Key Vault certificate URL + expected signer thumbprint validation. This removes the need to export or upload the Windows signing private key.
+
+Not yet configured or accepted: Azure Key Vault, CA-issued Code Signing certificate, Entra federated credential, Key Vault RBAC, GitHub Environment variables, actual Authenticode signing run, and signed Windows installer verification. The source change is not proof that a signature exists. Do not create the v1.0.0 tag or publish Stable until those owner-side prerequisites and remaining native acceptance items are completed.

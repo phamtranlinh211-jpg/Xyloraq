@@ -53,6 +53,23 @@ jobs:
           targets: x86_64-pc-windows-msvc
           components: clippy, rustfmt
 
+      - name: Install Go for the pinned remote signing client
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: 1.25.5
+          cache: false
+
+      - name: Install pinned Relic Azure Key Vault signing client
+        run: go install github.com/sassoftware/relic/v8@v8.2.0
+
+      - name: Authenticate to Azure using GitHub OIDC
+        uses: Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          auth-type: SERVICE_PRINCIPAL
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
       - name: Verify stable release workflow policy
         run: node scripts/check-release-workflow.mjs
 
@@ -65,8 +82,8 @@ jobs:
           XYLORAQ_RELEASE_ASSET_BASE_URL: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          WINDOWS_CERTIFICATE_PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL: ${{ vars.WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL }}
+          WINDOWS_SIGNING_CERT_THUMBPRINT: ${{ vars.WINDOWS_SIGNING_CERT_THUMBPRINT }}
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
         run: ./scripts/build-release.ps1
 
