@@ -171,8 +171,13 @@ export default function App() {
     setWorkspaceLoadStatus("loading");
     setWorkspaceLoadError(null);
     try {
-      const [projectList, attachmentList] = await Promise.all([refreshProjects(), refreshAttachments()]);
+      const [projectList, conversationList, attachmentList] = await Promise.all([
+        refreshProjects(),
+        refreshConversations(),
+        refreshAttachments(),
+      ]);
       setProjects(projectList);
+      setConversations(conversationList);
       setAttachments(attachmentList);
       setWorkspaceLoadStatus("ready");
     } catch (error) {
