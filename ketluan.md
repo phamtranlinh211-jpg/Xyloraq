@@ -2540,3 +2540,18 @@ Các việc còn mở được giữ lại như sau:
 Các mục trên cần Windows runtime, tài khoản thử nghiệm, dữ liệu backup dùng riêng, hoặc secret/certificate do chủ repository provision. Không tự tạo giả, không dùng dữ liệu thật để thử restore và không đánh dấu hoàn thành khi chưa có log/artifact evidence.
 
 **Kết luận trạng thái:** P5/P6 đã tiến thêm ở source và tài liệu; chưa đóng nghiệm thu. Giữ các mục còn mở trong task/plan cho lượt validation cuối.
+
+### P5 — Terminal PTY lifecycle E2E — 29/12/2026
+
+Đã bổ sung một journey manual Windows mới trong `tests/e2e/desktop-shell.e2e.mjs`:
+- Tạo thư mục tạm bằng `mkdtemp`, đăng ký project tạm qua Tauri IPC `create_project`, sau đó reload app để danh sách project được nạp lại theo luồng workspace thông thường.
+- Chọn project, mở Command Prompt PTY thật qua nút Start terminal.
+- Gửi duy nhất lệnh built-in `echo XYLORAQ_TERMINAL_E2E_%RANDOM%`; test kiểm tra chuỗi số do `cmd.exe` mở rộng và stream lại vào vùng xterm.
+- Nhấn Stop, chờ UI/native state chuyển sang `stopped`, nhấn Close và kiểm tra giao diện về idle.
+- Trong cleanup, liệt kê terminal sessions theo project tạm, yêu cầu stop nếu còn session đang chạy, chờ stop, close session đã kết thúc, xóa project record và xóa thư mục tạm ngay cả khi assertion lỗi.
+
+Đã mở rộng `scripts/check-ui-consistency.mjs` để bảo vệ hành trình E2E, command an toàn, shell allow-list (`powershell`/`cmd`), ProcessGuard, start/stop/close và dọn dẹp. Các negative fixture mới chặn việc bỏ stop path, bỏ project cleanup hoặc làm mất giới hạn shell.
+
+P5 hiện có **20 component/logic/SSR contracts và 20 hành trình E2E đã viết**. Chưa chạy checker, component tests, E2E, axe, build, typecheck, cargo fmt/test/Clippy hay workflow. Đặc biệt, chưa có bằng chứng ConPTY/Windows process tree thực tế hoạt động; prepared Git/project checks, app-exit shutdown và các tình huống shell chạy dài vẫn là acceptance riêng.
+
+**Giới hạn:** test chỉ gửi một lệnh echo trong project tạm, không chạy Git, script PowerShell, project checks, lệnh file hoặc network. Không đánh dấu Terminal native acceptance hoàn thành cho đến khi chạy manual Windows workflow và xem artifact.
