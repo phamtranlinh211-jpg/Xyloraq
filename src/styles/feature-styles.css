@@ -1050,3 +1050,84 @@
     padding: 0 11px;
   }
 }
+
+
+/* P7 Library metadata workspace */
+.library-page-content { display: flex; flex-direction: column; gap: 13px; }
+.library-toolbar { min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.library-count-group { min-width: 0; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.library-metadata-pill { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 99px; color: var(--text-muted); background: var(--surface-soft); font-size: var(--type-metadata); font-weight: 650; }
+.library-controls { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(135px, 170px) minmax(125px, 155px) auto; align-items: center; gap: 8px; padding: 9px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.library-search-control, .library-select-control { min-width: 0; min-height: 37px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-soft); color: var(--text-muted); }
+.library-search-control:focus-within, .library-select-control:focus-within { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }
+.library-search-control input, .library-select-control select { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--type-label); }
+.library-search-control input::placeholder { color: var(--text-faint); }
+.library-search-control input::-webkit-search-cancel-button { cursor: pointer; }
+.library-select-control select { cursor: pointer; }
+.library-select-control select option { background: var(--surface); color: var(--text); }
+.library-control-caption { color: var(--text-faint); font-size: var(--type-metadata); font-weight: 650; }
+.library-sort-control { padding-left: 11px; }
+.library-view-toggle { min-height: 37px; display: inline-flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-soft); }
+.library-view-toggle button { width: 32px; height: 29px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); cursor: pointer; transition: color var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard); }
+.library-view-toggle button:hover { color: var(--text); background: var(--surface-hover); }
+.library-view-toggle button.active { color: var(--accent); background: var(--accent-soft); }
+.library-result-summary { min-height: 23px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-faint); font-size: var(--type-metadata); }
+.library-clear-filters { padding: 3px 5px; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+.library-clear-filters:hover { text-decoration: underline; }
+.library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 224px), 1fr)); gap: 11px; }
+.library-list { display: flex; flex-direction: column; gap: 7px; }
+.library-file-card { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard); }
+.library-file-card:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: var(--surface-elevated, var(--surface)); transform: translateY(-1px); }
+.library-file-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.library-file-icon { width: 38px; height: 38px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 11px; color: var(--accent); background: var(--accent-soft); }
+.library-file-icon-code { color: var(--status-info-foreground, var(--accent)); }
+.library-file-icon-image { color: var(--status-success-foreground, var(--accent)); }
+.library-file-icon-other { color: var(--text-muted); }
+.library-file-kind { color: var(--text-faint); font-size: var(--type-metadata); font-weight: 700; letter-spacing: .25px; text-transform: uppercase; }
+.library-file-name { min-width: 0; overflow: hidden; color: var(--text-strong); font-size: var(--type-label); line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.library-file-meta { display: flex; align-items: center; gap: 8px; color: var(--text-faint); font-size: var(--type-metadata); }
+.library-file-meta span:first-child { padding: 2px 6px; border-radius: 5px; background: var(--surface-hover); font-weight: 750; letter-spacing: .35px; }
+.library-file-path { display: block; max-width: 100%; overflow-wrap: anywhere; padding: 8px 9px; border: 1px solid var(--border); border-radius: var(--radius-compact); background: var(--surface-soft); color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; white-space: normal; }
+.library-file-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 4px; }
+.library-path-button { min-height: 29px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: var(--type-metadata); font-weight: 650; cursor: pointer; }
+.library-path-button:hover { background: var(--surface-hover); color: var(--text); }
+.library-file-card .icon-danger-button { width: 30px; height: 30px; }
+.library-file-card .icon-danger-button:disabled { opacity: .45; cursor: progress; }
+.library-list .library-file-card { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; align-items: center; gap: 9px 12px; padding: 9px 11px; }
+.library-list .library-file-card-top { display: contents; }
+.library-list .library-file-icon { grid-column: 1; grid-row: 1 / span 2; }
+.library-list .library-file-kind { display: none; }
+.library-list .library-file-name { grid-column: 2; grid-row: 1; }
+.library-list .library-file-meta { grid-column: 2; grid-row: 2; }
+.library-list .library-file-path { grid-column: 2 / -1; grid-row: 3; }
+.library-list .library-file-card-actions { display: contents; }
+.library-list .library-path-button { grid-column: 3; grid-row: 1 / span 2; }
+.library-list .icon-danger-button { grid-column: 4; grid-row: 1 / span 2; }
+.library-filter-empty { min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); color: var(--text-faint); text-align: center; }
+.library-filter-empty > strong { color: var(--text-strong); font-size: var(--type-label); }
+.library-filter-empty > span { color: var(--text-muted); font-size: var(--type-metadata); }
+.library-feature-strip { margin-top: 3px; }
+.library-feature-strip > div { min-width: 0; }
+.library-feature-strip small { line-height: 1.4; }
+.library-search-control:focus-within, .library-select-control:focus-within, .library-view-toggle button:focus-visible, .library-path-button:focus-visible, .library-clear-filters:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .library-controls { grid-template-columns: minmax(180px, 1fr) minmax(130px, 155px) auto; }
+  .library-sort-control { grid-column: 2; }
+  .library-view-toggle { grid-column: 3; grid-row: 1 / span 2; }
+}
+@media (max-width: 620px) {
+  .library-toolbar { align-items: flex-start; }
+  .library-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .library-search-control { grid-column: 1 / -1; }
+  .library-sort-control { grid-column: 1; }
+  .library-view-toggle { grid-column: 2; grid-row: 2; justify-self: end; }
+  .library-list .library-file-card { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; padding: 9px; }
+  .library-list .library-file-icon { width: 32px; height: 32px; }
+  .library-list .library-path-button { grid-column: 2; grid-row: 3; justify-self: start; }
+  .library-list .icon-danger-button { grid-column: 3; grid-row: 1 / span 2; }
+  .library-list .library-file-path { grid-column: 1 / -1; grid-row: 4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .library-file-card, .library-view-toggle button { transition: none; }
+}

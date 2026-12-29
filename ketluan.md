@@ -2844,3 +2844,21 @@ Tiếp tục triển khai các tương tác có backend thật, đồng thời g
 - Kiểm tra source hiện tại của composer: textarea đã dùng `field-sizing: content`, `max-height: 180px`, `resize: none`; giữ cơ chế auto-grow sẵn có, không thêm giải pháp trùng lặp.
 
 **Trạng thái xác minh:** commit code `8aea2dcbe507036a4066cc3969dff929a053bcad` đã được đẩy lên main. Quality #1124 còn ở trạng thái queued tại lần kiểm tra gần nhất nên 22nd component test, TypeScript/build cho nhánh code mới và Windows build chưa được xác nhận. Kết quả Quality #1115 trên code slice trước đó vẫn là 21/21 tests pass, UI/source checks pass, `npm run build` pass; không dùng kết quả cũ để khẳng định slice mới đã pass.
+
+
+## P7 — Implementation slice 4: Library metadata workspace (29/12/2026)
+
+Đã nâng Library từ danh sách metadata đơn giản thành một bề mặt quản lý file tham chiếu có thể tìm và quét nhanh hơn:
+
+- Mặc định hiển thị dạng grid card; có thể chuyển sang list compact bằng điều khiển có aria-pressed và accessible name.
+- Tìm theo tên file, phần mở rộng và đường dẫn đã lưu.
+- Lọc Document / Code / Image / Other dựa trên phần mở rộng có trong AttachmentRecord; không tạo tag hoặc collection chưa có trong data model.
+- Sắp xếp Name A–Z, Largest first và Smallest first.
+- Đường dẫn tuyệt đối được ẩn mặc định. Chỉ hiện sau khi người dùng chọn Show location; có thể ẩn lại.
+- Card chỉ hiển thị icon loại file, extension, dung lượng và reference metadata. Không vẽ thumbnail giả, không gọi metadata là preview và không đọc nội dung file.
+- Gỡ reference có trạng thái busy và lỗi được báo qua toast; thao tác không xóa file gốc.
+- Component test được mở rộng để kiểm tra các điều khiển grid/list, search/filter/sort và đảm bảo đường dẫn không xuất hiện trong HTML mặc định.
+
+**Giới hạn còn lại:** Native preview/open/reveal thực sự và đính kèm nội dung vào prompt chưa triển khai; cần pipeline đọc file có scope, giới hạn kích thước, consent và luồng context dùng chung với composer. Đây vẫn là phần đang mở của P7.4/P7.7.
+
+**CI:** Đang chờ workflow chạy trên commit chứa slice này. Không dùng các kết quả của CI cũ để khẳng định thay đổi mới đã pass.

@@ -944,7 +944,7 @@ test("Projects keeps its creation disclosure target mounted and linked to its he
   assert.equal(renderToStaticMarkup(React.createElement(ProjectsPage, { ...props, active: false })), "");
 });
 
-test("Library keeps file references metadata-only in empty and populated states", () => {
+test("Library keeps metadata honest and adds searchable grid/list file references", () => {
   const props = {
     active: true,
     attachments: [],
@@ -985,14 +985,37 @@ test("Library keeps file references metadata-only in empty and populated states"
       id: "attachment-1",
       displayName: "notes.txt",
       filePath: "C:\\Work\\notes.txt",
+      extension: "txt",
       sizeBytes: 1536,
+      addedAt: 1767000000000,
+      projectId: null,
+      conversationId: null,
+      mimeType: "text/plain",
+    }, {
+      id: "attachment-2",
+      displayName: "main.tsx",
+      filePath: "C:\\Work\\src\\main.tsx",
+      extension: "tsx",
+      sizeBytes: 4096,
+      addedAt: 1767000000000,
+      projectId: null,
+      conversationId: null,
+      mimeType: "text/typescript",
     }],
   }));
+  assert.match(populatedMarkup, /library-grid/);
   assert.match(populatedMarkup, /notes\.txt/);
+  assert.match(populatedMarkup, /main\.tsx/);
   assert.match(populatedMarkup, /1\.5 KB/);
+  assert.match(populatedMarkup, /Documents/);
+  assert.match(populatedMarkup, /Filter files by type/);
+  assert.match(populatedMarkup, /Sort Library files/);
+  assert.match(populatedMarkup, /Show list view/);
+  assert.match(populatedMarkup, /Show grid view/);
+  assert.match(populatedMarkup, /Show file location for notes\.txt/);
+  assert.doesNotMatch(populatedMarkup, /C:\\Work\\notes\.txt/);
   assert.match(populatedMarkup, /aria-label="Remove notes\.txt from Library"/);
 });
-
 
 test("Project permissions stay unchecked and disabled until native permissions load", () => {
   const markup = renderToStaticMarkup(React.createElement(ProjectPermissionPanel, {

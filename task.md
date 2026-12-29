@@ -2914,12 +2914,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Defer featured/popular marketplace panels until a verified catalogue and real install/update/uninstall pipeline exist.
 
 ### P7.7 — Library
-- [ ] Add grid/list toggle and search using current metadata fields.
-- [ ] Add type-aware cards with truthful placeholder visuals when no preview exists.
-- [ ] Add tabs/filters only when the data model supports them.
+- [x] Add grid/list toggle and search using current metadata fields.
+- [x] Add type-aware metadata cards and file-kind icons without implying a content preview.
+- [x] Add file-type filters derived from saved extension/display-name metadata; do not add unsupported tag or collection tabs.
 - [ ] Design explicit native preview/open/reveal flows with path scope, size limits and privacy rules.
 - [ ] Connect Library selection to the same real prompt-context pipeline built in P7.4.
-- [ ] Hide absolute paths by default.
+- [x] Hide absolute paths by default; reveal a saved path only after the user explicitly requests it.
 
 ### P7.8 — Motion system
 - [ ] Evaluate Motion for React against the existing CSS system, Tauri/WebView2 runtime and bundle/startup cost.
@@ -2968,3 +2968,15 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Extracted `isAwayFromLatest` to `src/lib/chatScroll.ts`; added unit cases for near-bottom, threshold boundary, explicit threshold, invalid threshold and non-finite metrics.
 - [x] Confirmed the existing composer textarea already uses `field-sizing: content`, `max-height: 180px` and `resize: none`; no duplicate auto-grow mechanism was added.
 - [ ] Quality run #1124 for commit `8aea2dcbe507036a4066cc3969dff929a053bcad` was queued at the last status check; the new 22nd component test and latest scroll-control build are not yet CI-confirmed.
+
+
+### P7 implementation log — Library metadata workspace (29/12/2026)
+
+- [x] Replaced the metadata-only vertical list with a responsive card grid and a selectable compact list layout.
+- [x] Added name/extension search, document/code/image/other filters, and name/size sorting using fields already present in the attachment record.
+- [x] Hide absolute paths by default; each item has an explicit Show location / Hide location control.
+- [x] Added file-kind icons and visible extension/size metadata without implying that a preview, indexing or file-content reader exists.
+- [x] Added error handling and a per-item busy state for removing a Library reference; removal still affects the saved reference, not the original file.
+- [x] Extended the component contract test to verify metadata-only messaging, grid controls, filter/sort affordances and that absolute file paths are not rendered by default.
+- [ ] Native preview/open and actual prompt-context attachment remain deferred until the Rust file-scoped read/preview pipeline and P7.4 context pipeline are implemented.
+- [ ] CI for this slice is pending; do not treat the source tests or TypeScript build as passing until the workflow for this commit completes.
