@@ -575,16 +575,13 @@ pub fn record_ui_event(
     diagnostics.record_ui_action(&action)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn temp_directory(label: &str) -> PathBuf {
-        let directory = std::env::temp_dir().join(format!(
-            "xyloraq-diagnostics-{label}-{}",
-            Uuid::new_v4()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("xyloraq-diagnostics-{label}-{}", Uuid::new_v4()));
         fs::create_dir_all(&directory).expect("temporary diagnostics directory should be created");
         directory
     }
@@ -637,7 +634,10 @@ mod tests {
         let fresh = directory.join("fresh.json");
         write_diagnostics_report(&fresh, b"new report")
             .expect("a new report path should be written");
-        assert_eq!(fs::read(&fresh).expect("new report should exist"), b"new report");
+        assert_eq!(
+            fs::read(&fresh).expect("new report should exist"),
+            b"new report"
+        );
         fs::remove_dir_all(directory).expect("temporary diagnostics directory should be removed");
     }
 }
