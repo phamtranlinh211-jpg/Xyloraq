@@ -32,7 +32,7 @@ export const config = {
     [
       "@wdio/tauri-service",
       {
-        driverProvider: "official",
+        driverProvider: "external",
         appBinaryPath,
         autoInstallTauriDriver: true,
         autoDownloadEdgeDriver: true,
