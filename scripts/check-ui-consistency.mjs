@@ -1007,6 +1007,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('button[aria-label="Tasks"]')
     && wdioE2eSpec.includes('expectNoAxeViolations(".secondary-page", "Tasks page")')
     && wdioE2eSpec.includes('expectNoAxeViolations("#agent-task-create-form", "Task creation form open")')
+    && wdioE2eSpec.includes('await createForm.$("button=Cancel").click();')
     && wdioE2eSpec.includes('createForm.isDisplayed(), false')
     && wdioE2eSpec.includes('createTask.getAttribute("aria-expanded"), "false"')
     && wdioE2eSpec.includes('button[aria-label="Computer Control"]')
