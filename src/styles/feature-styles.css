@@ -1236,7 +1236,7 @@
 .task-result-title { min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .task-result-title strong { color: var(--text-strong); font-size: var(--type-label); }
 .task-result-heading time { flex: 0 0 auto; color: var(--text-faint); font-size: var(--type-metadata); font-variant-numeric: tabular-nums; }
-.task-result-status { display: inline-flex; align-items: center; min-height: 21px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface-soft); color: var(--text-muted); font-size: 10px; font-weight: 750; line-height: 1.25; }
+.task-result-status { display: inline-flex; align-items: center; gap: 6px; min-height: 21px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface-soft); color: var(--text-muted); font-size: 10px; font-weight: 750; line-height: 1.25; }
 .task-result-status-succeeded { border-color: color-mix(in srgb, var(--status-success) 35%, var(--border)); background: var(--status-success-background); color: var(--status-success-foreground); }
 .task-result-status-running, .task-result-status-approved { border-color: color-mix(in srgb, var(--status-info) 35%, var(--border)); background: var(--status-info-background); color: var(--status-info-foreground); }
 .task-result-status-awaiting_approval, .task-result-status-unknown { border-color: color-mix(in srgb, var(--status-warning) 40%, var(--border)); background: var(--status-warning-background); color: var(--status-warning-foreground); }
@@ -1255,3 +1255,6 @@
   .task-result-heading time { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .task-result-card { transition: none; } }
+
+.task-result-status .journal-status { width: 7px; height: 7px; margin: 0; }
+.task-result-card .task-journal-message { display: block; margin: 0; font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }

@@ -3108,3 +3108,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Unknown outcomes receive a distinct warning and explicit instruction to verify project state before retry; the UI does not expose automatic retry or Undo.
 - [x] Added unit coverage for file creation, bounded search summaries, untrusted match previews, approval-pending and unknown outcomes.
 - [ ] Terminal result cards, approval cards and a cross-surface result grammar remain open.
+
+
+### P7.5 CI compatibility correction — semantic journal state classes (29/12/2026)
+
+- [x] Preserved the established status-dot, status-label and error-message semantic classes inside the new result-card layout.
+- [x] Keep all card-level status labels normalized through the presentation helper while the semantic color token uses the persisted native status.
+- [x] Show the original native error message beneath the bounded summary, including for Unknown outcomes, while retaining the verify-before-retry alert.
+- [ ] Re-run Quality, source consistency and Windows checks.

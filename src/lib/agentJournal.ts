@@ -155,7 +155,7 @@ export function describeToolExecution(execution: ToolExecutionRecord): ToolExecu
   if (unknownOutcome) {
     summary = "The effect may have occurred. Verify the project state before retrying.";
   } else if (execution.errorMessage) {
-    summary = execution.errorMessage;
+    summary = "The native tool reported an error. Review the recorded message below.";
   } else if (result && execution.toolName === "workspace.create_file") {
     const path = boundedPath(result.relativePath);
     const bytes = formatResultBytes(result.bytes);

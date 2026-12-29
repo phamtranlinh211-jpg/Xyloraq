@@ -3003,3 +3003,8 @@ Quality #1145 reported one source-check mismatch: the Library page historically 
 - Unknown outcome có cảnh báo riêng: không retry tự động, phải kiểm tra project state trước. Không có nút Undo hoặc View changes giả.
 
 Đã thêm unit test cho file create, bounded search summary, không lộ match preview trong summary, trạng thái Awaiting approval và Unknown. Các card Terminal/Task progress/downloads và approval cards thống nhất còn là phần tiếp theo của P7.5.
+
+
+## P7.5 result card — retain journal status and error semantics (29/12/2026)
+
+Quality #1147 flagged the existing UI/source contract requiring semantic journal classes for every persisted status. Retained the established `journal-status`, `journal-status-label` and `task-journal-message` classes within the new structured cards, so the existing status colors remain covered. Status badge text still comes from a normalized whitelist; the persisted status only selects the established CSS color. The original native error message is displayed once below the summary, including for Unknown outcomes, alongside the explicit verification warning.

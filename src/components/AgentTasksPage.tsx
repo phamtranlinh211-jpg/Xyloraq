@@ -630,13 +630,16 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                               <div className="task-result-heading">
                                 <div className="task-result-title">
                                   <strong>{presentation.title}</strong>
-                                  <span className={"task-result-status task-result-status-" + presentation.statusKey}>{presentation.statusLabel}</span>
+                                  <span className={"task-result-status task-result-status-" + presentation.statusKey}>
+                                    <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
+                                    <span className={`journal-status-label journal-label-${tool.status}`}>{presentation.statusLabel}</span>
+                                  </span>
                                 </div>
                                 <time>{new Date(tool.createdAt).toLocaleString()}</time>
                               </div>
                               <p className="task-result-summary">{presentation.summary}</p>
-                              {tool.errorMessage && !presentation.unknownOutcome && (
-                                <p className="task-result-error">{tool.errorMessage}</p>
+                              {tool.errorMessage && (
+                                <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>
                               )}
                               {presentation.unknownOutcome && (
                                 <p className="task-result-unknown" role="alert">
