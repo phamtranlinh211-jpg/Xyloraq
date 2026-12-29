@@ -2378,9 +2378,9 @@ if (generation === refreshGenerationRef.current) setLoading(false);
 
     ['component suite drops Provider Hub masked-credential coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Provider Hub keeps API keys masked and cannot submit an empty key\")', '') }],
     ['component suite drops Settings disabled-native-action coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\\"Settings disables native database and updater actions without a ready runtime\\")', '') }],
-    ['Projects loading state appears as an empty project catalog', { ...fixture, projectsPage: fixture.projectsPage.replaceAll('loadStatus === "loading" ? (', 'false ? (') }],
+    ['Projects loading state appears as an empty project catalog', { ...fixture, projectsPage: fixture.projectsPage.replaceAll('loadStatus === "loading" ? (', 'false ? (').replaceAll('Loading saved projects…', '') }],
     ['Projects remain creatable before local data is ready', { ...fixture, projectsPage: fixture.projectsPage.replace('disabled={!runtimeReady || loadStatus !== "ready"}', '') }],
-    ['Library loading state appears as an empty file-reference list', { ...fixture, libraryPage: fixture.libraryPage.replaceAll('loadStatus === "loading" ? (', 'false ? (') }],
+    ['Library loading state appears as an empty file-reference list', { ...fixture, libraryPage: fixture.libraryPage.replaceAll('loadStatus === "loading" ? (', 'false ? (').replaceAll('Loading local Library metadata…', '') }],
     ['Library allows imports before local data is ready', { ...fixture, libraryPage: fixture.libraryPage.replace('disabled={libraryBusy || loadStatus !== "ready"}', '') }],
     ['Workspace load failure is not exposed to feature pages', { ...fixture, nativeRuntimeHook: fixture.nativeRuntimeHook.replace('setWorkspaceLoadStatus("error")', '') }],
     ['Projects form disclosure loses expanded state', { ...fixture, projectsPage: fixture.projectsPage.replaceAll('aria-expanded={projectFormOpen}', '') }],
