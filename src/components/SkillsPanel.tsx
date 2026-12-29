@@ -6,6 +6,7 @@ interface SkillsPanelProps {
   active: boolean;
   skills: SkillRecord[];
   busy: boolean;
+  loading: boolean;
   scanWarnings: string[];
   preview: SkillContent | null;
   onScan: () => Promise<void>;
@@ -19,6 +20,7 @@ export default function SkillsPanel({
   active,
   skills,
   busy,
+  loading,
   scanWarnings,
   preview,
   onScan,
@@ -37,7 +39,7 @@ export default function SkillsPanel({
   if (!active) return null;
 
   return (
-    <section className="extension-panel" aria-busy={busy}>
+    <section className="extension-panel" aria-busy={loading}>
       <div className="extension-panel-heading">
         <div><h2>Agent Skills</h2><p>Discover reusable instructions from user, application and current-project folders.</p></div>
         <button type="button" className="primary-button" onClick={() => void onScan()} disabled={busy}><RefreshCw size={14} className={busy ? "spinning" : ""} /> Scan folders</button>
@@ -46,7 +48,7 @@ export default function SkillsPanel({
       <div className="skills-location-card"><FolderOpen size={15} /><span><strong>User:</strong> ~/.agents/skills</span><span><strong>Project:</strong> .agents/skills</span><span><strong>App:</strong> Local app-data/skills</span></div>
       {scanWarnings.length > 0 && <div className="extension-warning-list"><strong>Scan warnings</strong>{scanWarnings.slice(0, 8).map((warning, index) => <small key={`${index}-${warning}`}>{warning}</small>)}{scanWarnings.length > 8 && <small>And {scanWarnings.length - 8} more warning(s).</small>}</div>}
       <div className="skills-list-toolbar"><div className="extension-search"><Search size={13} /><input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search skills" aria-label="Search skills" /></div><span>{skills.length} skill(s)</span></div>
-      {busy && skills.length === 0 ? (
+      {loading && skills.length === 0 ? (
         <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
           <RefreshCw size={14} className="spinning" aria-hidden="true" /> Loading Skills catalog…
         </div>
