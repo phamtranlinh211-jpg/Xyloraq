@@ -1093,7 +1093,9 @@ These findings are static source observations. They describe what the source cur
 
 #### P7.3 — Make Chat output a first-class reading surface
 
-- Add safe Markdown rendering for assistant and, where appropriate, user content: headings, bold/italic, ordered and unordered lists, nested lists, blockquotes, inline links, tables and fenced code. Start with a renderer such as react-markdown plus remark-gfm; do not enable arbitrary raw HTML by default.
+**Implementation note (29/12/2026):** the first dependency-free assistant Markdown subset and Copy code toolbar have been committed. Remaining renderer completeness, syntax highlighting, visual review and acceptance are still open; see the latest P7 implementation log in `ketluan.md`.
+
+- Initial source implementation now lives in `src/components/MarkdownContent.tsx`: a dependency-free, HTML-inert Markdown subset covers headings, paragraphs, inline emphasis/code, ordered/unordered lists, static task items, blockquotes, simple tables, horizontal rules, fenced code and allowlisted links. It is wired to assistant messages and has a code-copy toolbar. Treat this as a first compatibility slice, not full CommonMark/GFM; complete nested lists, remaining GFM edge cases and broader fixtures before acceptance. Keep arbitrary raw HTML disabled; evaluate a mature renderer dependency only if the subset cannot meet requirements and its bundle/runtime impact is justified.
 - Add syntax highlighting with language labels, horizontal overflow, Copy code and a safe fallback for unknown languages. Measure bundle/runtime cost before selecting a highlighter.
 - Improve message hierarchy and spacing. The assistant answer should read like a document, not a single grey text block or an assortment of generic cards. User messages remain visually distinct but not oversized.
 - Add contextual message actions on hover and keyboard focus: Copy, Retry where valid, feedback and More only when each action has a real handler. Provide an obvious route to copy code separately from copying a complete message.
