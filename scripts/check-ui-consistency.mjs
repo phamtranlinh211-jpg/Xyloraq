@@ -1348,6 +1348,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTests.includes('loading: true,')
     && componentTests.includes('loading: false,')
     && skillsPanel.includes('Loading Skills catalog')
+    && skillsPanel.includes('role="status" aria-live="polite" aria-atomic="true"')
     && skillsPanel.includes('skills.length > 0')
     && skillsPanel.includes('No matching skills')
     && skillsPanel.includes('onClick={() => setSkillSearch("")}')
