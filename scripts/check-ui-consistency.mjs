@@ -1644,7 +1644,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && nativeStorage.includes('PRAGMA integrity_check')
     && nativeStorage.includes('apply_staged_restore'),
     'Database E2E must create and verify a standalone SQLite backup, stage/cancel restore with native dialogs and preserve integrity.');
-  const agentJournalChronologicalSorts = agentJournal.match(/left\\.createdAt - right\\.createdAt/g)?.length ?? 0;
+  const agentJournalChronologicalSorts = agentJournal.split('left.createdAt - right.createdAt').length - 1;
   requireCheck(agentJournal.includes('export function groupToolExecutionsByStep')
     && agentJournal.includes('execution.stepId === step.id')
     && agentJournal.includes('execution.stepId === null || !knownStepIds.has(execution.stepId)')
