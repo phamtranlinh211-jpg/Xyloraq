@@ -17,19 +17,22 @@ export function useSkillsCatalog({ runtimeReady, activeProjectId, onToast }: Use
   const [loadError, setLoadError] = useState<string | null>(null);
   const [scanWarnings, setScanWarnings] = useState<string[]>([]);
   const [skillPreview, setSkillPreview] = useState<SkillContent | null>(null);
+  const refreshGenerationRef = useRef(0);
 
   const refreshSkills = useCallback(async () => {
+    const generation = ++refreshGenerationRef.current;
     setLoading(true);
     setLoadError(null);
     try {
       const next = await invokeTyped(invoke, "list_skills", { projectId: activeProjectId });
+      if (generation !== refreshGenerationRef.current) return next;
       setSkills(next);
       return next;
     } catch (error) {
-      setLoadError(errorText(error));
+      if (generation === refreshGenerationRef.current) setLoadError(errorText(error));
       throw error;
     } finally {
-      setLoading(false);
+      if (generation === refreshGenerationRef.current) setLoading(false);
     }
   }, [activeProjectId]);
 
