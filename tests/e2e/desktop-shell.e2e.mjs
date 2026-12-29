@@ -438,7 +438,7 @@ describe("Xyloraq desktop shell", () => {
     const fixturePath = path.resolve("tests/fixtures/mcp-echo-server.mjs");
 
     const findServerCard = async () => {
-      const cards = await $("#extension-panel-mcp .mcp-server-card");
+      const cards = await $$("#extension-panel-mcp .mcp-server-card");
       for (const card of cards) {
         if ((await card.getText()).includes(serverName)) return card;
       }
@@ -468,8 +468,8 @@ describe("Xyloraq desktop shell", () => {
 
       const form = await $("#mcp-server-config-form");
       await form.waitForDisplayed();
-      const inputs = await form.$("input");
-      const textareas = await form.$("textarea");
+      const inputs = await form.$$("input");
+      const textareas = await form.$$("textarea");
       assert.equal(inputs.length, 3, "The MCP server form must expose name, executable and working-directory inputs.");
       assert.equal(textareas.length, 2, "The MCP server form must expose argv and environment editors.");
 
@@ -523,7 +523,7 @@ describe("Xyloraq desktop shell", () => {
         timeoutMsg: "The explicit MCP tool-enable decision was not reflected in the UI.",
       });
 
-      const toolRows = await $("#extension-panel-mcp .mcp-tool-row");
+      const toolRows = await $$("#extension-panel-mcp .mcp-tool-row");
       let echoTool = null;
       for (const toolRow of toolRows) {
         if ((await toolRow.getText()).includes("echo")) {
@@ -546,7 +546,7 @@ describe("Xyloraq desktop shell", () => {
       await approval.$("button=Allow & run once").click();
 
       await browser.waitUntil(async () => {
-        const rows = await $("#extension-panel-mcp .mcp-history-row");
+        const rows = await $$("#extension-panel-mcp .mcp-history-row");
         for (const row of rows) {
           const contents = await row.getText();
           if (contents.includes("echo") && contents.includes("succeeded")) return true;
@@ -557,7 +557,7 @@ describe("Xyloraq desktop shell", () => {
         timeoutMsg: "The explicitly approved MCP echo call did not finish successfully.",
       });
 
-      const historyRows = await $("#extension-panel-mcp .mcp-history-row");
+      const historyRows = await $$("#extension-panel-mcp .mcp-history-row");
       let successfulEcho = null;
       for (const row of historyRows) {
         const contents = await row.getText();
