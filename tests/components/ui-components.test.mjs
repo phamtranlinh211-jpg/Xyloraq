@@ -945,7 +945,7 @@ test("Projects keeps its creation disclosure target mounted and linked to its he
   assert.equal(renderToStaticMarkup(React.createElement(ProjectsPage, { ...props, active: false })), "");
 });
 
-test("Library keeps metadata honest and adds searchable grid/list file references", () => {
+test("Library keeps file references metadata-only in empty and populated states, and adds searchable grid/list views", () => {
   const props = {
     active: true,
     attachments: [],

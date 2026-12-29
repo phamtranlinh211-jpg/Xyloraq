@@ -2875,3 +2875,8 @@ Updated the test cases to assert:
 - Zero threshold with 50 px distance: show Latest button.
 
 No scroll helper behavior was changed. A new Quality run is required to verify the correction and execute the remaining frontend checks.
+
+
+## CI correction — preserve Library test contract name (29/12/2026)
+
+The Windows build's pre-dependency source verification checks the established Library component-test name as a source contract. Renaming the test caused that exact guard to reject the otherwise expanded test coverage. Restored the original title prefix and kept the newly added grid/list, search/filter/sort and path-privacy assertions unchanged. This is a test/source-contract compatibility correction; it does not change Library runtime behavior.

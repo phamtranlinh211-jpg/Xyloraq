@@ -2987,3 +2987,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Corrected the component test inputs to distinguish exactly 160 px from 161 px away from the bottom.
 - [x] The scroll helper implementation remains unchanged: it shows the return control only when distance is strictly greater than the configured 160 px threshold.
 - [ ] Re-run Quality after the test correction; the previous run failed at this boundary test before the remaining frontend checks.
+
+
+### P7 CI source-gate compatibility note — Library component test (29/12/2026)
+
+- [x] Preserve the repository's established Library test title prefix while retaining the expanded assertions for grid/list, search/filter/sort and hidden paths.
+- [ ] Re-run the full Windows source gate and Quality workflow against this exact commit.
