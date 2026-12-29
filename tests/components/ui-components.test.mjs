@@ -488,12 +488,15 @@ test("Agent Tasks renders an accessible empty state and a closed task-creation d
 test("Skills renders inactive, empty, warning and trust/preview states", () => {
   const baseProps = {
     active: true,
+    runtimeReady: true,
     skills: [],
     busy: true,
     loading: true,
+    loadError: null,
     scanWarnings: Array.from({ length: 10 }, (_, index) => "Scan warning " + index),
     preview: null,
     onScan: async () => {},
+    onRetryLoad: async () => [],
     onPreview: async () => {},
     onSetPermissions: async () => {},
     onRemove: async () => {},
@@ -514,10 +517,30 @@ test("Skills renders inactive, empty, warning and trust/preview states", () => {
     ...baseProps,
     busy: false,
     loading: false,
+    loadError: null,
     scanWarnings: [],
   }));
   assert.match(completedEmptyMarkup, /No skills discovered/);
   assert.match(completedEmptyMarkup, /Scan skill folders/);
+
+  const unavailableMarkup = renderToStaticMarkup(React.createElement(SkillsPanel, {
+    ...baseProps,
+    runtimeReady: false,
+    busy: false,
+    loading: false,
+  }));
+  assert.match(unavailableMarkup, /Skills require the desktop app/);
+  assert.doesNotMatch(unavailableMarkup, /Scan folders/);
+
+  const loadErrorMarkup = renderToStaticMarkup(React.createElement(SkillsPanel, {
+    ...baseProps,
+    busy: false,
+    loading: false,
+    loadError: "Skill directory could not be read",
+  }));
+  assert.match(loadErrorMarkup, /Skills catalog unavailable/);
+  assert.match(loadErrorMarkup, /Skill directory could not be read/);
+  assert.match(loadErrorMarkup, /Retry loading Skills/);
 
   const untrustedSkill = {
     id: "skill-untrusted",
@@ -541,6 +564,7 @@ test("Skills renders inactive, empty, warning and trust/preview states", () => {
     ...baseProps,
     busy: false,
     loading: false,
+    loadError: null,
     scanWarnings: [],
     skills: [untrustedSkill, enabledSkill],
     preview: { skill: untrustedSkill, content: "Review the changes before release." },
