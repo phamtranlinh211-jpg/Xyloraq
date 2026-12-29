@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { starterPrompts } from "../lib/data";
+import MarkdownContent from "./MarkdownContent";
 import type { AiModel, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
 
 interface ChatWorkspaceProps {
@@ -277,7 +278,11 @@ export default function ChatWorkspace({
                 </div>
                 <div className="message-body">
                   <div className="message-author">{message.role === "user" ? "You" : "Xyloraq"}{message.status === "streaming" && <span className="message-streaming-label"><LoaderCircle size={11} /> Generating</span>}</div>
-                  <div className={`message-text ${message.status === "error" ? "message-error" : ""}`}>{message.content || (message.status === "streaming" ? "Thinking..." : "")}</div>
+                  <div className={`message-text ${message.status === "error" ? "message-error" : ""}`}>
+                    {message.role === "assistant"
+                      ? <MarkdownContent content={message.content || (message.status === "streaming" ? "Thinking..." : "")} />
+                      : message.content}
+                  </div>
                   {message.status === "cancelled" && <div className="message-status-note">Response stopped by you. Partial output is preserved.</div>}
                   {message.status === "error" && <div className="message-status-note error">{message.errorMessage || "The response did not complete successfully."}</div>}
                   {message.content.trim() && message.status !== "streaming" && (
