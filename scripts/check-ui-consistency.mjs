@@ -649,8 +649,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && searchPalette.includes('className="search-no-results" role="note"')
     && searchPalette.includes('id="search-keyboard-help"'),
     'Search Palette must describe its dialog/input, label every result group, and expose keyboard help and no-result context.');
-  requireCheck(app.includes('import { useSearchPaletteActions }  requireCheck(app.includes('import { useSearchPaletteActions } from "./lib/useSearchPaletteActions";')
+  requireCheck(app.includes('import { useSearchPaletteActions } from "./lib/useSearchPaletteActions";')
     && app.includes('const { searchActions, runSearchAction } = useSearchPaletteActions({')
+    && app.includes('activeConversationId,')
     && !app.includes('const searchActions = [')
     && !app.includes('const runSearchAction = (actionId: string) =>')
     && searchPaletteActionsHook.includes('export function useSearchPaletteActions({')
@@ -658,6 +659,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && searchPaletteActionsHook.includes('id: "toggle-sidebar"')
     && searchPaletteActionsHook.includes('...(activeRequestId ? [{')
     && searchPaletteActionsHook.includes('id: "stop-response"')
+    && searchPaletteActionsHook.includes('id: "view-current-project"')
+    && searchPaletteActionsHook.includes('id: "open-current-conversation"')
+    && searchPaletteActionsHook.includes('activeConversationId')
+    && searchPaletteActionsHook.includes('navigate("projects")')
+    && searchPaletteActionsHook.includes('navigate("chat")')
     && searchPaletteActionsHook.includes('id: "open-project-terminal"')
     && searchPaletteActionsHook.includes('id: "return-personal-workspace"')
     && searchPaletteActionsHook.includes('id: "import-library-files"')
@@ -795,12 +801,18 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'The search model must announce result counts, empty results and initial page availability through a visually-hidden polite live region.');
   requireCheck(app.includes('import { useSearchPaletteActions } from "./lib/useSearchPaletteActions";')
     && app.includes('const { searchActions, runSearchAction } = useSearchPaletteActions({')
+    && app.includes('activeConversationId,')
     && !app.includes('const searchActions = [')
     && !app.includes('const runSearchAction = (actionId: string) =>')
     && searchPaletteActionsHook.includes('id: "new-conversation"')
     && searchPaletteActionsHook.includes('id: "toggle-sidebar"')
     && searchPaletteActionsHook.includes('...(activeRequestId ? [{')
     && searchPaletteActionsHook.includes('id: "stop-response"')
+    && searchPaletteActionsHook.includes('id: "view-current-project"')
+    && searchPaletteActionsHook.includes('id: "open-current-conversation"')
+    && searchPaletteActionsHook.includes('activeConversationId')
+    && searchPaletteActionsHook.includes('navigate("projects")')
+    && searchPaletteActionsHook.includes('navigate("chat")')
     && searchPaletteActionsHook.includes('id: "open-project-terminal"')
     && searchPaletteActionsHook.includes('id: "return-personal-workspace"')
     && searchPaletteActionsHook.includes('id: "import-library-files"')
@@ -1516,7 +1528,7 @@ const filteredSearchActions = normalizedSearchQuery ? rankPaletteItems(actions, 
 const searchResultCount = filteredSearchActions.length + filteredSearchPages.length + filteredSearchProjects.length + filteredSearchConversations.length;
 const searchResultAnnouncement = normalizedSearchQuery ? searchResultCount === 0 ? "No results for " + query + "." : searchResultCount + (searchResultCount === 1 ? " result for " : " results for ") + query + "." : "Search ready. " + filteredSearchPages.length + " pages available.";
 }`,
-    searchPaletteActionsHook: `export function useSearchPaletteActions({ activeRequestId, activeProjectId }) { const searchActions = [{ id: "new-conversation" }, { id: "toggle-sidebar" }, ...(activeRequestId ? [{ id: "stop-response" }] : []), ...(activeProjectId ? [{ id: "open-project-terminal" }, { id: "return-personal-workspace" }] : []), { id: "import-library-files" }, { id: "theme-light" }, { id: "theme-dark" }, { id: "theme-system" }, { id: "motion-reduced" }, { id: "motion-full" }, { id: "motion-system" }]; const runSearchAction = (actionId) => { void startNewChat().catch(() => {}); setSidebarCollapsed((current) => !current); void stopMessage(); void openProjectInTerminal(activeProjectId).catch(() => {}); returnToPersonalWorkspace(); navigate("library"); void importLibraryFiles().catch(() => {}); setThemePreference("light"); setThemePreference("dark"); setThemePreference("system"); setMotionPreference("reduced"); setMotionPreference("full"); setMotionPreference("system"); }; }`,
+    searchPaletteActionsHook: `export function useSearchPaletteActions({ activeRequestId, activeProjectId, activeConversationId }) { const searchActions = [{ id: "new-conversation" }, { id: "toggle-sidebar" }, ...(activeRequestId ? [{ id: "stop-response" }] : []), ...(activeProjectId ? [{ id: "view-current-project" }, { id: "open-project-terminal" }, { id: "return-personal-workspace" }] : []), ...(activeConversationId ? [{ id: "open-current-conversation" }] : []), { id: "import-library-files" }, { id: "theme-light" }, { id: "theme-dark" }, { id: "theme-system" }, { id: "motion-reduced" }, { id: "motion-full" }, { id: "motion-system" }]; const runSearchAction = (actionId) => { void startNewChat().catch(() => {}); setSidebarCollapsed((current) => !current); void stopMessage(); if (actionId === "view-current-project") navigate("projects"); if (actionId === "open-current-conversation") navigate("chat"); void openProjectInTerminal(activeProjectId).catch(() => {}); returnToPersonalWorkspace(); navigate("library"); void importLibraryFiles().catch(() => {}); setThemePreference("light"); setThemePreference("dark"); setThemePreference("system"); setMotionPreference("reduced"); setMotionPreference("full"); setMotionPreference("system"); }; }`,
     windowActionsHook: `export function useWindowActions({ onToast }: UseWindowActionsOptions) { const handleWindowAction = async (action) => { const appWindow = getCurrentWindow(); if (action === "minimize") await appWindow.minimize(); if (action === "maximize") await appWindow.toggleMaximize(); if (action === "close") await appWindow.close(); onToast("Window controls are available when Xyloraq runs as a native Tauri desktop app."); }; }`,
     appNavigationHook: `export function useAppNavigation({ setActivePage, setActiveProjectId, setActiveConversationId, setMessages, setSearchOpen }) { const navigate = (page) => { setActivePage(page); setSearchOpen(false); }; const returnToPersonalWorkspace = () => { setActiveProjectId(null); setActiveConversationId(null); setMessages([]); setActivePage("chat"); setSearchOpen(false); }; }`,
     databaseMaintenanceHook: `export function useDatabaseMaintenance() { const invokeDatabaseAction = async (command: DatabaseMaintenanceCommand) => invokeTyped(invoke, command, {}); const backupDatabase = () => invokeDatabaseAction("backup_database"); const checkDatabaseIntegrity = () => invokeDatabaseAction("check_database_integrity"); const verifyDatabaseBackup = () => invokeDatabaseAction("verify_database_backup"); const stageDatabaseRestore = () => invokeDatabaseAction("stage_database_restore"); const cancelDatabaseRestore = () => invokeDatabaseAction("cancel_staged_database_restore"); }`,
@@ -1596,7 +1608,7 @@ const { openConversation, startNewChat } = useConversationActions({ activeReques
 useGlobalShortcuts({ openSearch, startNewChat, nativeRuntimeReady: runtimeInfo?.nativeRuntime === true, onToast: showToast });
 const { backupDatabase, checkDatabaseIntegrity, verifyDatabaseBackup, stageDatabaseRestore, cancelDatabaseRestore } = useDatabaseMaintenance();
 const { handleWindowAction } = useWindowActions({ onToast: showToast }); const { navigate, returnToPersonalWorkspace } = useAppNavigation({ setActivePage, setActiveProjectId, setActiveConversationId, setMessages, setSearchOpen });
-const { searchActions, runSearchAction } = useSearchPaletteActions({ activeRequestId, activeProjectId, sidebarCollapsed, startNewChat, setSidebarCollapsed, stopMessage, openProjectInTerminal, returnToPersonalWorkspace, navigate, importLibraryFiles, setThemePreference, setMotionPreference, closeSearch, onToast: showToast });
+const { searchActions, runSearchAction } = useSearchPaletteActions({ activeRequestId, activeProjectId, activeConversationId, sidebarCollapsed, startNewChat, setSidebarCollapsed, stopMessage, openProjectInTerminal, returnToPersonalWorkspace, navigate, importLibraryFiles, setThemePreference, setMotionPreference, closeSearch, onToast: showToast });
 const { normalizedSearchQuery, filteredSearchPages, filteredSearchProjects, filteredSearchConversations, filteredSearchActions, searchResultCount, searchResultAnnouncement } = buildSearchPaletteResults({ query: searchQuery, pageEntries, projects, conversations, actions: searchActions });
 const { providerAccounts, models, modelsLoadingByAccount, modelErrorsByAccount, selectedModel, setSelectedModel, refreshProviderModels, refreshProviderAccounts, saveProviderAccount, removeProviderAccount, setDefaultProviderAccount } = useProviderAccounts({ onToast: showToast });
 const { projects, setProjects, conversations, setConversations, attachments, setAttachments, refreshConversations, refreshProjects, refreshAttachments } = useWorkspaceCollections();
@@ -1871,6 +1883,8 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['new conversation command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "new-conversation"', 'id: "missing-new-conversation"') }],
     ['sidebar toggle command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "toggle-sidebar"', 'id: "missing-toggle-sidebar"') }],
     ['stop response command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "stop-response"', 'id: "missing-stop-response"') }],
+    ['current Project command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "view-current-project"', 'id: "missing-view-current-project"') }],
+    ['current Conversation command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "open-current-conversation"', 'id: "missing-open-current-conversation"') }],
     ['project Terminal command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "open-project-terminal"', 'id: "missing-open-project-terminal"') }],
     ['personal workspace command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "return-personal-workspace"', 'id: "missing-return-personal-workspace"') }],
     ['Library import command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replace('id: "import-library-files"', 'id: "missing-import-library-files"') }],
