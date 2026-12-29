@@ -10,6 +10,7 @@ const tauriConfig = JSON.parse(read('src-tauri/tauri.conf.json'));
 const cargoManifest = read('src-tauri/Cargo.toml');
 const task = read('task.md');
 const workflow = read('.github/workflows/release-windows.yml');
+const syftConfig = read('.syft.yaml');
 const releaseScript = read('scripts/build-release.ps1');
 
 const errors = [];
@@ -42,6 +43,12 @@ if (!workflow.includes('anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0
   || !fs.existsSync(path.join(root, '.syft.yaml'))
   || !fs.existsSync(path.join(root, 'scripts/finalize-installer-checksums.mjs'))) {
   errors.push('Stable release must generate an SPDX SBOM, attest the signed files and verify provenance before draft publication.');
+}
+const syftSupplier = syftConfig.match(/^\s*supplier:\s*(.*?)\s*$/m)?.[1] ?? '';
+const syftSupplierQuoted = (syftSupplier.startsWith('"') && syftSupplier.endsWith('"'))
+  || (syftSupplier.startsWith("'") && syftSupplier.endsWith("'"));
+if (!syftSupplierQuoted) {
+  errors.push('Syft SPDX supplier must be a quoted YAML scalar so the Organization: prefix parses correctly.');
 }
 if (!releaseScript.includes('check:release-readiness') || !releaseScript.includes('--strict')) {
   errors.push('The signed release helper must enforce strict release-readiness checks.');
