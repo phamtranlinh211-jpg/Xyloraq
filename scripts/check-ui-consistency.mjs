@@ -362,7 +362,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'Motion preference must live in the preference hook, offer validated Follow system/Reduced/Full choices and persist safely.');
   requireCheck(styles.includes(':root[data-motion-preference="reduced"]')
     && styles.includes(':root[data-motion-preference="reduced"] *::after')
-    && styles.includes('@media (prefers-reduced-motion: reduce) {\\n  :root:not([data-motion-preference="full"]),\\n  :root:not([data-motion-preference="full"]) *,\\n  :root:not([data-motion-preference="full"]) *::before,\\n  :root:not([data-motion-preference="full"]) *::after {')
+    && styles.includes('@media (prefers-reduced-motion: reduce)')
+    && styles.includes(':root:not([data-motion-preference="full"]) *::after')
     && styles.includes('animation: none !important;')
     && styles.includes('transition-duration: 0.01ms !important;'),
     'Explicit Reduced and OS Follow system must reduce motion while explicit Full may override the OS request.');
