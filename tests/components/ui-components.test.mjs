@@ -182,7 +182,7 @@ test("Search Palette labels its dialog, input, results and groups and routes sel
   const dialog = findElement(tree, (element) => element.props.role === "dialog", "Search Palette dialog");
   const input = findElement(tree, (element) => element.type === "input", "Search Palette input");
   const status = findElement(tree, (element) => element.props.role === "status", "polite search result announcement");
-  const results = elements.filter((element) => element.type === "button" && element.props["data-search-result"] === true);
+  const results = elements.filter((element) => element.type === "button" && element.props["data-search-result"] === "true");
 
   assert.equal(dialog.props["aria-modal"], "true");
   assert.match(dialog.props["aria-describedby"], /search-result-announcement/);
