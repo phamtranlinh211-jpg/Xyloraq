@@ -588,6 +588,13 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && providerAccountsHook.includes('export function useProviderAccounts({ onToast }: UseProviderAccountsOptions)')
     && providerAccountsHook.includes('const [providerAccountsLoading, setProviderAccountsLoading] = useState(true);')
     && providerAccountsHook.includes('const [providerAccountsError, setProviderAccountsError] = useState<string | null>(null);')
+    && providerAccountsHook.includes('const providerAccountsGenerationRef = useRef(0);')
+    && providerAccountsHook.includes('const nextProviderAccountsGeneration = useCallback(() => {')
+    && providerAccountsHook.includes('const generation = nextProviderAccountsGeneration();')
+    && providerAccountsHook.includes('if (generation !== providerAccountsGenerationRef.current) return accounts;')
+    && providerAccountsHook.includes('if (generation === providerAccountsGenerationRef.current) setProviderAccountsError(errorText(error));')
+    && providerAccountsHook.includes('if (generation === providerAccountsGenerationRef.current) setProviderAccountsLoading(false);')
+    && providerAccountsHook.includes('const accountsGeneration = nextProviderAccountsGeneration();')
     && providerAccountsHook.includes('setProviderAccountsLoading(true);')
     && providerAccountsHook.includes('setProviderAccountsError(errorText(error));')
     && providerAccountsHook.includes('providerAccountsLoading,')
@@ -1774,6 +1781,19 @@ finally {
 }
 `;
 
+  fixture.providerAccountsHook += `
+const providerAccountsGenerationRef = useRef(0);
+const nextProviderAccountsGeneration = useCallback(() => {
+  providerAccountsGenerationRef.current += 1;
+  return providerAccountsGenerationRef.current;
+}, []);
+const generation = nextProviderAccountsGeneration();
+if (generation !== providerAccountsGenerationRef.current) return accounts;
+if (generation === providerAccountsGenerationRef.current) setProviderAccountsError(errorText(error));
+if (generation === providerAccountsGenerationRef.current) setProviderAccountsLoading(false);
+const accountsGeneration = nextProviderAccountsGeneration();
+`;
+
   const unsafe = [
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Agent Tasks renders an accessible empty state")', '') }],
     ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Skills renders inactive, empty, warning and trust/preview states")', '') }],
@@ -2002,6 +2022,8 @@ finally {
     ['component test loader allows files outside component and library roots', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.startsWith("src/lib/")', 'true') }],
     ['component suite drops Computer Control safe-default coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Computer Control remains disabled until the native runtime is ready\")', '') }],
     ['Provider Hub shows an empty account state before the list has loaded', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('accountsLoading ? (', 'false ? (') }],
+    ['Provider account list accepts a stale refresh after a newer request', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('if (generation !== providerAccountsGenerationRef.current) return accounts;', 'if (false) return accounts;') }],
+    ['Provider account list old request clears the newer loading state', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('if (generation === providerAccountsGenerationRef.current) setProviderAccountsLoading(false);', 'setProviderAccountsLoading(false);') }],
     ['Provider Hub does not expose account-list loading', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('aria-busy={accountsLoading}', '') }],
     ['Provider Hub account-list failure has no retry path', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('onRetryAccounts().catch(() => undefined)', 'Promise.resolve([])') }],
     ['Provider account refresh does not settle error state', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('setProviderAccountsError(errorText(error));', '') }],
