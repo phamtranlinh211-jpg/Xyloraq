@@ -245,7 +245,7 @@ impl DiagnosticsLogState {
 
         let first = rotated_path(self.path.as_ref(), 1);
         if first.exists() {
-            fs::remove_file(first)?;
+            fs::remove_file(&first)?;
         }
         if self.path.exists() {
             fs::rename(self.path.as_ref(), first)?;
@@ -451,8 +451,7 @@ async fn build_preview(
     .to_string();
     let credential_status = tauri::async_runtime::spawn_blocking(credentials::get_status)
         .await
-        .ok()
-        .and_then(Result::ok);
+        .ok();
     let provider_credential_store = DiagnosticsProviderCredentialStore {
         available: credential_status
             .as_ref()
