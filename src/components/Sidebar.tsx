@@ -123,18 +123,16 @@ export default function Sidebar({
       <div className="sidebar-scroll-area">
         <div className="sidebar-top-brand">
           <span className="brand-mark">X</span>
-          {!collapsed && (
-            <div className="sidebar-brand-copy">
-              <strong>Xyloraq</strong>
-              <span>AI workspace</span>
-            </div>
-          )}
+          <div className={`sidebar-brand-copy sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>
+            <strong>Xyloraq</strong>
+            <span>AI workspace</span>
+          </div>
         </div>
 
         <button className="new-chat-button" type="button" onClick={onNewChat} aria-label="New chat" title="New chat">
           <SquarePen size={17} strokeWidth={1.8} />
-          {!collapsed && <span>New chat</span>}
-          {!collapsed && <span className="shortcut-hint">Ctrl ⇧ N</span>}
+          <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>New chat</span>
+          <span className={`shortcut-hint sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>Ctrl ⇧ N</span>
         </button>
 
         <nav className="sidebar-nav" aria-label="Main navigation">
@@ -149,7 +147,7 @@ export default function Sidebar({
               title={label}
             >
               <Icon size={17} strokeWidth={1.8} />
-              {!collapsed && <span>{label}</span>}
+              <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>{label}</span>
             </button>
           ))}
         </nav>
@@ -158,7 +156,7 @@ export default function Sidebar({
 
         <section className="sidebar-section" aria-label="Projects">
           <div className="sidebar-section-heading">
-            {!collapsed && <span>Projects</span>}
+            <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>Projects</span>
             <div className="sidebar-section-actions">
               {activeProjectId && (
                 <button type="button" className="subtle-icon-button" onClick={onClearProject} aria-label="Return to personal workspace" title="Return to personal workspace">
@@ -187,11 +185,11 @@ export default function Sidebar({
               title={`${project.name}\n${project.rootPath}`}
             >
               <Folder size={16} strokeWidth={1.8} />
-              {!collapsed && <span>{project.name}</span>}
+              <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>{project.name}</span>
             </button>
           )) : (
             <div className="sidebar-empty-label">
-              {!collapsed && <span>No projects yet</span>}
+              <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>No projects yet</span>
             </div>
           )}
         </section>
@@ -199,12 +197,10 @@ export default function Sidebar({
         <div className="sidebar-divider" />
 
         <section className="sidebar-section recent-section" aria-label="Recent conversations">
-          {!collapsed && (
-            <div className="sidebar-section-heading recent-heading">
-              <span>Recents</span>
-              <Clock3 size={14} />
-            </div>
-          )}
+          <div className={`sidebar-section-heading recent-heading sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>
+            <span>Recents</span>
+            <Clock3 size={14} />
+          </div>
           {conversations.length ? conversations.slice(0, 15).map((conversation) => (
             <button
               key={conversation.id}
@@ -216,12 +212,12 @@ export default function Sidebar({
               title={conversation.title}
             >
               <MessageSquare size={15} strokeWidth={1.8} />
-              {!collapsed && <span>{conversation.title}</span>}
+              <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>{conversation.title}</span>
             </button>
           )) : (
             <div className="empty-recents">
               <MessageSquare size={collapsed ? 16 : 18} />
-              {!collapsed && <span>Your conversations will appear here.</span>}
+              <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>Your conversations will appear here.</span>
             </div>
           )}
         </section>
@@ -236,13 +232,11 @@ export default function Sidebar({
           title="Local profile and settings"
         >
           <span className="profile-avatar">X</span>
-          {!collapsed && (
-            <span className="profile-copy">
-              <strong>Local workspace</strong>
-              <small>Provider account settings</small>
-            </span>
-          )}
-          {!collapsed && <Settings size={15} className="profile-settings-icon" />}
+          <span className={`profile-copy sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>
+            <strong>Local workspace</strong>
+            <small>Provider account settings</small>
+          </span>
+          <Settings size={15} className={`profile-settings-icon sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed} />
         </button>
       </div>
     </aside>
