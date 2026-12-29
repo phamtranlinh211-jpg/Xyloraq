@@ -2338,7 +2338,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['hard-coded MCP consent heading typography', { ...fixture, styles: fixture.styles.replace('.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: var(--type-control); }', '.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: 12px; }') }],
 
     ['undersized Computer Control approval preview', { ...fixture, styles: fixture.styles.replace('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);', 'font: 500 10px/1.55 var(--font-family-sans);') }],
-    ['undersized Computer Control discard target', { ...fixture, styles: fixture.styles.replace('min-width: 24px; min-height: 24px;', 'min-width: 18px; min-height: 18px;') }],
+    ['undersized Computer Control discard target', { ...fixture, styles: fixture.styles.replace('.computer-approval-top button { display: inline-flex; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }', '.computer-approval-top button { display: inline-flex; min-width: 18px; min-height: 18px; align-items: center; justify-content: center; }') }],
     ['unnamed Computer Control discard action', { ...fixture, computerControl: fixture.computerControl.replace('aria-label="Discard prepared action"', '') }],
     ['Computer Control state is not announced', { ...fixture, computerControl: fixture.computerControl.replace('className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"', 'className="computer-control-state" aria-live="off"') }],
     ['Computer Control action payload is loosely typed', { ...fixture, computerControl: fixture.computerControl.replace('const action: ComputerActionInput = { kind };', 'const action: Record<string, unknown> = { kind };') }],
