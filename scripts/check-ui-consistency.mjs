@@ -2294,7 +2294,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['task-create disclosure loses expanded state', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('aria-expanded={showCreate}', '') }],
         ['task-create disclosure target is removed', { ...fixture, agentTasksPage: fixture.agentTasksPage.replace('id="agent-task-create-form"', 'id="task-form"') }],
         ['MCP Add server disclosure loses controls relationship', { ...fixture, pluginsPanel: fixture.pluginsPanel.replaceAll('aria-controls="mcp-server-config-form"', '') }],
-    ['MCP launch dialog no longer closes on Escape', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('event.key === "Escape"', 'event.key === "Enter"') }],
+    ['MCP launch dialog no longer closes on Escape', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('dismissDialogOnEscape(event, () => setPendingConnectServer(null))', 'false') }],
         ['MCP selected server state is no longer exposed', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-pressed={selectedServerId === server.id}', '') }],
         ['model selector no longer announces selected model', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('AI model:', '') }],
         ['hidden disclosure form can become visible from author display rules', { ...fixture, styles: fixture.styles.replace('.task-create-card[hidden], .extension-form-card[hidden] { display: none !important; }', '') }],
