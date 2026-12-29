@@ -460,17 +460,17 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 ### P5 — Automated tests and accessibility
 - [~] React component/logic/SSR suite authored: 20 contracts cover shell, Search Palette, shared PageHeading, Chat message actions/retry history, grouped Agent execution journal, Agent Tasks, Skills, Computer Control, Provider Hub, Settings, Projects/Library, project permissions, keyboard helpers and test-loader safety. The suite is authored but remains unexecuted.
 - [~] Accessibility source work includes collapsed navigation names, stable disclosures, MCP/Search dialog Escape/Tab/focus behavior, focus restoration, safe-default permission UI and computed-motion source coverage. axe E2E audits now also cover the Skills tab panel, MCP process-consent dialog and Diagnostics preview, alongside Sidebar, Search, Projects, Provider, Chat, Terminal, Tasks and Computer Control. Manual Windows keyboard, high-contrast and Narrator review remain open.
-- [~] Tauri E2E scaffold uses WebdriverIO 10.2.0 + `@wdio/tauri-service` 2.0.0 with the official external Windows driver. Twenty authored journeys cover shell semantics, Sidebar/Terminal resize persistence, a real disposable Terminal PTY lifecycle, Search focus, Theme/Motion and Ctrl+K Motion commands, Provider account loading and credential UI, visual captures, Project disclosure and Projects/Library hydration, idle Chat/Terminal/Tasks, Computer Control safe-default, Extensions/Skills keyboard and filter recovery, MCP consent/filter recovery and a disposable local MCP process with one-shot tool approval, plus Diagnostics privacy preview. Manual workflow only; not executed.
+- [~] Tauri E2E scaffold uses WebdriverIO 10.2.0 + `@wdio/tauri-service` 2.0.0 with the official external Windows driver. Twenty-three authored journeys cover shell semantics, Sidebar/Terminal resize persistence, a disposable Terminal PTY lifecycle, Search focus, Theme/Motion, Provider account UI, a localhost custom-provider model/stream/timeout path, Agent deny/approve/replay prevention, Terminal Git diagnostics and an explicitly approved disposable npm check, visual captures, project disclosure/hydration, idle-page accessibility, Computer Control safe-default, Extensions/Skills/MCP recovery, local MCP process/tool approval and Diagnostics privacy preview. Manual Windows workflow only; not executed.
 - [~] Visual review capture source covers Settings in Light/Dark at 980×660, 1000×680 and 1024×720, uploads six images as a 14-day workflow artifact and runs axe for each matching theme/viewport state. It is review evidence, not a golden-image/pixel-diff regression system; Windows 100/125/150% display scaling remains open.
-- [~] Native E2E remains partial: Provider account loading and credential-form UI are checked without saving a key; MCP has both a non-launch consent-cancel journey and a newly authored local process/tool-approval journey, but neither is Windows execution evidence yet. Provider connectivity, Agent approvals/recovery, Terminal prepared project-check execution, Computer Control, database backup/restore and updater recovery still need dedicated native acceptance. The Terminal PTY lifecycle journey is authored but remains unexecuted Windows evidence.
+- [~] Native E2E remains partial: Agent approve/deny, provider connectivity/streaming/timeout against a localhost custom endpoint, Terminal Git diagnostics and an approved disposable npm check now have authored journeys, as do MCP and PTY lifecycle paths. None is Windows execution evidence yet. Agent process-crash recovery/unknown outcomes, real vendor API accounts, Computer Control, database backup/restore and updater recovery still need runtime acceptance.
 - [x] Preserve existing Rust tests, Clippy, source-security checks and Windows installer build in the current required Windows CI workflow.
 - [!] Keep the single consolidated test/check/build/typecheck/Windows acceptance pass deferred until explicitly requested. No tests, builds, typechecks or workflows have been run in this source-authoring phase.
 
 - [~] React component tests for navigation, shell themes, forms, empty/loading/error states, approvals, security-safe defaults and keyboard helper logic are authored (20 SSR/logic contracts); no execution result exists yet.
-- [~] Tauri E2E coverage exists for shell/navigation, resizable Sidebar and Terminal panel, a disposable Terminal PTY start/output/stop/close journey, Search and Ctrl+K Motion commands, Projects disclosure/hydration, Library hydration, Provider account loading and credentials, Theme/Motion, visual evidence capture, idle Chat/Terminal/Tasks accessibility, Computer Control safe-default, Extensions/Skills/MCP filter recovery, MCP consent cancellation and MCP live process/tool approval, plus Diagnostics privacy preview; Agent execution, live provider connectivity, Terminal prepared checks, Computer Control capture/input, database backup/restore and updater recovery remain.
+- [~] Tauri E2E source now includes Agent file-write deny/approve/replay prevention, a local custom-provider model catalog + SSE stream + 40-second catalog timeout/recovery, and disposable Terminal Git status/diff/log plus approve/cancel/run for a generated npm script. The full 23-journey suite still has not run; Agent crash/recovery runtime, real external provider accounts, Computer Control capture/input, database backup/restore and updater recovery remain.
 - [~] Visual screenshots are authored and uploaded by manual workflow; golden baseline comparison and display-scale matrix remain.
 - [~] Automated accessibility scans and key keyboard/focus journeys are authored; manual Windows Narrator, forced-colors and broader page coverage remain.
-- [~] First-launch shell and Provider account-list/credential UI checks are authored; provider connectivity, Agent, live MCP, Terminal process, Computer Control, backup/restore and updater recovery remain unverified.
+- [~] First-launch shell and the 23 manual Windows E2E journeys are authored; the new Agent/provider/Terminal flows use temporary local fixtures only. Actual Windows execution, Agent crash recovery, real external provider access, Computer Control, backup/restore and updater recovery remain unverified.
 - [x] Keep Rust tests, Clippy, source security checks and installer build in required CI.
 
 ### P6 — Operations and release confidence
@@ -2602,7 +2602,7 @@ Acceptance:
 
 ### P5 coverage reconciliation
 - [x] The authored component/logic/SSR suite now contains 20 test declarations.
-- [~] The manual Windows Tauri E2E suite now contains 20 authored journey declarations, including a disposable local MCP process/tool approval lifecycle and a disposable Terminal PTY lifecycle with output, stop, close and workspace cleanup. The suite remains unexecuted.
+- [~] The manual Windows Tauri E2E suite now contains 23 authored journey declarations. The latest additions cover Agent file-action denial/approval and replay rejection, a localhost OpenAI-compatible provider catalog/SSE/timeout path, and disposable Git diagnostics plus an explicitly approved npm check. All journeys remain unexecuted.
 - [!] All new and existing tests/checkers/builds/typechecks/workflows remain deferred to the single consolidated verification pass. No test or workflow was executed for this follow-up.
 
 
@@ -2669,3 +2669,31 @@ Acceptance:
 - [!] Prepared Git/project checks, long-running shell behavior, process shutdown during app exit, and broader Windows terminal UX remain separate acceptance items.
 
 **Boundary:** the test runs one harmless built-in `echo` command in a temporary workspace. It does not run Git, PowerShell scripts, project checks, arbitrary file operations or network commands. No test/build/workflow was executed during source authoring.
+
+
+### P5 slice 26 — Agent file approval, denial and replay-prevention E2E — 29/12/2026
+- [x] Add a manual Windows journey that creates a disposable project and grants read/write permission only to that temporary project through the existing native project-permission command.
+- [x] Create two persisted Agent tasks and propose only `workspace.create_file`; verify the first approval can be denied without creating its target file, and the second can be explicitly approved to create the expected file.
+- [x] Verify the completed execution is journaled as `succeeded` and a second call to `execute_project_tool` is rejected rather than replaying it; cleanup removes pending approvals, the project record and its temporary folder.
+- [x] Extend source guards/negative fixtures across UI approval controls, single-decision enforcement, partial-file/worker uncertainty, startup conversion of running tools to `unknown`, and cancellation of unclaimed actions.
+- [!] Startup recovery and the UI's uncertain-outcome handling are protected by source contracts and existing Rust recovery coverage, but this journey does not forcibly terminate the app during a live action. Windows crash/restart and uncertain-side-effect runtime acceptance remain open.
+
+**Boundary:** only two controlled file writes inside an isolated project are proposed; one is denied and one is approved. No shell or MCP action is involved.
+
+### P5 slice 27 — Local provider catalog, SSE streaming and timeout E2E — 29/12/2026
+- [x] Add `tests/fixtures/provider-http-server.mjs`, a disposable `127.0.0.1` OpenAI-compatible endpoint with a single deterministic model, bearer-key check, chunked SSE response and a delayed model-catalog mode.
+- [x] Add a manual journey that saves a dummy custom-provider credential to the OS credential store, checks model discovery, exercises the native 40-second model-catalog timeout, restores the endpoint and verifies catalog recovery.
+- [x] Select the fixture model in Chat and assert the first SSE delta is visible before the delayed second delta; remove the temporary provider account and close the local server in cleanup.
+- [x] Extend source guards/negative fixtures for the localhost fixture, credential path, timeout adapter, SSE consumer and the UI streaming event.
+- [!] This validates the custom OpenAI-compatible adapter against a local test server only. It is not evidence that OpenAI/Gemini/Anthropic/Groq/OpenRouter external accounts or production network paths work; those require a separately provisioned test account and Windows acceptance.
+
+**Boundary:** the key is a fixed dummy value used only by the local fixture; the server binds loopback only, receives no real provider credential and performs no external network call.
+
+### P5 slice 28 — Terminal Git diagnostics and prepared project-check E2E — 29/12/2026
+- [x] Add a disposable project containing an isolated Git repository initialized with an empty hook template and a generated `package.json` test script that only prints a unique marker.
+- [x] Exercise read-only Git Status, Diff and Log through the Terminal UI against the temporary repository.
+- [x] Open the fixed `npm test` project-check approval dialog, inspect its command/warning, Cancel once, then prepare again and explicitly approve/run the generated no-op script; verify the success result and output marker.
+- [x] Extend source guards/negative fixtures for the read-only Git allow-list, expiring single-use project-check proposal, explicit UI approval and guaranteed temporary project/folder cleanup.
+- [!] The journey remains authored and unexecuted. It runs only a generated safe script inside a disposable workspace when the test is later approved; arbitrary user project scripts are not run by this source-authoring change.
+
+**Boundary:** no user's project is selected or modified. The `npm test` script is generated by the fixture, and the native command is launched only after the approval button is clicked.
