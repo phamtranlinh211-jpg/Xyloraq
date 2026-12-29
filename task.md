@@ -2980,3 +2980,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Extended the component contract test to verify metadata-only messaging, grid controls, filter/sort affordances and that absolute file paths are not rendered by default.
 - [ ] Native preview/open and actual prompt-context attachment remain deferred until the Rust file-scoped read/preview pipeline and P7.4 context pipeline are implemented.
 - [ ] CI for this slice is pending; do not treat the source tests or TypeScript build as passing until the workflow for this commit completes.
+
+
+### P7 CI correction note — scroll-to-latest threshold (29/12/2026)
+
+- [x] Corrected the component test inputs to distinguish exactly 160 px from 161 px away from the bottom.
+- [x] The scroll helper implementation remains unchanged: it shows the return control only when distance is strictly greater than the configured 160 px threshold.
+- [ ] Re-run Quality after the test correction; the previous run failed at this boundary test before the remaining frontend checks.

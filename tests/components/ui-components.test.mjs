@@ -261,9 +261,10 @@ test("Shared PageHeading provides a semantic heading and supports a trailing sta
 test("Chat scroll-to-latest threshold avoids flicker and rejects invalid metrics", () => {
   assert.equal(isAwayFromLatest(1200, 880, 300), false);
   assert.equal(isAwayFromLatest(1200, 850, 300), false);
-  assert.equal(isAwayFromLatest(1200, 839, 300), true);
+  assert.equal(isAwayFromLatest(1200, 740, 300), false);
+  assert.equal(isAwayFromLatest(1200, 739, 300), true);
   assert.equal(isAwayFromLatest(1200, 200, 300), true);
-  assert.equal(isAwayFromLatest(1200, 850, 300, 100), true);
+  assert.equal(isAwayFromLatest(1200, 850, 300, 100), false);
   assert.equal(isAwayFromLatest(1200, 850, 300, 0), true);
   assert.equal(isAwayFromLatest(1200, 850, 300, -1), false);
   assert.equal(isAwayFromLatest(Number.NaN, 0, 0), false);

@@ -2862,3 +2862,16 @@ Tiếp tục triển khai các tương tác có backend thật, đồng thời g
 **Giới hạn còn lại:** Native preview/open/reveal thực sự và đính kèm nội dung vào prompt chưa triển khai; cần pipeline đọc file có scope, giới hạn kích thước, consent và luồng context dùng chung với composer. Đây vẫn là phần đang mở của P7.4/P7.7.
 
 **CI:** Đang chờ workflow chạy trên commit chứa slice này. Không dùng các kết quả của CI cũ để khẳng định thay đổi mới đã pass.
+
+
+## CI correction — scroll-to-latest threshold test (29/12/2026)
+
+Quality #1128 exposed an incorrect assertion in the existing P7 chat-scroll test, not a Library renderer failure. The component test for Library slice 4 passed. The failing test supplied geometry with only 61 px distance from the bottom while expecting the default 160 px threshold to be exceeded. The helper's strict greater-than logic was consistent with the intended UI behavior.
+
+Updated the test cases to assert:
+- 160 px distance: no Latest button.
+- 161 px distance: show Latest button.
+- A custom 100 px threshold with 50 px distance: no Latest button.
+- Zero threshold with 50 px distance: show Latest button.
+
+No scroll helper behavior was changed. A new Quality run is required to verify the correction and execute the remaining frontend checks.
