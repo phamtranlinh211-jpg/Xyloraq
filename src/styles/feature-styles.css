@@ -923,3 +923,40 @@
   white-space: pre;
   overflow-wrap: normal;
 }
+
+
+/* Grouped composer action launcher. */
+.composer-action-menu {
+  width: min(350px, calc(100vw - 36px));
+  max-height: min(560px, 72vh);
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.composer-action-group { padding: 0 0 3px; }
+.composer-action-group + .composer-action-group { margin-top: 2px; border-top: 1px solid var(--border); }
+.composer-action-group .model-list-heading { padding: 9px 8px 5px; }
+.composer-action-option {
+  min-height: 45px;
+  padding: 7px 8px;
+}
+.composer-action-option .option-icon { flex: 0 0 auto; }
+.composer-action-option:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+  background: var(--surface-hover);
+}
+.composer-icon-button.selector-open {
+  border-color: var(--focus-border);
+  background: var(--surface-active);
+  color: var(--accent-strong);
+}
+@media (max-width: 520px) {
+  .composer-action-menu {
+    width: min(350px, calc(100vw - 24px));
+    max-height: 65vh;
+  }
+}
