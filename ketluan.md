@@ -2799,3 +2799,20 @@ Nguồn cụ thể được liệt kê trong P7 section của plan.md. Các ngu�
 Đây là kế hoạch xây dựng, không phải kết quả triển khai. Chưa có P7 source implementation nào được đánh dấu hoàn thành. Trước khi nghiệm thu P7, cần sửa WebDriver/WebView2 version selection: probe gần nhất detect WebView2 158.0.4370.61 nhưng log service vẫn dùng msedgedriver 159.0.4402.55 và session không được tạo. Chưa có native E2E journey nào được tính pass từ probe đó.
 
 Không làm marketplace giả, không gọi metadata Library là file đã attach, không render Undo nếu chưa có rollback native, không giả lập reasoning slider hoặc cloud profile. Giữ nguyên giới hạn quyền, MCP trust, explicit approvals và Agent unknown-outcome recovery hiện có.
+
+
+## P7 — Implementation slice 1: assistant Markdown surface (29/12/2026)
+
+Đã bắt đầu triển khai code cho P7.3 trên `main`:
+
+- Thêm `src/components/MarkdownContent.tsx`: renderer dependency-free cho heading, paragraph, bold/italic/strikethrough, inline code, ordered/unordered list, checklist tĩnh, blockquote, horizontal rule, bảng Markdown đơn giản, fenced code và link có allowlist scheme.
+- Assistant message trong `ChatWorkspace.tsx` dùng renderer mới; user message vẫn giữ nguyên kiểu text hiện tại.
+- HTML thô từ model không được đưa vào DOM; `javascript:`, `data:`, `file:` và link protocol-relative không được tạo thành href.
+- Thêm code-block toolbar với nhãn language (hoặc “Code”), nút Copy code sử dụng clipboard thật và feedback qua toast.
+- Thêm `src/styles/chat-markdown.css`: tăng khả năng đọc phần trả lời (15 px desktop / 14 px viewport nhỏ), heading hierarchy, paragraph/list/table/blockquote/code styling và table/code overflow.
+- Giữ nguyên dependencies và `package-lock.json`; chưa chọn full Markdown library hay syntax highlighter khi chưa đánh giá bundle/runtime.
+- Bổ sung component test cho các block, link an toàn và HTML thô không được thực thi. CI của commit trước đó phát hiện test harness chưa transpile module TSX mới; đã cập nhật suite để load MarkdownContent trước ChatWorkspace ở commit `f264091c84b2c1b9d7ce365c99dc2815bd4a1560`.
+
+**Giới hạn:** Đây là Markdown subset đầu tiên, chưa phải full CommonMark/GFM. Nested lists, nhiều edge case, syntax highlighting, render test sau thay đổi harness, visual review và native Windows E2E vẫn chưa được xác nhận. Không đánh dấu P7.3 hoặc P7 hoàn tất chỉ dựa trên source.
+
+**CI:** Rust format trên commit `cf6cff321e94b561744dfec90ab41f0b574309cf` đã success; Quality #1095 thất bại ở bước component tests vì thiếu module chuyển đổi trong sandbox test runtime (đã xác định nguyên nhân và cập nhật harness). Windows build #1107 lúc đó còn chạy. CI cho các commit sửa tiếp theo cần theo dõi riêng.
