@@ -2532,8 +2532,8 @@ P6 source đã có logger JSONL giới hạn dung lượng/rotation và metadata
 Các việc còn mở được giữ lại như sau:
 
 1. **Lượt kiểm tra tổng hợp:** chạy source guards và negative self-tests, 20 component/logic contracts, Rust unit/integration tests, `cargo fmt`, Clippy, TypeScript/Vite build, security/dependency checks và CI workflows. Chưa chạy trong giai đoạn source authoring này theo quy ước giữ test đến lượt cuối.
-2. **Windows WebView2 acceptance:** chạy đủ 19 Tauri E2E journeys và xem xét artifact; kiểm tra clean-user-profile first launch, resize, persisted preferences, focus/keyboard, system dark/light, Reduced Motion, axe reports, high contrast, Narrator và DPI 100/125/150%. Workflow hiện có chỉ tạo sáu ảnh Settings review; chưa có golden-image/pixel-diff comparator.
-3. **Native flows còn thiếu:** Agent approval/recovery và uncertain-outcome handling; provider connectivity/streaming/timeout với tài khoản thử nghiệm; Terminal PTY/ConPTY process lifecycle, process-tree cleanup và prepared project checks; Computer Control capture/UIA/Stop/approved input trên máy Windows; database backup/verify/restore/cancel và rollback với bản sao dữ liệu dùng riêng cho kiểm thử; updater check/install, interrupted update, rollback và recovery. Không thay các bước này bằng SSR hoặc source guards.
+2. **Windows WebView2 acceptance:** chạy đủ 23 Tauri E2E journeys và xem xét artifact; kiểm tra clean-user-profile first launch, resize, persisted preferences, focus/keyboard, system dark/light, Reduced Motion, axe reports, high contrast, Narrator và DPI 100/125/150%. Workflow hiện có chỉ tạo sáu ảnh Settings review; chưa có golden-image/pixel-diff comparator.
+3. **Native flows còn thiếu:** Agent deny/approve/replay prevention, provider custom-localhost catalog/stream/timeout và Terminal Git/prepared-check đã có journey source nhưng chưa chạy trên Windows. Agent app-crash recovery và uncertain side effects vẫn chưa được mô phỏng trong E2E; local provider fixture không xác minh tài khoản OpenAI/Gemini/vendor thật. Computer Control capture/UIA/Stop/approved input, database backup/verify/restore/cancel/rollback và updater check/install/interrupted-update/recovery vẫn cần acceptance riêng. Không thay các bước này bằng SSR hoặc source guards.
 4. **Stable release evidence:** chưa tạo installer/SBOM/provenance artifacts của lượt phát hành cuối và chưa có kết quả ký/xác minh. Cần owner provision protected GitHub Environment/reviewers, Authenticode certificate, Tauri updater signing private/public key, HTTPS update endpoint/manifest và timestamp configuration. Sau đó cần ký NSIS/MSI, xác minh updater signatures/attestations/checksums, kiểm tra clean Windows VM install/update/uninstall và interrupted-update recovery trước khi coi Stable release sẵn sàng.
 5. **Release/backup compatibility:** xác minh SBOM thực tế khớp đúng installer, provenance subjects khớp artifacts đã ký, checksum manifest được tạo sau SBOM và backup được restore thành công từ schema tương thích. Không dùng source workflow declaration làm bằng chứng artifact hay signature tồn tại.
 
@@ -2552,6 +2552,39 @@ Các mục trên cần Windows runtime, tài khoản thử nghiệm, dữ liệu
 
 Đã mở rộng `scripts/check-ui-consistency.mjs` để bảo vệ hành trình E2E, command an toàn, shell allow-list (`powershell`/`cmd`), ProcessGuard, start/stop/close và dọn dẹp. Các negative fixture mới chặn việc bỏ stop path, bỏ project cleanup hoặc làm mất giới hạn shell.
 
-P5 hiện có **20 component/logic/SSR contracts và 20 hành trình E2E đã viết**. Chưa chạy checker, component tests, E2E, axe, build, typecheck, cargo fmt/test/Clippy hay workflow. Đặc biệt, chưa có bằng chứng ConPTY/Windows process tree thực tế hoạt động; prepared Git/project checks, app-exit shutdown và các tình huống shell chạy dài vẫn là acceptance riêng.
+P5 hiện có **20 component/logic/SSR contracts và 23 hành trình E2E đã viết**. Chưa chạy checker, component tests, E2E, axe, build, typecheck, cargo fmt/test/Clippy hay workflow. Đặc biệt, chưa có bằng chứng Windows WebView2/ConPTY, Agent restart recovery, local-provider timeout/stream, Git diagnostics hay prepared project check thực tế hoạt động; app-exit shutdown và các tình huống shell chạy dài vẫn là acceptance riêng.
 
 **Giới hạn:** test chỉ gửi một lệnh echo trong project tạm, không chạy Git, script PowerShell, project checks, lệnh file hoặc network. Không đánh dấu Terminal native acceptance hoàn thành cho đến khi chạy manual Windows workflow và xem artifact.
+
+
+### P5 — Agent approval, denial and one-shot execution E2E — 29/12/2026
+
+Đã bổ sung journey manual Windows trong `tests/e2e/desktop-shell.e2e.mjs`:
+- Tạo project tạm và bật quyền đọc/ghi chỉ cho project này qua native IPC.
+- Tạo hai task có bước và đề xuất `workspace.create_file`; task thứ nhất bị Deny và kiểm tra file không tồn tại, task thứ hai được Approve & run và kiểm tra nội dung file được tạo.
+- Kiểm tra execution journal thành `succeeded` và gọi lại execution ID phải bị native backend từ chối; cleanup xử lý pending approval còn lại, project record và thư mục tạm.
+- Mở rộng `check-ui-consistency.mjs` để giữ contract pending-only approval, chặn quyết định lần hai, phân biệt trạng thái `unknown`, và kiểm tra startup recovery đổi tool đang chạy thành `unknown`, còn action chưa claim thành `cancelled`.
+
+**Giới hạn:** E2E chưa ép app crash khi action đang chạy, do đó uncertain side-effect recovery hiện mới có source guard và Rust recovery coverage sẵn có, chưa có bằng chứng Windows restart/runtime. Journey mới chưa chạy.
+
+### P5 — Local provider catalog, SSE streaming and timeout E2E — 29/12/2026
+
+Đã thêm `tests/fixtures/provider-http-server.mjs`:
+- Server chỉ bind `127.0.0.1`, cung cấp `GET /v1/models` và `POST /v1/chat/completions`, kiểm tra dummy bearer key và trả một model deterministic.
+- SSE gửi hai phần tách thời gian, để E2E kiểm tra phần đầu xuất hiện trước phần thứ hai.
+- Model catalog có mode delay 45 giây để chạm timeout 40 giây của compatible-provider adapter; sau timeout, E2E chuyển lại success và xác minh refresh phục hồi.
+- Account custom tạm được lưu qua UI và xóa qua native credential/account path trong cleanup.
+
+**Giới hạn:** đây là kiểm tra custom OpenAI-compatible adapter với endpoint localhost, không phải xác minh API key/vendor service thật. Không có secret thật được dùng. Journey chưa chạy; thời gian timeout 40 giây sẽ chỉ được xác nhận khi Windows workflow thực thi.
+
+### P5 — Terminal Git diagnostics and prepared project-check E2E — 29/12/2026
+
+Đã bổ sung journey dùng project tạm:
+- Tạo repository Git disposable với template hook rỗng, commit fixture bằng `execFileSync` và argv cố định; sau đó UI thực hiện Git Status, Diff và Log read-only.
+- Tạo `package.json` có duy nhất script test do fixture sinh, chỉ in marker định danh.
+- Kiểm tra hộp review hiển thị `npm test` và warning; lần đầu Cancel, lần sau mới bấm Approve and run, rồi xác minh output marker và success state.
+- Source guard bảo vệ git operation allow-list, prepared proposal hết hạn và one-shot removal, đường đi UI review/approve/run và cleanup project/thư mục.
+
+**Giới hạn:** script chỉ là fixture tạm do test sinh ra; không đụng project người dùng. Journey đã được author nhưng chưa chạy, do đó chưa có bằng chứng runtime trên Windows.
+
+**Trạng thái tổng:** 20 component/logic/SSR contracts và 23 manual Windows E2E journeys hiện có ở dạng source. Không chạy checker, self-test, component/E2E test, axe, build, typecheck, cargo fmt/test/Clippy hoặc workflow trong lượt này. Giữ đợt kiểm tra tổng hợp đến cuối như đã thống nhất.
