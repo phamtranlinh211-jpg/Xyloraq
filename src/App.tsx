@@ -299,6 +299,7 @@ export default function App() {
   const { searchActions, runSearchAction } = useSearchPaletteActions({
     activeRequestId,
     activeProjectId,
+    activeConversationId,
     sidebarCollapsed,
     startNewChat: handleStartNewChat,
     setSidebarCollapsed,
