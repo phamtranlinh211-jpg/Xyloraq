@@ -85,6 +85,7 @@ export default function Sidebar({
     if (collapsed || event.button !== 0) return;
     const sidebarElement = event.currentTarget.previousElementSibling;
     if (!(sidebarElement instanceof HTMLElement)) return;
+    sidebarElement.classList.add("is-resizing");
     event.currentTarget.dataset.resizePointerId = String(event.pointerId);
     event.currentTarget.dataset.resizeStartX = String(event.clientX);
     event.currentTarget.dataset.resizeStartWidth = String(expandedWidth);
@@ -104,6 +105,8 @@ export default function Sidebar({
   };
 
   const handleResizePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const sidebarElement = event.currentTarget.previousElementSibling;
+    if (sidebarElement instanceof HTMLElement) sidebarElement.classList.remove("is-resizing");
     if (Number(event.currentTarget.dataset.resizePointerId) === event.pointerId) {
       delete event.currentTarget.dataset.resizePointerId;
       delete event.currentTarget.dataset.resizeStartX;
