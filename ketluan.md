@@ -2397,7 +2397,7 @@ Checker có guard và fixture âm nếu chỉ còn kiểm tra data attribute mà
 
 ### P5 tracker reconciliation — 29/12/2026
 
-Đã đồng bộ checklist tổng P5 với các slice 1–22. Các mục component tests, E2E, accessibility, visual capture và Windows acceptance được chuyển sang `[~]` khi đã có source/config, nhưng vẫn ghi rõ chưa chạy/chưa nghiệm thu. P5 hiện có 16 component/logic/SSR contracts, mười một journey E2E được author, axe audits cho Sidebar, Search, Projects, Provider, Settings, Chat, Terminal, Tasks và Computer Control, cùng sáu visual review captures dự kiến từ workflow thủ công. Chưa có kết quả chạy test, chưa có pixel-diff baseline, chưa có Windows DPI scale matrix và manual Narrator/forced-colors vẫn mở.
+Đã đồng bộ checklist tổng P5 với các slice 1–22. Các mục component tests, E2E, accessibility, visual capture và Windows acceptance được chuyển sang `[~]` khi đã có source/config, nhưng vẫn ghi rõ chưa chạy/chưa nghiệm thu. P5 hiện có 20 component/logic/SSR contracts và 17 journey E2E được author, axe audits cho Sidebar, Search, Projects, Provider, Settings, Chat, Terminal, Tasks và Computer Control, cùng sáu visual review captures dự kiến từ workflow thủ công. Chưa có kết quả chạy test, chưa có pixel-diff baseline, chưa có Windows DPI scale matrix và manual Narrator/forced-colors vẫn mở.
 
 ### P5 — Chat and Terminal idle accessibility E2E — 29/12/2026
 
@@ -2452,7 +2452,7 @@ P6 UI operation events: React shell records only fixed action labels for navigat
 - Chat: thêm Copy cho message không rỗng/không streaming và Retry cho assistant message cuối khi lỗi/cancelled. Retry yêu cầu còn prompt user tương ứng và model được chọn; buildProviderHistory thay thế turn lỗi trong provider context, giữ tối đa 48 message, tránh gửi trùng prompt. Target retry không hợp lệ bị chặn trước lúc tạo message/persist.
 - Theme consistency: chuyển focus border/halo của Composer, một số icon accent của shell/Skills, neutral status dots, MCP selected border và mode success dot sang semantic tokens. Các màu nhận diện thương hiệu/provider, project art, nền Terminal tối và cursor preview Computer Control được giữ có chủ ý.
 
-Đã bổ sung component/source guards và manual E2E source cho Sidebar resize, Motion commands, PageHeading và Chat. Component/logic/SSR suite có 20 test declarations; manual WebView E2E có 14 journey declarations. Đây chỉ là số lượng test source; chưa chạy checker, self-test, unit/component test, E2E, build, typecheck hoặc workflow theo yêu cầu giữ lại một lượt kiểm tra tổng hợp.
+Đã bổ sung component/source guards và manual E2E source cho Sidebar resize, Motion commands, PageHeading và Chat. Component/logic/SSR suite có 20 test declarations; manual WebView E2E có 17 journey declarations. Đây chỉ là số lượng test source; chưa chạy checker, self-test, unit/component test, E2E, build, typecheck hoặc workflow theo yêu cầu giữ lại một lượt kiểm tra tổng hợp.
 
 Files chính: src/lib/useAppPreferences.ts, src/components/Sidebar.tsx, src/App.tsx, src/styles/shell-components.css, src/lib/useSearchPaletteActions.ts, src/lib/searchPaletteModel.ts, src/components/PageHeading.tsx, src/components/SecondaryPage.tsx, src/components/AgentTasksPage.tsx, src/components/ComputerControlPanel.tsx, src/components/TerminalWorkspace.tsx, src/lib/chatHistory.ts, src/lib/useChatStreaming.ts, src/components/ChatWorkspace.tsx, src/styles/feature-styles.css, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs.
 
@@ -2469,3 +2469,21 @@ Giới hạn chưa đóng: Page-level loading/error/empty state còn khác nhau 
 Các file chính: src/components/TerminalWorkspace.tsx, src/styles/feature-styles.css, src/lib/agentJournal.ts, src/components/AgentTasksPage.tsx, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs.
 
 Chưa xác minh pointer drag thực tế, WebView2 layout, xterm/ConPTY resize, Agent journal với dữ liệu live hoặc Windows DPI. Không chạy checker, test, build, typecheck hoặc workflow trong lượt source work này.
+
+
+
+### P1/P2/P5 — Provider, Extensions and MCP state/interaction follow-up — 29/12/2026
+
+Đã tiếp tục hoàn thiện source và phân biệt các trạng thái UI vốn trước đây dùng chung một empty message:
+
+- feature-styles.css: các nhãn mô tả còn lại ở Provider empty state, Extensions empty state và MCP consent metadata đã chuyển sang --type-metadata / --type-label. Font 9 px còn lại chỉ dùng cho JSON/argv textarea dạng monospace; avatar/toast marks là glyph trang trí.
+- SkillsPanel.tsx: khi chưa có Skill và catalog đang tải, hiển thị live status “Loading Skills catalog…” thay vì báo “No skills discovered”. Khi đã có Skill nhưng filter không khớp, hiển thị “No matching skills” cùng nút “Clear search”; empty catalog chỉ được hiển thị sau khi tải xong. Section có aria-busy.
+- PluginsPanel.tsx: Extensions workspace và Skills section công bố trạng thái busy. MCP detail có detailsBusy, accessible loading status, phân biệt catalog rỗng sau discovery với filter không khớp, và nút “Clear tool filter”. Khi đã kết nối nhưng không có tool, giao diện không còn hướng dẫn kết nối lại một cách sai lệch.
+- MCP detail loads dùng detailsGenerationRef để loại bỏ response của server cũ khi người dùng chuyển server; generation cũ không thể ghi đè tool/history của server đang chọn.
+- ui-components.test.mjs mở rộng SSR contract để phân biệt Skills loading và completed-empty state.
+- desktop-shell.e2e.mjs mở rộng các journey Extensions/Skills tab keyboard, Skills/MCP tool filter recovery theo catalog thực tế, MCP consent open/cancel chỉ cho server đã lưu ở trạng thái disconnected, và Diagnostics privacy preview. Consent journey chỉ bấm “Connect & inspect” để mở dialog rồi Escape/Cancel; không bấm Start this process. Diagnostics journey kiểm tra redaction flags, not_run / not_probed, exact safe-event keys và đóng preview mà không export.
+- check-ui-consistency.mjs có source guards và negative fixtures cho typography, Skills/MCP loading/filter recovery, stale-response protection, MCP consent cancellation và Diagnostics preview.
+
+Files chính: src/styles/feature-styles.css, src/components/SkillsPanel.tsx, src/components/PluginsPanel.tsx, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs, task.md, plan.md.
+
+Giới hạn: 20 component/logic/SSR test declarations và 17 E2E journey declarations hiện là số lượng source được author, không phải kết quả thực thi. Không chạy checker, self-test, component test, E2E, axe, build, typecheck, cargo fmt/test/Clippy hay workflow. Toàn bộ xác minh vẫn để dành cho lượt tổng hợp cuối theo yêu cầu; Windows WebView2, MCP process lifecycle thật, Narrator/forced-colors/DPI và release signing vẫn chưa được nghiệm thu.
