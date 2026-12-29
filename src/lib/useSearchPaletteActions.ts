@@ -90,6 +90,48 @@ export function useSearchPaletteActions({
       keywords: "import attach add files library",
     },
     {
+      id: "open-agent-tasks",
+      label: "Open Agent Tasks",
+      detail: "Review task plans, approvals and execution history",
+      keywords: "agent tasks plan run approvals journal",
+    },
+    {
+      id: "open-terminal",
+      label: "Open Terminal",
+      detail: "Inspect project scripts and run explicitly approved checks",
+      keywords: "terminal console shell project scripts checks",
+    },
+    {
+      id: "open-computer-control",
+      label: "Open Computer Control",
+      detail: "Review desktop-control status and prepared actions",
+      keywords: "computer desktop control screen capture input",
+    },
+    {
+      id: "open-provider-accounts",
+      label: "Manage provider accounts",
+      detail: "Connect accounts and review available models",
+      keywords: "provider accounts api key models connection",
+    },
+    {
+      id: "open-extensions",
+      label: "Manage MCP servers and Skills",
+      detail: "Inspect local integrations, trust and enabled tools",
+      keywords: "extensions mcp skills integrations trust tools",
+    },
+    {
+      id: "open-settings",
+      label: "Open Settings",
+      detail: "Change appearance, motion, storage and diagnostics preferences",
+      keywords: "settings preferences appearance theme motion diagnostics",
+    },
+    {
+      id: "open-library",
+      label: "Open Library",
+      detail: "Browse local file references",
+      keywords: "library files references documents",
+    },
+    {
       id: "theme-light",
       label: "Use Light appearance",
       detail: "Switch Xyloraq to the Light theme",
@@ -147,6 +189,20 @@ export function useSearchPaletteActions({
     } else if (actionId === "import-library-files") {
       navigate("library");
       void importLibraryFiles().catch((error) => onToast(`Could not import files to Library: ${errorText(error)}`));
+    } else if (actionId === "open-agent-tasks") {
+      navigate("tasks");
+    } else if (actionId === "open-terminal") {
+      navigate("terminal");
+    } else if (actionId === "open-computer-control") {
+      navigate("computer");
+    } else if (actionId === "open-provider-accounts") {
+      navigate("accounts");
+    } else if (actionId === "open-extensions") {
+      navigate("extensions");
+    } else if (actionId === "open-settings") {
+      navigate("settings");
+    } else if (actionId === "open-library") {
+      navigate("library");
     } else if (actionId === "theme-light") {
       setThemePreference("light");
     } else if (actionId === "theme-dark") {
