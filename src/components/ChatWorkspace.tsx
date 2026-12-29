@@ -76,12 +76,15 @@ export default function ChatWorkspace({
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
+  const [actionMenuOpen, setActionMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollRef = useRef(true);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const actionMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const actionMenuRef = useRef<HTMLDivElement>(null);
   const modelSelectorRef = useRef<HTMLButtonElement>(null);
   const modeSelectorRef = useRef<HTMLButtonElement>(null);
   const modelMenuRef = useRef<HTMLDivElement>(null);
@@ -119,6 +122,11 @@ export default function ChatWorkspace({
   }
 
   useEffect(() => {
+    if (!actionMenuOpen) return;
+    actionMenuRef.current?.querySelector<HTMLButtonElement>('button[role="menuitem"]')?.focus();
+  }, [actionMenuOpen]);
+
+  useEffect(() => {
     if (!modelMenuOpen) return;
     const search = modelSearchRef.current;
     if (search) {
@@ -134,12 +142,15 @@ export default function ChatWorkspace({
   }, [modeMenuOpen]);
 
   useEffect(() => {
-    if (!modelMenuOpen && !modeMenuOpen) return;
+    if (!actionMenuOpen && !modelMenuOpen && !modeMenuOpen) return;
 
     function dismissPopoverOnOutsidePointer(event: PointerEvent) {
       const target = event.target;
       if (!(target instanceof Node)) return;
 
+      if (actionMenuOpen && !actionMenuRef.current?.contains(target) && !actionMenuButtonRef.current?.contains(target)) {
+        setActionMenuOpen(false);
+      }
       if (modelMenuOpen && !modelMenuRef.current?.contains(target) && !modelSelectorRef.current?.contains(target)) {
         setModelMenuOpen(false);
       }
@@ -150,7 +161,7 @@ export default function ChatWorkspace({
 
     document.addEventListener("pointerdown", dismissPopoverOnOutsidePointer);
     return () => document.removeEventListener("pointerdown", dismissPopoverOnOutsidePointer);
-  }, [modelMenuOpen, modeMenuOpen]);
+  }, [actionMenuOpen, modelMenuOpen, modeMenuOpen]);
 
   useEffect(() => {
     const container = chatScrollRef.current;
@@ -320,15 +331,98 @@ export default function ChatWorkspace({
           />
           <div className="composer-toolbar">
             <div className="composer-tools-left">
-              <button
-                type="button"
-                className="composer-icon-button"
-                aria-label="Open Library and add files"
-                title="Open Library and manage local file references; files are not attached to this chat"
-                onClick={onAttach}
-              >
-                <Plus size={18} />
-              </button>
+              <div className="popover-anchor">
+                <button
+                  ref={actionMenuButtonRef}
+                  type="button"
+                  className={`composer-icon-button ${actionMenuOpen ? "selector-open" : ""}`}
+                  aria-label="Open workspace actions"
+                  aria-haspopup="menu"
+                  aria-expanded={actionMenuOpen}
+                  aria-controls="xyloraq-workspace-action-menu"
+                  title="Import local files or open a workspace tool"
+                  onClick={() => {
+                    setActionMenuOpen((open) => !open);
+                    setModelMenuOpen(false);
+                    setModeMenuOpen(false);
+                  }}
+                >
+                  <Plus size={18} />
+                </button>
+                {actionMenuOpen && (
+                  <div
+                    ref={actionMenuRef}
+                    id="xyloraq-workspace-action-menu"
+                    className="popover-menu composer-action-menu"
+                    role="menu"
+                    aria-label="Workspace actions"
+                    onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        setActionMenuOpen(false);
+                        actionMenuButtonRef.current?.focus();
+                        return;
+                      }
+                      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                      const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
+                      if (!items.length) return;
+                      event.preventDefault();
+                      const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+                      const nextIndex = event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? items.length - 1
+                          : event.key === "ArrowDown"
+                            ? (currentIndex + 1 + items.length) % items.length
+                            : (currentIndex - 1 + items.length) % items.length;
+                      items[nextIndex]?.focus();
+                    }}
+                  >
+                    <div className="popover-heading">Workspace actions</div>
+                    <div className="composer-action-group" aria-label="Files and context">
+                      <div className="model-list-heading">FILES &amp; CONTEXT</div>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onAttach(); }}>
+                        <span className="option-icon"><Plus size={15} /></span>
+                        <span><strong>Import local files</strong><small>Choose files and add their references to Library</small></span>
+                      </button>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("library"); }}>
+                        <span className="option-icon"><Layers size={15} /></span>
+                        <span><strong>Browse Library</strong><small>Review saved local file references</small></span>
+                      </button>
+                    </div>
+                    <div className="composer-action-group" aria-label="Workspace">
+                      <div className="model-list-heading">WORKSPACE</div>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("projects"); }}>
+                        <span className="option-icon"><Layers size={15} /></span>
+                        <span><strong>Projects</strong><small>Open registered project workspaces</small></span>
+                      </button>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("tasks"); }}>
+                        <span className="option-icon"><Workflow size={15} /></span>
+                        <span><strong>Tasks</strong><small>Review plans and approval-gated agent tasks</small></span>
+                      </button>
+                    </div>
+                    <div className="composer-action-group" aria-label="Tools and providers">
+                      <div className="model-list-heading">TOOLS &amp; PROVIDERS</div>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("terminal"); }}>
+                        <span className="option-icon"><Terminal size={15} /></span>
+                        <span><strong>Terminal</strong><small>Open the bounded local terminal</small></span>
+                      </button>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("computer"); }}>
+                        <span className="option-icon"><Zap size={15} /></span>
+                        <span><strong>Computer Control</strong><small>Open the user-operated desktop control panel</small></span>
+                      </button>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("plugins"); }}>
+                        <span className="option-icon"><ShieldCheck size={15} /></span>
+                        <span><strong>Integrations &amp; Skills</strong><small>Manage configured MCP servers and local Skills</small></span>
+                      </button>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("accounts"); }}>
+                        <span className="option-icon"><Bot size={15} /></span>
+                        <span><strong>AI providers</strong><small>Manage connected provider accounts and models</small></span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
               <span className="toolbar-divider" />
 
               <div className="popover-anchor">
