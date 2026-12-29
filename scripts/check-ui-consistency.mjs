@@ -1094,6 +1094,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
   requireCheck(pluginsPanel.includes('const { skills, busy: skillsBusy, refreshSkills')
     && pluginsPanel.includes('const busy = mcpBusy || skillsBusy;')
     && pluginsPanel.includes('const [detailsBusy, setDetailsBusy] = useState(false);')
+    && pluginsPanel.includes('const detailsGenerationRef = useRef(0);')
+    && pluginsPanel.includes('generation !== detailsGenerationRef.current')
+    && pluginsPanel.includes('if (generation === detailsGenerationRef.current) setDetailsBusy(false);')
+    && pluginsPanel.includes('detailsGenerationRef.current += 1;')
     && pluginsPanel.includes('setDetailsBusy(true)')
     && pluginsPanel.includes('setDetailsBusy(false)')
     && pluginsPanel.includes('aria-busy={detailsBusy}')
@@ -1840,6 +1844,9 @@ if (!active) return null;
     ['Skills catalog loading is not announced', { ...fixture, skillsPanel: fixture.skillsPanel.replace('role="status" aria-live="polite" aria-atomic="true"', 'role="note" aria-live="off"') }],
     ['MCP filtered-empty state cannot be recovered', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('onClick={() => setToolQuery("")}', '') }],
     ['MCP tool loading state is not exposed', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-busy={detailsBusy}', '') }],
+    ['MCP stale detail response can replace the selected server', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('generation !== detailsGenerationRef.current', 'false') }],
+    ['MCP detail request cleanup does not invalidate stale generations', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('detailsGenerationRef.current += 1;', 'detailsGenerationRef.current = detailsGenerationRef.current;') }],
+
     ['MCP filtered-empty state is shown as disconnected guidance', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('No matching tools', 'Connect the server to discover tools') }],
     ['Tauri E2E removes MCP tool-filter recovery coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('button=Clear tool filter', '') }],
 
