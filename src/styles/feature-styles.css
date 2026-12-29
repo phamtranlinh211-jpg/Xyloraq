@@ -960,3 +960,43 @@
     max-height: 65vh;
   }
 }
+
+
+/* Composer hierarchy: give the writing surface more room than its controls. */
+.composer {
+  width: min(900px, 100%);
+  padding: 15px 15px 11px;
+  border-radius: 17px;
+}
+.composer textarea {
+  min-height: 43px;
+  padding: 3px 3px 10px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.composer-toolbar { gap: 10px; }
+.composer-tools-left,
+.composer-tools-right { gap: 8px; }
+.composer-icon-button {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.selector-button {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 13px;
+}
+.send-button { width: 35px; height: 35px; border-radius: 10px; }
+.composer-disclaimer {
+  width: min(900px, 100%);
+  font-size: 11px;
+}
+@media (max-width: 720px) {
+  .composer-zone { padding-left: 14px; padding-right: 14px; }
+  .composer { padding: 13px 12px 10px; }
+  .composer textarea { font-size: 14px; }
+  .composer-hint { display: none; }
+  .composer-tools-left,
+  .composer-tools-right { gap: 5px; }
+}
