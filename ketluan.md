@@ -2990,3 +2990,16 @@ Quality #1143's two failures were test assertions that expected contents of the 
 ## Source consistency — Library importer result adapter
 
 Quality #1145 reported one source-check mismatch: the Library page historically received `importLibraryFiles` directly, but the helper now returns `AttachmentRecord[]`; the page still exposes a `Promise<void>` callback contract and intentionally uses a small adapter. Updated the source check to allow that adapter while adding stronger assertions that Chat consumes the returned records for the direct prompt flow and the helper really returns them. The runtime contract is preserved; no behavior has been skipped.
+
+
+## P7 — Implementation slice 10: Agent execution result cards (29/12/2026)
+
+Đã nâng Execution journal thành các result card có cấu trúc, lấy dữ liệu trực tiếp từ `ToolExecutionRecord` đã lưu trong SQLite:
+
+- Nhận diện `workspace.create_file`, `workspace.read_file`, `workspace.list_directory`, `workspace.search_text`, `mcp.call` và tool khác thành nhóm hiển thị phù hợp.
+- Chuẩn hóa trạng thái Proposed/Awaiting approval, Approved (chưa xác nhận chạy), Running, Completed, Failed, Denied, Cancelled và Unknown outcome. Trạng thái lạ không bị tự đổi thành Completed.
+- Tóm tắt file tạo/đọc bằng relative path và dung lượng; directory bằng số entry; search bằng số match/số file quét/cờ kết quả bị giới hạn. Không hiển thị nội dung code/match trong summary.
+- Output đầy đủ vẫn nằm trong phần View recorded output thu gọn, sử dụng text rendering an toàn.
+- Unknown outcome có cảnh báo riêng: không retry tự động, phải kiểm tra project state trước. Không có nút Undo hoặc View changes giả.
+
+Đã thêm unit test cho file create, bounded search summary, không lộ match preview trong summary, trạng thái Awaiting approval và Unknown. Các card Terminal/Task progress/downloads và approval cards thống nhất còn là phần tiếp theo của P7.5.

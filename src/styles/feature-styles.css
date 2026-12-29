@@ -1220,3 +1220,38 @@
 @media (prefers-reduced-motion: reduce) {
   .composer-attachment-chip, .markdown-attachment-block { transition: none; animation: none; }
 }
+
+
+/* P7.5 structured Agent execution result cards */
+.task-result-card { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 10px; padding: 12px; border: 1px solid var(--border); border-bottom: 0; background: var(--surface); transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
+.task-journal-group .task-result-card:last-child { border-bottom: 0; }
+.task-result-card:hover { background: var(--surface-soft); }
+.task-result-kind-icon { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); color: var(--accent); }
+.task-result-kind-directory { color: var(--status-info-foreground); }
+.task-result-kind-search { color: var(--status-info-foreground); }
+.task-result-kind-integration { color: var(--status-warning-foreground); }
+.task-result-kind-tool { color: var(--text-muted); }
+.task-result-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.task-result-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.task-result-title { min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.task-result-title strong { color: var(--text-strong); font-size: var(--type-label); }
+.task-result-heading time { flex: 0 0 auto; color: var(--text-faint); font-size: var(--type-metadata); font-variant-numeric: tabular-nums; }
+.task-result-status { display: inline-flex; align-items: center; min-height: 21px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface-soft); color: var(--text-muted); font-size: 10px; font-weight: 750; line-height: 1.25; }
+.task-result-status-succeeded { border-color: color-mix(in srgb, var(--status-success) 35%, var(--border)); background: var(--status-success-background); color: var(--status-success-foreground); }
+.task-result-status-running, .task-result-status-approved { border-color: color-mix(in srgb, var(--status-info) 35%, var(--border)); background: var(--status-info-background); color: var(--status-info-foreground); }
+.task-result-status-awaiting_approval, .task-result-status-unknown { border-color: color-mix(in srgb, var(--status-warning) 40%, var(--border)); background: var(--status-warning-background); color: var(--status-warning-foreground); }
+.task-result-status-failed { border-color: color-mix(in srgb, var(--status-danger) 35%, var(--border)); background: var(--status-danger-background); color: var(--status-danger-foreground); }
+.task-result-summary { margin: 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }
+.task-result-error { margin: 0; color: var(--status-danger-foreground); font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }
+.task-result-unknown { margin: 0; padding: 8px 9px; border: 1px solid var(--border); border-left: 3px solid var(--status-warning); border-radius: 7px; background: var(--status-warning-background); color: var(--status-warning-foreground); font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }
+.task-result-details { align-self: flex-start; max-width: 100%; margin-top: 2px; }
+.task-result-details > summary { color: var(--accent); font-size: var(--type-metadata); font-weight: 700; cursor: pointer; }
+.task-result-details > pre { max-width: 100%; max-height: 260px; overflow: auto; margin: 8px 0 0; padding: 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-soft); color: var(--text); font-family: var(--font-mono); font-size: 10px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-result-card:focus-within { border-color: var(--focus-border); }
+@media (max-width: 650px) {
+  .task-result-card { grid-template-columns: 30px minmax(0, 1fr); gap: 8px; padding: 10px; }
+  .task-result-kind-icon { width: 29px; height: 29px; }
+  .task-result-heading { flex-direction: column; gap: 3px; }
+  .task-result-heading time { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .task-result-card { transition: none; } }

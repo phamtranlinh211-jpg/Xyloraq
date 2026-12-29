@@ -20,7 +20,7 @@ const { addPromptAttachment, buildMessageWithPromptAttachments, stripPromptAttac
 const { isAwayFromLatest } = chatScroll;
 const { buildProviderHistory } = chatHistory;
 const agentJournal = await runtime.load("src/lib/agentJournal.ts");
-const { groupToolExecutionsByStep } = agentJournal;
+const { groupToolExecutionsByStep, describeToolExecution } = agentJournal;
 await runtime.load("src/lib/data.ts");
 await runtime.load("src/components/PageEmptyState.tsx");
 const { default: MarkdownContent } = await runtime.load("src/components/MarkdownContent.tsx");
@@ -586,6 +586,71 @@ test("Provider retry history replaces the failed turn without duplicating its pr
     { id: "user-3", role: "user", content: "A newer request", createdAt: 5, status: "complete" },
   ];
   assert.equal(buildProviderHistory(laterUserMessage, "Retry this request", "assistant-2"), null);
+});
+
+test("Agent execution result cards summarize native file/search outputs and preserve unknown outcomes", () => {
+  const base = {
+    id: "execution-1",
+    taskId: "task-1",
+    stepId: "step-1",
+    toolName: "workspace.create_file",
+    status: "succeeded",
+    resultJson: JSON.stringify({
+      created: true,
+      relativePath: "docs/plan.md",
+      bytes: 1536,
+      overwroteExistingFile: false,
+    }),
+    errorMessage: null,
+    createdAt: 1767000000000,
+    updatedAt: 1767000001000,
+    startedAt: 1767000000000,
+    finishedAt: 1767000001000,
+  };
+
+  const created = describeToolExecution(base);
+  assert.equal(created.kind, "file");
+  assert.equal(created.statusKey, "succeeded");
+  assert.equal(created.title, "Create file");
+  assert.match(created.summary, /Created new file/);
+  assert.match(created.summary, /docs\/plan\.md/);
+  assert.match(created.summary, /1\.5 KB/);
+  assert.equal(created.unknownOutcome, false);
+
+  const searched = describeToolExecution({
+    ...base,
+    toolName: "workspace.search_text",
+    resultJson: JSON.stringify({
+      matches: [{ relativePath: "src/App.tsx", lineNumber: 10, preview: "hidden source text" }],
+      filesScanned: 7,
+      truncated: true,
+    }),
+  });
+  assert.equal(searched.kind, "search");
+  assert.match(searched.summary, /1 matches across 7 files/);
+  assert.match(searched.summary, /results capped/);
+  assert.doesNotMatch(searched.summary, /hidden source text/);
+
+  const uncertain = describeToolExecution({
+    ...base,
+    toolName: "workspace.create_file",
+    status: "unknown",
+    resultJson: null,
+    errorMessage: "Worker stopped; a partial file may remain.",
+  });
+  assert.equal(uncertain.statusKey, "unknown");
+  assert.equal(uncertain.statusLabel, "Unknown outcome");
+  assert.equal(uncertain.unknownOutcome, true);
+  assert.match(uncertain.summary, /Verify the project state before retrying/);
+
+  const awaitingApproval = describeToolExecution({
+    ...base,
+    status: "awaiting_approval",
+    resultJson: null,
+  });
+  assert.equal(awaitingApproval.statusKey, "awaiting_approval");
+  assert.equal(awaitingApproval.statusLabel, "Awaiting approval");
+  assert.match(awaitingApproval.summary, /waiting for your approval/);
 });
 
 test("Agent execution journal groups actions by plan step and retains unlinked history", () => {

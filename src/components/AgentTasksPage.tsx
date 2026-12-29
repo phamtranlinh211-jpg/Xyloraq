@@ -8,6 +8,11 @@ import {
   Clock3,
   ListTodo,
   LoaderCircle,
+  FileText,
+  FolderOpen,
+  Search,
+  Plug,
+  Wrench,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -17,7 +22,7 @@ import {
 import type { AiModel, ProjectRecord } from "../lib/types";
 import PageHeading from "./PageHeading";
 import PageEmptyState from "./PageEmptyState";
-import { groupToolExecutionsByStep } from "../lib/agentJournal";
+import { describeToolExecution, groupToolExecutionsByStep } from "../lib/agentJournal";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
@@ -605,12 +610,55 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                         <strong>{group.title}</strong>
                         <span>{group.executions.length} {group.executions.length === 1 ? "action" : "actions"}</span>
                       </div>
-                      {group.executions.map((tool) => (
-                        <article className="task-journal-row" key={tool.id}>
-                          <span className={`journal-status journal-${tool.status}`} aria-hidden="true" />
-                          <div><strong>{tool.toolName}</strong><small><span className={`journal-status-label journal-label-${tool.status}`}>{statusLabel(tool.status)}</span> · {new Date(tool.createdAt).toLocaleString()}</small>{tool.errorMessage && <small className={`task-journal-message journal-label-${tool.status}`}>{tool.errorMessage}</small>}{tool.resultJson && <details className="approval-details"><summary>View tool result</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(tool.resultJson), null, 2); } catch { return tool.resultJson; } })()}</pre></details>}</div>
-                        </article>
-                      ))}
+                      {group.executions.map((tool) => {
+                        const presentation = describeToolExecution(tool);
+                        const ToolIcon = presentation.kind === "file"
+                          ? FileText
+                          : presentation.kind === "directory"
+                            ? FolderOpen
+                            : presentation.kind === "search"
+                              ? Search
+                              : presentation.kind === "integration"
+                                ? Plug
+                                : Wrench;
+                        return (
+                          <article className={"task-result-card task-result-" + presentation.statusKey} key={tool.id}>
+                            <span className={"task-result-kind-icon task-result-kind-" + presentation.kind}>
+                              <ToolIcon size={16} aria-hidden="true" />
+                            </span>
+                            <div className="task-result-main">
+                              <div className="task-result-heading">
+                                <div className="task-result-title">
+                                  <strong>{presentation.title}</strong>
+                                  <span className={"task-result-status task-result-status-" + presentation.statusKey}>{presentation.statusLabel}</span>
+                                </div>
+                                <time>{new Date(tool.createdAt).toLocaleString()}</time>
+                              </div>
+                              <p className="task-result-summary">{presentation.summary}</p>
+                              {tool.errorMessage && !presentation.unknownOutcome && (
+                                <p className="task-result-error">{tool.errorMessage}</p>
+                              )}
+                              {presentation.unknownOutcome && (
+                                <p className="task-result-unknown" role="alert">
+                                  Do not retry automatically. Verify the file/project state and resolve this uncertain outcome first.
+                                </p>
+                              )}
+                              {tool.resultJson && (
+                                <details className="task-result-details">
+                                  <summary>View recorded output</summary>
+                                  <pre>{(() => {
+                                    try {
+                                      return JSON.stringify(JSON.parse(tool.resultJson), null, 2);
+                                    } catch {
+                                      return tool.resultJson;
+                                    }
+                                  })()}</pre>
+                                </details>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
                     </div>
                   ))}
                 </div>

@@ -2901,8 +2901,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Add automated interaction tests and verify menu focus/overflow/disabled/error states in the Windows desktop UI.
 
 ### P7.5 — Structured operation/result cards
-- [ ] Add shared cards for Agent/Task progress, execution status, file results, terminal results, downloads and approval requests.
-- [ ] Source every status/action from native Rust commands and existing SQLite journals.
+- [x] Add structured Agent execution result cards for native file create/read, directory listing, project search and MCP journal records; derive summaries/status solely from SQLite-backed tool executions.
+- [ ] Extend shared cards to Task progress, Terminal results, downloads and approval requests; keep every status/action sourced from native Rust commands and existing SQLite journals.
 - [ ] Implement diff review before showing View changes.
 - [ ] Design reversible-operation journal and atomic rollback before showing Undo.
 - [ ] Keep Unknown outcomes clearly separate from Completed.
@@ -3098,3 +3098,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Update the UI consistency contract to accept the explicit Promise<void> adapter used by the Library page while requiring the Chat flow to consume and stage returned AttachmentRecord rows.
 - [x] Require the library action helper to return imported records so the composer can attach their bounded native contents.
 - [ ] Re-run Quality and Windows source gate against the latest commit.
+
+
+### P7.5 implementation log — Agent execution result cards (29/12/2026)
+
+- [x] Replaced plain Agent journal rows with structured cards containing operation type, normalized outcome, timestamp, concise result summary and expandable native output.
+- [x] Added truthful summaries for create/read file, list directory and search results using only fields returned by native tool results.
+- [x] Kept MCP and unknown tool names visible without inventing a result schema.
+- [x] Unknown outcomes receive a distinct warning and explicit instruction to verify project state before retry; the UI does not expose automatic retry or Undo.
+- [x] Added unit coverage for file creation, bounded search summaries, untrusted match previews, approval-pending and unknown outcomes.
+- [ ] Terminal result cards, approval cards and a cross-surface result grammar remain open.

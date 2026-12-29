@@ -46,3 +46,168 @@ export function groupToolExecutionsByStep(
 
   return groups;
 }
+
+
+export type ToolExecutionKind = "file" | "directory" | "search" | "integration" | "tool";
+export type ToolExecutionStatusKey =
+  | "awaiting_approval"
+  | "approved"
+  | "running"
+  | "succeeded"
+  | "failed"
+  | "denied"
+  | "cancelled"
+  | "unknown"
+  | "recorded";
+
+export interface ToolExecutionPresentation {
+  kind: ToolExecutionKind;
+  statusKey: ToolExecutionStatusKey;
+  title: string;
+  statusLabel: string;
+  summary: string;
+  unknownOutcome: boolean;
+}
+
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseResultObject(raw: string | null): Record<string, unknown> | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isJsonObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function boundedPath(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const path = value.trim();
+  if (!path || path.length > 360) return null;
+  return path;
+}
+
+function formatResultBytes(value: unknown): string | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  if (value < 1024) return Math.round(value) + " B";
+  if (value < 1024 * 1024) return (value / 1024).toFixed(1) + " KB";
+  return (value / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+function toolExecutionKind(toolName: string): ToolExecutionKind {
+  if (toolName === "workspace.create_file" || toolName === "workspace.read_file") return "file";
+  if (toolName === "workspace.list_directory") return "directory";
+  if (toolName === "workspace.search_text") return "search";
+  if (toolName === "mcp.call") return "integration";
+  return "tool";
+}
+
+function toolExecutionTitle(toolName: string): string {
+  switch (toolName) {
+    case "workspace.create_file": return "Create file";
+    case "workspace.read_file": return "Read file";
+    case "workspace.list_directory": return "List directory";
+    case "workspace.search_text": return "Search project";
+    case "mcp.call": return "MCP tool call";
+    default: return toolName.replaceAll(".", " · ").replaceAll("_", " ");
+  }
+}
+
+function toolExecutionStatus(status: string): { key: ToolExecutionStatusKey; label: string } {
+  switch (status) {
+    case "proposed":
+    case "awaiting_approval":
+      return { key: "awaiting_approval", label: "Awaiting approval" };
+    case "approved":
+      return { key: "approved", label: "Approved · not run yet" };
+    case "running":
+      return { key: "running", label: "Running" };
+    case "succeeded":
+    case "completed":
+      return { key: "succeeded", label: "Completed" };
+    case "failed":
+      return { key: "failed", label: "Failed" };
+    case "denied":
+      return { key: "denied", label: "Denied" };
+    case "cancelled":
+      return { key: "cancelled", label: "Cancelled" };
+    case "unknown":
+      return { key: "unknown", label: "Unknown outcome" };
+    default:
+      return { key: "recorded", label: status.replaceAll("_", " ") || "Recorded" };
+  }
+}
+
+/**
+ * Convert the native SQLite journal record into a truthful, bounded summary.
+ * This is presentation only: it never infers success from a result payload or creates actions.
+ */
+export function describeToolExecution(execution: ToolExecutionRecord): ToolExecutionPresentation {
+  const kind = toolExecutionKind(execution.toolName);
+  const status = toolExecutionStatus(execution.status);
+  const result = parseResultObject(execution.resultJson);
+  const unknownOutcome = status.key === "unknown";
+
+  let summary = "No structured result was recorded.";
+  if (unknownOutcome) {
+    summary = "The effect may have occurred. Verify the project state before retrying.";
+  } else if (execution.errorMessage) {
+    summary = execution.errorMessage;
+  } else if (result && execution.toolName === "workspace.create_file") {
+    const path = boundedPath(result.relativePath);
+    const bytes = formatResultBytes(result.bytes);
+    if (result.created === true && result.overwroteExistingFile === false && path) {
+      summary = "Created new file · " + path + (bytes ? " · " + bytes : "");
+    } else {
+      summary = "A file result was recorded. Open details to inspect the native output.";
+    }
+  } else if (result && execution.toolName === "workspace.read_file") {
+    const path = boundedPath(result.relativePath);
+    const bytes = formatResultBytes(result.bytes);
+    summary = path
+      ? "Read " + path + (bytes ? " · " + bytes : "")
+      : "A file-read result was recorded. Open details to inspect the native output.";
+  } else if (result && execution.toolName === "workspace.list_directory") {
+    const entries = Array.isArray(result.entries) ? result.entries.length : null;
+    const limit = typeof result.limit === "number" && Number.isFinite(result.limit) ? result.limit : null;
+    summary = entries === null
+      ? "A directory result was recorded. Open details to inspect the native output."
+      : String(entries) + (limit !== null && entries >= limit ? " or more" : "") + " entries returned";
+  } else if (result && execution.toolName === "workspace.search_text") {
+    const matches = Array.isArray(result.matches) ? result.matches.length : null;
+    const filesScanned = typeof result.filesScanned === "number" ? result.filesScanned : null;
+    if (matches !== null) {
+      summary = String(matches) + " matches"
+        + (filesScanned !== null ? " across " + filesScanned + " files" : "")
+        + (result.truncated === true ? " · results capped" : "");
+    } else {
+      summary = "A search result was recorded. Open details to inspect the native output.";
+    }
+  } else if (execution.resultJson) {
+    summary = "The native tool returned a result. Open details to inspect its output.";
+  } else if (status.key === "awaiting_approval") {
+    summary = "This action is saved and waiting for your approval.";
+  } else if (status.key === "approved") {
+    summary = "Approval was recorded; native execution has not yet been confirmed.";
+  } else if (status.key === "running") {
+    summary = "The native tool is still running.";
+  } else if (status.key === "failed") {
+    summary = "The native tool did not complete successfully.";
+  } else if (status.key === "denied") {
+    summary = "Approval was denied; the action was not executed.";
+  } else if (status.key === "cancelled") {
+    summary = "The action was cancelled.";
+  }
+
+  return {
+    kind,
+    statusKey: status.key,
+    title: toolExecutionTitle(execution.toolName),
+    statusLabel: status.label,
+    summary,
+    unknownOutcome,
+  };
+}
