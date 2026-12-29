@@ -14,6 +14,9 @@ import type { ProjectRecord, WorkspaceFolder } from "../lib/types";
 export interface ProjectsPageProps {
   active: boolean;
   projects: ProjectRecord[];
+  loadStatus: "loading" | "ready" | "unavailable" | "error";
+  loadError: string | null;
+  onRetryLoad: () => Promise<void>;
   runtimeReady: boolean;
   onToast: (message: string) => void;
   onChooseProjectFolder: () => Promise<WorkspaceFolder | null>;
@@ -24,6 +27,9 @@ export interface ProjectsPageProps {
 export default function ProjectsPage({
   active,
   projects,
+  loadStatus,
+  loadError,
+  onRetryLoad,
   runtimeReady,
   onToast,
   onChooseProjectFolder,
@@ -71,8 +77,8 @@ export default function ProjectsPage({
   return (
     <>
       <div className="section-toolbar">
-        <div className="toolbar-label">{projects.length} saved project{projects.length === 1 ? "" : "s"} · Local metadata</div>
-        <button className="primary-button" type="button" onClick={() => setProjectFormOpen((open) => !open)} aria-expanded={projectFormOpen} aria-controls="project-create-form">
+        <div className="toolbar-label">{loadStatus === "loading" ? "Loading saved projects…" : loadStatus === "error" ? "Projects unavailable" : `${projects.length} saved project${projects.length === 1 ? "" : "s"} · Local metadata`}</div>
+        <button className="primary-button" type="button" onClick={() => setProjectFormOpen((open) => !open)} aria-expanded={projectFormOpen} aria-controls="project-create-form" disabled={!runtimeReady || loadStatus !== "ready"}>
           <Plus size={16} /> New project
         </button>
       </div>
@@ -101,7 +107,25 @@ export default function ProjectsPage({
           </div>
       </form>
 
-      {projects.length ? (
+      {loadStatus === "loading" ? (
+        <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
+          <Folder size={15} aria-hidden="true" /> Loading saved projects…
+        </div>
+      ) : loadStatus === "unavailable" || !runtimeReady ? (
+        <PageEmptyState
+          icon={<Folder size={23} />}
+          title="Projects require the desktop app"
+          description="Project folders and their local metadata are available in the installed Xyloraq desktop application."
+        />
+      ) : loadStatus === "error" ? (
+        <PageEmptyState
+          icon={<Folder size={23} />}
+          title="Projects couldn't be loaded"
+          description={loadError || "Xyloraq could not read the saved project list. Your project folders have not been changed."}
+        >
+          <button className="secondary-button" type="button" onClick={() => void onRetryLoad()}>Retry loading projects</button>
+        </PageEmptyState>
+      ) : projects.length ? (
         <div className="project-grid">
           {projects.map((project) => (
             <article className="project-card" key={project.id}>
@@ -123,7 +147,7 @@ export default function ProjectsPage({
           title="No projects yet"
           description="Create a project by selecting an existing folder. Xyloraq stores its metadata but does not copy or modify project files in this release."
         >
-          <button className="secondary-button" type="button" onClick={() => setProjectFormOpen(true)} aria-expanded={projectFormOpen} aria-controls="project-create-form"><Plus size={15} /> Create your first project</button>
+          <button className="secondary-button" type="button" onClick={() => setProjectFormOpen(true)} aria-expanded={projectFormOpen} aria-controls="project-create-form" disabled={loadStatus !== "ready"}><Plus size={15} /> Create your first project</button>
         </PageEmptyState>
       )}
       <div className="subtle-note"><HardDrive size={15} /> Project records are stored locally. Registering a folder does not grant an AI agent file access.</div>
