@@ -277,6 +277,91 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await submit.isEnabled(), false);
   });
 
+  it("keeps Extensions tabs keyboard-operable and Skills search local", async () => {
+    const pluginsNavigation = await $('button[aria-label="Plugins"]');
+    await pluginsNavigation.waitForClickable();
+    await pluginsNavigation.click();
+
+    const workspace = await $(".extensions-workspace");
+    await workspace.waitForDisplayed();
+    const tablist = await $('[role="tablist"][aria-label="Extension types"]');
+    const mcpTab = await $("#extension-tab-mcp");
+    const skillsTab = await $("#extension-tab-skills");
+
+    assert.equal(await mcpTab.getAttribute("aria-selected"), "true");
+    assert.equal(await mcpTab.getAttribute("aria-controls"), "extension-panel-mcp");
+    assert.equal(await skillsTab.getAttribute("aria-controls"), "extension-panel-skills");
+
+    await browser.execute(() => document.querySelector("#extension-tab-mcp")?.focus());
+    await browser.keys("ArrowRight");
+    await browser.waitUntil(async () => (await skillsTab.getAttribute("aria-selected")) === "true", {
+      timeout: 5_000,
+      timeoutMsg: "ArrowRight did not select the Skills tab.",
+    });
+    assert.equal(await skillsTab.getAttribute("tabindex"), "0");
+    assert.equal(await mcpTab.getAttribute("tabindex"), "-1");
+
+    const skillsPanel = await $("#extension-panel-skills");
+    await skillsPanel.waitForDisplayed();
+    await expectNoAxeViolations("#extension-panel-skills", "Agent Skills tab panel");
+
+    const search = await $('input[aria-label="Search skills"]');
+    await search.waitForDisplayed();
+    await search.setValue("__xyloraq_e2e_filter_no_match__");
+    await browser.waitUntil(async () => await $(".extension-empty-state.compact").isDisplayed(), {
+      timeout: 5_000,
+      timeoutMsg: "Skills search did not show its empty-filter state.",
+    });
+    assert.equal(await $(".skill-card").isExisting(), false);
+    await search.clearValue();
+
+    const refresh = await $('button[aria-label="Refresh extensions"]');
+    assert.equal(await browser.execute(() => {
+      const tabs = document.querySelector(".extension-tablist");
+      const button = document.querySelector('button[aria-label="Refresh extensions"]');
+      return Boolean(tabs && button && tabs.contains(button));
+    }), false, "Refresh must remain outside the tablist.");
+    assert.equal(await refresh.isDisplayed(), true);
+  });
+
+  it("previews redacted diagnostics without exporting the report", async () => {
+    const settingsButton = await $('button[aria-label="Local profile and settings"]');
+    await settingsButton.waitForClickable();
+    await settingsButton.click();
+
+    const previewButton = await $("button=Preview report");
+    await previewButton.waitForClickable();
+    await previewButton.click();
+
+    const previewRegion = await $('[role="region"][aria-label="Diagnostics report preview"]');
+    await previewRegion.waitForDisplayed({ timeout: 15_000 });
+    await expectNoAxeViolations('[role="region"][aria-label="Diagnostics report preview"]', "Diagnostics preview");
+
+    const report = await browser.execute(() => {
+      const source = document.querySelector(".diagnostics-preview-json")?.textContent ?? "";
+      if (!source) throw new Error("Diagnostics JSON preview is empty.");
+      return JSON.parse(source);
+    });
+    assert.equal(report.storage.integrityCheck, "not_run");
+    assert.equal(report.providerConnectivity, "not_probed");
+    assert.equal(report.privacy.userContentIncluded, false);
+    assert.equal(report.privacy.credentialsIncluded, false);
+    assert.equal(report.privacy.filesystemPathsIncluded, false);
+    assert.equal(report.privacy.automaticUploadEnabled, false);
+
+    const expectedEventKeys = ["durationMs", "operation", "operationId", "outcome", "subsystem", "timestampMs"];
+    for (const event of report.recentEvents) {
+      assert.deepEqual(Object.keys(event).sort(), expectedEventKeys);
+    }
+
+    const exportButton = await previewRegion.$("button=Confirm & export report");
+    const closeButton = await previewRegion.$("button=Close preview");
+    assert.equal(await exportButton.isDisplayed(), true);
+    assert.equal(await closeButton.isDisplayed(), true);
+    await closeButton.click();
+    await previewRegion.waitForDisplayed({ reverse: true });
+  });
+
   it("captures a Light/Dark visual review matrix at supported minimum window sizes", async () => {
     const settingsButton = await $('button[aria-label="Local profile and settings"]');
     await settingsButton.waitForClickable();
