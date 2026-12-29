@@ -1099,7 +1099,7 @@ These findings are static source observations. They describe what the source cur
 - Syntax highlighting for supported languages is still open. Language labels, Copy code and horizontal code/table overflow are now present; measure bundle/runtime cost before selecting a highlighter.
 - Improve message hierarchy and spacing. The assistant answer should read like a document, not a single grey text block or an assortment of generic cards. User messages remain visually distinct but not oversized.
 - Existing message utilities now reveal on hover and keyboard focus, and remain visible on touch/coarse-pointer devices. Add feedback/More only when each action has a real handler; keep code-block Copy separate from whole-message Copy.
-- Preserve streaming and scroll-follow behavior: follow new output only when the reader is already near the bottom; show a scroll-to-latest affordance when the reader has moved away. Avoid re-animating the full transcript on every stream token.
+- Preserve streaming and scroll-follow behavior: follow new output only when the reader is already near the bottom; **implemented:** show a “Latest” control when the reader is more than 160 px from the end, and return to the bottom with Reduced/System motion respected. Avoid re-animating the full transcript on every stream token. Native interactive verification remains open.
 - Exit: Markdown punctuation is never shown as raw syntax for supported constructs; code/table/long-answer fixtures render accessibly, streaming remains stable and scroll position is preserved.
 
 #### P7.4 — Rebuild the composer and contextual action launcher
