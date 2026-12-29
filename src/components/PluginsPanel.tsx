@@ -418,7 +418,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
           <button id="extension-tab-mcp" type="button" role="tab" aria-controls="extension-panel-mcp" aria-selected={tab === "mcp"} tabIndex={tab === "mcp" ? 0 : -1} className={tab === "mcp" ? "active" : ""} onClick={() => setTab("mcp")}><Plug size={15} /> MCP servers <span>{servers.length}</span></button>
           <button id="extension-tab-skills" type="button" role="tab" aria-controls="extension-panel-skills" aria-selected={tab === "skills"} tabIndex={tab === "skills" ? 0 : -1} className={tab === "skills" ? "active" : ""} onClick={() => setTab("skills")}><Sparkles size={15} /> Skills <span>{skills.length}</span></button>
         </div>
-        <button type="button" className="extension-refresh" onClick={() => void refreshAll()} disabled={busy} aria-label="Refresh extensions" title="Refresh extensions"><RefreshCw size={15} className={busy ? "spinning" : ""} /></button>
+        <button type="button" className="extension-refresh" onClick={() => void refreshAll()} disabled={!runtimeReady || busy} aria-label="Refresh extensions" title="Refresh extensions"><RefreshCw size={15} className={busy ? "spinning" : ""} /></button>
       </div>
 
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" tabIndex={0} hidden={tab !== "mcp"}>
@@ -426,7 +426,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
         <section className="extension-panel">
           <div className="extension-panel-heading">
             <div><h2>MCP servers</h2><p>Connect local MCP servers, inspect their tools, then trust and enable them individually.</p></div>
-            <button type="button" className="primary-button" onClick={() => setShowServerForm((value) => !value)} aria-expanded={showServerForm} aria-controls="mcp-server-config-form"><Plus size={15} /> Add server</button>
+            <button type="button" className="primary-button" onClick={() => setShowServerForm((value) => !value)} aria-expanded={showServerForm} aria-controls="mcp-server-config-form" disabled={!runtimeReady || busy}><Plus size={15} /> Add server</button>
           </div>
 
           <div className="extension-security-note warning">
@@ -447,7 +447,9 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
               <div className="extension-form-actions"><button type="button" className="secondary-button" onClick={() => setShowServerForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={savingServer}>{savingServer ? <LoaderCircle size={14} className="spinning" /> : <Plus size={14} />} Save configuration</button></div>
           </form>
 
-          {!servers.length && !busy ? (
+          {!runtimeReady ? (
+            <div className="extension-empty-state compact"><Plug size={22} /><h3>MCP requires the desktop app</h3><p>Local MCP processes can only be configured and managed in the installed Xyloraq desktop application.</p></div>
+          ) : !servers.length && !busy ? (
             <div className="extension-empty-state compact"><Plug size={22} /><h3>No MCP servers configured</h3><p>Add a local stdio MCP server. Its tools will remain unavailable until you inspect, trust and enable the server.</p><button type="button" className="secondary-button" onClick={() => setShowServerForm(true)} aria-expanded={showServerForm} aria-controls="mcp-server-config-form"><Plus size={14} /> Add your first server</button></div>
           ) : (
             <div className="mcp-layout">
