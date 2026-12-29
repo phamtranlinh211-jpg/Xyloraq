@@ -3021,3 +3021,22 @@ Quality #1147 flagged the existing UI/source contract requiring semantic journal
 - Đã thêm source contract test cho status, live region, truncation note, labelled output và copy action.
 
 Download card chưa được thêm vì chưa có pipeline native artifact/export đủ để tạo link/file đúng nghĩa.
+
+
+## P7.5/P7.8 consolidated progress (29/12/2026)
+
+### Structured results
+
+- Agent execution journal now uses operation-specific cards for file create/read, directory list, project search, MCP and generic tools. Status and summaries derive from saved native SQLite tool executions; Unknown outcome remains separate from Completed and instructs the user to verify state before retrying.
+- Terminal project-check result uses native DeveloperCommandResult: Completed / Timed out / Failed, duration, exit code in the status label, 1.5 MB truncation note, bounded stdout/stderr output and explicit Copy output to terminal. Existing approval still requires Review & run and a one-use native proposal.
+- Download cards, diff review and Undo remain deferred: there is no native artifact/export pipeline or durably reversible action journal/atomic rollback implementation to support truthful controls.
+
+### Motion decision
+
+- CSS-only motion retained; no Motion/Framer package added.
+- Shared tokens: 120 ms feedback, 160 ms popover, 180 ms message/action, 220 ms layout/progress; 5/8 px distances and standard/enter/exit easing.
+- Applied to popovers, sidebar labels, toast, message actions, Agent progress/result, Library/Skills and Terminal project-result surfaces. No full transcript mount animation or per-token streaming animation.
+- System follows OS reduced-motion; Reduced overrides to no animation/smooth scroll; Full is the explicit opt-out.
+- Quality #1154 for motion contract: PASS 41/41. Quality #1155 for Terminal result card and its source contract: PASS 41/41. Rust Format #1023: PASS 9/9. Windows builds #1167/#1168/#1169 were still in progress at the latest check; no installer or native visual/performance sign-off is claimed here.
+
+**Còn mở:** Windows WebView2 native build/runtime verification; screenshots and frame-time review at supported DPI; file Open/Reveal; download/export pipeline; diff and reversible rollback.

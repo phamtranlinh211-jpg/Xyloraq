@@ -1139,12 +1139,13 @@ These findings are static source observations. They describe what the source cur
 
 #### P7.8 — Introduce a coherent motion system
 
-- Evaluate the Motion package for React (import surface motion/react) against the existing CSS-only system and Tauri/WebView2 startup/performance. Adopt it only if it simplifies layout/enter/exit transitions enough to justify the additional dependency; otherwise use shared CSS transitions and keyframes.
-- Define reusable motion tokens for duration, easing, travel distance and stagger. Starting targets: icon/button feedback 100–140 ms; menus and small popovers 140–180 ms; message/card entrance 160–220 ms; sidebar expand/collapse and grid reflow 180–240 ms; larger overlay/page transitions 180–240 ms. These are initial design targets, to be tuned by visual review rather than rigid requirements.
-- Apply motion intentionally: popovers enter/exit from their anchor; sidebar labels follow the width change; menus and cards use small opacity/translate changes; message rows enter once; newly inserted cards use a short capped stagger; selected tabs/chips use shared-position or underline movement only where it clarifies state; toast and progress state use distinct, restrained feedback.
-- Avoid continuously looping ornament, excessive bounce, long cascading lists, animating large markdown blocks, and layout animation on every streaming token. Prefer opacity/transform for high-frequency transitions.
-- Preserve the existing System/Reduced/Full preference. System follows the OS preference; Reduced removes non-essential motion and smooth scrolling; Full is an explicit opt-in. Keyboard users and assistive technology must receive state changes independently of animation.
-- Exit: all transitions have consistent timing/easing; reduced-motion tests prove the app remains understandable and operable with animation disabled.
+- Decision (29/12/2026): retain CSS-only motion. Motion for React was evaluated against the existing CSS layers and Tauri/WebView2 runtime; current interactions are bounded opacity/transform/state transitions and do not justify another animation dependency or runtime cost.
+- Define shared tokens: feedback 120 ms, popover 160 ms, message/action 180 ms and layout/progress 220 ms; use the existing 5/8 px travel distances plus standard, enter and exit easing curves. These are design targets to review on Windows, not guaranteed frame-time measurements.
+- Apply tokens to sidebar labels, popovers/profile/search surfaces, toast, message actions, Agent progress, Agent result cards, Library/Skills cards and Terminal project-check results. Use opacity/transform for entry and hover/state feedback.
+- Do not animate the full transcript on mount, streaming tokens, large Markdown blocks, every row in a long journal, or layout/box-shadow dimensions. Avoid decorative loops, broad blur and excessive stagger.
+- Preserve System/Reduced/Full: System follows OS prefers-reduced-motion; Reduced disables non-essential animation and smooth scrolling regardless of OS; Full is the explicit opt-out. State/status changes must remain readable without animation.
+- Add contract coverage for shared timings and the three preference modes. Keep Windows screenshots, 100/125/150% DPI visual review and frame-time measurement in P7.9; do not claim native performance acceptance from CSS/component tests alone.
+- Exit: shared timings and accessibility behavior pass Quality; native visual/performance review is documented separately.
 
 #### P7.9 — Verification, performance and release gating
 
