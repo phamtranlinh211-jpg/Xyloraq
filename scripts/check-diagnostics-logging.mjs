@@ -88,9 +88,12 @@ function validate(source) {
     && source.diagnostics.includes("MAX_UI_EVENTS_PER_MINUTE as usize")
     && source.diagnostics.includes("exactly three rotated archives"),
   "Rust regression tests must cover the per-minute UI event cap and retention of only the newest three rotated log archives.");
-  requireCheck(source.settings.includes('window.confirm(')
+  const exportDiagnostics = source.settings.match(/async function exportDiagnostics\(\) \{[\s\S]*?\n  \}/)?.[0] ?? "";
+  requireCheck(exportDiagnostics.includes("window.confirm(")
+    && exportDiagnostics.includes("if (!accepted) return;")
+    && exportDiagnostics.includes('"export_diagnostics"')
+    && exportDiagnostics.includes("{ confirmed: true }")
     && source.settings.includes('"get_diagnostics_preview"')
-    && source.settings.includes('"export_diagnostics"')
     && source.settings.includes("Diagnostics report preview"),
   "Settings must preview the report and request a separate explicit confirmation before export.");
   requireCheck(source.e2eSpec.includes('backs up, verifies, stages and cancels a disposable SQLite restore and checks Preview diagnostics')
@@ -251,7 +254,7 @@ if (process.argv.includes("--self-test")) {
     ["preview initializes the database", { ...source, diagnostics: source.diagnostics.replace("database.existing_pool()", "database.pool().await") }],
     ["preview reports provider connectivity without probing", { ...source, diagnostics: source.diagnostics.replace('provider_connectivity: "not_probed"', 'provider_connectivity: "connected"') }],
     ["diagnostics export bypasses explicit confirmation", { ...source, diagnostics: source.diagnostics.replace("if !confirmed", "if false && !confirmed") }],
-    ["Settings exports without user confirmation", { ...source, settings: source.settings.replace("window.confirm(", "window.alert(") }],
+    ["Settings exports without user confirmation", { ...source, settings: source.settings.replace('const accepted = window.confirm(\n      "Export the reviewed Xyloraq diagnostics report?', 'const accepted = window.alert(\n      "Export the reviewed Xyloraq diagnostics report?') }],
     ["P6 E2E permits Diagnostics export without explicit confirmation", { ...source, e2eSpec: source.e2eSpec.replace('export_diagnostics", { confirmed: false }', '') }],
     ["P6 E2E does not verify Preview updater is disabled", { ...source, e2eSpec: source.e2eSpec.replace('updaterCheck.isEnabled(), false', '') }],
     ["React UI events send page/user content rather than an action enum", { ...source, frontend: source.frontend.replace('recordUiEvent("navigate")', 'recordUiEvent(window.location.href as UiDiagnosticAction)') }],
