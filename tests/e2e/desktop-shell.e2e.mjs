@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import path from "node:path";
 import { createRequire } from "node:module";
 
@@ -1036,6 +1036,186 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await prepare.isEnabled(), false);
     assert.equal(await inspect.isEnabled(), false);
     assert.equal(await $(".computer-empty-preview").isDisplayed(), true);
+  });
+
+  it("captures the desktop, redacts UIA values, approves one-time input and honors Emergency Stop", async function () {
+    this.timeout(90_000);
+    const fixtureRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-computer-control-e2e-"));
+    const readyPath = path.join(fixtureRoot, "target-ready.txt");
+    const outputPath = path.join(fixtureRoot, "target-output.txt");
+    const focusSignalPath = path.join(fixtureRoot, "focus-target.txt");
+    const targetScript = path.resolve("tests/fixtures/computer-control-target.ps1");
+    const privateMarker = "XYLORAQ_PRIVATE_INPUT_SHOULD_REDACT";
+    const approvedMarker = "XYLORAQ_APPROVED_INPUT_" + Date.now();
+    let fixtureProcess = null;
+    let stopAttempted = false;
+
+    try {
+      fixtureProcess = spawn("powershell.exe", [
+        "-NoProfile",
+        "-NoLogo",
+        "-STA",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        targetScript,
+        "-ReadyPath",
+        readyPath,
+        "-OutputPath",
+        outputPath,
+        "-FocusSignalPath",
+        focusSignalPath,
+      ], { windowsHide: true, stdio: "ignore" });
+
+      await browser.waitUntil(async () => {
+        try {
+          return (await readFile(readyPath, "utf8")) === "ready";
+        } catch {
+          return false;
+        }
+      }, {
+        timeout: 20_000,
+        interval: 200,
+        timeoutMsg: "The disposable WinForms input target did not become ready.",
+      });
+
+      const computerNavigation = await $('button[aria-label="Computer Control"]');
+      await computerNavigation.waitForClickable();
+      await computerNavigation.click();
+      const computerPage = await $(".computer-page");
+      await computerPage.waitForDisplayed();
+
+      let status = await invokeNativeCommand("computer_get_status", {});
+      assert.equal(status.supported, true, "The manual native E2E is expected to run on Windows.");
+      assert.equal(status.enabled, false, "Computer Control must start disabled.");
+      await $("button=Enable control").click();
+      await browser.waitUntil(async () => (
+        (await $(".computer-control-state strong").getText()) === "Control enabled"
+      ), {
+        timeout: 10_000,
+        timeoutMsg: "Computer Control did not enter its explicit enabled state.",
+      });
+      status = await invokeNativeCommand("computer_get_status", {});
+      assert.equal(status.enabled, true);
+      assert.equal(status.stopped, false);
+
+      await $("button=Capture").click();
+      const capture = await $('img[alt="Manually captured Windows desktop preview"]');
+      await capture.waitForDisplayed({ timeout: 15_000 });
+      const captureSource = await capture.getAttribute("src");
+      assert.match(captureSource, /^data:image\/bmp;base64,/);
+
+      await $("button=Inspect UI").click();
+      await browser.waitUntil(async () => await $(".computer-tree-meta").isDisplayed(), {
+        timeout: 15_000,
+        timeoutMsg: "The Windows UI Automation tree did not appear.",
+      });
+      const snapshot = await invokeNativeCommand("computer_inspect_ui_tree", {
+        expectedGeneration: status.generation,
+      });
+      assert.ok(snapshot.itemCount > 0, "UI Automation should enumerate the isolated WinForms target.");
+      const redactedEdit = snapshot.items.find((item) => (
+        item.valueHidden
+        && (
+          item.controlType.toLowerCase().includes("edit")
+          || item.className.toLowerCase().includes(".edit")
+        )
+      ));
+      assert.ok(redactedEdit, "Text-edit UIA nodes must be marked as valueHidden.");
+      assert.equal(
+        JSON.stringify(snapshot).includes(privateMarker),
+        false,
+        "The UI Automation snapshot must not reveal the disposable text box value.",
+      );
+
+      const actionSelect = await $(".computer-action-form select");
+      await actionSelect.selectByAttribute("value", "typeText");
+      const textInput = await $(".computer-action-form textarea");
+      await textInput.setValue(approvedMarker);
+      await $("button=Prepare for approval").click();
+      const approvalCard = await $(".computer-approval-card");
+      await approvalCard.waitForDisplayed();
+      assert.equal(await approvalCard.$(".computer-approval-preview").getText(), approvedMarker);
+      const actionId = await approvalCard.getAttribute("data-action-id");
+      assert.ok(actionId, "The prepared action should expose its non-secret one-shot ID for E2E replay assertions.");
+
+      // The target only takes focus after this signal. The UI click starts the
+      // 2.5-second native handoff, allowing the disposable form to become the
+      // foreground application before any keyboard input is dispatched.
+      await writeFile(focusSignalPath, "focus", "utf8");
+      await approvalCard.$("button=Approve & run once").click();
+
+      await browser.waitUntil(async () => {
+        try {
+          return (await readFile(outputPath, "utf8")).endsWith(approvedMarker);
+        } catch {
+          return false;
+        }
+      }, {
+        timeout: 15_000,
+        interval: 200,
+        timeoutMsg: "The approved text was not delivered to the isolated WinForms target.",
+      });
+      const resultCard = await $(".computer-result");
+      await resultCard.waitForDisplayed();
+      assert.match(await resultCard.getText(), /Input dispatched/);
+      await assert.rejects(
+        () => invokeNativeCommand("computer_approve_action", { actionId }),
+        /no longer pending|not pending|not available/i,
+        "A consumed Computer Control approval must never be replayable.",
+      );
+
+      const statusBeforeStop = await invokeNativeCommand("computer_get_status", {});
+      const pendingAction = await invokeNativeCommand("computer_prepare_action", {
+        action: { kind: "pressKey", key: "ENTER" },
+        expectedGeneration: statusBeforeStop.generation,
+      });
+      assert.ok(pendingAction.id);
+      const pendingStatus = await invokeNativeCommand("computer_get_status", {});
+      assert.equal(pendingStatus.pendingActions, 1);
+
+      stopAttempted = true;
+      await $("button=Stop now").click();
+      await browser.waitUntil(async () => {
+        const next = await invokeNativeCommand("computer_get_status", {});
+        return next.stopped && !next.enabled && next.pendingActions === 0;
+      }, {
+        timeout: 10_000,
+        timeoutMsg: "Emergency Stop did not disable input and clear its pending approval.",
+      });
+      const stoppedStatus = await invokeNativeCommand("computer_get_status", {});
+      assert.equal(stoppedStatus.stopped, true);
+      assert.equal(stoppedStatus.enabled, false);
+      assert.equal(stoppedStatus.pendingActions, 0);
+      await assert.rejects(
+        () => invokeNativeCommand("computer_approve_action", { actionId: pendingAction.id }),
+        /no longer pending|not pending|emergency-stopped/i,
+        "Emergency Stop must invalidate every prepared input action.",
+      );
+      await assert.rejects(
+        () => invokeNativeCommand("computer_capture_screen", {
+          expectedGeneration: statusBeforeStop.generation,
+        }),
+        /changed state|emergency-stopped|disabled/i,
+        "A stale capture request must not run after Emergency Stop.",
+      );
+      await browser.waitUntil(async () => (
+        await $(".computer-empty-preview").isDisplayed()
+        && !(await $('img[alt="Manually captured Windows desktop preview"]').isExisting())
+      ), {
+        timeout: 5_000,
+        timeoutMsg: "Emergency Stop did not clear the in-memory desktop capture.",
+      });
+    } finally {
+      try {
+        if (!stopAttempted) {
+          await invokeNativeCommand("computer_emergency_stop", {}).catch(() => undefined);
+        }
+      } finally {
+        if (fixtureProcess && fixtureProcess.exitCode === null) fixtureProcess.kill();
+        await rm(fixtureRoot, { recursive: true, force: true });
+      }
+    }
   });
 
   it("denies and executes one-shot Agent file approvals without replaying completed actions", async () => {
