@@ -1,11 +1,22 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const axe = require("axe-core");
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+async function invokeNativeCommand(command, args = {}) {
+  return browser.execute(async ({ command: commandName, payload }) => {
+    const bridge = window.__TAURI_INTERNALS__;
+    if (typeof bridge?.invoke !== "function") {
+      throw new Error("The native Tauri IPC bridge is unavailable.");
+    }
+    return bridge.invoke(commandName, payload);
+  }, { command, payload: args });
+}
 
 async function expectNoAxeViolations(selector, label) {
   await browser.execute(axe.source);
@@ -849,6 +860,117 @@ describe("Xyloraq desktop shell", () => {
   });
 
   
+  it("starts, streams output from, stops and closes a disposable Terminal PTY session", async () => {
+    const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-terminal-e2e-"));
+    const projectName = "Xyloraq Terminal E2E " + Date.now();
+    let projectId = null;
+
+    try {
+      const project = await invokeNativeCommand("create_project", {
+        name: projectName,
+        rootPath: projectRoot,
+        instructions: "Temporary project used only by the Terminal lifecycle E2E.",
+      });
+      projectId = project.id;
+      assert.ok(projectId, "Native project creation must return a project ID.");
+
+      // Reload once so the normal workspace hydration path supplies the new
+      // temporary project to TerminalWorkspace; no production UI state is mocked.
+      await browser.refresh();
+      const terminalNavigation = await $('button[aria-label="Terminal"]');
+      await terminalNavigation.waitForClickable();
+      await terminalNavigation.click();
+
+      const projectSelect = await $(".terminal-toolbar .terminal-select-wrap select");
+      await projectSelect.waitForDisplayed();
+      await browser.waitUntil(async () => (
+        await projectSelect.$(`option[value="${projectId}"]`).isExisting()
+      ), {
+        timeout: 15_000,
+        timeoutMsg: "The freshly registered Terminal E2E project was not hydrated into the project selector.",
+      });
+      await projectSelect.selectByAttribute("value", projectId);
+
+      const shellSelect = await $(".terminal-shell-select select");
+      await shellSelect.selectByAttribute("value", "cmd");
+
+      const terminalTitle = await $(".terminal-card-title strong");
+      const startButton = await $(".terminal-toolbar").$("button=Start terminal");
+      await startButton.waitForClickable();
+      await startButton.click();
+
+      await browser.waitUntil(async () => (await terminalTitle.getText()).includes("Command Prompt · running"), {
+        timeout: 15_000,
+        timeoutMsg: "The native Command Prompt PTY session did not enter the running state.",
+      });
+
+      const terminalHost = await $('.terminal-xterm-host[role="region"]');
+      await terminalHost.click();
+      // %RANDOM% is expanded by cmd.exe. The full numeric marker is therefore
+      // produced by the child process rather than being present in typed input.
+      await browser.keys("echo XYLORAQ_TERMINAL_E2E_%RANDOM%");
+      await browser.keys("Enter");
+
+      await browser.waitUntil(async () => (
+        /XYLORAQ_TERMINAL_E2E_\d{1,5}/.test(await terminalHost.getText())
+      ), {
+        timeout: 10_000,
+        timeoutMsg: "The PTY did not stream the deterministic echo output from cmd.exe.",
+      });
+
+      const stopButton = await $(".terminal-toolbar").$("button=Stop");
+      await stopButton.waitForClickable();
+      await stopButton.click();
+      await browser.waitUntil(async () => (await terminalTitle.getText()).includes("Command Prompt · stopped"), {
+        timeout: 15_000,
+        timeoutMsg: "Stopping the Terminal session did not produce a stopped process state.",
+      });
+
+      const closeButton = await $(".terminal-toolbar").$("button=Close");
+      await closeButton.waitForClickable();
+      await closeButton.click();
+      await browser.waitUntil(async () => (await terminalTitle.getText()) === "Terminal session", {
+        timeout: 5_000,
+        timeoutMsg: "Closing the stopped Terminal session did not clear the active session view.",
+      });
+    } finally {
+      if (projectId) {
+        // Native fallback cleanup protects the runner if a WebDriver assertion
+        // fails after the shell starts or while the UI is changing pages.
+        try {
+          const sessions = await invokeNativeCommand("list_terminal_sessions", {});
+          const projectSessions = sessions.filter((session) => session.projectId === projectId);
+
+          for (const session of projectSessions) {
+            if (session.status === "running") {
+              await invokeNativeCommand("stop_terminal_session", { sessionId: session.sessionId });
+            }
+          }
+
+          if (projectSessions.some((session) => session.status === "running")) {
+            await browser.waitUntil(async () => {
+              const current = await invokeNativeCommand("list_terminal_sessions", {});
+              return current
+                .filter((session) => session.projectId === projectId)
+                .every((session) => session.status !== "running");
+            }, {
+              timeout: 15_000,
+              timeoutMsg: "The disposable Terminal PTY did not stop during fallback cleanup.",
+            });
+          }
+
+          const stoppedSessions = await invokeNativeCommand("list_terminal_sessions", {});
+          for (const session of stoppedSessions.filter((item) => item.projectId === projectId && item.status !== "running")) {
+            await invokeNativeCommand("close_terminal_session", { sessionId: session.sessionId });
+          }
+        } finally {
+          await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
+        }
+      }
+      await rm(projectRoot, { recursive: true, force: true });
+    }
+  });
+
   it("passes axe WCAG A/AA checks for the Tasks page without creating a task", async () => {
     const tasksNavigation = await $('button[aria-label="Tasks"]');
     await tasksNavigation.waitForClickable();
