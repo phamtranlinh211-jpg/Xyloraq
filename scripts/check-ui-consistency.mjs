@@ -229,6 +229,16 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !secondaryPage.includes('const [projectFormOpen')
     && !secondaryPage.includes('async function submitProject(')
     && projectsPage.includes('export interface ProjectsPageProps')
+    && projectsPage.includes('loadStatus: "loading" | "ready" | "unavailable" | "error"')
+    && projectsPage.includes('aria-busy={loadStatus === "loading"}')
+    && projectsPage.includes('loadStatus === "loading"')
+    && projectsPage.includes('Projects require the desktop app')
+    && projectsPage.includes("Projects couldn't be loaded")
+    && projectsPage.includes('Retry loading projects')
+    && projectsPage.includes('disabled={!runtimeReady || loadStatus !== "ready"}')
+    && componentTests.includes('Loading saved projects')
+    && componentTests.includes('Project database unavailable')
+    && componentTests.includes('Projects require the desktop app')
     && projectsPage.includes('const [projectFormOpen, setProjectFormOpen] = useState(false);')
     && projectsPage.includes('if (!active) return null;')
     && projectsPage.includes('await onCreateProject(projectName.trim(), selectedFolder.path, projectInstructions.trim())')
@@ -247,6 +257,16 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !secondaryPage.includes('async function importFiles(')
     && !secondaryPage.includes('function formatBytes(')
     && libraryPage.includes('export interface LibraryPageProps')
+    && libraryPage.includes('loadStatus: "loading" | "ready" | "unavailable" | "error"')
+    && libraryPage.includes('aria-busy={loadStatus === "loading"}')
+    && libraryPage.includes('loadStatus === "loading"')
+    && libraryPage.includes('Library requires the desktop app')
+    && libraryPage.includes("Library couldn't be loaded")
+    && libraryPage.includes('Retry loading Library')
+    && libraryPage.includes('disabled={libraryBusy || loadStatus !== "ready"}')
+    && componentTests.includes('Loading local Library metadata')
+    && componentTests.includes('Library database unavailable')
+    && componentTests.includes('Library requires the desktop app')
     && libraryPage.includes('const [libraryBusy, setLibraryBusy] = useState(false);')
     && libraryPage.includes('if (!active) return null;')
     && libraryPage.includes('await onImportFiles();')
@@ -542,7 +562,16 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && workspaceCollections.includes('useState<AttachmentRecord[]>([])')
     && workspaceCollections.includes('invokeTyped(invoke, "list_conversations", { projectId: null })')
     && workspaceCollections.includes('invokeTyped(invoke, "list_projects", {})')
-    && workspaceCollections.includes('invokeTyped(invoke, "list_attachments", {})'),
+    && workspaceCollections.includes('invokeTyped(invoke, "list_attachments", {})')
+    && app.includes('const [workspaceLoadStatus, setWorkspaceLoadStatus] = useState<"loading" | "ready" | "unavailable" | "error">("loading")')
+    && app.includes('const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null)')
+    && app.includes('await Promise.all([refreshProjects(), refreshAttachments()])')
+    && app.includes('loadStatus: workspaceLoadStatus')
+    && app.includes('onRetryLoad: retryWorkspaceCollections')
+    && nativeRuntimeHook.includes('setWorkspaceLoadStatus("unavailable")')
+    && nativeRuntimeHook.includes('setWorkspaceLoadStatus("ready")')
+    && nativeRuntimeHook.includes('setWorkspaceLoadStatus("error")')
+    && nativeRuntimeHook.includes('setWorkspaceLoadError(errorText(error))'),
     'Project, conversation and Library attachment collections and refresh actions must be owned by the workspace collections hook.');
   requireCheck(app.includes('import { useProviderAccounts } from "./lib/useProviderAccounts";')
     && app.includes('} = useProviderAccounts({ onToast: showToast });')
@@ -885,6 +914,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('document.activeElement?.getAttribute("aria-label")')
     && wdioE2eSpec.includes('select[aria-label="Theme preference"]')
     && wdioE2eSpec.includes('select[aria-label="Motion preference"]')
+    && wdioE2eSpec.includes('loads Projects and Library states before showing empty-data messages')
+    && wdioE2eSpec.includes('.projects-page-content')
+    && wdioE2eSpec.includes('.library-page-content')
+    && wdioE2eSpec.includes('Projects after workspace hydration')
+    && wdioE2eSpec.includes('Library after workspace hydration')
     && wdioE2eSpec.includes('keeps Extensions tabs keyboard-operable and Skills search local')
     && wdioE2eSpec.includes('$("#extension-tab-skills")')
     && wdioE2eSpec.includes('await browser.keys("ArrowRight")')
@@ -1818,6 +1852,11 @@ if (!active) return null;
     ['component suite drops Computer Control safe-default coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Computer Control remains disabled until the native runtime is ready\")', '') }],
     ['component suite drops Provider Hub masked-credential coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Provider Hub keeps API keys masked and cannot submit an empty key\")', '') }],
     ['component suite drops Settings disabled-native-action coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\\"Settings disables native database and updater actions without a ready runtime\\")', '') }],
+    ['Projects loading state appears as an empty project catalog', { ...fixture, projectsPage: fixture.projectsPage.replace('loadStatus === "loading" ? (', 'false ? (') }],
+    ['Projects remain creatable before local data is ready', { ...fixture, projectsPage: fixture.projectsPage.replace('disabled={!runtimeReady || loadStatus !== "ready"}', '') }],
+    ['Library loading state appears as an empty file-reference list', { ...fixture, libraryPage: fixture.libraryPage.replace('loadStatus === "loading" ? (', 'false ? (') }],
+    ['Library allows imports before local data is ready', { ...fixture, libraryPage: fixture.libraryPage.replace('disabled={libraryBusy || loadStatus !== "ready"}', '') }],
+    ['Workspace load failure is not exposed to feature pages', { ...fixture, nativeRuntimeHook: fixture.nativeRuntimeHook.replace('setWorkspaceLoadStatus("error")', '') }],
     ['Projects form disclosure loses expanded state', { ...fixture, projectsPage: fixture.projectsPage.replace('aria-expanded={projectFormOpen}', '') }],
     ['Library component test drops metadata-only coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Library keeps file references metadata-only\")', '') }],
     ['project permissions can enable controls before native state loads', { ...fixture, projectPermissionPanel: fixture.projectPermissionPanel.replace('disabled={!runtimeReady || !permissions || busy}', '') }],
