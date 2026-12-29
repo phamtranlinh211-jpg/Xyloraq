@@ -36,6 +36,7 @@ export const config = {
         appBinaryPath,
         autoInstallTauriDriver: true,
         autoDownloadEdgeDriver: true,
+        edgeDriverVersion: process.env.EDGEDRIVER_VERSION,
         captureBackendLogs: false,
         captureFrontendLogs: false,
         logLevel: "warn",

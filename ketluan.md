@@ -2735,3 +2735,12 @@ Not yet configured or accepted: Azure Key Vault, CA-issued Code Signing certific
 ## Signing approach decision — 29/12/2026
 
 The experimental Azure Key Vault / OIDC / Relic approach has been reverted. The active Stable release source is back on the original PFX-based Windows Authenticode signing flow. Required Environment secrets: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `WINDOWS_CERTIFICATE_PFX_BASE64`, and `WINDOWS_CERTIFICATE_PASSWORD`; variables: `XYLORAQ_UPDATER_PUBLIC_KEY` and optional `WINDOWS_TIMESTAMP_URL`. Azure setup is no longer required. No signing material or GitHub Environment settings were created by this rollback.
+
+## Windows E2E runner compatibility correction — 29/12/2026
+
+- Manual E2E retry #1 (`52523318232`) built the Tauri executable successfully but failed before any journey could begin: the runner used Edge `158.0.4370.61` with EdgeDriver `159.0.4402.55`, and WebDriver could not create a session (`DevToolsActivePort file doesn't exist`).
+- The same run showed `EBADENGINE` warnings because WebdriverIO 10.2.0 requires Node `>=22.23.4` while the repository baseline was `22.16.0`.
+- The E2E-only workflow now uses Node `22.23.4` and explicitly reinstalls the repository-pinned npm `10.9.2`. The normal build workflows and `.nvmrc` remain unchanged.
+- The Windows E2E workflow detects the installed Evergreen WebView2 runtime version (falling back to Edge only when the runtime executable cannot be located), exports it as `EDGEDRIVER_VERSION`, and passes it to `@wdio/tauri-service` as `edgeDriverVersion` while retaining automatic driver download.
+- Added source-regression checks and negative fixtures for the Node floor and runtime-matched EdgeDriver setting.
+- **Retest still required:** no E2E journey has passed yet. The corrected workflow must run on Windows before P5 runtime acceptance can be marked complete.
