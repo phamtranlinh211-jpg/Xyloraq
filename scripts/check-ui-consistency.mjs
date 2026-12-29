@@ -2385,7 +2385,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Workspace load failure is not exposed to feature pages', { ...fixture, nativeRuntimeHook: fixture.nativeRuntimeHook.replaceAll('setWorkspaceLoadStatus("error")', '') }],
     ['Projects form disclosure loses expanded state', { ...fixture, projectsPage: fixture.projectsPage.replaceAll('aria-expanded={projectFormOpen}', '') }],
     ['Library component test drops metadata-only coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Library keeps file references metadata-only\")', '') }],
-    ['project permissions can enable controls before native state loads', { ...fixture, projectPermissionPanel: fixture.projectPermissionPanel.replace('disabled={!runtimeReady || !permissions || busy}', '') }],
+    ['project permissions can enable controls before native state loads', { ...fixture, projectPermissionPanel: fixture.projectPermissionPanel.replaceAll('disabled={!runtimeReady || !permissions || busy}', '') }],
     ['Tauri E2E workflow begins running on push', { ...fixture, wdioE2eWorkflow: fixture.wdioE2eWorkflow.replace('workflow_dispatch:', 'push:') }],
     ['Tauri E2E switches to the embedded provider', { ...fixture, wdioE2eConfig: fixture.wdioE2eConfig.replace('driverProvider: "official"', 'driverProvider: "embedded"') }],
     ['Tauri E2E loses Search Palette coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('Search Xyloraq', 'Missing dialog') }],
