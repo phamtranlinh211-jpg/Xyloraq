@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture }) {
   const errors = [];
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
@@ -1074,6 +1074,24 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eWorkflow.includes("Xyloraq-P5-Visual-Captures-")
     && wdioE2eWorkflow.includes("test-results/screenshots/"),
     'Tauri E2E must use pinned WebdriverIO packages and the official external Windows driver, with a manual-only workflow and non-destructive shell journeys.');
+  requireCheck(wdioE2eSpec.includes('runs a disposable MCP echo process through consent, trust, approval and shutdown')
+    && wdioE2eSpec.includes('tests/fixtures/mcp-echo-server.mjs')
+    && wdioE2eSpec.includes('process.execPath')
+    && wdioE2eSpec.includes('button=Connect & inspect')
+    && wdioE2eSpec.includes('button=Start this process')
+    && wdioE2eSpec.includes('button=Trust server')
+    && wdioE2eSpec.includes('button=Enable tools')
+    && wdioE2eSpec.includes('button=Request approval')
+    && wdioE2eSpec.includes('button=Allow & run once')
+    && wdioE2eSpec.includes('button=Disconnect')
+    && wdioE2eSpec.includes('Remove MCP server')
+    && wdioE2eSpec.includes('xyloraq-e2e:approved-once')
+    && mcpE2eFixture.includes('case "initialize"')
+    && mcpE2eFixture.includes('case "tools/list"')
+    && mcpE2eFixture.includes('case "tools/call"')
+    && mcpE2eFixture.includes('name: "echo"')
+    && mcpE2eFixture.includes('xyloraq-e2e:'),
+    'Manual Windows E2E must exercise a disposable local MCP process, explicit trust/enable and one-shot tool approval using a deterministic fixture.');
   requireCheck(projectPermissionPanel.includes('!runtimeReady ? "Native runtime required" : permissions ? "Explicit permission" : "Loading permissions"')
     && projectPermissionPanel.includes('checked={permissions?.readAccess ?? false}')
     && projectPermissionPanel.includes('checked={permissions?.writeAccess ?? false}')
@@ -1538,6 +1556,7 @@ if (process.argv.includes('--self-test')) {
     e2eRunCommand: "npm run test:e2e:install && npm exec --no -- wdio run wdio.tauri.conf.mjs",
     wdioE2eConfig: "export const config = { services: [[\"@wdio/tauri-service\", { driverProvider: \"official\", autoInstallTauriDriver: true, autoDownloadEdgeDriver: true, appBinaryPath: process.env.XYLORAQ_E2E_APP_BINARY }]] };",
     wdioE2eSpec: 'import { createRequire } from "node:module"; const axe = require("axe-core"); const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]; browser.execute(axe.source); window.axe.run(root, { runOnly: { type: "tag", values: tags } }); expectNoAxeViolations("#main-sidebar"); expectNoAxeViolations("#project-create-form"); expectNoAxeViolations(".provider-config-card"); button[aria-label="Accounts"]; $("#provider-api-key"); button[aria-label="Show API key"]; button[aria-label="Hide API key"]; apiKey.type === "password"; apiKey.type === "text"; submit.isEnabled() === false; focusedLabel = document.activeElement?.getAttribute("aria-label"); returnedFocusLabel = document.activeElement?.getAttribute("aria-label"); select[aria-label="Theme preference"]; select[aria-label="Motion preference"]; for (const value of ["light", "dark", "system"]); for (const value of ["reduced", "full", "system"]); document.documentElement.dataset.theme ?? "system"; document.documentElement.dataset.motionPreference; window.getComputedStyle(target).transitionDuration; window.matchMedia("(prefers-reduced-motion: reduce)").matches; motionProbe.durationMs <= 0.01; motionProbe.durationMs > 0.01; const originalTheme = await theme.getValue(); const originalMotion = await motion.getValue(); finally { restorePreferences(); } button[aria-label="Search"]; section[role="dialog"][aria-label="Search Xyloraq"]; button[aria-label="Projects"]; #project-create-form; resizes the sidebar with keyboard controls and persists width; xyloraq.sidebar-width; aria-valuemin; resizes the Terminal panel with keyboard controls and persists height; xyloraq.terminal-panel-height; changes Motion through Ctrl+K commands and restores the original preference; runMotionCommand(action.label, action.value); const originalLabel = actions.find((item) => item.value === originalMotion)?.label',
+    mcpE2eFixture: 'switch (message.method) { case "initialize": case "tools/list": case "tools/call": name: "echo"; xyloraq-e2e: }',
     wdioE2eWorkflow: "on:\\n  workflow_dispatch:\\nrun: npm ci; npm run build; cargo build --locked --manifest-path src-tauri/Cargo.toml; npm run test:e2e; uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; name: Xyloraq-P5-Visual-Captures-; path: test-results/screenshots/",
     dialogKeyboard: 'export function dismissDialogOnEscape(event) { if (event.key !== "Escape") return false; event.preventDefault(); event.stopPropagation(); return true; } export function trapDialogTab(event, dialog, activeElement) { if (event.key !== "Tab") return false; return dialog.querySelectorAll("button:not([disabled])"); }',
     componentTestCommand: 'node --test tests/components/*.test.mjs',
@@ -2156,6 +2175,8 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Tauri E2E removes MCP tool-filter recovery coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('button=Clear tool filter', '') }],
     ['MCP consent E2E no longer cancels before process launch', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('await browser.keys("Escape");', '') }],
     ['MCP consent E2E no longer verifies the disconnected process state', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('disconnectedServerCard.getText(), /Disconnected/', 'disconnectedServerCard.getText(), /Connected/') }],
+    ['MCP native echo journey is removed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('runs a disposable MCP echo process through consent, trust, approval and shutdown', '') }],
+    ['MCP echo fixture no longer handles tool execution', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture.replace('case "tools/call"', 'case "tools/invoke"') }],
 
 
 
@@ -2181,6 +2202,7 @@ const errors = validateUiConsistency({
   e2eRunCommand: pkg.scripts["test:e2e"] ?? "",
   wdioE2eConfig: read("wdio.tauri.conf.mjs"),
   wdioE2eSpec: read("tests/e2e/desktop-shell.e2e.mjs"),
+  mcpE2eFixture: read("tests/fixtures/mcp-echo-server.mjs"),
   wdioE2eWorkflow: read(".github/workflows/tauri-e2e.yml"),
   componentTestRuntime: read('tests/helpers/tsxRuntime.mjs'),
   componentTests: read('tests/components/ui-components.test.mjs'),
