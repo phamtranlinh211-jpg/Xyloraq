@@ -694,6 +694,9 @@ test("Provider Hub keeps API keys masked and cannot submit an empty key", () => 
   const markup = renderToStaticMarkup(React.createElement(ProviderHubPanel, {
     runtimeReady: true,
     accounts: [],
+    accountsLoading: false,
+    accountsError: null,
+    onRetryAccounts: async () => [],
     models: [],
     loadingByAccount: {},
     errorsByAccount: {},
@@ -702,6 +705,42 @@ test("Provider Hub keeps API keys masked and cannot submit an empty key", () => 
     onRemove: async () => {},
     onSetDefault: async () => {},
   }));
+
+  const loadingMarkup = renderToStaticMarkup(React.createElement(ProviderHubPanel, {
+    runtimeReady: true,
+    accounts: [],
+    accountsLoading: true,
+    accountsError: null,
+    onRetryAccounts: async () => [],
+    models: [],
+    loadingByAccount: {},
+    errorsByAccount: {},
+    onSave: async () => { throw new Error("Unexpected render-time save"); },
+    onRefresh: async () => 0,
+    onRemove: async () => {},
+    onSetDefault: async () => {},
+  }));
+  assert.match(loadingMarkup, /Loading saved provider accounts/);
+  assert.doesNotMatch(loadingMarkup, /No provider accounts yet/);
+  assert.match(loadingMarkup, /aria-busy="true"/);
+
+  const errorMarkup = renderToStaticMarkup(React.createElement(ProviderHubPanel, {
+    runtimeReady: true,
+    accounts: [],
+    accountsLoading: false,
+    accountsError: "Credential store unavailable",
+    onRetryAccounts: async () => [],
+    models: [],
+    loadingByAccount: {},
+    errorsByAccount: {},
+    onSave: async () => { throw new Error("Unexpected render-time save"); },
+    onRefresh: async () => 0,
+    onRemove: async () => {},
+    onSetDefault: async () => {},
+  }));
+  assert.match(errorMarkup, /Saved account list unavailable/);
+  assert.match(errorMarkup, /Credential store unavailable/);
+  assert.match(errorMarkup, /Retry account list/);
 
   assert.match(markup, /id="provider-api-key"[^>]*type="password"/);
   assert.match(markup, /aria-label="Show API key"/);
