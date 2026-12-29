@@ -3,7 +3,7 @@
 .provider-config-card { margin-bottom: 23px; padding: 17px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-soft); }
 .provider-config-heading, .provider-config-brand { display: flex; align-items: center; gap: 11px; }
 .provider-config-heading { justify-content: space-between; padding-bottom: 15px; border-bottom: 1px solid var(--border); }
-.provider-config-brand h3 { margin: 0 0 4px; color: var(--text); font-size: 13px; }
+.provider-config-brand h3 { margin: 0 0 4px; color: var(--text); font-size: var(--type-control); }
 .provider-config-brand p { margin: 0; color: var(--text-faint); font-size: var(--type-metadata); }
 .provider-key-form { padding-top: 15px; }
 .provider-key-form > label { display: block; margin-bottom: 7px; color: var(--text); font-size: var(--type-label); font-weight: 700; }
@@ -50,7 +50,7 @@
 .provider-feedback.error { color: var(--status-danger-foreground); background: var(--status-danger-background); }
 .provider-feedback.info { color: var(--text-muted); background: var(--surface-soft); }
 .section-subheading { display: flex; align-items: center; justify-content: space-between; margin: 24px 0 11px; }
-.section-subheading h2 { margin: 0 0 4px; color: var(--text); font-size: 13px; }
+.section-subheading h2 { margin: 0 0 4px; color: var(--text); font-size: var(--type-control); }
 .section-subheading p { margin: 0; color: var(--text-faint); font-size: var(--type-metadata); line-height: 1.5; }
 .accounts-version-label { color: var(--text-faint); font-size: var(--type-metadata); }
 .provider-planned-card { min-height: 138px; }
@@ -178,7 +178,7 @@
 .task-detail-toolbar { margin-bottom: 14px; }
 .task-detail-card { padding: 17px; margin-bottom: 14px; }
 .task-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.task-detail-heading h2 { margin: 9px 0 0; color: var(--text-strong); font-size: 19px; letter-spacing: -.4px; }
+.task-detail-heading h2 { margin: 9px 0 0; color: var(--text-strong); font-size: var(--type-section-title); letter-spacing: -.4px; }
 .task-mode-tag { padding: 4px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-strong); font-size: var(--type-metadata); font-weight: 800; }
 .task-goal-text { margin: 12px 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-detail-meta { padding-top: 10px; border-top: 1px solid var(--border); color: var(--text-faint); font-size: var(--type-metadata); }
@@ -514,7 +514,7 @@
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.developer-approval-copy strong { color: var(--text-strong); font-size: 13px; }
+.developer-approval-copy strong { color: var(--text-strong); font-size: var(--type-control); }
 .developer-approval-copy p,
 .developer-approval-copy small { margin: 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.55; }
 .developer-approval-copy code { display: block; padding: 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-soft); }
@@ -867,7 +867,7 @@
 .mcp-launch-dialog { display: flex; flex-direction: column; gap: 12px; width: min(720px, calc(100vw - 32px)); max-height: min(88vh, 820px); overflow-y: auto; padding: 17px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text); box-shadow: 0 22px 70px rgba(0,0,0,.32); animation: pop-in var(--motion-fast) var(--ease-standard); }
 .mcp-launch-dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .mcp-launch-dialog-heading > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: 13px; }
+.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: var(--type-control); }
 .mcp-launch-dialog-heading small { color: var(--text-muted); font-size: var(--type-metadata); overflow-wrap: anywhere; }
 .mcp-launch-dialog-label { margin: 0; color: var(--text-muted); font-size: var(--type-metadata); font-weight: 800; letter-spacing: .45px; }
 .mcp-launch-argv { min-height: 76px; max-height: 34vh; overflow: auto; margin: 0; padding: 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-soft); color: var(--text); font: 10px/1.6 'Cascadia Code', 'Consolas', monospace; white-space: pre; overflow-wrap: normal; user-select: text; }
