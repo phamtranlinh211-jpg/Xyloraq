@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { starterPrompts } from "../lib/data";
 import MarkdownContent from "./MarkdownContent";
+import { isAwayFromLatest } from "../lib/chatScroll";
 import type { AiModel, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
 
 interface ChatWorkspaceProps {
@@ -242,7 +243,11 @@ export default function ChatWorkspace({
             const container = event.currentTarget;
             const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
             shouldAutoScrollRef.current = distanceFromBottom <= 120;
-            setShowScrollToLatest(hasMessages && distanceFromBottom > 160);
+            setShowScrollToLatest(hasMessages && isAwayFromLatest(
+              container.scrollHeight,
+              container.scrollTop,
+              container.clientHeight,
+            ));
           }}
         >
         {!hasMessages ? (
