@@ -28,6 +28,7 @@
   max-width: 210px;
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
   opacity: 1;
   transform: translateX(0);
   white-space: nowrap;
