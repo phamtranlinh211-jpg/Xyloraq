@@ -21,6 +21,7 @@ export interface LibraryPageProps {
   attachments: AttachmentRecord[];
   runtimeReady: boolean;
   onPreviewAttachment: (attachmentId: string) => Promise<AttachmentPreview>;
+  onAddToPrompt: (attachmentId: string) => Promise<void>;
   loadStatus: "loading" | "ready" | "unavailable" | "error";
   loadError: string | null;
   onRetryLoad: () => Promise<void>;
@@ -86,6 +87,7 @@ export default function LibraryPage({
   attachments,
   runtimeReady,
   onPreviewAttachment,
+  onAddToPrompt,
   loadStatus,
   loadError,
   onRetryLoad,
@@ -102,6 +104,7 @@ export default function LibraryPage({
   const [removingIds, setRemovingIds] = useState<string[]>([]);
   const [preview, setPreview] = useState<AttachmentPreview | null>(null);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
+  const [addingPromptId, setAddingPromptId] = useState<string | null>(null);
 
   const visibleAttachments = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase();
@@ -152,6 +155,18 @@ export default function LibraryPage({
       onToast(error instanceof Error ? error.message : "Could not preview this local text file.");
     } finally {
       setPreviewingId(null);
+    }
+  }
+
+  async function addFileToPrompt(file: AttachmentRecord) {
+    if (!runtimeReady || addingPromptId) return;
+    setAddingPromptId(file.id);
+    try {
+      await onAddToPrompt(file.id);
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : "Could not add this file to the prompt.");
+    } finally {
+      setAddingPromptId(null);
     }
   }
 
@@ -295,15 +310,26 @@ export default function LibraryPage({
                     )}
                     <div className="library-file-card-actions">
                       {previewableTextExtensions.has(extension) && (
-                        <button
-                          type="button"
-                          className="library-preview-button"
+                        <>
+                          <button
+                            type="button"
+                            className="library-add-prompt-button"
+                            aria-label={"Add " + file.displayName + " to prompt"}
+                            disabled={!runtimeReady || addingPromptId !== null}
+                            onClick={() => void addFileToPrompt(file)}
+                          >
+                            {addingPromptId === file.id ? "Adding…" : "Add to prompt"}
+                          </button>
+                          <button
+                            type="button"
+                            className="library-preview-button"
                           aria-label={"Preview " + file.displayName + " locally"}
                           disabled={!runtimeReady || previewingId !== null}
                           onClick={() => void previewFile(file)}
                         >
-                          {previewingId === file.id ? "Loading…" : "Preview"}
-                        </button>
+                            {previewingId === file.id ? "Loading…" : "Preview"}
+                          </button>
+                        </>
                       )}
                       <button
                         type="button"
@@ -343,7 +369,7 @@ export default function LibraryPage({
       <div className="feature-strip library-feature-strip">
         <div><FileText size={17} aria-hidden="true" /><strong>File references</strong><small>Original files stay in place</small></div>
         <div><Database size={17} aria-hidden="true" /><strong>Local metadata</strong><small>Name, type and size</small></div>
-        <div><BookOpen size={17} aria-hidden="true" /><strong>No file preview</strong><small>Content is not read or indexed</small></div>
+        <div><BookOpen size={17} aria-hidden="true" /><strong>Bounded text preview</strong><small>Read locally · 128 KB limit</small></div>
       </div>
     </div>
   );

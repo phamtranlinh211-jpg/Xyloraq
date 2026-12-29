@@ -99,6 +99,7 @@ function isBlockStart(lines: string[], index: number): boolean {
     || /^ {0,3}>/.test(line)
     || /^ {0,3}[-+*]\s+/.test(line)
     || /^ {0,3}\d+[.)]\s+/.test(line)
+    || /^ {0,3}:::xyloraq-attachment\s+/.test(line)
     || (line.includes("|") && isTableDelimiter(nextLine))
   );
 }
@@ -202,6 +203,36 @@ function renderBlocks(source: string, keyPrefix: string, onToast: (message: stri
     if (!line.trim()) {
       index += 1;
       continue;
+    }
+
+    const attachmentMatch = line.match(/^ {0,3}:::xyloraq-attachment ([A-Za-z0-9_-]{1,128}) (\S+) ([A-Za-z0-9]+)\s*$/);
+    if (attachmentMatch) {
+      const attachmentId = attachmentMatch[1];
+      const endMarker = ":::xyloraq-end " + attachmentId;
+      const endIndex = lines.findIndex((candidate, candidateIndex) =>
+        candidateIndex > index && candidate.trim() === endMarker,
+      );
+      if (endIndex > index) {
+        let fileName = attachmentMatch[2];
+        try { fileName = decodeURIComponent(fileName); } catch { /* keep encoded name */ }
+        const extension = attachmentMatch[3].toUpperCase();
+        const fileContent = lines.slice(index + 1, endIndex).join("\n");
+        blocks.push(
+          <details className="markdown-attachment-block" key={keyPrefix + "-attachment-" + blockIndex}>
+            <summary>
+              <span className="markdown-attachment-mark" aria-hidden="true">FILE</span>
+              <span className="markdown-attachment-summary">
+                <strong>{fileName}</strong>
+                <small>{extension} · attached local reference</small>
+              </span>
+            </summary>
+            <pre><code>{fileContent}</code></pre>
+          </details>,
+        );
+        index = endIndex + 1;
+        blockIndex += 1;
+        continue;
+      }
     }
 
     const fenceMatch = line.match(/^ {0,3}(`{3,}|~{3,})\s*([^\s`~]*)?.*$/);

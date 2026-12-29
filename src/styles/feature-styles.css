@@ -1190,3 +1190,33 @@
 .library-preview-button:disabled { opacity: .5; cursor: progress; }
 .library-preview-close:focus-visible, .library-preview-button:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .library-preview-panel { animation: none; } }
+
+
+/* P7 explicit prompt file context */
+.composer-attachments { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px 2px; }
+.composer-attachment-chip-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.composer-attachment-chip { min-width: 0; max-width: min(100%, 290px); display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); }
+.composer-attachment-chip-icon { width: 29px; height: 29px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: 8px; font-weight: 850; letter-spacing: .3px; }
+.composer-attachment-chip-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.composer-attachment-chip-copy strong { overflow: hidden; color: var(--text-strong); font-size: var(--type-metadata); text-overflow: ellipsis; white-space: nowrap; }
+.composer-attachment-chip-copy small { color: var(--text-faint); font-size: 10px; }
+.composer-attachment-chip > button { width: 25px; height: 25px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; border: 0; border-radius: 6px; background: transparent; color: var(--text-faint); cursor: pointer; }
+.composer-attachment-chip > button:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+.composer-attachment-chip > button:disabled { opacity: .4; cursor: not-allowed; }
+.composer-attachments > p { margin: 0; color: var(--text-faint); font-size: var(--type-metadata); line-height: 1.4; }
+.library-add-prompt-button { min-height: 29px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: var(--type-metadata); font-weight: 750; cursor: pointer; white-space: nowrap; }
+.library-add-prompt-button:hover:not(:disabled) { border-color: var(--focus-border); background: var(--surface-hover); }
+.library-add-prompt-button:disabled { opacity: .5; cursor: progress; }
+.markdown-attachment-block { margin: 10px 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); }
+.markdown-attachment-block > summary { display: flex; align-items: center; gap: 9px; padding: 9px 11px; cursor: pointer; list-style: none; }
+.markdown-attachment-block > summary::-webkit-details-marker { display: none; }
+.markdown-attachment-mark { padding: 4px 6px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: 8px; font-weight: 850; letter-spacing: .3px; }
+.markdown-attachment-summary { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.markdown-attachment-summary strong { overflow: hidden; color: var(--text-strong); font-size: var(--type-metadata); text-overflow: ellipsis; white-space: nowrap; }
+.markdown-attachment-summary small { color: var(--text-faint); font-size: 10px; }
+.markdown-attachment-block > pre { max-height: 330px; overflow: auto; margin: 0; padding: 11px 13px; border-top: 1px solid var(--border); color: var(--text); font-family: var(--font-mono); font-size: 11px; line-height: 1.6; white-space: pre; }
+.markdown-attachment-block > pre code { font: inherit; }
+.markdown-attachment-block > summary:focus-visible { outline: 2px solid var(--focus-border); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) {
+  .composer-attachment-chip, .markdown-attachment-block { transition: none; animation: none; }
+}

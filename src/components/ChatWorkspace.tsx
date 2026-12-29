@@ -16,12 +16,14 @@ import {
   Terminal,
   Workflow,
   Zap,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { starterPrompts } from "../lib/data";
 import MarkdownContent from "./MarkdownContent";
 import { isAwayFromLatest } from "../lib/chatScroll";
-import type { AiModel, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
+import type { AiModel, AttachmentPreview, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
+import { stripPromptAttachmentMarkup } from "../lib/promptAttachments";
 
 interface ChatWorkspaceProps {
   messages: ChatMessage[];
@@ -30,7 +32,7 @@ interface ChatWorkspaceProps {
   mode: WorkMode;
   motionPreference: MotionPreference;
   onModeChange: (mode: WorkMode) => void;
-  onSend: (message: string, model: string) => void;
+  onSend: (message: string, model: string) => Promise<boolean>;
   onRetry: (message: string, assistantMessageId: string) => Promise<void>;
   onAttach: () => void;
   onNavigate: (page: Page) => void;
@@ -40,6 +42,8 @@ interface ChatWorkspaceProps {
   selectedModel: string;
   onModelChange: (model: string) => void;
   isStreaming: boolean;
+  promptAttachments: AttachmentPreview[];
+  onRemovePromptAttachment: (attachmentId: string) => void;
   onStop: () => void;
 }
 
@@ -74,11 +78,14 @@ export default function ChatWorkspace({
   selectedModel,
   onModelChange,
   isStreaming,
+  promptAttachments,
+  onRemovePromptAttachment,
   onStop,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
   const [showScrollToLatest, setShowScrollToLatest] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
@@ -102,7 +109,7 @@ export default function ChatWorkspace({
 
   async function copyMessage(content: string) {
     try {
-      await window.navigator.clipboard.writeText(content);
+      await window.navigator.clipboard.writeText(stripPromptAttachmentMarkup(content));
       onToast("Message copied to clipboard.");
     } catch {
       onToast("Could not access the clipboard. Check Xyloraq's clipboard permission and try again.");
@@ -197,22 +204,31 @@ export default function ChatWorkspace({
     });
   }
 
-  function submit(event?: FormEvent) {
+  async function submit(event?: FormEvent) {
     event?.preventDefault();
     const value = draft.trim();
-    if (!value || isStreaming) return;
+    if (!value || isStreaming || isSubmitting) return;
     if (!selectedModel) {
       onToast("Choose an available model first. Connect a provider account or refresh its catalog in Accounts.");
       return;
     }
-    onSend(value, selectedModel);
+    setIsSubmitting(true);
     setDraft("");
+    try {
+      const accepted = await onSend(value, selectedModel);
+      if (!accepted) setDraft((current) => current || value);
+    } catch {
+      setDraft((current) => current || value);
+      onToast("The message could not be sent. Your draft has been kept.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      submit();
+      void submit();
     }
   }
 
@@ -312,9 +328,7 @@ export default function ChatWorkspace({
                 <div className="message-body">
                   <div className="message-author">{message.role === "user" ? "You" : "Xyloraq"}{message.status === "streaming" && <span className="message-streaming-label"><LoaderCircle size={11} /> Generating</span>}</div>
                   <div className={`message-text ${message.status === "error" ? "message-error" : ""}`}>
-                    {message.role === "assistant"
-                      ? <MarkdownContent content={message.content || (message.status === "streaming" ? "Thinking..." : "")} onToast={onToast} />
-                      : message.content}
+                    <MarkdownContent content={message.content || (message.role === "assistant" && message.status === "streaming" ? "Thinking..." : "")} onToast={onToast} />
                   </div>
                   {message.status === "cancelled" && <div className="message-status-note">Response stopped by you. Partial output is preserved.</div>}
                   {message.status === "error" && <div className="message-status-note error">{message.errorMessage || "The response did not complete successfully."}</div>}
@@ -352,7 +366,26 @@ export default function ChatWorkspace({
       </div>
 
       <div className="composer-zone">
-        <form className="composer" onSubmit={submit}>
+        <form className="composer" onSubmit={(event) => void submit(event)}>
+          {promptAttachments.length > 0 && (
+            <div className="composer-attachments" role="group" aria-label="Files added to prompt">
+              <div className="composer-attachment-chip-list">
+                {promptAttachments.map((attachment) => (
+                  <div className="composer-attachment-chip" key={attachment.attachmentId}>
+                    <span className="composer-attachment-chip-icon" aria-hidden="true">FILE</span>
+                    <span className="composer-attachment-chip-copy">
+                      <strong title={attachment.displayName}>{attachment.displayName}</strong>
+                      <small>{(attachment.sizeBytes / 1024).toFixed(1)} KB · local file</small>
+                    </span>
+                    <button type="button" aria-label={"Remove " + attachment.displayName + " from prompt"} onClick={() => onRemovePromptAttachment(attachment.attachmentId)} disabled={isStreaming || isSubmitting}>
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <p>Selected contents will be sent to {models.find((item) => item.key === selectedModel)?.providerName ?? "the selected AI provider"} only when you send this message.</p>
+            </div>
+          )}
           <textarea
             ref={textareaRef}
             value={draft}
@@ -584,7 +617,7 @@ export default function ChatWorkspace({
                   <Square size={13} fill="currentColor" />
                 </button>
               ) : (
-                <button type="submit" className="send-button" disabled={!draft.trim() || !selectedModel} aria-label="Send message" title={selectedModel ? "Send message" : "Select a model first"}>
+                <button type="submit" className="send-button" disabled={!draft.trim() || !selectedModel || isSubmitting} aria-label="Send message" title={selectedModel ? "Send message" : "Select a model first"}>
                   <ArrowUp size={18} strokeWidth={2.3} />
                 </button>
               )}
