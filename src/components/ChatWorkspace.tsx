@@ -34,7 +34,8 @@ interface ChatWorkspaceProps {
   onModeChange: (mode: WorkMode) => void;
   onSend: (message: string, model: string) => Promise<boolean>;
   onRetry: (message: string, assistantMessageId: string) => Promise<boolean>;
-  onAttach: () => void;
+  onAttach: () => Promise<void>;
+  isImportingAttachments: boolean;
   onNavigate: (page: Page) => void;
   onToast: (message: string) => void;
   runtimeReady: boolean;
@@ -71,6 +72,7 @@ export default function ChatWorkspace({
   onSend,
   onRetry,
   onAttach,
+  isImportingAttachments,
   onNavigate,
   onToast,
   runtimeReady,
@@ -455,9 +457,9 @@ export default function ChatWorkspace({
                     <div className="popover-heading" role="presentation">Workspace actions</div>
                     <div className="composer-action-group" role="group" aria-label="Files and context">
                       <div className="model-list-heading" role="presentation">FILES &amp; CONTEXT</div>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onAttach(); }}>
-                        <span className="option-icon"><Plus size={15} /></span>
-                        <span><strong>Import local files</strong><small>Choose files and add their references to Library</small></span>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" disabled={isImportingAttachments} onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); void onAttach(); }}>
+                        <span className="option-icon">{isImportingAttachments ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}</span>
+                        <span><strong>{isImportingAttachments ? "Adding selected files…" : "Add files to prompt"}</strong><small>Choose text or source files; supported files are saved to Library and added as removable chips</small></span>
                       </button>
                       <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("library"); }}>
                         <span className="option-icon"><Layers size={15} /></span>

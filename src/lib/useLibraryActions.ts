@@ -8,14 +8,15 @@ interface UseLibraryActionsOptions {
 }
 
 export function useLibraryActions({ refreshAttachments, onToast }: UseLibraryActionsOptions) {
-  const importLibraryFiles = useCallback(async () => {
+  const importLibraryFiles = useCallback(async (options: { showToast?: boolean } = {}) => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Library import requires the native desktop app.");
     const imported = await invokeTyped(invoke, "import_library_files", { projectId: null });
     await refreshAttachments();
-    if (imported.length) {
+    if (imported.length && options.showToast !== false) {
       onToast(`${imported.length} file reference${imported.length === 1 ? "" : "s"} added to Library. File contents were not copied or uploaded.`);
     }
+    return imported;
   }, [onToast, refreshAttachments]);
 
   const removeLibraryAttachment = useCallback(async (attachmentId: string) => {

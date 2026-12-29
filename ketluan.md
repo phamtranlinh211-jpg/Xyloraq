@@ -2962,3 +2962,16 @@ Windows build #1153 failed its source consistency gate because it still required
 ## P7 native path fix — Windows extended-length canonical paths (29/12/2026)
 
 Rust's standard library documents that `std::fs::canonicalize` returns extended-length path syntax on Windows (`\\?\\`), whereas the file picker / stored Library reference normally has a regular drive-letter or UNC path. Comparing these strings directly can reject valid files. Updated the Windows comparison to remove the verbatim drive prefix and convert `\\?\\UNC\\server\\share` back to `\\\\server\\share` before case-insensitive comparison. Unix path comparison is unchanged. Added Windows-only assertions covering drive paths, UNC paths and different file targets. This prevents a likely native Windows preview failure that was not exercised by the previous tests, which supplied already-canonicalized paths.
+
+
+## P7 — Implementation slice 9: direct composer file picker (29/12/2026)
+
+Đã đưa thao tác chọn file về ngay dấu `+` trong composer. `Import local files` được thay bằng `Add files to prompt`; file picker native không điều hướng khỏi cuộc trò chuyện. Sau khi chọn:
+
+- Native import lưu tất cả file tham chiếu vào Library và trả các record mới cho App.
+- App thử đọc từng file bằng native bounded reader; chỉ file text/code hợp lệ, tối đa 128 KB/file và trong giới hạn tối đa 3 file / 384 KB mới được đưa vào composer.
+- File PDF, ảnh, binary, file vượt giới hạn hoặc loại không hỗ trợ vẫn ở Library; UI báo tên và lý do không đính kèm, không cố gửi nội dung không đọc được.
+- Các file đạt điều kiện xuất hiện thành chips có thể gỡ; nội dung chỉ đi theo user message khi Send.
+- Có khóa chống mở nhiều file picker đồng thời và trạng thái `Adding selected files…` trên action menu.
+
+Luồng Library → Add to prompt cũ vẫn hoạt động để thêm file đã lưu từ trước. Drag/drop, PDF/image extraction, Windows interaction test và clean-VM installer validation chưa hoàn thành.

@@ -87,6 +87,8 @@ export default function App() {
   const [mode, setMode] = useState<WorkMode>("Ask");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [promptAttachments, setPromptAttachments] = useState<AttachmentPreview[]>([]);
+  const [isImportingPromptFiles, setIsImportingPromptFiles] = useState(false);
+  const promptImportLockRef = useRef(false);
   const { toast, showToast, clearToast } = useToast();
   const {
     providerAccounts,
@@ -316,6 +318,58 @@ export default function App() {
     handleNavigate("chat");
     showToast(attachment.displayName + " added. Its contents will only be sent when you submit a message.");
   };
+  const handleImportFilesToPrompt = async () => {
+    if (runtimeInfo?.nativeRuntime !== true) {
+      showToast("Local file selection requires the native desktop app.");
+      return;
+    }
+    if (promptImportLockRef.current) return;
+
+    promptImportLockRef.current = true;
+    setIsImportingPromptFiles(true);
+    try {
+      const imported = await importLibraryFiles({ showToast: false });
+      if (!imported.length) return;
+
+      let staged = promptAttachments;
+      const rejected: string[] = [];
+      for (const file of imported) {
+        if (staged.length >= 3) {
+          rejected.push(file.displayName + " (maximum 3 files per prompt)");
+          continue;
+        }
+        try {
+          const preview = await invokeTyped(invoke, "read_attachment_preview", { attachmentId: file.id });
+          const result = addPromptAttachment(staged, preview);
+          if (result.error) {
+            rejected.push(file.displayName + " (" + result.error + ")");
+            continue;
+          }
+          staged = result.attachments;
+        } catch (error) {
+          rejected.push(file.displayName + " (" + errorText(error) + ")");
+        }
+      }
+
+      const addedCount = staged.length - promptAttachments.length;
+      if (addedCount > 0) setPromptAttachments(staged);
+      if (addedCount > 0 || rejected.length > 0) {
+        const parts: string[] = [];
+        if (addedCount > 0) parts.push(addedCount + " file(s) ready in the composer. Content is sent only after Send.");
+        if (rejected.length > 0) {
+          const preview = rejected.slice(0, 2).join("; ");
+          const remainder = rejected.length > 2 ? " +" + (rejected.length - 2) + " more" : "";
+          parts.push("Not attached: " + preview + remainder + ". References remain in Library.");
+        }
+        showToast(parts.join(" "));
+      }
+    } catch (error) {
+      showToast("Could not import local files: " + errorText(error));
+    } finally {
+      promptImportLockRef.current = false;
+      setIsImportingPromptFiles(false);
+    }
+  };
   const handleRemovePromptAttachment = (attachmentId: string) => {
     setPromptAttachments((current) => current.filter((item) => item.attachmentId !== attachmentId));
   };
@@ -384,12 +438,10 @@ export default function App() {
     onModeChange: setMode,
     onSend: handleSendMessage,
     promptAttachments,
+    isImportingAttachments: isImportingPromptFiles,
     onRemovePromptAttachment: handleRemovePromptAttachment,
     onRetry: handleRetryMessage,
-    onAttach: () => {
-      handleNavigate("library");
-      void importLibraryFiles().catch((error) => showToast(errorText(error)));
-    },
+    onAttach: handleImportFilesToPrompt,
     onNavigate: handleNavigate,
     onToast: showToast,
     runtimeReady: runtimeInfo?.nativeRuntime === true,

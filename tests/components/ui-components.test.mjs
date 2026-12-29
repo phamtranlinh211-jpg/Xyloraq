@@ -498,7 +498,8 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
     onModeChange: () => {},
     onSend: () => {},
     onRetry: async () => {},
-    onAttach: () => {},
+    onAttach: async () => {},
+    isImportingAttachments: false,
     onNavigate: () => {},
     onToast: () => {},
     runtimeReady: true,
@@ -520,6 +521,8 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
   assert.match(markup, /aria-label="Copy your message"/);
   assert.match(markup, /project-notes\.md/);
   assert.match(markup, /Files added to prompt/);
+  assert.match(markup, /Add files to prompt/);
+  assert.match(markup, /Choose text or source files/);
   assert.match(markup, /Selected contents will be sent to the selected AI provider only when you send this message/);
   assert.match(markup, /aria-label="Retry response"/);
   assert.match(markup, /message-actions/);
@@ -528,6 +531,33 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
   assert.match(markup, /aria-haspopup="menu"/);
   assert.match(markup, /title="Import local files or open a workspace tool"/);
   assert.doesNotMatch(markup, /aria-label="Open Library and add files"/);
+});
+
+test("Chat disables the file picker action while prompt files are being imported", () => {
+  const markup = renderToStaticMarkup(React.createElement(ChatWorkspace, {
+    messages: [],
+    conversationTitle: "New conversation",
+    projectName: null,
+    mode: "Ask",
+    motionPreference: "reduced",
+    onModeChange: () => {},
+    onSend: async () => true,
+    onRetry: async () => false,
+    onAttach: async () => {},
+    isImportingAttachments: true,
+    onNavigate: () => {},
+    onToast: () => {},
+    runtimeReady: true,
+    models: [],
+    selectedModel: "",
+    onModelChange: () => {},
+    isStreaming: false,
+    promptAttachments: [],
+    onRemovePromptAttachment: () => {},
+    onStop: () => {},
+  }));
+  assert.match(markup, /Adding selected files/);
+  assert.match(markup, /disabled=""[^>]*aria-label="Workspace actions"/);
 });
 
 test("Provider retry history replaces the failed turn without duplicating its prompt", () => {

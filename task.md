@@ -3049,7 +3049,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Include file contents in the user message only when Send is pressed; the same serialized message is persisted to local conversation history and sent in provider history.
 - [x] Mark file contents as untrusted reference material and render them in collapsed React-escaped blocks; clipboard copy shows filenames rather than dumping hidden file contents.
 - [x] Clear staged chips only after the user message is saved locally; restore the draft on preflight/storage failure.
-- [ ] Direct picker/drag-drop, PDF/image extraction and Windows native interaction remain open.
+- [x] Direct file picker from the composer is implemented; drag/drop, PDF/image extraction and Windows native interaction remain open.
 
 
 ### P7.4 CI correction — chat file-chip and copy safeguards (29/12/2026)
@@ -3066,3 +3066,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Normalize the `\\?\\UNC\\` prefix back to a regular UNC path before case-insensitive comparison.
 - [x] Add Windows-only tests for drive-letter paths, UNC paths and genuinely different files.
 - [ ] Verify Rust format and Windows build on this correction commit.
+
+
+### P7 implementation log — direct composer file picker (29/12/2026)
+
+- [x] Changed the composer + menu to open the native file picker without navigating away from Chat.
+- [x] Return newly imported AttachmentRecord values from the Library import action and use their IDs to read supported text/source content through the native bounded preview command.
+- [x] Keep the original reference saved in Library even when the file format/size is not eligible for prompt context.
+- [x] Stage eligible content in the same 3-file / 384 KB composer limits, with busy locking and a visible menu progress state.
+- [x] Report skipped file names and reasons while leaving those references in Library.
+- [ ] Drag/drop, PDF/image extraction, Windows interaction verification and clean-VM installer testing remain open.
