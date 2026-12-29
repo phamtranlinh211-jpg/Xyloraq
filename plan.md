@@ -905,3 +905,10 @@ Do not weaken any existing boundary while polishing the UI: provider secrets rem
 
 
 **P2/P5 source follow-up (29/12/2026):** feature-level initial-load states now distinguish data still loading, native runtime unavailable, load error and a genuinely empty result for Skills, MCP tool catalogs, Projects, Library and Provider accounts. Projects/Library actions stay disabled until local metadata is ready; their retry path reloads all workspace collections and restores the last valid conversation/project before marking restoration complete. Provider account-list errors have an explicit retry and successful account mutations clear stale list errors. Projects, Library and Provider SSR/E2E coverage has been extended; the total is now twenty authored component/logic/SSR contracts and eighteen E2E journeys. Source guards and negative fixtures protect these state contracts and WebDriver multi-element selectors. This remains authored source only; no test, axe scan, build, typecheck or workflow has been executed.
+
+
+## P1/P2 continuation decision — 2026-12-29
+
+The shared radius scale now covers the repeated 7/9/10/11 px compact treatments used by shell and feature surfaces, preserving the original numeric geometry. Ctrl+K also exposes direct contextual commands for Agent Tasks, Terminal, Computer Control, Provider Accounts, Extensions, Settings and Library through the existing navigation callback. The UI consistency source guard includes positive contracts and negative fixtures for those command IDs.
+
+This is a source-level continuation, not visual acceptance. P2 page workflow polish and native Windows DPI/keyboard/screen-reader review remain separate acceptance items; do not mark those as passed without evidence.
