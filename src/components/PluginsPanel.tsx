@@ -390,7 +390,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   }
 
   return (
-    <div className="extensions-workspace">
+    <div className="extensions-workspace" aria-busy={busy}>
       <div className="extension-tabs">
         <div className="extension-tablist" role="tablist" aria-label="Extension types" onKeyDown={handleExtensionTabKeyDown}>
           <button id="extension-tab-mcp" type="button" role="tab" aria-controls="extension-panel-mcp" aria-selected={tab === "mcp"} tabIndex={tab === "mcp" ? 0 : -1} className={tab === "mcp" ? "active" : ""} onClick={() => setTab("mcp")}><Plug size={15} /> MCP servers <span>{servers.length}</span></button>
