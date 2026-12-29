@@ -47,7 +47,7 @@ function New-ReleaseOverlay {
         [Parameter(Mandatory = $true)][string]$PublicKey,
         [Parameter(Mandatory = $true)][string]$Endpoint,
         [Parameter(Mandatory = $true)][string]$Thumbprint,
-        [Parameter(Mandatory = $true)][string]$RelicConfigPath
+        [Parameter(Mandatory = $true)][string]$TimestampUrl
     )
     return [ordered]@{
         bundle = [ordered]@{
@@ -56,10 +56,8 @@ function New-ReleaseOverlay {
             windows = [ordered]@{
                 certificateThumbprint = $Thumbprint
                 digestAlgorithm = "sha256"
-                signCommand = [ordered]@{
-                    cmd = "relic"
-                    args = @("sign", "--file", "%1", "--key", "azure", "--config", $RelicConfigPath)
-                }
+                timestampUrl = $TimestampUrl
+                tsp = $true
             }
         }
         plugins = [ordered]@{
@@ -128,25 +126,10 @@ $updaterPublicKey = Require-Env "XYLORAQ_UPDATER_PUBLIC_KEY"
 $updaterEndpoint = Require-Env "XYLORAQ_UPDATER_ENDPOINT"
 $assetBaseUrl = Require-Env "XYLORAQ_RELEASE_ASSET_BASE_URL"
 $tauriSigningKey = Require-Env "TAURI_SIGNING_PRIVATE_KEY"
-$certificateUrl = Require-Env "WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL"
-$expectedThumbprint = ((Require-Env "WINDOWS_SIGNING_CERT_THUMBPRINT") -replace "\s", "").ToUpperInvariant()
-if ($expectedThumbprint -notmatch "^[A-F0-9]{40}$") {
-    throw "WINDOWS_SIGNING_CERT_THUMBPRINT must be a 40-character SHA-1 certificate thumbprint."
-}
-$parsedCertificateUrl = [uri]$certificateUrl
-if (-not $parsedCertificateUrl.IsAbsoluteUri -or $parsedCertificateUrl.Scheme -ne "https"
-    -or $parsedCertificateUrl.Host -notmatch "\.vault\.azure\.net$"
-    -or $parsedCertificateUrl.AbsolutePath -notmatch "^/certificates/[^/]+(?:/[^/]+)?$"
-    -or $parsedCertificateUrl.UserInfo -or $parsedCertificateUrl.Query -or $parsedCertificateUrl.Fragment) {
-    throw "WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL must be an HTTPS Azure Key Vault certificate URL."
-}
+$certificateBase64 = Require-Env "WINDOWS_CERTIFICATE_PFX_BASE64"
+$certificatePassword = Require-Env "WINDOWS_CERTIFICATE_PASSWORD"
 $timestampUrl = $env:WINDOWS_TIMESTAMP_URL
 if ([string]::IsNullOrWhiteSpace($timestampUrl)) { $timestampUrl = "http://timestamp.digicert.com" }
-$parsedTimestampUrl = [uri]$timestampUrl
-if (-not $parsedTimestampUrl.IsAbsoluteUri -or $parsedTimestampUrl.Scheme -notin @("http", "https")
-    -or $parsedTimestampUrl.UserInfo -or $parsedTimestampUrl.Query -or $parsedTimestampUrl.Fragment) {
-    throw "WINDOWS_TIMESTAMP_URL must be an absolute HTTP(S) timestamp URL."
-}
 
 foreach ($urlValue in @($updaterEndpoint, $assetBaseUrl)) {
     $parsed = [uri]$urlValue
@@ -165,8 +148,8 @@ $environmentNames = @(
     "XYLORAQ_UPDATER_TARGET",
     "XYLORAQ_RELEASE_CHANNEL",
     "XYLORAQ_RELEASE_ASSET_BASE_URL",
-    "WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL",
-    "WINDOWS_SIGNING_CERT_THUMBPRINT",
+    "WINDOWS_CERTIFICATE_PFX_BASE64",
+    "WINDOWS_CERTIFICATE_PASSWORD",
     "WINDOWS_TIMESTAMP_URL"
 )
 $originalEnvironment = @{}
@@ -175,12 +158,18 @@ foreach ($name in $environmentNames) {
 }
 
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("xyloraq-release-" + [guid]::NewGuid().ToString("N"))
+$certificateTemp = Join-Path $tempRoot "codesign.pfx"
 $configNsisTemp = Join-Path $tempRoot "tauri-nsis.json"
 $configMsiTemp = Join-Path $tempRoot "tauri-msi.json"
-$relicConfigTemp = Join-Path $tempRoot "relic.yml"
 $stagingDir = Join-Path $tempRoot "release-artifacts"
 $releaseDir = Join-Path $root "release-artifacts"
+$importedThumbprintsBefore = @()
+$importedThumbprints = @()
+$importedCertificates = @()
 $publishTempDir = $null
+$certificate = $null
+$securePassword = $null
+$pfxBytes = $null
 
 try {
     New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
@@ -213,33 +202,31 @@ try {
     }
     Invoke-Checked -FilePath "npm" -Arguments @("run", "build")
 
-    if (-not (Get-Command relic -ErrorAction SilentlyContinue)) {
-        throw "The pinned Relic signing client is not installed or is not available on PATH."
-    }
-    if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
-        throw "Azure CLI is not installed; the signed-release workflow must authenticate with Azure OIDC first."
-    }
-    $azureAccount = & az account show --output json 2>$null
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($azureAccount -join ""))) {
-        throw "Azure CLI has no authenticated session. Configure the GitHub OIDC federated credential and Azure/login step."
-    }
+    $importedThumbprintsBefore = @(Get-ChildItem -LiteralPath "Cert:\CurrentUser\My" | ForEach-Object { $_.Thumbprint.ToUpperInvariant() })
+    $pfxBytes = [Convert]::FromBase64String(($certificateBase64 -replace "\s", ""))
+    [System.IO.File]::WriteAllBytes($certificateTemp, $pfxBytes)
+    [Array]::Clear($pfxBytes, 0, $pfxBytes.Length)
+    $pfxBytes = $null
+    $securePassword = ConvertTo-SecureString -String $certificatePassword -AsPlainText -Force
+    $importedCertificates = @(Import-PfxCertificate -FilePath $certificateTemp -CertStoreLocation "Cert:\CurrentUser\My" -Password $securePassword)
+    $importedThumbprints = @($importedCertificates | Where-Object { $_.Thumbprint } | ForEach-Object { $_.Thumbprint.ToUpperInvariant() } | Where-Object { $_ -notin $importedThumbprintsBefore } | Sort-Object -Unique)
+    Remove-Item -LiteralPath $certificateTemp -Force
+    $certificateBase64 = $null
 
-    $relicConfig = @"
-tokens:
-  azure:
-    type: azure
-    pin: ""
-keys:
-  azure:
-    token: azure
-    id: "$certificateUrl"
-    timestamp: true
-timestamp:
-  urls:
-    - "$timestampUrl"
-"@
-    [System.IO.File]::WriteAllText($relicConfigTemp, $relicConfig, [System.Text.UTF8Encoding]::new($false))
-    $script:expectedSignerThumbprint = $expectedThumbprint
+    $now = Get-Date
+    $eligibleCertificates = @()
+    foreach ($candidate in $importedCertificates) {
+        if (-not $candidate.HasPrivateKey -or $candidate.NotBefore -gt $now -or $candidate.NotAfter -lt $now) { continue }
+        $hasCodeSigningUsage = @($candidate.EnhancedKeyUsageList | Where-Object { $_.ObjectId.Value -eq "1.3.6.1.5.5.7.3.3" }).Count -gt 0
+        if ($hasCodeSigningUsage) { $eligibleCertificates += $candidate }
+    }
+    if ($eligibleCertificates.Count -ne 1) {
+        throw "The PFX must contain exactly one currently valid certificate with a private key and Code Signing EKU. Found $($eligibleCertificates.Count)."
+    }
+    $certificate = $eligibleCertificates[0]
+    $thumbprint = ($certificate.Thumbprint -replace "\s", "").ToUpperInvariant()
+    if ($thumbprint -notmatch "^[A-F0-9]{40}$") { throw "Imported certificate thumbprint is invalid." }
+    $script:expectedSignerThumbprint = $thumbprint
 
     # Avoid reusing stale bundles from a prior failed build.
     foreach ($bundlePath in @("src-tauri/target/release/bundle/nsis", "src-tauri/target/release/bundle/msi")) {
@@ -253,7 +240,7 @@ timestamp:
 
     # Build NSIS as its own updater target so NSIS installs never download an MSI package.
     $env:XYLORAQ_UPDATER_TARGET = "windows-x86_64-nsis"
-    $nsisOverlay = New-ReleaseOverlay -BundleTarget "nsis" -PublicKey $updaterPublicKey -Endpoint $updaterEndpoint -Thumbprint $expectedThumbprint -RelicConfigPath $relicConfigTemp
+    $nsisOverlay = New-ReleaseOverlay -BundleTarget "nsis" -PublicKey $updaterPublicKey -Endpoint $updaterEndpoint -Thumbprint $thumbprint -TimestampUrl $timestampUrl
     [System.IO.File]::WriteAllText($configNsisTemp, ($nsisOverlay | ConvertTo-Json -Depth 20), [System.Text.UTF8Encoding]::new($false))
     Invoke-Checked -FilePath "npm" -Arguments @("run", "tauri:build", "--", "--config", $configNsisTemp)
 
@@ -265,7 +252,7 @@ timestamp:
 
     # Build MSI with a distinct custom updater target and only the MSI bundle enabled.
     $env:XYLORAQ_UPDATER_TARGET = "windows-x86_64-msi"
-    $msiOverlay = New-ReleaseOverlay -BundleTarget "msi" -PublicKey $updaterPublicKey -Endpoint $updaterEndpoint -Thumbprint $expectedThumbprint -RelicConfigPath $relicConfigTemp
+    $msiOverlay = New-ReleaseOverlay -BundleTarget "msi" -PublicKey $updaterPublicKey -Endpoint $updaterEndpoint -Thumbprint $thumbprint -TimestampUrl $timestampUrl
     [System.IO.File]::WriteAllText($configMsiTemp, ($msiOverlay | ConvertTo-Json -Depth 20), [System.Text.UTF8Encoding]::new($false))
     Invoke-Checked -FilePath "npm" -Arguments @("run", "tauri:build", "--", "--config", $configMsiTemp)
 
@@ -340,13 +327,28 @@ timestamp:
 
     Write-Host "Signed NSIS and MSI release artifacts are ready in $releaseDir" -ForegroundColor Green
 } finally {
+    # Compare the store again during cleanup so certificates imported before a partial Import-PfxCertificate
+    # failure are also removed. Thumbprints present before this script are never touched.
+    try {
+        $thumbprintsToRemove = @(Get-ChildItem -LiteralPath "Cert:\CurrentUser\My" |
+            ForEach-Object { $_.Thumbprint.ToUpperInvariant() } |
+            Where-Object { $_ -notin $importedThumbprintsBefore } | Sort-Object -Unique)
+        foreach ($thumbprintToRemove in @($importedThumbprints + $thumbprintsToRemove | Sort-Object -Unique)) {
+            Remove-Item -LiteralPath "Cert:\CurrentUser\My\$thumbprintToRemove" -ErrorAction SilentlyContinue
+        }
+    } catch {
+        Write-Warning "Could not enumerate every temporary certificate during cleanup: $($_.Exception.Message)"
+    }
+    if ($securePassword) { $securePassword.Dispose() }
+    if ($pfxBytes) { [Array]::Clear($pfxBytes, 0, $pfxBytes.Length) }
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue }
     if ($publishTempDir -and (Test-Path -LiteralPath $publishTempDir)) { Remove-Item -LiteralPath $publishTempDir -Recurse -Force -ErrorAction SilentlyContinue }
     foreach ($name in $environmentNames) {
         [Environment]::SetEnvironmentVariable($name, $originalEnvironment[$name])
     }
     $tauriSigningKey = $null
-    $certificateUrl = $null
-    $relicConfig = $null
-    $azureAccount = $null
+    $certificateBase64 = $null
+    $certificatePassword = $null
+    $importedCertificates = $null
+    $certificate = $null
 }
