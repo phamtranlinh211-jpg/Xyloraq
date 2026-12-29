@@ -88,7 +88,7 @@ test("Motion system uses shared CSS timings and honors System, Reduced and Full 
   assert.match(accessibility, /prefers-reduced-motion:\s*reduce/);
   assert.match(accessibility, /:root:not\(\[data-motion-preference="full"\]\)/);
   assert.match(accessibility, /transition-duration: 0\.01ms !important/);
-  assert.doesNotMatch(accessibility, /data-motion-preference="full"[\s\S]*animation: none !important/);
+  assert.doesNotMatch(accessibility, /:root\[data-motion-preference="full"\][\s\S]*animation:\s*none !important/);
 });
 
 test("Prompt attachment context validates limits, persists with messages and keeps file data untrusted", () => {

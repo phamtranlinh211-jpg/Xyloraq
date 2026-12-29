@@ -3132,3 +3132,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Moved the structured Agent result-card hover/state transitions from the legacy fast token to the shared feedback token, matching the new motion contract.
 - [ ] Re-run Quality/component tests and Windows source gate on this correction commit.
+
+
+### P7.8 test correction — explicit Full selector (29/12/2026)
+
+- [x] Tightened the Full-motion assertion to target the explicit `:root[data-motion-preference="full"]` selector, avoiding accidental matches against the separate System selector `:root:not([data-motion-preference="full"])`.
+- [ ] Re-run Quality and Windows checks on this correction commit.
