@@ -372,15 +372,17 @@ export default function ChatWorkspace({
                         ? 0
                         : event.key === "End"
                           ? items.length - 1
-                          : event.key === "ArrowDown"
-                            ? (currentIndex + 1 + items.length) % items.length
-                            : (currentIndex - 1 + items.length) % items.length;
+                          : currentIndex < 0
+                            ? (event.key === "ArrowUp" ? items.length - 1 : 0)
+                            : event.key === "ArrowDown"
+                              ? (currentIndex + 1) % items.length
+                              : (currentIndex - 1 + items.length) % items.length;
                       items[nextIndex]?.focus();
                     }}
                   >
-                    <div className="popover-heading">Workspace actions</div>
-                    <div className="composer-action-group" aria-label="Files and context">
-                      <div className="model-list-heading">FILES &amp; CONTEXT</div>
+                    <div className="popover-heading" role="presentation">Workspace actions</div>
+                    <div className="composer-action-group" role="group" aria-label="Files and context">
+                      <div className="model-list-heading" role="presentation">FILES &amp; CONTEXT</div>
                       <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onAttach(); }}>
                         <span className="option-icon"><Plus size={15} /></span>
                         <span><strong>Import local files</strong><small>Choose files and add their references to Library</small></span>
@@ -390,8 +392,8 @@ export default function ChatWorkspace({
                         <span><strong>Browse Library</strong><small>Review saved local file references</small></span>
                       </button>
                     </div>
-                    <div className="composer-action-group" aria-label="Workspace">
-                      <div className="model-list-heading">WORKSPACE</div>
+                    <div className="composer-action-group" role="group" aria-label="Workspace">
+                      <div className="model-list-heading" role="presentation">WORKSPACE</div>
                       <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("projects"); }}>
                         <span className="option-icon"><Layers size={15} /></span>
                         <span><strong>Projects</strong><small>Open registered project workspaces</small></span>
@@ -401,8 +403,8 @@ export default function ChatWorkspace({
                         <span><strong>Tasks</strong><small>Review plans and approval-gated agent tasks</small></span>
                       </button>
                     </div>
-                    <div className="composer-action-group" aria-label="Tools and providers">
-                      <div className="model-list-heading">TOOLS &amp; PROVIDERS</div>
+                    <div className="composer-action-group" role="group" aria-label="Tools and providers">
+                      <div className="model-list-heading" role="presentation">TOOLS &amp; PROVIDERS</div>
                       <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("terminal"); }}>
                         <span className="option-icon"><Terminal size={15} /></span>
                         <span><strong>Terminal</strong><small>Open the bounded local terminal</small></span>
