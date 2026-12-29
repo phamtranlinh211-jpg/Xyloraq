@@ -75,6 +75,11 @@ function validate(source) {
   requireCheck(source.diagnostics.includes("fn safe_events_are_uuid_correlated_and_reject_unlisted_metadata()")
     && source.diagnostics.includes("fn diagnostics_export_writer_never_overwrites_an_existing_file()"),
   "Rust regression tests must cover UUID/allow-list logging and no-clobber diagnostics export.");
+  requireCheck(source.diagnostics.includes("fn ui_events_enforce_the_per_minute_allowlist_limit()")
+    && source.diagnostics.includes("fn operation_log_rotation_keeps_only_the_newest_three_archives()")
+    && source.diagnostics.includes("MAX_UI_EVENTS_PER_MINUTE as usize")
+    && source.diagnostics.includes("exactly three rotated archives"),
+  "Rust regression tests must cover the per-minute UI event cap and retention of only the newest three rotated log archives.");
   requireCheck(source.settings.includes('window.confirm(')
     && source.settings.includes('"get_diagnostics_preview"')
     && source.settings.includes('"export_diagnostics"')
@@ -252,6 +257,8 @@ if (process.argv.includes("--self-test")) {
     ["Checksum finalizer omits SHA-256", { ...source, checksum: source.checksum.replace('createHash("sha256")', 'createHash("md5")') }],
     ["Diagnostics export can overwrite an existing file", { ...source, diagnostics: source.diagnostics.replace(".create_new(true)", ".create(true)") }],
     ["Diagnostics export skips flushing the report to disk", { ...source, diagnostics: source.diagnostics.replace(".and_then(|_| file.sync_all())", ".and_then(|_| Ok(()))") }],
+    ["Diagnostics UI event rate-limit test is removed", { ...source, diagnostics: source.diagnostics.replace("fn ui_events_enforce_the_per_minute_allowlist_limit()", "fn ui_events_are_unbounded()") }],
+    ["Diagnostics log rotation retention test is removed", { ...source, diagnostics: source.diagnostics.replace("fn operation_log_rotation_keeps_only_the_newest_three_archives()", "fn operation_log_rotation_is_unbounded()") }],
   ];
   for (const [label, candidate] of fixtures) {
     if (validate(candidate).length === 0) {
