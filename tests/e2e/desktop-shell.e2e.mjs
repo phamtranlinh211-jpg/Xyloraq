@@ -432,6 +432,190 @@ describe("Xyloraq desktop shell", () => {
     assert.match(await disconnectedServerCard.getText(), /Disconnected/);
   });
 
+
+  it("runs a disposable MCP echo process through consent, trust, approval and shutdown", async () => {
+    const serverName = "Xyloraq E2E MCP " + Date.now();
+    const fixturePath = path.resolve("tests/fixtures/mcp-echo-server.mjs");
+
+    const findServerCard = async () => {
+      const cards = await $("#extension-panel-mcp .mcp-server-card");
+      for (const card of cards) {
+        if ((await card.getText()).includes(serverName)) return card;
+      }
+      return null;
+    };
+
+    const hasServerState = async (state) => {
+      const card = await findServerCard();
+      return Boolean(card && (await card.getText()).includes("Configured · " + state));
+    };
+
+    try {
+      await $('button[aria-label="Plugins"]').click();
+      const workspace = await $(".extensions-workspace");
+      await workspace.waitForDisplayed();
+      await browser.waitUntil(async () => (await workspace.getAttribute("aria-busy")) === "false", {
+        timeout: 15_000,
+        timeoutMsg: "Extensions did not finish loading before MCP fixture setup.",
+      });
+
+      const mcpTab = await $("#extension-tab-mcp");
+      if ((await mcpTab.getAttribute("aria-selected")) !== "true") await mcpTab.click();
+
+      const addServer = await $("#extension-panel-mcp").$("button=Add server");
+      await addServer.waitForClickable();
+      await addServer.click();
+
+      const form = await $("#mcp-server-config-form");
+      await form.waitForDisplayed();
+      const inputs = await form.$("input");
+      const textareas = await form.$("textarea");
+      assert.equal(inputs.length, 3, "The MCP server form must expose name, executable and working-directory inputs.");
+      assert.equal(textareas.length, 2, "The MCP server form must expose argv and environment editors.");
+
+      await inputs[0].setValue(serverName);
+      await inputs[1].setValue(process.execPath);
+      await inputs[2].setValue(process.cwd());
+      await textareas[0].setValue(JSON.stringify([fixturePath]));
+      await form.$("button=Save configuration").click();
+
+      await browser.waitUntil(async () => Boolean(await findServerCard()), {
+        timeout: 10_000,
+        timeoutMsg: "The disposable MCP server configuration was not saved.",
+      });
+
+      let serverCard = await findServerCard();
+      assert.ok(serverCard);
+      await serverCard.click();
+
+      let detail = await $("#extension-panel-mcp .mcp-server-detail");
+      await detail.waitForDisplayed();
+      await browser.waitUntil(async () => (await detail.getAttribute("aria-busy")) === "false", {
+        timeout: 10_000,
+        timeoutMsg: "The disposable MCP server detail did not finish loading.",
+      });
+
+      await detail.$("button=Connect & inspect").click();
+      const consent = await $('section[role="dialog"][aria-labelledby="mcp-launch-dialog-title"]');
+      await consent.waitForDisplayed();
+      await expectNoAxeViolations(".mcp-launch-dialog", "Disposable MCP process consent dialog");
+      assert.match(await consent.getText(), /not sandboxed/);
+      assert.match(await consent.getText(), /mcp-echo-server\.mjs/);
+      await consent.$("button=Start this process").click();
+
+      await browser.waitUntil(() => hasServerState("Connected"), {
+        timeout: 15_000,
+        timeoutMsg: "The local MCP echo fixture did not complete its initialize handshake.",
+      });
+      await browser.waitUntil(async () => (await detail.getAttribute("aria-busy")) === "false", {
+        timeout: 10_000,
+        timeoutMsg: "The MCP tool catalog did not finish loading.",
+      });
+
+      await detail.$("button=Trust server").click();
+      await browser.waitUntil(async () => (await detail.getText()).includes("Trusted server"), {
+        timeout: 5_000,
+        timeoutMsg: "The explicit MCP trust decision was not reflected in the UI.",
+      });
+      await detail.$("button=Enable tools").click();
+      await browser.waitUntil(async () => (await detail.getText()).includes("Tools enabled"), {
+        timeout: 5_000,
+        timeoutMsg: "The explicit MCP tool-enable decision was not reflected in the UI.",
+      });
+
+      const toolRows = await $("#extension-panel-mcp .mcp-tool-row");
+      let echoTool = null;
+      for (const toolRow of toolRows) {
+        if ((await toolRow.getText()).includes("echo")) {
+          echoTool = toolRow;
+          break;
+        }
+      }
+      assert.ok(echoTool, "The fixture must advertise its harmless echo tool.");
+      await echoTool.click();
+
+      const callCard = await $(".mcp-tool-call-card");
+      await callCard.waitForDisplayed();
+      await callCard.$("textarea").setValue(JSON.stringify({ text: "approved-once" }));
+      await callCard.$("button=Request approval").click();
+
+      const approval = await $(".mcp-approval-card");
+      await approval.waitForDisplayed();
+      assert.match(await approval.getText(), /echo/);
+      assert.match(await approval.getText(), /approved-once/);
+      await approval.$("button=Allow & run once").click();
+
+      await browser.waitUntil(async () => {
+        const rows = await $("#extension-panel-mcp .mcp-history-row");
+        for (const row of rows) {
+          const contents = await row.getText();
+          if (contents.includes("echo") && contents.includes("succeeded")) return true;
+        }
+        return false;
+      }, {
+        timeout: 15_000,
+        timeoutMsg: "The explicitly approved MCP echo call did not finish successfully.",
+      });
+
+      const historyRows = await $("#extension-panel-mcp .mcp-history-row");
+      let successfulEcho = null;
+      for (const row of historyRows) {
+        const contents = await row.getText();
+        if (contents.includes("echo") && contents.includes("succeeded")) {
+          successfulEcho = row;
+          break;
+        }
+      }
+      assert.ok(successfulEcho);
+      const resultDetails = await successfulEcho.$("details.mcp-result-details");
+      await resultDetails.$("summary=View result").click();
+      await browser.waitUntil(async () => (await resultDetails.getText()).includes("xyloraq-e2e:approved-once"), {
+        timeout: 5_000,
+        timeoutMsg: "The MCP tool result did not contain the fixture's deterministic echo response.",
+      });
+
+      await detail.$("button=Disconnect").click();
+      await browser.waitUntil(() => hasServerState("Disconnected"), {
+        timeout: 10_000,
+        timeoutMsg: "The disposable MCP server process did not disconnect.",
+      });
+    } finally {
+      const existingCard = await findServerCard();
+      if (existingCard) {
+        await existingCard.click();
+        const detail = await $("#extension-panel-mcp .mcp-server-detail");
+        await detail.waitForDisplayed();
+        await browser.waitUntil(async () => (await detail.getAttribute("aria-busy")) === "false", {
+          timeout: 10_000,
+          timeoutMsg: "The disposable MCP server detail did not load for cleanup.",
+        });
+
+        const disconnect = await detail.$("button=Disconnect");
+        if (await disconnect.isExisting()) {
+          await disconnect.click();
+          await browser.waitUntil(() => hasServerState("Disconnected"), {
+            timeout: 10_000,
+            timeoutMsg: "The disposable MCP process could not be stopped during cleanup.",
+          });
+        }
+
+        const remove = await detail.$('button[aria-label="Remove MCP server"]');
+        if (await remove.isExisting()) {
+          await remove.click();
+          await browser.waitUntil(async () => browser.isAlertOpen(), {
+            timeout: 5_000,
+            timeoutMsg: "Removing the disposable MCP configuration did not request confirmation.",
+          });
+          await browser.acceptAlert();
+          await browser.waitUntil(async () => !(await findServerCard()), {
+            timeout: 10_000,
+            timeoutMsg: "The disposable MCP configuration remained after cleanup.",
+          });
+        }
+      }
+    }
+  });
+
   it("previews redacted diagnostics without exporting the report", async () => {
     const settingsButton = await $('button[aria-label="Local profile and settings"]');
     await settingsButton.waitForClickable();
