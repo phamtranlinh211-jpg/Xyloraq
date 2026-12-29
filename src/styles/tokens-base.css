@@ -131,9 +131,15 @@
   --motion-fast: 120ms;
   --motion-normal: 160ms;
   --motion-slow: 220ms;
+  --motion-feedback: 120ms;
+  --motion-popover: 160ms;
+  --motion-message: 180ms;
+  --motion-layout: 220ms;
   --motion-distance-sm: 5px;
   --motion-distance-md: 8px;
   --ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(.16, 1, .3, 1);
+  --ease-exit: cubic-bezier(.4, 0, 1, 1);
 }
 
 :root[data-theme='dark'] {
