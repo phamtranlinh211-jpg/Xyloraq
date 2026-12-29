@@ -964,3 +964,42 @@ GitHub's documentation confirms that environment secrets are only exposed to job
 - Manual Windows E2E is running but was not allowed to exceed the user's five-minute watch window; it had not reached the test suite. Do not mark its 25 journeys as passed.
 - No Authenticode signature exists on the preview NSIS/MSI artifact. Sigstore provenance/SBOM attestations are not Windows code signatures.
 - Do not create or push tag `v1.0.0` while release environment, owner-held signing material, Computer Control acceptance, E2E, clean-VM install and updater interruption/recovery remain open.
+
+## WebDriverIO Windows acceptance retry — 29/12/2026, 19:49 ICT
+
+### First E2E attempt: root cause confirmed and fixed
+
+- Manual Tauri E2E #1 (`52522083298`, commit `a392bf9`) failed in WebdriverIO's `onPrepare` hook before any test journey started.
+- Exact error: `driverProvider must be 'embedded', 'external' or 'crabnebula', not "official".`
+- Root cause: `@wdio/tauri-service@2.0.0` rejects the old `official` value. Updated `wdio.tauri.conf.mjs` to `driverProvider: "external"`; retained `autoInstallTauriDriver: true` and `autoDownloadEdgeDriver: true`, which match the external Windows driver workflow. The current WebdriverIO documentation describes the external provider as installing/using `tauri-driver` and matching Edge WebDriver to the installed WebView2 runtime: https://webdriver.io/docs/wdio-tauri-service and https://webdriver.io/docs/desktop-testing/tauri/configuration.
+- Updated `scripts/check-ui-consistency.mjs` to require the v2 `external` provider and added a negative fixture rejecting the obsolete `official` alias.
+
+### Retry: current evidence
+
+- Quality checks #1073, commit `4388a0e`: **success, 41 steps**.
+- Format Rust sources #941, same commit: **success, 7 steps**.
+- Windows build #1085, same commit: 39 steps passed; `Run Rust Clippy` was active at the last check, no failure reported.
+- One-time Tauri Acceptance #1 / retry E2E run `52523318232`: after 5 minutes, the Windows runner completed setup, pinned Node/npm, Rust toolchain, `npm ci`, Vite build and Tauri binary build (8 steps). It had just entered `Run the manually requested desktop E2E suite`; no journey pass/fail result was available at the five-minute cutoff. Stop active waiting at the agreed five-minute limit; the GitHub Actions job itself may continue. Do not mark the 25 journeys passed from this state.
+- Main is `621a468f1d260a2632d7061df1cea03500e8fdbf`. The temporary one-time workflow `.github/workflows/tauri-e2e-once.yml` has been deleted from main; the maintained `.github/workflows/tauri-e2e.yml` is verified manual-only (`workflow_dispatch`) again. The retry used an isolated one-time push-trigger workflow; the application/test code matches the retained main source.
+- The earlier temporary-trigger Quality #1071 / Windows #1083 failures were expected source-gate failures because the maintained E2E workflow was intentionally required to remain manual-only. They are not app failures. The retry's #1073 Quality and #941 format checks pass.
+
+### Signing configuration remains owner-controlled
+
+No GitHub environment, reviewer, Actions secret or Actions variable has been changed from this session: the available GitHub connector exposes repository files and workflow/artifact reads, but not those environment/secret/variable write actions or a workflow-dispatch action.
+
+The owner must configure repository **Settings → Environments → signed-release**:
+- Add required reviewer(s), and enable Prevent self-review only if another trusted reviewer can approve.
+- Environment secrets: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `WINDOWS_CERTIFICATE_PFX_BASE64`, `WINDOWS_CERTIFICATE_PASSWORD`.
+- Environment variables: `XYLORAQ_UPDATER_PUBLIC_KEY`, and optionally `WINDOWS_TIMESTAMP_URL` (script default is `http://timestamp.digicert.com`).
+- Generate updater key material locally with `scripts/generate-updater-key.ps1`; keep the private key and passphrase in protected secret storage. Obtain a current CA-issued Authenticode Code Signing certificate with private key / Code Signing EKU; export as PFX, base64-encode it locally, and store it directly in the secret. Never paste private key, passphrase, PFX or certificate password into chat or a repository file.
+
+GitHub documents environment secrets as scoped to referencing jobs and withheld until required reviewer approval; required reviewers and self-review protection are documented here: https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments and https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments.
+
+### Acceptance status
+
+- [x] Release source guards, component/Rust CI, format and frontend quality checks passed.
+- [x] WDIO v2 provider mismatch fixed and guarded by a negative fixture.
+- [~] E2E retry reached the real test-suite step, but no E2E journey report existed at the five-minute observation point; actual runtime acceptance remains open.
+- [!] Signed-release environment/secrets/variables/reviewer protection not configured from this session; requires owner-side configuration and valid signing material.
+- [!] Preview NSIS/MSI are still Authenticode NotSigned; Sigstore provenance/SBOM attestations do not replace code signing.
+- [!] Computer Control native acceptance, DPI 100/125/150%, Narrator/forced-colors, clean-VM install/update/uninstall, updater interruption/recovery and database restore apply/rollback remain open. Do not push the `v1.0.0` tag or claim Stable readiness until these are evidenced.
