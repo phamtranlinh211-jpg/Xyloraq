@@ -64,6 +64,8 @@ export default function App() {
   const { toast, showToast, clearToast } = useToast();
   const {
     providerAccounts,
+    providerAccountsLoading,
+    providerAccountsError,
     models,
     modelsLoadingByAccount,
     modelErrorsByAccount,
@@ -320,6 +322,9 @@ export default function App() {
     activeProjectId,
     onToast: showToast,
     providerAccounts,
+    providerAccountsLoading,
+    providerAccountsError,
+    onRetryProviderAccounts: refreshProviderAccounts,
     models,
     providerModelsLoading: modelsLoadingByAccount,
     providerCatalogErrors: modelErrorsByAccount,
