@@ -26,6 +26,7 @@ import { invokeTyped, type UiDiagnosticAction } from "./lib/tauriCommands";
 import Sidebar from "./components/Sidebar";
 import TitleBar from "./components/TitleBar";
 import type {
+  AttachmentPreview,
   ChatMessage,
   NativeRuntimeInfo,
   Page,
@@ -412,6 +413,11 @@ export default function App() {
       onSelectProject: openProject,
     },
     libraryPage: {
+      runtimeReady: runtimeInfo?.nativeRuntime === true,
+      onPreviewAttachment: async (attachmentId: string): Promise<AttachmentPreview> => {
+        if (runtimeInfo?.nativeRuntime !== true) throw new Error("Local text preview requires the native desktop app.");
+        return invokeTyped(invoke, "read_attachment_preview", { attachmentId });
+      },
       attachments,
       loadStatus: workspaceLoadStatus,
       loadError: workspaceLoadError,

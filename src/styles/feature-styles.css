@@ -1172,3 +1172,21 @@
 @media (prefers-reduced-motion: reduce) {
   .skill-card, .mcp-server-detail { animation: none; transition: none; }
 }
+
+
+/* P7 local text preview */
+.library-preview-panel { min-width: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); animation: pop-in var(--motion-fast) var(--ease-standard); }
+.library-preview-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 15px; border-bottom: 1px solid var(--border); background: var(--surface-soft); }
+.library-preview-header > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.library-preview-eyebrow { color: var(--accent); font-size: var(--type-metadata); font-weight: 800; letter-spacing: .7px; }
+.library-preview-header strong { overflow: hidden; color: var(--text-strong); font-size: var(--type-label); text-overflow: ellipsis; white-space: nowrap; }
+.library-preview-header small { color: var(--text-faint); font-size: var(--type-metadata); }
+.library-preview-close { min-height: 30px; flex: 0 0 auto; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--text-muted); font-size: var(--type-metadata); font-weight: 650; cursor: pointer; }
+.library-preview-close:hover { background: var(--surface-hover); color: var(--text); }
+.library-preview-content { max-height: min(54vh, 540px); overflow: auto; margin: 0; padding: 16px; background: var(--surface); color: var(--text); font-family: var(--font-mono); font-size: 12px; line-height: 1.65; tab-size: 2; white-space: pre; }
+.library-preview-content code { font: inherit; }
+.library-preview-button { min-height: 29px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-soft); color: var(--accent); font-size: var(--type-metadata); font-weight: 700; cursor: pointer; }
+.library-preview-button:hover:not(:disabled) { border-color: var(--focus-border); background: var(--accent-soft); }
+.library-preview-button:disabled { opacity: .5; cursor: progress; }
+.library-preview-close:focus-visible, .library-preview-button:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .library-preview-panel { animation: none; } }

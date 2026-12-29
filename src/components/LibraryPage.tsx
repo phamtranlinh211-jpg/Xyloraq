@@ -13,12 +13,14 @@ import {
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import type { AttachmentRecord } from "../lib/types";
+import type { AttachmentPreview, AttachmentRecord } from "../lib/types";
 import PageEmptyState from "./PageEmptyState";
 
 export interface LibraryPageProps {
   active: boolean;
   attachments: AttachmentRecord[];
+  runtimeReady: boolean;
+  onPreviewAttachment: (attachmentId: string) => Promise<AttachmentPreview>;
   loadStatus: "loading" | "ready" | "unavailable" | "error";
   loadError: string | null;
   onRetryLoad: () => Promise<void>;
@@ -34,6 +36,12 @@ type LibraryFileKind = Exclude<LibraryFilter, "all">;
 
 const documentExtensions = new Set(["pdf", "doc", "docx", "odt", "rtf", "txt", "md", "markdown"]);
 const codeExtensions = new Set(["js", "jsx", "ts", "tsx", "mjs", "cjs", "html", "css", "scss", "json", "xml", "yaml", "yml", "toml", "py", "rs", "go", "java", "kt", "c", "h", "cpp", "hpp", "sh", "ps1", "sql"]);
+const previewableTextExtensions = new Set([
+  "txt", "md", "markdown", "rs", "py", "js", "jsx", "ts", "tsx", "mjs", "cjs",
+  "json", "toml", "yaml", "yml", "log", "csv", "html", "htm", "css", "scss",
+  "sql", "sh", "ps1", "xml", "svg", "go", "java", "kt", "c", "h", "cpp", "hpp",
+]);
+
 const imageExtensions = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif", "heic"]);
 
 function getExtension(file: AttachmentRecord): string {
@@ -76,6 +84,8 @@ function formatBytes(bytes: number): string {
 export default function LibraryPage({
   active,
   attachments,
+  runtimeReady,
+  onPreviewAttachment,
   loadStatus,
   loadError,
   onRetryLoad,
@@ -90,6 +100,8 @@ export default function LibraryPage({
   const [viewMode, setViewMode] = useState<LibraryView>("grid");
   const [visiblePaths, setVisiblePaths] = useState<Record<string, boolean>>({});
   const [removingIds, setRemovingIds] = useState<string[]>([]);
+  const [preview, setPreview] = useState<AttachmentPreview | null>(null);
+  const [previewingId, setPreviewingId] = useState<string | null>(null);
 
   const visibleAttachments = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase();
@@ -127,6 +139,19 @@ export default function LibraryPage({
       onToast(error instanceof Error ? error.message : "Could not remove this file reference from Library.");
     } finally {
       setRemovingIds((current) => current.filter((id) => id !== file.id));
+    }
+  }
+
+  async function previewFile(file: AttachmentRecord) {
+    if (!runtimeReady || previewingId) return;
+    setPreviewingId(file.id);
+    try {
+      const result = await onPreviewAttachment(file.id);
+      setPreview(result);
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : "Could not preview this local text file.");
+    } finally {
+      setPreviewingId(null);
     }
   }
 
@@ -226,6 +251,20 @@ export default function LibraryPage({
             </div>
           </div>
 
+          {preview && (
+            <section className="library-preview-panel" aria-label="Local text preview">
+              <div className="library-preview-header">
+                <div>
+                  <span className="library-preview-eyebrow">LOCAL TEXT PREVIEW</span>
+                  <strong>{preview.displayName}</strong>
+                  <small>{formatBytes(preview.sizeBytes)} · Read locally · Not sent to an AI provider</small>
+                </div>
+                <button type="button" className="library-preview-close" onClick={() => setPreview(null)} aria-label="Close text preview">Close</button>
+              </div>
+              <pre className="library-preview-content"><code>{preview.content}</code></pre>
+            </section>
+          )}
+
           <div className="library-result-summary" aria-live="polite">
             <span>{visibleAttachments.length} of {attachments.length} file references</span>
             {searchQuery || typeFilter !== "all" || sortBy !== "name" ? (
@@ -255,6 +294,17 @@ export default function LibraryPage({
                       <code className="library-file-path" title="Saved file location">{file.filePath || "Location unavailable"}</code>
                     )}
                     <div className="library-file-card-actions">
+                      {previewableTextExtensions.has(extension) && (
+                        <button
+                          type="button"
+                          className="library-preview-button"
+                          aria-label={"Preview " + file.displayName + " locally"}
+                          disabled={!runtimeReady || previewingId !== null}
+                          onClick={() => void previewFile(file)}
+                        >
+                          {previewingId === file.id ? "Loading…" : "Preview"}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="library-path-button"
