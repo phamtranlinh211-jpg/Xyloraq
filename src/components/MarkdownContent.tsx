@@ -103,6 +103,94 @@ function isBlockStart(lines: string[], index: number): boolean {
   );
 }
 
+interface ParsedMarkdownList {
+  element: ReactNode;
+  nextIndex: number;
+}
+
+interface ParsedMarkdownListItem {
+  content: string;
+  taskState: "complete" | "open" | null;
+  children: ReactNode[];
+}
+
+function parseListMarker(line: string) {
+  const normalized = line.replace(/\t/g, "  ");
+  const match = normalized.match(/^( *)([-+*]|\d+[.)])\s+(.+)$/);
+  if (!match) return null;
+  return {
+    indent: match[1].length,
+    marker: match[2],
+    ordered: /^\d/.test(match[2]),
+    content: match[3],
+  };
+}
+
+function renderMarkdownList(
+  lines: string[],
+  startIndex: number,
+  keyPrefix: string,
+): ParsedMarkdownList | null {
+  const firstMarker = parseListMarker(lines[startIndex] ?? "");
+  if (!firstMarker) return null;
+
+  const baseIndent = firstMarker.indent;
+  const ordered = firstMarker.ordered;
+  const orderedStart = ordered ? Number.parseInt(firstMarker.marker, 10) : 1;
+  const items: ParsedMarkdownListItem[] = [];
+  let index = startIndex;
+
+  while (index < lines.length) {
+    const marker = parseListMarker(lines[index]);
+    if (!marker || marker.indent < baseIndent) break;
+
+    if (marker.indent > baseIndent) {
+      const previousItem = items.at(-1);
+      if (!previousItem) break;
+      const nested = renderMarkdownList(lines, index, `${keyPrefix}-nested-${items.length}`);
+      if (!nested || nested.nextIndex <= index) break;
+      previousItem.children.push(nested.element);
+      index = nested.nextIndex;
+      continue;
+    }
+
+    if (marker.ordered !== ordered) break;
+    items.push({
+      content: marker.content.replace(/^\[([ xX])\]\s+/, ""),
+      taskState: /^\[([ xX])\]\s+/.test(marker.content)
+        ? (marker.content.match(/^\[([ xX])\]/)?.[1].toLowerCase() === "x" ? "complete" : "open")
+        : null,
+      children: [],
+    });
+    index += 1;
+  }
+
+  if (items.length === 0) return null;
+
+  const renderedItems = items.map((item, itemIndex) => (
+    <li className={item.taskState ? "markdown-task-list-item" : undefined} key={`${keyPrefix}-item-${itemIndex}`}>
+      {item.taskState && (
+        <span
+          className={`markdown-task-checkbox ${item.taskState === "complete" ? "is-complete" : "is-open"}`}
+          role="img"
+          aria-label={item.taskState === "complete" ? "Completed" : "Not completed"}
+        >
+          {item.taskState === "complete" ? "✓" : ""}
+        </span>
+      )}
+      {renderInline(item.content, `${keyPrefix}-inline-${itemIndex}`)}
+      {item.children}
+    </li>
+  ));
+
+  return {
+    element: ordered
+      ? <ol start={orderedStart === 1 ? undefined : orderedStart}>{renderedItems}</ol>
+      : <ul>{renderedItems}</ul>,
+    nextIndex: index,
+  };
+}
+
 function renderBlocks(source: string, keyPrefix: string, onToast: (message: string) => void): ReactNode[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
@@ -207,30 +295,10 @@ function renderBlocks(source: string, keyPrefix: string, onToast: (message: stri
       continue;
     }
 
-    const unorderedMatch = line.match(/^ {0,3}[-+*]\s+(.+)$/);
-    const orderedMatch = line.match(/^ {0,3}(\d+)[.)]\s+(.+)$/);
-    if (unorderedMatch || orderedMatch) {
-      const ordered = Boolean(orderedMatch);
-      const items: ReactNode[] = [];
-      const start = orderedMatch ? Number(orderedMatch[1]) : 1;
-      while (index < lines.length) {
-        const itemMatch = lines[index].match(ordered ? /^ {0,3}\d+[.)]\s+(.+)$/ : /^ {0,3}[-+*]\s+(.+)$/);
-        if (!itemMatch) break;
-        const taskMatch = itemMatch[1].match(/^\[([ xX])\]\s+(.*)$/);
-        const itemContent = taskMatch ? taskMatch[2] : itemMatch[1];
-        items.push(
-          <li className={taskMatch ? "markdown-task-list-item" : undefined} key={`${keyPrefix}-list-${blockIndex}-${items.length}`}>
-            {taskMatch && <span className={`markdown-task-checkbox ${taskMatch[1].toLowerCase() === "x" ? "is-complete" : "is-open"}`} role="img" aria-label={taskMatch[1].toLowerCase() === "x" ? "Completed" : "Not completed"}>{taskMatch[1].toLowerCase() === "x" ? "✓" : ""}</span>}
-            {renderInline(itemContent, `${keyPrefix}-list-inline-${blockIndex}-${items.length}`)}
-          </li>,
-        );
-        index += 1;
-      }
-      blocks.push(
-        ordered
-          ? <ol start={start === 1 ? undefined : start} key={`${keyPrefix}-block-${blockIndex}`}>{items}</ol>
-          : <ul key={`${keyPrefix}-block-${blockIndex}`}>{items}</ul>,
-      );
+    const parsedList = renderMarkdownList(lines, index, `${keyPrefix}-list-${blockIndex}`);
+    if (parsedList) {
+      blocks.push(parsedList.element);
+      index = parsedList.nextIndex;
       blockIndex += 1;
       continue;
     }
