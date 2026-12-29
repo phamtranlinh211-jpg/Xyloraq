@@ -188,7 +188,7 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Configured accounts/);
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Available models/);
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Personal Xyloraq workspace/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Local-first/);
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Local history · Requests go to the selected AI provider when sent/);
   findButton(openTree, "Open AI accounts").props.onClick();
   findButton(openTree, "Open Projects").props.onClick();
   assert.equal(calls.navigated.at(-2), "accounts");

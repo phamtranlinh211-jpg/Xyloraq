@@ -2917,3 +2917,8 @@ Không hiển thị cloud profile, subscription, usage quota, tên/email ngườ
 
 - [x] Renamed the provider metric to Configured accounts because the source field proves a saved credential, not a live network connection.
 - [x] Reworded the privacy footer: conversation history is stored locally, but message content is sent to the selected AI provider when the user sends a request.
+
+
+## Profile copy — test contract correction (29/12/2026)
+
+Quality #1133 failed one component assertion because it still searched for the old "Local-first" footer after the UI was intentionally changed to disclose that requests are sent to the selected AI provider. The runtime copy was correct; 22 other component tests passed. Updated the assertion to match the exact disclosure text. No application logic changed.

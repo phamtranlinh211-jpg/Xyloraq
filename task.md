@@ -3016,3 +3016,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Preserved explicit process consent, trust/revoke controls, enable/disable state and Preview actions.
 - [x] Added pure unit coverage for MCP server search by name, executable and transport.
 - [ ] Windows WebView2 visual/keyboard verification and 100/125/150% DPI screenshots remain open.
+
+
+### P7 profile copy CI correction (29/12/2026)
+
+- [x] Updated the profile component test to assert the transparent provider data-flow footer rather than the retired Local-first-only wording.
+- [ ] Re-run Quality and Windows source verification on the correction commit.
