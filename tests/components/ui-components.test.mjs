@@ -184,7 +184,7 @@ test("Search Palette labels its dialog, input, results and groups and routes sel
   const status = findElement(tree, (element) => element.props.role === "status", "polite search result announcement");
   const results = elements.filter((element) => element.type === "button" && element.props["data-search-result"] === true);
 
-  assert.equal(dialog.props["aria-modal"], true);
+  assert.equal(dialog.props["aria-modal"], "true");
   assert.match(dialog.props["aria-describedby"], /search-result-announcement/);
   assert.equal(input.props["aria-label"], "Search pages, projects, conversations and actions");
   assert.match(input.props["aria-describedby"], /search-keyboard-help/);
@@ -470,7 +470,7 @@ test("Focus restoration rejects invalid targets and uses a valid fallback", () =
 });
 
 
-test("Agent Tasks renders an accessible empty state and a closed task-creation disclosure", () => {
+test("Agent Tasks requires native runtime before exposing task controls", () => {
   const markup = renderToStaticMarkup(React.createElement(AgentTasksPage, {
     projects: [],
     models: [],
@@ -479,12 +479,9 @@ test("Agent Tasks renders an accessible empty state and a closed task-creation d
     onToast: () => {},
   }));
 
-  assert.match(markup, /No tasks yet/);
-  assert.match(markup, /aria-expanded="false"/);
-  assert.match(markup, /aria-controls="agent-task-create-form"/);
-  assert.match(markup, /id="agent-task-create-form"[^>]*hidden=""/);
-  assert.match(markup, /id="agent-task-create-title"/);
-  assert.match(markup, /Create a project first; tasks are always scoped to a project\./);
+  assert.match(markup, /Native runtime required/);
+  assert.match(markup, /Open Xyloraq as a Windows desktop app/);
+  assert.doesNotMatch(markup, /agent-task-create-form|aria-expanded=/);
 });
 
 test("Skills renders inactive, empty, warning and trust/preview states", () => {
@@ -532,7 +529,9 @@ test("Skills renders inactive, empty, warning and trust/preview states", () => {
     loading: false,
   }));
   assert.match(unavailableMarkup, /Skills require the desktop app/);
-  assert.doesNotMatch(unavailableMarkup, /Scan folders/);
+  assert.match(unavailableMarkup, /<button type="button" class="primary-button" disabled="">/);
+  assert.match(unavailableMarkup, /Scan folders<\/button>/);
+  assert.match(unavailableMarkup, /aria-label="Search skills" disabled=""/);
 
   const loadErrorMarkup = renderToStaticMarkup(React.createElement(SkillsPanel, {
     ...baseProps,
@@ -632,7 +631,7 @@ test("Dialog keyboard helpers dismiss Escape and trap Tab at focus boundaries", 
     focusCount: 0,
     focus() { this.focusCount += 1; },
     querySelectorAll(selector) {
-      assert.match(selector, /button:not\\(\\[disabled\\]\\)/);
+      assert.match(selector, /button:not\(\[disabled\]\)/);
       return members;
     },
     contains(element) { return members.includes(element); },
@@ -845,7 +844,7 @@ test("Projects keeps its creation disclosure target mounted and linked to its he
     loadStatus: "error",
     loadError: "Project database unavailable",
   }));
-  assert.match(errorMarkup, /Projects couldn't be loaded/);
+  assert.match(errorMarkup, /Projects couldn&#x27;t be loaded/);
   assert.match(errorMarkup, /Project database unavailable/);
   assert.match(errorMarkup, /Retry loading projects/);
 
@@ -895,7 +894,7 @@ test("Library keeps file references metadata-only in empty and populated states"
     loadStatus: "error",
     loadError: "Library database unavailable",
   }));
-  assert.match(errorMarkup, /Library couldn't be loaded/);
+  assert.match(errorMarkup, /Library couldn&#x27;t be loaded/);
   assert.match(errorMarkup, /Library database unavailable/);
   assert.match(errorMarkup, /Retry loading Library/);
 
