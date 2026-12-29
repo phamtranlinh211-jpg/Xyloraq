@@ -2,7 +2,7 @@
 
 **Xyloraq** is a Windows-first AI desktop workspace built with Tauri 2, Rust, React and TypeScript. It combines a Codex-like chat workspace with multiple AI providers, local projects, an approval-controlled agent foundation and a user-operated developer terminal.
 
-> **Current source version: 1.0.0 — Stable Release Candidate source snapshot.** The package, Cargo and Tauri manifests are synchronized to `1.0.0`, and the signed release workflow accepts only the exact `v1.0.0` tag. Both `package-lock.json` and `src-tauri/Cargo.lock` are committed and validated. Windows CI run #101 completed successfully on 2026-12-27: Rust formatting/tests/Clippy, `npm ci`, frontend build, Tauri Windows build, installer packaging and artifact upload all passed. The uploaded preview ZIP contains both NSIS and MSI installers and was downloaded and checksum-verified; both installers are **unsigned**. This is not a published or verified Stable Release: 0.8.x Computer Control Windows acceptance, protected signing configuration, signed NSIS/MSI execution and clean-VM updater tests remain open. Do not publish the `v1.0.0` tag until strict readiness and the protected signing workflow pass with owner-provisioned credentials.
+> **Current source version: 1.0.0 — Stable Release Candidate source snapshot, not a public Stable Release.** On 2026-12-29, the latest main commit at validation time passed Quality checks #1069, Format Rust sources #937 and Windows build #1081. The Windows job built both NSIS and MSI installers, generated an SPDX 2.3 SBOM, finalized SHA-256 checksums, created GitHub/Sigstore build-provenance attestations for the installer bundle and SBOM attestations for each installer, then uploaded artifact [Xyloraq-v1.0.0-Windows-Installers](https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52517665888/artifacts/18144286055). The downloaded bundle and all four manifest-listed file hashes were independently verified. **Important distinction:** the bundle's `START-HERE.txt` marks both Windows installers `NotSigned` (no Authenticode signature); Sigstore provenance/SBOM attestations do not replace Windows code signing. The release-readiness report remains blocked: native Computer Control acceptance, the manual Windows WebView2 E2E run, protected signing environment/material, clean-VM install and updater interruption/recovery are still open. Do not publish the `v1.0.0` Stable tag until those gates have real evidence.
 
 ## 1. Current capabilities
 
@@ -100,7 +100,6 @@ The informational verifier reports unresolved release prerequisites. The `--stri
 From the repository root in PowerShell:
 
 ```powershell
-npm ci
 npm ci
 npm run tauri:dev
 ```

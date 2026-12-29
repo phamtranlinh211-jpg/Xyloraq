@@ -2721,3 +2721,23 @@ Acceptance:
 - [x] Quote the supplier scalar in .syft.yaml; the literal Organization: value contains a colon and must be quoted to remain valid YAML.
 - [x] Extend check-release-readiness.mjs to reject an unquoted supplier and add a negative fixture in test-release-readiness.mjs.
 - [!] The failing Windows build at commit 4bfe2c90 passed source guards, Rust tests/Clippy, component contracts, TypeScript/Vite build and NSIS/MSI packaging, then failed only when Syft parsed .syft.yaml (line 4: mapping values are not allowed). Re-run CI after this repair; SBOM generation, checksum finalization and provenance attestations remain unverified until a new Windows build passes.
+
+## Consolidated CI and Windows artifact verification — 29/12/2026
+
+- [x] Quality checks #1069 passed for commit `0caf969ba53b2d827066e7edd050fc8b7bd158b3`, including source guards and negative fixtures, component tests, release/security checks and the TypeScript/Vite build.
+- [x] Format Rust sources #937 passed for the same commit.
+- [x] Windows build #1081 passed all job steps: Rust formatting, Rust unit/integration tests, Clippy, frontend component tests/build, NSIS/MSI build and packaging, SPDX SBOM generation, checksum finalization, build-provenance/SBOM attestations and artifact upload.
+- [x] Downloaded artifact `Xyloraq-v1.0.0-Windows-Installers` (ID `18144286055`, 18,372,367 bytes; archive SHA-256 `fccf719597ad7cc67f7bd6796b302b73e1a7ac620ed11887eb5910ba3f9b22e7`). ZIP contains NSIS, MSI, SPDX 2.3 SBOM, SHA256SUMS and START-HERE. Independently recalculated all four SHA-256 values listed in SHA256SUMS; all match.
+- [x] GitHub Actions logs record build-provenance attestation for five bundle subjects (attestation [88359102](https://github.com/phamtranlinh211-jpg/Xyloraq/attestations/88359102)) and SBOM attestations for NSIS ([88359127](https://github.com/phamtranlinh211-jpg/Xyloraq/attestations/88359127)) and MSI ([88359155](https://github.com/phamtranlinh211-jpg/Xyloraq/attestations/88359155)).
+- [!] The two installers are still Authenticode **NotSigned**, as explicitly stated in artifact `START-HERE.txt`. Sigstore attestations authenticate build provenance/SBOM; they are not the Windows executable signature.
+- [!] The release-readiness JSON emitted by CI remains `blocked`: Computer Control Windows acceptance; protected signed-release environment/reviewers and owner-held signing material; signed NSIS/MSI release execution; clean-VM installer/updater-channel tests; and updater interruption/recovery.
+- [!] P5 contains 25 authored manual Windows E2E journeys, but the `Manual Tauri E2E` workflow is `workflow_dispatch` only and has no run result for this commit. Those journeys, axe reports, WebView2 interaction, Narrator, forced colors and DPI 100/125/150% are not accepted yet.
+- [!] Runtime-only Agent crash/unknown-side-effect recovery, real external provider accounts, MCP disconnect races, Computer Control, database restore apply/rollback and updater recovery still require Windows acceptance; source contracts and the successful build do not prove those workflows.
+- [~] CI review identified two non-fatal Rust warnings. This commit narrows the test-only `ModelCapabilities::text_streaming` helper to `cfg(test)` and removes an assignment immediately before the Windows terminal monitor exits. Their warning-free status awaits the next CI logs.
+
+Evidence:
+- Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52517665888
+- Quality checks: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52517665974
+- Rust formatting: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52517665954
+- Manual E2E entry point: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/workflows/tauri-e2e.yml
+- Artifact: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52517665888/artifacts/18144286055

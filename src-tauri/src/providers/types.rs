@@ -72,6 +72,7 @@ impl ModelCapabilities {
         }
     }
 
+    #[cfg(test)]
     pub fn text_streaming() -> Self {
         Self {
             text_input: Some(true),

@@ -731,7 +731,6 @@ fn create_session_sync(
                             if let Err(error) = monitor_session.process_guard.terminate() {
                                 terminal_status = "failed".to_string();
                                 if !termination_warning_sent {
-                                    termination_warning_sent = true;
                                     emit_event(&monitor_app, TerminalEvent {
                                         session_id: monitor_session_id.clone(),
                                         event_type: "warning".to_string(),

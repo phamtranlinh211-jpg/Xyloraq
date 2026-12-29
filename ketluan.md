@@ -2611,3 +2611,34 @@ P5 hiện có **20 component/logic/SSR contracts và 23 hành trình E2E đã vi
 - Log Syft 1.54.0 báo invalid application config, YAML line 4: mapping values are not allowed in this context. Nguyên nhân xác định từ .syft.yaml: supplier: Organization: phamtranlinh211-jpg có dấu hai chấm nhưng không được quote.
 
 Đã sửa source bằng cách quote supplier scalar, đồng thời thêm guard trong release-readiness và negative fixture để ngăn lỗi YAML này quay lại. Chưa có kết quả CI sau bản sửa tại thời điểm ghi chú này; chưa được kết luận SBOM/checksum/provenance đã chạy thành công. Manual Windows E2E, signed-release secrets/certificates, clean-VM updater/install và DPI/Narrator acceptance vẫn là các mục cần bằng chứng riêng.
+
+## Kết quả kiểm tra tổng hợp CI và artifact Windows — 29/12/2026
+
+Đã kiểm tra lại main ở commit `0caf969ba53b2d827066e7edd050fc8b7bd158b3`:
+
+- Quality checks #1069: **success**.
+- Format Rust sources #937: **success**.
+- Windows build #1081: **success**, toàn bộ các bước trong job hoàn tất, bao gồm Rust unit/integration tests, Clippy, component tests, TypeScript/Vite build, đóng gói NSIS/MSI, tạo SBOM, checksum và attestations.
+
+Artifact Windows ID `18144286055`, dung lượng 18,372,367 bytes, gồm:
+- `Xyloraq_1.0.0_x64-setup.exe` — SHA-256: `b03f614ba4b7d17275a8218db3eba625ddb83b1c06e23b298061cf5c523333d3`.
+- `Xyloraq_1.0.0_x64_en-US.msi` — SHA-256: `dfe2c6932df4d9abbaa05254ccd9f337135f933890d516c366526353bce3778c`.
+- `xyloraq-v1.0.0.spdx.json` — SPDX 2.3, 641 packages.
+- `SHA256SUMS.txt` và `START-HERE.txt`.
+
+Đã tải ZIP, đọc manifest và tự tính lại SHA-256 cho cả bốn file được kê trong manifest; tất cả đều trùng khớp. Archive digest: `fccf719597ad7cc67f7bd6796b302b73e1a7ac620ed11887eb5910ba3f9b22e7`.
+
+GitHub Actions log xác nhận build-provenance attestation ký bằng chứng thư Sigstore cho 5 subjects (https://github.com/phamtranlinh211-jpg/Xyloraq/attestations/88359102), cùng SBOM attestation cho NSIS (https://github.com/phamtranlinh211-jpg/Xyloraq/attestations/88359127) và MSI (https://github.com/phamtranlinh211-jpg/Xyloraq/attestations/88359155). Đây là provenance/SBOM attestations, **không phải Authenticode code-signing**. `START-HERE.txt` ghi rõ NSIS và MSI hiện `NotSigned`.
+
+CI readiness report vẫn trả `status: blocked`. Các blocker: Computer Control Windows acceptance; chưa có protected GitHub signing environment/reviewer rules và signing material do repo owner cung cấp; signed NSIS/MSI release workflow chưa được chạy/duyệt; clean-VM install và updater-channel tests; updater interruption/recovery.
+
+25 hành trình E2E thủ công Windows đã có source nhưng workflow `tauri-e2e.yml` chỉ chạy thủ công qua `workflow_dispatch`, và chưa có kết quả chạy cho commit trên. Chưa xác minh Windows WebView2 runtime, Narrator, forced-colors, DPI 100/125/150%, Agent crash recovery, provider thật, MCP race, Computer Control, restore apply/rollback hoặc updater recovery. Không đánh dấu những mục này là hoàn tất.
+
+Cũng đã xử lý hai cảnh báo source Rust được log ghi nhận: helper `text_streaming` chỉ còn compile cho test; bỏ assignment `termination_warning_sent = true` ở nhánh Windows mà ngay sau đó thoát monitor loop. CI của commit kế tiếp cần xác nhận hai cảnh báo đã hết.
+
+Links:
+- Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52517665888
+- Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52517665974
+- Rust format: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52517665954
+- Artifact: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52517665888/artifacts/18144286055
+- Manual E2E: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/workflows/tauri-e2e.yml
