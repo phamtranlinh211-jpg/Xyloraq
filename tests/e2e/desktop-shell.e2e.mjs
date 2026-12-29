@@ -542,6 +542,38 @@ describe("Xyloraq desktop shell", () => {
   });
 
   
+  it("loads Projects and Library states before showing empty-data messages", async () => {
+    const projectsNavigation = await $('button[aria-label="Projects"]');
+    await projectsNavigation.click();
+    const projectsSurface = await $(".projects-page-content");
+    await projectsSurface.waitForDisplayed();
+    const initialProjectsBusy = await projectsSurface.getAttribute("aria-busy");
+    if (initialProjectsBusy === "true") {
+      assert.equal(await projectsSurface.$('[role="status"][aria-live="polite"]').isDisplayed(), true);
+      assert.equal(await $("h3=No projects yet").isExisting(), false);
+    }
+    await browser.waitUntil(async () => (await projectsSurface.getAttribute("aria-busy")) === "false", {
+      timeout: 15_000,
+      timeoutMsg: "Projects did not finish their initial workspace load.",
+    });
+    await expectNoAxeViolations(".projects-page-content", "Projects after workspace hydration");
+
+    const libraryNavigation = await $('button[aria-label="Library"]');
+    await libraryNavigation.click();
+    const librarySurface = await $(".library-page-content");
+    await librarySurface.waitForDisplayed();
+    const initialLibraryBusy = await librarySurface.getAttribute("aria-busy");
+    if (initialLibraryBusy === "true") {
+      assert.equal(await librarySurface.$('[role="status"][aria-live="polite"]').isDisplayed(), true);
+      assert.equal(await $("h3=Your library starts here").isExisting(), false);
+    }
+    await browser.waitUntil(async () => (await librarySurface.getAttribute("aria-busy")) === "false", {
+      timeout: 15_000,
+      timeoutMsg: "Library did not finish its initial workspace load.",
+    });
+    await expectNoAxeViolations(".library-page-content", "Library after workspace hydration");
+  });
+
   it("passes axe WCAG A/AA checks for the idle Chat workspace", async () => {
     const chatNavigation = await $('button[aria-label="New conversation"]');
     await chatNavigation.waitForClickable();
