@@ -363,6 +363,10 @@ export default function ChatWorkspace({
                         actionMenuButtonRef.current?.focus();
                         return;
                       }
+                      if (event.key === "Tab") {
+                        setActionMenuOpen(false);
+                        return;
+                      }
                       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
                       const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
                       if (!items.length) return;
