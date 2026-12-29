@@ -1370,7 +1370,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'Light and dark primary, muted, faint and accent-strong text tokens must achieve at least 4.5:1 against all six configured application surfaces.');
   requireCheck(styles.includes('var(--focus-ring)') && styles.includes(':focus-visible'),
     'Shared controls must retain the semantic keyboard focus ring.');
-  requireCheck(styles.includes('.version-pill') && styles.includes('font: 600 var(--type-metadata) var(--font-family-sans);')
+  requireCheck(styles.includes('.version-pill { padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; color: var(--text-faint); font: 600 var(--type-metadata) var(--font-family-sans); letter-spacing: .2px; }')
     && styles.includes('.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: var(--type-metadata);')
     && styles.includes('.computer-approval-preview') && styles.includes('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);'),
     'Visible version, eyebrow and Computer Control approval text must use the shared readable metadata type token.');
