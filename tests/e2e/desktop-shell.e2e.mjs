@@ -681,6 +681,10 @@ describe("Xyloraq desktop shell", () => {
         timeoutMsg: "New task disclosure did not open.",
       });
       await createForm.waitForDisplayed();
+      await browser.waitUntil(async () => await browser.execute(() => document.activeElement?.id === "agent-task-project"), {
+        timeout: 5_000,
+        timeoutMsg: "Opening the New task form did not focus its first required field.",
+      });
       await expectNoAxeViolations("#agent-task-create-form", "Task creation form open");
       assert.equal(await createForm.$("button=Create task").isEnabled(), false, "Task creation must remain disabled until the required inputs are supplied.");
       await createForm.$("button=Cancel").click();
@@ -689,6 +693,10 @@ describe("Xyloraq desktop shell", () => {
         timeoutMsg: "Cancel did not close the New task disclosure.",
       });
       assert.equal(await createForm.isDisplayed(), false);
+      await browser.waitUntil(async () => await browser.execute(() => document.activeElement?.getAttribute("aria-controls") === "agent-task-create-form"), {
+        timeout: 5_000,
+        timeoutMsg: "Closing the New task form did not restore focus to its trigger.",
+      });
     }
   });
 
