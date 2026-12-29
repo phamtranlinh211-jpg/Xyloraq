@@ -1476,6 +1476,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatHistory.includes('assistantIndex !== messages.length - 1')
     && chatHistory.includes('targetAssistant.status !== "error"')
     && chatHistory.includes('originalUserMessage.content !== content')
+    && chatHistory.includes('!retriedTurnIds.has(message.id)')
     && chatHistory.includes('.slice(-48)')
     && chatHistory.includes('return null;')
     && componentTests.includes('test("Chat exposes copy actions and a retry action for the latest failed response"')
