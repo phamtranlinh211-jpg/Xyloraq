@@ -536,6 +536,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
           active={tab === "skills"}
           skills={skills}
           busy={busy}
+          loading={skillsBusy}
           scanWarnings={scanWarnings}
           preview={skillPreview}
           onScan={scanSkills}
