@@ -80,6 +80,13 @@ function validate(source) {
     && source.settings.includes('"export_diagnostics"')
     && source.settings.includes("Diagnostics report preview"),
   "Settings must preview the report and request a separate explicit confirmation before export.");
+  requireCheck(source.e2eSpec.includes('backs up, verifies, stages and cancels a disposable SQLite restore and checks Preview diagnostics')
+    && source.e2eSpec.includes('get_diagnostics_preview')
+    && source.e2eSpec.includes('releaseChannel, "preview"')
+    && source.e2eSpec.includes('providerConnectivity, "not_probed"')
+    && source.e2eSpec.includes('export_diagnostics", { confirmed: false }')
+    && source.e2eSpec.includes('updaterCheck.isEnabled(), false'),
+  "The Windows native journey must validate Preview channel metadata, truthful not-probed states, unconfirmed-export rejection and disabled Preview updater access.");
   requireCheck(source.diagnostics.includes("pub fn record_ui_action")
     && source.diagnostics.includes("const MAX_UI_EVENTS_PER_MINUTE: u32 = 90;")
     && source.diagnostics.includes('"navigate" | "new_chat" | "chat_submit" | "stop_generation"')
@@ -200,6 +207,7 @@ function validate(source) {
 
 const source = {
   frontend: read("src/App.tsx"),
+  e2eSpec: read("tests/e2e/desktop-shell.e2e.mjs"),
   diagnostics: read("src-tauri/src/diagnostics.rs"),
   agent: read("src-tauri/src/agent.rs"),
   workspace: read("src-tauri/src/workspace.rs"),
@@ -227,6 +235,8 @@ if (process.argv.includes("--self-test")) {
     ["preview reports provider connectivity without probing", { ...source, diagnostics: source.diagnostics.replace('provider_connectivity: "not_probed"', 'provider_connectivity: "connected"') }],
     ["diagnostics export bypasses explicit confirmation", { ...source, diagnostics: source.diagnostics.replace("if !confirmed", "if false && !confirmed") }],
     ["Settings exports without user confirmation", { ...source, settings: source.settings.replace("window.confirm(", "window.alert(") }],
+    ["P6 E2E permits Diagnostics export without explicit confirmation", { ...source, e2eSpec: source.e2eSpec.replace('export_diagnostics", { confirmed: false }', '') }],
+    ["P6 E2E does not verify Preview updater is disabled", { ...source, e2eSpec: source.e2eSpec.replace('updaterCheck.isEnabled(), false', '') }],
     ["React UI events send page/user content rather than an action enum", { ...source, frontend: source.frontend.replace('recordUiEvent("navigate")', 'recordUiEvent(window.location.href as UiDiagnosticAction)') }],
     ["UI diagnostics no longer enforces a per-minute rate limit", { ...source, diagnostics: source.diagnostics.replace('if rate_limit.1 >= MAX_UI_EVENTS_PER_MINUTE', 'if false') }],
     ["Agent MCP tool events are not tracked", { ...source, mcp: source.mcp.replace('track_async("mcp", "agent_tool_execute"', 'track_async("mcp", "agent_tool_call"') }],
