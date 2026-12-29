@@ -6,6 +6,9 @@ import PageEmptyState from "./PageEmptyState";
 export interface LibraryPageProps {
   active: boolean;
   attachments: AttachmentRecord[];
+  loadStatus: "loading" | "ready" | "unavailable" | "error";
+  loadError: string | null;
+  onRetryLoad: () => Promise<void>;
   onToast: (message: string) => void;
   onImportFiles: () => Promise<void>;
   onRemoveAttachment: (attachmentId: string) => Promise<void>;
@@ -14,6 +17,9 @@ export interface LibraryPageProps {
 export default function LibraryPage({
   active,
   attachments,
+  loadStatus,
+  loadError,
+  onRetryLoad,
   onToast,
   onImportFiles,
   onRemoveAttachment,
@@ -43,10 +49,28 @@ export default function LibraryPage({
   return (
     <>
       <div className="section-toolbar">
-        <div className="toolbar-label">{attachments.length} library item{attachments.length === 1 ? "" : "s"} · Metadata only</div>
-        <button className="secondary-button" type="button" onClick={() => void importFiles()} disabled={libraryBusy}><Plus size={15} /> {libraryBusy ? "Opening..." : "Add files"}</button>
+        <div className="toolbar-label">{loadStatus === "loading" ? "Loading library metadata…" : loadStatus === "error" ? "Library unavailable" : `${attachments.length} library item${attachments.length === 1 ? "" : "s"} · Metadata only`}</div>
+        <button className="secondary-button" type="button" onClick={() => void importFiles()} disabled={libraryBusy || loadStatus !== "ready"}><Plus size={15} /> {libraryBusy ? "Opening..." : "Add files"}</button>
       </div>
-      {attachments.length ? (
+      {loadStatus === "loading" ? (
+        <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
+          <BookOpen size={15} aria-hidden="true" /> Loading local Library metadata…
+        </div>
+      ) : loadStatus === "unavailable" ? (
+        <PageEmptyState
+          icon={<BookOpen size={23} />}
+          title="Library requires the desktop app"
+          description="Local file references are available in the installed Xyloraq desktop application."
+        />
+      ) : loadStatus === "error" ? (
+        <PageEmptyState
+          icon={<BookOpen size={23} />}
+          title="Library couldn't be loaded"
+          description={loadError || "Xyloraq could not read the saved file references. Original files have not been changed."}
+        >
+          <button className="secondary-button" type="button" onClick={() => void onRetryLoad()}>Retry loading Library</button>
+        </PageEmptyState>
+      ) : attachments.length ? (
         <div className="library-list">
           {attachments.map((file) => (
             <article className="library-file-row" key={file.id}>
@@ -63,7 +87,7 @@ export default function LibraryPage({
           title="Your library starts here"
           description="Add documents and source files. This version stores local file references and metadata only; files are not copied, indexed or uploaded to an AI provider."
         >
-          <button className="secondary-button" type="button" onClick={() => void importFiles()} disabled={libraryBusy}><Plus size={15} /> Add files</button>
+          <button className="secondary-button" type="button" onClick={() => void importFiles()} disabled={libraryBusy || loadStatus !== "ready"}><Plus size={15} /> Add files</button>
         </PageEmptyState>
       )}
       <div className="feature-strip">
