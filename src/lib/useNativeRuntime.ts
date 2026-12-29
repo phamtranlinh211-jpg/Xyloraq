@@ -19,6 +19,8 @@ interface UseNativeRuntimeOptions {
   setRuntimeInfo: Dispatch<SetStateAction<NativeRuntimeInfo | null>>;
   setProviderStatus: Dispatch<SetStateAction<ProviderStatus | null>>;
   setStorageStatus: Dispatch<SetStateAction<StorageStatus | null>>;
+  setWorkspaceLoadStatus: Dispatch<SetStateAction<"loading" | "ready" | "unavailable" | "error">>;
+  setWorkspaceLoadError: Dispatch<SetStateAction<string | null>>;
   setProjects: Dispatch<SetStateAction<ProjectRecord[]>>;
   setConversations: Dispatch<SetStateAction<ConversationSummary[]>>;
   setAttachments: Dispatch<SetStateAction<AttachmentRecord[]>>;
@@ -34,6 +36,8 @@ export function useNativeRuntime({
   setRuntimeInfo,
   setProviderStatus,
   setStorageStatus,
+  setWorkspaceLoadStatus,
+  setWorkspaceLoadError,
   setProjects,
   setConversations,
   setAttachments,
@@ -50,13 +54,21 @@ export function useNativeRuntime({
       let invoke: typeof import("@tauri-apps/api/core").invoke;
       try {
         const core = await import("@tauri-apps/api/core");
-        if (!core.isTauri()) return;
+        if (!core.isTauri()) {
+          setWorkspaceLoadStatus("unavailable");
+          setWorkspaceLoadError(null);
+          return;
+        }
         invoke = core.invoke;
         const info = await invokeTyped(invoke, "get_runtime_info", {});
         if (!active) return;
         setRuntimeInfo(info);
-      } catch {
-        if (active) setRuntimeInfo(null);
+      } catch (error) {
+        if (active) {
+          setRuntimeInfo(null);
+          setWorkspaceLoadStatus("error");
+          setWorkspaceLoadError(errorText(error));
+        }
         return;
       }
 
@@ -83,6 +95,8 @@ export function useNativeRuntime({
         setProjects(projectList);
         setConversations(conversationList);
         setAttachments(attachmentList);
+        setWorkspaceLoadError(null);
+        setWorkspaceLoadStatus("ready");
 
         const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);
 
@@ -109,8 +123,11 @@ export function useNativeRuntime({
         setWorkspaceRestoreComplete(true);
       } catch (error) {
         if (active) {
+          const message = errorText(error);
           setStorageStatus(null);
-          onToast(`Local storage could not be initialized: ${errorText(error)}`);
+          setWorkspaceLoadError(message);
+          setWorkspaceLoadStatus("error");
+          onToast(`Local storage could not be initialized: ${message}`);
         }
       }
 
@@ -149,6 +166,8 @@ export function useNativeRuntime({
     setProviderStatus,
     setRuntimeInfo,
     setStorageStatus,
+    setWorkspaceLoadStatus,
+    setWorkspaceLoadError,
     setWorkspaceRestoreComplete,
   ]);
 }
