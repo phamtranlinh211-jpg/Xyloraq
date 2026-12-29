@@ -1218,6 +1218,144 @@ describe("Xyloraq desktop shell", () => {
     }
   });
 
+  it("backs up, verifies, stages and cancels a disposable SQLite restore and checks Preview diagnostics", async function () {
+    this.timeout(120_000);
+    const fixtureRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-database-e2e-"));
+    const backupPath = path.join(fixtureRoot, "xyloraq-e2e-backup.sqlite3");
+    const dialogHelper = path.resolve("tests/fixtures/complete-windows-file-dialog.ps1");
+
+    function completeNativeFileDialog(title, targetPath) {
+      execFileSync("powershell.exe", [
+        "-NoProfile",
+        "-NoLogo",
+        "-STA",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        dialogHelper,
+        "-DialogTitle",
+        title,
+        "-FilePath",
+        targetPath,
+      ], {
+        windowsHide: true,
+        stdio: "pipe",
+        timeout: 25_000,
+      });
+    }
+
+    try {
+      const settingsButton = await $('button[aria-label="Local profile and settings"]');
+      await settingsButton.waitForClickable();
+      await settingsButton.click();
+      const settingsPage = await $(".settings-layout");
+      await settingsPage.waitForDisplayed();
+
+      const diagnosticsPreview = await invokeNativeCommand("get_diagnostics_preview", {});
+      assert.equal(diagnosticsPreview.releaseChannel, "preview");
+      assert.equal(diagnosticsPreview.updaterConfigured, false);
+      assert.equal(diagnosticsPreview.storage.integrityCheck, "not_run");
+      assert.equal(diagnosticsPreview.providerConnectivity, "not_probed");
+      assert.deepEqual(diagnosticsPreview.privacy, {
+        userContentIncluded: false,
+        credentialsIncluded: false,
+        filesystemPathsIncluded: false,
+        automaticUploadEnabled: false,
+      });
+      await assert.rejects(
+        () => invokeNativeCommand("export_diagnostics", { confirmed: false }),
+        /Explicit confirmation is required/,
+        "Diagnostics export must reject an unconfirmed request before opening a file dialog.",
+      );
+
+      const updaterCheck = await $("button=Check for updates");
+      assert.equal(await updaterCheck.isEnabled(), false, "Preview builds without signing configuration must not query the Stable update feed.");
+      await $("button=Preview report").click();
+      const previewCard = await $('[aria-label="Diagnostics report preview"]');
+      await previewCard.waitForDisplayed();
+      const previewJson = await previewCard.$("pre").getText();
+      assert.match(previewJson, /"releaseChannel": "preview"/);
+      assert.match(previewJson, /"integrityCheck": "not_run"/);
+      assert.match(previewJson, /"providerConnectivity": "not_probed"/);
+      assert.match(previewJson, /"automaticUploadEnabled": false/);
+      await previewCard.$("button=Close preview").click();
+      await previewCard.waitForDisplayed({ reverse: true });
+
+      await $("button=Check integrity").click();
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("Database integrity check passed"))
+      ), {
+        timeout: 20_000,
+        timeoutMsg: "The live SQLite integrity check did not return a clean result on the disposable Windows runner.",
+      });
+
+      await $("button=Create backup").click();
+      completeNativeFileDialog("Save Xyloraq database backup", backupPath);
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("Database backup created and verified"))
+      ), {
+        timeout: 20_000,
+        timeoutMsg: "The native backup flow did not report a verified database snapshot.",
+      });
+      const backupBytes = await readFile(backupPath);
+      assert.equal(
+        backupBytes.subarray(0, 16).toString("binary"),
+        "SQLite format 3\u0000",
+        "The backup destination must contain a standalone SQLite database.",
+      );
+
+      await $("button=Verify backup").click();
+      completeNativeFileDialog("Verify a Xyloraq database backup", backupPath);
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("Backup verification passed"))
+      ), {
+        timeout: 20_000,
+        timeoutMsg: "The selected SQLite backup did not pass migration/integrity verification.",
+      });
+
+      await $("button=Restore backup").click();
+      completeNativeFileDialog("Choose a verified Xyloraq database backup", backupPath);
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("Restore staged successfully"))
+      ), {
+        timeout: 20_000,
+        timeoutMsg: "The verified backup was not staged for next-start restore.",
+      });
+      const storage = await invokeNativeCommand("get_storage_status", {});
+      const stagedPath = storage.databasePath + ".restore-pending.sqlite3";
+      const stagedBytes = await readFile(stagedPath);
+      assert.equal(
+        stagedBytes.subarray(0, 16).toString("binary"),
+        "SQLite format 3\u0000",
+        "The staged restore must be a standalone SQLite snapshot before cancellation.",
+      );
+
+      await $("button=Cancel staged restore").click();
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("staged database restore was cancelled"))
+      ), {
+        timeout: 15_000,
+        timeoutMsg: "Cancel staged restore did not remove the pending restore candidate.",
+      });
+      await assert.rejects(
+        () => readFile(stagedPath),
+        { code: "ENOENT" },
+        "Cancelling restore must remove the staged candidate without changing the active database.",
+      );
+
+      await $("button=Check integrity").click();
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("Database integrity check passed"))
+      ), {
+        timeout: 20_000,
+        timeoutMsg: "The active SQLite database did not remain valid after staging and cancelling restore.",
+      });
+    } finally {
+      await invokeNativeCommand("cancel_staged_database_restore", {}).catch(() => undefined);
+      await rm(fixtureRoot, { recursive: true, force: true });
+    }
+  });
+
   it("denies and executes one-shot Agent file approvals without replaying completed actions", async () => {
     this.timeout(45_000);
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-agent-approval-e2e-"));
