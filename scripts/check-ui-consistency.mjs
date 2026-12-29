@@ -939,8 +939,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTests.includes('trapDialogTab(backwardFromFirst'),
     'Terminal, MCP and Search Palette must share deterministic Escape/Tab dialog keyboard helpers with direct boundary tests.');
     requireCheck(componentTestCommand === "node --test tests/components/*.test.mjs"
-    && componentTestRuntime.includes('import * as ts from "typescript"')
-    && componentTestRuntime.includes("ts.transpileModule")
+    && componentTestRuntime.includes('from "typescript/sync"')
+    && componentTestRuntime.includes("compiler.transpileModule")
+    && componentTestRuntime.includes("flattenDiagnosticMessage")
     && componentTestRuntime.includes("src/lib/")
     && componentTestRuntime.includes("relativePath.includes(\"..\")")
     && componentTestRuntime.includes("relativePath.startsWith(\"src/components/\")")
@@ -963,7 +964,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTests.includes('resizeHandle.props.onKeyDown')
     && componentTests.includes('test("Search Palette labels its dialog')
     && componentTests.includes('test("Search Palette handles closed and no-result states')
-    && componentTests.includes('test("Agent Tasks renders an accessible empty state')
+    && componentTests.includes('test("Agent Tasks requires native runtime before exposing task controls')
     && componentTests.includes('test("Skills renders inactive, empty, warning and trust/preview states')
     && componentTests.includes('test("Search result model ranks all domains')
     && componentTests.includes("buildSearchPaletteResults")
