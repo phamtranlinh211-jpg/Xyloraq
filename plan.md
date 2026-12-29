@@ -1008,3 +1008,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 ## Release signing — Azure Key Vault HSM path
 
 Use remote Authenticode signing with Relic v8.2.0 and Azure Key Vault rather than exporting a PFX. GitHub Actions obtains Azure access through OIDC. Required owner-side values: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL`, and `WINDOWS_SIGNING_CERT_THUMBPRINT` as Environment variables; updater private key and passphrase remain Environment secrets. Configure the Azure federated identity subject to the exact GitHub Environment and grant Key Vault Certificate User + Crypto User roles. A trusted CA-issued Code Signing certificate is still required; Azure Key Vault/HSM protects the private key but does not itself create public-trust publisher identity.
+
+
+## Release signing — active approach
+
+Use the original Windows PFX signing flow. Configure the `signed-release` GitHub Environment with secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `WINDOWS_CERTIFICATE_PFX_BASE64`, and `WINDOWS_CERTIFICATE_PASSWORD`; configure variable `XYLORAQ_UPDATER_PUBLIC_KEY` and optionally `WINDOWS_TIMESTAMP_URL`. Azure Key Vault, Entra app registration, OIDC federated credentials, and Relic are not part of the active plan. A valid CA-issued Code Signing certificate with its private key in the PFX is still required.
