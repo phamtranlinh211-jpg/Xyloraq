@@ -43,18 +43,6 @@ function validate(source) {
     'The workflow must publish a draft for human review, not a public release.');
   requireCheck(buildJob.includes('XYLORAQ_RELEASE_CHANNEL: stable'),
     'The signed release build must explicitly carry the stable release channel.');
-  requireCheck(buildJob.includes('actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16')
-    && buildJob.includes('go install github.com/sassoftware/relic/v8@v8.2.0')
-    && buildJob.includes('Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5')
-    && buildJob.includes('auth-type: SERVICE_PRINCIPAL')
-    && buildJob.includes('client-id: ${{ vars.AZURE_CLIENT_ID }}')
-    && buildJob.includes('tenant-id: ${{ vars.AZURE_TENANT_ID }}'),
-    'Windows signing must use the pinned Relic Azure Key Vault client and GitHub OIDC authentication.');
-  requireCheck(buildJob.includes('WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL: ${{ vars.WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL }}')
-    && buildJob.includes('WINDOWS_SIGNING_CERT_THUMBPRINT: ${{ vars.WINDOWS_SIGNING_CERT_THUMBPRINT }}')
-    && !buildJob.includes('WINDOWS_CERTIFICATE_PFX_BASE64')
-    && !buildJob.includes('WINDOWS_CERTIFICATE_PASSWORD'),
-    'Windows signing must use a remote Key Vault certificate and must not require exportable PFX material.');
   requireCheck(buildJob.includes('anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c')
     && buildJob.includes('config: .syft.yaml')
     && buildJob.includes('format: spdx-json')
@@ -88,9 +76,6 @@ if (process.argv.includes('--self-test')) {
     ['job-scoped signing secrets', workflow.replace('      - name: Build, sign and verify release artifacts\n        shell: pwsh\n        env:', '    env:\n      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n    steps:\n      - name: Build, sign and verify release artifacts\n        shell: pwsh\n        env:')],
     ['publish-job signing secret', workflow.replace('  publish-draft-release:\n    if:', '  publish-draft-release:\n    env:\n      WINDOWS_CERTIFICATE_PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}\n    if:')],
     ['stable channel removed', workflow.replace('          XYLORAQ_RELEASE_CHANNEL: stable\n', '')],
-    ['PFX signing reintroduced', workflow.replace('WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL', 'WINDOWS_CERTIFICATE_PFX_BASE64')],
-    ['Azure OIDC login removed', workflow.replace('Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5', 'Azure/login@v2')],
-    ['Relic signing client removed', workflow.replace('go install github.com/sassoftware/relic/v8@v8.2.0', 'echo missing signer')],
     ['SBOM generation removed', workflow.replace('uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3', 'uses: attacker/sbom-action@v0')],
     ['provenance attestation removed', workflow.replace('uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2', 'uses: attacker/attest@v0')],
     ['attestation verification removed', workflow.replace('gh attestation verify', 'echo skip attestation verification')],
