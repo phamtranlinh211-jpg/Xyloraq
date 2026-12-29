@@ -2513,3 +2513,30 @@ Giới hạn: hiện có 20 component/logic/SSR test declarations và 18 E2E jou
 Ctrl+K được bổ sung bảy lệnh điều hướng theo trang: Agent Tasks, Terminal, Computer Control, Provider Accounts, Extensions, Settings và Library. Các lệnh gọi callback `navigate` hiện có, không tạo luồng điều hướng thứ hai. `check-ui-consistency.mjs` được bổ sung hợp đồng source và negative fixtures cho các lệnh mới.
 
 Chưa chạy checker/test/build/workflow theo yêu cầu. Các phần polish workflow còn lại của P2 và nghiệm thu hình ảnh, DPI, keyboard/Narrator trên Windows vẫn để trong đợt kiểm tra tổng hợp.
+
+## Tiếp tục P5–P6 — 29/12/2026
+
+### P5 — MCP process lifecycle và tool approval E2E
+
+Đã bổ sung:
+- `tests/fixtures/mcp-echo-server.mjs`: MCP stdio fixture dùng JSON-RPC line protocol. Fixture trả lời initialize/ping/tools/list/tools/call và chỉ cung cấp một tool `echo` có giới hạn input 256 ký tự. Tool chỉ trả lại chuỗi có prefix xác định; không đọc/ghi file, không truy cập mạng, không tạo process con.
+- `tests/e2e/desktop-shell.e2e.mjs`: một journey Windows thủ công mới tạo cấu hình tạm bằng `process.execPath`, mở hộp xem command/argv trước khi chạy, khởi động fixture sau khi người dùng xác nhận, kiểm tra trạng thái connected, Trust, Enable tools, yêu cầu phê duyệt, Allow & run once, xác minh kết quả xác định, Disconnect và xóa cấu hình tạm. Có cleanup để đóng consent dialog nếu journey bị lỗi giữa chừng.
+- `scripts/check-ui-consistency.mjs`: thêm source guard và negative fixture cho lifecycle, tool approval, fixture MCP và các selector collection của WebDriver.
+
+P5 hiện có **20 component/logic/SSR contracts và 19 hành trình E2E đã viết**. Đây là số lượng source, không phải số test đã chạy. Chưa chạy checker, self-test, component test, E2E, axe, build, typecheck, cargo fmt/test/Clippy hoặc workflow. Hộp MCP fixture chỉ xác nhận source coverage; phải chờ Windows WebView2/tauri-driver acceptance để kết luận process thật hoạt động.
+
+### P6 — Trạng thái source và những việc chưa thể nghiệm thu
+
+P6 source đã có logger JSONL giới hạn dung lượng/rotation và metadata allow-list, operation IDs, diagnostics preview/export có confirmation, không tự upload, Preview/Stable channel separation, SPDX SBOM, checksum finalization, provenance/SBOM attestations và xác minh attestation trước khi tạo Stable draft. Diagnostics preview hiện chủ động báo `integrity_check = not_run` và `provider_connectivity = not_probed`; không xem đây là kết quả database/provider đã kiểm tra.
+
+Các việc còn mở được giữ lại như sau:
+
+1. **Lượt kiểm tra tổng hợp:** chạy source guards và negative self-tests, 20 component/logic contracts, Rust unit/integration tests, `cargo fmt`, Clippy, TypeScript/Vite build, security/dependency checks và CI workflows. Chưa chạy trong giai đoạn source authoring này theo quy ước giữ test đến lượt cuối.
+2. **Windows WebView2 acceptance:** chạy đủ 19 Tauri E2E journeys và xem xét artifact; kiểm tra clean-user-profile first launch, resize, persisted preferences, focus/keyboard, system dark/light, Reduced Motion, axe reports, high contrast, Narrator và DPI 100/125/150%. Workflow hiện có chỉ tạo sáu ảnh Settings review; chưa có golden-image/pixel-diff comparator.
+3. **Native flows còn thiếu:** Agent approval/recovery và uncertain-outcome handling; provider connectivity/streaming/timeout với tài khoản thử nghiệm; Terminal PTY/ConPTY process lifecycle, process-tree cleanup và prepared project checks; Computer Control capture/UIA/Stop/approved input trên máy Windows; database backup/verify/restore/cancel và rollback với bản sao dữ liệu dùng riêng cho kiểm thử; updater check/install, interrupted update, rollback và recovery. Không thay các bước này bằng SSR hoặc source guards.
+4. **Stable release evidence:** chưa tạo installer/SBOM/provenance artifacts của lượt phát hành cuối và chưa có kết quả ký/xác minh. Cần owner provision protected GitHub Environment/reviewers, Authenticode certificate, Tauri updater signing private/public key, HTTPS update endpoint/manifest và timestamp configuration. Sau đó cần ký NSIS/MSI, xác minh updater signatures/attestations/checksums, kiểm tra clean Windows VM install/update/uninstall và interrupted-update recovery trước khi coi Stable release sẵn sàng.
+5. **Release/backup compatibility:** xác minh SBOM thực tế khớp đúng installer, provenance subjects khớp artifacts đã ký, checksum manifest được tạo sau SBOM và backup được restore thành công từ schema tương thích. Không dùng source workflow declaration làm bằng chứng artifact hay signature tồn tại.
+
+Các mục trên cần Windows runtime, tài khoản thử nghiệm, dữ liệu backup dùng riêng, hoặc secret/certificate do chủ repository provision. Không tự tạo giả, không dùng dữ liệu thật để thử restore và không đánh dấu hoàn thành khi chưa có log/artifact evidence.
+
+**Kết luận trạng thái:** P5/P6 đã tiến thêm ở source và tài liệu; chưa đóng nghiệm thu. Giữ các mục còn mở trong task/plan cho lượt validation cuối.
