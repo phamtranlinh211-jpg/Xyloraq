@@ -36,6 +36,7 @@ import type {
 } from "./ipcTypes";
 import type {
   AiModel,
+  AttachmentPreview,
   AttachmentRecord,
   ConversationData,
   ConversationSummary,
@@ -122,6 +123,7 @@ export interface TauriCommandMap {
   };
   import_library_files: { args: { projectId: string | null }; result: AttachmentRecord[] };
   remove_attachment: { args: { attachmentId: string }; result: void };
+  read_attachment_preview: { args: { attachmentId: string }; result: AttachmentPreview };
   send_provider_message: { args: { request: ProviderChatRequest }; result: void };
   cancel_provider_request: { args: { requestId: string }; result: boolean };
 

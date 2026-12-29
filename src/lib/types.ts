@@ -152,6 +152,14 @@ export interface AttachmentRecord {
   addedAt: number;
 }
 
+export interface AttachmentPreview {
+  attachmentId: string;
+  displayName: string;
+  extension: string;
+  sizeBytes: number;
+  content: string;
+}
+
 export interface WorkspaceFolder {
   path: string;
   folderName: string;

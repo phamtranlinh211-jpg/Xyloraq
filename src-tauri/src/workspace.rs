@@ -1,6 +1,6 @@
 use std::{
     fs::{self, File, OpenOptions},
-    io::Write,
+    io::{Read, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -17,6 +17,7 @@ const MAX_PROJECT_NAME_CHARS: usize = 120;
 const MAX_INSTRUCTIONS_CHARS: usize = 20_000;
 const MAX_CHECKPOINT_BYTES: usize = 1_048_576;
 const MAX_IMPORT_FILES: usize = 50;
+const MAX_ATTACHMENT_PREVIEW_BYTES: u64 = 128 * 1024;
 
 fn now_ms() -> i64 {
     SystemTime::now()
@@ -179,6 +180,16 @@ pub struct AttachmentRecord {
     pub size_bytes: i64,
     pub mime_type: Option<String>,
     pub added_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentPreview {
+    pub attachment_id: String,
+    pub display_name: String,
+    pub extension: String,
+    pub size_bytes: u64,
+    pub content: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -922,6 +933,113 @@ fn mime_for_extension(extension: Option<&str>) -> Option<&'static str> {
     }
 }
 
+fn is_previewable_text_extension(extension: &str) -> bool {
+    matches!(
+        extension,
+        "txt" | "md" | "markdown" | "rs" | "py" | "js" | "jsx" | "ts" | "tsx"
+            | "mjs" | "cjs" | "json" | "toml" | "yaml" | "yml" | "log" | "csv"
+            | "html" | "htm" | "css" | "scss" | "sql" | "sh" | "ps1" | "xml"
+            | "svg" | "go" | "java" | "kt" | "c" | "h" | "cpp" | "hpp"
+    )
+}
+
+fn same_canonical_attachment_path(expected: &Path, actual: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        expected.to_string_lossy().eq_ignore_ascii_case(&actual.to_string_lossy())
+    }
+    #[cfg(not(windows))]
+    {
+        expected == actual
+    }
+}
+
+fn read_bounded_text_attachment(path: &Path, stored_extension: &str) -> Result<(String, u64), String> {
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(str::to_ascii_lowercase)
+        .ok_or_else(|| "This file type does not support local text preview.".to_string())?;
+    if extension != stored_extension.to_ascii_lowercase() || !is_previewable_text_extension(&extension) {
+        return Err("This file type does not support local text preview.".to_string());
+    }
+
+    let path_metadata = fs::symlink_metadata(path)
+        .map_err(|_| "The saved file is no longer available at its original location.".to_string())?;
+    if path_metadata.file_type().is_symlink() || !path_metadata.is_file() {
+        return Err("The saved Library reference no longer points to a regular file.".to_string());
+    }
+
+    let canonical = path.canonicalize()
+        .map_err(|_| "The saved file could not be resolved. Re-import it into Library.".to_string())?;
+    if !same_canonical_attachment_path(path, &canonical) {
+        return Err("The saved file location changed. Re-import it into Library before previewing.".to_string());
+    }
+
+    let mut file = File::open(&canonical)
+        .map_err(|_| "The saved file could not be opened for local preview.".to_string())?;
+    let opened_metadata = file.metadata()
+        .map_err(|_| "The saved file metadata could not be read.".to_string())?;
+    if !opened_metadata.is_file() {
+        return Err("The saved Library reference no longer points to a regular file.".to_string());
+    }
+    if opened_metadata.len() > MAX_ATTACHMENT_PREVIEW_BYTES {
+        return Err(format!(
+            "This file is too large for local preview. The limit is {} KB.",
+            MAX_ATTACHMENT_PREVIEW_BYTES / 1024
+        ));
+    }
+
+    let mut bytes = Vec::with_capacity(opened_metadata.len() as usize);
+    file.take(MAX_ATTACHMENT_PREVIEW_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "The saved file could not be read for local preview.".to_string())?;
+    if bytes.len() as u64 > MAX_ATTACHMENT_PREVIEW_BYTES {
+        return Err("The file changed while it was being previewed. Try again.".to_string());
+    }
+
+    let size_bytes = bytes.len() as u64;
+    let mut content = String::from_utf8(bytes)
+        .map_err(|_| "This file is not valid UTF-8 text and cannot be previewed safely.".to_string())?;
+    if let Some(without_bom) = content.strip_prefix('\u{feff}') {
+        content = without_bom.to_string();
+    }
+    if content.chars().any(|character| {
+        character == '\0' || (character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
+    }) {
+        return Err("This file contains binary or unsupported control data.".to_string());
+    }
+    Ok((content, size_bytes))
+}
+
+#[tauri::command]
+pub async fn read_attachment_preview(
+    db: State<'_, DatabaseState>,
+    attachment_id: String,
+) -> Result<AttachmentPreview, String> {
+    validate_id(&attachment_id, "attachment ID")?;
+    let attachment = sqlx::query_as::<_, AttachmentRecord>(
+        "SELECT id, project_id, conversation_id, display_name, file_path, extension, size_bytes, mime_type, added_at FROM attachments WHERE id = ?",
+    )
+    .bind(&attachment_id)
+    .fetch_optional(db.pool().await?)
+    .await
+    .map_err(db_error)?
+    .ok_or_else(|| "Library item not found. Refresh the Library and try again.".to_string())?;
+
+    let stored_extension = attachment.extension.as_deref().unwrap_or_default();
+    let path = PathBuf::from(&attachment.file_path);
+    let (content, size_bytes) = read_bounded_text_attachment(&path, stored_extension)?;
+
+    Ok(AttachmentPreview {
+        attachment_id: attachment.id,
+        display_name: attachment.display_name,
+        extension: stored_extension.to_ascii_lowercase(),
+        size_bytes,
+        content,
+    })
+}
+
 #[tauri::command]
 pub async fn remove_attachment(
     db: State<'_, DatabaseState>,
@@ -1055,6 +1173,62 @@ mod tests {
             fs::read(&source).expect("temporary source should remain"),
             b"verified snapshot"
         );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn bounded_text_preview_reads_utf8_text_without_modifying_the_file() {
+        let root = env::temp_dir().join(format!("xyloraq-preview-{}", Uuid::new_v4()));
+        fs::create_dir_all(&root).expect("test directory should be created");
+        let path = root.join("notes.md");
+        let expected = "# Local note\n\nPreview only.";
+        fs::write(&path, expected.as_bytes()).expect("text file should be written");
+        let canonical = path.canonicalize().expect("test file should canonicalize");
+        let (content, size_bytes) = read_bounded_text_attachment(&canonical, "md")
+            .expect("supported text should preview");
+        assert_eq!(content, expected);
+        assert_eq!(size_bytes, expected.len() as u64);
+        assert_eq!(fs::read_to_string(&path).expect("source file should remain readable"), expected);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn bounded_text_preview_rejects_unsupported_binary_and_oversized_files() {
+        let root = env::temp_dir().join(format!("xyloraq-preview-reject-{}", Uuid::new_v4()));
+        fs::create_dir_all(&root).expect("test directory should be created");
+
+        let image = root.join("image.png");
+        fs::write(&image, b"not an image").expect("image fixture should be written");
+        let image = image.canonicalize().expect("image fixture should canonicalize");
+        assert!(read_bounded_text_attachment(&image, "png").is_err());
+
+        let binary = root.join("binary.txt");
+        fs::write(&binary, [b'a', 0, b'b']).expect("binary fixture should be written");
+        let binary = binary.canonicalize().expect("binary fixture should canonicalize");
+        assert!(read_bounded_text_attachment(&binary, "txt").is_err());
+
+        let large = root.join("large.txt");
+        fs::write(&large, vec![b'x'; MAX_ATTACHMENT_PREVIEW_BYTES as usize + 1])
+            .expect("large fixture should be written");
+        let large = large.canonicalize().expect("large fixture should canonicalize");
+        assert!(read_bounded_text_attachment(&large, "txt").is_err());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn bounded_text_preview_rejects_non_utf8_and_mismatched_extensions() {
+        let root = env::temp_dir().join(format!("xyloraq-preview-utf8-{}", Uuid::new_v4()));
+        fs::create_dir_all(&root).expect("test directory should be created");
+
+        let invalid_utf8 = root.join("invalid.txt");
+        fs::write(&invalid_utf8, [0xff, 0xfe, 0xfd]).expect("invalid UTF-8 fixture should be written");
+        let invalid_utf8 = invalid_utf8.canonicalize().expect("invalid fixture should canonicalize");
+        assert!(read_bounded_text_attachment(&invalid_utf8, "txt").is_err());
+
+        let source = root.join("source.rs");
+        fs::write(&source, "fn main() {}").expect("source fixture should be written");
+        let source = source.canonicalize().expect("source fixture should canonicalize");
+        assert!(read_bounded_text_attachment(&source, "txt").is_err());
         let _ = fs::remove_dir_all(root);
     }
 
