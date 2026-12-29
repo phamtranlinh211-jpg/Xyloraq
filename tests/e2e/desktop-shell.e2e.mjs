@@ -1174,7 +1174,6 @@ describe("Xyloraq desktop shell", () => {
       const pendingStatus = await invokeNativeCommand("computer_get_status", {});
       assert.equal(pendingStatus.pendingActions, 1);
 
-      stopAttempted = true;
       await $("button=Stop now").click();
       await browser.waitUntil(async () => {
         const next = await invokeNativeCommand("computer_get_status", {});
@@ -1183,6 +1182,7 @@ describe("Xyloraq desktop shell", () => {
         timeout: 10_000,
         timeoutMsg: "Emergency Stop did not disable input and clear its pending approval.",
       });
+      stopAttempted = true;
       const stoppedStatus = await invokeNativeCommand("computer_get_status", {});
       assert.equal(stoppedStatus.stopped, true);
       assert.equal(stoppedStatus.enabled, false);
