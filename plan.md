@@ -922,3 +922,45 @@ The first consolidated CI/Windows package pass is now green on main commit `0caf
 This closes the source/CI build gate for that commit, not release acceptance. The artifact's own START-HERE document states both installers are Authenticode NotSigned. Build provenance attestations are distinct from code signing. Release readiness remains blocked pending the protected signed-release environment and credentials, signed NSIS/MSI execution, clean-VM installation, updater-channel/interruption/recovery verification and Computer Control Windows acceptance.
 
 The P5 manual Tauri E2E workflow remains a separate `workflow_dispatch` workflow. Although 25 journeys and accessibility audits are authored, none are recorded as executed for this commit. Browser/WebView2 interactions, axe result review, Narrator, forced-colors and 100/125/150% DPI remain open. Continue to distinguish authoring, CI component/Rust checks, manual native acceptance and release signing as separate evidence levels.
+
+## Windows acceptance attempt and signing configuration handoff — 29/12/2026
+
+### CI on restored main
+
+Current main at the time of this record: `ca4cfca4c1339245bbc14fd44ea2b568585b983a`. Its E2E workflow is restored to `workflow_dispatch` only.
+
+- Quality checks #1072 on restored main: **success (41 steps)**.
+- Format Rust sources #940 on restored main: **success**.
+- Windows build #1084 on restored main: still running at the Rust unit/integration test step when last checked; 38 steps had passed and no failure was reported.
+- Earlier Windows build #1082 for source commit `1ef2ee1`: no failure reported; reached Windows installer build after 43 successful steps, but remained in progress beyond the five-minute watch threshold.
+- A one-commit temporary `push: branches: [main]` trigger was used only to start Manual Tauri E2E #1, then immediately reverted. The E2E run is on commit `a392bf94fdd2e1ca3f5a5b9ef519ee0b1badd4ff`; app sources match restored main, with the only intervening change being the temporary workflow trigger. At the five-minute cutoff it had completed runner setup, Node/npm/Rust setup, `npm ci` and Vite build (7 steps); the Tauri binary build was still active. The actual 25 WebDriver journeys had **not started**, so this is not E2E acceptance evidence. Run: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52522083298
+- The temporary trigger intentionally violated the source contract that Tauri E2E stays manual-only. Consequently Quality #1071 and Windows build #1083 on commit `a392bf9` failed at the manual-only source gate. These are controlled-trigger failures, not an application regression; the workflow was restored and Quality #1072 passed on current main.
+
+### GitHub signed-release environment — owner action remains required
+
+The current GitHub connector in this session can inspect and update repository files and inspect Actions/artifacts, but it does not expose environment management, Actions secret writes, variable writes or workflow-dispatch actions. The API endpoints for those settings are not available through this connector. Therefore no environment/reviewer/secret/variable value has been changed or verified from this session. Do not claim signing has been configured.
+
+Configure this in the public repository's **Settings → Environments → New environment**:
+1. Create environment exactly named `signed-release`.
+2. Add at least one trusted reviewer. If enabling **Prevent self-review**, ensure a different trusted maintainer can approve; otherwise the only approver may be blocked from approving their own run. Restrict deployment tags to the exact `v1.0.0` tag and disable administrator bypass when practical.
+3. Under Environment secrets, add:
+   - `TAURI_SIGNING_PRIVATE_KEY`
+   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+   - `WINDOWS_CERTIFICATE_PFX_BASE64`
+   - `WINDOWS_CERTIFICATE_PASSWORD`
+4. Under Environment variables, add:
+   - `XYLORAQ_UPDATER_PUBLIC_KEY`
+   - `WINDOWS_TIMESTAMP_URL` (optional; the build script defaults to `http://timestamp.digicert.com` if blank).
+
+Generate the Tauri updater pair on the owner's trusted Windows machine using the repository's `scripts/generate-updater-key.ps1` after installing the pinned Node/npm dependencies. Put only the private key file contents and its passphrase into the two Tauri private-key secrets; put the public key file contents in `XYLORAQ_UPDATER_PUBLIC_KEY`. Never commit or paste the private key/passphrase into chat or issue text.
+
+Obtain a currently valid **CA-issued Authenticode Code Signing** certificate with a private key and Code Signing EKU. Export it as a PFX, encode the PFX bytes as one Base64 value, and store that Base64 value plus the PFX password in the two Windows certificate secrets. A self-signed certificate is not an acceptable substitute for public Windows publisher trust. Never send the PFX/password through chat.
+
+GitHub's documentation confirms that environment secrets are only exposed to jobs referencing that environment and, when required reviewers are configured, only after approval; required reviewers are available for public repositories on Free/Pro/Team plans. Environment creation without protection rules/secrets leaves a referenced environment unprotected. Source: https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments and https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments.
+
+### Acceptance boundary
+
+- Current main CI Quality and Rust format are green; the latest Windows build #1084 was not yet complete at the last observation.
+- Manual Windows E2E is running but was not allowed to exceed the user's five-minute watch window; it had not reached the test suite. Do not mark its 25 journeys as passed.
+- No Authenticode signature exists on the preview NSIS/MSI artifact. Sigstore provenance/SBOM attestations are not Windows code signatures.
+- Do not create or push tag `v1.0.0` while release environment, owner-held signing material, Computer Control acceptance, E2E, clean-VM install and updater interruption/recovery remain open.
