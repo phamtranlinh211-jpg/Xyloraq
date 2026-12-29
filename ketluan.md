@@ -2504,3 +2504,12 @@ Giới hạn: 20 component/logic/SSR test declarations và 18 E2E journey declar
 Files chính: src/lib/useNativeRuntime.ts, src/lib/useProviderAccounts.ts, src/App.tsx, src/components/ProjectsPage.tsx, src/components/LibraryPage.tsx, src/components/ProviderHubPanel.tsx, src/components/SecondaryPage.tsx, tests/components/ui-components.test.mjs, tests/e2e/desktop-shell.e2e.mjs, scripts/check-ui-consistency.mjs, task.md, plan.md.
 
 Giới hạn: hiện có 20 component/logic/SSR test declarations và 18 E2E journey declarations. Đây là số source đã viết, không phải kết quả test. Không chạy checker, self-test, test, axe, build, typecheck, cargo fmt/test/Clippy hay workflow. Chưa có xác minh Windows WebView2 hoặc live provider/MCP/Agent/Terminal/Computer Control/backup/updater; những phần này vẫn thuộc lượt nghiệm thu tổng hợp.
+
+
+## Tiếp tục P1/P2 — token bo góc và lệnh Ctrl+K (29/12/2026)
+
+Đã bổ sung bốn token bán kính dùng chung cho các kiểu bo góc lặp lại (7/9/10/11 px), sau đó thay các khai báo lặp trong `shell-components.css` và `feature-styles.css` bằng token tương ứng. Giá trị pixel được giữ nguyên để không tự ý thay đổi hình học giao diện. Các bán kính riêng lẻ và hình tròn/avatar vẫn giữ nguyên.
+
+Ctrl+K được bổ sung bảy lệnh điều hướng theo trang: Agent Tasks, Terminal, Computer Control, Provider Accounts, Extensions, Settings và Library. Các lệnh gọi callback `navigate` hiện có, không tạo luồng điều hướng thứ hai. `check-ui-consistency.mjs` được bổ sung hợp đồng source và negative fixtures cho các lệnh mới.
+
+Chưa chạy checker/test/build/workflow theo yêu cầu. Các phần polish workflow còn lại của P2 và nghiệm thu hình ảnh, DPI, keyboard/Narrator trên Windows vẫn để trong đợt kiểm tra tổng hợp.
