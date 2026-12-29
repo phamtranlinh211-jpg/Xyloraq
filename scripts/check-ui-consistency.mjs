@@ -1697,18 +1697,24 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('--motion-distance-sm: 5px;')
     && styles.includes('--motion-distance-md: 8px;')
     && styles.includes('--ease-standard: cubic-bezier(.2, 0, 0, 1);')
+    && styles.includes('--motion-feedback: 120ms;')
+    && styles.includes('--motion-popover: 160ms;')
+    && styles.includes('--motion-message: 180ms;')
+    && styles.includes('--motion-layout: 220ms;')
+    && styles.includes('--ease-enter: cubic-bezier(.16, 1, .3, 1);')
+    && styles.includes('--ease-exit: cubic-bezier(.4, 0, 1, 1);')
     && titlebarMotionRule.includes('transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);')
     && styles.includes('transition: border-color var(--motion-normal) var(--ease-standard), transform var(--motion-normal) var(--ease-standard), background var(--motion-normal) var(--ease-standard);')
     && composerMotionRule.includes('transition: border-color var(--motion-normal) var(--ease-standard);')
     && !/transition:[^;]*box-shadow/.test(composerMotionRule)
-    && taskCardMotionRule.includes('transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);')
+    && taskCardMotionRule.includes('transition: border-color var(--motion-feedback) var(--ease-standard), transform var(--motion-feedback) var(--ease-standard);')
     && !/transition:[^;]*box-shadow/.test(taskCardMotionRule)
     && progressMotionRule.includes('width: 100%;')
     && progressMotionRule.includes('transform-origin: left center;')
-    && progressMotionRule.includes('transition: transform var(--motion-slow) var(--ease-standard);')
+    && progressMotionRule.includes('transition: transform var(--motion-layout) var(--ease-standard);')
     && !layoutMotionPattern.test(styles)
-    && styles.includes('animation: pop-in var(--motion-fast) var(--ease-standard);')
-    && styles.includes('animation: toast-in var(--motion-normal) var(--ease-standard);')
+    && styles.includes('animation: pop-in var(--motion-popover) var(--ease-enter);')
+    && styles.includes('animation: toast-in var(--motion-message) var(--ease-enter);')
     && styles.includes('translateY(var(--motion-distance-sm))')
     && styles.includes('translateY(var(--motion-distance-md))')
     && !styles.includes('backdrop-filter:'),
@@ -2253,14 +2259,15 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Follow system no longer honors OS reduced motion', { ...fixture, styles: fixture.styles.replaceAll(':root:not([data-motion-preference="full"])', ':root') }],
     ['explicit Reduced motion no longer applies', { ...fixture, styles: fixture.styles.replaceAll(':root[data-motion-preference="reduced"]', ':root[data-motion-preference="system"]') }],
     ['titlebar motion uses a fixed duration', { ...fixture, styles: fixture.styles.replaceAll('transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);', 'transition: background .14s ease, color .14s ease;') }],
-    ['task card motion uses a fixed duration', { ...fixture, styles: fixture.styles.replaceAll('transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);', 'transition: border-color .14s ease, transform .14s ease, box-shadow .14s ease;') }],
-    ['toast motion uses a fixed duration', { ...fixture, styles: fixture.styles.replaceAll('animation: toast-in var(--motion-normal) var(--ease-standard);', 'animation: toast-in .18s ease-out;') }],
+    ['popover motion uses a fixed duration', { ...fixture, styles: fixture.styles.replaceAll('animation: pop-in var(--motion-popover) var(--ease-enter);', 'animation: pop-in .16s ease-out;') }],
+    ['task card motion uses a fixed duration', { ...fixture, styles: fixture.styles.replaceAll('transition: border-color var(--motion-feedback) var(--ease-standard), transform var(--motion-feedback) var(--ease-standard);', 'transition: border-color .14s ease, transform .14s ease;') }],
+    ['toast motion uses a fixed duration', { ...fixture, styles: fixture.styles.replaceAll('animation: toast-in var(--motion-message) var(--ease-enter);', 'animation: toast-in .18s ease-out;') }],
     ['toast movement uses a fixed distance', { ...fixture, styles: fixture.styles.replaceAll('translateY(var(--motion-distance-md))', 'translateY(8px)') }],
     ['Emergency Stop inherits send transition', { ...fixture, styles: fixture.styles.replaceAll('transition: none;', 'transition: var(--motion-fast) var(--ease-standard);') }],
     ['Emergency Stop inherits hover lift', { ...fixture, styles: fixture.styles.replaceAll('transform: none;', 'transform: translateY(-1px);') }],
     ['composer animates box shadow', { ...fixture, styles: fixture.styles.replaceAll('transition: border-color var(--motion-normal) var(--ease-standard);', 'transition: border-color var(--motion-normal) var(--ease-standard), box-shadow 160ms ease;') }],
-    ['task card animates box shadow', { ...fixture, styles: fixture.styles.replaceAll('transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);', 'transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard), box-shadow 160ms ease;') }],
-    ['task progress animates width', { ...fixture, styles: fixture.styles.replaceAll('transition: transform var(--motion-slow) var(--ease-standard);', 'transition: width var(--motion-slow) var(--ease-standard);') }],
+    ['task card animates box shadow', { ...fixture, styles: fixture.styles.replaceAll('transition: border-color var(--motion-feedback) var(--ease-standard), transform var(--motion-feedback) var(--ease-standard);', 'transition: border-color var(--motion-feedback) var(--ease-standard), transform var(--motion-feedback) var(--ease-standard), box-shadow 160ms ease;') }],
+    ['task progress animates width', { ...fixture, styles: fixture.styles.replaceAll('transition: transform var(--motion-layout) var(--ease-standard);', 'transition: width var(--motion-layout) var(--ease-standard);') }],
     ['task progress is not clamped', { ...fixture, agentTasksPage: fixture.agentTasksPage.replaceAll('Math.max(0, Math.min(100, Math.round((task.completedSteps / task.stepCount) * 100)))', 'Math.round((task.completedSteps / task.stepCount) * 100)') }],
     ['chat Full motion preference cannot override OS', { ...fixture, chatWorkspace: fixture.chatWorkspace.replaceAll('motionPreference !== "full" && ', '') }],
     ['dialog backdrop blur reintroduced', { ...fixture, styles: `${fixture.styles}\\n.dialog-backdrop { backdrop-filter: blur(4px); }` }],
