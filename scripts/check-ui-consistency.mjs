@@ -565,7 +565,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && workspaceCollections.includes('invokeTyped(invoke, "list_attachments", {})')
     && app.includes('const [workspaceLoadStatus, setWorkspaceLoadStatus] = useState<"loading" | "ready" | "unavailable" | "error">("loading")')
     && app.includes('const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null)')
-    && app.includes('await Promise.all([refreshProjects(), refreshAttachments()])')
+    && app.includes('refreshProjects(),\n        refreshConversations(),\n        refreshAttachments(),')
+    && app.includes('setConversations(conversationList);')
     && app.includes('loadStatus: workspaceLoadStatus')
     && app.includes('onRetryLoad: retryWorkspaceCollections')
     && nativeRuntimeHook.includes('setWorkspaceLoadStatus("unavailable")')
@@ -971,6 +972,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('button[aria-label="Accounts"]')
     && wdioE2eSpec.includes('.provider-hub')
     && wdioE2eSpec.includes('Provider Hub after account loading')
+    && wdioE2eSpec.includes('const serverCards = await $("#extension-panel-mcp .mcp-server-card")')
+    && wdioE2eSpec.includes('const originalToolRows = await $("#extension-panel-mcp .mcp-tool-row")')
+    && wdioE2eSpec.includes('(await $("#extension-panel-mcp .mcp-tool-row")).length')
     && wdioE2eSpec.includes('aria-busy')
     && wdioE2eSpec.includes('$("#provider-api-key")')
     && wdioE2eSpec.includes('button[aria-label="Show API key"]')
@@ -1874,6 +1878,9 @@ if (!active) return null;
     ['Provider Hub does not expose account-list loading', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('aria-busy={accountsLoading}', '') }],
     ['Provider Hub account-list failure has no retry path', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('onRetryAccounts().catch(() => undefined)', 'Promise.resolve([])') }],
     ['Provider account refresh does not settle error state', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('setProviderAccountsError(errorText(error));', '') }],
+    ['Workspace retry omits conversation hydration', { ...fixture, app: fixture.app.replace('refreshConversations(),', '') }],
+    ['MCP E2E only selects a single server element instead of a collection', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const serverCards = await $("#extension-panel-mcp .mcp-server-card")', 'const serverCards = await $("#extension-panel-mcp .mcp-server-card")') }],
+
     ['component suite drops Provider Hub masked-credential coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\"Provider Hub keeps API keys masked and cannot submit an empty key\")', '') }],
     ['component suite drops Settings disabled-native-action coverage', { ...fixture, componentTests: fixture.componentTests.replace('test(\\"Settings disables native database and updater actions without a ready runtime\\")', '') }],
     ['Projects loading state appears as an empty project catalog', { ...fixture, projectsPage: fixture.projectsPage.replace('loadStatus === "loading" ? (', 'false ? (') }],
