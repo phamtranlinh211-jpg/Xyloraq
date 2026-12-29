@@ -672,7 +672,23 @@ describe("Xyloraq desktop shell", () => {
     if (await createTask.isExisting()) {
       assert.equal(await createTask.getAttribute("aria-expanded"), "false");
       assert.equal(await createTask.getAttribute("aria-controls"), "agent-task-create-form");
-      assert.equal(await $("#agent-task-create-form").isDisplayed(), false);
+      const createForm = await $("#agent-task-create-form");
+      assert.equal(await createForm.isDisplayed(), false);
+
+      await createTask.click();
+      await browser.waitUntil(async () => (await createTask.getAttribute("aria-expanded")) === "true", {
+        timeout: 5_000,
+        timeoutMsg: "New task disclosure did not open.",
+      });
+      await createForm.waitForDisplayed();
+      await expectNoAxeViolations("#agent-task-create-form", "Task creation form open");
+      assert.equal(await createForm.$("button=Create task").isEnabled(), false, "Task creation must remain disabled until the required inputs are supplied.");
+      await createForm.$("button=Cancel").click();
+      await browser.waitUntil(async () => (await createTask.getAttribute("aria-expanded")) === "false", {
+        timeout: 5_000,
+        timeoutMsg: "Cancel did not close the New task disclosure.",
+      });
+      assert.equal(await createForm.isDisplayed(), false);
     }
   });
 
