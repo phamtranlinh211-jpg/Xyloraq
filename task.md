@@ -2850,3 +2850,86 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - The Windows E2E workflow detects the installed Evergreen WebView2 runtime version (falling back to Edge only when the runtime executable cannot be located), exports it as `EDGEDRIVER_VERSION`, and passes it to `@wdio/tauri-service` as `edgeDriverVersion` while retaining automatic driver download.
 - Added source-regression checks and negative fixtures for the Node floor and runtime-matched EdgeDriver setting.
 - **Retest still required:** no E2E journey has passed yet. The corrected workflow must run on Windows before P5 runtime acceptance can be marked complete.
+
+
+## P7 — Conversation experience and app-surface redesign (29/12/2026)
+
+**Status: PLANNED — no P7 implementation is claimed complete.** This milestone is based on the 10 user-provided screenshots (1–9 are the target interaction/style references; 10 is the current Xyloraq screen), a current-main source audit and an open-source implementation review. Full scope, boundaries, references and exit criteria are in section P7 of plan.md.
+
+### P7.0 — Experience specification and truth table
+- [ ] Map each reference to a Xyloraq screen/component and its real data/action source.
+- [ ] Define the states for empty/active/streaming/error chat, composer menus, selected file context, profile popover, integrations, Skills, Library and structured results.
+- [ ] Capture before screenshots at 1444×923, 1280×800 and 1024×768 in light/dark and expanded/collapsed navigation.
+- [ ] Record unavailable actions as unavailable; do not design false marketplace, file preview, reasoning or Undo behavior.
+
+### P7.1 — Visual foundation
+- [ ] Refine semantic color, type, spacing, radius, shadow, focus and overlay tokens.
+- [ ] Improve main reading typography and metadata hierarchy without sacrificing dense-layout fit.
+- [ ] Build shared button, icon-action, badge, chip, card, empty state, tooltip and skeleton variants.
+- [ ] Verify light/dark/system/forced-colors and contrast before page migration.
+
+### P7.2 — Desktop shell and navigation
+- [ ] Make expanded labelled navigation the first-run default while preserving saved user preference.
+- [ ] Group navigation and recent conversations; clarify active project/conversation context.
+- [ ] Animate sidebar collapse/expand and resize with accessible labels and tooltips.
+- [ ] Replace the current profile stub with a real local desktop/status popover (providers, Settings, Diagnostics, About, Quit).
+
+### P7.3 — Chat transcript and rich Markdown
+- [ ] Implement safe Markdown/GFM rendering; no raw HTML by default.
+- [ ] Add syntax-highlighted fenced code with Copy code, language label and overflow handling.
+- [ ] Improve user/assistant message hierarchy and reveal meaningful actions on hover/focus.
+- [ ] Add Copy, valid Retry and feedback/More actions only when handlers exist.
+- [ ] Preserve reader scroll position and show a scroll-to-latest affordance.
+- [ ] Test streaming, long history, headings/lists/tables/code/links and malformed markdown.
+
+### P7.4 — Composer and action launcher
+- [ ] Redesign bottom composer with auto-growing input, stronger focus state, toolbar and removable context chips.
+- [ ] Build a grouped, scrollable plus menu using only real Xyloraq actions.
+- [ ] Implement native file selection and a real bounded prompt-context pipeline before labelling any file as attached.
+- [ ] Keep model picker searchable; show reasoning controls only when supported by the selected model adapter.
+- [ ] Distinguish current Ask chat mode from Plan/Agent navigation to Tasks until those become real chat execution modes.
+- [ ] Test keyboard navigation, Escape, focus return, overflow and disabled/error states.
+
+### P7.5 — Structured operation/result cards
+- [ ] Add shared cards for Agent/Task progress, execution status, file results, terminal results, downloads and approval requests.
+- [ ] Source every status/action from native Rust commands and existing SQLite journals.
+- [ ] Implement diff review before showing View changes.
+- [ ] Design reversible-operation journal and atomic rollback before showing Undo.
+- [ ] Keep Unknown outcomes clearly separate from Completed.
+
+### P7.6 — Integrations and Skills
+- [ ] Redesign MCP/Skills into searchable, responsive cards with trust, connection, enabled and discovered-tool states.
+- [ ] Preserve process consent, explicit trust and per-call approval.
+- [ ] Use honest local sections (Configured integrations, Discovered tools, Installed skills).
+- [ ] Defer featured/popular marketplace panels until a verified catalogue and real install/update/uninstall pipeline exist.
+
+### P7.7 — Library
+- [ ] Add grid/list toggle and search using current metadata fields.
+- [ ] Add type-aware cards with truthful placeholder visuals when no preview exists.
+- [ ] Add tabs/filters only when the data model supports them.
+- [ ] Design explicit native preview/open/reveal flows with path scope, size limits and privacy rules.
+- [ ] Connect Library selection to the same real prompt-context pipeline built in P7.4.
+- [ ] Hide absolute paths by default.
+
+### P7.8 — Motion system
+- [ ] Evaluate Motion for React against the existing CSS system, Tauri/WebView2 runtime and bundle/startup cost.
+- [ ] Define shared durations/easing/distances and apply enter/exit, hover/press, popover, sidebar, message, toast and card-layout motion.
+- [ ] Avoid repeated full-transcript animation, per-token layout motion, excessive bounce and decorative loops.
+- [ ] Ensure System follows OS preference and Reduced removes non-essential animation/scroll motion.
+- [ ] Measure responsiveness/frame smoothness on the Windows desktop target.
+
+### P7.9 — Acceptance and rollout
+- [ ] Resolve the WebView2/EdgeDriver mismatch so native E2E creates a real session before counting journeys.
+- [ ] Add component contracts for Markdown, composer action parity, profile, result cards, Integrations and Library.
+- [ ] Add native journeys for every high-priority interaction listed in plan.md.
+- [ ] Review screenshots at 1444×923, 1280×800 and 1024×768; light/dark; 100/125/150% scaling; forced-colors; keyboard-only and screen reader.
+- [ ] Measure startup, first paint, large transcript scrolling, composer typing, Markdown render and animation performance.
+- [ ] Obtain visual review against references 1–9 and prove all visible controls work before marking P7 complete.
+
+### P7 priority gates
+1. **Must fix first:** Markdown rendering, visual hierarchy/type, expanded shell, composer/action launcher design and truthful file attachment.
+2. **Core product workflow:** structured result cards, message actions, MCP/Skills card layout and Library grid/list.
+3. **Polish:** profile surface, shared motion, transitions/stagger and detail interactions.
+4. **Acceptance:** native E2E, accessibility, screenshots, responsive layout and performance.
+
+**Guardrails:** do not claim P7 complete from source declarations alone. Do not make fake marketplace entries, attach-to-chat labels, model reasoning sliders or Undo controls. Do not loosen Rust permission, MCP trust/approval, file-scope or unknown-outcome safety rules to achieve visual parity.

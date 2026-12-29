@@ -2744,3 +2744,58 @@ The experimental Azure Key Vault / OIDC / Relic approach has been reverted. The 
 - The Windows E2E workflow detects the installed Evergreen WebView2 runtime version (falling back to Edge only when the runtime executable cannot be located), exports it as `EDGEDRIVER_VERSION`, and passes it to `@wdio/tauri-service` as `edgeDriverVersion` while retaining automatic driver download.
 - Added source-regression checks and negative fixtures for the Node floor and runtime-matched EdgeDriver setting.
 - **Retest still required:** no E2E journey has passed yet. The corrected workflow must run on Windows before P5 runtime acceptance can be marked complete.
+
+
+## Rà soát bộ ảnh 10 mẫu và chốt roadmap P7 — 29/12/2026
+
+### Kết luận từ ảnh tham chiếu
+
+Đã xem đủ 10 ảnh trong gói người dùng gửi. Ảnh 1–9 là các mẫu về trải nghiệm composer, menu hành động, model/reasoning picker, kết quả chỉnh sửa file, profile popover, trang Plugins, Library dạng grid và nội dung trả lời rich-text. Ảnh 10 là giao diện Xyloraq hiện tại.
+
+Chênh lệch lớn nhất không chỉ là thiếu hiệu ứng:
+- Phản hồi AI chưa được render Markdown: source hiện đặt chuỗi message vào một phần tử text với CSS giữ whitespace. Vì vậy heading, bold, list và code có thể hiện nguyên cú pháp Markdown.
+- Composer còn cơ bản; nút cộng chỉ mở Library, trong khi tooltip xác nhận file chưa được đính kèm vào chat.
+- Message actions chủ yếu là Copy/Retry; chưa có grammar card cho kết quả file/task.
+- Sidebar có chế độ collapsed 70 px; ảnh hiện tại trông như một icon rail nên thiếu phân cấp và khả năng khám phá.
+- Library hiện chỉ chứa metadata; chưa có grid preview thực sự.
+- PluginsPanel là MCP/Skills management, không phải public marketplace.
+- Motion chủ yếu là spinner, popover/toast đơn giản; chưa có hệ thống enter/exit/layout motion xuyên suốt.
+- MotionPreference và một số focus/keyboard/reduced-motion safeguards đã có; cần mở rộng chúng chứ không bỏ đi.
+
+### Quyết định thiết kế
+
+Tạo milestone P7 trong plan.md/task.md, không tạo thêm tài liệu update riêng. P7 sẽ:
+1. Xây dựng lại hierarchy và shared design surfaces.
+2. Ưu tiên sửa Markdown rendering vì đây là lỗi trình bày có ảnh hưởng trực tiếp nhất tới mọi câu trả lời.
+3. Làm lại shell/sidebar, composer và categorized action menu theo hướng ảnh 1–4.
+4. Thêm structured result cards theo ảnh 5 nhưng Undo chỉ xuất hiện sau khi native rollback thật sự có.
+5. Làm lại profile popover, MCP/Skills cards và Library grid theo ảnh 6–8 nhưng chỉ dùng dữ liệu/backend có thật.
+6. Thêm motion system có chủ đích theo transition, state và feedback; luôn giữ Reduced/System.
+7. Chốt bằng native E2E, accessibility, responsive screenshot review và performance measurement.
+
+### Kết quả nghiên cứu mã nguồn và hướng áp dụng
+
+- NextChat: tham khảo chat composer, model/prompt actions, message list và resize/collapse sidebar. Không port nguyên kiến trúc.
+- LobeChat: tham khảo composer action slots, queue/status trays, message actions, keyboard-aware sidebar và focus return.
+- shadcn/ui: tham khảo animated message component và grouped command menu.
+- Radix Primitives: dùng làm chuẩn cho dropdown/popover/dialog/slider/tabs có focus management, roving tabindex, typeahead, arrow-key navigation và collision-aware positioning.
+- Motion for React: cân nhắc layout/enter/exit/gesture animation; chỉ thêm dependency sau khi đo tác động đến bundle, startup và Tauri WebView2.
+- Fluent 2: motion phải functional, natural, consistent; thời gian/easing phụ thuộc kích thước và khoảng dịch chuyển.
+- Tauri v2: dialog/opener có thể hỗ trợ file selection và open path, nhưng phải giới hạn capability và validate đường dẫn.
+
+Nguồn cụ thể được liệt kê trong P7 section của plan.md. Các nguồn tham khảo quan trọng:
+- https://github.com/ChatGPTNextWeb/NextChat
+- https://github.com/lobehub/lobehub
+- https://github.com/shadcn-ui/ui
+- https://github.com/radix-ui/primitives
+- https://motion.dev/docs/react
+- https://www.radix-ui.com/primitives
+- https://fluent2.microsoft.design/motion
+- https://v2.tauri.app/plugin/dialog/
+- https://v2.tauri.app/plugin/opener/
+
+### Giới hạn và phần chưa thực hiện
+
+Đây là kế hoạch xây dựng, không phải kết quả triển khai. Chưa có P7 source implementation nào được đánh dấu hoàn thành. Trước khi nghiệm thu P7, cần sửa WebDriver/WebView2 version selection: probe gần nhất detect WebView2 158.0.4370.61 nhưng log service vẫn dùng msedgedriver 159.0.4402.55 và session không được tạo. Chưa có native E2E journey nào được tính pass từ probe đó.
+
+Không làm marketplace giả, không gọi metadata Library là file đã attach, không render Undo nếu chưa có rollback native, không giả lập reasoning slider hoặc cloud profile. Giữ nguyên giới hạn quyền, MCP trust, explicit approvals và Agent unknown-outcome recovery hiện có.

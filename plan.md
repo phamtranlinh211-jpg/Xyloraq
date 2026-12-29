@@ -1022,3 +1022,183 @@ Use the original Windows PFX signing flow. Configure the `signed-release` GitHub
 - The Windows E2E workflow detects the installed Evergreen WebView2 runtime version (falling back to Edge only when the runtime executable cannot be located), exports it as `EDGEDRIVER_VERSION`, and passes it to `@wdio/tauri-service` as `edgeDriverVersion` while retaining automatic driver download.
 - Added source-regression checks and negative fixtures for the Node floor and runtime-matched EdgeDriver setting.
 - **Retest still required:** no E2E journey has passed yet. The corrected workflow must run on Windows before P5 runtime acceptance can be marked complete.
+
+
+## P7 — Conversation experience and app-surface redesign (reference set 1–10, 29/12/2026)
+
+### 7.1. Why this is a separate product-experience milestone
+
+The new reference set changes more than the visual theme. Images 1–9 describe a coherent interaction model: a generous bottom composer with a categorized action launcher; model/reasoning selection attached to the composer; structured assistant results and file-change cards; a useful account/profile popover; searchable integration cards; a visual Library; and assistant answers rendered as readable documents with working actions. Image 10 is the current Xyloraq state and exposes the gap between that model and the existing implementation.
+
+This milestone extends the existing P0–P6 design/accessibility/motion work; it does not discard the semantic tokens, focus management, keyboard support, reduced-motion setting, typed IPC or backend safety rules already built. The objective is to give those capabilities a coherent, polished product surface and to add only the missing behavior needed to make the reference interactions real.
+
+**Design rule:** reproduce the intent and quality of the references, not another product's branding or unimplemented feature inventory. Every visible action must map to a real Xyloraq operation or be clearly labelled as unavailable/planned. Never use a decorative control to imply that a backend capability exists.
+
+### 7.2. Source-confirmed baseline and main defects
+
+The audit of main at the start of P7 confirms the following:
+
+- Chat output is not rendered as Markdown. ChatWorkspace currently places the assistant content string directly inside the message text element, and the stylesheet preserves whitespace. Consequently headings, bold text, lists, tables and fenced code can appear as literal punctuation rather than a document. This is the highest-impact defect because it makes long answers and action-oriented results look unfinished.
+- The composer is a small, simple text box with a plus button, model selector, Ask/Work-mode selector and send/stop control. The plus action opens Library; its tooltip explicitly says files are not attached to the current chat. It is not yet the categorized action launcher shown in references 2–3.
+- Model selection is a custom searchable popover. Work-mode choices need careful labelling: Ask is the active chat request mode; Plan and Agent currently navigate to Tasks rather than switching the current chat into separate execution modes. A reasoning-effort slider must not be shown until the selected provider/model has a real supported setting.
+- Message actions are limited to Copy and, in the relevant failed/cancelled state, Retry. There is no complete assistant action row, rendered code-block action set, or structured result card for file changes.
+- Sidebar supports expansion, collapse, resizing and preference persistence, but the collapsed icon rail seen in image 10 is a poor first-run/default presentation when labels and recent items would help users discover the product.
+- PluginsPanel is currently a local MCP server/tool manager and Skills catalogue. It is not a remote third-party plugin marketplace and has no verified catalogue of popular/new apps to populate the marketplace-style cards in image 7.
+- LibraryPage is explicitly metadata-only: it lists file reference name/path/size and removal. It does not yet provide the image/file preview grid, file-content browser or reliable chat attachment flow depicted in image 8.
+- The shell uses compact typography and restrained CSS transitions. Motion is concentrated in popover/toast entry and loading spinners; the current message list, sidebar, changing cards and page surfaces do not yet have a coordinated entrance/exit/layout-motion system.
+- A MotionPreference setting already exists with System, Reduced and Full behavior. The redesign must preserve it, as well as the current focus-return, keyboard and high-contrast/forced-colors work.
+
+These findings are static source observations. They describe what the source currently implements; they are not claims that native Windows runtime behavior has been visually accepted.
+
+### 7.3. Reference-to-product mapping
+
+| Reference | Intended interaction / visual language | Xyloraq target |
+|---|---|---|
+| 1 | Spacious, rounded, anchored composer; clear controls and attachment chips | A larger auto-growing composer with real selected-file/context chips, model/work context and a clear send/stop action |
+| 2–3 | Categorized, scrollable plus menu with grouped actions and short descriptions | An action launcher grouped by real Xyloraq capabilities: files/context, project, Tasks/Agent, Terminal/Computer, MCP and Skills |
+| 4 | Compact model/reasoning popover with an obvious current selection | Searchable model picker plus capability-aware reasoning settings only where the provider/model actually supports them |
+| 5 | Structured assistant file-change card, View changes and reversible Undo | Backend-backed file/task result cards, detailed change review and Undo only for operations with a real rollback record |
+| 6 | Account/profile popover with identity and useful shortcuts | Local desktop profile/status, connected provider count, Settings, Diagnostics, About and Quit; no invented plan, quota or cloud account |
+| 7 | Searchable, card-based Plugins page with categories and discovery | A polished MCP Integrations and Skills screen using actual local server/catalogue data; defer marketplace sections until a real catalogue exists |
+| 8 | Library grid, filters, tabs and meaningful file previews | Metadata-backed grid/list, search and truthful file-type visuals; thumbnails/open/attach only after native preview and file-context support exist |
+| 9 | Readable assistant document with rich formatting, links and contextual actions | Safe Markdown/GFM, syntax-highlighted code, tables, headings, attachment/download cards and message actions |
+| 10 | Current Xyloraq appearance: narrow icon rail, low hierarchy, raw Markdown, simple composer and sparse interaction feedback | The before-state for visual comparison; retain the product's own identity but replace the current presentation and complete the missing interactions |
+
+### 7.4. Workstreams and build sequence
+
+#### P7.0 — Lock the experience specification and action truth table
+
+- Turn references 1–9 into a component/state matrix: empty chat, active conversation, long answer, streaming, stopped/error/retry, selected file, open action menu, model picker, profile menu, result card, MCP server, Skill and Library item.
+- For every control record its exact action, backend command/data source, permission/consent requirement, unavailable state, keyboard behavior and success/error state.
+- Capture current screenshots at the reference viewport (1444 × 923) and at 1280 × 800 and 1024 × 768. Include light/dark, expanded/collapsed sidebar and empty/active chat.
+- Do not add another standalone design document. Keep the specification and decision log in this plan and the work items in task.md.
+- Exit: every proposed control has an implementation owner (frontend/native), truthful state source and acceptance check.
+
+#### P7.1 — Establish the visual foundation
+
+- Refine semantic tokens for canvas, elevated surfaces, text hierarchy, muted metadata, border, accent, success/warning/danger, focus, overlay and shadow. Keep semantic aliases so existing pages can migrate incrementally.
+- Increase the hierarchy of primary content: target 15–16 px for normal reading text, 13–14 px for controls and secondary copy, and generally 11–12 px or above for metadata. Keep page headings clearly distinct. Do not enlarge dense data labels at the cost of fit; use responsive layout before shrinking text.
+- Define a deliberate spacing/radius/elevation scale. Use a calm neutral canvas, clear white/elevated surfaces and the existing Xyloraq blue accent, rather than introducing unrelated gradients on every card.
+- Create shared variants for primary, secondary, quiet, danger and icon-only actions; shared status badges, chips, cards, separators, empty states, skeletons and tooltips. All variants must support focus-visible, disabled, hover and pressed states.
+- Preserve light/dark/system, forced colors, minimum hit targets and text contrast. Avoid one-off color/spacing values in new feature CSS.
+- Exit: new shell, chat, composer, Library and integration components use the shared token vocabulary; visual hierarchy is readable at all target window sizes.
+
+#### P7.2 — Redesign the desktop shell and navigation
+
+- Default to the expanded, labelled sidebar for discoverability, while respecting the user's saved collapse preference. Use clear groups for Chat/New conversation, Projects, Tasks, Terminal, Computer Control, Library, Integrations/Skills, Accounts and Settings; show recent conversations and active-project context without making the sidebar a wall of tiny text.
+- Keep resize and collapse/expand. Animate the width and label/icon transition coherently; collapsed mode must have useful tooltips and accessible names, not just unexplained icons.
+- Refine the title bar and current-context header so the app identity, active project/conversation and real native/runtime state are visible but do not compete with the main work surface.
+- Build a profile popover based on real local state: local desktop identity, provider connection status, Settings, Diagnostics, About and Quit. Do not display subscription tiers, account quotas, upgrades or cloud identity unless those capabilities are later implemented.
+- Exit: navigation is clear with mouse and keyboard, the expanded state is a useful default, preferences persist and focus is not lost during transitions.
+
+#### P7.3 — Make Chat output a first-class reading surface
+
+- Add safe Markdown rendering for assistant and, where appropriate, user content: headings, bold/italic, ordered and unordered lists, nested lists, blockquotes, inline links, tables and fenced code. Start with a renderer such as react-markdown plus remark-gfm; do not enable arbitrary raw HTML by default.
+- Add syntax highlighting with language labels, horizontal overflow, Copy code and a safe fallback for unknown languages. Measure bundle/runtime cost before selecting a highlighter.
+- Improve message hierarchy and spacing. The assistant answer should read like a document, not a single grey text block or an assortment of generic cards. User messages remain visually distinct but not oversized.
+- Add contextual message actions on hover and keyboard focus: Copy, Retry where valid, feedback and More only when each action has a real handler. Provide an obvious route to copy code separately from copying a complete message.
+- Preserve streaming and scroll-follow behavior: follow new output only when the reader is already near the bottom; show a scroll-to-latest affordance when the reader has moved away. Avoid re-animating the full transcript on every stream token.
+- Exit: Markdown punctuation is never shown as raw syntax for supported constructs; code/table/long-answer fixtures render accessibly, streaming remains stable and scroll position is preserved.
+
+#### P7.4 — Rebuild the composer and contextual action launcher
+
+- Expand the composer into a clear bottom-anchored surface with a multiline auto-growing input, visible focus state, attachment/context chips, compact toolbar and strong Send/Stop control.
+- The plus button opens a well-positioned, scrollable, categorized menu with section headings, icons, concise descriptions and keyboard support. Initial categories should contain only implemented Xyloraq actions: local file/context selection, project context/actions, Tasks/Agent navigation or execution actions that truly exist, Terminal, Computer Control, MCP tools and Skills.
+- Do not copy options such as Attach Chrome, Sketch, Goal or cloud Apps from the reference unless a corresponding local capability is implemented and verified. Unavailable capabilities must not appear as active menu items.
+- Implement a real file-selection/context pipeline before describing a file as attached: explicit native selection, validation/size limits, safe display metadata, prompt/context representation, cancellation/removal and clear disclosure of what content is sent to the selected provider. Library references alone are not attachments.
+- Keep model search and account/provider information. Show reasoning effort only when the selected model adapter exposes a real supported setting. Until then, omit the slider rather than simulate it.
+- Label Ask as the current chat mode. Plan and Agent entries should clearly say they open Tasks while that remains their actual behavior; do not present them as fully active alternate chat execution modes.
+- Exit: every launcher item performs its advertised action, selected context appears as a removable chip, keyboard navigation and Escape work, and no item silently uploads or reads a project.
+
+#### P7.5 — Promote operations into structured, truthful result cards
+
+- Create a common result-card grammar for completed/failed task steps, tool execution, file creation/change summaries, terminal jobs, downloads and approvals. Use icon + title + concise outcome + details + one or more meaningful actions.
+- For file changes show the actual project/file names and change counts from a native execution result, with View changes where a real diff/viewer exists.
+- Add Undo only after a reversible operation journal and atomic rollback API exist. File creation that refuses overwriting is not automatically equivalent to a safe general undo; never render an Undo button that only shows a toast.
+- Use the existing Agent Tasks, execution journal, MCP approval records and native command results as sources of truth. Do not invent a second task or file-operation store in React.
+- Distinguish Proposed, Awaiting approval, Running, Completed, Failed, Cancelled and Unknown outcomes. Unknown side effects require review; they must not be labelled successful or replayed automatically.
+- Exit: every card action is connected to a verified backend state transition and the UI never suggests a reversible action when no rollback exists.
+
+#### P7.6 — Redesign Integrations and Skills without a fake marketplace
+
+- Rework the current PluginsPanel presentation into a modern searchable card/list layout with clear MCP Integrations and Skills tabs, Add server action, connected/disconnected status, trust state, discovered tool count, enabled/disabled state and last known error.
+- The card action set should come from real MCP/Skills records. Server connect must still require the current process-consent flow; discovering a tool must not silently grant trust or enable it.
+- Use categorized “popular”, “featured” or “new” marketplace sections only after Xyloraq has a genuine maintained catalogue, metadata schema, source verification, install/update/uninstall pipeline and provenance policy. Until then, use honest sections such as Configured integrations, Discovered tools and Installed skills.
+- Exit: cards are backed by local SQLite/runtime state, trust and enablement are distinct, and every Add/Connect/Manage action is real.
+
+#### P7.7 — Turn Library into a visual asset workspace in safe increments
+
+- Add a grid/list toggle, search and filter controls that operate only on fields present in the current attachment metadata model. Add Folders/Favorites/Images tabs only when their backing data and persistence are implemented.
+- Grid cards should display real file name, type, size, reference/source and project association. Use neutral type-specific icons when there is no real preview; do not substitute a generic thumbnail and imply the file is viewable.
+- Add actual image/document thumbnails and preview only through an explicit native, bounded preview service with clear privacy, path validation, file size and cleanup rules.
+- Hide absolute paths by default; expose them only in a details view when useful. Opening or revealing a file must use a narrowly scoped Tauri capability and an allowlisted native action.
+- Reuse the same selected-file context model as the composer so a Library item can be attached only after the actual prompt-attachment pipeline exists.
+- Exit: grid/list and filters are functional, sensitive local paths are not needlessly exposed, previews are truthful and removal/open/attach controls match their native behavior.
+
+#### P7.8 — Introduce a coherent motion system
+
+- Evaluate the Motion package for React (import surface motion/react) against the existing CSS-only system and Tauri/WebView2 startup/performance. Adopt it only if it simplifies layout/enter/exit transitions enough to justify the additional dependency; otherwise use shared CSS transitions and keyframes.
+- Define reusable motion tokens for duration, easing, travel distance and stagger. Starting targets: icon/button feedback 100–140 ms; menus and small popovers 140–180 ms; message/card entrance 160–220 ms; sidebar expand/collapse and grid reflow 180–240 ms; larger overlay/page transitions 180–240 ms. These are initial design targets, to be tuned by visual review rather than rigid requirements.
+- Apply motion intentionally: popovers enter/exit from their anchor; sidebar labels follow the width change; menus and cards use small opacity/translate changes; message rows enter once; newly inserted cards use a short capped stagger; selected tabs/chips use shared-position or underline movement only where it clarifies state; toast and progress state use distinct, restrained feedback.
+- Avoid continuously looping ornament, excessive bounce, long cascading lists, animating large markdown blocks, and layout animation on every streaming token. Prefer opacity/transform for high-frequency transitions.
+- Preserve the existing System/Reduced/Full preference. System follows the OS preference; Reduced removes non-essential motion and smooth scrolling; Full is an explicit opt-in. Keyboard users and assistive technology must receive state changes independently of animation.
+- Exit: all transitions have consistent timing/easing; reduced-motion tests prove the app remains understandable and operable with animation disabled.
+
+#### P7.9 — Verification, performance and release gating
+
+- Fix the Tauri E2E WebDriver/WebView2 version-selection issue before relying on desktop journeys. The latest probe reached the real test suite but failed before creating a session because the service still used EdgeDriver 159.0.4402.55 against WebView2 158.0.4370.61; this is infrastructure/session setup failure, not a passing or failing app assertion.
+- Add component tests for Markdown renderers, composer menu item/action parity, profile popover, result cards, Library grid/list and integration cards.
+- Add native E2E journeys for: expanded/collapsed navigation; empty and long conversation; Markdown/table/code; streaming, stop, retry and auto-scroll; composer menu open/close and keyboard navigation; real file selection/attach/remove; model picker and capability-aware reasoning settings; file-result review/rollback where implemented; profile menu; MCP consent/trust/connect/disconnect; Skills state; Library grid/list/preview/open/remove; theme and reduced-motion.
+- Review screenshots at 1444 × 923, 1280 × 800 and 1024 × 768; light/dark; Windows 100/125/150% scale; forced-colors; keyboard-only and screen-reader navigation.
+- Set budgets for startup, first chat paint, large transcript scrolling, markdown rendering, composer typing latency and motion frame smoothness. Keep expensive markdown parsing/highlighting out of per-token full-tree work where possible.
+- Exit: all high-priority flows pass native tests, visual review is approved against the 1–9 intent, no raw Markdown or dead controls remain, and performance/accessibility gates are green. This P7 completion is separate from Windows Authenticode signing and Stable release acceptance.
+
+### 7.5. Recommended implementation order
+
+1. P7.0 specification and screenshot baseline.
+2. P7.1 shared visual foundations, then P7.2 shell/navigation.
+3. P7.3 Markdown and message actions — fix the largest visible defect first.
+4. P7.4 composer/action launcher and the real file-context path.
+5. P7.5 structured operation/result cards.
+6. P7.6 Integrations/Skills and P7.7 Library.
+7. P7.8 motion system, applied to components as they are redesigned rather than added as a final decorative layer.
+8. P7.9 native E2E, accessibility, responsive and performance acceptance.
+
+The sequence is intentional: define real actions and data before styling menus/cards; fix content rendering before adding more output features; build shared surfaces before migrating pages; add motion to meaningful state transitions; verify the complete interaction rather than screenshots alone.
+
+### 7.6. Open-source patterns reviewed and adaptation notes
+
+- NextChat: chat composer, model controls, prompt actions, message list and resizable/collapsible sidebar. Reuse the interaction ideas, not its application architecture.
+- LobeChat: modular ChatInput action slots, queue/status trays, hover-revealed message actions, keyboard-aware sidebar rows and focus restoration. Adapt these boundaries to Xyloraq's current React components and Rust-owned state.
+- shadcn/ui: Motion-based message entry/exit pattern and grouped searchable command-menu structure. Use only if the dependency/build/runtime cost is acceptable.
+- Radix Primitives: Dialog, Dropdown Menu, Popover, Slider and Tabs patterns for keyboard navigation, managed focus, typeahead, collision positioning and accessible menu semantics. Prefer proven primitives over re-implementing complex focus behavior.
+- Fluent 2: motion should communicate a state change, feel natural and remain consistent; duration and easing depend on the size/distance of the transition.
+- Tauri v2: file dialogs and opener APIs support native selection/open flows, but filesystem access must remain capability-scoped and validated. A frontend button is not authorization.
+- Raycast/Linear: grouped command launchers, contextual actions, keyboard-first interaction and collapsible navigation are useful patterns for desktop productivity software.
+
+Reference links:
+- NextChat chat source: https://github.com/ChatGPTNextWeb/NextChat/blob/main/app/components/chat.tsx
+- NextChat sidebar source: https://github.com/ChatGPTNextWeb/NextChat/blob/main/app/components/sidebar.tsx
+- LobeChat composer source: https://github.com/lobehub/lobehub/blob/canary/src/features/Conversation/ChatInput/index.tsx
+- LobeChat message surface source: https://github.com/lobehub/lobehub/blob/canary/src/features/Conversation/ChatItem/ChatItem.tsx
+- shadcn/ui animated message example: https://github.com/shadcn-ui/ui/blob/main/apps/v4/components/message-animated.tsx
+- Radix dropdown menu source: https://github.com/radix-ui/primitives/blob/main/packages/react/dropdown-menu/src/dropdown-menu.tsx
+- Motion for React: https://motion.dev/docs/react
+- Motion layout transitions: https://motion.dev/docs/react-layout-animations
+- Motion enter/exit: https://motion.dev/docs/react-animate-presence
+- Radix primitives: https://www.radix-ui.com/primitives
+- Fluent 2 motion: https://fluent2.microsoft.design/motion
+- Tauri opener: https://v2.tauri.app/plugin/opener/
+- Tauri dialog: https://v2.tauri.app/plugin/dialog/
+- Raycast: https://www.raycast.com/
+
+### 7.7. Non-goals and hard guardrails
+
+- Do not pixel-copy ChatGPT/NextChat/LobeChat or import their branding.
+- Do not invent a public plugin marketplace, featured integrations, usage quotas, cloud accounts, model reasoning controls or file previews that Xyloraq does not have.
+- Do not describe Library metadata references as files attached to a prompt.
+- Do not expose arbitrary local filesystem paths in every card or use a generic opener command without a native allowlist.
+- Do not render Undo until the action is durably reversible and the native rollback is tested.
+- Do not animate every element just because the user wants more motion. Motion must communicate hierarchy, cause/effect, progress or state; Reduced/System preferences remain authoritative.
+- Do not weaken project permissions, MCP trust, explicit approvals, Agent unknown-outcome recovery or the Rust-owned execution boundary to make the interface look more capable.
+- Keep all new docs/decisions in plan.md, task.md and ketluan.md; do not add per-slice update documents.
