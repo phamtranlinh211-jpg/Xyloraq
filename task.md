@@ -2832,3 +2832,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - Added strict validation of the Key Vault certificate URL and expected SHA-1 signer thumbprint; release artifacts are still rejected unless Authenticode status is Valid and the signer thumbprint matches.
 - Owner setup still required: Azure Key Vault Premium/HSM-backed Code Signing certificate issued by a trusted CA; Entra federated credential for subject `repo:phamtranlinh211-jpg/Xyloraq:environment:signed-release`; Key Vault Certificate User + Crypto User roles; GitHub Environment variables listed in the handoff.
 - Source implementation only. No Azure resource, certificate, federated credential or GitHub Environment variable was created from this session. No signed release was triggered.
+
+
+## Signing approach decision — 29/12/2026
+
+- Reverted the experimental Azure Key Vault / OIDC / Relic implementation. The active release workflow and script are restored to the original PFX-based Windows Authenticode signing path.
+- Required `signed-release` Environment secrets: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `WINDOWS_CERTIFICATE_PFX_BASE64`, `WINDOWS_CERTIFICATE_PASSWORD`.
+- Environment variables: `XYLORAQ_UPDATER_PUBLIC_KEY` and optional `WINDOWS_TIMESTAMP_URL`.
+- No Azure Key Vault, Entra app registration, federated credential, Azure RBAC roles, or Azure-specific variables are required for the active path.
+- Source rollback only: certificate/PFX and GitHub Environment configuration remain owner-side tasks.
