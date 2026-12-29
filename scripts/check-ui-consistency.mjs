@@ -1005,7 +1005,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('const initialSkillCards = await $$("#extension-panel-skills .skill-card")')
     && wdioE2eSpec.includes('(await $$("#extension-panel-skills .skill-card").length)')
     && !wdioE2eSpec.includes('(await $("#extension-panel-skills .skill-card").length)')
-    && ((wdioE2eSpec.split('it("keeps Extensions tabs keyboard-operable and Skills search local")[1]?.split('it("cancels the MCP process consent dialog without starting a server")[0] ?? "").match(/const mcpTab =/g) ?? []).length === 1
+    && ((wdioE2eSpec.split('it("keeps Extensions tabs keyboard-operable and Skills search local")')[1]?.split('it("cancels the MCP process consent dialog without starting a server")')[0] ?? "").match(/const mcpTab =/g) ?? []).length === 1
     && wdioE2eSpec.includes('initialSkillCards.length > 0')
     && wdioE2eSpec.includes('h3=No skills discovered')
     && wdioE2eSpec.includes('const mcpTab = await $("#extension-tab-mcp")')
