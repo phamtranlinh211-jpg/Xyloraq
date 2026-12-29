@@ -964,7 +964,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('const mcpTab = await $("#extension-tab-mcp")')
     && wdioE2eSpec.includes('const originalToolRows = await $$("#extension-panel-mcp .mcp-tool-row")')
     && wdioE2eSpec.includes('(await $$("#extension-panel-mcp .mcp-tool-row")).length')
-    && !wdioE2eSpec.includes('(await $("#extension-panel-mcp .mcp-tool-row").length)')
+    && !wdioE2eSpec.includes('(await $("#extension-panel-mcp .mcp-tool-row")).length')
     && wdioE2eSpec.includes('input[aria-label="Filter MCP tools"]')
     && wdioE2eSpec.includes('__xyloraq_e2e_filter_no_tool_match__')
     && wdioE2eSpec.includes('h3=No matching tools')
@@ -1895,8 +1895,8 @@ if (!active) return null;
     ['Provider Hub account-list failure has no retry path', { ...fixture, providerHubPanel: fixture.providerHubPanel.replace('onRetryAccounts().catch(() => undefined)', 'Promise.resolve([])') }],
     ['Provider account refresh does not settle error state', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replace('setProviderAccountsError(errorText(error));', '') }],
     ['Workspace retry omits conversation hydration', { ...fixture, app: fixture.app.replace('refreshConversations(),', '') }],
-    ['Skills E2E counts only one skill card', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const initialSkillCards = await $("#extension-panel-skills .skill-card")', 'const initialSkillCards = await $("#extension-panel-skills .skill-card")') }],
-    ['Extensions journey redeclares its MCP tab variable', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('    await mcpTab.click();', '    const mcpTab = await $("#extension-tab-mcp");\\n    await mcpTab.click();') }],
+    ['Skills E2E counts only one skill card', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const initialSkillCards = await $$("#extension-panel-skills .skill-card")', () => 'const initialSkillCards = await $("#extension-panel-skills .skill-card")') }],
+    ['Extensions journey redeclares its MCP tab variable', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('    await mcpTab.click();', () => '    const mcpTab = await $("#extension-tab-mcp");' + String.fromCharCode(10) + '    await mcpTab.click();') }],
 
     ['MCP E2E only selects a single server element instead of a collection', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replace('const serverCards = await $$("#extension-panel-mcp .mcp-server-card")', 'const serverCards = await $("#extension-panel-mcp .mcp-server-card")') }],
 
