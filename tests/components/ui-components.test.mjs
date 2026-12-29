@@ -340,6 +340,10 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
   assert.match(markup, /aria-label="Copy your message"/);
   assert.match(markup, /aria-label="Retry response"/);
   assert.match(markup, /message-actions/);
+  assert.match(markup, /aria-label="Open workspace actions"/);
+  assert.match(markup, /aria-haspopup="menu"/);
+  assert.match(markup, /title="Import local files or open a workspace tool"/);
+  assert.doesNotMatch(markup, /aria-label="Open Library and add files"/);
 });
 
 test("Provider retry history replaces the failed turn without duplicating its prompt", () => {
