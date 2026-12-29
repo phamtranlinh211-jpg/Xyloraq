@@ -104,6 +104,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   const mcpServerDetailRef = useRef<HTMLDivElement | null>(null);
   const mcpLaunchCancelRef = useRef<HTMLButtonElement | null>(null);
   const mcpLaunchReturnFocusRef = useRef<HTMLElement | null>(null);
+  const detailsGenerationRef = useRef(0);
 
   const selectedServer = servers.find((server) => server.id === selectedServerId) ?? null;
   const selectedTool = tools.find((tool) => tool.id === selectedToolId) ?? null;
@@ -153,6 +154,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   }, []);
 
   const refreshServerDetails = useCallback(async (serverId: string) => {
+    const generation = ++detailsGenerationRef.current;
     if (!serverId) {
       setTools([]);
       setHistory([]);
@@ -162,16 +164,18 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       return;
     }
     setDetailsBusy(true);
+    setToolQuery("");
     try {
       const [nextTools, nextHistory] = await Promise.all([
         invokeTyped(invoke, "list_mcp_tools", { serverId }),
         invokeTyped(invoke, "list_mcp_approval_history", { serverId }),
       ]);
+      if (generation !== detailsGenerationRef.current) return;
       setTools(nextTools);
       setHistory(nextHistory);
       setSelectedToolId((current) => nextTools.some((tool) => tool.id === current) ? current : "");
     } finally {
-      setDetailsBusy(false);
+      if (generation === detailsGenerationRef.current) setDetailsBusy(false);
     }
   }, []);
 
@@ -192,6 +196,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   }, [refreshAll]);
 
   useEffect(() => {
+    const generation = ++detailsGenerationRef.current;
     if (!runtimeReady || !selectedServerId) {
       setTools([]);
       setHistory([]);
@@ -207,16 +212,19 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       invokeTyped(invoke, "list_mcp_tools", { serverId: selectedServerId }),
       invokeTyped(invoke, "list_mcp_approval_history", { serverId: selectedServerId }),
     ]).then(([nextTools, nextHistory]) => {
-      if (cancelled) return;
+      if (cancelled || generation !== detailsGenerationRef.current) return;
       setTools(nextTools);
       setHistory(nextHistory);
       setSelectedToolId((current) => nextTools.some((tool) => tool.id === current) ? current : "");
     }).catch((error) => {
-      if (!cancelled) onToast(`Could not load MCP tools: ${errorText(error)}`);
+      if (!cancelled && generation === detailsGenerationRef.current) onToast(`Could not load MCP tools: ${errorText(error)}`);
     }).finally(() => {
-      if (!cancelled) setDetailsBusy(false);
+      if (!cancelled && generation === detailsGenerationRef.current) setDetailsBusy(false);
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (generation === detailsGenerationRef.current) detailsGenerationRef.current += 1;
+    };
   }, [runtimeReady, selectedServerId, onToast]);
 
   async function createServer(event: FormEvent<HTMLFormElement>) {
