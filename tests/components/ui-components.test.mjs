@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { after, test } from "node:test";
 import { createTsxRuntime } from "../helpers/tsxRuntime.mjs";
 
 const runtime = await createTsxRuntime();
+const motionStyles = await Promise.all([
+  readFile(new URL("../../src/styles/tokens-base.css", import.meta.url), "utf8"),
+  readFile(new URL("../../src/styles/shell-components.css", import.meta.url), "utf8"),
+  readFile(new URL("../../src/styles/feature-styles.css", import.meta.url), "utf8"),
+  readFile(new URL("../../src/styles/chat-markdown.css", import.meta.url), "utf8"),
+  readFile(new URL("../../src/styles/motion-accessibility.css", import.meta.url), "utf8"),
+]);
 after(() => runtime.dispose());
 
 await runtime.copy("src/lib/paletteSearch.mjs");
@@ -56,6 +64,31 @@ test("MCP server search filters by name, executable and transport without inspec
   assert.deepEqual(filterMcpServers(servers, "github-mcp"), [servers[1]]);
   assert.deepEqual(filterMcpServers(servers, "HTTP"), [servers[2]]);
   assert.deepEqual(filterMcpServers(servers, "private-token-value"), []);
+});
+
+test("Motion system uses shared CSS timings and honors System, Reduced and Full preferences", () => {
+  const [tokens, shell, feature, chat, accessibility] = motionStyles;
+
+  assert.match(tokens, /--motion-feedback:\s*120ms/);
+  assert.match(tokens, /--motion-popover:\s*160ms/);
+  assert.match(tokens, /--motion-message:\s*180ms/);
+  assert.match(tokens, /--motion-layout:\s*220ms/);
+  assert.match(tokens, /--ease-enter:\s*cubic-bezier/);
+  assert.match(tokens, /--ease-exit:\s*cubic-bezier/);
+
+  assert.match(shell, /animation: pop-in var\(--motion-popover\) var\(--ease-enter\)/);
+  assert.match(shell, /animation: toast-in var\(--motion-message\) var\(--ease-enter\)/);
+  assert.match(shell, /\.sidebar-label[\s\S]*transition:[\s\S]*var\(--motion-feedback\)/);
+  assert.match(feature, /agent-progress-track > span[\s\S]*transition: transform var\(--motion-layout\)/);
+  assert.match(feature, /\.task-result-card[\s\S]*transition:[\s\S]*var\(--motion-feedback\)/);
+  assert.match(chat, /message-action-in var\(--motion-message\) var\(--ease-enter\)/);
+  assert.match(chat, /opacity var\(--motion-feedback\)[\s\S]*transform var\(--motion-feedback\)/);
+
+  assert.match(accessibility, /data-motion-preference="reduced"[\s\S]*animation: none !important/);
+  assert.match(accessibility, /prefers-reduced-motion:\s*reduce/);
+  assert.match(accessibility, /:root:not\(\[data-motion-preference="full"\]\)/);
+  assert.match(accessibility, /transition-duration: 0\.01ms !important/);
+  assert.doesNotMatch(accessibility, /data-motion-preference="full"[\s\S]*animation: none !important/);
 });
 
 test("Prompt attachment context validates limits, persists with messages and keeps file data untrusted", () => {

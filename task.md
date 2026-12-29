@@ -2924,11 +2924,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Hide absolute paths by default; reveal a saved path only after the user explicitly requests it.
 
 ### P7.8 — Motion system
-- [ ] Evaluate Motion for React against the existing CSS system, Tauri/WebView2 runtime and bundle/startup cost.
-- [ ] Define shared durations/easing/distances and apply enter/exit, hover/press, popover, sidebar, message, toast and card-layout motion.
+- [x] Evaluated Motion for React against the existing CSS system and Tauri/WebView2 target; retained CSS-only transitions because current needs are bounded to opacity/transform/state feedback and do not justify a new animation runtime dependency.
+- [x] Defined shared feedback/popover/message/layout durations, easing curves and travel distances; applied them to popovers, sidebar labels, message actions, toasts, progress and result/Library/Skills card transitions.
 - [x] Apply token-based fade/slide transitions to sidebar labels and message actions; retain the global System/Reduced motion overrides.
-- [ ] Avoid repeated full-transcript animation, per-token layout motion, excessive bounce and decorative loops.
-- [ ] Ensure System follows OS preference and Reduced removes non-essential animation/scroll motion.
+- [x] Kept motion away from full-transcript mount, per-token streaming updates, excessive bounce and decorative loops; animate only bounded action rows and meaningful state changes.
+- [x] System follows `prefers-reduced-motion`; Reduced disables animation and smooth scrolling regardless of OS; Full is the explicit opt-out.
 - [ ] Measure responsiveness/frame smoothness on the Windows desktop target.
 
 ### P7.9 — Acceptance and rollout
@@ -3116,3 +3116,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Keep all card-level status labels normalized through the presentation helper while the semantic color token uses the persisted native status.
 - [x] Show the original native error message beneath the bounded summary, including for Unknown outcomes, while retaining the verify-before-retry alert.
 - [ ] Re-run Quality, source consistency and Windows checks.
+
+
+### P7.8 implementation log — CSS motion system (29/12/2026)
+
+- [x] Retained CSS-only transitions; no Motion/Framer package or lockfile change was introduced.
+- [x] Added shared 120 ms feedback, 160 ms popover, 180 ms message and 220 ms layout durations plus enter/exit easing tokens.
+- [x] Unified popover, profile/search dialog, toast, sidebar-label, message-action, Agent progress, task-result and Library/Skills card transitions under the shared tokens.
+- [x] Added a restrained entrance for message utility actions when displayed; streaming token updates and full transcript rows are not animated.
+- [x] Added component-suite contract assertions for the shared tokens and System/Reduced/Full CSS gates.
+- [ ] Windows visual/frame-time review remains open; no native screenshot or performance benchmark is claimed.
