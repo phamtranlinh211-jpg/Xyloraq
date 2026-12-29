@@ -1000,3 +1000,53 @@
   .composer-tools-left,
   .composer-tools-right { gap: 5px; }
 }
+
+
+/* Keep the reader's return-to-latest action inside the transcript viewport. */
+.chat-scroll-region {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+.chat-scroll-region > .chat-scroll {
+  width: 100%;
+  min-width: 0;
+}
+.scroll-to-latest-button {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  bottom: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-strong);
+  box-shadow: var(--elevation-overlay);
+  font: 650 12px var(--font-family-sans);
+  transform: translateX(-50%);
+  cursor: pointer;
+  animation: pop-in var(--motion-fast) var(--ease-standard);
+}
+.scroll-to-latest-button:hover {
+  border-color: var(--focus-border);
+  background: var(--surface-hover);
+}
+.scroll-to-latest-button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+}
+@media (max-width: 520px) {
+  .scroll-to-latest-button {
+    bottom: 12px;
+    min-height: 32px;
+    padding: 0 11px;
+  }
+}
