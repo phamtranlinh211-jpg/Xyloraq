@@ -1,7 +1,7 @@
 import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { API, DiagnosticCategory, JsxEmit, ModuleKind, ScriptTarget } from "typescript/sync";
+import { API, DiagnosticCategory, flattenDiagnosticMessage, JsxEmit, ModuleKind, ScriptTarget } from "typescript/sync";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -32,7 +32,7 @@ export async function createTsxRuntime() {
     });
     const errors = (result.diagnostics ?? []).filter((diagnostic) => diagnostic.category === DiagnosticCategory.Error);
     if (errors.length) {
-      const messages = errors.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+      const messages = errors.map((diagnostic) => flattenDiagnosticMessage(diagnostic, "\n"));
       throw new Error(`Could not transpile ${relativePath}:\n${messages.join("\n")}`);
     }
 
