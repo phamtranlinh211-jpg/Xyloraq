@@ -1200,12 +1200,16 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && skillsCatalog.includes('setSkillPreview((current) => current?.skill.id === skill.id ? null : current)')
     && skillsPanel.includes('const [skillSearch, setSkillSearch] = useState("");')
     && skillsPanel.includes('if (!active) return null;')
-    && skillsPanel.includes('busy && skills.length === 0')
+    && skillsPanel.includes('loading && skills.length === 0')
+    && skillsPanel.includes('aria-busy={loading}')
+    && pluginsPanel.includes('loading={skillsBusy}')
+    && componentTests.includes('loading: true,')
+    && componentTests.includes('loading: false,')
     && skillsPanel.includes('Loading Skills catalog')
     && skillsPanel.includes('skills.length > 0')
     && skillsPanel.includes('No matching skills')
     && skillsPanel.includes('onClick={() => setSkillSearch("")}')
-    && skillsPanel.includes('aria-busy={busy}')
+    && skillsPanel.includes('aria-busy={loading}')
     && skillsPanel.includes('onSetPermissions(skill, true, false)')
     && skillsPanel.includes('onSetPermissions(skill, false, false)')
     && skillsPanel.includes('onSetPermissions(skill, true, !skill.enabled)')
@@ -1678,9 +1682,10 @@ await invokeTyped(invoke, "remove_skill", { skillId: skill.id });
 setSkillPreview((current) => current?.skill.id === skill.id ? null : current);
 }`,
     skillsPanel: `import { useMemo, useState } from "react"; import type { SkillContent, SkillRecord } from "../lib/ipcTypes";
-export default function SkillsPanel({ active, skills, busy, scanWarnings, preview, onScan, onPreview, onSetPermissions, onRemove, onClosePreview }) {
+export default function SkillsPanel({ active, skills, busy, loading, scanWarnings, preview, onScan, onPreview, onSetPermissions, onRemove, onClosePreview }) {
 const [skillSearch, setSkillSearch] = useState("");
 if (!active) return null;
+<section className="extension-panel" aria-busy={loading}>{loading && skills.length === 0 ? "Loading Skills catalog" : "Skills catalog"}</section>
 <button onClick={() => void onScan()} disabled={busy}>Scan folders</button>
 <input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} aria-label="Search skills" />
 <button onClick={() => void onPreview(skill)}>Preview</button>
@@ -2001,6 +2006,9 @@ if (!active) return null;
     ['Skills loading state is presented as a completed empty catalog', { ...fixture, skillsPanel: fixture.skillsPanel.replace('busy && skills.length === 0', 'false') }],
     ['Skills filtered-empty state cannot be recovered', { ...fixture, skillsPanel: fixture.skillsPanel.replace('onClick={() => setSkillSearch("")}', '') }],
     ['Skills catalog loading is not announced', { ...fixture, skillsPanel: fixture.skillsPanel.replace('role="status" aria-live="polite" aria-atomic="true"', 'role="note" aria-live="off"') }],
+    ['Skills catalog incorrectly uses global Extensions busy state', { ...fixture, skillsPanel: fixture.skillsPanel.replace('loading && skills.length === 0', 'busy && skills.length === 0') }],
+    ['Skills panel busy state incorrectly follows MCP activity', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('loading={skillsBusy}', 'loading={mcpBusy}') }],
+
     ['MCP filtered-empty state cannot be recovered', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('onClick={() => setToolQuery("")}', '') }],
     ['MCP tool loading state is not exposed', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('aria-busy={detailsBusy}', '') }],
     ['MCP stale detail response can replace the selected server', { ...fixture, pluginsPanel: fixture.pluginsPanel.replace('generation !== detailsGenerationRef.current', 'false') }],
