@@ -51,7 +51,7 @@ const fixture = {
   csp: "default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost",
   devCsp: "default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost http://127.0.0.1:1420 ws://127.0.0.1:1420",
   updater: { pubkey: '', endpoints: [], requireSignedVersion: true, allowDowngrades: false },
-  workflow: `on:\n  push:\n    tags: ["v1.0.0"]\n\n# No token permissions\npermissions: {}\n    if: github.ref == 'refs/tags/v1.0.0'\n    if: github.ref == 'refs/tags/v1.0.0'\n          draft: true\n`,
+  workflow: `on:\n  push:\n    tags: ["v1.0.0"]\n\n# No token permissions\npermissions: {}\n    if: github.ref == 'refs/tags/v1.0.0'\n    if: github.ref == 'refs/tags/v1.0.0'\n        env:\n          XYLORAQ_RELEASE_CHANNEL: stable\n          draft: true\n`,
 };
 
 if (process.argv.includes('--self-test')) {
