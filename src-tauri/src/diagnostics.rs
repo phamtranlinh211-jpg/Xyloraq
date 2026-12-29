@@ -628,8 +628,13 @@ mod tests {
                 .expect("an allow-listed UI event should be recorded under the limit");
         }
         assert!(diagnostics.record_ui_action("navigate").is_err());
-        assert!(diagnostics.record_ui_action("https://private.example/path").is_err());
-        assert_eq!(diagnostics.recent_events().len(), MAX_UI_EVENTS_PER_MINUTE as usize);
+        assert!(diagnostics
+            .record_ui_action("https://private.example/path")
+            .is_err());
+        assert_eq!(
+            diagnostics.recent_events().len(),
+            MAX_UI_EVENTS_PER_MINUTE as usize
+        );
 
         fs::remove_dir_all(directory).expect("temporary diagnostics directory should be removed");
     }
