@@ -2918,7 +2918,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Add grid/list toggle and search using current metadata fields.
 - [x] Add type-aware metadata cards and file-kind icons without implying a content preview.
 - [x] Add file-type filters derived from saved extension/display-name metadata; do not add unsupported tag or collection tabs.
-- [ ] Design explicit native preview/open/reveal flows with path scope, size limits and privacy rules.
+- [x] Add bounded local text preview for allow-listed UTF-8 documents and source files using native saved-reference lookup and a 128 KB cap.
+- [ ] Implement native Open/Reveal flows with scoped links and explicit user interaction; do not expose arbitrary filesystem paths.
 - [ ] Connect Library selection to the same real prompt-context pipeline built in P7.4.
 - [x] Hide absolute paths by default; reveal a saved path only after the user explicitly requests it.
 
@@ -3028,3 +3029,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Updated the direct Sidebar component fixture to pass the renamed configuredProviderAccountCount prop used by the profile UI.
 - [ ] Await the replacement Quality run; the prior run had 22/23 component tests pass and failed only because the test fixture retained the old prop name.
+
+
+### P7 implementation log — bounded local text preview (29/12/2026)
+
+- [x] Added a Rust-owned read_attachment_preview command that resolves a Library record by ID instead of accepting arbitrary filesystem paths from the UI.
+- [x] Allow-listed text/code extensions and capped reads at 128 KB; the command checks the saved path, canonical location, regular-file status, extension, UTF-8 decoding and unsupported control bytes.
+- [x] Added an inline Library text preview panel. Content is escaped by React and remains local; it is not uploaded or inserted into a chat prompt.
+- [x] Added Rust unit tests for valid UTF-8 preview, unsupported extensions, binary bytes, size limit and extension mismatch; component contract asserts preview controls.
+- [ ] Wire explicit user-selected text context into the composer/provider request. Preview alone does not attach a file to a prompt.
+- [ ] Validate the read path and WebView2 display on Windows CI/build.

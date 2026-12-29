@@ -1031,6 +1031,14 @@ test("Library keeps file references metadata-only in empty and populated states,
     loadStatus: "ready",
     loadError: null,
     onRetryLoad: async () => {},
+    runtimeReady: true,
+    onPreviewAttachment: async () => ({
+      attachmentId: "attachment-1",
+      displayName: "notes.txt",
+      extension: "txt",
+      sizeBytes: 12,
+      content: "Local preview",
+    }),
     onToast: () => {},
     onImportFiles: async () => {},
     onRemoveAttachment: async () => {},
@@ -1091,6 +1099,8 @@ test("Library keeps file references metadata-only in empty and populated states,
   assert.match(populatedMarkup, /Filter files by type/);
   assert.match(populatedMarkup, /Sort Library files/);
   assert.match(populatedMarkup, /Show list view/);
+  assert.match(populatedMarkup, /Preview notes\.txt locally/);
+  assert.match(populatedMarkup, /Preview main\.tsx locally/);
   assert.match(populatedMarkup, /Show grid view/);
   assert.match(populatedMarkup, /Show file location for notes\.txt/);
   assert.doesNotMatch(populatedMarkup, /C:\\Work\\notes\.txt/);

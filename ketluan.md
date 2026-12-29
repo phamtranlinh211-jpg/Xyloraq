@@ -2927,3 +2927,12 @@ Quality #1133 failed one component assertion because it still searched for the o
 ## Profile component test fixture correction (29/12/2026)
 
 The previous profile-copy test correction exposed a second stale fixture: the Sidebar test passed connectedProviderCount, but the component now reads configuredProviderAccountCount. The generated markup therefore had an empty metric. Updated the fixture to the current prop contract. No application code changed; CI must re-run before calling the correction verified.
+
+
+## P7 — Implementation slice 7: bounded local text preview (29/12/2026)
+
+Added a read-only Library preview path backed by a Tauri/Rust command. The renderer sends only an attachment ID; Rust loads the saved Library reference from SQLite and never accepts a UI-supplied file path. Only an explicit allow-list of UTF-8 text/source extensions is eligible. The native reader enforces a 128 KB ceiling, verifies the saved canonical path and regular-file status, rejects symbolic links, changed canonical locations, mismatched extensions, invalid UTF-8, NUL/binary control bytes and oversized files. It does not modify the original file. The Library displays the returned text in an escaped pre/code block and clearly says the content was read locally and not sent to an AI provider.
+
+Added Rust unit tests for valid local preview and rejection of unsupported formats, binary data, oversized content, invalid UTF-8 and extension mismatch. Added component assertions to verify preview controls are exposed only for allow-listed text extensions.
+
+**Remaining:** this preview is not prompt attachment. User-selected content must still be explicitly added to the composer, visibly identified, size-bounded across files, and sent only when the user submits the message. Open/Reveal and image/PDF/document binary preview remain unimplemented. No content is sent to a provider by opening Preview.
