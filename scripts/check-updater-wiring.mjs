@@ -59,19 +59,26 @@ requireCheck(release.includes('$env:XYLORAQ_UPDATER_TARGET = "windows-x86_64-msi
 requireCheck(release.includes('"windows-x86_64-nsis" = [ordered]@{')
   && release.includes('"windows-x86_64-msi" = [ordered]@{'),
   'Release manifest must contain both exact installer targets.');
-requireCheck(release.includes('Import-PfxCertificate') && release.includes('Get-AuthenticodeSignature')
-  && release.includes('Copy-UpdaterPayload'),
-  'Release script must import a temporary signing certificate and verify installers/updater payloads.');
+requireCheck(release.includes('signCommand') && release.includes('cmd = "relic"')
+  && release.includes('Get-AuthenticodeSignature') && release.includes('Copy-UpdaterPayload'),
+  'Release script must use the remote Relic signing command and verify Authenticode installers/updater payloads.');
+requireCheck(release.includes('WINDOWS_AZURE_KEY_VAULT_CERTIFICATE_URL')
+  && release.includes('WINDOWS_SIGNING_CERT_THUMBPRINT')
+  && release.includes('$relicConfigTemp')
+  && release.includes('timestamp: true')
+  && !release.includes('Import-PfxCertificate')
+  && !release.includes('WINDOWS_CERTIFICATE_PFX_BASE64'),
+  'Release script must use the Azure Key Vault certificate remotely without importing or storing an exportable PFX.');
 requireCheck(release.includes('package-lock.json is required') && release.includes('src-tauri/Cargo.lock is required'),
   'Signed release must refuse to build without reviewed lockfiles.');
 requireCheck(release.includes('check:release-readiness') && release.includes('[string]$package.version -eq "1.0.0"')
   && release.includes('check:release-readiness", "--", "--strict"')
   && release.includes('verify:v1-source", "--", "--strict"'),
   'Signed release must report readiness for pre-releases and enforce strict readiness for v1.0.0.');
-requireCheck(release.includes('$thumbprintsToRemove = @(Get-ChildItem')
-  && release.includes('$importedThumbprintsBefore')
-  && release.includes('Could not enumerate every temporary certificate during cleanup'),
-  'Certificate cleanup must detect partial imports by comparing the complete store before and after import.');
+requireCheck(release.includes('$script:expectedSignerThumbprint = $expectedThumbprint')
+  && release.includes('Unexpected Authenticode signer')
+  && release.includes('Authenticode verification failed'),
+  'Remote signing must reject an invalid Authenticode status or unexpected certificate thumbprint.');
 requireCheck(release.includes('${releaseDir}.previous')
   && release.includes('A prior release-artifacts.previous directory was found')
   && release.includes('.xyloraq-release-publish-')
@@ -110,6 +117,11 @@ requireCheck(!/^    env:/m.test(buildJob) && /- name: Build, sign and verify rel
   'Signing secrets must be scoped to the single build step, not the whole job or setup actions.');
 requireCheck(workflow.includes('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9') && workflow.includes('actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'),
   'The signing job must hand off artifacts without exposing signing secrets to the release-publishing job.');
+requireCheck(buildJob.includes('id-token: write')
+  && buildJob.includes('Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5')
+  && buildJob.includes('go install github.com/sassoftware/relic/v8@v8.2.0')
+  && !buildJob.includes('WINDOWS_CERTIFICATE_PFX_BASE64'),
+  'The signing job must authenticate to Azure using OIDC and the pinned Relic client, without PFX secrets.');
 
 if (failures.length) {
   console.error('Updater wiring checks failed:');
