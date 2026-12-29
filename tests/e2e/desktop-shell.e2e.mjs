@@ -333,6 +333,41 @@ describe("Xyloraq desktop shell", () => {
       assert.equal(await $("h3=No skills discovered").isDisplayed(), true);
     }
 
+    const mcpTab = await $("#extension-tab-mcp");
+    await mcpTab.click();
+    await browser.waitUntil(async () => (await mcpTab.getAttribute("aria-selected")) === "true", {
+      timeout: 5_000,
+      timeoutMsg: "MCP tab did not become selected.",
+    });
+    const serverCards = await $("#extension-panel-mcp .mcp-server-card");
+    if (serverCards.length > 0) {
+      await serverCards[0].click();
+      const serverDetail = await $("#extension-panel-mcp .mcp-server-detail");
+      await serverDetail.waitForDisplayed();
+      await browser.waitUntil(async () => (await serverDetail.getAttribute("aria-busy")) === "false", {
+        timeout: 10_000,
+        timeoutMsg: "MCP tool details did not finish loading.",
+      });
+      const originalToolRows = await $("#extension-panel-mcp .mcp-tool-row");
+      if (originalToolRows.length > 0) {
+        const toolFilter = await $('input[aria-label="Filter MCP tools"]');
+        await toolFilter.setValue("__xyloraq_e2e_filter_no_tool_match__");
+        await browser.waitUntil(async () => await $("h3=No matching tools").isDisplayed(), {
+          timeout: 5_000,
+          timeoutMsg: "MCP tools did not show the filtered-empty state.",
+        });
+        assert.equal((await $("#extension-panel-mcp .mcp-tool-row")).length, 0);
+        await $("button=Clear tool filter").click();
+        await browser.waitUntil(async () => {
+          return (await toolFilter.getValue()) === ""
+            && (await $("#extension-panel-mcp .mcp-tool-row")).length === originalToolRows.length;
+        }, {
+          timeout: 5_000,
+          timeoutMsg: "Clear tool filter did not restore the discovered tools.",
+        });
+      }
+    }
+
     const refresh = await $('button[aria-label="Refresh extensions"]');
     assert.equal(await browser.execute(() => {
       const tabs = document.querySelector(".extension-tablist");
