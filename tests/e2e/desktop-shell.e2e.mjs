@@ -580,6 +580,12 @@ describe("Xyloraq desktop shell", () => {
         timeoutMsg: "The disposable MCP server process did not disconnect.",
       });
     } finally {
+      const openConsent = await $('section[role="dialog"][aria-labelledby="mcp-launch-dialog-title"]');
+      if (await openConsent.isDisplayed()) {
+        await browser.keys("Escape");
+        await openConsent.waitForDisplayed({ reverse: true });
+      }
+
       const existingCard = await findServerCard();
       if (existingCard) {
         await existingCard.click();
