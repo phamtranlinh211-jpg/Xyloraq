@@ -86,6 +86,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
   const busy = mcpBusy || skillsBusy;
   const [selectedServerId, setSelectedServerId] = useState("");
   const [tools, setTools] = useState<McpToolRecord[]>([]);
+  const [detailsBusy, setDetailsBusy] = useState(false);
   const [history, setHistory] = useState<McpApprovalRecord[]>([]);
   const [selectedToolId, setSelectedToolId] = useState("");
   const [toolQuery, setToolQuery] = useState("");
@@ -156,15 +157,22 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       setTools([]);
       setHistory([]);
       setSelectedToolId("");
+      setToolQuery("");
+      setDetailsBusy(false);
       return;
     }
-    const [nextTools, nextHistory] = await Promise.all([
-      invokeTyped(invoke, "list_mcp_tools", { serverId }),
-      invokeTyped(invoke, "list_mcp_approval_history", { serverId }),
-    ]);
-    setTools(nextTools);
-    setHistory(nextHistory);
-    setSelectedToolId((current) => nextTools.some((tool) => tool.id === current) ? current : "");
+    setDetailsBusy(true);
+    try {
+      const [nextTools, nextHistory] = await Promise.all([
+        invokeTyped(invoke, "list_mcp_tools", { serverId }),
+        invokeTyped(invoke, "list_mcp_approval_history", { serverId }),
+      ]);
+      setTools(nextTools);
+      setHistory(nextHistory);
+      setSelectedToolId((current) => nextTools.some((tool) => tool.id === current) ? current : "");
+    } finally {
+      setDetailsBusy(false);
+    }
   }, []);
 
   const refreshAll = useCallback(async () => {
@@ -188,9 +196,13 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       setTools([]);
       setHistory([]);
       setSelectedToolId("");
+      setToolQuery("");
+      setDetailsBusy(false);
       return;
     }
     let cancelled = false;
+    setDetailsBusy(true);
+    setToolQuery("");
     void Promise.all([
       invokeTyped(invoke, "list_mcp_tools", { serverId: selectedServerId }),
       invokeTyped(invoke, "list_mcp_approval_history", { serverId: selectedServerId }),
@@ -201,6 +213,8 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
       setSelectedToolId((current) => nextTools.some((tool) => tool.id === current) ? current : "");
     }).catch((error) => {
       if (!cancelled) onToast(`Could not load MCP tools: ${errorText(error)}`);
+    }).finally(() => {
+      if (!cancelled) setDetailsBusy(false);
     });
     return () => { cancelled = true; };
   }, [runtimeReady, selectedServerId, onToast]);
@@ -445,7 +459,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
               </div>
 
               {selectedServer ? (
-                <div ref={mcpServerDetailRef} className="mcp-server-detail" tabIndex={-1}>
+                <div ref={mcpServerDetailRef} className="mcp-server-detail" tabIndex={-1} aria-busy={detailsBusy}>
                   <div className="mcp-detail-title"><div><h3>{selectedServer.name}</h3><small>{selectedServer.transport.toUpperCase()} · Added {formatDate(selectedServer.createdAt)}</small></div><button type="button" className="icon-danger-button" onClick={() => void removeServer(selectedServer)} aria-label="Remove MCP server" title="Remove server"><Trash2 size={15} /></button></div>
                   <div className="mcp-command-preview"><span>EXECUTABLE / ARGV (JSON)</span><code>{formatMcpArgv(selectedServer.command, selectedServer.args)}</code>{selectedServer.workingDirectory && <small>Working directory: {selectedServer.workingDirectory}</small>}{selectedServer.envKeys.length > 0 && <small>Credential variables: {selectedServer.envKeys.join(", ")}</small>}</div>
                   <div className="mcp-status-actions">
@@ -461,8 +475,23 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
                     <button type="button" className={selectedServer.enabled ? "secondary-button" : "primary-button"} onClick={() => void toggleServer(selectedServer, !selectedServer.enabled)} disabled={!selectedServer.connected || !selectedServer.trusted}>{selectedServer.enabled ? "Disable" : "Enable tools"}</button>
                   </div>
 
-                  <div className="extension-subsection-heading"><div><h4>Discovered tools</h4><small>{tools.length} tool(s) from this server</small></div><div className="extension-search"><Search size={13} /><input value={toolQuery} onChange={(event) => setToolQuery(event.target.value)} placeholder="Filter tools" aria-label="Filter MCP tools" /></div></div>
-                  {filteredTools.length ? <div className="mcp-tool-list">{filteredTools.map((tool) => <button type="button" key={tool.id} className={`mcp-tool-row ${selectedToolId === tool.id ? "selected" : ""}`} aria-pressed={selectedToolId === tool.id} onClick={() => { setSelectedToolId(tool.id); setToolArguments("{}"); }}><span><strong>{tool.title || tool.toolName}</strong><small>{tool.toolName}{tool.description ? ` · ${tool.description}` : ""}</small></span><ChevronDown size={14} /></button>)}</div> : <p className="extension-muted">Connect the server to discover tools. Discovery does not execute them.</p>}
+                  <div className="extension-subsection-heading"><div><h4>Discovered tools</h4><small>{tools.length} tool(s) from this server</small></div><div className="extension-search"><Search size={13} /><input value={toolQuery} onChange={(event) => setToolQuery(event.target.value)} placeholder="Filter tools" aria-label="Filter MCP tools" disabled={detailsBusy} /></div></div>
+                  {detailsBusy ? (
+                    <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
+                      <RefreshCw size={14} className="spinning" aria-hidden="true" /> Loading discovered tools…
+                    </div>
+                  ) : filteredTools.length ? <div className="mcp-tool-list">{filteredTools.map((tool) => <button type="button" key={tool.id} className={`mcp-tool-row ${selectedToolId === tool.id ? "selected" : ""}`} aria-pressed={selectedToolId === tool.id} onClick={() => { setSelectedToolId(tool.id); setToolArguments("{}"); }}><span><strong>{tool.title || tool.toolName}</strong><small>{tool.toolName}{tool.description ? ` · ${tool.description}` : ""}</small></span><ChevronDown size={14} /></button>)}</div> : tools.length > 0 ? (
+                    <div className="extension-empty-state compact">
+                      <Search size={20} />
+                      <h3 role="status" aria-live="polite">No matching tools</h3>
+                      <p>Try another filter, or clear the search to see every discovered tool.</p>
+                      <button type="button" className="secondary-button" onClick={() => setToolQuery("")}>Clear tool filter</button>
+                    </div>
+                  ) : selectedServer.connected ? (
+                    <p className="extension-muted" role="status" aria-live="polite">No tools were discovered for this server. Refresh tools to check again.</p>
+                  ) : (
+                    <p className="extension-muted" role="status" aria-live="polite">Connect the server to discover tools. Discovery does not execute them.</p>
+                  )}
 
                   {selectedTool && (
                     <form className="mcp-tool-call-card" onSubmit={(event) => void prepareToolCall(event)}>
