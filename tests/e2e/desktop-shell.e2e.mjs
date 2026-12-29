@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -1282,10 +1282,13 @@ describe("Xyloraq desktop shell", () => {
       assert.ok(stats.authorizedRequests >= 4);
     } finally {
       try {
-        if (accountId) {
+        const savedAccounts = await invokeNativeCommand("list_provider_accounts", {}).catch(() => []);
+        const savedAccount = savedAccounts.find((item) => item.label === accountLabel && item.provider === "custom");
+        const cleanupAccountId = accountId ?? savedAccount?.id;
+        if (cleanupAccountId) {
           await invokeNativeCommand("remove_provider_account", {
             provider: "custom",
-            accountId,
+            accountId: cleanupAccountId,
           }).catch(() => undefined);
           await browser.refresh().catch(() => undefined);
         }
@@ -1309,7 +1312,10 @@ describe("Xyloraq desktop shell", () => {
           test: "node -e \"console.log('XYLORAQ_PREPARED_CHECK_E2E')\"",
         },
       }, null, 2), "utf8");
-      execFileSync("git", ["init"], { cwd: projectRoot, stdio: "pipe" });
+      const emptyGitTemplate = path.join(projectRoot, ".xyloraq-empty-git-template");
+      await mkdir(emptyGitTemplate);
+      execFileSync("git", ["init", `--template=${emptyGitTemplate}`], { cwd: projectRoot, stdio: "pipe" });
+      await rm(emptyGitTemplate, { recursive: true, force: true });
       execFileSync("git", [
         "-c", "user.name=Xyloraq E2E",
         "-c", "user.email=xyloraq-e2e@example.invalid",
