@@ -67,8 +67,24 @@ try {
   if (trackedReport.blockers.some((item) => item.includes('package-lock.json') || item.includes('src-tauri/Cargo.lock'))) {
     throw new Error('Readiness still reports committed lockfiles as missing/untracked.');
   }
+
+  const syftConfigPath = path.join(temp, '.syft.yaml');
+  const validSyftConfig = fs.readFileSync(syftConfigPath, 'utf8');
+  const invalidSyftConfig = validSyftConfig.replace(
+    /^(\s*supplier:\s*)"Organization: phamtranlinh211-jpg"\s*$/m,
+    '$1Organization: phamtranlinh211-jpg',
+  );
+  if (invalidSyftConfig === validSyftConfig) {
+    throw new Error('Syft supplier negative fixture did not mutate the quoted YAML scalar.');
+  }
+  fs.writeFileSync(syftConfigPath, invalidSyftConfig);
+  const invalidSupplier = runNode(temp, []);
+  if (invalidSupplier.status !== 1
+    || !invalidSupplier.stdout.includes('Syft SPDX supplier must be a quoted YAML scalar')) {
+    throw new Error('Release readiness accepted an unquoted SPDX supplier containing a YAML mapping colon.');
+  }
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
 
-console.log(`Release-readiness tests passed (${report.blockers.length} current blocker(s)); strict mode gates release and generated-but-untracked lockfiles are rejected.`);
+console.log(`Release-readiness tests passed (${report.blockers.length} current blocker(s)); strict mode gates release, generated-but-untracked lockfiles are rejected, and malformed Syft supplier YAML is caught.`);
