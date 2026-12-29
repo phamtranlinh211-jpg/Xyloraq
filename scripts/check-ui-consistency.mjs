@@ -218,6 +218,12 @@ function extractTypedTauriCommands(source) {
 
 export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture, nativeComputer, nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
   const errors = [];
+  const mcpCancelTitle = 'cancels the MCP process consent dialog without starting a server';
+  const mcpCancelStart = wdioE2eSpec.indexOf(`it("${mcpCancelTitle}"`);
+  const mcpCancelNextTest = mcpCancelStart >= 0 ? wdioE2eSpec.indexOf('\n  it(', mcpCancelStart + 1) : -1;
+  const mcpCancelJourney = mcpCancelStart >= 0
+    ? wdioE2eSpec.slice(mcpCancelStart, mcpCancelNextTest >= 0 ? mcpCancelNextTest : undefined)
+    : "";
   const requireCheck = (condition, message) => { if (!condition) errors.push(message); };
   requireCheck(app.includes('projectsPage: {')
     && app.includes('onChooseProjectFolder: chooseProjectFolder,')
@@ -463,8 +469,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
       'save_task_checkpoint:', 'load_task_checkpoint:', 'delete_task_checkpoint:',
       'get_workspace_tool_catalog:',
     ].every((entry) => tauriCommands.includes(entry))
-    && app.includes('invokeTyped(invoke, command, {})')
-    && app.includes('invokeTyped(invoke, "computer_emergency_stop", {})')
+    && app.includes('invokeTyped(invoke, "get_runtime_info", {})')
+    && globalShortcutsHook.includes('invokeTyped(invoke, "computer_emergency_stop", {})')
     && agentTasksPage.includes('invokeTyped(invoke, "start_agent_run", {')
     && computerControl.includes('return invokeTyped(tauriInvoke, command, args);')
     && computerControl.includes('import type { ComputerActionInput, ComputerActionResult as ActionResult')
@@ -482,8 +488,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && terminalWorkspace.includes('invokeTyped(invoke, "run_prepared_project_check", {')
     && projectPermissionPanel.includes('invokeTyped(invoke, "get_project_permissions", { projectId })')
     && projectPermissionPanel.includes('invokeTyped(invoke, "set_project_permissions", {')
-    && settingsPage.includes('invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version })'),
-    typedIpcCallSites.every((source) => !untypedInvokePattern.test(source)),
+    && settingsPage.includes('invokeTyped(invoke, "install_signed_update", { expectedVersion: availableUpdate.version })')
+    && typedIpcCallSites.every((source) => !untypedInvokePattern.test(source)),
     'Agent, Computer Control, MCP/Skills, Terminal/DevTools, project permissions and app maintenance must use shared typed command contracts; no frontend call site may bypass invokeTyped.');
   requireCheck(app.includes('import { useConversationActions } from "./lib/useConversationActions";')
     && app.includes('const { openConversation, startNewChat } = useConversationActions({')
@@ -1040,9 +1046,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('button=Connect & inspect')
     && wdioE2eSpec.includes('This starts code on your computer')
     && wdioE2eSpec.includes('not sandboxed')
-    && wdioE2eSpec.includes('await browser.keys("Escape")')
+    && mcpCancelJourney.includes('await browser.keys("Escape")')
     && wdioE2eSpec.includes('disconnectedServerCard.getText(), /Disconnected/')
-    && !wdioE2eSpec.includes('await consent.$("button=Start this process").click()')
+    && mcpCancelStart >= 0
+    && !mcpCancelJourney.includes('await consent.$("button=Start this process").click()')
     && wdioE2eSpec.includes('previews redacted diagnostics without exporting the report')
     && wdioE2eSpec.includes('button=Preview report')
     && wdioE2eSpec.includes('role="region"][aria-label="Diagnostics report preview"]')
@@ -1429,7 +1436,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('.secondary-page-heading p, .terminal-page-header p { max-width: 650px;')
     && styles.includes('font-size: var(--type-label);')
     && styles.includes('line-height: 1.7;')
-    && terminalWorkspace.includes('<span className="page-eyebrow">')
+    && terminalWorkspace.includes('eyebrowClassName="page-eyebrow"')
     && computerControl.includes('className="eyebrow-label"')
     && agentTasksPage.includes('className="eyebrow"'),
     'Terminal, Computer Control, Tasks and Secondary pages must use one shared title/description scale and eyebrow styles.');
