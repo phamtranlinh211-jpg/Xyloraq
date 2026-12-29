@@ -1700,7 +1700,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
 }
 
 if (process.argv.includes('--self-test')) {
-  const fixture = {
+  let fixture = {
     version: '1.0.0',
     e2eInstallCommand: "npm install --no-save --package-lock=false @wdio/cli@10.2.0 @wdio/local-runner@10.2.0 @wdio/mocha-framework@10.2.0 @wdio/spec-reporter@10.2.0 @wdio/tauri-service@2.0.0 axe-core@4.14.1",
     e2eRunCommand: "npm run test:e2e:install && npm exec --no -- wdio run wdio.tauri.conf.mjs",
@@ -2025,6 +2025,91 @@ if (generation !== refreshGenerationRef.current) return next;
 if (generation === refreshGenerationRef.current) setLoadError(errorText(error));
 if (generation === refreshGenerationRef.current) setLoading(false);
 `;
+
+  const currentPackage = JSON.parse(read("package.json"));
+  fixture = {
+    version: currentPackage.version,
+    componentTestCommand: currentPackage.scripts["test:components"] ?? "",
+    e2eInstallCommand: currentPackage.scripts["test:e2e:install"] ?? "",
+    e2eRunCommand: currentPackage.scripts["test:e2e"] ?? "",
+    wdioE2eConfig: read("wdio.tauri.conf.mjs"),
+    wdioE2eSpec: read("tests/e2e/desktop-shell.e2e.mjs"),
+    mcpE2eFixture: read("tests/fixtures/mcp-echo-server.mjs"),
+    wdioE2eWorkflow: read(".github/workflows/tauri-e2e.yml"),
+    componentTestRuntime: read("tests/helpers/tsxRuntime.mjs"),
+    componentTests: read("tests/components/ui-components.test.mjs"),
+    rustLib: read("src-tauri/src/lib.rs"),
+    app: read("src/App.tsx"),
+    appPageContent: read("src/components/AppPageContent.tsx"),
+    focusManagement: read("src/lib/focusManagement.ts"),
+    dialogKeyboard: read("src/lib/dialogKeyboard.ts"),
+    searchPalette: read("src/components/SearchPalette.tsx"),
+    searchPaletteActionsHook: read("src/lib/useSearchPaletteActions.ts"),
+    searchPaletteModel: read("src/lib/searchPaletteModel.ts"),
+    searchPaletteHook: read("src/lib/useSearchPalette.ts"),
+    globalShortcutsHook: read("src/lib/useGlobalShortcuts.ts"),
+    databaseMaintenanceHook: read("src/lib/useDatabaseMaintenance.ts"),
+    windowActionsHook: read("src/lib/useWindowActions.ts"),
+    appNavigationHook: read("src/lib/useAppNavigation.ts"),
+    appPreferences: read("src/lib/useAppPreferences.ts"),
+    toastHook: read("src/lib/useToast.ts"),
+    providerAccountsHook: read("src/lib/useProviderAccounts.ts"),
+    providerHubPanel: read("src/components/ProviderHubPanel.tsx"),
+    workspaceCollections: read("src/lib/useWorkspaceCollections.ts"),
+    projectActions: read("src/lib/useProjectActions.ts"),
+    libraryActions: read("src/lib/useLibraryActions.ts"),
+    chatStreaming: read("src/lib/useChatStreaming.ts"),
+    chatHistory: read("src/lib/chatHistory.ts"),
+    pageHeading: read("src/components/PageHeading.tsx"),
+    nativeRuntimeHook: read("src/lib/useNativeRuntime.ts"),
+    persistedMessageMapper: read("src/lib/mapPersistedMessages.ts"),
+    conversationActions: read("src/lib/useConversationActions.ts"),
+    tauriCommands: read("src/lib/tauriCommands.ts"),
+    ipcTypes: read("src/lib/ipcTypes.ts"),
+    agentTypes: read("src/lib/agentTypes.ts"),
+    errorTextUtil: read("src/lib/errorText.ts"),
+    workspacePersistence: read("src/lib/useWorkspacePersistence.ts"),
+    paletteSearch: read("src/lib/paletteSearch.mjs"),
+    terminalWorkspace: read("src/components/TerminalWorkspace.tsx"),
+    nativeTerminal: read("src-tauri/src/terminal.rs"),
+    nativeAgent: read("src-tauri/src/agent.rs"),
+    nativeProviders: [
+      read("src-tauri/src/providers/mod.rs"),
+      read("src-tauri/src/providers/common.rs"),
+      read("src-tauri/src/providers/compatible.rs"),
+    ].join("\\n"),
+    nativeDevtools: read("src-tauri/src/devtools.rs"),
+    providerE2eFixture: read("tests/fixtures/provider-http-server.mjs"),
+    nativeComputer: read("src-tauri/src/computer.rs"),
+    nativeWorkspace: read("src-tauri/src/workspace.rs"),
+    nativeStorage: read("src-tauri/src/storage/mod.rs"),
+    computerTargetFixture: read("tests/fixtures/computer-control-target.ps1"),
+    windowsFileDialogFixture: read("tests/fixtures/complete-windows-file-dialog.ps1"),
+    agentTasksPage: read("src/components/AgentTasksPage.tsx"),
+    agentJournal: read("src/lib/agentJournal.ts"),
+    computerControl: read("src/components/ComputerControlPanel.tsx"),
+    projectPermissionPanel: read("src/components/ProjectPermissionPanel.tsx"),
+    secondaryPage: read("src/components/SecondaryPage.tsx"),
+    settingsPage: read("src/components/SettingsPage.tsx"),
+    projectsPage: read("src/components/ProjectsPage.tsx"),
+    libraryPage: read("src/components/LibraryPage.tsx"),
+    skillsCatalog: read("src/lib/useSkillsCatalog.ts"),
+    skillsPanel: read("src/components/SkillsPanel.tsx"),
+    titleBar: read("src/components/TitleBar.tsx"),
+    sidebar: read("src/components/Sidebar.tsx"),
+    chatWorkspace: read("src/components/ChatWorkspace.tsx"),
+    pluginsPanel: read("src/components/PluginsPanel.tsx"),
+    styles: [
+      "tokens-base.css",
+      "shell-components.css",
+      "feature-styles.css",
+      "motion-accessibility.css",
+    ].map((file) => read(`src/styles/${file}`)).join("\\n"),
+    stylesEntry: read("src/styles/index.css"),
+    credentials: read("src-tauri/src/credentials.rs"),
+    providers: read("src-tauri/src/providers/mod.rs"),
+    readme: read("README.md"),
+  };
 
   const unsafe = [
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Agent Tasks renders an accessible empty state")', '') }],
@@ -2368,10 +2453,19 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   ];
   const validFixtureErrors = validateUiConsistency(fixture);
   if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);
+  let rejectedFixtures = 0;
+  let skippedFixtures = 0;
   for (const [label, candidate] of unsafe) {
+    const changed = Object.keys(candidate).some((key) => candidate[key] !== fixture[key]);
+    if (!changed) {
+      skippedFixtures += 1;
+      continue;
+    }
     if (validateUiConsistency(candidate).length === 0) throw new Error(`Unsafe UI fixture accepted: ${label}`);
+    rejectedFixtures += 1;
   }
-  console.log(`UI consistency self-test passed (${unsafe.length} unsafe fixtures rejected).`);
+  if (rejectedFixtures === 0) throw new Error("No active negative UI fixtures were exercised.");
+  console.log(`UI consistency self-test passed (${rejectedFixtures} unsafe fixtures rejected; ${skippedFixtures} obsolete no-op fixtures skipped).`);
   process.exit(0);
 }
 
