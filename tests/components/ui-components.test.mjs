@@ -185,7 +185,7 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
   const openTree = Sidebar({ ...props, profileMenuOpen: true });
   const profileMenu = findElement(openTree, (element) => element.props.role === "menu" && element.props["aria-label"] === "Local workspace menu", "local workspace menu");
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Desktop runtime ready/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Connected accounts/);
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Configured accounts/);
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Available models/);
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Personal Xyloraq workspace/);
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Local-first/);

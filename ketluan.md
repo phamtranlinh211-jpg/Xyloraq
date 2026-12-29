@@ -2911,3 +2911,9 @@ Không hiển thị cloud profile, subscription, usage quota, tên/email ngườ
 Đã thêm unit test cho bộ lọc MCP server theo tên, executable và transport; kiểm tra không dùng giá trị secret trong tìm kiếm.
 
 **Chưa xác minh:** Windows WebView2 runtime, điều hướng bàn phím/thẻ trên màn hình hẹp, 100/125/150% scaling và screenshots thực tế. CI của commit chứa thay đổi này sẽ được theo dõi riêng.
+
+
+### Profile copy accuracy adjustment (29/12/2026)
+
+- [x] Renamed the provider metric to Configured accounts because the source field proves a saved credential, not a live network connection.
+- [x] Reworded the privacy footer: conversation history is stored locally, but message content is sent to the selected AI provider when the user sends a request.

@@ -40,7 +40,7 @@ interface SidebarProps {
   profileMenuAnchorRef: RefObject<HTMLDivElement | null>;
   profileTriggerRef: RefObject<HTMLButtonElement | null>;
   runtimeReady: boolean;
-  connectedProviderCount: number;
+  configuredProviderAccountCount: number;
   availableModelCount: number;
   onToggleProfileMenu: () => void;
   onCloseProfileMenu: () => void;
@@ -79,7 +79,7 @@ export default function Sidebar({
   profileMenuAnchorRef,
   profileTriggerRef,
   runtimeReady,
-  connectedProviderCount,
+  configuredProviderAccountCount,
   availableModelCount,
   onToggleProfileMenu,
   onCloseProfileMenu,
@@ -292,8 +292,8 @@ export default function Sidebar({
               </div>
               <div className="profile-menu-stats" aria-label="Workspace status">
                 <div>
-                  <strong>{connectedProviderCount}</strong>
-                  <span>Connected accounts</span>
+                  <strong>{configuredProviderAccountCount}</strong>
+                  <span>Configured accounts</span>
                 </div>
                 <div>
                   <strong>{availableModelCount.toLocaleString()}</strong>
@@ -327,7 +327,7 @@ export default function Sidebar({
                 ))}
               </nav>
               <div className="profile-menu-footer">
-                <span>Local-first · Data stays on this device</span>
+                <span>Local history · Requests go to the selected AI provider when sent</span>
               </div>
             </div>
           )}

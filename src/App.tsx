@@ -479,7 +479,7 @@ export default function App() {
           profileMenuAnchorRef={profileMenuAnchorRef}
           profileTriggerRef={profileTriggerRef}
           runtimeReady={runtimeInfo?.nativeRuntime === true}
-          connectedProviderCount={providerAccounts.filter((account) => account.credentialConfigured).length}
+          configuredProviderAccountCount={providerAccounts.filter((account) => account.credentialConfigured).length}
           availableModelCount={models.length}
           onToggleProfileMenu={() => setProfileMenuOpen((open) => !open)}
           onCloseProfileMenu={() => setProfileMenuOpen(false)}
