@@ -1260,6 +1260,14 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('.plugin-intro-card h3 { margin: 1px 0 5px; color: var(--text); font-size: var(--type-label); }')
     && styles.includes('.search-modal-input-wrap input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--type-label); }'),
     'Tasks, shell, Chat, MCP and Computer Control labels must share the semantic type scale.');
+  requireCheck(styles.includes('.provider-config-brand h3 { margin: 0 0 4px; color: var(--text); font-size: var(--type-control); }')
+    && styles.includes('.section-subheading h2 { margin: 0 0 4px; color: var(--text); font-size: var(--type-control); }')
+    && styles.includes('.task-detail-heading h2 { margin: 9px 0 0; color: var(--text-strong); font-size: var(--type-section-title); letter-spacing: -.4px; }')
+    && styles.includes('.developer-approval-copy strong { color: var(--text-strong); font-size: var(--type-control); }')
+    && styles.includes('.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: var(--type-control); }')
+    && styles.includes(".titlebar-brand { gap: 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: var(--type-control); font-weight: 800; letter-spacing: -.3px; }"),
+    'Provider, section, Task, MCP dialog and title-bar headings must use named type tokens.');
+
 
   requireCheck(styles.includes('.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text);')
     && styles.includes('.local-tag { padding: 3px 5px; border-radius: 4px; color: var(--accent-strong); background: var(--accent-soft);'),
@@ -1710,6 +1718,14 @@ if (!active) return null;
 .search-modal-input-wrap input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--type-label); }
 `;
 
+  fixture.styles += `
+.provider-config-brand h3 { margin: 0 0 4px; color: var(--text); font-size: var(--type-control); }
+.section-subheading h2 { margin: 0 0 4px; color: var(--text); font-size: var(--type-control); }
+.task-detail-heading h2 { margin: 9px 0 0; color: var(--text-strong); font-size: var(--type-section-title); letter-spacing: -.4px; }
+.developer-approval-copy strong { color: var(--text-strong); font-size: var(--type-control); }
+.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: var(--type-control); }
+.titlebar-brand { gap: 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: var(--type-control); font-weight: 800; letter-spacing: -.3px; }
+`;
   const unsafe = [
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Agent Tasks renders an accessible empty state")', '') }],
     ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replace('test("Skills renders inactive, empty, warning and trust/preview states")', '') }],
@@ -1914,6 +1930,8 @@ if (!active) return null;
     ['undersized Task title typography', { ...fixture, styles: fixture.styles.replace('.task-create-title strong, .task-approval-copy strong, .task-step-copy strong { color: var(--text-strong); font-size: var(--type-label); }', '.task-create-title strong, .task-approval-copy strong, .task-step-copy strong { color: var(--text-strong); font-size: 10px; }') }],
     ['hard-coded Sidebar metadata typography', { ...fixture, styles: fixture.styles.replace('.sidebar-project { height: 33px; font-size: var(--type-metadata); }', '.sidebar-project { height: 33px; font-size: 10px; }') }],
     ['hard-coded Chat body typography', { ...fixture, styles: fixture.styles.replace('.message-text { color: var(--text); font-size: var(--type-label); line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }', '.message-text { color: var(--text); font-size: 11px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }') }],
+    ['hard-coded title-bar brand typography', { ...fixture, styles: fixture.styles.replace(".titlebar-brand { gap: 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: var(--type-control); font-weight: 800; letter-spacing: -.3px; }", ".titlebar-brand { gap: 8px; color: var(--text-strong); font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; font-size: 13px; font-weight: 800; letter-spacing: -.3px; }") }],
+    ['hard-coded MCP consent heading typography', { ...fixture, styles: fixture.styles.replace('.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: var(--type-control); }', '.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: 12px; }') }],
 
     ['undersized Computer Control approval preview', { ...fixture, styles: fixture.styles.replace('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);', 'font: 500 10px/1.55 var(--font-family-sans);') }],
     ['undersized Computer Control discard target', { ...fixture, styles: fixture.styles.replace('min-width: 24px; min-height: 24px;', 'min-width: 18px; min-height: 18px;') }],
