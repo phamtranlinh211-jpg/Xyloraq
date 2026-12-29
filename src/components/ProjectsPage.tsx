@@ -111,7 +111,7 @@ export default function ProjectsPage({
         <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
           <Folder size={15} aria-hidden="true" /> Loading saved projects…
         </div>
-      ) : loadStatus === "unavailable" || !runtimeReady ? (
+      ) : loadStatus === "unavailable" ? (
         <PageEmptyState
           icon={<Folder size={23} />}
           title="Projects require the desktop app"
@@ -125,6 +125,12 @@ export default function ProjectsPage({
         >
           <button className="secondary-button" type="button" onClick={() => void onRetryLoad()}>Retry loading projects</button>
         </PageEmptyState>
+      ) : !runtimeReady ? (
+        <PageEmptyState
+          icon={<Folder size={23} />}
+          title="Projects require the desktop app"
+          description="Project folders and their local metadata are available in the installed Xyloraq desktop application."
+        />
       ) : projects.length ? (
         <div className="project-grid">
           {projects.map((project) => (
