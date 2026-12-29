@@ -128,7 +128,7 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
     profileMenuAnchorRef: { current: null },
     profileTriggerRef: { current: profileTrigger },
     runtimeReady: true,
-    connectedProviderCount: 2,
+    configuredProviderAccountCount: 2,
     availableModelCount: 17,
     onToggleProfileMenu: () => { calls.profileToggles += 1; },
     onCloseProfileMenu: () => { calls.profileCloses += 1; },

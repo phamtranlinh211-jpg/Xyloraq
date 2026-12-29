@@ -2922,3 +2922,8 @@ Không hiển thị cloud profile, subscription, usage quota, tên/email ngườ
 ## Profile copy — test contract correction (29/12/2026)
 
 Quality #1133 failed one component assertion because it still searched for the old "Local-first" footer after the UI was intentionally changed to disclose that requests are sent to the selected AI provider. The runtime copy was correct; 22 other component tests passed. Updated the assertion to match the exact disclosure text. No application logic changed.
+
+
+## Profile component test fixture correction (29/12/2026)
+
+The previous profile-copy test correction exposed a second stale fixture: the Sidebar test passed connectedProviderCount, but the component now reads configuredProviderAccountCount. The generated markup therefore had an empty metric. Updated the fixture to the current prop contract. No application code changed; CI must re-run before calling the correction verified.

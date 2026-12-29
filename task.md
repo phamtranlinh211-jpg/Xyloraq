@@ -3022,3 +3022,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Updated the profile component test to assert the transparent provider data-flow footer rather than the retired Local-first-only wording.
 - [ ] Re-run Quality and Windows source verification on the correction commit.
+
+
+### P7 profile fixture correction (29/12/2026)
+
+- [x] Updated the direct Sidebar component fixture to pass the renamed configuredProviderAccountCount prop used by the profile UI.
+- [ ] Await the replacement Quality run; the prior run had 22/23 component tests pass and failed only because the test fixture retained the old prop name.
