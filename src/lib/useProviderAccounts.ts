@@ -16,6 +16,12 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
   const [modelErrorsByAccount, setModelErrorsByAccount] = useState<Record<string, string>>({});
   const [selectedModel, setSelectedModel] = useState("");
   const providerCatalogGenerationRef = useRef<Map<string, number>>(new Map());
+  const providerAccountsGenerationRef = useRef(0);
+
+  const nextProviderAccountsGeneration = useCallback(() => {
+    providerAccountsGenerationRef.current += 1;
+    return providerAccountsGenerationRef.current;
+  }, []);
 
   const nextProviderCatalogGeneration = useCallback((accountId: string) => {
     const next = (providerCatalogGenerationRef.current.get(accountId) ?? 0) + 1;
@@ -59,17 +65,21 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
   }, [nextProviderCatalogGeneration]);
 
   const refreshProviderAccounts = useCallback(async () => {
+    const generation = nextProviderAccountsGeneration();
     setProviderAccountsLoading(true);
     setProviderAccountsError(null);
+    for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId);
     try {
       const { invoke, isTauri } = await import("@tauri-apps/api/core");
-      if (!isTauri()) return [] as ProviderAccount[];
+      if (!isTauri()) {
+        if (generation === providerAccountsGenerationRef.current) setProviderAccounts([]);
+        return [] as ProviderAccount[];
+      }
       const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
+      if (generation !== providerAccountsGenerationRef.current) return accounts;
       setProviderAccounts(accounts);
       setProviderAccountsLoading(false);
 
-      // Invalidate older refreshes so a late response cannot repopulate a removed account.
-      for (const accountId of providerCatalogGenerationRef.current.keys()) nextProviderCatalogGeneration(accountId);
       const configured = accounts.filter((account) => account.credentialConfigured);
       const configuredIds = new Set(configured.map((account) => account.id));
       const generations = new Map(configured.map((account) => [account.id, nextProviderCatalogGeneration(account.id)]));
@@ -77,11 +87,17 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
       setModelsLoadingByAccount((current) => {
         const next = { ...current };
         for (const account of configured) next[account.id] = true;
+        for (const accountId of Object.keys(next)) {
+          if (!configuredIds.has(accountId)) delete next[accountId];
+        }
         return next;
       });
       setModelErrorsByAccount((current) => {
         const next = { ...current };
         for (const account of configured) delete next[account.id];
+        for (const accountId of Object.keys(next)) {
+          if (!configuredIds.has(accountId)) delete next[accountId];
+        }
         return next;
       });
       const results = await Promise.all(configured.map(async (account) => {
@@ -95,6 +111,7 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
           return { accountId: account.id, generation: generations.get(account.id), catalog: [] as AiModel[], error: errorText(error) };
         }
       }));
+      if (generation !== providerAccountsGenerationRef.current) return accounts;
       for (const result of results) {
         if (providerCatalogGenerationRef.current.get(result.accountId) !== result.generation) continue;
         if (result.error) {
@@ -109,35 +126,43 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
       }
       return accounts;
     } catch (error) {
-      setProviderAccountsError(errorText(error));
+      if (generation === providerAccountsGenerationRef.current) setProviderAccountsError(errorText(error));
       throw error;
     } finally {
-      setProviderAccountsLoading(false);
+      if (generation === providerAccountsGenerationRef.current) setProviderAccountsLoading(false);
     }
-  }, [nextProviderCatalogGeneration]);
+  }, [nextProviderAccountsGeneration, nextProviderCatalogGeneration]);
 
   const saveProviderAccount = useCallback(async (input: SaveProviderAccountInput): Promise<ProviderAccount> => {
     const { invoke, isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) throw new Error("Provider credentials can only be managed inside the native desktop app.");
+    nextProviderAccountsGeneration();
     const saved = await invokeTyped(invoke, "save_provider_account", { input });
+    const accountsGeneration = nextProviderAccountsGeneration();
     const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
-    setProviderAccounts(accounts);
-    setProviderAccountsError(null);
+    if (accountsGeneration === providerAccountsGenerationRef.current) {
+      setProviderAccounts(accounts);
+      setProviderAccountsError(null);
+    }
     try {
       await refreshProviderModels(saved);
     } catch (error) {
       onToast(`${saved.label} was saved, but its model catalog could not be loaded: ${errorText(error)}`);
     }
     return saved;
-  }, [onToast, refreshProviderModels]);
+  }, [nextProviderAccountsGeneration, onToast, refreshProviderModels]);
 
   const removeProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
     const { invoke } = await import("@tauri-apps/api/core");
+    nextProviderAccountsGeneration();
     nextProviderCatalogGeneration(account.id);
     await invokeTyped(invoke, "remove_provider_account", { provider: account.provider, accountId: account.id });
+    const accountsGeneration = nextProviderAccountsGeneration();
     const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
-    setProviderAccounts(accounts);
-    setProviderAccountsError(null);
+    if (accountsGeneration === providerAccountsGenerationRef.current) {
+      setProviderAccounts(accounts);
+      setProviderAccountsError(null);
+    }
     setModels((current) => current.filter((model) => model.accountId !== account.id));
     setModelErrorsByAccount((current) => {
       const next = { ...current };
@@ -150,15 +175,19 @@ export function useProviderAccounts({ onToast }: UseProviderAccountsOptions) {
       return next;
     });
     if (selectedModel.startsWith(account.provider + ":" + account.id + ":")) setSelectedModel("");
-  }, [nextProviderCatalogGeneration, selectedModel]);
+  }, [nextProviderAccountsGeneration, nextProviderCatalogGeneration, selectedModel]);
 
   const setDefaultProviderAccount = useCallback(async (account: ProviderAccount): Promise<void> => {
     const { invoke } = await import("@tauri-apps/api/core");
+    nextProviderAccountsGeneration();
     await invokeTyped(invoke, "set_default_provider_account", { provider: account.provider, accountId: account.id });
+    const accountsGeneration = nextProviderAccountsGeneration();
     const accounts = await invokeTyped(invoke, "list_provider_accounts", {});
-    setProviderAccounts(accounts);
-    setProviderAccountsError(null);
-  }, []);
+    if (accountsGeneration === providerAccountsGenerationRef.current) {
+      setProviderAccounts(accounts);
+      setProviderAccountsError(null);
+    }
+  }, [nextProviderAccountsGeneration]);
 
   return {
     providerAccounts,
