@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const axe = require("axe-core");
+const { createProviderMockServer } = await import("../fixtures/provider-http-server.mjs");
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function invokeNativeCommand(command, args = {}) {
@@ -1035,4 +1037,351 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await inspect.isEnabled(), false);
     assert.equal(await $(".computer-empty-preview").isDisplayed(), true);
   });
+
+  it("denies and executes one-shot Agent file approvals without replaying completed actions", async () => {
+    this.timeout(45_000);
+    const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-agent-approval-e2e-"));
+    const projectName = "Xyloraq Agent Approval E2E " + Date.now();
+    let projectId = null;
+    const createdTaskIds = [];
+
+    async function createFileApproval(title, fileName, content) {
+      const task = await invokeNativeCommand("create_agent_task", {
+        projectId,
+        conversationId: null,
+        title,
+        goal: "Exercise a single explicitly reviewed file creation inside this disposable E2E project.",
+        mode: "agent",
+      });
+      createdTaskIds.push(task.id);
+      const step = await invokeNativeCommand("add_agent_step", {
+        taskId: task.id,
+        title: "Review one temporary file action",
+        description: null,
+      });
+      const proposal = await invokeNativeCommand("propose_project_tool", {
+        taskId: task.id,
+        toolName: "workspace.create_file",
+        argumentsJson: JSON.stringify({ path: fileName, content }),
+      });
+      assert.equal(proposal.requiresApproval, true);
+      assert.equal(proposal.status, "awaiting_approval");
+      assert.ok(proposal.approvalId);
+      return { taskId: task.id, stepId: step.id, ...proposal };
+    }
+
+    async function findApprovalCard(fileName) {
+      const cards = await $$(".task-approval-card");
+      for (const card of cards) {
+        if ((await card.getText()).includes(fileName)) return card;
+      }
+      return null;
+    }
+
+    try {
+      const project = await invokeNativeCommand("create_project", {
+        name: projectName,
+        rootPath: projectRoot,
+        instructions: "Disposable Agent approval E2E project; only test-named files may be created.",
+      });
+      projectId = project.id;
+      assert.ok(projectId);
+      await invokeNativeCommand("set_project_permissions", {
+        projectId,
+        readAccess: true,
+        writeAccess: true,
+      });
+
+      await browser.refresh();
+      const tasksNavigation = await $('button[aria-label="Tasks"]');
+      await tasksNavigation.waitForClickable();
+      await tasksNavigation.click();
+      const tasksPage = await $(".secondary-page");
+      await tasksPage.waitForDisplayed();
+
+      const denied = await createFileApproval(
+        "E2E denied file approval",
+        "xyloraq-agent-denied.txt",
+        "This file must never be created because the user denies the action.",
+      );
+      await $("button=Refresh").click();
+      await browser.waitUntil(async () => Boolean(await findApprovalCard("xyloraq-agent-denied.txt")), {
+        timeout: 10_000,
+        timeoutMsg: "The pending Agent file-write approval was not shown in Tasks.",
+      });
+      const deniedCard = await findApprovalCard("xyloraq-agent-denied.txt");
+      assert.match(await deniedCard.getText(), /Review exact action arguments/);
+      await deniedCard.$("button=Deny").click();
+      await browser.waitUntil(async () => {
+        const pending = await invokeNativeCommand("list_pending_tool_approvals", {});
+        return !pending.some((item) => item.id === denied.approvalId);
+      }, {
+        timeout: 10_000,
+        timeoutMsg: "Deny did not remove the Agent approval from the pending queue.",
+      });
+      const deniedDetail = await invokeNativeCommand("load_agent_task", { taskId: denied.taskId });
+      assert.equal(deniedDetail.toolExecutions.find((item) => item.id === denied.executionId)?.status, "denied");
+      await assert.rejects(
+        () => readFile(path.join(projectRoot, "xyloraq-agent-denied.txt"), "utf8"),
+        /ENOENT/,
+        "A denied Agent action must not create its target file.",
+      );
+
+      const approved = await createFileApproval(
+        "E2E approved file action",
+        "xyloraq-agent-approved.txt",
+        "Created exactly once after the E2E user approval.",
+      );
+      await $("button=Refresh").click();
+      await browser.waitUntil(async () => Boolean(await findApprovalCard("xyloraq-agent-approved.txt")), {
+        timeout: 10_000,
+        timeoutMsg: "The second Agent approval was not shown after refresh.",
+      });
+      const approvedCard = await findApprovalCard("xyloraq-agent-approved.txt");
+      await approvedCard.$("button=Approve & run").click();
+
+      const approvedFile = path.join(projectRoot, "xyloraq-agent-approved.txt");
+      await browser.waitUntil(async () => {
+        try {
+          return (await readFile(approvedFile, "utf8")) === "Created exactly once after the E2E user approval.";
+        } catch {
+          return false;
+        }
+      }, {
+        timeout: 15_000,
+        timeoutMsg: "The approved Agent action did not create the expected disposable project file.",
+      });
+
+      const approvedDetail = await invokeNativeCommand("load_agent_task", { taskId: approved.taskId });
+      assert.equal(approvedDetail.toolExecutions.find((item) => item.id === approved.executionId)?.status, "succeeded");
+      await assert.rejects(
+        () => invokeNativeCommand("execute_project_tool", { executionId: approved.executionId }),
+        /Only an approved, not-yet-run tool execution can run/,
+        "A completed Agent tool execution must not be replayable.",
+      );
+      await browser.waitUntil(async () => {
+        const pending = await invokeNativeCommand("list_pending_tool_approvals", {});
+        return !pending.some((item) => item.id === approved.approvalId);
+      }, {
+        timeout: 10_000,
+        timeoutMsg: "The executed Agent approval remained pending.",
+      });
+    } finally {
+      try {
+        if (projectId) {
+          const pending = await invokeNativeCommand("list_pending_tool_approvals", {}).catch(() => []);
+          for (const approval of pending.filter((item) => createdTaskIds.includes(item.taskId))) {
+            await invokeNativeCommand("decide_tool_approval", {
+              approvalId: approval.id,
+              approved: false,
+            }).catch(() => undefined);
+          }
+          await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
+        }
+      } finally {
+        await rm(projectRoot, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("connects a local OpenAI-compatible provider, streams chat and reports a provider timeout", async function () {
+    this.timeout(100_000);
+    const mock = await createProviderMockServer();
+    const accountLabel = "Xyloraq E2E Local Provider " + Date.now();
+    let accountId = null;
+
+    try {
+      await $('button[aria-label="Accounts"]').click();
+      const providerHub = await $(".provider-hub");
+      await providerHub.waitForDisplayed();
+      await browser.waitUntil(async () => (await providerHub.getAttribute("aria-busy")) === "false", {
+        timeout: 15_000,
+        timeoutMsg: "Provider account metadata did not finish loading.",
+      });
+
+      await $("#provider-select").selectByAttribute("value", "custom");
+      await $("#provider-account-label").setValue(accountLabel);
+      await $("#provider-base-url").setValue(mock.baseUrl);
+      await $("#provider-api-key").setValue("xyloraq-e2e-local-provider-key");
+      await $("button=Add provider account").click();
+
+      await browser.waitUntil(async () => {
+        const accounts = await invokeNativeCommand("list_provider_accounts", {});
+        const account = accounts.find((item) => item.label === accountLabel && item.provider === "custom");
+        if (!account?.credentialConfigured) return false;
+        accountId = account.id;
+        return true;
+      }, {
+        timeout: 15_000,
+        timeoutMsg: "The local-only custom provider account was not stored in the Windows credential store.",
+      });
+      assert.ok(accountId);
+      await browser.waitUntil(async () => await $("button=Test & refresh").isDisplayed(), {
+        timeout: 10_000,
+        timeoutMsg: "The saved local provider account did not expose Test & refresh.",
+      });
+      assert.ok(mock.getStats().authorizedRequests >= 1, "The mock endpoint must receive the configured bearer credential.");
+
+      mock.setModelMode("timeout");
+      await $("button=Test & refresh").click();
+      await browser.waitUntil(async () => document.body && (
+        await browser.execute(() => document.body.innerText.toLowerCase().includes("timeout"))
+      ), {
+        timeout: 55_000,
+        interval: 500,
+        timeoutMsg: "The 40-second provider model-catalog timeout was not surfaced to the Accounts UI.",
+      });
+
+      mock.setModelMode("success");
+      await $("button=Test & refresh").click();
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("loaded 1 models."))
+      ), {
+        timeout: 15_000,
+        timeoutMsg: "The provider catalog did not recover after the timed-out request.",
+      });
+
+      await $('button[aria-label="New conversation"]').click();
+      const modelSelector = await $('button[aria-label^="AI model:"]');
+      await modelSelector.waitForClickable();
+      await modelSelector.click();
+      const modelOptions = await $$(".model-option");
+      let localModelOption = null;
+      for (const option of modelOptions) {
+        if ((await option.getText()).includes("xyloraq-e2e-local-model")) {
+          localModelOption = option;
+          break;
+        }
+      }
+      assert.ok(localModelOption, "The local model catalog entry must be selectable in Chat.");
+      await localModelOption.click();
+
+      const composer = await $('textarea[aria-label="Message Xyloraq"]');
+      await composer.setValue("Check the local provider streaming path.");
+      await $('button[aria-label="Send message"]').click();
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("XYLORAQ_PROVIDER_STREAM_FIRST_"))
+      ), {
+        timeout: 15_000,
+        timeoutMsg: "The local provider did not stream its first response chunk into Chat.",
+      });
+      assert.equal(
+        await browser.execute(() => document.body.innerText.includes("XYLORAQ_PROVIDER_STREAM_FIRST_SECOND")),
+        false,
+        "The delayed second SSE chunk must not appear before the first-chunk assertion.",
+      );
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("XYLORAQ_PROVIDER_STREAM_FIRST_SECOND"))
+      ), {
+        timeout: 10_000,
+        timeoutMsg: "The second provider SSE chunk was not appended to the assistant response.",
+      });
+      const stats = mock.getStats();
+      assert.equal(stats.chatRequests, 1);
+      assert.ok(stats.modelRequests >= 3);
+      assert.ok(stats.authorizedRequests >= 4);
+    } finally {
+      try {
+        if (accountId) {
+          await invokeNativeCommand("remove_provider_account", {
+            provider: "custom",
+            accountId,
+          }).catch(() => undefined);
+          await browser.refresh().catch(() => undefined);
+        }
+      } finally {
+        await mock.close();
+      }
+    }
+  });
+
+  it("inspects a disposable Git project and approves a prepared project check explicitly", async () => {
+    const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-terminal-checks-e2e-"));
+    const projectName = "Xyloraq Terminal Checks E2E " + Date.now();
+    let projectId = null;
+
+    try {
+      await writeFile(path.join(projectRoot, "package.json"), JSON.stringify({
+        name: "xyloraq-terminal-checks-e2e",
+        version: "1.0.0",
+        private: true,
+        scripts: {
+          test: "node -e \"console.log('XYLORAQ_PREPARED_CHECK_E2E')\"",
+        },
+      }, null, 2), "utf8");
+      execFileSync("git", ["init"], { cwd: projectRoot, stdio: "pipe" });
+      execFileSync("git", [
+        "-c", "user.name=Xyloraq E2E",
+        "-c", "user.email=xyloraq-e2e@example.invalid",
+        "commit", "--allow-empty", "-m", "Disposable Xyloraq E2E fixture",
+      ], { cwd: projectRoot, stdio: "pipe" });
+
+      const project = await invokeNativeCommand("create_project", {
+        name: projectName,
+        rootPath: projectRoot,
+        instructions: "Disposable Terminal E2E project with a harmless, locally authored npm test script.",
+      });
+      projectId = project.id;
+      await browser.refresh();
+
+      const terminalNavigation = await $('button[aria-label="Terminal"]');
+      await terminalNavigation.waitForClickable();
+      await terminalNavigation.click();
+      const projectSelect = await $(".terminal-toolbar .terminal-select-wrap select");
+      await browser.waitUntil(async () => await projectSelect.$(`option[value="${projectId}"]`).isExisting(), {
+        timeout: 15_000,
+        timeoutMsg: "The temporary Git project was not loaded by Terminal.",
+      });
+      await projectSelect.selectByAttribute("value", projectId);
+
+      const gitCard = (await $$(".developer-tool-card"))[0];
+      await gitCard.$("button=Status").click();
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("git status"))
+      ), { timeout: 10_000, timeoutMsg: "Read-only Git status did not return." });
+      await gitCard.$("button=Diff").click();
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("git diff"))
+      ), { timeout: 10_000, timeoutMsg: "Read-only Git diff did not return." });
+      await gitCard.$("button=Log").click();
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("git log -8"))
+      ), { timeout: 10_000, timeoutMsg: "Read-only Git log did not return." });
+
+      const checkRow = await $(".developer-check-row");
+      await checkRow.waitForDisplayed();
+      assert.match(await checkRow.getText(), /Node\.js tests/);
+      assert.match(await checkRow.getText(), /npm test/);
+      await checkRow.$("button=Review & run").click();
+      let approval = await $(".developer-approval-card");
+      await approval.waitForDisplayed();
+      assert.match(await approval.getText(), /npm test/);
+      assert.match(await approval.getText(), /project-defined code/);
+      await approval.$("button=Cancel").click();
+      await approval.waitForDisplayed({ reverse: true });
+
+      await checkRow.$("button=Review & run").click();
+      approval = await $(".developer-approval-card");
+      await approval.waitForDisplayed();
+      await approval.$("button=Approve and run").click();
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.body.innerText.includes("XYLORAQ_PREPARED_CHECK_E2E"))
+      ), {
+        timeout: 60_000,
+        timeoutMsg: "The explicitly approved disposable npm test check did not return its output marker.",
+      });
+      const result = await $(".developer-result-card");
+      assert.match(await result.getText(), /Completed successfully/);
+      assert.match(await result.getText(), /XYLORAQ_PREPARED_CHECK_E2E/);
+    } finally {
+      try {
+        if (projectId) {
+          await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
+        }
+      } finally {
+        await rm(projectRoot, { recursive: true, force: true });
+      }
+    }
+  });
+
 });
