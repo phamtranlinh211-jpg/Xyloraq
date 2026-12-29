@@ -13,6 +13,9 @@ interface SecondaryPageProps {
   activeProjectId: string | null;
   onToast: (message: string) => void;
   providerAccounts: ProviderAccount[];
+  providerAccountsLoading: boolean;
+  providerAccountsError: string | null;
+  onRetryProviderAccounts: () => Promise<ProviderAccount[]>;
   models: AiModel[];
   providerModelsLoading: Record<string, boolean>;
   providerCatalogErrors: Record<string, string>;
@@ -59,6 +62,9 @@ export default function SecondaryPage({
   activeProjectId,
   onToast,
   providerAccounts,
+  providerAccountsLoading,
+  providerAccountsError,
+  onRetryProviderAccounts,
   models,
   providerModelsLoading,
   providerCatalogErrors,
@@ -89,6 +95,9 @@ export default function SecondaryPage({
             <ProviderHubPanel
               runtimeReady={runtimeReady}
               accounts={providerAccounts}
+              accountsLoading={providerAccountsLoading}
+              accountsError={providerAccountsError}
+              onRetryAccounts={onRetryProviderAccounts}
               models={models}
               loadingByAccount={providerModelsLoading}
               errorsByAccount={providerCatalogErrors}
