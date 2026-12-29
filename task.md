@@ -2637,3 +2637,14 @@ Acceptance:
 - [x] Distinguish Provider account-list loading/error/empty states, keep the Accounts toolbar count from falsely showing zero during load, and expose a retry path. Clear stale list errors after a successful account mutation.
 - [x] Add SSR state coverage and manual E2E coverage for Projects/Library hydration and Provider Hub readiness; extend source guards/negative fixtures for the lifecycle.
 - [!] These contracts remain authored but unexecuted. Runtime bootstrap failures, SQLite hydration, live provider catalog loading and actual UI state transitions remain part of the consolidated verification pass.
+
+
+## P1/P2 continuation — shared radius tokens and contextual command palette — 2026-12-29
+
+- [x] Add exact-value shared radius tokens for the repeated compact/feature corner treatments (7/9/10/11 px) without changing their rendered geometry.
+- [x] Migrate the repeated radius declarations in shell and feature styles to the shared tokens; retain one-off radii and circular/avatar geometry where they are intentionally distinct.
+- [x] Extend Ctrl+K with direct page-specific commands for Agent Tasks, Terminal, Computer Control, Provider Accounts, Extensions, Settings and Library; each action routes through the existing navigation callback and does not introduce a second navigation mechanism.
+- [x] Extend the UI source guard with positive contracts and negative fixtures for all seven page commands.
+- [!] Keep visual confirmation of tokenized surfaces, wrapped toolbars, persisted sidebar resizing and page-specific layouts in the consolidated Windows acceptance pass. No visual/runtime checks were run during this source pass.
+
+**Boundary:** these changes close the identified source gaps for compact repeated radii and contextual page commands. They do not close the remaining P2 page workflow polish (Chat streaming perception, Agent timeline/history grouping, Terminal diagnostics presentation, Computer Control safety review) or Windows DPI/Narrator acceptance.
