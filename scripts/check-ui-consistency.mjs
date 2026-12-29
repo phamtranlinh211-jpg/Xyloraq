@@ -1074,6 +1074,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('expectedEventKeys')
     && wdioE2eSpec.includes('button=Confirm & export report')
     && wdioE2eSpec.includes('button=Close preview')
+    && wdioE2eSpec.includes('const closeButton = await previewRegion.$("button=Close preview");\n    assert.equal(await closeButton.isDisplayed(), true);\n    await closeButton.click();')
     && wdioE2eSpec.includes('button[aria-label="Accounts"]')
     && wdioE2eSpec.includes('.provider-hub')
     && wdioE2eSpec.includes('Provider Hub after account loading')
