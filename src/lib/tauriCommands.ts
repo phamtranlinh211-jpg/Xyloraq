@@ -28,6 +28,7 @@ import type {
   ProjectCheckProposal,
   SaveMcpServerInput,
   ScreenCapture,
+  DesktopObservation,
   SkillContent,
   SkillRecord,
   TerminalSessionInfo,
@@ -161,6 +162,7 @@ export interface TauriCommandMap {
   computer_discard_action: { args: { actionId: string }; result: ComputerStatus };
   computer_capture_screen: { args: { expectedGeneration: number }; result: ScreenCapture };
   computer_inspect_ui_tree: { args: { expectedGeneration: number }; result: UiTreeSnapshot };
+  computer_observe_desktop: { args: { expectedGeneration: number }; result: DesktopObservation };
   computer_prepare_action: { args: { action: ComputerActionInput; expectedGeneration: number }; result: ComputerPreparedAction };
   computer_approve_action: { args: { actionId: string }; result: ComputerActionResult };
 
