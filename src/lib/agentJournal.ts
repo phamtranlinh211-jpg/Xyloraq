@@ -157,7 +157,7 @@ export function buildWorkspaceTextDiff(
   const beforeTruncated = before.length > limit;
   const afterTruncated = after.length > limit;
   const oldLines = before.slice(0, limit).split("\n");
-  const newLines = after.slice(0, limit).split("\\n");
+  const newLines = after.slice(0, limit).split("\n");
 
   let prefix = 0;
   while (
