@@ -3858,29 +3858,15 @@ fn is_reserved_windows_component(name: &str) -> bool {
         return true;
     }
 
-    let mut characters = base.chars();
-    let Some(prefix) = characters.next() else {
-        return false;
-    };
-    if prefix != 'C' && prefix != 'L' {
-        return false;
-    }
-    if characters.next() != Some('O') || characters.next() != Some('M') && prefix == 'C' {
-        return false;
-    }
-
     // DOS device aliases include COM1-9/LPT1-9 and the superscript
     // digits ¹, ² and ³. Reject them even when an extension is present.
-    let suffix = if prefix == 'C' {
-        characters.collect::<String>()
-    } else {
-        let mut rest = base.chars();
-        if rest.next() != Some('L') || rest.next() != Some('P') || rest.next() != Some('T') {
-            return false;
-        }
-        rest.collect::<String>()
-    };
-    matches!(suffix.as_str(), "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³")
+    let suffix = base
+        .strip_prefix("COM")
+        .or_else(|| base.strip_prefix("LPT"));
+    matches!(
+        suffix,
+        Some("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³")
+    )
 }
 
 fn validate_relative_path(value: &str, allow_root: bool) -> Result<PathBuf, String> {
