@@ -2895,7 +2895,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Increase composer reading/input size, padding and toolbar control targets; provide responsive sizing.
 - [ ] Finish bottom composer with auto-growing input, stronger focus state and removable context chips.
 - [x] Build a grouped, scrollable plus menu using only real Xyloraq actions: Import local files, Browse Library, Projects, Tasks, Terminal, Computer Control, Integrations/Skills and AI providers.
-- [ ] Implement native file selection and a real bounded prompt-context pipeline before labelling any file as attached.
+- [x] Implement native file selection and a bounded prompt-context pipeline; file chips appear only after the native reader confirms the file and context limits.
 - [ ] Keep model picker searchable; show reasoning controls only when supported by the selected model adapter.
 - [ ] Distinguish current Ask chat mode from Plan/Agent navigation to Tasks until those become real chat execution modes.
 - [x] Implement menu keyboard movement (ArrowUp/Down, Home/End), Escape focus return, Tab dismissal and outside-pointer dismissal.
@@ -2921,8 +2921,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Add type-aware metadata cards and file-kind icons without implying a content preview.
 - [x] Add file-type filters derived from saved extension/display-name metadata; do not add unsupported tag or collection tabs.
 - [x] Add bounded local text preview for allow-listed UTF-8 documents and source files using native saved-reference lookup and a 128 KB cap.
-- [ ] Implement native Open/Reveal flows with scoped links and explicit user interaction; do not expose arbitrary filesystem paths.
-- [ ] Connect Library selection to the same real prompt-context pipeline built in P7.4.
+- [x] Implement native Open/Reveal actions that resolve saved Library IDs in Rust, reject missing/non-regular/symlink/changed paths, use Windows default app/Explorer, and never accept an arbitrary frontend path.
+- [x] Connect Library selection to the same real prompt-context pipeline built in P7.4; only user-selected bounded text files enter the prompt after Send.
 - [x] Hide absolute paths by default; reveal a saved path only after the user explicitly requests it.
 
 ### P7.8 — Motion system
@@ -3171,3 +3171,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Unknown references, unsafe protocols and malformed angle links remain inert text; raw HTML remains React-escaped and is never interpreted as DOM.
 - [x] Added component coverage for reference titles, collapsed/shortcut links, email links, bare URLs, unsafe schemes and missing references.
 - [ ] Complete loose-list/blank-line nesting and remaining CommonMark block edge cases; no third-party parser/runtime dependency was added.
+
+
+### P7 implementation log — native Library Open/Reveal (30/12/2026)
+
+- [x] Added Rust/Tauri open_attachment and reveal_attachment commands; TypeScript command map now mirrors the native handler registry.
+- [x] Commands accept only a saved Library attachment ID, resolve the path from SQLite and reject missing files, directories, symlinks and changed canonical paths.
+- [x] Windows Open uses ShellExecuteW with the default association; Reveal opens Explorer with /select for the selected file.
+- [x] Added accessible Open/Reveal buttons, per-action busy/disabled states and explicit result/error toasts to Library cards.
+- [x] Added component assertions for both visible actions while keeping arbitrary filesystem paths out of frontend IPC.
+- [ ] Native Windows WebView2 interaction and Windows build verification remain open until the new workflows complete.

@@ -21,6 +21,8 @@ export interface LibraryPageProps {
   attachments: AttachmentRecord[];
   runtimeReady: boolean;
   onPreviewAttachment: (attachmentId: string) => Promise<AttachmentPreview>;
+  onOpenAttachment: (attachmentId: string) => Promise<void>;
+  onRevealAttachment: (attachmentId: string) => Promise<void>;
   onAddToPrompt: (attachmentId: string) => Promise<void>;
   loadStatus: "loading" | "ready" | "unavailable" | "error";
   loadError: string | null;
@@ -87,6 +89,8 @@ export default function LibraryPage({
   attachments,
   runtimeReady,
   onPreviewAttachment,
+  onOpenAttachment,
+  onRevealAttachment,
   onAddToPrompt,
   loadStatus,
   loadError,
@@ -105,6 +109,7 @@ export default function LibraryPage({
   const [preview, setPreview] = useState<AttachmentPreview | null>(null);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const [addingPromptId, setAddingPromptId] = useState<string | null>(null);
+  const [activeFileAction, setActiveFileAction] = useState<{ id: string; action: "open" | "reveal" } | null>(null);
 
   const visibleAttachments = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase();
@@ -155,6 +160,24 @@ export default function LibraryPage({
       onToast(error instanceof Error ? error.message : "Could not preview this local text file.");
     } finally {
       setPreviewingId(null);
+    }
+  }
+
+  async function runFileAction(file: AttachmentRecord, action: "open" | "reveal") {
+    if (!runtimeReady || activeFileAction) return;
+    setActiveFileAction({ id: file.id, action });
+    try {
+      if (action === "open") {
+        await onOpenAttachment(file.id);
+        onToast("Opened " + file.displayName + " with its default application.");
+      } else {
+        await onRevealAttachment(file.id);
+        onToast("Revealed " + file.displayName + " in File Explorer.");
+      }
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : "Windows could not complete this file action.");
+    } finally {
+      setActiveFileAction(null);
     }
   }
 
@@ -309,6 +332,24 @@ export default function LibraryPage({
                       <code className="library-file-path" title="Saved file location">{file.filePath || "Location unavailable"}</code>
                     )}
                     <div className="library-file-card-actions">
+                      <button
+                        type="button"
+                        className="library-open-button"
+                        aria-label={"Open " + file.displayName + " in its default app"}
+                        disabled={!runtimeReady || activeFileAction !== null}
+                        onClick={() => void runFileAction(file, "open")}
+                      >
+                        {activeFileAction?.id === file.id && activeFileAction.action === "open" ? "Opening…" : "Open"}
+                      </button>
+                      <button
+                        type="button"
+                        className="library-reveal-button"
+                        aria-label={"Reveal " + file.displayName + " in File Explorer"}
+                        disabled={!runtimeReady || activeFileAction !== null}
+                        onClick={() => void runFileAction(file, "reveal")}
+                      >
+                        {activeFileAction?.id === file.id && activeFileAction.action === "reveal" ? "Revealing…" : "Reveal"}
+                      </button>
                       {previewableTextExtensions.has(extension) && (
                         <>
                           <button

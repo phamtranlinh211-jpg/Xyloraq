@@ -494,6 +494,14 @@ export default function App() {
         if (runtimeInfo?.nativeRuntime !== true) throw new Error("Local text preview requires the native desktop app.");
         return invokeTyped(invoke, "read_attachment_preview", { attachmentId });
       },
+      onOpenAttachment: async (attachmentId: string): Promise<void> => {
+        if (runtimeInfo?.nativeRuntime !== true) throw new Error("Opening files requires the native desktop app.");
+        return invokeTyped(invoke, "open_attachment", { attachmentId });
+      },
+      onRevealAttachment: async (attachmentId: string): Promise<void> => {
+        if (runtimeInfo?.nativeRuntime !== true) throw new Error("Revealing files requires the native desktop app.");
+        return invokeTyped(invoke, "reveal_attachment", { attachmentId });
+      },
       onAddToPrompt: handleAddLibraryFileToPrompt,
       attachments,
       loadStatus: workspaceLoadStatus,

@@ -3056,3 +3056,8 @@ The E2E workflow source detects the installed Evergreen WebView2 runtime (or Edg
 Renderer được mở rộng mà không thêm dependency: parse reference definitions với nhãn chuẩn hóa, hỗ trợ full/collapsed/shortcut reference links, HTTP(S)/mailto/email angle autolinks và GFM bare HTTP(S) autolinks. Mọi href tiếp tục qua safeLinkTarget; chỉ cho phép http/https/mailto và local path hiện có. Dấu câu kết thúc URL được giữ ngoài href. Reference không tìm thấy, malformed reference, protocol nguy hiểm và raw HTML đều giữ ở dạng text, không tạo DOM có khả năng chạy script. Đã bổ sung component test cho title của reference, collapsed/shortcut links, email, bare URL, missing reference và javascript scheme.
 
 Markdown chưa hoàn tất: loose lists/blank-line nested blocks, một số quy tắc CommonMark/GFM và syntax highlighting vẫn còn mở. Không thêm parser/highlighter runtime dependency trong slice này.
+
+
+## P7 — Implementation slice: Library Open/Reveal UI (30/12/2026)
+
+Đã nối hai thao tác native Open/Reveal vào Library UI. Mỗi card có nút Open và Reveal với accessible label theo tên file, trạng thái Opening/Revealing, khóa thao tác đồng thời và toast kết quả. Frontend chỉ gửi `attachmentId`; không truyền đường dẫn file. `App` kiểm tra native runtime rồi gọi `open_attachment`/`reveal_attachment`; type map đã được đồng bộ với Rust `generate_handler!`. Layout list được cập nhật để nhóm nút không làm vỡ grid. CI sẽ kiểm chứng build Windows, source gate và component tests.

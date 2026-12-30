@@ -1267,3 +1267,18 @@
 .developer-result-status-failed { border-color: color-mix(in srgb, var(--status-danger) 35%, var(--border)); background: var(--status-danger-background); color: var(--status-danger-foreground); }
 .developer-result-status-timed-out { border-color: color-mix(in srgb, var(--status-warning) 40%, var(--border)); background: var(--status-warning-background); color: var(--status-warning-foreground); }
 @media (prefers-reduced-motion: reduce) { .developer-result-card { animation: none; } }
+
+
+/* P7 Library native Open/Reveal actions */
+.library-file-card-actions { justify-content: flex-start; flex-wrap: wrap; }
+.library-open-button, .library-reveal-button { min-height: 29px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-soft); color: var(--text-muted); font-size: var(--type-metadata); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.library-open-button:hover:not(:disabled), .library-reveal-button:hover:not(:disabled) { border-color: var(--focus-border); background: var(--surface-hover); color: var(--text-strong); }
+.library-open-button:disabled, .library-reveal-button:disabled { opacity: .5; cursor: progress; }
+.library-open-button:focus-visible, .library-reveal-button:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 2px; }
+.library-file-card-actions .icon-danger-button { margin-left: auto; }
+.library-list .library-file-card-actions { grid-column: 3 / -1; grid-row: 1 / span 2; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.library-list .library-path-button, .library-list .library-file-card-actions .icon-danger-button { grid-column: auto; grid-row: auto; }
+@media (max-width: 620px) {
+  .library-list .library-file-card-actions { grid-column: 2 / -1; grid-row: 3; justify-content: flex-start; }
+  .library-list .library-file-card-actions .icon-danger-button { margin-left: auto; }
+}
