@@ -9,7 +9,7 @@ use std::{
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::{
     ambient_authority,
-    fs::{Dir, OpenOptions},
+    fs::{Dir, OpenOptions, Permissions},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -3864,7 +3864,10 @@ fn validate_sha256(value: &str) -> Result<(), String> {
     }
 }
 
-fn read_update_target(parent_dir: &Dir, file_name: &std::ffi::OsStr) -> Result<Vec<u8>, String> {
+fn read_update_target(
+    parent_dir: &Dir,
+    file_name: &std::ffi::OsStr,
+) -> Result<(Vec<u8>, Permissions), String> {
     let mut options = OpenOptions::new();
     options.read(true).follow(FollowSymlinks::No);
     let file = parent_dir
@@ -3887,6 +3890,8 @@ fn read_update_target(parent_dir: &Dir, file_name: &std::ffi::OsStr) -> Result<V
             MAX_FILE_READ_BYTES / 1024
         ));
     }
+    // Preserve the opened target's permission bits on the staged replacement.
+    let target_permissions = metadata.permissions();
     let mut bytes = Vec::new();
     file.take(MAX_FILE_READ_BYTES + 1)
         .read_to_end(&mut bytes)
@@ -3896,7 +3901,7 @@ fn read_update_target(parent_dir: &Dir, file_name: &std::ffi::OsStr) -> Result<V
     }
     std::str::from_utf8(&bytes)
         .map_err(|_| "Only valid UTF-8 text files can be updated.".to_string())?;
-    Ok(bytes)
+    Ok((bytes, target_permissions))
 }
 
 fn execute_update_file(root: &Dir, args: &UpdateFileArgs) -> Result<Value, String> {
@@ -3931,7 +3936,7 @@ where
         .file_name()
         .ok_or_else(|| "Invalid project file path.".to_string())?;
     let parent_dir = open_relative_directory(root, parent)?;
-    let current_bytes = read_update_target(&parent_dir, file_name)?;
+    let (current_bytes, current_permissions) = read_update_target(&parent_dir, file_name)?;
     let expected_sha256 = args.expected_sha256.to_ascii_lowercase();
     let current_sha256 = sha256_hex(&current_bytes);
     if current_sha256 != expected_sha256 {
@@ -3948,6 +3953,7 @@ where
         .map_err(|error| format!("Could not stage the updated file beside its target: {error}"))?;
     let staged_write = staged_file
         .write_all(args.content.as_bytes())
+        .and_then(|_| staged_file.set_permissions(current_permissions))
         .and_then(|_| staged_file.sync_all());
     drop(staged_file);
     if let Err(error) = staged_write {
@@ -3967,8 +3973,8 @@ where
 
     // Recheck immediately before the same-directory replacement rename.
     // The rename's atomicity depends on the underlying filesystem/platform.
-    let latest_bytes = match read_update_target(&parent_dir, file_name) {
-        Ok(bytes) => bytes,
+    let (latest_bytes, _) = match read_update_target(&parent_dir, file_name) {
+        Ok(snapshot) => snapshot,
         Err(error) => {
             return match parent_dir.remove_file(&temp_name) {
                 Ok(()) => Err(error),
@@ -4311,6 +4317,12 @@ mod tests {
         fs::create_dir(&directory).expect("temporary workspace should be created");
         let target = directory.join("notes.txt");
         fs::write(&target, "before").expect("initial file should be written");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&target, fs::Permissions::from_mode(0o600))
+                .expect("restrictive target mode should be applied");
+        }
         let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
         let expected = sha256_hex(b"before");
         let args = UpdateFileArgs {
@@ -4328,6 +4340,15 @@ mod tests {
         assert_eq!(result["previousSha256"], expected);
         assert_eq!(result["sha256"], sha256_hex(b"after\nupdated"));
         assert_eq!(fs::read_to_string(&target).unwrap(), "after\nupdated");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+                0o600,
+                "replacement must preserve restrictive Unix permission bits"
+            );
+        }
         assert_eq!(
             fs::read_dir(&directory)
                 .unwrap()
