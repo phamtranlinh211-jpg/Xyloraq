@@ -4734,6 +4734,9 @@ fn execute_tool_sync(
             let args: ListDirectoryArgs = serde_json::from_str(arguments_json)
                 .map_err(|error| format!("Invalid directory-list arguments: {error}"))?;
             let path = validate_relative_path(args.path.as_deref().unwrap_or(""), true)?;
+            if is_sensitive_path(&path) {
+                return Err("Listing sensitive or internal workspace directories is blocked.".to_string());
+            }
             let directory = open_relative_directory(&root, &path)?;
             let entries = directory
                 .read_dir(".")
