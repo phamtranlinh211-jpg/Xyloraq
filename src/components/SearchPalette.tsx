@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { Search, X } from "lucide-react";
 import type { ConversationSummary, Page, ProjectRecord, SearchPaletteAction } from "../lib/types";
+import Tooltip from "./Tooltip";
 
 interface SearchPaletteProps {
   open: boolean;
@@ -66,9 +67,11 @@ export default function SearchPalette({
             aria-controls="search-modal-result-list"
             aria-describedby="search-result-announcement search-keyboard-help"
           />
-          <button type="button" className="search-close" onClick={onClose} aria-label="Close search">
-            <X size={17} />
-          </button>
+          <Tooltip label="Close search">
+            <button type="button" className="search-close" onClick={onClose} aria-label="Close search">
+              <X size={17} />
+            </button>
+          </Tooltip>
         </div>
         <div className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">
           {announcement}

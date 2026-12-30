@@ -9,6 +9,10 @@ const runtime = await createTsxRuntime();
 const terminalWorkspaceSource = await readFile(new URL("../../src/components/TerminalWorkspace.tsx", import.meta.url), "utf8");
 const pluginsPanelSource = await readFile(new URL("../../src/components/PluginsPanel.tsx", import.meta.url), "utf8");
 const libraryPageSource = await readFile(new URL("../../src/components/LibraryPage.tsx", import.meta.url), "utf8");
+const computerControlPanelSource = await readFile(new URL("../../src/components/ComputerControlPanel.tsx", import.meta.url), "utf8");
+const providerHubPanelSource = await readFile(new URL("../../src/components/ProviderHubPanel.tsx", import.meta.url), "utf8");
+const providerAccountPanelSource = await readFile(new URL("../../src/components/ProviderAccountPanel.tsx", import.meta.url), "utf8");
+const searchPaletteSource = await readFile(new URL("../../src/components/SearchPalette.tsx", import.meta.url), "utf8");
 const agentTasksPageSource = await readFile(new URL("../../src/components/AgentTasksPage.tsx", import.meta.url), "utf8");
 const motionStyles = await Promise.all([
   readFile(new URL("../../src/styles/tokens-base.css", import.meta.url), "utf8"),
@@ -87,6 +91,15 @@ test("Terminal project-check results expose native outcome, duration, truncation
   assert.match(terminalWorkspaceSource, /Dismiss result/);
 });
 
+test("Agent, Computer Control, provider keys and Search icon actions use Tooltips", () => {
+  assert.ok(agentTasksPageSource.includes('Tooltip label="Mark step complete"'));
+  assert.ok(agentTasksPageSource.includes('Tooltip label="Skip step"'));
+  assert.ok(computerControlPanelSource.includes('Tooltip label="Discard prepared action"'));
+  assert.ok(providerHubPanelSource.includes('Tooltip label={visible ? "Hide API key" : "Show API key"}'));
+  assert.ok(providerAccountPanelSource.includes('Tooltip label={visible ? "Hide API key" : "Show API key"}'));
+  assert.ok(searchPaletteSource.includes('Tooltip label="Close search"'));
+});
+
 test("MCP and Library icon-only actions use the shared Tooltip primitive", () => {
   assert.match(pluginsPanelSource, /Tooltip label="Refresh extensions"/);
   assert.match(pluginsPanelSource, /Tooltip label="Clear MCP server search"/);
@@ -148,6 +161,7 @@ test("Shared UI variants cover actions, status, chips, cards and reusable empty/
   assert.match(feature, /\.mcp-server-card/);
   assert.match(feature, /\.skill-card/);
   assert.match(feature, /\.task-result-card/);
+  assert.match(feature, /\.task-step-row > \.ui-tooltip-anchor/);
 
   const emptyMarkup = renderToStaticMarkup(React.createElement(PageEmptyState, {
     icon: React.createElement("span", null, "X"),

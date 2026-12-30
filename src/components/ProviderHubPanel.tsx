@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { AiModel, ProviderAccount, SaveProviderAccountInput } from "../lib/types";
+import Tooltip from "./Tooltip";
 
 type Feedback = { kind: "success" | "error" | "info"; message: string } | null;
 
@@ -203,7 +204,7 @@ export default function ProviderHubPanel({
               <div className="provider-key-input-wrap">
                 <KeyRound size={16} />
                 <input id="provider-api-key" type={visible ? "text" : "password"} value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="Paste provider API key" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy} />
-                <button type="button" onClick={() => setVisible((value) => !value)} aria-label={visible ? "Hide API key" : "Show API key"}>{visible ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+                <Tooltip label={visible ? "Hide API key" : "Show API key"}><button type="button" onClick={() => setVisible((value) => !value)} aria-label={visible ? "Hide API key" : "Show API key"}>{visible ? <EyeOff size={16} /> : <Eye size={16} />}</button></Tooltip>
               </div>
             </div>
             <label className="provider-default-check"><input type="checkbox" checked={makeDefault} onChange={(event) => setMakeDefault(event.target.checked)} disabled={busy} /> Set as default account for this provider</label>

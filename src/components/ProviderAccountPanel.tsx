@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { ProviderStatus } from "../lib/types";
+import Tooltip from "./Tooltip";
 
 type Feedback = { kind: "success" | "error" | "info"; message: string } | null;
 
@@ -144,9 +145,11 @@ export default function ProviderAccountPanel({
               spellCheck={false}
               disabled={busy}
             />
-            <button type="button" onClick={() => setVisible((value) => !value)} aria-label={visible ? "Hide API key" : "Show API key"}>
-              {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
+            <Tooltip label={visible ? "Hide API key" : "Show API key"}>
+              <button type="button" onClick={() => setVisible((value) => !value)} aria-label={visible ? "Hide API key" : "Show API key"}>
+                {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </Tooltip>
           </div>
           <div className="provider-form-actions">
             <button className="primary-button" type="submit" disabled={!apiKey.trim() || busy}>

@@ -253,7 +253,7 @@
   .task-approval-card { grid-template-columns: 26px minmax(0, 1fr); }
   .task-approval-card > button { grid-row: 2; }
   .task-step-row { grid-template-columns: 24px minmax(0, 1fr) auto; }
-  .task-step-row > .icon-action-button { grid-row: 2; }
+  .task-step-row > .ui-tooltip-anchor { grid-row: 2; }
   .task-add-step-form { flex-direction: column; }
 }
 
