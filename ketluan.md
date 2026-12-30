@@ -1,3 +1,32 @@
+## Phase 1 — Conversation Management: latest status (30/12/2026)
+
+### Implemented
+Conversation pinning, renaming, archive/restore, read-only locking, project movement and Markdown export are implemented in the native workspace backend and Sidebar. The Chat composer reflects lock/archive state, and the backend independently blocks writes. SQLite schema v10 and backup validation preserve older supported backup versions. Sidebar menus/dialogs include animation, Escape/focus return, arrow navigation and reduced-motion support. Move-to-project destinations now carry menuitem semantics so keyboard navigation can reach them.
+
+The Windows E2E journey covers the actual user actions and native persistence boundary. It also checks Copy link remains disabled, menu focus/Escape, the Move submenu axe/ArrowDown path and Delete persistence.
+
+### Verified
+- Quality #52739740593 **passed** on `5d7a619eb2be84053ff1ccd2d32e3d1438ca47e9`, including component tests, source guards, E2E JavaScript syntax, aggregate verifier and TypeScript/Vite build.
+- Earlier Windows build #52734663133 **passed** on `f5424bcd3703a303af164e93432b37c6e4a4f5a6`, including Rust tests, Clippy, Rustfmt, frontend build, installer packaging and artifact upload.
+- Windows build #52738254512 on `320b362` has passed Rust tests, Clippy, component tests and frontend build; installer packaging remains in progress.
+- The previous WebView2 issue occurred before the suite started on the earlier runner. E2E workflow is now pinned to `windows-2022` with frontend/backend diagnostics enabled. A Windows 2022 run has successfully built the Tauri binary and verified the matching EdgeDriver.
+
+### Pending
+- Latest Windows build #52739740479 on `5d7a619` has passed source gates and Rustfmt; Rust unit/integration tests are still running.
+- The first Windows 2022 E2E run #52738434018 started the suite but has not returned a result. It uses an earlier source snapshot and is not counted as acceptance.
+- The final E2E run #52739845556 uses the latest source snapshot; frontend build is complete and Tauri binary compilation is in progress. The WDIO suite has not started yet.
+- Manual WebView2 UI/accessibility review remains pending.
+- PR #11 is still draft; `main` is unchanged.
+
+**Phase 1 remains IN PROGRESS.** The frontend/source gates are green. Rust tests/Clippy and an installer build have passed on earlier complete Phase 1 snapshots, but the latest native Windows and final E2E runs still need final results before merge or starting Phase 2.
+
+Links:
+- PR #11: https://github.com/phamtranlinh211-jpg/Xyloraq/pull/11
+- Latest Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52739740593
+- Latest Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52739740479
+- Final E2E: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52739845556
+
+
 ## Phase 1 validation status — 30/12/2026
 
 ### Confirmed
