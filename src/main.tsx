@@ -5,7 +5,11 @@ import "./styles/index.css";
 
 async function bootstrap() {
   if (import.meta.env.VITE_XYLORAQ_WDIO === "true") {
-    await import("@wdio/tauri-plugin");
+    const wdioPlugin = await import("@wdio/tauri-plugin");
+    if (typeof wdioPlugin.waitForInit !== "function") {
+      throw new Error("The WebdriverIO frontend plugin does not expose waitForInit().");
+    }
+    await wdioPlugin.waitForInit();
   }
 
   ReactDOM.createRoot(document.getElementById("root")!).render(
