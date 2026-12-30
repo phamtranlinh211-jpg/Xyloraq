@@ -1469,3 +1469,20 @@
 
 .sidebar-conversation-row .sidebar-conversation span { font-size: var(--type-metadata); }
 .sidebar-conversation-title { font-size: var(--type-metadata); }
+
+
+.task-recovery-list {
+  margin: 0.75rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  background: var(--surface-muted);
+}
+.task-recovery-list > strong { display: block; margin-bottom: 0.5rem; }
+.task-recovery-list ul { display: grid; gap: 0.55rem; margin: 0.5rem 0; padding: 0; list-style: none; }
+.task-recovery-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0; border-bottom: 1px solid var(--border-subtle); }
+.task-recovery-list li:last-child { border-bottom: 0; }
+.task-recovery-list li span { display: grid; gap: 0.2rem; min-width: 0; }
+.task-recovery-list li strong { overflow-wrap: anywhere; }
+.task-recovery-list li small, .task-recovery-list > p { color: var(--text-muted); font-size: 0.82rem; }
+.task-recovery-list li code { max-width: 14rem; overflow-wrap: anywhere; font-size: 0.72rem; }
