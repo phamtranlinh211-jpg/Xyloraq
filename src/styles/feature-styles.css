@@ -211,6 +211,11 @@
 .task-step-result { color: var(--status-success-foreground) !important; }
 .task-empty-steps { padding: 17px 0; color: var(--text-faint); font-size: var(--type-metadata); }
 .task-add-step-form { display: flex; gap: 8px; padding-top: 12px; }
+/* Animate the grouped surfaces once, not every item in a potentially long journal. */
+.task-journal-groups,
+.task-approval-section {
+  animation: pop-in var(--motion-message) var(--ease-enter);
+}
 .task-journal-groups { display: flex; flex-direction: column; gap: 10px; margin-top: 9px; }
 .task-journal-group { min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); }
 .task-journal-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--surface-hover); }

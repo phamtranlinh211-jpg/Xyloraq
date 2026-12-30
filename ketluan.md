@@ -3237,3 +3237,8 @@ Da lam noi bat hon vung soan thao bang radius/elevation tiet che, tach toolbar b
 ## P7.3 — Sua blockquote va noi dung tiep dong (30/12/2026)
 
 Da cai tien Markdown renderer de giu dong noi tiep khong co dau `>` trong cung blockquote khi doan van van dang mo; dong trong co dau `>` tiep theo duoc giu trong cung blockquote va tach thanh doan van moi. Parser dung lai o block boundary khong thuoc quote, tranh keo doan van ben ngoai vao trich dan. Them component regression test cho ba truong hop nay. Day la bo sung tuong thich cho Markdown subset, khong tuyen bo ho tro day du CommonMark/GFM.
+
+
+## P7.8 — Motion cho nhom ket qua Agent (30/12/2026)
+
+Da them pop-in 180 ms theo motion token chung cho toan bo Execution journal va khu vuc chờ duyet, khong stagger tung result row de tranh nhieu chuyen dong trong journal dai. Khong them animation library hoac JS timer. Co test source kiem tra selector va timing; System/Reduced/Full tiep tuc dung co che accessibility hien co. Native WebView2/performance review chua thuc hien.

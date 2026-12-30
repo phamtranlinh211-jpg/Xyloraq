@@ -3437,3 +3437,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Stop the quote at the first unquoted block boundary so following content is rendered outside the quote.
 - [x] Added a component regression fixture covering lazy continuation, a second quoted paragraph and the following outside paragraph.
 - [ ] Broader CommonMark/GFM fixtures, malformed-input fuzzing and native WebView2 visual review remain open.
+
+
+### P7.8 bounded Agent result-surface entrance motion (30/12/2026)
+
+- [x] Added a single 180 ms shared-token entrance to the Agent Execution journal container and pending-approval section.
+- [x] Kept individual journal rows un-staggered so long histories do not animate every result independently.
+- [x] Reused the existing System/Reduced/Full motion preference enforcement; no new animation dependency or JS timer was added.
+- [x] Extended the motion-system component contract to protect both grouped surfaces and shared timing.
+- [ ] Native WebView2 motion/performance review remains open.
