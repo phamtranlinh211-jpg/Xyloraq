@@ -482,6 +482,34 @@ test("Composer textarea grows to its content and caps internal scrolling", () =>
   assert.deepEqual(getComposerTextareaLayout(500, 180, 44), { height: 180, overflowY: "auto" });
 });
 
+test("Markdown keeps loose list continuations and nested blockquotes inside their list items", () => {
+  const source = [
+    "- First paragraph",
+    "",
+    "  Continued paragraph with [guide][docs].",
+    "",
+    "  > A nested quote.",
+    "",
+    "- Second item",
+    "",
+    "Outside paragraph.",
+    "",
+    "[docs]: https://example.com/guide",
+  ].join("\n");
+  const markup = renderToStaticMarkup(React.createElement(MarkdownContent, {
+    content: source,
+    onToast: () => {},
+  }));
+
+  assert.match(
+    markup,
+    /<li>First paragraph<p>Continued paragraph with <a href="https:\/\/example\.com\/guide"/,
+  );
+  assert.match(markup, /<blockquote><p>A nested quote\.<\/p><\/blockquote><\/li>/);
+  assert.match(markup, /<li>Second item<\/li>/);
+  assert.match(markup, /<p>Outside paragraph\.<\/p>/);
+});
+
 test("Markdown renders common document blocks and keeps unsafe HTML and link schemes inert", () => {
   const source = [
     "# Release overview",

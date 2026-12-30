@@ -214,11 +214,17 @@ function parseListMarker(line: string) {
   };
 }
 
+function getMarkdownIndent(line: string): number {
+  const normalized = line.replace(/\t/g, "  ");
+  return normalized.length - normalized.trimStart().length;
+}
+
 function renderMarkdownList(
   lines: string[],
   startIndex: number,
   keyPrefix: string,
   references: Map<string, MarkdownReference>,
+  onToast: (message: string) => void,
 ): ParsedMarkdownList | null {
   const firstMarker = parseListMarker(lines[startIndex] ?? "");
   if (!firstMarker) return null;
@@ -230,44 +236,118 @@ function renderMarkdownList(
   let index = startIndex;
 
   while (index < lines.length) {
-    const marker = parseListMarker(lines[index]);
-    if (!marker || marker.indent < baseIndent) break;
+    let currentLine = lines[index] ?? "";
 
-    if (marker.indent > baseIndent) {
+    if (!currentLine.trim()) {
+      let nextIndex = index;
+      while (nextIndex < lines.length && !lines[nextIndex].trim()) nextIndex += 1;
+      if (nextIndex >= lines.length) break;
+
+      const nextMarker = parseListMarker(lines[nextIndex]);
+      if (nextMarker && nextMarker.indent === baseIndent && nextMarker.ordered === ordered) {
+        index = nextIndex;
+        continue;
+      }
+      if (nextMarker && nextMarker.indent > baseIndent) {
+        index = nextIndex;
+        continue;
+      }
+      if (getMarkdownIndent(lines[nextIndex]) >= baseIndent + 2) {
+        index = nextIndex;
+        currentLine = lines[index];
+      } else {
+        break;
+      }
+    }
+
+    const marker = parseListMarker(currentLine);
+    if (marker && marker.indent < baseIndent) break;
+
+    if (marker && marker.indent > baseIndent) {
       const previousItem = items.at(-1);
       if (!previousItem) break;
-      const nested = renderMarkdownList(lines, index, `${keyPrefix}-nested-${items.length}`, references);
+      const nested = renderMarkdownList(
+        lines,
+        index,
+        keyPrefix + "-nested-" + items.length,
+        references,
+        onToast,
+      );
       if (!nested || nested.nextIndex <= index) break;
       previousItem.children.push(nested.element);
       index = nested.nextIndex;
       continue;
     }
 
-    if (marker.ordered !== ordered) break;
-    items.push({
-      content: marker.content.replace(/^\[([ xX])\]\s+/, ""),
-      taskState: /^\[([ xX])\]\s+/.test(marker.content)
-        ? (marker.content.match(/^\[([ xX])\]/)?.[1].toLowerCase() === "x" ? "complete" : "open")
-        : null,
-      children: [],
-    });
-    index += 1;
+    if (marker && marker.indent === baseIndent) {
+      if (marker.ordered !== ordered) break;
+      items.push({
+        content: marker.content.replace(/^\[([ xX])\]\s+/, ""),
+        taskState: /^\[([ xX])\]\s+/.test(marker.content)
+          ? (marker.content.match(/^\[([ xX])\]/)?.[1].toLowerCase() === "x" ? "complete" : "open")
+          : null,
+        children: [],
+      });
+      index += 1;
+      continue;
+    }
+
+    const previousItem = items.at(-1);
+    if (!previousItem || getMarkdownIndent(currentLine) < baseIndent + 2) break;
+
+    const continuationLines: string[] = [];
+    let cursor = index;
+    while (cursor < lines.length) {
+      const candidate = lines[cursor] ?? "";
+      if (!candidate.trim()) {
+        let nextIndex = cursor;
+        while (nextIndex < lines.length && !lines[nextIndex].trim()) nextIndex += 1;
+        if (nextIndex >= lines.length) break;
+        const nextMarker = parseListMarker(lines[nextIndex]);
+        if (nextMarker && nextMarker.indent <= baseIndent) break;
+        if (getMarkdownIndent(lines[nextIndex]) < baseIndent + 2) break;
+        continuationLines.push("");
+        cursor = nextIndex;
+        continue;
+      }
+
+      const candidateMarker = parseListMarker(candidate);
+      if (candidateMarker && candidateMarker.indent <= baseIndent) break;
+      if (getMarkdownIndent(candidate) < baseIndent + 2) break;
+
+      const normalized = candidate.replace(/\t/g, "  ");
+      continuationLines.push(normalized.slice(baseIndent + 2));
+      cursor += 1;
+    }
+
+    while (continuationLines.at(-1) === "") continuationLines.pop();
+    if (!continuationLines.some((line) => line.trim())) break;
+
+    previousItem.children.push(
+      ...renderBlocks(
+        continuationLines.join("\n"),
+        keyPrefix + "-continuation-" + items.length,
+        onToast,
+        references,
+      ),
+    );
+    index = cursor;
   }
 
   if (items.length === 0) return null;
 
   const renderedItems = items.map((item, itemIndex) => (
-    <li className={item.taskState ? "markdown-task-list-item" : undefined} key={`${keyPrefix}-item-${itemIndex}`}>
+    <li className={item.taskState ? "markdown-task-list-item" : undefined} key={keyPrefix + "-item-" + itemIndex}>
       {item.taskState && (
         <span
-          className={`markdown-task-checkbox ${item.taskState === "complete" ? "is-complete" : "is-open"}`}
+          className={"markdown-task-checkbox " + (item.taskState === "complete" ? "is-complete" : "is-open")}
           role="img"
           aria-label={item.taskState === "complete" ? "Completed" : "Not completed"}
         >
           {item.taskState === "complete" ? "✓" : ""}
         </span>
       )}
-      {renderInline(item.content, `${keyPrefix}-inline-${itemIndex}`, references)}
+      {renderInline(item.content, keyPrefix + "-inline-" + itemIndex, references)}
       {item.children}
     </li>
   ));
@@ -280,8 +360,18 @@ function renderMarkdownList(
   };
 }
 
-function renderBlocks(source: string, keyPrefix: string, onToast: (message: string) => void): ReactNode[] {
-  const { lines, references } = extractReferenceDefinitions(source);
+
+function renderBlocks(
+  source: string,
+  keyPrefix: string,
+  onToast: (message: string) => void,
+  inheritedReferences: Map<string, MarkdownReference> = new Map(),
+): ReactNode[] {
+  const { lines, references: parsedReferences } = extractReferenceDefinitions(source);
+  const references = new Map(inheritedReferences);
+  for (const [label, definition] of parsedReferences) {
+    if (!references.has(label)) references.set(label, definition);
+  }
   const blocks: ReactNode[] = [];
   let index = 0;
   let blockIndex = 0;
@@ -414,7 +504,7 @@ function renderBlocks(source: string, keyPrefix: string, onToast: (message: stri
       continue;
     }
 
-    const parsedList = renderMarkdownList(lines, index, `${keyPrefix}-list-${blockIndex}`, references);
+    const parsedList = renderMarkdownList(lines, index, `${keyPrefix}-list-${blockIndex}`, references, onToast);
     if (parsedList) {
       blocks.push(parsedList.element);
       index = parsedList.nextIndex;
@@ -430,7 +520,7 @@ function renderBlocks(source: string, keyPrefix: string, onToast: (message: stri
       }
       blocks.push(
         <blockquote key={`${keyPrefix}-block-${blockIndex}`}>
-          {renderBlocks(quoteLines.join("\n"), `${keyPrefix}-quote-${blockIndex}`, onToast)}
+          {renderBlocks(quoteLines.join("\n"), `${keyPrefix}-quote-${blockIndex}`, onToast, references)}
         </blockquote>,
       );
       blockIndex += 1;

@@ -2881,7 +2881,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Add fenced-code language labels, Copy code action, and horizontal overflow handling.
 - [x] Support nested ordered/unordered lists using indentation and keep static checklist markers non-interactive.
 - [x] Add safe reference links (full/collapsed/shortcut), angle HTTP(S)/email autolinks and GFM bare HTTP(S) autolinks; validate targets and leave unknown/malformed references or unsafe schemes as text.
-- [ ] Complete remaining CommonMark/GFM block edge cases (blank lines and mixed nested blocks) and broader malformed-input compatibility; retain raw HTML disabled.
+- [x] Support blank lines between sibling list items, indented continuation paragraphs and nested blockquotes inside list items; preserve reference links in nested blocks.
+- [ ] Complete broader CommonMark/GFM block and malformed-input compatibility; retain raw HTML disabled.
 - [ ] Add syntax highlighting for supported languages after runtime/bundle evaluation.
 - [ ] Improve the complete user/assistant message hierarchy and add any remaining semantic spacing/metadata refinements.
 - [x] Reveal the existing message utilities on hover and keyboard focus; keep them visible on touch/coarse-pointer devices.
@@ -3195,3 +3196,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Height resets before each measurement so deleting text shrinks the composer again; no layout animation is applied while typing.
 - [x] Added a pure sizing helper and component-suite assertions for minimum, intermediate, maximum, overflow and invalid geometry.
 - [x] Preserved the existing focus-within styling and removable prompt-file chips.
+
+
+### P7 implementation log — loose lists and nested block continuations (30/12/2026)
+
+- [x] Preserve sibling list items across blank lines without prematurely ending the list.
+- [x] Parse indented continuation paragraphs as child blocks of their preceding list item.
+- [x] Keep indented blockquotes inside list items and pass inherited reference-link definitions into nested block renderers.
+- [x] Added regression coverage for loose paragraphs, nested blockquotes, references inside list continuations and the following top-level paragraph.

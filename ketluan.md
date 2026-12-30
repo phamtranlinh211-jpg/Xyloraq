@@ -3071,3 +3071,8 @@ Quality #1163 reached the new Library component test and passed 28/29 tests; the
 ## P7 — Implementation slice: auto-growing composer (30/12/2026)
 
 Composer textarea được cho tự tăng theo lượng nội dung khi nhập: giữ tối thiểu 43 px, tăng tới 220 px, sau đó bật cuộn nội bộ thay vì kéo dài cả cửa sổ. Mỗi lần draft thay đổi, UI reset height về auto rồi đo scrollHeight nên xóa bớt chữ sẽ làm composer co lại. Không thêm transition vào height lúc typing để tránh lag/jank. Đã tách logic sizing thành helper thuần và thêm test cho min/intermediate/max/overflow/NaN; giữ nguyên focus-within và chip gỡ file.
+
+
+## P7 — Implementation slice: loose lists and nested block continuations (30/12/2026)
+
+Markdown renderer được mở rộng để không tách paragraph tiếp nối và blockquote ra khỏi list item. Hỗ trợ blank lines giữa các item cùng cấp, indented continuation paragraphs và nested blockquotes; các reference links đã định nghĩa ở message vẫn dùng được trong block lồng. Đã thêm regression test cho continuation paragraph, nested quote, reference URL và đoạn văn top-level sau list. Vẫn giữ raw HTML inert/escaped; còn các góc CommonMark/GFM khác và malformed-input coverage rộng hơn.
