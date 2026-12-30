@@ -3202,3 +3202,8 @@ Da dung lai Tooltip component cho cac thao tac chi co bieu tuong trong Skills (r
 ## P7.1 — Tooltip cho sidebar thu gon (30/12/2026)
 
 Da mo rong Tooltip de co the bat/tat theo trang thai va dung wrapper block full width. Sidebar thu gon hien tooltip cho New chat, cac muc dieu huong, project, hoi thoai gan day va profile; sidebar mo rong khong lap lai tooltip tren cac nhan da hien thi. Hai nut icon hanh dong tai tieu de Projects van co tooltip trong ca hai che do. Cac title hover hien root path cua project da duoc bo; ten project duoc hien thi thong qua tooltip. Unit/component test kiem tra so luong tooltip o ca hai che do, che do opt-out va full-width wrapper. Can review vi tri tooltip gan canh cua so tren Windows WebView2.
+
+
+## P7.1 — Vi tri tooltip cho sidebar hep (30/12/2026)
+
+Them tuy chon side="right" cho Tooltip, giu side="top" lam mac dinh. Cac tooltip cua sidebar thu gon mo sang ben phai de khong bi day ra ngoai mep trai cua cua so. Cac nut tao project, quay ve personal workspace, dieu huong, project/recent va profile dung vi tri phu hop voi thanh ben. Da bo root path khoi hover title cua project; tooltip chi hien ten va hanh dong. Unit contract kiem tra class vi tri moi va test xac nhan path tuyet doi khong xuat hien trong markup. Native WebView2 visual/keyboard/touch review van chua duoc thuc hien.
