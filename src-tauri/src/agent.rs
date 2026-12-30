@@ -4891,6 +4891,80 @@ mod tests {
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
     }
 
+    #[cfg(any(target_os = "linux", windows))]
+    #[test]
+    fn move_entry_renames_files_and_directories_without_overwriting() {
+        use std::{env, fs};
+
+        let directory = env::temp_dir().join(format!("xyloraq-move-entry-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        fs::create_dir(directory.join("source")).expect("source folder should be created");
+        fs::create_dir(directory.join("target")).expect("destination folder should be created");
+        fs::write(directory.join("source/old.txt"), "move me").expect("source file should be written");
+        let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
+
+        let moved_file = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.move_entry",
+            r#"{"sourcePath":"source/old.txt","destinationPath":"target/new.txt"}"#,
+        ).expect("file move should succeed");
+        assert_eq!(moved_file["moved"], true);
+        assert_eq!(moved_file["kind"], "file");
+        assert_eq!(fs::read_to_string(directory.join("target/new.txt")).unwrap(), "move me");
+        assert!(!directory.join("source/old.txt").exists());
+
+        fs::write(directory.join("source/collision.txt"), "source").unwrap();
+        fs::write(directory.join("target/collision.txt"), "destination").unwrap();
+        let collision = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.move_entry",
+            r#"{"sourcePath":"source/collision.txt","destinationPath":"target/collision.txt"}"#,
+        );
+        assert!(collision.is_err(), "an existing destination must never be overwritten");
+        assert_eq!(fs::read_to_string(directory.join("source/collision.txt")).unwrap(), "source");
+        assert_eq!(fs::read_to_string(directory.join("target/collision.txt")).unwrap(), "destination");
+
+        fs::create_dir(directory.join("source/folder")).unwrap();
+        fs::write(directory.join("source/folder/inside.txt"), "inside").unwrap();
+        let moved_directory = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.move_entry",
+            r#"{"sourcePath":"source/folder","destinationPath":"target/folder-renamed"}"#,
+        ).expect("directory move should succeed");
+        assert_eq!(moved_directory["kind"], "directory");
+        assert!(directory.join("target/folder-renamed/inside.txt").is_file());
+
+        let self_descendant = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.move_entry",
+            r#"{"sourcePath":"target/folder-renamed","destinationPath":"target/folder-renamed/child"}"#,
+        );
+        assert!(self_descendant.is_err(), "a directory cannot move into its own descendant");
+
+        fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn move_entry_rejects_symbolic_link_sources() {
+        use std::{env, fs, os::unix::fs::symlink};
+
+        let directory = env::temp_dir().join(format!("xyloraq-move-symlink-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        fs::create_dir(directory.join("target")).unwrap();
+        fs::write(directory.join("outside.txt"), "outside").unwrap();
+        symlink(directory.join("outside.txt"), directory.join("link.txt")).unwrap();
+        let root = fs::canonicalize(&directory).unwrap();
+        let result = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.move_entry",
+            r#"{"sourcePath":"link.txt","destinationPath":"target/link.txt"}"#,
+        );
+        assert!(result.is_err(), "symbolic link entries must not be moved");
+        assert!(fs::symlink_metadata(directory.join("link.txt")).unwrap().file_type().is_symlink());
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
     #[test]
     fn sha256_validation_and_known_digest_are_stable() {
         assert_eq!(
