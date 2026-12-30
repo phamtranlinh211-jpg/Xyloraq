@@ -3671,3 +3671,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Perform manual WebView2 UI/accessibility review.
 - [ ] Only after Phase 1 gates pass, proceed to Phase 2. Do not merge PR #11 without explicit approval.
 
+## Phase 1 Windows build follow-up — 30/12/2026 (rechecked during parallel work)
+
+- [x] Windows build #52746364739 completed successfully on `56ca79e472019d95e3c303e0d09844cef79bd670`. All 56 job steps completed successfully, including Rustfmt, Rust unit/integration tests, Clippy, frontend component tests, TypeScript/Vite build, NSIS/MSI installer build, SPDX SBOM generation, checksum manifest and installer artifact upload.
+- [x] Artifact `Xyloraq-v1.0.0-Windows-Installers` ID `18240200670` uploaded (18,530,801 bytes; expires 2027-01-13); digest `sha256:a3e8a713b22e7b8711a28d6486fa84ac3dd3b10042cf2ac2a221334a54981971`.
+- [!] Three Sigstore attestation steps (installer provenance and per-installer SBOM attestations) were skipped, not passed. This must remain visible as a release-evidence gap; the workflow itself succeeded because those steps were conditionally skipped.
+- [~] Desktop E2E #52746614771 remains in progress at the actual suite step. Tauri binary build, frontend bridge, pinned EdgeDriver download and PATH/version verification passed. No suite result is available yet.
+- [ ] Revisit Desktop E2E #52746614771 after parallel Đợt 2 work; inspect final result and screenshots/logs.
+- [ ] Phase 1 still requires full desktop E2E result and manual WebView2 visual/accessibility review before acceptance.
+
