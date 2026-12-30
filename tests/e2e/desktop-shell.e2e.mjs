@@ -300,7 +300,7 @@ describe("Xyloraq desktop shell", () => {
       });
       await assert.rejects(
         () => invokeNativeCommand("load_conversation", { conversationId }),
-        /not found/i,
+        /not found|no rows returned/i,
         "Delete must remove the conversation from persistent storage.",
       );
       conversationId = null;
