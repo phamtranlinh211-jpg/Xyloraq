@@ -2871,7 +2871,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 ### P7.2 — Desktop shell and navigation
 - [x] Make expanded labelled navigation the first-run default while preserving saved user preference; the E2E regression clears the stored value and then restores an explicit collapsed choice.
-- [ ] Group navigation and recent conversations; clarify active project/conversation context.
+- [x] Group primary page links under a named Main navigation landmark, separate Projects and Recent conversations into named sections, and expose active page/project/conversation through aria-current/aria-pressed.
 - [x] Add reduced-motion-aware opacity/transform transitions for persistent sidebar labels during collapse/expand; keep pointer width-resizing immediate to avoid layout-transition lag.
 - [ ] Visually verify expanded/collapsed navigation, label spacing and tooltip discoverability at target window scales.
 - [x] Replace the current profile stub with a real local desktop/status popover: configured provider accounts/models, Settings, Diagnostics deep-link, About/version deep-link and native Quit action.
@@ -3285,3 +3285,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Corrected the Sidebar component test's cumulative close callback count after adding Diagnostics, About and Quit menu actions: five item activations occur before Escape, then Tab adds the seventh close.
 - [ ] Re-run component tests, full Quality and Windows build on the correction commit.
+
+
+### P7 sidebar grouping component contract (30/12/2026)
+
+- [x] Added component assertions for the named Main navigation, Projects and Recent conversations regions alongside existing active-page, active-project and active-conversation selection checks.
+- [ ] Native visual review of region spacing, overflow and labels at collapsed/expanded sizes and 100/125/150% DPI remains open.

@@ -272,6 +272,9 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
   assert.equal(findButton(tree, "Open project Xyloraq").props["aria-pressed"], true);
   assert.equal(findButton(tree, "Open conversation Release review").props["aria-pressed"], true);
   assert.ok(findElement(tree, (element) => element.type === "aside" && element.props["aria-label"] === "Application sidebar", "named sidebar landmark"));
+  assert.ok(findElement(tree, (element) => element.type === "nav" && element.props["aria-label"] === "Main navigation", "main navigation landmark"));
+  assert.ok(findElement(tree, (element) => element.type === "section" && element.props["aria-label"] === "Projects", "projects section"));
+  assert.ok(findElement(tree, (element) => element.type === "section" && element.props["aria-label"] === "Recent conversations", "recent conversations section"));
   const collapsedResizeHandle = findElement(tree, (element) => element.props.role === "separator", "sidebar resize separator");
   assert.equal(collapsedResizeHandle.props["aria-controls"], "main-sidebar");
   assert.equal(collapsedResizeHandle.props["aria-valuemin"], 224);

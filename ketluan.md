@@ -3136,3 +3136,8 @@ Profile popover nay co them shortcut den Diagnostics & support, About Xyloraq va
 ## CI correction — profile menu close-count assertions (30/12/2026)
 
 Quality #1176 failed one of 34 component tests. All three newly added profile shortcut assertions and callbacks were exercised successfully; the test then expected the old pre-shortcut close count after Escape/Tab. Since five navigation/quit item activations now close the menu before those keyboard dismissal cases, the correct cumulative counts are six after Escape and seven after Tab. Updated those two assertions only; no application runtime behavior changed.
+
+
+## P7 — Sidebar grouping and selection contract (30/12/2026)
+
+Sidebar component test now asserts that the page links are grouped within a named `Main navigation` landmark, Projects and Recent conversations are separate named sections, and the selected page/project/conversation is reflected using `aria-current` or `aria-pressed`. The component already exposes these semantics; this change pins them as regression checks. Visual spacing and scaling still require native Windows review.
