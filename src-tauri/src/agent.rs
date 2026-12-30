@@ -6,7 +6,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
+use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::{
     ambient_authority,
     fs::{Dir, OpenOptions},
@@ -3782,17 +3782,13 @@ fn open_relative_directory(root: &Dir, path: &Path) -> Result<Dir, String> {
         let Component::Normal(name) = component else {
             return Err("Only normalized relative project paths are accepted.".to_string());
         };
-        let metadata = current
-            .symlink_metadata(name)
-            .map_err(|error| format!("Could not inspect a project folder: {error}"))?;
-        if metadata.is_symlink() || !metadata.is_dir() {
-            return Err(
-                "Project paths cannot traverse symlinks or non-directory entries.".to_string(),
-            );
-        }
         current = current
-            .open_dir(name)
-            .map_err(|error| format!("Could not open a project folder: {error}"))?;
+            .open_dir_nofollow(name)
+            .map_err(|error| {
+                format!(
+                    "Could not open a project folder without following symlinks or non-directory entries: {error}"
+                )
+            })?;
     }
     Ok(current)
 }
@@ -4458,6 +4454,11 @@ mod tests {
         let target = directory.join("real.txt");
         fs::write(&target, "before").expect("initial file should be written");
         symlink(&target, directory.join("link.txt")).expect("symlink should be created");
+        let outside_directory = directory.join("outside");
+        fs::create_dir(&outside_directory).expect("outside target directory should be created");
+        fs::write(outside_directory.join("notes.txt"), "outside").expect("outside file should be written");
+        symlink(&outside_directory, directory.join("linked-directory"))
+            .expect("directory symlink should be created");
         let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
         let args = UpdateFileArgs {
             path: "link.txt".to_string(),
@@ -4471,6 +4472,25 @@ mod tests {
         );
         assert!(result.unwrap_err().contains("symlinks"));
         assert_eq!(fs::read_to_string(&target).unwrap(), "before");
+
+        let parent_symlink_args = UpdateFileArgs {
+            path: "linked-directory/notes.txt".to_string(),
+            expected_sha256: sha256_hex(b"outside"),
+            content: "must not escape".to_string(),
+        };
+        assert!(
+            execute_update_file(
+                &Dir::open_ambient_dir(&root, ambient_authority()).expect("workspace should open"),
+                &parent_symlink_args,
+            )
+            .is_err(),
+            "a symlink in a parent directory component must not be followed"
+        );
+        assert_eq!(
+            fs::read_to_string(outside_directory.join("notes.txt")).unwrap(),
+            "outside",
+            "an outside file must remain unchanged"
+        );
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
     }
 
