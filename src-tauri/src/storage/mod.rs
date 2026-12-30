@@ -401,6 +401,26 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
             "agent_skill_activations",
             "agent_skill_reference_loads",
         ],
+        10 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+        ],
         _ => return Err("The backup uses an unsupported Xyloraq schema version.".to_string()),
     };
 
@@ -415,6 +435,23 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
         if exists != 1 {
             let _ = connection.close().await;
             return Err(format!("The backup is missing required table '{table}'."));
+        }
+    }
+
+    if schema_version >= 10 {
+        let conversation_columns: Vec<String> = sqlx::query_scalar(
+            "SELECT name FROM pragma_table_info('conversations')",
+        )
+        .fetch_all(&mut connection)
+        .await
+        .map_err(|error| format!("Could not verify conversation schema: {error}"))?;
+        for column in ["pinned_at", "archived_at", "locked_at"] {
+            if !conversation_columns.iter().any(|name| name == column) {
+                let _ = connection.close().await;
+                return Err(format!(
+                    "The schema 10 backup is missing conversation column '{column}'."
+                ));
+            }
         }
     }
 
