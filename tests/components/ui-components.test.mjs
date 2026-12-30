@@ -1120,6 +1120,21 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.match(updated.summary, /docs\/plan\.md/);
   assert.match(updated.summary, /\+512 bytes/);
 
+  const createdDirectory = describeToolExecution({
+    ...base,
+    toolName: "workspace.create_directory",
+    resultJson: JSON.stringify({
+      created: true,
+      relativePath: "docs/generated",
+      kind: "directory",
+      replacedExistingEntry: false,
+    }),
+  });
+  assert.equal(createdDirectory.kind, "directory");
+  assert.equal(createdDirectory.title, "Create directory");
+  assert.match(createdDirectory.summary, /Created new directory/);
+  assert.match(createdDirectory.summary, /docs\/generated/);
+
   const searched = describeToolExecution({
     ...base,
     toolName: "workspace.search_text",
