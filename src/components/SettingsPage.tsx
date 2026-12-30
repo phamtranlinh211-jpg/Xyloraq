@@ -251,7 +251,7 @@ export default function SettingsPage({
               <p className="settings-inline-note">Windows closes Xyloraq to apply an update. Save active work before installing. Normal development builds do not have an update channel configured.</p>
             </section>
 
-            <section className="settings-section">
+            <section id="settings-diagnostics" className="settings-section">
               <div className="settings-section-title"><ShieldCheck size={17} /><div><h3>Diagnostics & support</h3><p>Preview safe local runtime metadata and export it only after confirmation.</p></div></div>
               <div className="setting-row">
                 <div className="setting-row-label">
@@ -284,7 +284,7 @@ export default function SettingsPage({
               <p className="settings-inline-note">Diagnostics are stored locally. Export opens a save dialog after your confirmation; Xyloraq does not send the report automatically.</p>
             </section>
 
-            <section className="settings-section about-section">
+            <section id="settings-about" className="settings-section about-section">
               <div className="settings-section-title"><Bot size={17} /><div><h3>About Xyloraq</h3><p>Application and runtime information.</p></div></div>
               <div className="about-app-row"><span className="brand-mark">X</span><div><strong>Xyloraq</strong><small>AI desktop workspace</small></div><span className="version-pill">v{appVersion}</span></div>
               <div className="setting-row"><div className="setting-row-label"><strong>Frontend</strong><small>React + TypeScript</small></div><span className="status-chip ready"><CheckCircle2 size={13} /> Ready</span></div>

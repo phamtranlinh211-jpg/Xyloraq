@@ -1,5 +1,7 @@
 import {
+  Activity,
   BookOpen,
+  Info,
   ListTodo,
   Clock3,
   Folder,
@@ -7,6 +9,7 @@ import {
   MessageSquare,
   Monitor,
   Plug,
+  Power,
   Settings,
   TerminalSquare,
   SquarePen,
@@ -44,6 +47,8 @@ interface SidebarProps {
   availableModelCount: number;
   onToggleProfileMenu: () => void;
   onCloseProfileMenu: () => void;
+  onOpenSettingsSection: (section: "diagnostics" | "about") => void;
+  onQuit: () => void;
 }
 
 interface NavEntry {
@@ -83,6 +88,8 @@ export default function Sidebar({
   availableModelCount,
   onToggleProfileMenu,
   onCloseProfileMenu,
+  onOpenSettingsSection,
+  onQuit,
 }: SidebarProps) {
   const handleProfileMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
@@ -98,7 +105,7 @@ export default function Sidebar({
     }
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
 
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not([disabled])'));
     if (!items.length) return;
     event.preventDefault();
     const currentIndex = items.indexOf(event.currentTarget.ownerDocument.activeElement as HTMLButtonElement);
@@ -326,6 +333,51 @@ export default function Sidebar({
                   </button>
                 ))}
               </nav>
+              <div className="profile-menu-section-label profile-menu-app-label">Application</div>
+              <nav className="profile-menu-navigation profile-menu-app-navigation" aria-label="Application shortcuts">
+                <button
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  aria-label="Open Diagnostics and support"
+                  onClick={() => {
+                    onCloseProfileMenu();
+                    onOpenSettingsSection("diagnostics");
+                  }}
+                >
+                  <Activity size={15} aria-hidden="true" />
+                  <span>Diagnostics</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  aria-label="Open About Xyloraq"
+                  onClick={() => {
+                    onCloseProfileMenu();
+                    onOpenSettingsSection("about");
+                  }}
+                >
+                  <Info size={15} aria-hidden="true" />
+                  <span>About Xyloraq</span>
+                </button>
+              </nav>
+              <button
+                type="button"
+                className="profile-menu-quit"
+                role="menuitem"
+                tabIndex={-1}
+                aria-label="Quit Xyloraq"
+                disabled={!runtimeReady}
+                title={runtimeReady ? "Close the Xyloraq desktop window" : "Available in the native desktop app"}
+                onClick={() => {
+                  onCloseProfileMenu();
+                  onQuit();
+                }}
+              >
+                <Power size={15} aria-hidden="true" />
+                <span>Quit Xyloraq</span>
+              </button>
               <div className="profile-menu-footer">
                 <span>Local history · Requests go to the selected AI provider when sent</span>
               </div>

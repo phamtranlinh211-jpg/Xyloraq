@@ -239,7 +239,7 @@ test("TitleBar exposes named window controls and dispatches their callbacks", ()
 });
 
 test("Sidebar keeps collapsed navigation names and selection state accessible and exposes the local profile menu", () => {
-  const calls = { navigated: [], projects: [], conversations: [], cleared: 0, newChats: 0, widths: [], profileToggles: 0, profileCloses: 0 };
+  const calls = { navigated: [], projects: [], conversations: [], settingsSections: [], quit: 0, cleared: 0, newChats: 0, widths: [], profileToggles: 0, profileCloses: 0 };
   const profileTrigger = { focusCount: 0, focus() { this.focusCount += 1; } };
   const props = {
     activePage: "accounts",
@@ -258,6 +258,8 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
     availableModelCount: 17,
     onToggleProfileMenu: () => { calls.profileToggles += 1; },
     onCloseProfileMenu: () => { calls.profileCloses += 1; },
+    onOpenSettingsSection: (section) => { calls.settingsSections.push(section); },
+    onQuit: () => { calls.quit += 1; },
     onNavigate: (page) => { calls.navigated.push(page); },
     onNewChat: () => { calls.newChats += 1; },
     onSelectConversation: (id) => { calls.conversations.push(id); },
@@ -306,6 +308,8 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
     widths: [264, 232, 224, 360],
     profileToggles: 1,
     profileCloses: 0,
+    settingsSections: [],
+    quit: 0,
   });
 
   const openTree = Sidebar({ ...props, profileMenuOpen: true });
@@ -315,11 +319,19 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Available models/);
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Personal Xyloraq workspace/);
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Local history · Requests go to the selected AI provider when sent/);
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Diagnostics/);
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /About Xyloraq/);
+  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Quit Xyloraq/);
   findButton(openTree, "Open AI accounts").props.onClick();
   findButton(openTree, "Open Projects").props.onClick();
+  findButton(openTree, "Open Diagnostics and support").props.onClick();
+  findButton(openTree, "Open About Xyloraq").props.onClick();
+  findButton(openTree, "Quit Xyloraq").props.onClick();
   assert.equal(calls.navigated.at(-2), "accounts");
   assert.equal(calls.navigated.at(-1), "projects");
-  assert.equal(calls.profileCloses, 2);
+  assert.equal(calls.profileCloses, 5);
+  assert.deepEqual(calls.settingsSections, ["diagnostics", "about"]);
+  assert.equal(calls.quit, 1);
 
   const menuFocus = [{ focusCount: 0, focus() { this.focusCount += 1; } }, { focusCount: 0, focus() { this.focusCount += 1; } }];
   const fakeMenuRoot = {

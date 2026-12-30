@@ -2874,7 +2874,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Group navigation and recent conversations; clarify active project/conversation context.
 - [x] Add reduced-motion-aware opacity/transform transitions for persistent sidebar labels during collapse/expand; keep pointer width-resizing immediate to avoid layout-transition lag.
 - [ ] Visually verify expanded/collapsed navigation, label spacing and tooltip discoverability at target window scales.
-- [ ] Replace the current profile stub with a real local desktop/status popover (providers, Settings, Diagnostics, About, Quit).
+- [x] Replace the current profile stub with a real local desktop/status popover: configured provider accounts/models, Settings, Diagnostics deep-link, About/version deep-link and native Quit action.
 
 ### P7.3 — Chat transcript and rich Markdown
 - [x] Implement an initial dependency-free safe renderer for headings, paragraphs, inline emphasis/code, ordered/unordered lists, static task items, blockquotes, simple tables, horizontal rules, fenced code and sanitized links; raw HTML is never interpreted as DOM.
@@ -3271,3 +3271,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Show the recorded interval in each Agent execution result card; format milliseconds, seconds, minutes and hours for quick scanning.
 - [x] Omit the timing when an endpoint is missing, non-finite or earlier than start. For Unknown outcomes the UI labels only elapsed time to the uncertainty transition and does not imply completion.
 - [x] Added unit coverage for valid intervals, larger durations and malformed/incomplete timestamps.
+
+
+### P7 implementation log — profile Diagnostics/About/Quit shortcuts (30/12/2026)
+
+- [x] Added Diagnostics & support and About Xyloraq menu entries, each routes to its actual Settings section using stable section IDs and reduced-motion-aware scroll behavior.
+- [x] Added Quit Xyloraq using the same native Tauri window close action as the title-bar Close button; it is disabled in browser/preview mode.
+- [x] Added component test coverage for section targets, quit callback and all three entries.
+- [ ] Verify popover placement, tab order and native close behavior in Windows WebView2 E2E.

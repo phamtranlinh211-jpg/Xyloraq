@@ -52,6 +52,7 @@ const pageLabels: Record<Page, string> = {
 export default function App() {
   const [activePage, setActivePage] = useState<Page>("chat");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [settingsSectionTarget, setSettingsSectionTarget] = useState<"diagnostics" | "about" | null>(null);
   const profileMenuAnchorRef = useRef<HTMLDivElement>(null);
   const profileTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -290,6 +291,22 @@ export default function App() {
     recordUiEvent("navigate");
     navigate(page);
   };
+
+  const handleOpenSettingsSection = (section: "diagnostics" | "about") => {
+    setSettingsSectionTarget(section);
+    handleNavigate("settings");
+  };
+
+  useEffect(() => {
+    if (activePage !== "settings" || !settingsSectionTarget) return;
+    const targetId = settingsSectionTarget === "diagnostics" ? "settings-diagnostics" : "settings-about";
+    const target = document.getElementById(targetId);
+    if (!target) return;
+    const reduceMotion = motionPreference === "reduced"
+      || (motionPreference !== "full" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    setSettingsSectionTarget(null);
+  }, [activePage, settingsSectionTarget, motionPreference]);
   const handleOpenSearch = () => {
     recordUiEvent("search_open");
     openSearch();
@@ -574,6 +591,8 @@ export default function App() {
           availableModelCount={models.length}
           onToggleProfileMenu={() => setProfileMenuOpen((open) => !open)}
           onCloseProfileMenu={() => setProfileMenuOpen(false)}
+          onOpenSettingsSection={handleOpenSettingsSection}
+          onQuit={() => void handleWindowAction("close")}
         />
 
         <AppPageContent

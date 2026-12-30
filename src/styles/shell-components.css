@@ -465,3 +465,14 @@
 @media (prefers-reduced-motion: reduce) {
   .profile-menu, .profile-menu-navigation button { animation: none; transition: none; }
 }
+
+
+/* P7 profile application shortcuts */
+.profile-menu-app-label { margin-top: 3px; }
+.profile-menu-app-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.profile-menu-quit { width: 100%; min-height: 35px; display: flex; align-items: center; gap: 8px; margin-top: 5px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--status-danger) 28%, var(--border)); border-radius: 7px; background: var(--surface); color: var(--status-danger); font-size: var(--type-metadata); font-weight: 700; text-align: left; cursor: pointer; transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
+.profile-menu-quit:hover:not(:disabled) { border-color: var(--status-danger); background: color-mix(in srgb, var(--status-danger) 8%, var(--surface)); }
+.profile-menu-quit:disabled { opacity: .45; cursor: not-allowed; }
+.profile-menu-quit:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 2px; }
+.settings-section[id] { scroll-margin-top: 16px; }
+@media (prefers-reduced-motion: reduce) { .profile-menu-quit { transition: none; } }
