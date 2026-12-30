@@ -357,8 +357,8 @@ function renderMarkdownList(
 
   return {
     element: ordered
-      ? <ol start={orderedStart === 1 ? undefined : orderedStart}>{renderedItems}</ol>
-      : <ul>{renderedItems}</ul>,
+      ? <ol key={keyPrefix + "-list"} start={orderedStart === 1 ? undefined : orderedStart}>{renderedItems}</ol>
+      : <ul key={keyPrefix + "-list"}>{renderedItems}</ul>,
     nextIndex: index,
   };
 }
