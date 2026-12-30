@@ -98,7 +98,7 @@ function formatResultBytes(value: unknown): string | null {
 }
 
 function toolExecutionKind(toolName: string): ToolExecutionKind {
-  if (toolName === "workspace.create_file" || toolName === "workspace.read_file") return "file";
+  if (toolName === "workspace.create_file" || toolName === "workspace.update_file" || toolName === "workspace.read_file") return "file";
   if (toolName === "workspace.list_directory") return "directory";
   if (toolName === "workspace.search_text") return "search";
   if (toolName === "mcp.call") return "integration";
@@ -108,6 +108,7 @@ function toolExecutionKind(toolName: string): ToolExecutionKind {
 function toolExecutionTitle(toolName: string): string {
   switch (toolName) {
     case "workspace.create_file": return "Create file";
+    case "workspace.update_file": return "Update file";
     case "workspace.read_file": return "Read file";
     case "workspace.list_directory": return "List directory";
     case "workspace.search_text": return "Search project";
@@ -163,6 +164,20 @@ export function describeToolExecution(execution: ToolExecutionRecord): ToolExecu
       summary = "Created new file · " + path + (bytes ? " · " + bytes : "");
     } else {
       summary = "A file result was recorded. Open details to inspect the native output.";
+    }
+  } else if (result && execution.toolName === "workspace.update_file") {
+    const path = boundedPath(result.relativePath);
+    const bytes = formatResultBytes(result.bytes);
+    const delta = typeof result.deltaBytes === "number" && Number.isFinite(result.deltaBytes)
+      ? result.deltaBytes
+      : null;
+    if (status.key === "succeeded" && result.updated === true && path) {
+      const sizeChange = delta === null ? "" : delta === 0
+        ? " · same size"
+        : " · " + (delta > 0 ? "+" : "") + delta + " bytes";
+      summary = "Updated existing file · " + path + (bytes ? " · " + bytes : "") + sizeChange;
+    } else {
+      summary = "A file-update result was recorded. Open details to inspect the native output.";
     }
   } else if (result && execution.toolName === "workspace.read_file") {
     const path = boundedPath(result.relativePath);
