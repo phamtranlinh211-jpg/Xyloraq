@@ -42,6 +42,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const syncExecutor = section(agent, 'fn execute_tool_sync(', '\n#[cfg(test)]');
   const updateExecutor = section(agent, 'fn execute_update_file(', '\nfn execute_tool_sync(');
   const updateTargetReader = section(agent, 'fn read_update_target(', '\nfn execute_update_file(');
+  const projectDirectoryOpener = section(agent, 'fn open_relative_directory(', '\nfn is_sensitive_path(');
   const finalize = section(agent, 'async fn finalize_tool_execution(', '\nasync fn mark_tool_execution_unknown(');
   const cancel = section(agent, 'async fn cancel_unstarted_approved_tool(', '\n#[tauri::command]\npub async fn execute_project_tool(');
   const approval = section(agent, 'async fn apply_tool_approval_decision(', '\n#[tauri::command]\npub async fn decide_tool_approval(');
@@ -146,6 +147,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(updateTargetReader, 'file.metadata()')
     && has(updateTargetReader, 'MAX_FILE_READ_BYTES')
     && has(updateTargetReader, 'std::str::from_utf8')
+    && has(projectDirectoryOpener, 'open_dir_nofollow(name)');
     && has(executor, 'claim_project_tool_execution')
     && has(executor, 'execution.status != "approved"') && has(executor, 'execution.task_status != "running"')
     && has(claim, "AND status = 'approved'") && has(claim, "t.status = 'running'")
@@ -304,6 +306,7 @@ if (has(process.argv, '--self-test')) {
     ['remove update-file from the writable catalog', { ...fixture, agent: fixture.agent.replace('"name": "workspace.update_file"', '"name": "workspace.read_file"') }],
     ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\.update_file"[\s\S]*?"requiresApproval": )true/, '$1false') }],
     ['allow update-file to follow target symlinks', { ...fixture, agent: fixture.agent.replace('options.read(true).follow(FollowSymlinks::No);', 'options.read(true);') }],
+    ['allow update-file to traverse a symlink parent directory', { ...fixture, agent: fixture.agent.replace('open_dir_nofollow(name)', 'open_dir(name)') }],
     ['allow revoking write permission during update', { ...fixture, agent: fixture.agent.replaceAll("'workspace.create_file', 'workspace.update_file'", "'workspace.create_file'") }],
     ['remove write permission check', { ...fixture, agent: fixture.agent.replace('if !permissions.write_access {', 'if false {') }],
     ['claim execution without approval', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
