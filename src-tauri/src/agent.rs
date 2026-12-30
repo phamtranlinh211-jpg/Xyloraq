@@ -3849,6 +3849,40 @@ pub async fn recover_agent_runtime(
     db.take_startup_recovery_report()
 }
 
+fn is_reserved_windows_component(name: &str) -> bool {
+    let base = name.split('.').next().unwrap_or("").to_ascii_uppercase();
+    if matches!(
+        base.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" | "CLOCK$"
+    ) {
+        return true;
+    }
+
+    let mut characters = base.chars();
+    let Some(prefix) = characters.next() else {
+        return false;
+    };
+    if prefix != 'C' && prefix != 'L' {
+        return false;
+    }
+    if characters.next() != Some('O') || characters.next() != Some('M') && prefix == 'C' {
+        return false;
+    }
+
+    // DOS device aliases include COM1-9/LPT1-9 and the superscript
+    // digits ¹, ² and ³. Reject them even when an extension is present.
+    let suffix = if prefix == 'C' {
+        characters.collect::<String>()
+    } else {
+        let mut rest = base.chars();
+        if rest.next() != Some('L') || rest.next() != Some('P') || rest.next() != Some('T') {
+            return false;
+        }
+        rest.collect::<String>()
+    };
+    matches!(suffix.as_str(), "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³")
+}
+
 fn validate_relative_path(value: &str, allow_root: bool) -> Result<PathBuf, String> {
     let value = value.trim();
     if value.is_empty() {
@@ -3876,12 +3910,7 @@ fn validate_relative_path(value: &str, allow_root: bool) -> Result<PathBuf, Stri
         match component {
             Component::Normal(part) => {
                 let text = part.to_string_lossy();
-                let upper_base = text.split('.').next().unwrap_or("").to_ascii_uppercase();
-                let reserved_windows_name = matches!(upper_base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-                    || (upper_base.len() == 4
-                        && (upper_base.starts_with("COM") || upper_base.starts_with("LPT"))
-                        && upper_base.as_bytes()[3].is_ascii_digit()
-                        && upper_base.as_bytes()[3] != b'0');
+                let reserved_windows_name = is_reserved_windows_component(&text);
                 if text.is_empty()
                     || text == "."
                     || text == ".."
@@ -5158,6 +5187,26 @@ mod tests {
         assert_eq!(names, vec!["visible.txt"]);
 
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
+    }
+
+    #[test]
+    fn path_validation_rejects_windows_device_names_and_stream_syntax() {
+        for path in [
+            "CON", "con.txt", "PRN.log", "AUX", "NUL.data", "COM1", "com9.txt",
+            "LPT1", "lpt9.log", "COM¹", "com².txt", "LPT³", "CONIN$", "CONOUT$",
+            "CLOCK$", "folder/COM1.txt", "folder/name:stream",
+        ] {
+            assert!(
+                validate_relative_path(path, false).is_err(),
+                "Windows-reserved path component must be rejected: {path}"
+            );
+        }
+        for path in ["notes.txt", "folder/report-2026.txt", "COM0.txt", "LPT0.log"] {
+            assert!(
+                validate_relative_path(path, false).is_ok(),
+                "ordinary path component should remain valid: {path}"
+            );
+        }
     }
 
     #[test]
