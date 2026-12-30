@@ -77,14 +77,14 @@ Start with Slice 2.1, but do not write production code until the update semantic
 - [x] Proposal validation checks write permission, relative path, sensitive path, SHA-256 format and a 512 KiB replacement-content limit.
 - [x] Execution rejects missing, non-regular, symlink, invalid UTF-8, oversized and stale-hash targets; it stages a same-directory temp file, syncs it, rechecks the hash and performs a capability-relative rename.
 - [x] Permission update and execution-claim SQL treat update-file as a write operation; errors that may leave a temp file or have an uncertain replacement result are persisted as unknown.
-- [x] Approval UI shows the path/hash, matching prior read snapshot when available, proposed content and one bounded unified-diff hunk. Individual text previews are capped at 12,000 characters.
+- [x] Approval UI shows path/hash, current and proposed byte counts/delta, a matching prior read snapshot when available, proposed content and one bounded unified-diff hunk. Individual text previews are capped at 12,000 characters.
 - [x] Added Rust and component/source tests for the new flow and diff/preview contracts.
 - [x] Fixed WDIO bootstrap to await the frontend plugin's `waitForInit()` before mounting the application; the test source now protects this ordering.
 
 ### Remaining acceptance gates
 
 - [ ] Run `cargo fmt --all -- --check`, Rust unit/integration tests and Clippy on Windows.
-- [ ] Run `npm test -- --` (or the repository's exact component test command), `npm run build`, and source-consistency checks.
+- [ ] Run `npm run test:components`, `npm run build`, `npm run check:agent-tool-calling`, `npm run test:agent-tool-calling` and source-consistency checks.
 - [ ] Confirm the new WDIO initialization fix with a fresh manual desktop E2E run. The previous Phase 1 run failed because the service could not detect the WDIO plugin; screenshots were not uploaded.
 - [ ] Add concurrent-writer and permission-revocation integration tests, then inspect Windows file metadata/ACL behavior and the final hash-check-to-rename race.
 - [ ] Do not mark Slice 2.1 complete until CI and the Windows-specific behavior are verified.
