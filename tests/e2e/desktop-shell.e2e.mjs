@@ -1886,7 +1886,7 @@ describe("Xyloraq desktop shell", () => {
       assert.equal(proposal.requiresApproval, true);
       assert.equal(proposal.status, "awaiting_approval");
       assert.ok(proposal.approvalId);
-      return { taskId: task.id, stepId: step.id, expectedSha256, readExecutionId: readProposal.executionId, ...proposal };
+      return { taskId: task.id, stepId: step.id, expectedSha256, ...proposal };
     }
 
     try {
