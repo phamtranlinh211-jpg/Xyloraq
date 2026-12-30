@@ -4389,6 +4389,40 @@ mod tests {
     }
 
     #[test]
+    fn create_directory_creates_only_inside_existing_project_parent() {
+        use std::{env, fs};
+
+        let directory = env::temp_dir().join(format!("xyloraq-create-dir-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
+
+        let result = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.create_directory",
+            r#"{"path":"new-folder"}"#,
+        )
+        .expect("new directory should be created");
+        assert_eq!(result["created"], true);
+        assert!(directory.join("new-folder").is_dir());
+
+        let duplicate = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.create_directory",
+            r#"{"path":"new-folder"}"#,
+        );
+        assert!(duplicate.is_err(), "existing directories must never be merged or replaced");
+
+        let nested_missing_parent = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.create_directory",
+            r#"{"path":"missing-parent/child"}"#,
+        );
+        assert!(nested_missing_parent.is_err(), "missing parents must not be created implicitly");
+
+        fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
+    }
+
+    #[test]
     fn sha256_validation_and_known_digest_are_stable() {
         assert_eq!(
             sha256_hex(b"hello"),
