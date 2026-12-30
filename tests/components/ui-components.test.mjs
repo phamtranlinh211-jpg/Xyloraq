@@ -1051,6 +1051,9 @@ test("Agent approval E2E test uses Mocha's function context for per-test timeout
 
 test("Desktop E2E exercises an approved hash-guarded existing-file update", () => {
   assert.match(desktopE2eSource, /import \{ createHash \} from "node:crypto"/);
+  assert.match(desktopE2eSource, /toolName: "workspace\.read_file"/);
+  assert.match(desktopE2eSource, /execute_project_tool/);
+  assert.match(desktopE2eSource, /readExecution\.result\.sha256/);
   assert.match(desktopE2eSource, /toolName: "workspace\.update_file"/);
   assert.match(desktopE2eSource, /expectedSha256/);
   assert.match(desktopE2eSource, /Preview current and proposed file contents/);
@@ -1058,6 +1061,9 @@ test("Desktop E2E exercises an approved hash-guarded existing-file update", () =
   assert.match(desktopE2eSource, /existing-file update did not replace the original contents/);
   assert.match(desktopE2eSource, /updateResult\.previousSha256/);
   assert.match(desktopE2eSource, /updateResult\.sha256/);
+  assert.match(desktopE2eSource, /externalReplacement/);
+  assert.match(desktopE2eSource, /stale-hash update approval/);
+  assert.match(desktopE2eSource, /stale Agent proposal must not overwrite/);
 });
 
 test("WDIO frontend bridge finishes initialization before the desktop shell mounts", () => {
