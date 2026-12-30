@@ -1148,6 +1148,8 @@ test("Agent file update approval previews the matched before and proposed conten
   assert.match(agentTasksPageSource, /buildWorkspaceTextDiff\(preview\.path/);
   assert.match(agentTasksPageSource, /Bounded text diff/);
   assert.match(agentTasksPageSource, /MAX_FILE_APPROVAL_PREVIEW_CHARS = 12_000/);
+  assert.match(agentTasksPageSource, /Proposed size: \{preview\.proposedBytes\.toLocaleString\(\)\} bytes/);
+  assert.match(agentTasksPageSource, /preview\.proposedBytes - preview\.beforeBytes/);
   assert.match(agentTasksPageSource, /boundedFilePreview\(preview\.proposedContent\)/);
 });
 
