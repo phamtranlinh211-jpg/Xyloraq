@@ -1234,3 +1234,8 @@ The existing auto-growing composer, real attachment chips and grouped workspace 
 
 
 **P7.3 source-guard follow-up (30/12/2026):** the UI/source checker now protects the compact 27 px message-action toolbar and requires its role-specific group labels in the rendered Chat source. The self-test fixture mirrors the new toolbar, with a negative case for a missing group name.
+
+
+### P7.3 implementation note — deterministic Markdown labels and thematic breaks (30/12/2026)
+
+Reference labels now use locale-independent lowercase normalization rather than the machine's current locale. Thematic breaks now require one repeated marker character (*, - or _) with at least three occurrences; the same predicate drives both block-boundary detection and rendering. This closes a parser inconsistency where mixed markers could be treated as a thematic break. Focused regression fixtures and broader CommonMark/GFM compatibility remain part of the deferred consolidated test pass.
