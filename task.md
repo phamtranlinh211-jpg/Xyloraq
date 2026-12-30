@@ -3843,3 +3843,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Thêm source regression cases cho các tên thiết bị và tên hợp lệ như COM0/LPT0. Chưa chạy.
 - [x] Slices 2.2/2.3/2.4 đã có backend, approval, journal và recovery-bin UI source; tiếp tục rà soát và hoàn thiện Windows-specific code, không quay lại các đợt trước.
 - [ ] Đợt 6 duy nhất: Windows Rust formatting/compile/tests, frontend tests/build/source guards, desktop E2E, keyboard/accessibility và kiểm tra NTFS/network filesystem. Không chạy trước đợt đó.
+
+- [x] Giới hạn recovery bin ở 100 entry để không tạo các mục cũ vượt ngoài danh sách khôi phục; từ chối delete mới khi đầy.
+- [x] Serialize delete/restore qua mutex trong process để hai Agent task đồng thời không thể cùng chiếm slot cuối.
+- [x] Journal recovery-list chỉ hiển thị số mục là thành công khi execution status là succeeded và toàn bộ entry có cấu trúc hợp lệ.
+- [x] Thêm source regression cases cho recovery bin đầy và recovery-list status không thành công. Chưa chạy.
