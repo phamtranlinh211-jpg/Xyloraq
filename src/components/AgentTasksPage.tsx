@@ -42,6 +42,8 @@ interface WorkspaceUpdatePreview {
   path: string;
   expectedSha256: string;
   beforeContent: string | null;
+  beforeBytes: number | null;
+  proposedBytes: number;
   proposedContent: string;
 }
 
@@ -73,14 +75,18 @@ function getWorkspaceUpdatePreview(
       }
     });
     let beforeContent: string | null = null;
+    let beforeBytes: number | null = null;
     if (matchingRead?.resultJson) {
       const result = JSON.parse(matchingRead.resultJson) as Record<string, unknown>;
       if (typeof result.content === "string") beforeContent = result.content;
+      if (typeof result.bytes === "number" && Number.isFinite(result.bytes) && result.bytes >= 0) beforeBytes = result.bytes;
     }
     return {
       path,
       expectedSha256,
       beforeContent,
+      beforeBytes,
+      proposedBytes: new TextEncoder().encode(args.content).length,
       proposedContent: args.content,
     };
   } catch {
@@ -631,6 +637,12 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                             <summary>Preview current and proposed file contents</summary>
                             <p>Path: <code>{preview.path}</code></p>
                             <p>Expected current SHA-256: <code>{preview.expectedSha256}</code></p>
+                            <p>
+                              Proposed size: {preview.proposedBytes.toLocaleString()} bytes
+                              {preview.beforeBytes !== null && (
+                                <> · current size: {preview.beforeBytes.toLocaleString()} bytes · delta: {preview.proposedBytes - preview.beforeBytes > 0 ? "+" : ""}{(preview.proposedBytes - preview.beforeBytes).toLocaleString()} bytes</>
+                              )}
+                            </p>
                             {preview.beforeContent !== null && (
                               <>
                                 <strong>Bounded text diff</strong>
