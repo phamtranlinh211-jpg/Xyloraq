@@ -3701,6 +3701,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Ghi ra file tạm cùng thư mục, sync, recheck hash và rename qua project-root capability; không dùng ghi đè trực tiếp bằng `fs::write`.
 - [x] Kiểm tra write permission ở proposal, execution claim và luồng đổi quyền dự án.
 - [x] Đóng TOCTOU symlink cho cả file đích và thư mục cha: dùng `cap-fs-ext 4.0.3`, `FollowSymlinks::No` + `DirExt::open_dir_nofollow`; đọc metadata từ handle đã mở; cập nhật Cargo.toml/Cargo.lock, source guard và Unix symlink tests.
+- [x] Mở rộng desktop E2E source: `read_file` lấy snapshot/hash, approval update hiển thị diff, cập nhật thành công và không replay; thêm external writer đổi file khi approval đang chờ để xác nhận stale hash bị từ chối.
+- [x] Bổ sung Rust test deterministic cạnh tranh ghi bằng hook no-op production sau khi temp file sync và trước final hash-check; xác nhận external content không bị ghi đè và temp file được dọn.
 - [x] Approval hiển thị path, hash, byte count/delta, before/after và unified diff hunk giới hạn; mỗi preview tối đa 12.000 ký tự.
 - [x] Mở rộng `check-agent-tool-calling.mjs` để kiểm tra tool thứ năm, hash/size guard, staged-rename, recheck hash và thêm negative fixtures.
 - [x] Bổ sung Rust tests cho update thành công, hash cũ, traversal, sensitive path, thư mục/missing target, oversized target/content, invalid UTF-8, schema tool chặt và symlink trên Unix.
@@ -3709,7 +3711,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Chạy lại manual E2E sau khi sửa WDIO bridge.
 - [x] Bổ sung Rust integration tests chứng minh approved update không được claim khi chỉ có read permission, và write permission không thể bị thu hồi khi update đang chạy.
 - [x] Bổ sung test deterministic writer cạnh tranh: chèn một external write sau staging/sync nhưng trước hash-check cuối; xác nhận update fail, giữ nội dung external và dọn file tạm.
-- [ ] Kiểm tra ACL/file metadata trên Windows và cửa sổ race còn lại giữa hash-check cuối với rename.
+- [ ] Kiểm tra ACL/file metadata trên Windows; xác minh `Dir::rename` replacement semantics trên NTFS và các filesystem khác; còn một khe race giữa hash-check cuối và rename.
 - [ ] Chưa đánh dấu Slice 2.1 hoàn tất khi CI/Windows chưa xác nhận.
 
 ### Phase 1 — E2E run #52746614771 (recheck)
