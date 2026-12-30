@@ -1803,7 +1803,7 @@ describe("Xyloraq desktop shell", () => {
   });
 
   it("denies and executes one-shot Agent file approvals without replaying completed actions", async function () {
-    this.timeout(45_000);
+    this.timeout(75_000);
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-agent-approval-e2e-"));
     const projectName = "Xyloraq Agent Approval E2E " + Date.now();
     let projectId = null;
@@ -2030,6 +2030,44 @@ describe("Xyloraq desktop shell", () => {
       }, {
         timeout: 10_000,
         timeoutMsg: "The executed existing-file update approval remained pending.",
+      });
+
+      const staleFileName = "xyloraq-agent-stale.txt";
+      const staleOriginalContent = "Snapshot read before a simulated external edit.";
+      const externalReplacement = "External writer changed this file while approval was pending.";
+      const staleProposedContent = "This Agent content must not replace the external writer's version.";
+      await writeFile(path.join(projectRoot, staleFileName), staleOriginalContent, "utf8");
+      const staleApproval = await createFileUpdateApproval(
+        "E2E stale existing-file update",
+        staleFileName,
+        staleProposedContent,
+      );
+      await $("button=Refresh").click();
+      await browser.waitUntil(async () => Boolean(await findApprovalCard(staleFileName)), {
+        timeout: 10_000,
+        timeoutMsg: "The stale-hash update approval was not shown in Tasks.",
+      });
+      await writeFile(path.join(projectRoot, staleFileName), externalReplacement, "utf8");
+      const staleCard = await findApprovalCard(staleFileName);
+      await staleCard.$("button=Approve & run").click();
+      await browser.waitUntil(async () => {
+        const detail = await invokeNativeCommand("load_agent_task", { taskId: staleApproval.taskId });
+        return detail.toolExecutions.find((item) => item.id === staleApproval.executionId)?.status === "failed";
+      }, {
+        timeout: 15_000,
+        timeoutMsg: "An update based on a stale SHA-256 was not rejected after the external file change.",
+      });
+      assert.equal(
+        await readFile(path.join(projectRoot, staleFileName), "utf8"),
+        externalReplacement,
+        "A stale Agent proposal must not overwrite the newer external file contents.",
+      );
+      await browser.waitUntil(async () => {
+        const pending = await invokeNativeCommand("list_pending_tool_approvals", {});
+        return !pending.some((item) => item.id === staleApproval.approvalId);
+      }, {
+        timeout: 10_000,
+        timeoutMsg: "The stale-hash approval was not removed after its failed execution.",
       });
     } finally {
       try {
