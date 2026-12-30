@@ -4,6 +4,7 @@ import type { McpApprovalRecord, McpServerRecord, McpToolRecord } from "../lib/i
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import SkillsPanel from "./SkillsPanel";
+import Tooltip from "./Tooltip";
 import { useSkillsCatalog } from "../lib/useSkillsCatalog";
 import { dismissDialogOnEscape, trapDialogTab } from "../lib/dialogKeyboard";
 import { restoreFocus } from "../lib/focusManagement";
@@ -422,7 +423,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
           <button id="extension-tab-mcp" type="button" role="tab" aria-controls="extension-panel-mcp" aria-selected={tab === "mcp"} tabIndex={tab === "mcp" ? 0 : -1} className={tab === "mcp" ? "active" : ""} onClick={() => setTab("mcp")}><Plug size={15} /> MCP servers <span>{servers.length}</span></button>
           <button id="extension-tab-skills" type="button" role="tab" aria-controls="extension-panel-skills" aria-selected={tab === "skills"} tabIndex={tab === "skills" ? 0 : -1} className={tab === "skills" ? "active" : ""} onClick={() => setTab("skills")}><Sparkles size={15} /> Skills <span>{skills.length}</span></button>
         </div>
-        <button type="button" className="extension-refresh" onClick={() => void refreshAll()} disabled={!runtimeReady || busy} aria-label="Refresh extensions" title="Refresh extensions"><RefreshCw size={15} className={busy ? "spinning" : ""} /></button>
+        <Tooltip label="Refresh extensions"><button type="button" className="extension-refresh" onClick={() => void refreshAll()} disabled={!runtimeReady || busy} aria-label="Refresh extensions"><RefreshCw size={15} className={busy ? "spinning" : ""} /></button></Tooltip>
       </div>
 
       <div id="extension-panel-mcp" role="tabpanel" aria-labelledby="extension-tab-mcp" tabIndex={0} hidden={tab !== "mcp"}>
@@ -465,7 +466,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
                 <label className="extension-search mcp-server-search">
                   <Search size={14} aria-hidden="true" />
                   <input value={serverQuery} onChange={(event) => setServerQuery(event.target.value)} placeholder="Search MCP servers" aria-label="Search MCP servers" disabled={busy} />
-                  {serverQuery && <button type="button" className="mcp-clear-search" onClick={() => setServerQuery("")} aria-label="Clear MCP server search"><X size={13} /></button>}
+                  {serverQuery && <Tooltip label="Clear MCP server search"><button type="button" className="mcp-clear-search" onClick={() => setServerQuery("")} aria-label="Clear MCP server search"><X size={13} /></button></Tooltip>}
                 </label>
               </div>
               <div className="mcp-server-list">
@@ -493,7 +494,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
 
               {selectedServer ? (
                 <div ref={mcpServerDetailRef} className="mcp-server-detail" tabIndex={-1} aria-busy={detailsBusy}>
-                  <div className="mcp-detail-title"><div><h3>{selectedServer.name}</h3><small>{selectedServer.transport.toUpperCase()} · Added {formatDate(selectedServer.createdAt)}</small></div><button type="button" className="icon-danger-button" onClick={() => void removeServer(selectedServer)} aria-label="Remove MCP server" title="Remove server"><Trash2 size={15} /></button></div>
+                  <div className="mcp-detail-title"><div><h3>{selectedServer.name}</h3><small>{selectedServer.transport.toUpperCase()} · Added {formatDate(selectedServer.createdAt)}</small></div><Tooltip label="Remove MCP server"><button type="button" className="icon-danger-button" onClick={() => void removeServer(selectedServer)} aria-label="Remove MCP server"><Trash2 size={15} /></button></Tooltip></div>
                   <div className="mcp-command-preview"><span>EXECUTABLE / ARGV (JSON)</span><code>{formatMcpArgv(selectedServer.command, selectedServer.args)}</code>{selectedServer.workingDirectory && <small>Working directory: {selectedServer.workingDirectory}</small>}{selectedServer.envKeys.length > 0 && <small>Credential variables: {selectedServer.envKeys.join(", ")}</small>}</div>
                   <div className="mcp-status-actions">
                     {!selectedServer.connected ? <button type="button" className="secondary-button" onClick={() => void connectServer(selectedServer)} disabled={busy}><Plug size={14} /> Connect & inspect</button> : <button type="button" className="secondary-button" onClick={() => void disconnectServer(selectedServer)}><Power size={14} /> Disconnect</button>}
@@ -591,7 +592,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
           >
             <div className="mcp-launch-dialog-heading">
               <div><strong id="mcp-launch-dialog-title">Review local MCP process launch</strong><small>{pendingConnectServer.name} · This starts code on your computer</small></div>
-              <button type="button" className="icon-button" onClick={() => setPendingConnectServer(null)} aria-label="Cancel MCP launch"><X size={15} /></button>
+              <Tooltip label="Cancel MCP launch"><button type="button" className="icon-button" onClick={() => setPendingConnectServer(null)} aria-label="Cancel MCP launch"><X size={15} /></button></Tooltip>
             </div>
             <p className="mcp-launch-dialog-label">Exact executable and argv · JSON array</p>
             <pre className="mcp-launch-argv">{formatMcpArgv(pendingConnectServer.command, pendingConnectServer.args, true)}</pre>
