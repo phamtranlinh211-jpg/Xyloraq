@@ -1993,7 +1993,7 @@ async fn save_project_permissions_for_pool(
     let read_access = read_access || write_access;
     let now = now_ms();
     let update = sqlx::query(
-        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file') AND excluded.read_access = 0)))",
+        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND excluded.read_access = 0)))",
     )
     .bind(project_id)
     .bind(read_access)
@@ -2655,7 +2655,7 @@ async fn claim_project_tool_execution(
     started_at: i64,
 ) -> Result<bool, String> {
     let update = sqlx::query(
-        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call') AND pp.read_access = 1)))",
+        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call') AND pp.read_access = 1)))",
     )
     .bind(started_at)
     .bind(started_at)
