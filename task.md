@@ -3576,3 +3576,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Reuse the same thematic-break predicate in block-boundary detection and rendering so parsing and rendering cannot disagree.
 - [ ] Add focused regression fixtures and run the component/source checks in the later consolidated test pass; no runtime tests were run in this implementation pass.
 - [ ] Full CommonMark/GFM parity and native WebView2 visual review remain open.
+
+
+### P7.3 Markdown table pipe parsing hardening (30/12/2026)
+
+- [x] Replace single-character negative-lookbehind splitting with backslash-parity detection: odd runs escape a pipe; even runs leave it as a column separator.
+- [x] Preserve escaped pipe sequences in cell content so the existing inline escape renderer can produce the visible literal pipe and backslash correctly.
+- [x] Detect an optional trailing table delimiter only when its pipe is not escaped.
+- [ ] Add odd/even backslash table fixtures and run component/source checks during the deferred consolidated test pass.
