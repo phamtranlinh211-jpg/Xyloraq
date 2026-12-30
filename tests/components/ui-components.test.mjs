@@ -33,6 +33,8 @@ const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const chatHistory = await runtime.load("src/lib/chatHistory.ts");
 const chatScroll = await runtime.load("src/lib/chatScroll.ts");
 const composerSizing = await runtime.load("src/lib/composerSizing.ts");
+const sidebarResize = await runtime.load("src/lib/sidebarResize.ts");
+const { getNextSidebarWidth } = sidebarResize;
 const workModeMenu = await runtime.load("src/lib/workModeMenu.ts");
 const { getNextMenuFocusIndex, workModeMenuOptions } = workModeMenu;
 const { getComposerTextareaLayout } = composerSizing;
@@ -382,7 +384,7 @@ test("TitleBar exposes named window controls and dispatches their callbacks", ()
   assert.match(renderToStaticMarkup(React.createElement(TitleBar, props)), /aria-label="Expand sidebar"/);
 });
 
-test("Sidebar keeps collapsed navigation accessible and renders conversation/profile management", () => {
+test("Sidebar keeps collapsed navigation names and selection state accessible and exposes the local profile menu", () => {
   const props = {
     activePage: "accounts",
     collapsed: true,
@@ -463,6 +465,7 @@ test("Sidebar keeps collapsed navigation accessible and renders conversation/pro
   assert.match(collapsedMarkup, /aria-pressed="true"/);
   assert.doesNotMatch(collapsedMarkup, /C:.*Xyloraq/);
   assert.match(collapsedMarkup, /role="separator"/);
+  assert.match(collapsedMarkup, /aria-controls="main-sidebar"/);
   assert.match(collapsedMarkup, /aria-valuemin="224"/);
   assert.match(collapsedMarkup, /aria-valuemax="360"/);
   assert.match(collapsedMarkup, /aria-valuenow="256"/);
@@ -499,6 +502,16 @@ test("Sidebar keeps collapsed navigation accessible and renders conversation/pro
     runtimeReady: false,
   }));
   assert.match(previewMarkup, /Quit Xyloraq/);
+  const calculatedWidths = [
+    getNextSidebarWidth(256, "ArrowRight", false),
+    getNextSidebarWidth(256, "ArrowLeft", true),
+    getNextSidebarWidth(256, "Home", false),
+    getNextSidebarWidth(256, "End", false),
+  ];
+  assert.deepEqual(calculatedWidths, [264, 232, 224, 360]);
+  assert.equal(getNextSidebarWidth(224, "ArrowLeft", false), 224);
+  assert.equal(getNextSidebarWidth(360, "ArrowRight", false), 360);
+  assert.equal(getNextSidebarWidth(256, "Escape", false), null);
   assert.match(sidebarSource, /handleResizeKeyDown/);
   assert.match(sidebarSource, /ArrowRight/);
   assert.match(sidebarSource, /ArrowLeft/);
