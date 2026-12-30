@@ -3547,3 +3547,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Align the escaped-backslash assertion with CommonMark's literal result: an escaped backslash pair renders as one visible backslash.
 - [x] Assert the escaped quote marker as escaped HTML text (`&gt;`) rather than assuming the serializer leaves a raw greater-than character.
 - [ ] Await rerun of component tests and frontend build.
+
+
+### P7.3 Message action toolbar source-guard formatting fix (30/12/2026)
+
+- [x] Made the source checker validate the toolbar selector and its width/background declarations independently of line wrapping.
+- [x] Made the button check validate the selector and 27 px hit-area declaration independently of formatting.
+- [ ] Await Quality rerun to confirm source consistency and production build.

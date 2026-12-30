@@ -1531,9 +1531,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTests.includes("missing-assistant")
     && styles.includes('.message-actions {')
     && styles.includes('.message-action-button:focus-visible')
-    && styles.includes('.message-actions { width: fit-content;')
+    && styles.includes('width: fit-content;')
     && styles.includes('background: var(--surface-soft);')
-    && styles.includes('.message-action-button { min-height: 27px;')
+    && styles.includes('.message-action-button {')
+    && styles.includes('min-height: 27px;')
     && styles.includes('.message-action-button:disabled'),
     'Chat must expose accessible copy/retry actions and replace a failed provider turn without duplicate context.');
   requireCheck(componentTests.includes("aria-valuemin")

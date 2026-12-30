@@ -3302,3 +3302,8 @@ Da sua ngay loi patch tao ra chuoi `\\n` literal trong source: inline escape bra
 ## P7.3 — Chinh lai expectation cho Markdown escapes
 
 Da sua hai assertion: cap backslash `\\\\` render thanh mot dau backslash literal; escaped `>` duoc React SSR encode thanh `&gt;`, khong tao blockquote. Parser giu nguyen; chi sua expectation cho dung HTML output.
+
+
+## P7.3 — Sua source guard phu thuoc cach xuong dong CSS
+
+Da chinh source guard: kiem tra selector message-actions, width/background va selector button/27px hit area bang cac dieu kien doc lap, khong yeu cau cac thuoc tinh nam tren cung mot dong. Khong doi CSS runtime.
