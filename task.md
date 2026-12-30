@@ -3855,3 +3855,20 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - Windows path validation now enforces the 255 UTF-16-code-unit limit per component for all workspace operations. Move/rename descendant checks compare path components case-insensitively on Windows, preventing case-variant paths from bypassing the directory self-descendant guard while still allowing same-depth case-only renames.
 
 - Recovery UI now shows the number of listed items, warns when the 100-item capacity is reached, and provides a copy-ID action with success/failure feedback; restore still goes through the Agent's explicit approval flow.
+
+
+## Đợt 3.1 — Real Desktop AI (Windows)
+
+### Đã triển khai source
+- [x] Thêm `computer_observe_desktop`: chụp màn hình và thu thập Windows UI Automation tree trong cùng một native-operation lease.
+- [x] Dùng chung generation token và dispatch gate với input/capture/inspection; Disable, Emergency Stop và shutdown không thể để một quan sát cũ tiếp tục trả về như kết quả hợp lệ.
+- [x] Kiểm tra trạng thái sau từng bước capture và UI inspection; nếu một bước lỗi hoặc control bị dừng, không trả về observation một phần.
+- [x] Trả về một `DesktopObservation` có timestamp chung cùng ảnh màn hình và UI tree; không ghi ảnh/tree vào SQLite.
+- [x] Đăng ký Tauri command và khai báo kiểu IPC cho frontend.
+- [x] Thêm nút **Observe desktop** để cập nhật ảnh + UI tree theo một lượt quan sát đồng bộ; các nút Capture và Inspect UI độc lập vẫn được giữ lại.
+
+### Chưa hoàn tất / acceptance gate
+- [ ] Kết nối observation với mô hình AI để phân tích mục tiêu desktop và đề xuất hành động có cấu trúc.
+- [ ] Xác minh UI tree và ảnh có thể lệch nhẹ về thời điểm vì Windows không cung cấp một transaction snapshot chung cho hai API; timestamp chung biểu thị cùng lượt lease, không khẳng định cùng một frame vật lý.
+- [ ] Kiểm tra tương tác thực tế trên Windows, DPI/đa màn hình, quyền UI Automation và Emergency Stop.
+- [ ] Không chạy test/build/CI trong giai đoạn triển khai; dồn vào đợt kiểm tra tổng thể 6 theo yêu cầu.
