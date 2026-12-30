@@ -567,12 +567,38 @@ function renderBlocks(
 
     if (/^ {0,3}>/.test(line)) {
       const quoteLines: string[] = [];
+      let canLazyContinue = false;
+      let activeFence: { character: string; length: number } | null = null;
+
       while (index < lines.length) {
         const currentLine = lines[index] ?? "";
         const quoteMatch = currentLine.match(/^ {0,3}>(?: ?)(.*)$/);
         if (quoteMatch) {
-          quoteLines.push(quoteMatch[1] ?? "");
+          const quotedContent = quoteMatch[1] ?? "";
+          quoteLines.push(quotedContent);
           index += 1;
+
+          const fenceMatch = quotedContent.match(/^ {0,3}(\x60{3,}|~{3,})/);
+          if (activeFence) {
+            const closingFence = new RegExp(
+              "^ {0,3}" + activeFence.character + "{" + activeFence.length + ",}\\s*$",
+            );
+            if (closingFence.test(quotedContent)) activeFence = null;
+            canLazyContinue = false;
+          } else if (fenceMatch) {
+            activeFence = { character: fenceMatch[1][0], length: fenceMatch[1].length };
+            canLazyContinue = false;
+          } else {
+            const previousQuotedLine = quoteLines.at(-2) ?? "";
+            const startsBlock = (
+              isBlockStart([quotedContent, ""], 0)
+              || isBlockStart([previousQuotedLine, quotedContent], 0)
+              || quotedContent.startsWith("    ")
+              || quotedContent.startsWith("\t")
+              || (/^ {0,3}=+\s*$/.test(quotedContent) && Boolean(previousQuotedLine.trim()))
+            );
+            canLazyContinue = Boolean(quotedContent.trim()) && !startsBlock;
+          }
           continue;
         }
 
@@ -581,14 +607,16 @@ function renderBlocks(
           while (nextQuoteIndex < lines.length && !lines[nextQuoteIndex].trim()) nextQuoteIndex += 1;
           if (nextQuoteIndex < lines.length && /^ {0,3}>/.test(lines[nextQuoteIndex])) {
             quoteLines.push("");
+            canLazyContinue = false;
             index = nextQuoteIndex;
             continue;
           }
           break;
         }
 
-        // CommonMark permits an unmarked lazy continuation while the quoted paragraph is open.
-        if (quoteLines.length > 0 && quoteLines.at(-1)?.trim() && !isBlockStart(lines, index)) {
+        // Lazy continuation is valid only while a quoted paragraph remains open.
+        if (canLazyContinue && !activeFence && !isBlockStart(lines, index)
+          && !currentLine.startsWith("    ") && !currentLine.startsWith("\t")) {
           quoteLines.push(currentLine);
           index += 1;
           continue;

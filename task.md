@@ -3455,3 +3455,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Removed the previous unconditional success-green styling that could make a denied/cancelled or failed step appear successful.
 - [x] Added unit/component source contracts for the status mapping and its use in Agent Tasks.
 - [ ] Native visual contrast and narrow-window review remain open.
+
+
+### P7.3 blockquote lazy-continuation boundaries (30/12/2026)
+
+- [x] Track an open paragraph separately from quoted block-level content and active fenced-code blocks.
+- [x] Stop implicit lazy continuation after a heading, list, fenced code or indented block; only explicitly quoted lines remain in the quote.
+- [x] Preserve lazy continuation for an ordinary open paragraph and keep fenced code grouped until its quoted closing fence.
+- [x] Added regression fixtures for heading/list/fence boundaries and a valid paragraph continuation.
+- [ ] Full CommonMark/GFM compatibility and native WebView2 review remain open.

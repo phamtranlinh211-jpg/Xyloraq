@@ -3247,3 +3247,8 @@ Da them pop-in 180 ms theo motion token chung cho toan bo Execution journal va k
 ## P7.5 — Sua mau sac ket qua Plan Step theo trang thai thuc (30/12/2026)
 
 Da sua loi resultSummary cua Agent step bi to mau xanh trong moi tinh huong. Mau gio duoc suy ra tu status da luu: completed xanh; failed do; interrupted/awaiting approval canh bao; running thong tin; pending/skipped/trang thai la khong ro dung mau trung tinh. Them dau trang thai nho va tests cho mapper; noi dung ket qua va logic backend khong thay doi.
+
+
+## P7.3 — Gioi han lazy continuation cua blockquote (30/12/2026)
+
+Da gioi han dong noi tiep khong co dau `>` vao truong hop quoted paragraph van dang mo. Sau heading, list, fenced code va indented block, dong khong danh dau khong bi keo vao blockquote nua. Parser theo doi fence cho den dong dong fence duoc quote; dong quote ro rang van duoc giu trong quote. Them regression tests cho ranh gioi heading/list/fence va continuation hop le.

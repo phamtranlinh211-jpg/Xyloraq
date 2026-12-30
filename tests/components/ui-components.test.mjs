@@ -730,6 +730,37 @@ test("Markdown blockquotes keep lazy continuations and multiple paragraphs toget
   );
 });
 
+test("Markdown blockquotes stop lazy continuation after headings, lists and fenced code", () => {
+  const source = [
+    "> # Heading",
+    "Heading continuation stays outside.",
+    "",
+    "> - List item",
+    "List continuation stays outside.",
+    "",
+    "> \x60\x60\x60text",
+    "> code line",
+    "> \x60\x60\x60",
+    "Fence continuation stays outside.",
+    "",
+    "> An open paragraph",
+    "and its lazy continuation",
+    "",
+    "Outside after the quoted paragraph.",
+  ].join("\n");
+  const markup = renderToStaticMarkup(React.createElement(MarkdownContent, {
+    content: source,
+    onToast: () => {},
+  }));
+
+  assert.match(markup, /<blockquote><h1>Heading<\/h1><\/blockquote><p>Heading continuation stays outside\.<\/p>/);
+  assert.match(markup, /<blockquote><ul><li>List item<\/li><\/ul><\/blockquote><p>List continuation stays outside\.<\/p>/);
+  assert.match(markup, /<blockquote><section class="markdown-code-card"/);
+  assert.match(markup, /<\/section><\/blockquote><p>Fence continuation stays outside\.<\/p>/);
+  assert.match(markup, /<blockquote><p>An open paragraph<br\/>and its lazy continuation<\/p><\/blockquote>/);
+  assert.match(markup, /<p>Outside after the quoted paragraph\.<\/p>/);
+});
+
 test("Syntax highlighting preserves source text and classifies common language tokens", () => {
   const source = 'const answer: number = 42;\n// keep this comment\nconst label = "ready";';
   const tokens = highlightCode(source, "typescript");
