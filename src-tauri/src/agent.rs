@@ -2085,18 +2085,21 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"path":{"type":"string"},"expectedSha256":{"type":"string","minLength":64,"maxLength":64},"content":{"type":"string","maxLength":524288}},"required":["path","expectedSha256","content"],"additionalProperties":false}
         }));
-        tools.push(json!({
-            "name": "workspace.delete_entry",
-            "description": "Move a regular file or directory into the project recovery bin. This is recoverable, never a permanent delete, and always requires approval.",
-            "requiresApproval": true,
-            "inputSchema": {"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}
-        }));
-        tools.push(json!({
-            "name": "workspace.restore_entry",
-            "description": "Restore a recovery-bin item to its original project-relative path. Fails without changing the recovery item if that destination already exists. Always requires approval.",
-            "requiresApproval": true,
-            "inputSchema": {"type":"object","properties":{"trashId":{"type":"string","minLength":36,"maxLength":36}},"required":["trashId"],"additionalProperties":false}
-        }));
+        #[cfg(any(target_os = "linux", windows))]
+        {
+            tools.push(json!({
+                "name": "workspace.delete_entry",
+                "description": "Move a regular file or directory into the project recovery bin. This is recoverable, never a permanent delete, and always requires approval.",
+                "requiresApproval": true,
+                "inputSchema": {"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}
+            }));
+            tools.push(json!({
+                "name": "workspace.restore_entry",
+                "description": "Restore a recovery-bin item to its original project-relative path. Fails without changing the recovery item if that destination already exists. Always requires approval.",
+                "requiresApproval": true,
+                "inputSchema": {"type":"object","properties":{"trashId":{"type":"string","minLength":36,"maxLength":36}},"required":["trashId"],"additionalProperties":false}
+            }));
+        }
     }
     tools
 }
