@@ -184,6 +184,52 @@ describe("Xyloraq desktop shell", () => {
     }
   });
 
+  it("opens profile Diagnostics and About shortcuts and exposes native Quit safely", async () => {
+    const profileTrigger = await $('button[aria-label="Local profile and settings"]');
+    await profileTrigger.waitForClickable();
+    await profileTrigger.click();
+
+    let profileMenu = await $('div[role="menu"][aria-label="Local workspace menu"]');
+    await profileMenu.waitForDisplayed();
+    assert.equal(await profileTrigger.getAttribute("aria-expanded"), "true");
+
+    const diagnosticsAction = await $('button[aria-label="Open Diagnostics and support"]');
+    const aboutAction = await $('button[aria-label="Open About Xyloraq"]');
+    const quitAction = await $('button[aria-label="Quit Xyloraq"]');
+    assert.equal(await diagnosticsAction.isDisplayed(), true);
+    assert.equal(await aboutAction.isDisplayed(), true);
+    assert.equal(await quitAction.isDisplayed(), true);
+    assert.equal(await quitAction.isEnabled(), true, "Native desktop runtime must expose the real Quit action.");
+
+    await diagnosticsAction.click();
+    const diagnosticsSection = await $("#settings-diagnostics");
+    await diagnosticsSection.waitForDisplayed({ timeout: 10_000 });
+    assert.equal(await diagnosticsSection.$("h3=Diagnostics & support").isDisplayed(), true);
+    assert.equal(await $('div[role="menu"][aria-label="Local workspace menu"]').isExisting(), false);
+
+    const reopenedProfileTrigger = await $('button[aria-label="Local profile and settings"]');
+    await reopenedProfileTrigger.waitForClickable();
+    await reopenedProfileTrigger.click();
+    profileMenu = await $('div[role="menu"][aria-label="Local workspace menu"]');
+    await profileMenu.waitForDisplayed();
+    await $('button[aria-label="Open About Xyloraq"]').click();
+
+    const aboutSection = await $("#settings-about");
+    await aboutSection.waitForDisplayed({ timeout: 10_000 });
+    assert.equal(await aboutSection.$("h3=About Xyloraq").isDisplayed(), true);
+    assert.equal(await aboutSection.$(".version-pill").isDisplayed(), true);
+    assert.equal(await $('div[role="menu"][aria-label="Local workspace menu"]').isExisting(), false);
+
+    const finalProfileTrigger = await $('button[aria-label="Local profile and settings"]');
+    await finalProfileTrigger.click();
+    const finalProfileMenu = await $('div[role="menu"][aria-label="Local workspace menu"]');
+    await finalProfileMenu.waitForDisplayed();
+    assert.equal(await finalProfileMenu.$('button[aria-label="Quit Xyloraq"]').isEnabled(), true);
+    // Do not click Quit: the test runner must remain alive for the rest of the desktop suite.
+    await finalProfileTrigger.click();
+    await finalProfileMenu.waitForDisplayed({ reverse: true });
+  });
+
   it("resizes the sidebar with keyboard controls and persists width", async () => {
     const originalWindow = await browser.getWindowSize();
     const wasCollapsed = await $("#main-sidebar.sidebar-collapsed").isExisting();

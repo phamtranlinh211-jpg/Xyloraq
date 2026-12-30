@@ -3291,3 +3291,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Added component assertions for the named Main navigation, Projects and Recent conversations regions alongside existing active-page, active-project and active-conversation selection checks.
 - [ ] Native visual review of region spacing, overflow and labels at collapsed/expanded sizes and 100/125/150% DPI remains open.
+
+
+### P7 implementation log — native profile Diagnostics/About/Quit journey (30/12/2026)
+
+- [x] Added a manual WDIO journey that opens the local profile menu and verifies the Diagnostics, About and Quit entries exist in native desktop mode.
+- [x] Verified Diagnostics opens the real `settings-diagnostics` section and About opens `settings-about`, including the live version pill.
+- [x] Verified Quit is enabled in native mode but deliberately does not invoke it so the rest of the desktop suite can continue.
+- [x] Added source-consistency coverage and a negative fixture to retain this profile navigation journey.
+- [ ] Run the manual WebView2 E2E workflow; source coverage is not proof of native execution.

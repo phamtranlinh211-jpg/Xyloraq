@@ -1129,6 +1129,14 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('window.localStorage.setItem(key, "true")')
     && wdioE2eSpec.includes('#main-sidebar.sidebar-collapsed'),
     'Tauri E2E must verify the first-run expanded sidebar default and preserve explicit saved collapse preference.');
+  requireCheck(wdioE2eSpec.includes('opens profile Diagnostics and About shortcuts and exposes native Quit safely')
+    && wdioE2eSpec.includes('button[aria-label="Open Diagnostics and support"]')
+    && wdioE2eSpec.includes('button[aria-label="Open About Xyloraq"]')
+    && wdioE2eSpec.includes('button[aria-label="Quit Xyloraq"]')
+    && wdioE2eSpec.includes('#settings-diagnostics')
+    && wdioE2eSpec.includes('#settings-about')
+    && wdioE2eSpec.includes('Do not click Quit'),
+    'Tauri E2E must verify profile Diagnostics/About routes and the native Quit action without terminating the test runner.');
   requireCheck(wdioE2eSpec.includes('routes Plan and Agent through the Work mode menu into Tasks without changing chat mode')
     && wdioE2eSpec.includes('modeMenu.getAttribute("aria-label"), "Work mode and Tasks navigation"')
     && wdioE2eSpec.includes('await browser.keys("ArrowUp")')
@@ -2434,6 +2442,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Tauri E2E uses the removed official provider alias', { ...fixture, wdioE2eConfig: fixture.wdioE2eConfig.replaceAll('driverProvider: "external"', 'driverProvider: "official"') }],
     ['Tauri E2E switches to the embedded provider', { ...fixture, wdioE2eConfig: fixture.wdioE2eConfig.replaceAll('driverProvider: "external"', 'driverProvider: "embedded"') }],
     ['Tauri E2E drops Plan/Agent Work mode navigation and keyboard coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('routes Plan and Agent through the Work mode menu into Tasks without changing chat mode', '') }],
+    ['Tauri E2E drops profile Diagnostics/About/Quit navigation coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('opens profile Diagnostics and About shortcuts and exposes native Quit safely', '') }],
     ['Tauri E2E loses first-run expanded sidebar preference coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('defaults new workspaces to expanded navigation and preserves explicit saved preference', '') }],
     ['Tauri E2E loses Search Palette coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('Search Xyloraq', 'Missing dialog') }],
     ['Tauri E2E dependency installation may rewrite the lockfile', { ...fixture, e2eInstallCommand: fixture.e2eInstallCommand.replaceAll('--no-save --package-lock=false', '') }],

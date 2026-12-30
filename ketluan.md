@@ -3141,3 +3141,10 @@ Quality #1176 failed one of 34 component tests. All three newly added profile sh
 ## P7 — Sidebar grouping and selection contract (30/12/2026)
 
 Sidebar component test now asserts that the page links are grouped within a named `Main navigation` landmark, Projects and Recent conversations are separate named sections, and the selected page/project/conversation is reflected using `aria-current` or `aria-pressed`. The component already exposes these semantics; this change pins them as regression checks. Visual spacing and scaling still require native Windows review.
+
+
+## P7 — Native profile Diagnostics/About/Quit journey (30/12/2026)
+
+Đã thêm WDIO journey cho profile popover: mở menu, xác nhận Diagnostics/About/Quit đều hiện trong native desktop và Quit được bật. Test chọn Diagnostics, kiểm tra section `#settings-diagnostics`; tiếp tục mở menu và chọn About, kiểm tra `#settings-about` cùng version pill. Cuối test xác nhận Quit vẫn có thật nhưng không bấm vì thao tác đó sẽ đóng app và dừng các test tiếp theo. Consistency gate kiểm tra journey và có negative fixture nếu tiêu đề test bị xóa.
+
+Workflow Tauri E2E vẫn manual-only. Đây là coverage được thêm vào suite, chưa được chạy trên WebView2.
