@@ -3703,6 +3703,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Đóng TOCTOU symlink cho cả file đích và thư mục cha: dùng `cap-fs-ext 4.0.3`, `FollowSymlinks::No` + `DirExt::open_dir_nofollow`; đọc metadata từ handle đã mở; cập nhật Cargo.toml/Cargo.lock, source guard và Unix symlink tests.
 - [x] Mở rộng desktop E2E source: `read_file` lấy snapshot/hash, approval update hiển thị diff, cập nhật thành công và không replay; thêm external writer đổi file khi approval đang chờ để xác nhận stale hash bị từ chối.
 - [x] Đồng bộ `README.md` và `plan.md`: cập nhật danh sách workspace tools, mô tả approval/hash/diff, no-follow traversal, giới hạn rename/delete còn thiếu và caveat Windows ACL/rename.
+- [x] Bổ sung source guard giới hạn kiểm tra câu “existing files are never overwritten” đúng trong mục Agent (không đụng câu tương tự ở phần SQLite backup); làm rõ các mô tả bốn tool cũ trong plan là mốc lịch sử 0.4.0.
 - [x] Bổ sung Rust test deterministic cạnh tranh ghi bằng hook no-op production sau khi temp file sync và trước final hash-check; xác nhận external content không bị ghi đè và temp file được dọn.
 - [x] Approval hiển thị path, hash, byte count/delta, before/after và unified diff hunk giới hạn; mỗi preview tối đa 12.000 ký tự.
 - [x] Mở rộng `check-agent-tool-calling.mjs` để kiểm tra tool thứ năm, hash/size guard, staged-rename, recheck hash và thêm negative fixtures.
