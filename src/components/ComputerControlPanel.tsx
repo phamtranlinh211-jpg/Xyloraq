@@ -192,6 +192,31 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     }
   }
 
+  async function observeDesktop() {
+    if (!canControl || stopping || busy !== "" || !status) return;
+    setBusy("observe");
+    const observationEpoch = observationEpochRef.current;
+    const controlEpoch = controlEpochRef.current;
+    try {
+      const observation = await invoke("computer_observe_desktop", {
+        expectedGeneration: status.generation,
+      });
+      if (observationEpoch !== observationEpochRef.current || controlEpoch !== controlEpochRef.current) return;
+      // Publish the paired screenshot and UI tree together. They were captured
+      // under one native-operation lease and share a single observation epoch.
+      setCapture(observation.screen);
+      setTree(observation.uiTree);
+      setLastResult(null);
+      onToast(`Desktop observed: ${observation.screen.width}×${observation.screen.height}px, ${observation.uiTree.itemCount} UI elements.`);
+    } catch (error) {
+      if (observationEpoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) {
+        onToast(`Desktop observation failed: ${errorMessage(error)}`);
+      }
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function discardPreparedAction() {
     const pending = preparedRef.current;
     preparedRef.current = null;
@@ -324,7 +349,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
 
         <div className="computer-work-grid">
           <section className="computer-card computer-screen-card">
-            <div className="computer-card-heading"><div><span className="computer-card-icon"><Camera size={16} /></span><div><strong>Desktop preview</strong><small>Manual capture · memory only</small></div></div><button className="secondary-button" type="button" onClick={() => void takeCapture()} disabled={!canControl || busy !== "" || stopping}><RefreshCw size={13} className={busy === "capture" ? "spin" : ""} /> Capture</button></div>
+            <div className="computer-card-heading"><div><span className="computer-card-icon"><Camera size={16} /></span><div><strong>Desktop preview</strong><small>Manual capture · memory only</small></div></div><button className="secondary-button" type="button" onClick={() => void observeDesktop()} disabled={!canControl || busy !== "" || stopping}><Eye size={13} className={busy === "observe" ? "spin" : ""} /> Observe desktop</button>
+              <button className="secondary-button" type="button" onClick={() => void takeCapture()} disabled={!canControl || busy !== "" || stopping}><RefreshCw size={13} className={busy === "capture" ? "spin" : ""} /> Capture</button></div>
             {capture ? (
               <div className="computer-image-wrap">
                 <img src={capture.dataUrl} alt="Manually captured Windows desktop preview" />
