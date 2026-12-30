@@ -36,7 +36,7 @@ Do not add arbitrary shell execution as a shortcut. Do not allow the model to si
 - Add an explicit `workspace.update_file` tool, separate from create-file.
 - Require project write permission and a per-operation approval.
 - Require the model to provide the expected SHA-256 of the current regular file; reject if the file changed between proposal and execution (optimistic concurrency).
-- Read and validate the existing file through the project directory capability; open the final component with `FollowSymlinks::No` (not just a metadata pre-check), then inspect metadata from the opened handle. Reject symlinks, sensitive paths, non-regular files, invalid UTF-8 and files over the configured limit.
+- Read and validate the existing file through the project directory capability; open every parent directory with `DirExt::open_dir_nofollow` and the final component with `FollowSymlinks::No` (not a separate metadata pre-check), then inspect metadata from the opened file handle. Reject symlinks, sensitive paths, non-regular files, invalid UTF-8 and files over the configured limit.
 - Approval summary must include relative path, current hash, proposed hash and byte-size delta. The approval UI should expose a bounded before/after view and a unified-diff preview, not silently hide the replacement.
 - Execution stages a same-directory temporary file using create-new semantics, writes and syncs it, rechecks the expected SHA-256, then uses capability-relative same-directory rename. Rename errors are recorded as uncertain so the UI does not report a definite failure or invite blind retry.
 - Recheck write permission at proposal/claim time and recheck the content hash immediately before replacement. Never retry automatically after an uncertain write. A final external-writer race between the last hash check and the rename system call is not a kernel-level compare-and-swap and remains a hardening caveat.
@@ -74,7 +74,7 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [x] Added `workspace.update_file` to the writable tool catalog only when project write permission is present; it always requires explicit per-operation approval.
 - [x] `workspace.read_file` now returns the content SHA-256 to support an expected-hash proposal.
 - [x] Proposal validation checks write permission, relative path, sensitive path, SHA-256 format and a 512 KiB replacement-content limit.
-- [x] Execution rejects missing, non-regular, symlink, invalid UTF-8, oversized and stale-hash targets; it opens the final file component atomically without following symlinks through `cap-fs-ext` 4.0.3 and reads metadata from the resulting handle. It stages a same-directory temp file, syncs it, rechecks the hash and performs a capability-relative rename.
+- [x] Execution rejects missing, non-regular, symlink, invalid UTF-8, oversized and stale-hash targets; it opens parent directories and the final file component without following symlinks through `cap-fs-ext` 4.0.3 and reads metadata from the resulting file handle. It stages a same-directory temp file, syncs it, rechecks the hash and performs a capability-relative rename.
 - [x] Permission update and execution-claim SQL treat update-file as a write operation; errors that may leave a temp file or have an uncertain replacement result are persisted as unknown.
 - [x] Approval UI shows path/hash, current and proposed byte counts/delta, a matching prior read snapshot when available, proposed content and one bounded unified-diff hunk. Individual text previews are capped at 12,000 characters.
 - [x] Added Rust and component/source tests for the new flow and diff/preview contracts, including a negative source-guard fixture that removes the no-follow option.
@@ -91,7 +91,7 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 
 ### Known implementation limitations
 
-- The final-component symlink check is performed by the no-follow open, rather than a separate path metadata check. The last SHA-256 recheck is immediately before rename but does not make the recheck and rename a single kernel compare-and-swap operation; an unrelated external writer can theoretically race in that narrow interval.
+- Every parent directory component is opened through `open_dir_nofollow`, and the final component is opened through `FollowSymlinks::No`; both avoid a separate metadata-check/open race. The last SHA-256 recheck is immediately before rename but does not make the recheck and rename a single kernel compare-and-swap operation; an unrelated external writer can theoretically race in that narrow interval.
 - The staged replacement is a new filesystem object. File-specific metadata/ACL preservation has not yet been verified; do not assume custom target ACLs are preserved.
 - The diff is one bounded hunk based on common prefix/suffix context, not a full multi-hunk diff engine.
 - No automatic retry is performed for unknown outcomes. Verify the target and any leftover `.xyloraq-update-*.tmp` file before a new proposal.
