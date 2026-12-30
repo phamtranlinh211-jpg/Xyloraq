@@ -1,3 +1,22 @@
+## Phase 1 — WDIO E2E harness correction (30/12/2026)
+
+The first Windows 2022 desktop E2E reached the suite but failed because the app did not include WebdriverIO's Tauri plugin. Its tests invoked internal Tauri IPC directly from `browser.execute`, triggering an invalid Origin header, while the service reported that the plugin was unavailable. Treat this as an E2E harness integration failure, not a confirmed functional failure in Conversation Management.
+
+The harness has now been corrected on `feature/conversation-management`:
+- Rust `tauri-plugin-wdio 2.0.0` is an optional dependency behind Cargo feature `wdio`; native plugin registration is gated by that feature.
+- Frontend `@wdio/tauri-plugin 2.0.0` loads only when `VITE_XYLORAQ_WDIO=true`; normal builds use a no-op alias.
+- The `wdio` capability grants `wdio:default`, while normal Tauri configuration explicitly allows only `default`.
+- The E2E workflow passes a temporary `TAURI_CONFIG` override with `withGlobalTauri` and both capabilities, builds with `--features wdio`, and calls native commands via the documented `browser.tauri.execute` API.
+- Source/quality checks were adjusted to require these boundaries.
+
+**Verification:** Quality #52746364741 passed on `56ca79e472019d95e3c303e0d09844cef79bd670`. Windows build #52746364739 remains in Rust tests. Isolated E2E #52746614771 has completed setup, frontend dependency install and the WDIO plugin install; the feature-enabled Windows Tauri binary is currently compiling. The actual E2E suite has not yet started, so Phase 1 remains in progress. Manual review is also still pending.
+
+Links:
+- Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364741
+- Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364739
+- E2E validation: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746614771
+- PR #11 (draft): https://github.com/phamtranlinh211-jpg/Xyloraq/pull/11
+
 ## Phase 1 — Conversation Management: latest status (30/12/2026)
 
 ### Implemented
