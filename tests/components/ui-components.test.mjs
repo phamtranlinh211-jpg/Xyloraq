@@ -1173,6 +1173,25 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.equal(moved.title, "Move file or directory");
   assert.equal(moved.summary, "Moved file · src/old.ts → src/new.ts");
 
+  const recoveryList = describeToolExecution({
+    ...base,
+    toolName: "workspace.list_trash",
+    resultJson: JSON.stringify({ entries: [{
+      trashId: "8f14e45f-ea4d-4d6f-a2b1-8f1f4c6b1e11",
+      originalPath: "docs/old.md",
+      kind: "file",
+      deletedAt: 1767000000000,
+    }] }),
+  });
+  assert.equal(recoveryList.summary, "1 recoverable item available.");
+  const failedRecoveryList = describeToolExecution({
+    ...base,
+    toolName: "workspace.list_trash",
+    status: "failed",
+    resultJson: JSON.stringify({ entries: [] }),
+  });
+  assert.match(failedRecoveryList.summary, /listing was recorded/);
+  assert.doesNotMatch(failedRecoveryList.summary, /recoverable items? available/);
   const searched = describeToolExecution({
     ...base,
     toolName: "workspace.search_text",
