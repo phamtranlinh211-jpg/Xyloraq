@@ -628,7 +628,11 @@ fn cancel_openai_request(
 pub fn run() {
     let provider_state = ProviderState::new().expect("failed to initialize Xyloraq provider state");
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "wdio")]
+    let builder = builder.plugin(tauri_plugin_wdio::init());
+
+    let app = builder
         .manage(provider_state)
         .manage(agent::AgentRunManager::default())
         .manage(computer::ComputerState::default())
