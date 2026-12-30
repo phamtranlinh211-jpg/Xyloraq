@@ -941,7 +941,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                                 if (!entries) return null;
                                 return (
                                   <section className="task-recovery-list" aria-label="Recoverable project entries">
-                                    <strong>Recoverable items</strong>
+                                    <strong>Recoverable items · {entries.length} shown</strong>
                                     {entries.length === 0 ? (
                                       <p>The recovery bin is empty.</p>
                                     ) : (
@@ -950,9 +950,27 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                                           <li key={entry.trashId}>
                                             <span><strong>{entry.originalPath}</strong><small>{entry.kind} · {new Date(entry.deletedAt).toLocaleString()}</small></span>
                                             <code>{entry.trashId}</code>
+                                            <button
+                                              className="secondary-button"
+                                              type="button"
+                                              onClick={() => {
+                                                if (!navigator.clipboard?.writeText) {
+                                                  onToast("Clipboard access is unavailable. Select and copy the recovery ID manually.");
+                                                  return;
+                                                }
+                                                void navigator.clipboard.writeText(entry.trashId)
+                                                  .then(() => onToast("Recovery ID copied."))
+                                                  .catch(() => onToast("Could not copy the recovery ID. Select it and copy manually."));
+                                              }}
+                                            >
+                                              Copy ID
+                                            </button>
                                           </li>
                                         ))}
                                       </ul>
+                                    )}
+                                    {entries.length >= 100 && (
+                                      <p role="status">The recovery bin is at its 100-item capacity. Restore an item before deleting another entry.</p>
                                     )}
                                     <p>To restore an item, ask the Agent to restore its recovery ID. It will request approval before changing the project.</p>
                                   </section>
