@@ -1,3 +1,19 @@
+## Phase 1 validation status — 30/12/2026
+
+### Confirmed
+- Quality checks run #52734663083 passed on commit `f5424bcd3703a303af164e93432b37c6e4a4f5a6`. This includes the source/test guards, all existing Agent/Skills/provider/installer/release checks, aggregate source verification and the TypeScript + Vite production build.
+- Windows build run #52734663133 on the same commit passed the source gates and Rust formatting, including `Check Rust formatting`.
+- The prior Rustfmt failure was fixed by formatting the schema-v10 backup validation and the new conversation-management backend handlers; the latest Windows run passed that formatter step.
+
+### Still pending — not a pass
+- Windows `Run Rust unit and integration tests` remained in progress for more than five minutes. No failing step or useful test log was returned. Waiting was stopped; do not infer that the tests passed.
+- Clippy, Windows-specific frontend/Tauri packaging and installer artifact upload have not been confirmed for the current commit.
+- Manual testing in Windows WebView2 of the Pinned/Recent/Archived groups, menu placement, submenu, keyboard access, dialogs, read-only lock and persistence after restart has not been performed.
+- The draft PR #11 remains unmerged; `main` is unchanged.
+
+**Phase 1 status remains IN PROGRESS.** Source implementation is present on `feature/conversation-management`; frontend Quality is green, but native Windows/Rust and manual UI acceptance remain outstanding. Latest validated Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663083. Latest Windows run: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663133.
+
+
 ## Đợt 1 — CI follow-up (30/12/2026)
 
 Các vòng CI đầu đã phát hiện test cũ gọi Sidebar có React hooks như hàm thuần và UI source guards vẫn ràng buộc vào cách test/resize trước đây. Đã sửa bằng cách render Sidebar qua React SSR, trích phép tính resize bàn phím thành helper thuần, bổ sung test Arrow/Shift/Home/End/min/max và cập nhật source checker theo ranh giới mới. Đồng thời bỏ backdrop blur ở dialog để tránh chi phí vẽ không cần thiết.
