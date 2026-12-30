@@ -119,6 +119,14 @@ pub struct UiTreeSnapshot {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DesktopObservation {
+    pub captured_at: i64,
+    pub screen: ScreenCapture,
+    pub ui_tree: UiTreeSnapshot,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ComputerActionResult {
     pub message: String,
     pub dispatched: bool,
@@ -728,6 +736,75 @@ pub async fn computer_inspect_ui_tree(
                     "Windows UI Automation is available only in the Windows desktop build."
                         .to_string(),
                 )
+            }
+        })
+        .await
+}
+
+/// Captures the screen and accessibility tree under one operation lease.
+/// Stop/Disable waits for the complete observation, and a stale generation
+/// cannot return a partial desktop snapshot.
+#[tauri::command]
+pub async fn computer_observe_desktop(
+    state: State<'_, ComputerState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+    expected_generation: u64,
+) -> Result<DesktopObservation, String> {
+    diagnostics
+        .track_async("computer", "desktop_observation", async {
+            validate_control_generation(&state, expected_generation)?;
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            #[cfg(windows)]
+            {
+                let dispatch_gate = state.dispatch_gate.clone();
+                let observation = tauri::async_runtime::spawn_blocking(move || {
+                    let _operation_guard = acquire_dispatch_guard(
+                        &dispatch_gate,
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let screen = capture_screen_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let ui_tree = inspect_ui_tree_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    Ok::<DesktopObservation, String>(DesktopObservation {
+                        captured_at: now_ms(),
+                        screen,
+                        ui_tree,
+                    })
+                })
+                .await
+                .map_err(|error| format!("Desktop observation worker failed: {error}"))??;
+                Ok(observation)
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    expected_generation,
+                );
+                Err("Desktop observation is available only in the Windows desktop build.".to_string())
             }
         })
         .await
