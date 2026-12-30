@@ -133,6 +133,7 @@ export default function Sidebar({
   const renameInputRef = useRef<HTMLInputElement>(null);
   const conversationDialogRef = useRef<HTMLFormElement>(null);
   const conversationDialogOpenerRef = useRef<HTMLElement | null>(null);
+  const conversationDialogWasOpenRef = useRef(false);
 
   useEffect(() => {
     if (!openConversationMenuId) return;
@@ -174,6 +175,8 @@ export default function Sidebar({
 
   useEffect(() => {
     if (!conversationDialog) {
+      if (!conversationDialogWasOpenRef.current) return;
+      conversationDialogWasOpenRef.current = false;
       const opener = conversationDialogOpenerRef.current;
       conversationDialogOpenerRef.current = null;
       if (opener?.isConnected) opener.focus();
@@ -181,6 +184,7 @@ export default function Sidebar({
       return;
     }
 
+    conversationDialogWasOpenRef.current = true;
     const dialog = conversationDialogRef.current;
     if (!dialog) return;
     const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
