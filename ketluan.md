@@ -3487,3 +3487,8 @@ Approval UI mới có path/hash, byte count/delta, snapshot cũ khớp hash (n�
 ## Phase 1 — Desktop E2E recheck #52746614771 (30/12/2026)
 
 Run #52746614771 đã kết thúc failure. Log cho thấy Tauri binary build và EdgeDriver pin thành công, nhưng WDIO service liên tục báo không nhận ra plugin (không lấy được window state/focus), làm test UI tiếp theo timeout/cascade-fail; một assertion timeout riêng cũng lỗi do truy cập giá trị undefined. Frontend source thực tế đã có dynamic import, vì vậy sửa lần này là đợi `waitForInit()` hoàn tất trước khi mount React trong bản E2E. Cần một lượt manual E2E mới để xác nhận, chưa coi Phase 1 E2E pass.
+
+
+## Đợt 2 — Permission lifecycle tests for existing-file updates (30/12/2026)
+
+Đã tách persistence của project permission vào helper dùng chung để kiểm chứng bằng SQLite test: khi execution `workspace.update_file` ở trạng thái `running`, lời gọi thu hồi `write_access` phải bị từ chối và quyền cũ được giữ nguyên; sau khi execution kết thúc mới cho phép thu hồi. Thêm một test riêng xác nhận một update đã được approve vẫn không thể claim nếu project chỉ còn read access. Các test đã được thêm vào source nhưng chưa chạy do chưa có lượt Windows CI xác nhận.
