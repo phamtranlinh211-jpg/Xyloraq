@@ -3744,3 +3744,15 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 
 - [x] `workspace.search_text` bỏ qua tên entry không phải UTF-8 thay vì `to_string_lossy()` rồi mở lại bằng tên đã biến đổi; file UTF-8 được mở bằng `OsString` gốc để tránh resolve nhầm sibling.
+
+
+### Đợt 2 — Slice 2.1 final source audit and Slice 2.2 handoff (30/12/2026)
+
+- [x] Rà soát `workspace.create_file`: dùng `create_new(true)` qua parent directory capability nên không ghi đè file tồn tại; lỗi ghi có thông báo rõ file partial có thể còn lại, không tự xóa theo pathname vì có thể tạo race/xóa nhầm entry bị thay thế.
+- [x] Rà soát `workspace.update_file`: parent traversal và target open đều no-follow; staging file dùng create-new cùng thư mục, giữ permission bits được API hỗ trợ, sync, kiểm tra lại hash và rename; lỗi rename được phân loại unknown để tránh retry mù.
+- [x] Rà soát quyền: proposal, permission update và atomic execution claim đều kiểm tra lại read/write permission; revoke write bị chặn khi write action đã claim; permission bị revoke trước claim sẽ hủy action chưa chạy.
+- [x] Rà soát approval: chỉ execution approved mới claim được; approval/execution/task được chuyển trạng thái trong transaction; execution claim kiểm tra lại task state và permission.
+- [x] Gia cố `workspace.list_directory`: bỏ qua entry name không phải UTF-8 thay vì trả path lossy có thể trỏ nhầm sibling; nhất quán với `search_text`.
+- [ ] Slice 2.1 chưa được acceptance: Windows NTFS/network filesystem rename behavior, custom ACL/DACL preservation và khe race hash-check-to-rename cần xác minh ở Đợt 6.
+- [ ] Đợt 6 vẫn phải chạy Rustfmt/tests/Clippy, frontend component/build/source guards và desktop E2E; không chạy trong đợt code-first hiện tại.
+- [ ] Chuyển sang Slice 2.2: implement create-directory + move/rename file/folder, per-operation approval, no-follow traversal, destination collision protection và source/destination validation.
