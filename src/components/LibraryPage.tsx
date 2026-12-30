@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { AttachmentPreview, AttachmentRecord } from "../lib/types";
 import PageEmptyState from "./PageEmptyState";
+import SkeletonBlock from "./SkeletonBlock";
 
 export interface LibraryPageProps {
   active: boolean;
@@ -222,6 +223,11 @@ export default function LibraryPage({
       {loadStatus === "loading" ? (
         <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
           <BookOpen size={15} aria-hidden="true" /> Loading local Library metadata…
+        </div>
+        <div className="library-skeleton-grid" aria-hidden="true">
+          <SkeletonBlock variant="card" />
+          <SkeletonBlock variant="card" />
+          <SkeletonBlock variant="card" />
         </div>
       ) : loadStatus === "unavailable" ? (
         <PageEmptyState

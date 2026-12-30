@@ -1293,3 +1293,38 @@
   outline: 2px solid var(--focus-border);
   outline-offset: 3px;
 }
+
+
+/* Shared loading skeleton primitive */
+.ui-skeleton {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: linear-gradient(
+    100deg,
+    var(--surface-soft) 15%,
+    var(--surface-hover) 42%,
+    var(--surface-soft) 68%
+  );
+  background-size: 220% 100%;
+  animation: ui-skeleton-shimmer 1.25s linear infinite;
+}
+.ui-skeleton-line { height: 10px; border: 0; border-radius: 99px; }
+.ui-skeleton-text { height: 12px; border: 0; border-radius: 4px; }
+.ui-skeleton-circle { width: 32px; height: 32px; border: 0; border-radius: 50%; }
+.ui-skeleton-card { min-height: 112px; border-radius: var(--radius-lg); }
+.library-skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 224px), 1fr)); gap: 11px; }
+@keyframes ui-skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -120% 0; }
+}
+@media (max-width: 620px) {
+  .library-skeleton-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton { animation: none; background: var(--surface-hover); }
+}
+@media (forced-colors: active) {
+  .ui-skeleton { border: 1px solid CanvasText; background: Canvas; animation: none; }
+}

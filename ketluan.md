@@ -3170,3 +3170,10 @@ Profile keyboard unit fixture now models all eight enabled entries instead of on
 Da nang cap phan cap chu dung chung cua ung dung: body 15 px, controls 14 px, labels 13 px, metadata 12 px, captions 11 px; page title van 24–32 px va section title 20 px. Mot so metadata co dinh 10 px o elapsed-time, attachment chips va attachment summaries da chuyen sang caption token de tranh co chu khong dong bo. Them unit contract trong component suite kiem tra cac gia tri token nay.
 
 Day la dieu chinh readability baseline, khong phai thay the buoc visual QA. Dense tables/cards va Windows DPI 100/125/150% can duoc review tren WebView2 truoc khi chot style; mot so code labels co the tiep tuc giu compact theo ngu canh.
+
+
+## P7.1 — Shared visual primitives and Library skeleton loading (30/12/2026)
+
+Da khoa lai cac variant dung chung hien co: primary/secondary/danger button, icon action, status chip, composer attachment chip, library/MCP/Skills/Agent cards va `PageEmptyState`. Them `SkeletonBlock` reusable voi 4 variant line/text/circle/card. Library hien ba card skeleton khi dang nap metadata, van giu live status message; skeleton tuan theo Reduced Motion, forced-colors va responsive one-column. Component suite kiem tra cac shared selectors, empty state va skeleton render.
+
+Custom Tooltip component voi accessible description va xu ly hover/focus/touch van chua duoc lam; cac `title` hien co chi la browser-native hints va chua duoc danh dau thay the.

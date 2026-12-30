@@ -36,7 +36,8 @@ const { buildProviderHistory } = chatHistory;
 const agentJournal = await runtime.load("src/lib/agentJournal.ts");
 const { groupToolExecutionsByStep, describeToolExecution, formatToolExecutionElapsed } = agentJournal;
 await runtime.load("src/lib/data.ts");
-await runtime.load("src/components/PageEmptyState.tsx");
+const { default: PageEmptyState } = await runtime.load("src/components/PageEmptyState.tsx");
+const { default: SkeletonBlock } = await runtime.load("src/components/SkeletonBlock.tsx");
 const { default: MarkdownContent } = await runtime.load("src/components/MarkdownContent.tsx");
 const { default: ChatWorkspace } = await runtime.load("src/components/ChatWorkspace.tsx");
 const { default: PageHeading } = await runtime.load("src/components/PageHeading.tsx");
@@ -79,6 +80,38 @@ test("Terminal project-check results expose native outcome, duration, truncation
   assert.match(terminalWorkspaceSource, /Output was truncated at 1\.5 MB/);
   assert.match(terminalWorkspaceSource, /aria-label="Captured project check output"/);
   assert.match(terminalWorkspaceSource, /Copy output to terminal/);
+});
+
+test("Shared UI variants cover actions, status, chips, cards and reusable empty/loading states", () => {
+  const shell = motionStyles[1];
+  const feature = motionStyles[2];
+  assert.match(shell, /\.primary-button/);
+  assert.match(shell, /\.secondary-button/);
+  assert.match(shell, /\.danger-button/);
+  assert.match(shell, /\.icon-button/);
+  assert.match(shell, /\.icon-danger-button/);
+  assert.match(shell, /\.status-chip/);
+  assert.match(shell, /\.empty-page-card/);
+  assert.match(feature, /\.composer-attachment-chip/);
+  assert.match(feature, /\.library-file-card/);
+  assert.match(feature, /\.mcp-server-card/);
+  assert.match(feature, /\.skill-card/);
+  assert.match(feature, /\.task-result-card/);
+
+  const emptyMarkup = renderToStaticMarkup(React.createElement(PageEmptyState, {
+    icon: React.createElement("span", null, "X"),
+    title: "No local items",
+    description: "Add an item to begin.",
+  }));
+  assert.match(emptyMarkup, /class="empty-page-card"/);
+  assert.match(emptyMarkup, /No local items/);
+  assert.match(emptyMarkup, /Add an item to begin/);
+
+  const skeletonMarkup = renderToStaticMarkup(React.createElement(SkeletonBlock, {
+    variant: "card",
+  }));
+  assert.match(skeletonMarkup, /ui-skeleton ui-skeleton-card/);
+  assert.match(skeletonMarkup, /aria-hidden="true"/);
 });
 
 test("Typography tokens establish a readable application hierarchy", () => {
@@ -1444,6 +1477,8 @@ test("Library keeps file references metadata-only in empty and populated states,
   assert.match(loadingMarkup, /Loading local Library metadata/);
   assert.doesNotMatch(loadingMarkup, /Your library starts here/);
   assert.match(loadingMarkup, /role="status" aria-live="polite"/);
+  assert.match(loadingMarkup, /library-skeleton-grid/);
+  assert.equal((loadingMarkup.match(/ui-skeleton-card/g) || []).length, 3);
 
   const errorMarkup = renderToStaticMarkup(React.createElement(LibraryPage, {
     ...props,

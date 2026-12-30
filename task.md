@@ -2867,7 +2867,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Raise the global type hierarchy to 15 px body, 14 px controls, 13 px labels, 12 px metadata and 11 px captions; retain compact data-only exceptions only where necessary.
 - [x] Improve main reading typography and metadata hierarchy without sacrificing dense-layout fit.
 - [x] Establish an initial 15 px assistant-document reading surface with responsive 14 px sizing and readable paragraph/heading spacing.
-- [ ] Build shared button, icon-action, badge, chip, card, empty state, tooltip and skeleton variants.
+- [x] Pin shared primary/secondary/danger buttons, icon actions, status chips, composer chips, feature cards and PageEmptyState as reusable visual variants with component assertions.
+- [x] Add a reduced-motion/forced-colors-aware SkeletonBlock primitive and use it for the Library loading grid.
+- [ ] Build a consistent accessible Tooltip component for mouse, keyboard and touch; existing native title attributes are not counted as a full tooltip system.
 - [ ] Verify light/dark/system/forced-colors and contrast before page migration.
 
 ### P7.2 — Desktop shell and navigation
@@ -3325,3 +3327,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Replaced the most visible fixed 10 px metadata in elapsed-time, attachment chips and attachment summaries with the shared caption token.
 - [x] Added a component-suite token contract so later CSS changes cannot silently return these roles to the previous undersized hierarchy.
 - [ ] Review dense integration/agent tables and 100/125/150% Windows scaling visually; retain local compact code labels only where readability and fit require it.
+
+
+### P7.1 implementation log — shared SkeletonBlock and visual primitive contract (30/12/2026)
+
+- [x] Added reusable `SkeletonBlock` variants for line, text, circle and card layouts.
+- [x] Library metadata loading now shows three card placeholders alongside its live status message.
+- [x] Skeleton shimmer respects Reduced Motion and forced-colors; narrow widths collapse to a single column.
+- [x] Added component-suite contract checks for shared action buttons, icon actions, status chips, chips, feature cards, PageEmptyState and SkeletonBlock.
+- [ ] A custom accessible tooltip component remains open; current `title` attributes continue to provide browser-native hints only.
