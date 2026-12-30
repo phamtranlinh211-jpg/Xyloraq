@@ -1495,7 +1495,6 @@ test("Library keeps file references metadata-only in empty and populated states,
   assert.match(loadingMarkup, /role="status" aria-live="polite"/);
   assert.match(loadingMarkup, /library-skeleton-grid/);
   assert.equal((loadingMarkup.match(/ui-skeleton-card/g) || []).length, 3);
-  assert.match(populatedMarkup, /ui-tooltip-content/);
 
   const errorMarkup = renderToStaticMarkup(React.createElement(LibraryPage, {
     ...props,
@@ -1536,6 +1535,7 @@ test("Library keeps file references metadata-only in empty and populated states,
       mimeType: "text/typescript",
     }],
   }));
+  assert.match(populatedMarkup, /ui-tooltip-content/);
   assert.match(populatedMarkup, /library-grid/);
   assert.match(populatedMarkup, /notes\.txt/);
   assert.match(populatedMarkup, /main\.tsx/);
