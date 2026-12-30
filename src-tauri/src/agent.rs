@@ -6,6 +6,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::{
     ambient_authority,
     fs::{Dir, OpenOptions},
@@ -3868,10 +3869,17 @@ fn validate_sha256(value: &str) -> Result<(), String> {
 }
 
 fn read_update_target(parent_dir: &Dir, file_name: &std::ffi::OsStr) -> Result<Vec<u8>, String> {
-    let metadata = parent_dir
-        .symlink_metadata(file_name)
-        .map_err(|error| format!("Could not inspect the existing project file: {error}"))?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() {
+    let mut options = OpenOptions::new();
+    options.read(true).follow(FollowSymlinks::No);
+    let file = parent_dir
+        .open_with(file_name, &options)
+        .map_err(|error| {
+            format!("Could not open the existing project file without following symlinks: {error}")
+        })?;
+    let metadata = file
+        .metadata()
+        .map_err(|error| format!("Could not inspect the opened project file: {error}"))?;
+    if !metadata.is_file() {
         return Err(
             "Only an existing regular file can be updated; symlinks and other filesystem entries are blocked."
                 .to_string(),
@@ -3883,9 +3891,6 @@ fn read_update_target(parent_dir: &Dir, file_name: &std::ffi::OsStr) -> Result<V
             MAX_FILE_READ_BYTES / 1024
         ));
     }
-    let file = parent_dir
-        .open(file_name)
-        .map_err(|error| format!("Could not open the existing project file: {error}"))?;
     let mut bytes = Vec::new();
     file.take(MAX_FILE_READ_BYTES + 1)
         .read_to_end(&mut bytes)
