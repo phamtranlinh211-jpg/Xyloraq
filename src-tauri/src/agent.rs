@@ -3900,6 +3900,17 @@ fn read_update_target(parent_dir: &Dir, file_name: &std::ffi::OsStr) -> Result<V
 }
 
 fn execute_update_file(root: &Dir, args: &UpdateFileArgs) -> Result<Value, String> {
+    execute_update_file_with_pre_rename_hook(root, args, || {})
+}
+
+fn execute_update_file_with_pre_rename_hook<F>(
+    root: &Dir,
+    args: &UpdateFileArgs,
+    before_final_hash_check: F,
+) -> Result<Value, String>
+where
+    F: FnOnce(),
+{
     let path = validate_relative_path(&args.path, false)?;
     if is_sensitive_path(&path) {
         return Err(
@@ -3950,6 +3961,9 @@ fn execute_update_file(root: &Dir, args: &UpdateFileArgs) -> Result<Value, Strin
             )),
         };
     }
+
+    // This hook is a no-op in production and makes the race window deterministic in tests.
+    before_final_hash_check();
 
     // Recheck immediately before the atomic same-directory replacement. This
     // rejects edits made while the new contents were being staged.
@@ -4321,6 +4335,62 @@ mod tests {
                 .count(),
             1,
             "the staging file should be renamed into place"
+        );
+        fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
+    }
+
+    #[test]
+    fn update_file_rejects_concurrent_writer_after_staging() {
+        use std::{env, fs};
+
+        let directory =
+            env::temp_dir().join(format!("xyloraq-update-race-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        let target = directory.join("notes.txt");
+        fs::write(&target, "before").expect("initial file should be written");
+        let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
+        let root_dir =
+            Dir::open_ambient_dir(&root, ambient_authority()).expect("workspace should open");
+        let args = UpdateFileArgs {
+            path: "notes.txt".to_string(),
+            expected_sha256: sha256_hex(b"before"),
+            content: "agent replacement".to_string(),
+        };
+
+        let result = execute_update_file_with_pre_rename_hook(&root_dir, &args, || {
+            assert!(
+                fs::read_dir(&directory)
+                    .expect("staging directory should be readable")
+                    .filter_map(Result::ok)
+                    .any(|entry| entry
+                        .file_name()
+                        .to_string_lossy()
+                        .starts_with(".xyloraq-update-")),
+                "the replacement must be fully staged before the concurrent writer runs"
+            );
+            fs::write(&target, "external writer").expect("concurrent writer should update target");
+        });
+
+        assert!(
+            result
+                .unwrap_err()
+                .contains("file changed while the update was being prepared"),
+            "the final hash check must detect a write after the initial read"
+        );
+        assert_eq!(
+            fs::read_to_string(&target).unwrap(),
+            "external writer",
+            "the staged Agent replacement must not overwrite a concurrent external write"
+        );
+        assert!(
+            fs::read_dir(&directory)
+                .unwrap()
+                .filter_map(Result::ok)
+                .all(|entry| !entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".xyloraq-update-")),
+            "a rejected concurrent update must remove its staged file"
         );
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
     }
