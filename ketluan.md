@@ -3515,3 +3515,8 @@ Desktop E2E source được mở rộng: task tạo một `workspace.read_file` 
 ### Windows rename/metadata caveat
 
 `cap_std::fs::Dir::rename` có semantics thay thế file đích theo tài liệu crate. Trên Windows, Rust mô tả primitive bên dưới là `MoveFileExW` với fallback `SetFileInformationByHandle`; hành vi kiểu Unix trên Windows 10 1607+ phụ thuộc volume có `FileRenameInfoEx`. Chưa xác minh thực tế trên CI/NTFS; target ACL/metadata của file đích cũng chưa được đảm bảo giữ nguyên. Do đó Slice 2.1 vẫn chưa được chấp nhận.
+
+
+## Đợt 2 — Documentation and rename semantics (30/12/2026)
+
+Đã cập nhật README và plan để liệt kê tool thứ năm `workspace.update_file`, nói rõ quyền Write + explicit approval + expected SHA-256 + bounded diff; `workspace.create_file` vẫn chỉ create-new, còn rename/move/delete/create-directory chưa được triển khai. Plan cũng cập nhật việc mở parent dirs và file cuối không follow symlink, cùng giới hạn ACL metadata trên Windows. Sửa comment trong backend để không khẳng định rename là atomic trên mọi filesystem: tính chất thay thế/atomic còn phụ thuộc Windows volume và hỗ trợ `FileRenameInfoEx`.
