@@ -3901,7 +3901,10 @@ fn read_update_target(parent_dir: &Dir, file_name: &std::ffi::OsStr) -> Result<V
 fn execute_update_file(root: &Dir, args: &UpdateFileArgs) -> Result<Value, String> {
     let path = validate_relative_path(&args.path, false)?;
     if is_sensitive_path(&path) {
-        return Err("Updating credential-like files is blocked by the default project safety policy.".to_string());
+        return Err(
+            "Updating credential-like files is blocked by the default project safety policy."
+                .to_string(),
+        );
     }
     validate_sha256(&args.expected_sha256)?;
     if args.content.len() > MAX_UPDATE_FILE_BYTES {
@@ -4764,26 +4767,26 @@ mod tests {
             .iter()
             .find(|tool| tool["name"] == "workspace.update_file")
             .expect("existing-file updates should be available with write access");
-        assert_eq!(update_tool["requiresApproval"], true);
+        assert_eq!(update_tool["requiresApproval"].as_bool(), Some(true));
         assert_eq!(
-            update_tool["inputSchema"]["properties"]["expectedSha256"]["minLength"],
-            64
+            update_tool["inputSchema"]["properties"]["expectedSha256"]["minLength"].as_u64(),
+            Some(64)
         );
         assert_eq!(
-            update_tool["inputSchema"]["properties"]["expectedSha256"]["maxLength"],
-            64
+            update_tool["inputSchema"]["properties"]["expectedSha256"]["maxLength"].as_u64(),
+            Some(64)
         );
         assert_eq!(
-            update_tool["inputSchema"]["properties"]["content"]["maxLength"],
-            MAX_UPDATE_FILE_BYTES
+            update_tool["inputSchema"]["properties"]["content"]["maxLength"].as_u64(),
+            Some(MAX_UPDATE_FILE_BYTES as u64)
         );
         assert_eq!(
             update_tool["inputSchema"]["required"],
             json!(["path", "expectedSha256", "content"])
         );
         assert_eq!(
-            update_tool["inputSchema"]["additionalProperties"],
-            false
+            update_tool["inputSchema"]["additionalProperties"].as_bool(),
+            Some(false)
         );
         assert!(!read_only.iter().any(|tool| tool["name"] == "workspace.update_file"));
     }
