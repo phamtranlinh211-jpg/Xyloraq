@@ -5919,7 +5919,9 @@ mod tests {
             write_access: false,
             updated_at: None,
         });
-        assert_eq!(read_only.len(), 3);
+        assert_eq!(read_only.len(), 4);
+        assert!(read_only.iter().any(|tool| tool["name"] == "workspace.list_trash"));
+        assert!(!read_only.iter().any(|tool| tool["name"] == "workspace.move_entry" || tool["name"] == "workspace.delete_entry" || tool["name"] == "workspace.restore_entry"));
         assert!(!read_only
             .iter()
             .any(|tool| tool["name"] == "workspace.create_file"));
@@ -5930,7 +5932,7 @@ mod tests {
             write_access: true,
             updated_at: None,
         });
-        assert_eq!(writable.len(), 5);
+        assert_eq!(writable.len(), 4 + if cfg!(any(target_os = "linux", windows)) { 6 } else { 3 });
         assert_eq!(
             writable
                 .iter()
@@ -5963,6 +5965,18 @@ mod tests {
             update_tool["inputSchema"]["additionalProperties"].as_bool(),
             Some(false)
         );
+        for name in ["workspace.create_directory", "workspace.create_file", "workspace.update_file"] {
+            let tool = writable.iter().find(|tool| tool["name"] == name)
+                .expect("write-enabled catalog should include the filesystem mutation");
+            assert_eq!(tool["requiresApproval"].as_bool(), Some(true));
+        }
+        if cfg!(any(target_os = "linux", windows)) {
+            for name in ["workspace.move_entry", "workspace.delete_entry", "workspace.restore_entry"] {
+                let tool = writable.iter().find(|tool| tool["name"] == name)
+                    .expect("supported platform should expose the approved mutation");
+                assert_eq!(tool["requiresApproval"].as_bool(), Some(true));
+            }
+        }
         assert!(!read_only.iter().any(|tool| tool["name"] == "workspace.update_file"));
     }
 
