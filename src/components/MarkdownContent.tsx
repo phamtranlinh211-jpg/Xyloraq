@@ -196,18 +196,22 @@ function extractReferenceDefinitions(source: string): { lines: string[]; referen
   let fenceLength = 0;
   const lines = source.replace(/\r\n?/g, "\n").split("\n").filter((line) => {
     const fenceMatch = line.match(/^ {0,3}([\x60]{3,}|~{3,})/);
-    if (fenceMatch) {
-      const marker = fenceMatch[1];
-      if (!fenceCharacter) {
-        fenceCharacter = marker[0];
-        fenceLength = marker.length;
-      } else if (marker[0] === fenceCharacter && marker.length >= fenceLength) {
+    if (fenceCharacter) {
+      const closingPattern = new RegExp(
+        "^ {0,3}" + fenceCharacter + "{" + fenceLength + ",}[ \\t]*$",
+      );
+      if (closingPattern.test(line)) {
         fenceCharacter = null;
         fenceLength = 0;
       }
       return true;
     }
-    if (fenceCharacter) return true;
+    if (fenceMatch) {
+      const marker = fenceMatch[1];
+      fenceCharacter = marker[0];
+      fenceLength = marker.length;
+      return true;
+    }
 
     const match = line.match(/^ {0,3}\[([^\]]+)\]:\s*(?:<([^>\s]+)>|(\S+))(?:\s+(?:"([^"]*)"|'([^']*)'|\(([^)]*)\)))?\s*$/);
     if (!match) return true;
