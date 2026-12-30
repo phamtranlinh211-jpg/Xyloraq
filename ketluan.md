@@ -3212,3 +3212,8 @@ Them tuy chon side="right" cho Tooltip, giu side="top" lam mac dinh. Cac tooltip
 ## P7.1 — Tooltip cho MCP va Library (30/12/2026)
 
 Da them Tooltip cho Refresh extensions, Clear MCP server search, Remove MCP server, Cancel MCP launch va Remove reference from Library. Chi bo sung mo ta hover/focus co aria-describedby; cac handler hien huu va disabled state khong thay doi. Them component/source contracts de khoa cac vi tri dung Tooltip nay. Native WebView2 visual/keyboard/touch va ket qua Quality/Windows build van chua duoc xac nhan.
+
+
+## P7.1 — Tooltip cho Agent, Computer Control, Provider va Search (30/12/2026)
+
+Da them Tooltip cho thao tac hoan tat/bo qua step cua Agent, bo huy computer action dang cho phe duyet, hien/an API key o Provider Hub va Provider Account, va dong Search palette. Handler, aria-label va disabled state hien huu duoc giu nguyen; label API key tu dong doi theo trang thai hien/an. CSS mobile cua task-step-row duoc cap nhat de wrapper tooltip van nam dung hang thu hai. Da them source tests cho cac diem su dung moi.

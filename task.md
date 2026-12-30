@@ -3391,3 +3391,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added the shared Tooltip to the Library remove-reference action; retained the actual removal handler and disabled behavior.
 - [x] Added source-level component contracts for each migrated action.
 - [ ] WebView2 placement, keyboard/touch review and the final Quality/Windows build remain pending.
+
+
+### P7.1 implementation log — Agent, Computer Control, providers and Search tooltips (30/12/2026)
+
+- [x] Added shared tooltips to Agent step completion/skip, Computer Control discard, provider API-key visibility and Search close actions.
+- [x] Preserved each control's existing click handler and accessible name; API-key labels follow the current reveal/hide state.
+- [x] Updated the narrow-screen Agent step grid rule to target the tooltip wrapper, retaining the existing second-row placement.
+- [x] Added source-level contracts for every migrated action.
+- [ ] Native focus/hover placement and final Quality/Windows build verification remain pending.
