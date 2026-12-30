@@ -292,7 +292,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   requireCheck(has(plan, 'workspace.update_file')
     && has(plan, 'expected SHA-256')
     && has(plan, 'cap-fs-ext')
-    && has(plan, 'preserves cap-std permission bits')
+    && has(plan, "preserves the opened target's cap-std permission bits")
     && has(plan, 'Windows ACL/DACL preservation remains unverified'),
   'The architecture plan must document update-file permission/hash/no-follow behavior and its Windows ACL limitation.');
 
