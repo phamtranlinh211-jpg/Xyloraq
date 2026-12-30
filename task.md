@@ -3734,3 +3734,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Sửa `src-tauri/src/agent.rs`: mở final component bằng `OpenOptionsFollowExt` + `FollowSymlinks::No`, sau đó kiểm tra regular-file và kích thước từ metadata của handle đã mở.
 - [ ] Chưa chạy Rust tests/build/source guards theo yêu cầu hiện tại; đưa xác minh thay đổi này vào Đợt 6.
 - [ ] Tiếp tục source audit các workspace tools còn lại, đặc biệt race ở `search_text` và giới hạn filesystem traversal; chưa mở rộng Slice 2.2 cho đến khi hoàn tất rà soát các primitive an toàn.
+
+
+### Đợt 2 — Slice 2.1 source audit follow-up: search traversal (30/12/2026)
+
+- [x] Sửa `workspace.search_text`: mở file bằng `OpenOptionsFollowExt` + `FollowSymlinks::No`; kiểm tra regular-file và giới hạn 1 MiB từ metadata của handle đã mở.
+- [x] Mở lại thư mục con bằng `open_relative_directory(root, relative)` để áp dụng no-follow traversal thay vì dựa vào type snapshot của DirEntry.
+- [ ] Chưa chạy tests/build; kiểm tra race/reparse-point trên Windows và xác minh helper behavior trong Đợt 6.
