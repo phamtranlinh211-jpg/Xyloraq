@@ -3300,3 +3300,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Verified Quit is enabled in native mode but deliberately does not invoke it so the rest of the desktop suite can continue.
 - [x] Added source-consistency coverage and a negative fixture to retain this profile navigation journey.
 - [ ] Run the manual WebView2 E2E workflow; source coverage is not proof of native execution.
+
+
+### P7 profile deep-link focus refinement (30/12/2026)
+
+- [x] Settings Diagnostics/About sections are programmatically focusable (`tabIndex=-1`); profile navigation moves focus into the selected section and then scrolls it into view.
+- [x] Added a visible focus outline for these deep-link targets.
+- [x] Extended native E2E to assert `document.activeElement` is the intended Diagnostics/About section; source gate includes a negative fixture.
+- [ ] Execute the native WebView2 E2E journey to verify actual focus and screen-reader announcements.

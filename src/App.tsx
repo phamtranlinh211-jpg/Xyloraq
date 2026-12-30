@@ -304,6 +304,7 @@ export default function App() {
     if (!target) return;
     const reduceMotion = motionPreference === "reduced"
       || (motionPreference !== "full" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    target.focus({ preventScroll: true });
     target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
     setSettingsSectionTarget(null);
   }, [activePage, settingsSectionTarget, motionPreference]);

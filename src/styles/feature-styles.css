@@ -1288,3 +1288,8 @@
   .library-list .library-file-card-actions { grid-column: 2 / -1; grid-row: 3; justify-content: flex-start; }
   .library-list .library-file-card-actions .icon-danger-button { margin-left: auto; }
 }
+
+.settings-section[id]:focus {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 3px;
+}

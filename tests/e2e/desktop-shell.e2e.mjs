@@ -205,6 +205,10 @@ describe("Xyloraq desktop shell", () => {
     const diagnosticsSection = await $("#settings-diagnostics");
     await diagnosticsSection.waitForDisplayed({ timeout: 10_000 });
     assert.equal(await diagnosticsSection.$("h3=Diagnostics & support").isDisplayed(), true);
+    await browser.waitUntil(async () => browser.execute(() => document.activeElement?.id === "settings-diagnostics"), {
+      timeout: 5_000,
+      timeoutMsg: "Diagnostics navigation did not move keyboard focus to the target section.",
+    });
     assert.equal(await $('div[role="menu"][aria-label="Local workspace menu"]').isExisting(), false);
 
     const reopenedProfileTrigger = await $('button[aria-label="Local profile and settings"]');
@@ -218,6 +222,10 @@ describe("Xyloraq desktop shell", () => {
     await aboutSection.waitForDisplayed({ timeout: 10_000 });
     assert.equal(await aboutSection.$("h3=About Xyloraq").isDisplayed(), true);
     assert.equal(await aboutSection.$(".version-pill").isDisplayed(), true);
+    await browser.waitUntil(async () => browser.execute(() => document.activeElement?.id === "settings-about"), {
+      timeout: 5_000,
+      timeoutMsg: "About navigation did not move keyboard focus to the target section.",
+    });
     assert.equal(await $('div[role="menu"][aria-label="Local workspace menu"]').isExisting(), false);
 
     const finalProfileTrigger = await $('button[aria-label="Local profile and settings"]');
