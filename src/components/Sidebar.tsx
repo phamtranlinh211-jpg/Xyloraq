@@ -183,7 +183,8 @@ export default function Sidebar({
     conversationDialogWasOpenRef.current = true;
     const dialog = conversationDialogRef.current;
     if (!dialog) return;
-    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+    const dialogElement: HTMLFormElement = dialog;
+    const focusable = Array.from(dialogElement.querySelectorAll<HTMLElement>(
       'button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
     ));
     (conversationDialog.kind === "rename" ? renameInputRef.current : focusable[0])?.focus();
@@ -196,7 +197,7 @@ export default function Sidebar({
         return;
       }
       if (event.key !== "Tab") return;
-      const items = Array.from(dialog.querySelectorAll<HTMLElement>(
+      const items = Array.from(dialogElement.querySelectorAll<HTMLElement>(
         'button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
       ));
       if (items.length === 0) return;
