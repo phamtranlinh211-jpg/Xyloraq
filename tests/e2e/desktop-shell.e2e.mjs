@@ -1801,7 +1801,7 @@ describe("Xyloraq desktop shell", () => {
     }
   });
 
-  it("denies and executes one-shot Agent file approvals without replaying completed actions", async () => {
+  it("denies and executes one-shot Agent file approvals without replaying completed actions", async function () {
     this.timeout(45_000);
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-agent-approval-e2e-"));
     const projectName = "Xyloraq Agent Approval E2E " + Date.now();
