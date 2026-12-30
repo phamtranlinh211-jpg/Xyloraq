@@ -3272,3 +3272,8 @@ Da sua workflow manual Tauri E2E: doc version WebView2, tai dung EdgeDriver vers
 ## P7.9 — Dong bo source guard voi EdgeDriver pinning (30/12/2026)
 
 Da cap nhat `check-ui-consistency.mjs` bo yeu cau WDIO auto-download va edgeDriverVersion override cu. Guard moi kiem tra dung driver Microsoft theo version, PATH insertion, lenh resolve `msedgedriver.exe`, version verification va WDIO auto-download false. Them ca self-test am cho tung dieu kien de ngan regression. Chua dispatch manual Tauri E2E.
+
+
+## P7.8 — Phan biet Running va Completed tren Agent (30/12/2026)
+
+Da tach mau Running khoi success green sang informational blue, tranh lam trang thai dang thuc thi giong da hoan tat. Them dau cham pulse nhe bang opacity/scale chi tren Agent Tasks running badge; Completed/Failed khong animate. System/Reduced preference chung van tat animation khong can thiet. Them source contract; native WebView2 visual/performance review con mo.

@@ -165,7 +165,22 @@
 .agent-progress-track { height: 5px; overflow: hidden; border-radius: 99px; background: var(--surface-hover); }
 .agent-progress-track > span { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--green); transform: scaleX(0); transform-origin: left center; transition: transform var(--motion-layout) var(--ease-standard); }
 .agent-task-status { width: fit-content; min-height: 24px; display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-hover); color: var(--text-muted); font-size: var(--type-metadata); font-weight: 800; letter-spacing: .35px; line-height: var(--line-compact); text-transform: uppercase; }
-.status-running, .status-approved, .status-succeeded, .status-completed { color: var(--status-success-foreground); background: var(--status-success-background); }
+.status-approved, .status-succeeded, .status-completed { color: var(--status-success-foreground); background: var(--status-success-background); }
+.status-running { color: var(--status-info-foreground); background: var(--status-info-background); }
+.agent-task-status.status-running::before {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+  animation: agent-status-pulse 1.5s var(--ease-standard) infinite;
+}
+@keyframes agent-status-pulse {
+  0%, 100% { opacity: .55; transform: scale(.82); }
+  50% { opacity: 1; transform: scale(1); }
+}
 .status-awaiting_approval, .status-paused, .status-unknown, .status-interrupted { color: var(--status-warning-foreground); background: var(--status-warning-background); }
 .status-failed, .status-cancelled, .status-denied { color: var(--status-danger-foreground); background: var(--status-danger-background); }
 .status-queued, .status-planning, .status-ready, .status-pending, .status-skipped { color: var(--text-muted); background: var(--surface-hover); }

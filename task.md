@@ -3499,3 +3499,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Updated the UI/source consistency gate and its self-test fixture to match the explicit verified-PATH driver implementation.
 - [x] Added negative fixtures for WDIO auto-download, missing PATH insertion, missing exact-version verification and non-Microsoft download endpoint.
 - [ ] Await the Quality workflow for this checker correction; manual Tauri E2E remains un-dispatched.
+
+
+### P7.8 Agent Running status signal (30/12/2026)
+
+- [x] Separated Running from success styling; the live state now uses the informational semantic color.
+- [x] Added a small opacity/scale pulse marker only to the Agent Tasks Running badge; Completed and Failed remain static terminal states.
+- [x] Reused the global System/Reduced/Full motion preference rules, which disable this non-essential animation in reduced modes.
+- [x] Extended the motion-system contract for informational color and pulse properties.
+- [ ] Native WebView2 contrast and animation review remain open.

@@ -231,6 +231,9 @@ test("Motion system uses shared CSS timings and honors System, Reduced and Full 
   assert.match(shell, /\.sidebar-label[\s\S]*transition:[\s\S]*var\(--motion-feedback\)/);
   assert.match(feature, /agent-progress-track > span[\s\S]*transition: transform var\(--motion-layout\)/);
   assert.match(feature, /\.task-result-card[\s\S]*transition:[\s\S]*var\(--motion-feedback\)/);
+  assert.match(feature, /\.status-running \{ color: var\(--status-info-foreground\); background: var\(--status-info-background\); \}/);
+  assert.match(feature, /\.agent-task-status\.status-running::before[\s\S]*animation: agent-status-pulse 1\.5s/);
+  assert.match(feature, /@keyframes agent-status-pulse[\s\S]*opacity:[\s\S]*transform:/);
   assert.match(feature, /\.task-journal-groups,\s*\.task-approval-section[\s\S]*animation: pop-in var\(--motion-message\) var\(--ease-enter\)/);
   assert.match(chat, /\.message-row \.message-actions[\s\S]*opacity: 0[\s\S]*transition:[\s\S]*opacity var\(--motion-feedback\)[\s\S]*transform var\(--motion-feedback\)/);
   assert.match(chat, /\.message-row:hover \.message-actions,[\s\S]*pointer-events: auto/);
