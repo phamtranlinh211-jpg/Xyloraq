@@ -3741,3 +3741,6 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Sửa `workspace.search_text`: mở file bằng `OpenOptionsFollowExt` + `FollowSymlinks::No`; kiểm tra regular-file và giới hạn 1 MiB từ metadata của handle đã mở.
 - [x] Mở lại thư mục con bằng `open_relative_directory(root, relative)` để áp dụng no-follow traversal thay vì dựa vào type snapshot của DirEntry.
 - [ ] Chưa chạy tests/build; kiểm tra race/reparse-point trên Windows và xác minh helper behavior trong Đợt 6.
+
+
+- [x] `workspace.search_text` bỏ qua tên entry không phải UTF-8 thay vì `to_string_lossy()` rồi mở lại bằng tên đã biến đổi; file UTF-8 được mở bằng `OsString` gốc để tránh resolve nhầm sibling.
