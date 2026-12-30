@@ -12,7 +12,9 @@ concurrency:
 
 jobs:
   desktop-e2e:
-    runs-on: windows-latest
+    # WebView2 WebDriver fails to open DevToolsActivePort on the current Windows Server 2025/2026 image.
+    # The same Tauri/WebView2 flow is verified on windows-2022 (runner-images issue #14738).
+    runs-on: windows-2022
     timeout-minutes: 60
     env:
       XYLORAQ_E2E_APP_BINARY: src-tauri/target/debug/xyloraq.exe
