@@ -4248,8 +4248,12 @@ mod windows_noreplace {
         destination_path: &Path,
     ) -> Result<&'static str, String> {
         let root_handle = open_root(root, root_path)?;
-        let source_parent_path = source_path.parent().unwrap_or_else(|| Path::new("."));
-        let destination_parent_path = destination_path.parent().unwrap_or_else(|| Path::new("."));
+        let source_parent_path = source_path.parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let destination_parent_path = destination_path.parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
         let source_name = source_path.file_name().ok_or_else(|| "Invalid source path.".to_string())?;
         let destination_name = destination_path.file_name().ok_or_else(|| "Invalid destination path.".to_string())?;
         let source_parent = if source_parent_path == Path::new(".") {
