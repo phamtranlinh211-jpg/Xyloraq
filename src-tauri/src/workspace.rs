@@ -782,7 +782,7 @@ pub async fn export_conversation_markdown(
         let selected = tauri::async_runtime::spawn_blocking(move || {
             rfd::FileDialog::new()
                 .set_title("Export Xyloraq conversation")
-                .set_file_name(if file_name == ".md" { "conversation.md" } else { &file_name })
+                .set_file_name(if file_name == ".md" { String::from("conversation.md") } else { file_name })
                 .add_filter("Markdown", &["md"])
                 .save_file()
         })
