@@ -398,7 +398,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && sidebar.includes('dataset.resizeStartWidth = String(expandedWidth)')
     && sidebar.includes('dataset.resizeStartX = String(event.clientX)')
     && sidebar.includes('startWidth + event.clientX - startX')
-    && sidebar.includes('event.key === "ArrowLeft"')
+    && sidebar.includes('getNextSidebarWidth(expandedWidth, event.key, event.shiftKey)')
+    && componentTests.includes('assert.match(sidebarResizeSource, /ArrowLeft/)')
     && styles.includes('.sidebar-resize-handle:focus-visible')
     && styles.includes('min-height: 24px;'),
     'Sidebar width must be clamped, persisted, keyboard/pointer operable and exposed as an accessible separator.');
