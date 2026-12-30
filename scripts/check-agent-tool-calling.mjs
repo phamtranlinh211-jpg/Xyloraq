@@ -278,6 +278,17 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(types, 'resultJson: string | null'),
   'Frontend types must include persisted Agent run state and execution results.');
 
+  requireCheck(has(readme, 'workspace.update_file')
+    && has(readme, 'expected SHA-256')
+    && has(readme, 'bounded before/after diff')
+    && has(readme, 'There are still no file/folder rename'),
+  'README must document the approved hash-guarded existing-file update and clearly state the still-missing file operations.');
+  requireCheck(has(plan, 'workspace.update_file')
+    && has(plan, 'expected SHA-256')
+    && has(plan, 'cap-fs-ext')
+    && has(plan, 'ACL/metadata preservation remains unverified'),
+  'The architecture plan must document update-file permission/hash/no-follow behavior and its Windows ACL limitation.');
+
   requireCheck(has(readme, 'Rust runtime') && has(readme, 'agent_runs')
     && has(plan, 'Rust-owned') && has(task, 'Rust-owned Agent run controller')
     && has(conclusions, 'Rust-owned Agent Run Controller'),
