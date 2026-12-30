@@ -37,6 +37,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const executor = section(agent, 'pub async fn execute_project_tool(', '\npub(crate) async fn recover_agent_runtime_pool(');
   const claim = section(agent, 'async fn claim_project_tool_execution(', '\nfn tool_error_outcome_status(');
   const syncExecutor = section(agent, 'fn execute_tool_sync(', '\n#[cfg(test)]');
+  const updateExecutor = section(agent, 'fn execute_update_file(', '\nfn execute_tool_sync(');
   const finalize = section(agent, 'async fn finalize_tool_execution(', '\nasync fn mark_tool_execution_unknown(');
   const cancel = section(agent, 'async fn cancel_unstarted_approved_tool(', '\n#[tauri::command]\npub async fn execute_project_tool(');
   const approval = section(agent, 'async fn apply_tool_approval_decision(', '\n#[tauri::command]\npub async fn decide_tool_approval(');
@@ -113,6 +114,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(proposal, '"workspace.create_file"') && has(proposal, 'MAX_NEW_FILE_BYTES')
     && has(proposal, '"workspace.update_file"') && has(proposal, 'MAX_UPDATE_FILE_BYTES')
     && has(proposal, 'expected_sha256') && has(proposal, 'validate_sha256')
+    && has(proposal, 'parsed.content.len() > MAX_UPDATE_FILE_BYTES')
     && has(proposal, 'step_id') && has(proposal, 'pool.begin()') && has(proposal, 'transaction.commit()') && has(proposal, 'agent_run_id') && has(proposal, 'owns_active_run')
     && has(proposal, 'validate_agent_tool_call') && has(proposal, 'insert_agent_mcp_approval')
     && has(proposal, 'journal_tool_name') && has(proposal, 'mcp.call')
@@ -121,9 +123,9 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   'Rust proposal validation must enforce workspace permissions, MCP schema/trust checks, create/update file bounds and SHA-256 validation, step linking and transactional persistence.');
   requireCheck(has(syncExecutor, 'create_new(true)')
     && has(syncExecutor, 'execute_update_file')
-    && has(syncExecutor, 'rename(&temp_name')
-    && has(syncExecutor, 'sync_all()')
-    && has(syncExecutor, 'sha256_hex')
+    && has(updateExecutor, 'rename(&temp_name')
+    && has(updateExecutor, 'sync_all()')
+    && has(updateExecutor, 'sha256_hex')
     && has(executor, 'claim_project_tool_execution')
     && has(executor, 'execution.status != "approved"') && has(executor, 'execution.task_status != "running"')
     && has(claim, "AND status = 'approved'") && has(claim, "t.status = 'running'")
