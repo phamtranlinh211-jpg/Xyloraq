@@ -128,6 +128,26 @@ function getWorkspaceMovePreview(approval: ToolApprovalRecord): { sourcePath: st
   }
 }
 
+function getWorkspaceDeletePath(approval: ToolApprovalRecord): string | null {
+  if (approval.toolName !== "workspace.delete_entry") return null;
+  try {
+    const args = JSON.parse(approval.argumentsJson) as Record<string, unknown>;
+    return typeof args.path === "string" && args.path.trim() ? args.path.replaceAll("\\", "/") : null;
+  } catch {
+    return null;
+  }
+}
+
+function getWorkspaceRestoreId(approval: ToolApprovalRecord): string | null {
+  if (approval.toolName !== "workspace.restore_entry") return null;
+  try {
+    const args = JSON.parse(approval.argumentsJson) as Record<string, unknown>;
+    return typeof args.trashId === "string" && args.trashId.trim() ? args.trashId : null;
+  } catch {
+    return null;
+  }
+}
+
 
 interface AgentTasksPageProps {
   projects: ProjectRecord[];
@@ -684,6 +704,29 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                         );
                       })()}
                       {(() => {
+                        const path = getWorkspaceDeletePath(approval);
+                        if (!path) return null;
+                        return (
+                          <details className="approval-details" open>
+                            <summary>Recoverable deletion impact</summary>
+                            <p>Entry: <code>{path}</code></p>
+                            <p>This moves the file or directory into the project's private recovery bin. It is not permanently deleted and can be restored to its original path.</p>
+                            <p>Restore will fail safely if the original destination is occupied. Internal recovery data and sensitive paths cannot be deleted through this tool.</p>
+                          </details>
+                        );
+                      })()}
+                      {(() => {
+                        const trashId = getWorkspaceRestoreId(approval);
+                        if (!trashId) return null;
+                        return (
+                          <details className="approval-details" open>
+                            <summary>Recovery restore impact</summary>
+                            <p>Recovery item: <code>{trashId}</code></p>
+                            <p>The item is restored to its recorded original project-relative path. If that path already exists, nothing is overwritten and the recovery item remains available.</p>
+                          </details>
+                        );
+                      })()}
+                      {(() => {
                         const preview = getWorkspaceUpdatePreview(approval, selectedTask.toolExecutions);
                         if (!preview) return null;
                         return (
@@ -769,9 +812,11 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                             ? FolderOpen
                             : presentation.kind === "search"
                               ? Search
-                              : presentation.kind === "integration"
-                                ? Plug
-                                : Wrench;
+                              : presentation.kind === "recovery"
+                                ? RefreshCw
+                                : presentation.kind === "integration"
+                                  ? Plug
+                                  : Wrench;
                         return (
                           <article className={"task-result-card task-result-" + presentation.statusKey} key={tool.id}>
                             <span className={"task-result-kind-icon task-result-kind-" + presentation.kind}>
