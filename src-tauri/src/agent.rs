@@ -2258,7 +2258,9 @@ async fn propose_project_tool_with_pool(
             if source == destination {
                 return Err("The source and destination paths are identical.".to_string());
             }
-            if destination.starts_with(&source) {
+            if path_is_same_or_descendant(&source, &destination)
+                && destination.components().count() > source.components().count()
+            {
                 return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
             }
             if is_sensitive_path(&source) || is_sensitive_path(&destination) {
@@ -3869,6 +3871,26 @@ fn is_reserved_windows_component(name: &str) -> bool {
     )
 }
 
+fn path_is_same_or_descendant(source: &Path, destination: &Path) -> bool {
+    let source_components = source.components().collect::<Vec<_>>();
+    let destination_components = destination.components().collect::<Vec<_>>();
+    if destination_components.len() < source_components.len() {
+        return false;
+    }
+    source_components.iter().zip(destination_components.iter()).all(|(left, right)| {
+        let (Component::Normal(left), Component::Normal(right)) = (left, right) else {
+            return left == right;
+        };
+        let left = left.to_string_lossy();
+        let right = right.to_string_lossy();
+        if cfg!(windows) {
+            left.to_lowercase() == right.to_lowercase()
+        } else {
+            left == right
+        }
+    })
+}
+
 fn validate_relative_path(value: &str, allow_root: bool) -> Result<PathBuf, String> {
     let value = value.trim();
     if value.is_empty() {
@@ -3897,6 +3919,9 @@ fn validate_relative_path(value: &str, allow_root: bool) -> Result<PathBuf, Stri
             Component::Normal(part) => {
                 let text = part.to_string_lossy();
                 let reserved_windows_name = is_reserved_windows_component(&text);
+                if cfg!(windows) && text.encode_utf16().count() > 255 {
+                    return Err("Windows path components cannot exceed 255 UTF-16 code units.".to_string());
+                }
                 if text.is_empty()
                     || text == "."
                     || text == ".."
@@ -5129,7 +5154,9 @@ fn execute_tool_sync(
             if source == destination {
                 return Err("The source and destination paths are identical.".to_string());
             }
-            if destination.starts_with(&source) {
+            if path_is_same_or_descendant(&source, &destination)
+                && destination.components().count() > source.components().count()
+            {
                 return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
             }
             if is_sensitive_path(&source) || is_sensitive_path(&destination) {
