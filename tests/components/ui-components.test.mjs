@@ -1209,6 +1209,14 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.match(awaitingApproval.summary, /waiting for your approval/);
 });
 
+test("Recovery-bin results render a bounded, human-readable item list", () => {
+  assert.match(agentTasksPageSource, /getWorkspaceTrashEntries/);
+  assert.match(agentTasksPageSource, /aria-label="Recoverable project entries"/);
+  assert.match(agentTasksPageSource, /The recovery bin is empty/);
+  assert.match(agentTasksPageSource, /ask the Agent to restore its recovery ID/);
+  assert.match(agentTasksPageSource, /new Date\(entry\.deletedAt\)\.toLocaleString\(\)/);
+});
+
 test("Agent delete and restore approvals explain recoverability and no-overwrite restore", () => {
   assert.match(agentTasksPageSource, /Recoverable deletion impact/);
   assert.match(agentTasksPageSource, /private recovery bin/);
