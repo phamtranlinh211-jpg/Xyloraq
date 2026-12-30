@@ -4175,7 +4175,10 @@ fn execute_tool_sync(
                     };
                     if file_type.is_dir() {
                         if depth < MAX_SEARCH_DEPTH && !ignored.contains(&name.as_str()) {
-                            if let Ok(child_dir) = entry.open_dir() {
+                            // Re-open each child through the root capability and
+                            // no-follow traversal helper. Do not trust the earlier DirEntry
+                            // type check as the final authority if the entry changes meanwhile.
+                            if let Ok(child_dir) = open_relative_directory(root, &relative) {
                                 queue.push_back((child_dir, relative, depth + 1));
                             }
                         }
@@ -4189,17 +4192,22 @@ fn execute_tool_sync(
                         truncated = true;
                         break;
                     }
-                    let metadata = match entry.metadata() {
+                    // Open the final component without following symlinks and
+                    // enforce the size limit against the opened handle, not a prior
+                    // directory-entry metadata snapshot.
+                    let mut options = OpenOptions::new();
+                    options.read(true).follow(FollowSymlinks::No);
+                    let file = match directory_handle.open_with(&name, &options) {
                         Ok(value) => value,
                         Err(_) => continue,
+                    };
+                    let metadata = match file.metadata() {
+                        Ok(value) if value.is_file() => value,
+                        _ => continue,
                     };
                     if metadata.len() > 1_048_576 {
                         continue;
                     }
-                    let file = match entry.open() {
-                        Ok(value) => value,
-                        Err(_) => continue,
-                    };
                     let mut bytes = Vec::new();
                     if file.take(1_048_577).read_to_end(&mut bytes).is_err()
                         || bytes.len() > 1_048_576
