@@ -1311,6 +1311,7 @@
 .task-result-kind-directory { color: var(--status-info-foreground); }
 .task-result-kind-search { color: var(--status-info-foreground); }
 .task-result-kind-integration { color: var(--status-warning-foreground); }
+.task-result-kind-recovery { color: var(--status-info-foreground); }
 .task-result-kind-tool { color: var(--text-muted); }
 .task-result-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .task-result-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
