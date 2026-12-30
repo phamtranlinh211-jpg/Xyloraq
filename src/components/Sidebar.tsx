@@ -32,11 +32,7 @@ import {
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject, type FormEvent } from "react";
 import type { ConversationSummary, Page, ProjectRecord } from "../lib/types";
 import Tooltip from "./Tooltip";
-
-const MIN_SIDEBAR_WIDTH = 224;
-const MAX_SIDEBAR_WIDTH = 360;
-const SIDEBAR_RESIZE_STEP = 8;
-const SIDEBAR_RESIZE_LARGE_STEP = 24;
+import { getNextSidebarWidth, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from "../lib/sidebarResize";
 
 interface SidebarProps {
   activePage: Page;
@@ -380,15 +376,10 @@ export default function Sidebar({
 
   const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (collapsed) return;
-    let nextWidth: number | null = null;
-    const step = event.shiftKey ? SIDEBAR_RESIZE_LARGE_STEP : SIDEBAR_RESIZE_STEP;
-    if (event.key === "ArrowLeft" || event.key === "ArrowDown") nextWidth = expandedWidth - step;
-    if (event.key === "ArrowRight" || event.key === "ArrowUp") nextWidth = expandedWidth + step;
-    if (event.key === "Home") nextWidth = MIN_SIDEBAR_WIDTH;
-    if (event.key === "End") nextWidth = MAX_SIDEBAR_WIDTH;
+    const nextWidth = getNextSidebarWidth(expandedWidth, event.key, event.shiftKey);
     if (nextWidth === null) return;
     event.preventDefault();
-    onExpandedWidthChange(Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, nextWidth)));
+    onExpandedWidthChange(nextWidth);
   };
 
   const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
