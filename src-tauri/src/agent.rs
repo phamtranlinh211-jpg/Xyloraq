@@ -1993,7 +1993,7 @@ async fn save_project_permissions_for_pool(
     let read_access = read_access || write_access;
     let now = now_ms();
     let update = sqlx::query(
-        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file') AND excluded.read_access = 0)))",
+        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file') AND excluded.read_access = 0)))",
     )
     .bind(project_id)
     .bind(read_access)
@@ -2052,6 +2052,12 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
             "requiresApproval": false,
             "inputSchema": {"type":"object","properties":{"query":{"type":"string","maxLength":200},"path":{"type":"string"},"maxResults":{"type":"integer","minimum":1,"maximum":100}},"required":["query"],"additionalProperties":false}
         }));
+        tools.push(json!({
+            "name": "workspace.list_trash",
+            "description": "List recoverable entries in the project's private recovery bin. Recovery metadata and internal paths are never exposed as ordinary project files.",
+            "requiresApproval": false,
+            "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
+        }));
     }
     if permissions.write_access {
         tools.push(json!({
@@ -2078,6 +2084,18 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
             "description": "Safely replace an existing regular UTF-8 project file only when its current SHA-256 matches expectedSha256. Always requires user approval.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"path":{"type":"string"},"expectedSha256":{"type":"string","minLength":64,"maxLength":64},"content":{"type":"string","maxLength":524288}},"required":["path","expectedSha256","content"],"additionalProperties":false}
+        }));
+        tools.push(json!({
+            "name": "workspace.delete_entry",
+            "description": "Move a regular file or directory into the project recovery bin. This is recoverable, never a permanent delete, and always requires approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}
+        }));
+        tools.push(json!({
+            "name": "workspace.restore_entry",
+            "description": "Restore a recovery-bin item to its original project-relative path. Fails without changing the recovery item if that destination already exists. Always requires approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"trashId":{"type":"string","minLength":36,"maxLength":36}},"required":["trashId"],"additionalProperties":false}
         }));
     }
     tools
@@ -2191,6 +2209,40 @@ async fn propose_project_tool_with_pool(
                 return Err("Creating credential-like directories is blocked by the default project safety policy.".to_string());
             }
             (true, format!("Create project directory: {}", parsed.path))
+        }
+        "workspace.list_trash" => {
+            if !permissions.read_access {
+                return Err("Project read access has not been granted by the user.".to_string());
+            }
+            if !arguments.as_object().is_some_and(|object| object.is_empty()) {
+                return Err("Recovery-bin listing does not accept arguments.".to_string());
+            }
+            (false, "List recoverable project entries".to_string())
+        }
+        "workspace.delete_entry" => {
+            let parsed: DeleteEntryArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid delete-entry arguments: {error}"))?;
+            if !permissions.write_access {
+                return Err("Project write access has not been granted by the user.".to_string());
+            }
+            let path = validate_relative_path(&parsed.path, false)?;
+            if is_sensitive_path(&path) {
+                return Err("Deleting credential-like or internal workspace paths is blocked.".to_string());
+            }
+            (true, format!("Move project entry to recovery bin: {}", parsed.path))
+        }
+        "workspace.restore_entry" => {
+            let parsed: RestoreEntryArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid restore-entry arguments: {error}"))?;
+            if !permissions.write_access {
+                return Err("Project write access has not been granted by the user.".to_string());
+            }
+            let id = Uuid::parse_str(&parsed.trash_id)
+                .map_err(|_| "The recovery ID is invalid.".to_string())?;
+            if id.to_string() != parsed.trash_id.to_ascii_lowercase() {
+                return Err("The recovery ID is not in its canonical format.".to_string());
+            }
+            (true, format!("Restore recovery-bin item: {}", id))
         }
         "workspace.move_entry" => {
             let parsed: MoveEntryArgs = serde_json::from_value(arguments.clone())
@@ -2603,7 +2655,7 @@ async fn claim_project_tool_execution(
     started_at: i64,
 ) -> Result<bool, String> {
     let update = sqlx::query(
-        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'mcp.call') AND pp.read_access = 1)))",
+        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call') AND pp.read_access = 1)))",
     )
     .bind(started_at)
     .bind(started_at)
@@ -2763,7 +2815,7 @@ pub(crate) async fn execute_project_tool_for_database(
 
     let permissions = project_permissions_for_pool(pool, &execution.project_id).await?;
     let is_mcp_call = execution.tool_name == "mcp.call";
-    let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.create_directory" | "workspace.update_file" | "workspace.move_entry");
+    let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.create_directory" | "workspace.update_file" | "workspace.move_entry" | "workspace.delete_entry" | "workspace.restore_entry");
     if !is_mcp_call
         && ((needs_write && !permissions.write_access)
             || (!needs_write && !permissions.read_access))
@@ -4928,6 +4980,19 @@ fn execute_tool_sync(
                 format!("Could not create the directory. Existing entries are never replaced: {error}")
             })?;
             Ok(json!({ "created": true, "relativePath": path.to_string_lossy(), "kind": "directory", "replacedExistingEntry": false }))
+        }
+        "workspace.list_trash" => {
+            execute_list_trash(&root)
+        }
+        "workspace.delete_entry" => {
+            let args: DeleteEntryArgs = serde_json::from_str(arguments_json)
+                .map_err(|error| format!("Invalid delete-entry arguments: {error}"))?;
+            execute_delete_entry(&root, root_path, &args.path)
+        }
+        "workspace.restore_entry" => {
+            let args: RestoreEntryArgs = serde_json::from_str(arguments_json)
+                .map_err(|error| format!("Invalid restore-entry arguments: {error}"))?;
+            execute_restore_entry(&root, root_path, &args.trash_id)
         }
         "workspace.move_entry" => {
             let args: MoveEntryArgs = serde_json::from_str(arguments_json)
