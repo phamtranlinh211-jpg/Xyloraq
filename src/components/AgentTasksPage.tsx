@@ -159,6 +159,30 @@ function getWorkspaceRestoreId(approval: ToolApprovalRecord): string | null {
   }
 }
 
+function getWorkspaceRestoreOriginalPath(
+  approval: ToolApprovalRecord,
+  executions: ToolExecutionRecord[],
+): string | null {
+  const trashId = getWorkspaceRestoreId(approval);
+  if (!trashId) return null;
+  for (const execution of [...executions].reverse()) {
+    if (execution.toolName !== "workspace.list_trash" || execution.status !== "succeeded" || !execution.resultJson) continue;
+    try {
+      const result = JSON.parse(execution.resultJson) as Record<string, unknown>;
+      if (!Array.isArray(result.entries)) continue;
+      const match = result.entries.find((entry) => {
+        if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return false;
+        const value = entry as Record<string, unknown>;
+        return value.trashId === trashId && typeof value.originalPath === "string";
+      }) as Record<string, unknown> | undefined;
+      if (typeof match?.originalPath === "string") return match.originalPath;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 interface WorkspaceTrashEntryPreview {
   trashId: string;
   originalPath: string;
@@ -776,10 +800,12 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                       {(() => {
                         const trashId = getWorkspaceRestoreId(approval);
                         if (!trashId) return null;
+                        const originalPath = getWorkspaceRestoreOriginalPath(approval, selectedTask.toolExecutions);
                         return (
                           <details className="approval-details" open>
                             <summary>Recovery restore impact</summary>
                             <p>Recovery item: <code>{trashId}</code></p>
+                            {originalPath && <p>Recorded original path: <code>{originalPath}</code></p>}
                             <p>The item is restored to its recorded original project-relative path. If that path already exists, nothing is overwritten and the recovery item remains available.</p>
                           </details>
                         );
