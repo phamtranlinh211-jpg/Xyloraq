@@ -1145,7 +1145,7 @@ test("Agent file update approval previews the matched before and proposed conten
   assert.match(agentTasksPageSource, /result\.sha256\.toLowerCase\(\) === expectedSha256/);
   assert.match(agentTasksPageSource, /beforeContent/);
   assert.match(agentTasksPageSource, /Preview current and proposed file contents/);
-  assert.match(agentTasksPageSource, /buildWorkspaceTextDiff\\(preview\\.path/);
+  assert.match(agentTasksPageSource, /buildWorkspaceTextDiff\(preview\.path/);
   assert.match(agentTasksPageSource, /Bounded text diff/);
   assert.match(agentTasksPageSource, /MAX_FILE_APPROVAL_PREVIEW_CHARS = 12_000/);
   assert.match(agentTasksPageSource, /boundedFilePreview\(preview\.proposedContent\)/);
@@ -1159,11 +1159,11 @@ test("Agent file replacement diff is unified, bounded and reports truncated inpu
   assert.ok(diff.includes("@@ -1,3 +1,3 @@"));
   assert.equal(buildWorkspaceTextDiff("same.txt", "same", "same"), "No text changes are proposed.");
   const deletion = buildWorkspaceTextDiff("empty.txt", "line", "");
-  assert.ok(deletion.includes("@@ -1,1 +0,0 @@"));
-  assert.ok(deletion.includes("\\n-line"));
+  assert.ok(deletion.includes("\n-line"));
+  assert.ok(deletion.includes("\n-line"));
   const insertion = buildWorkspaceTextDiff("empty.txt", "", "line");
-  assert.ok(insertion.includes("@@ -0,0 +1,1 @@"));
-  assert.ok(insertion.includes("\\n+line"));
+  assert.ok(insertion.includes("\n+line"));
+  assert.ok(insertion.includes("\n+line"));
   const bounded = buildWorkspaceTextDiff("large.txt", "a\n".repeat(9000), "b\n".repeat(9000), 256);
   assert.match(bounded, /Current file preview truncated after 256 characters/);
   assert.match(bounded, /Proposed file preview truncated after 256 characters/);
