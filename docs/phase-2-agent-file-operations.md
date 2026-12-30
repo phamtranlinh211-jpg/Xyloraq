@@ -58,7 +58,7 @@ Do not add arbitrary shell execution as a shortcut. Do not allow the model to si
 
 - [x] Delete means atomically move the entry into the project-private `.xyloraq-trash`; no permanent-delete operation is exposed.
 - [x] Persist a bounded recovery sidecar before moving the source; clean the sidecar if the move fails.
-- [x] List recoverable entries with metadata validation and a 100-entry display cap.
+- [x] List recoverable entries with metadata validation and a 100-entry cap; refuse further deletion when full, and serialize in-process delete/restore mutations so concurrent Agent tasks cannot race the final slot.
 - [x] Restore to the recorded original relative path using the same no-replace move primitive; destination collision leaves the recovery item intact.
 - [x] Reject sensitive/internal paths and reparse-point entries.
 - [x] Require write permission and explicit approval for delete/restore; listing is read-only.
@@ -220,4 +220,5 @@ Continue forward from Slice 2.2–2.4 on Windows only. Do not reopen earlier sli
 - [ ] Manual desktop interaction, keyboard/accessibility review and component tests remain Đợt 6 acceptance gates.
 
 **Slice 2 source status:** 2.2, 2.3 and 2.4 have source implementation and authored regression coverage on this branch. They are not runtime-verified or accepted until Đợt 6. Linux source-name replacement by a concurrent external writer between no-follow stat and rename remains a documented integrity race; the rename operation itself is atomic no-replace and never follows the source entry. Windows handle adapter requires Windows compile/runtime verification; root-level source/destination paths are normalized to the project root before native relative-open.
-\n\n## Windows-only implementation follow-up\n\n- Windows path validation rejects DOS device aliases including extension variants, superscript COM/LPT aliases, CONIN$, CONOUT$, CLOCK$, and alternate data stream syntax.\n- The native rename adapter uses handle-relative opens and a no-replace rename request; it does not fall back to path-based `std::fs::rename`.\n- Linux/macOS implementation or verification is not part of this delivery scope.\n- No tests, builds or CI were run during this implementation pass.\n
+\n\n## Windows-only implementation follow-up\n\n- Windows path validation rejects DOS device aliases including extension variants, superscript COM/LPT aliases, CONIN$, CONOUT$, CLOCK$, and alternate data stream syntax.
+- Recovery-bin capacity is enforced at 100 entries. Delete/restore mutations share an in-process mutex; full-bin deletion fails before touching the requested source.\n- The native rename adapter uses handle-relative opens and a no-replace rename request; it does not fall back to path-based `std::fs::rename`.\n- Linux/macOS implementation or verification is not part of this delivery scope.\n- No tests, builds or CI were run during this implementation pass.\n
