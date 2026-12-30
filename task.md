@@ -2880,7 +2880,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Implement an initial dependency-free safe renderer for headings, paragraphs, inline emphasis/code, ordered/unordered lists, static task items, blockquotes, simple tables, horizontal rules, fenced code and sanitized links; raw HTML is never interpreted as DOM.
 - [x] Add fenced-code language labels, Copy code action, and horizontal overflow handling.
 - [x] Support nested ordered/unordered lists using indentation and keep static checklist markers non-interactive.
-- [ ] Complete remaining CommonMark/GFM edge cases (blank lines, mixed nested blocks, reference links, autolinks and malformed syntax); retain raw HTML disabled.
+- [x] Add safe reference links (full/collapsed/shortcut), angle HTTP(S)/email autolinks and GFM bare HTTP(S) autolinks; validate targets and leave unknown/malformed references or unsafe schemes as text.
+- [ ] Complete remaining CommonMark/GFM block edge cases (blank lines and mixed nested blocks) and broader malformed-input compatibility; retain raw HTML disabled.
 - [ ] Add syntax highlighting for supported languages after runtime/bundle evaluation.
 - [ ] Improve the complete user/assistant message hierarchy and add any remaining semantic spacing/metadata refinements.
 - [x] Reveal the existing message utilities on hover and keyboard focus; keep them visible on touch/coarse-pointer devices.
@@ -3161,3 +3162,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] E2E journeys for prompt attachments, profile popover, Markdown result content and structured execution results remain to be authored/executed.
 - [ ] Screenshot review at 1444×923, 1280×800 and 1024×768; light/dark; 100/125/150% scaling; forced colors; keyboard/screen reader; startup/scroll/composer/frame-time benchmarks remain open.
 - [ ] Final Windows build must finish on latest main before generating/recommending a new installer.
+
+
+### P7 implementation log — safe Markdown references and autolinks (30/12/2026)
+
+- [x] Added normalized, case-insensitive reference definitions with full, collapsed and shortcut reference links.
+- [x] Added safe angle HTTP(S)/mailto/email autolinks and GFM bare HTTP(S) URL autolinks; trailing punctuation is kept outside URL targets.
+- [x] Unknown references, unsafe protocols and malformed angle links remain inert text; raw HTML remains React-escaped and is never interpreted as DOM.
+- [x] Added component coverage for reference titles, collapsed/shortcut links, email links, bare URLs, unsafe schemes and missing references.
+- [ ] Complete loose-list/blank-line nesting and remaining CommonMark block edge cases; no third-party parser/runtime dependency was added.

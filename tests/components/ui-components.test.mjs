@@ -495,6 +495,14 @@ test("Markdown renders common document blocks and keeps unsafe HTML and link sch
     "",
     "[Official site](https://example.com) and [unsafe](javascript:alert(1)).",
     "",
+    "Reference [guide][docs], collapsed [same][] and shortcut [docs].",
+    "[docs]: https://example.com/reference \"Reference title\"",
+    "[same]: <https://example.com/collapsed>",
+    "",
+    "Autolinks <https://example.com/autolink> and <support@example.com>; bare https://example.com/bare.",
+    "",
+    "Malformed [broken][missing] and <javascript:alert(1)> stay as text.",
+    "",
     "```typescript",
     "const answer: number = 42;",
     "```",
@@ -520,6 +528,13 @@ test("Markdown renders common document blocks and keeps unsafe HTML and link sch
   assert.match(markup, /href="https:\/\/example.com"/);
   assert.match(markup, /target="_blank" rel="noreferrer noopener"/);
   assert.doesNotMatch(markup, /href="javascript:/);
+  assert.match(markup, /href="https:\/\/example\.com\/reference" title="Reference title"/);
+  assert.match(markup, /href="https:\/\/example\.com\/collapsed"/);
+  assert.match(markup, /href="https:\/\/example\.com\/autolink"/);
+  assert.match(markup, /href="mailto:support@example\.com"/);
+  assert.match(markup, /href="https:\/\/example\.com\/bare"/);
+  assert.match(markup, /Malformed \[broken\]\[missing\] and &lt;javascript:alert\(1\)&gt; stay as text\./);
+
   assert.match(markup, /language-typescript/);
   assert.match(markup, /Copy code/);
   assert.match(markup, /&lt;img src=x onerror=alert\(1\)&gt;/);

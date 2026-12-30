@@ -3049,3 +3049,10 @@ Component and source-level contract coverage is now in place for Markdown safe r
 The E2E workflow source detects the installed Evergreen WebView2 runtime (or Edge fallback), validates a four-part ProductVersion and passes that exact version to WDIO as EDGEDRIVER_VERSION. This removes the old hard-coded 159-vs-158 mismatch, but no post-fix manual E2E run has yet demonstrated that a real WebDriver/WebView2 desktop session starts. Profile, prompt-file submission, Markdown interactions and structured results still need dedicated native E2E journeys.
 
 **Native acceptance remains open:** Windows build #1170 for docs/main and preceding Windows builds #1167-#1169 were still running Rust unit/integration/Clippy at latest inspection; no final MSI/artifact success is claimed. DPI screenshots (100/125/150%), light/dark/forced-colors, keyboard and screen-reader review, startup/scroll/composer/frame-time benchmarks are still outstanding. Do not call P7 complete until these gates close.
+
+
+## P7 — Implementation slice: safe Markdown references and autolinks (30/12/2026)
+
+Renderer được mở rộng mà không thêm dependency: parse reference definitions với nhãn chuẩn hóa, hỗ trợ full/collapsed/shortcut reference links, HTTP(S)/mailto/email angle autolinks và GFM bare HTTP(S) autolinks. Mọi href tiếp tục qua safeLinkTarget; chỉ cho phép http/https/mailto và local path hiện có. Dấu câu kết thúc URL được giữ ngoài href. Reference không tìm thấy, malformed reference, protocol nguy hiểm và raw HTML đều giữ ở dạng text, không tạo DOM có khả năng chạy script. Đã bổ sung component test cho title của reference, collapsed/shortcut links, email, bare URL, missing reference và javascript scheme.
+
+Markdown chưa hoàn tất: loose lists/blank-line nested blocks, một số quy tắc CommonMark/GFM và syntax highlighting vẫn còn mở. Không thêm parser/highlighter runtime dependency trong slice này.
