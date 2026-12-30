@@ -111,6 +111,17 @@ function getWorkspaceCreateDirectoryPath(approval: ToolApprovalRecord): string |
   }
 }
 
+function getWorkspaceCreateFilePreview(approval: ToolApprovalRecord): { path: string; content: string } | null {
+  if (approval.toolName !== "workspace.create_file") return null;
+  try {
+    const args = JSON.parse(approval.argumentsJson) as Record<string, unknown>;
+    if (typeof args.path !== "string" || !args.path.trim() || typeof args.content !== "string") return null;
+    return { path: args.path.replaceAll("\\", "/"), content: args.content };
+  } catch {
+    return null;
+  }
+}
+
 function getWorkspaceMovePreview(approval: ToolApprovalRecord): { sourcePath: string; destinationPath: string } | null {
   if (approval.toolName !== "workspace.move_entry") return null;
   try {
@@ -712,6 +723,19 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                     <div className="task-approval-icon"><ShieldCheck size={17} /></div>
                     <div className="task-approval-copy"><strong>{approval.summary}</strong><small>{approval.toolName}</small>
                       <details className="approval-details"><summary>Review exact action arguments</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(approval.argumentsJson), null, 2); } catch { return "Arguments could not be formatted."; } })()}</pre></details>
+                      {(() => {
+                        const preview = getWorkspaceCreateFilePreview(approval);
+                        if (!preview) return null;
+                        return (
+                          <details className="approval-details" open>
+                            <summary>New file creation impact</summary>
+                            <p>Target file: <code>{preview.path}</code></p>
+                            <p>Proposed content: {new TextEncoder().encode(preview.content).length.toLocaleString()} bytes. Existing entries are never replaced; the operation fails if the target already exists.</p>
+                            <strong>Proposed file contents</strong>
+                            <pre>{boundedFilePreview(preview.content)}</pre>
+                          </details>
+                        );
+                      })()}
                       {(() => {
                         const path = getWorkspaceCreateDirectoryPath(approval);
                         if (!path) return null;
