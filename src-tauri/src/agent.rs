@@ -4079,6 +4079,10 @@ mod windows_noreplace {
     const FILE_TRAVERSE: u32 = 0x20;
     const SYNCHRONIZE: u32 = 0x0010_0000;
     const FILE_SHARE_ALL: u32 = 0x1 | 0x2 | 0x4;
+    // FILE_RENAME_INFORMATION's RootDirectory handle is deliberately limited
+    // to traverse + read-attributes (+ SYNCHRONIZE for synchronous NtCreateFile).
+    // The kernel performs the relative destination open with FILE_WRITE_DATA;
+    // do not add DELETE to directory handles, which can create sharing conflicts.
     const FILE_OPEN: u32 = 1;
     const FILE_DIRECTORY_FILE: u32 = 0x1;
     const FILE_SYNCHRONOUS_IO_NONALERT: u32 = 0x20;
