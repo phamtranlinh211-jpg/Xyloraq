@@ -243,3 +243,20 @@ export function formatToolExecutionElapsed(execution: ToolExecutionRecord): stri
   const hours = Math.floor(minutes / 60);
   return hours + "h " + (minutes % 60) + "m";
 }
+
+
+export type AgentStepResultTone = "success" | "danger" | "warning" | "info" | "muted";
+
+/** Map persisted step states to a restrained semantic tone for optional result summaries. */
+export function getAgentStepResultTone(status: string): AgentStepResultTone {
+  switch (status) {
+    case "completed": return "success";
+    case "failed": return "danger";
+    case "interrupted":
+    case "awaiting_approval": return "warning";
+    case "running": return "info";
+    case "pending":
+    case "skipped":
+    default: return "muted";
+  }
+}

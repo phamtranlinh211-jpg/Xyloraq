@@ -3446,3 +3446,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Reused the existing System/Reduced/Full motion preference enforcement; no new animation dependency or JS timer was added.
 - [x] Extended the motion-system component contract to protect both grouped surfaces and shared timing.
 - [ ] Native WebView2 motion/performance review remains open.
+
+
+### P7.5 Agent step result-status semantics (30/12/2026)
+
+- [x] Added a pure status-to-tone mapper for completed, failed, interrupted, awaiting-approval, running, pending and skipped states; unknown states fall back to neutral.
+- [x] Applied the semantic tone and a restrained status marker to persisted Agent step result summaries.
+- [x] Removed the previous unconditional success-green styling that could make a denied/cancelled or failed step appear successful.
+- [x] Added unit/component source contracts for the status mapping and its use in Agent Tasks.
+- [ ] Native visual contrast and narrow-window review remain open.

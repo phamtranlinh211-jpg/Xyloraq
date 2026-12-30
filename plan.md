@@ -1116,11 +1116,13 @@ These findings are static source observations. They describe what the source cur
 
 #### P7.5 — Promote operations into structured, truthful result cards
 
+**Implementation note (30/12/2026):** Agent step result summaries now use a semantic tone derived from the persisted step status. Completed is success, failed is danger, interrupted/awaiting approval is warning, running is informational and pending/skipped/unknown defaults to neutral. This avoids styling a denied/cancelled or failed result as success; the summary text and backend state remain unchanged.
+
 - Create a common result-card grammar for completed/failed task steps, tool execution, file creation/change summaries, terminal jobs, downloads and approvals. Use icon + title + concise outcome + details + one or more meaningful actions.
 - For file changes show the actual project/file names and change counts from a native execution result, with View changes where a real diff/viewer exists.
 - Add Undo only after a reversible operation journal and atomic rollback API exist. File creation that refuses overwriting is not automatically equivalent to a safe general undo; never render an Undo button that only shows a toast.
 - Use the existing Agent Tasks, execution journal, MCP approval records and native command results as sources of truth. Do not invent a second task or file-operation store in React.
-- Distinguish Proposed, Awaiting approval, Running, Completed, Failed, Cancelled and Unknown outcomes. Unknown side effects require review; they must not be labelled successful or replayed automatically.
+- Distinguish Proposed, Awaiting approval, Running, Completed, Failed, Cancelled and Unknown outcomes. Unknown side effects require review; they must not be labelled successful or replayed automatically. Step result summaries use the persisted step state for success/error/warning/in-progress/neutral presentation; they must not inherit a success color when a step was denied, interrupted or failed.
 - Exit: every card action is connected to a verified backend state transition and the UI never suggests a reversible action when no rollback exists.
 
 #### P7.6 — Redesign Integrations and Skills without a fake marketplace

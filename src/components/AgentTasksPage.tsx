@@ -23,7 +23,7 @@ import type { AiModel, ProjectRecord } from "../lib/types";
 import PageHeading from "./PageHeading";
 import PageEmptyState from "./PageEmptyState";
 import Tooltip from "./Tooltip";
-import { describeToolExecution, formatToolExecutionElapsed, groupToolExecutionsByStep } from "../lib/agentJournal";
+import { describeToolExecution, formatToolExecutionElapsed, getAgentStepResultTone, groupToolExecutionsByStep } from "../lib/agentJournal";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
@@ -587,7 +587,12 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               {selectedTask.steps.length > 0 ? selectedTask.steps.map((step) => (
                 <article className="task-step-row" key={step.id}>
                   <span className={`task-step-number step-${step.status}`}>{step.status === "completed" ? <Check size={13} /> : step.position}</span>
-                  <div className="task-step-copy"><strong>{step.title}</strong>{step.description && <small>{step.description}</small>}{step.resultSummary && <small className="task-step-result">{step.resultSummary}</small>}</div>
+                  <div className="task-step-copy"><strong>{step.title}</strong>{step.description && <small>{step.description}</small>}{step.resultSummary && (
+                    <small className={"task-step-result task-step-result-" + getAgentStepResultTone(step.status)}>
+                      <span className="task-step-result-marker" aria-hidden="true" />
+                      {step.resultSummary}
+                    </small>
+                  )}</div>
                   <span className={`agent-task-status status-${step.status}`}>{statusLabel(step.status)}</span>
                   {["pending", "running"].includes(step.status) && <Tooltip label="Mark step complete"><button className="icon-action-button" type="button" aria-label="Mark step complete" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "completed")}><Check size={14} /></button></Tooltip>}
                   {["pending", "running"].includes(step.status) && <Tooltip label="Skip step"><button className="icon-action-button" type="button" aria-label="Skip step" disabled={!!busyAction || toolTurnInFlight || planInFlight} onClick={() => void markStep(step, "skipped")}><X size={14} /></button></Tooltip>}

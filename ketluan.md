@@ -3242,3 +3242,8 @@ Da cai tien Markdown renderer de giu dong noi tiep khong co dau `>` trong cung b
 ## P7.8 — Motion cho nhom ket qua Agent (30/12/2026)
 
 Da them pop-in 180 ms theo motion token chung cho toan bo Execution journal va khu vuc chờ duyet, khong stagger tung result row de tranh nhieu chuyen dong trong journal dai. Khong them animation library hoac JS timer. Co test source kiem tra selector va timing; System/Reduced/Full tiep tuc dung co che accessibility hien co. Native WebView2/performance review chua thuc hien.
+
+
+## P7.5 — Sua mau sac ket qua Plan Step theo trang thai thuc (30/12/2026)
+
+Da sua loi resultSummary cua Agent step bi to mau xanh trong moi tinh huong. Mau gio duoc suy ra tu status da luu: completed xanh; failed do; interrupted/awaiting approval canh bao; running thong tin; pending/skipped/trang thai la khong ro dung mau trung tinh. Them dau trang thai nho va tests cho mapper; noi dung ket qua va logic backend khong thay doi.

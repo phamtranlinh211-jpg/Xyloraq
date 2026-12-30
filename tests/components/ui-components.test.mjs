@@ -40,7 +40,7 @@ const { addPromptAttachment, buildMessageWithPromptAttachments, stripPromptAttac
 const { isAwayFromLatest } = chatScroll;
 const { buildProviderHistory } = chatHistory;
 const agentJournal = await runtime.load("src/lib/agentJournal.ts");
-const { groupToolExecutionsByStep, describeToolExecution, formatToolExecutionElapsed } = agentJournal;
+const { groupToolExecutionsByStep, describeToolExecution, formatToolExecutionElapsed, getAgentStepResultTone } = agentJournal;
 await runtime.load("src/lib/data.ts");
 const { default: PageEmptyState } = await runtime.load("src/components/PageEmptyState.tsx");
 const { default: SkeletonBlock } = await runtime.load("src/components/SkeletonBlock.tsx");
@@ -1007,6 +1007,19 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.equal(awaitingApproval.statusKey, "awaiting_approval");
   assert.equal(awaitingApproval.statusLabel, "Awaiting approval");
   assert.match(awaitingApproval.summary, /waiting for your approval/);
+});
+
+test("Agent step result summaries use a semantic tone from the persisted state", () => {
+  assert.equal(getAgentStepResultTone("completed"), "success");
+  assert.equal(getAgentStepResultTone("failed"), "danger");
+  assert.equal(getAgentStepResultTone("interrupted"), "warning");
+  assert.equal(getAgentStepResultTone("awaiting_approval"), "warning");
+  assert.equal(getAgentStepResultTone("running"), "info");
+  assert.equal(getAgentStepResultTone("pending"), "muted");
+  assert.equal(getAgentStepResultTone("skipped"), "muted");
+  assert.equal(getAgentStepResultTone("unexpected"), "muted");
+  assert.match(agentTasksPageSource, /task-step-result-\" \+ getAgentStepResultTone\(step\.status\)/);
+  assert.match(agentTasksPageSource, /task-step-result-marker/);
 });
 
 test("Agent result cards show recorded execution time without guessing missing or unknown durations", () => {
