@@ -1949,6 +1949,30 @@ pub async fn get_project_permissions(
     project_permissions_for_pool(db.pool().await?, &project_id).await
 }
 
+async fn save_project_permissions_for_pool(
+    pool: &sqlx::SqlitePool,
+    project_id: &str,
+    read_access: bool,
+    write_access: bool,
+) -> Result<ProjectPermissions, String> {
+    let read_access = read_access || write_access;
+    let now = now_ms();
+    let update = sqlx::query(
+        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.update_file') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.update_file') AND excluded.read_access = 0)))",
+    )
+    .bind(project_id)
+    .bind(read_access)
+    .bind(write_access)
+    .bind(now)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if update.rows_affected() != 1 {
+        return Err("A workspace action is currently running with this permission. Wait for it to finish before revoking access.".to_string());
+    }
+    project_permissions_for_pool(pool, project_id).await
+}
+
 #[tauri::command]
 pub async fn set_project_permissions(
     db: State<'_, DatabaseState>,
@@ -1966,22 +1990,7 @@ pub async fn set_project_permissions(
     if exists == 0 {
         return Err("Project not found.".to_string());
     }
-    let read_access = read_access || write_access;
-    let now = now_ms();
-    let update = sqlx::query(
-        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.update_file') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.update_file') AND excluded.read_access = 0)))",
-    )
-    .bind(&project_id)
-    .bind(read_access)
-    .bind(write_access)
-    .bind(now)
-    .execute(pool)
-    .await
-    .map_err(db_error)?;
-    if update.rows_affected() != 1 {
-        return Err("A workspace action is currently running with this permission. Wait for it to finish before revoking access.".to_string());
-    }
-    project_permissions_for_pool(pool, &project_id).await
+    save_project_permissions_for_pool(pool, &project_id, read_access, write_access).await
 }
 
 fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> Vec<Value> {
@@ -5443,6 +5452,51 @@ mod tests {
                 .await
                 .expect("execution status should load");
         assert_eq!(status, "running");
+
+        pool.close().await;
+        drop(state);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
+    }
+
+    #[tokio::test]
+    async fn running_existing_file_update_blocks_write_permission_revocation() {
+        use crate::storage::DatabaseState;
+        use std::env;
+
+        let path = env::temp_dir().join(format!("xyloraq-update-permission-{}.sqlite3", Uuid::new_v4()));
+        let state = DatabaseState::new(path.clone());
+        let pool = state.pool().await.expect("database should initialize");
+        let now = now_ms();
+        sqlx::query("INSERT INTO projects (id, name, root_path, instructions, created_at, updated_at) VALUES ('update-permission-project', 'Update permission', '.', '', ?, ?)")
+            .bind(now).bind(now).execute(pool).await.expect("project should insert");
+        save_project_permissions_for_pool(pool, "update-permission-project", true, true)
+            .await
+            .expect("write permission should be stored");
+        sqlx::query("INSERT INTO agent_tasks (id, project_id, title, goal, mode, status, created_at, updated_at) VALUES ('update-permission-task', 'update-permission-project', 'Update permission', 'Do not revoke while active', 'agent', 'running', ?, ?)")
+            .bind(now).bind(now).execute(pool).await.expect("task should insert");
+        sqlx::query("INSERT INTO tool_executions (id, task_id, tool_name, arguments_json, idempotency_key, status, created_at, updated_at) VALUES ('update-permission-execution', 'update-permission-task', 'workspace.update_file', '{}', 'update-permission-key', 'running', ?, ?)")
+            .bind(now).bind(now).execute(pool).await.expect("running update should insert");
+
+        let revoke = save_project_permissions_for_pool(pool, "update-permission-project", true, false).await;
+        assert!(
+            revoke.unwrap_err().contains("currently running"),
+            "write permission must not be revoked while an update is running"
+        );
+        let permissions = project_permissions_for_pool(pool, "update-permission-project")
+            .await
+            .expect("permissions should remain readable");
+        assert!(permissions.read_access);
+        assert!(permissions.write_access);
+
+        sqlx::query("UPDATE tool_executions SET status = 'succeeded' WHERE id = 'update-permission-execution'")
+            .execute(pool).await.expect("running update should finish");
+        let revoked = save_project_permissions_for_pool(pool, "update-permission-project", true, false)
+            .await
+            .expect("write permission may be revoked after the operation finishes");
+        assert!(revoked.read_access);
+        assert!(!revoked.write_access);
 
         pool.close().await;
         drop(state);
