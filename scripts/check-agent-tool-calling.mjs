@@ -151,7 +151,11 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(updateTargetReader, 'file.metadata()')
     && has(updateTargetReader, 'MAX_FILE_READ_BYTES')
     && has(updateTargetReader, 'std::str::from_utf8')
-    && has(projectDirectoryOpener, 'open_dir_nofollow(name)');
+    && has(updateTargetReader, 'metadata.permissions()')
+    && has(updateExecutor, 'staged_file.set_permissions(current_permissions)')
+    && has(agent, 'mode() & 0o777')
+    && has(agent, '0o600')
+    && has(projectDirectoryOpener, 'open_dir_nofollow(name)')
     && has(executor, 'claim_project_tool_execution')
     && has(executor, 'execution.status != "approved"') && has(executor, 'execution.task_status != "running"')
     && has(claim, "AND status = 'approved'") && has(claim, "t.status = 'running'")
@@ -333,6 +337,7 @@ if (has(process.argv, '--self-test')) {
     ['remove update-file from the writable catalog', { ...fixture, agent: fixture.agent.replace('"name": "workspace.update_file"', '"name": "workspace.read_file"') }],
     ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\.update_file"[\s\S]*?"requiresApproval": )true/, '$1false') }],
     ['allow update-file to follow target symlinks', { ...fixture, agent: fixture.agent.replace('options.read(true).follow(FollowSymlinks::No);', 'options.read(true);') }],
+    ['drop the existing target permission bits on replacement', { ...fixture, agent: fixture.agent.replace('.and_then(|_| staged_file.set_permissions(current_permissions))', '/* permission preservation missing */') }],
     ['allow update-file to traverse a symlink parent directory', { ...fixture, agent: fixture.agent.replace('open_dir_nofollow(name)', 'open_dir(name)') }],
     ['skip the final concurrent-writer hash check', { ...fixture, agent: fixture.agent.replace('before_final_hash_check();', 'let _ = before_final_hash_check;') }],
     ['allow revoking write permission during update', { ...fixture, agent: fixture.agent.replaceAll("'workspace.create_file', 'workspace.update_file'", "'workspace.create_file'") }],
