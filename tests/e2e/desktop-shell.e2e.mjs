@@ -225,7 +225,7 @@ describe("Xyloraq desktop shell", () => {
         timeout: 5_000,
         timeoutMsg: "Arrow navigation did not enter the Move-to-project destination submenu.",
       });
-      const moveTargets = await moveSubmenu.$("button");
+      const moveTargets = await moveSubmenu.$$("button");
       let projectTarget = null;
       for (const item of moveTargets) {
         if ((await item.getText()).includes(`Xyloraq Conversation E2E`)) {
