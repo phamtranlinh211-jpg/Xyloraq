@@ -732,6 +732,75 @@ pub async fn move_conversation_to_project(
 }
 
 #[tauri::command]
+pub async fn export_conversation_markdown(
+    db: State<'_, DatabaseState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+    conversation_id: String,
+) -> Result<Option<String>, String> {
+    diagnostics.track_async("workspace", "conversation_export", async {
+        validate_id(&conversation_id, "conversation ID")?;
+        let pool = db.pool().await?;
+        let conversation = fetch_conversation_summary(pool, &conversation_id).await?;
+        let messages = sqlx::query_as::<_, MessageRecord>(
+            "SELECT id, conversation_id, role, content, status, model, error_message, created_at, updated_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, id ASC",
+        )
+        .bind(&conversation_id)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+
+        let safe_title = conversation.title.chars().map(|ch| {
+            if ch.is_ascii_alphanumeric() || matches!(ch, ' ' | '-' | '_') { ch } else { '-' }
+        }).collect::<String>();
+        let file_name = format!("{}.md", safe_title.trim().trim_matches('-').replace(' ', "-"));
+        let selected = tauri::async_runtime::spawn_blocking(move || {
+            rfd::FileDialog::new()
+                .set_title("Export Xyloraq conversation")
+                .set_file_name(if file_name == ".md" { "conversation.md" } else { &file_name })
+                .add_filter("Markdown", &["md"])
+                .save_file()
+        })
+        .await
+        .map_err(|error| format!("Conversation export dialog failed: {error}"))?;
+        let Some(path) = selected else { return Ok(None); };
+
+        let mut markdown = format!("# {}\n\n", conversation.title);
+        if let Some(project_id) = conversation.project_id.as_deref() {
+            markdown.push_str(&format!("Project ID: {}\n\n", project_id));
+        }
+        markdown.push_str("---\n\n");
+        for message in messages {
+            let role = if message.role == "user" { "You" } else { "Xyloraq" };
+            markdown.push_str(&format!("## {}\n\n", role));
+            markdown.push_str(&message.content);
+            markdown.push_str("\n\n");
+            if let Some(error) = message.error_message {
+                markdown.push_str(&format!("> Response status: {}\n> {}\n\n", message.status, error));
+            }
+            markdown.push_str("---\n\n");
+        }
+
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .map_err(|error| {
+                if error.kind() == std::io::ErrorKind::AlreadyExists {
+                    "The selected export file already exists. Choose a new file name; Xyloraq will not overwrite it.".to_string()
+                } else {
+                    format!("Could not create the Markdown export: {error}")
+                }
+            })?;
+        if let Err(error) = file.write_all(markdown.as_bytes()).and_then(|_| file.flush()).and_then(|_| file.sync_all()) {
+            drop(file);
+            let _ = fs::remove_file(&path);
+            return Err(format!("Could not finish the Markdown export: {error}"));
+        }
+        Ok(Some(path.to_string_lossy().into_owned()))
+    }).await
+}
+
+#[tauri::command]
 pub async fn create_conversation(
     db: State<'_, DatabaseState>,
     project_id: Option<String>,
