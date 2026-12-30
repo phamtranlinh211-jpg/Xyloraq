@@ -3418,3 +3418,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Kept source text escaped by React and added a dedicated indented-code surface style.
 - [x] Added component fixtures for both Setext heading levels, indented code and following paragraph boundaries.
 - [ ] Full CommonMark/GFM conformance, malformed-input fuzzing and native visual review remain open.
+
+
+### P7.4 implementation log — composer visual hierarchy and feedback (30/12/2026)
+
+- [x] Refined the composer into a more distinct rounded writing surface with a stronger but restrained elevation.
+- [x] Separated the toolbar from the text area on focus, strengthened caret/focus-visible feedback and increased the send/stop control hit area.
+- [x] Added pressed-state feedback to composer icon/model controls and a short entrance motion for newly attached context chips.
+- [x] Routed icon-control transform motion through shared timings; the existing global Reduced/System preference still disables non-essential animation.
+- [x] Added CSS contract coverage for the composer surface, focus, pressed and chip-entry states.
+- [ ] Windows visual review at 1444×923, 1280×800, 1024×768 and 100/125/150% scale remains open.

@@ -1215,3 +1215,8 @@ A dependency-free tokenizer now decorates supported fenced code blocks with sema
 ### P7.3 implementation note — additional Markdown block types (30/12/2026)
 
 The renderer now recognizes Setext H1/H2 underlines and four-space/tab indented code blocks with blank-line continuation. The code surface reuses the scrollable code treatment and React escaping. Broader CommonMark/GFM coverage and malformed-input/native review remain open.
+
+
+### P7.4 implementation note — composer surface pass (30/12/2026)
+
+The existing auto-growing composer, real attachment chips and grouped workspace launcher remain intact. The latest visual pass strengthens the writing-surface hierarchy, separates the toolbar on focus, increases the send/stop hit area, adds pressed feedback and animates only newly mounted context chips. Motion remains CSS-only and obeys the existing System/Reduced/Full behavior.

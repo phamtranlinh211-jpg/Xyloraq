@@ -5,6 +5,12 @@
   transition-timing-function: var(--ease-standard);
 }
 
+.composer-icon-button {
+  transition-property: background-color, color, border-color, box-shadow, transform;
+  transition-duration: var(--motion-feedback);
+  transition-timing-function: var(--ease-standard);
+}
+
 
 /* Explicit Reduced applies regardless of OS settings. */
 :root[data-motion-preference="reduced"],

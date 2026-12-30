@@ -3227,3 +3227,8 @@ Da them helper src/lib/syntaxHighlight.ts de tach token cho JavaScript/JSX, Type
 ## P7.3 — Setext heading va indented code (30/12/2026)
 
 Da bo sung heading kieu Setext cho H1/H2 bang dong dau bang hoac gach ngang, va code block thut le bon space/tab, ho tro dong trong nam giua cac dong code thut le. Noi dung code van duoc render nhu React text, dung style scrollable rieng, khong phan tich HTML. Them component tests kiem tra ca hai cap heading, indented code va doan van tiep theo. Full CommonMark/GFM va native visual QA van con mo.
+
+
+## P7.4 — Composer surface va motion (30/12/2026)
+
+Da lam noi bat hon vung soan thao bang radius/elevation tiet che, tach toolbar bang duong vien nhe khi focus, tang hit area nut send/stop, them focus-visible va pressed-state feedback. Attachment chips moi co animation vao nhe de bao hieu context vua duoc them; khong animate lai toan bo transcript. Transform cua composer icon button dung shared motion token; global Reduced/System preference van tat animation khong can thiet. Chua co Windows visual QA o cac kich thuoc cua so va DPI.

@@ -192,6 +192,18 @@ test("Typography tokens establish a readable application hierarchy", () => {
   assert.match(tokens, /--type-section-title:\s*20px/);
 });
 
+test("Composer surface uses clear focus hierarchy and reduced-motion-aware feedback", () => {
+  const feature = motionStyles[2];
+  const accessibility = motionStyles[4];
+  assert.match(feature, /\.composer:focus-within \.composer-toolbar/);
+  assert.match(feature, /\.composer:focus-within textarea/);
+  assert.match(feature, /composer-context-in var\(--motion-message\) var\(--ease-enter\)/);
+  assert.match(feature, /\.send-button:active:not\(:disabled\)/);
+  assert.match(feature, /\.composer-icon-button:focus-visible/);
+  assert.match(accessibility, /\.composer-icon-button[\s\S]*transition-property:[\s\S]*transform/);
+  assert.match(accessibility, /data-motion-preference="reduced"[\s\S]*animation: none !important/);
+});
+
 test("Motion system uses shared CSS timings and honors System, Reduced and Full preferences", () => {
   const [tokens, shell, feature, chat, accessibility] = motionStyles;
 

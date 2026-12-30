@@ -995,6 +995,55 @@
   width: min(900px, 100%);
   font-size: 11px;
 }
+/* P7.4 composer surface and interaction refinement */
+.composer {
+  border-radius: 21px;
+  box-shadow:
+    0 10px 28px color-mix(in srgb, var(--text-strong) 7%, transparent),
+    0 1px 3px color-mix(in srgb, var(--text-strong) 4%, transparent);
+  transition:
+    border-color var(--motion-popover) var(--ease-standard),
+    box-shadow var(--motion-popover) var(--ease-standard);
+}
+.composer-toolbar {
+  min-height: 42px;
+  margin-top: 3px;
+  padding-top: 9px;
+  border-top: 1px solid transparent;
+  transition: border-color var(--motion-popover) var(--ease-standard);
+}
+.composer:focus-within .composer-toolbar { border-top-color: var(--border); }
+.composer:focus-within textarea { caret-color: var(--accent-strong); }
+.composer-icon-button {
+  transition:
+    background-color var(--motion-feedback) var(--ease-standard),
+    color var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard),
+    transform var(--motion-feedback) var(--ease-standard);
+}
+.composer-icon-button:active:not(:disabled),
+.selector-button:active { transform: scale(.97); }
+.composer-icon-button:focus-visible,
+.selector-button:focus-visible,
+.send-button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.send-button {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+.send-button:hover:not(:disabled) { transform: translateY(-1px) scale(1.02); }
+.send-button:active:not(:disabled) { transform: translateY(0) scale(.96); }
+.composer-attachment-chip {
+  animation: composer-context-in var(--motion-message) var(--ease-enter) both;
+}
+@keyframes composer-context-in {
+  from { opacity: 0; transform: translateY(5px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 @media (max-width: 720px) {
   .composer-zone { padding-left: 14px; padding-right: 14px; }
   .composer { padding: 13px 12px 10px; }
