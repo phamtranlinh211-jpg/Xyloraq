@@ -3708,7 +3708,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Chạy Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build và source guards trên CI.
 - [ ] Chạy lại manual E2E sau khi sửa WDIO bridge.
 - [x] Bổ sung Rust integration tests chứng minh approved update không được claim khi chỉ có read permission, và write permission không thể bị thu hồi khi update đang chạy.
-- [ ] Bổ sung test mô phỏng concurrent writer; kiểm tra ACL/file metadata trên Windows và cửa sổ race cực ngắn giữa hash-check và rename.
+- [x] Bổ sung test deterministic writer cạnh tranh: chèn một external write sau staging/sync nhưng trước hash-check cuối; xác nhận update fail, giữ nội dung external và dọn file tạm.
+- [ ] Kiểm tra ACL/file metadata trên Windows và cửa sổ race còn lại giữa hash-check cuối với rename.
 - [ ] Chưa đánh dấu Slice 2.1 hoàn tất khi CI/Windows chưa xác nhận.
 
 ### Phase 1 — E2E run #52746614771 (recheck)
