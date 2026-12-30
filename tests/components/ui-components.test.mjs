@@ -799,7 +799,7 @@ test("Markdown paragraphs render soft breaks as spaces and preserve explicit har
   assert.match(markup, /<p>A soft line continues in the same paragraph\.<\/p>/);
   assert.match(markup, /<p>A two-space hard break<br\/>starts a new visual line\.<\/p>/);
   assert.match(markup, /<p>A backslash hard break<br\/>also starts a new visual line\.<\/p>/);
-  assert.ok(markup.includes("An escaped trailing backslash remains literal " + String.fromCharCode(92, 92) + " and this is still a soft break."));
+  assert.ok(markup.includes("An escaped trailing backslash remains literal " + String.fromCharCode(92) + " and this is still a soft break."));
 });
 
 test("Syntax highlighting preserves source text and classifies common language tokens", () => {
@@ -831,7 +831,7 @@ test("Markdown backslash escapes preserve punctuation instead of activating synt
   }));
 
   assert.ok(markup.includes("*literal stars*, #not-a-heading, and \\ path"));
-  assert.ok(markup.includes("<p>>not a quote</p>"));
+  assert.ok(markup.includes("&gt;not a quote"));
   assert.ok(!markup.includes("<em>literal stars</em>"));
   assert.ok(!markup.includes("<blockquote>"));
 });

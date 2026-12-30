@@ -3540,3 +3540,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Restored real line breaks in the inline escape branch after a generated patch emitted literal backslash-n text.
 - [x] Corrected the regression fixture to join its test lines with a newline rather than the two literal characters backslash+n.
 - [ ] Await Quality for the corrected parser and fixture.
+
+
+### P7.3 Markdown escape test expectation correction (30/12/2026)
+
+- [x] Align the escaped-backslash assertion with CommonMark's literal result: an escaped backslash pair renders as one visible backslash.
+- [x] Assert the escaped quote marker as escaped HTML text (`&gt;`) rather than assuming the serializer leaves a raw greater-than character.
+- [ ] Await rerun of component tests and frontend build.

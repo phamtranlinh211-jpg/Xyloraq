@@ -3297,3 +3297,8 @@ Da them token backslash + punctuation xu ly truoc emphasis/link. `\\*`, `\\#`, `
 ## P7.3 — Sua cu phap patch cho Markdown escape (30/12/2026)
 
 Da sua ngay loi patch tao ra chuoi `\\n` literal trong source: inline escape branch duoc tach thanh cac dong TSX thuc va fixture dung `.join("\\n")` de ghep dong bang newline thuc. Commit truoc chua duoc xem la hop le; can Quality xac nhan ban sua.
+
+
+## P7.3 — Chinh lai expectation cho Markdown escapes
+
+Da sua hai assertion: cap backslash `\\\\` render thanh mot dau backslash literal; escaped `>` duoc React SSR encode thanh `&gt;`, khong tao blockquote. Parser giu nguyen; chi sua expectation cho dung HTML output.
