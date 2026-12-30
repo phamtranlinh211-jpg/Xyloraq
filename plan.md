@@ -1231,3 +1231,6 @@ The existing auto-growing composer, real attachment chips and grouped workspace 
 
 
 **P7.9 source-guard follow-up (30/12/2026):** the UI/source consistency checker now validates the explicit PATH-pinned EdgeDriver path instead of the retired WDIO auto-download/version-override settings. Negative fixtures reject auto-download being re-enabled, losing PATH precedence, omitting the exact version check or changing away from Microsoft's endpoint.
+
+
+**P7.3 source-guard follow-up (30/12/2026):** the UI/source checker now protects the compact 27 px message-action toolbar and requires its role-specific group labels in the rendered Chat source. The self-test fixture mirrors the new toolbar, with a negative case for a missing group name.

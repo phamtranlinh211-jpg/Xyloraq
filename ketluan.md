@@ -3282,3 +3282,8 @@ Da tach mau Running khoi success green sang informational blue, tranh lam trang 
 ## P7.3 — Nhom message actions thanh toolbar (30/12/2026)
 
 Da gom Copy va Retry (khi retry hop le) trong mot action group co ten phu hop vai tro message: `Your message actions` hoac `Response actions`. Toolbar co nen surface nhe, vien, hit area 27px va hover lift nho dung motion token. Khong them control moi; handler hien huu giu nguyen. Them SSR va CSS source tests; native WebView2/forced-colors review con mo.
+
+
+## P7.3 — Dong bo source guard cho message action toolbar (30/12/2026)
+
+Da cap nhat source checker tu hit area 24px cu sang 27px va surface toolbar moi; them bat buoc label role=group theo vai tro message trong ChatWorkspace. Self-test fixture duoc doi theo markup moi va co ca am neu mat group accessible name. Cho Quality/Windows gate chay lai.

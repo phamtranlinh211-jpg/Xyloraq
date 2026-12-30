@@ -3517,3 +3517,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added short hover lift/feedback using shared motion timing; Reduced/System still suppresses non-essential movement.
 - [x] Added SSR assertions for both user-message and assistant-response action group names and CSS contract coverage.
 - [ ] Native keyboard, touch, forced-colors and visual review remain open.
+
+
+### P7.3 Message action toolbar source-guard alignment (30/12/2026)
+
+- [x] Updated the UI/source guard from the former 24 px action control to the new 27 px compact toolbar surface.
+- [x] Require the role-specific action group label in ChatWorkspace.
+- [x] Updated the checker fixtures and added a negative case for a missing accessible group name.
+- [ ] Await Quality and Windows source-gate reruns for this correction.
