@@ -4090,11 +4090,19 @@ fn execute_tool_sync(
                 .file_name()
                 .ok_or_else(|| "Invalid project file path.".to_string())?;
             let parent_dir = open_relative_directory(&root, parent)?;
-            let metadata = parent_dir
-                .symlink_metadata(file_name)
-                .map_err(|error| format!("Could not inspect the requested file: {error}"))?;
-            if metadata.is_symlink() || !metadata.is_file() {
-                return Err("Only regular files inside the project can be read.".to_string());
+            // Open the final path component without following symlinks, then validate
+            // the opened handle itself. A metadata-check followed by Dir::open would
+            // leave a replacement race in which a symlink could be followed.
+            let mut options = OpenOptions::new();
+            options.read(true).follow(FollowSymlinks::No);
+            let file = parent_dir
+                .open_with(file_name, &options)
+                .map_err(|error| format!("Could not open the requested project file without following symlinks: {error}"))?;
+            let metadata = file
+                .metadata()
+                .map_err(|error| format!("Could not inspect the opened project file: {error}"))?;
+            if !metadata.is_file() {
+                return Err("Only regular files inside the project can be read; symlinks and other filesystem entries are blocked.".to_string());
             }
             if metadata.len() > MAX_FILE_READ_BYTES {
                 return Err(format!(
@@ -4102,9 +4110,6 @@ fn execute_tool_sync(
                     MAX_FILE_READ_BYTES / 1024
                 ));
             }
-            let file = parent_dir
-                .open(file_name)
-                .map_err(|error| format!("Could not open the requested project file: {error}"))?;
             let mut bytes = Vec::new();
             file.take(MAX_FILE_READ_BYTES + 1)
                 .read_to_end(&mut bytes)
