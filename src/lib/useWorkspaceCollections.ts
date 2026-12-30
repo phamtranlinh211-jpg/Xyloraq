@@ -5,6 +5,7 @@ import { invokeTyped } from "./tauriCommands";
 export function useWorkspaceCollections() {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [archivedConversations, setArchivedConversations] = useState<ConversationSummary[]>([]);
   const [attachments, setAttachments] = useState<AttachmentRecord[]>([]);
 
   const refreshConversations = useCallback(async () => {
@@ -12,6 +13,14 @@ export function useWorkspaceCollections() {
     if (!isTauri()) return [] as ConversationSummary[];
     const list = await invokeTyped(invoke, "list_conversations", { projectId: null });
     setConversations(list);
+    return list;
+  }, []);
+
+  const refreshArchivedConversations = useCallback(async () => {
+    const { invoke, isTauri } = await import("@tauri-apps/api/core");
+    if (!isTauri()) return [] as ConversationSummary[];
+    const list = await invokeTyped(invoke, "list_archived_conversations", { projectId: null });
+    setArchivedConversations(list);
     return list;
   }, []);
 
@@ -36,9 +45,12 @@ export function useWorkspaceCollections() {
     setProjects,
     conversations,
     setConversations,
+    archivedConversations,
+    setArchivedConversations,
     attachments,
     setAttachments,
     refreshConversations,
+    refreshArchivedConversations,
     refreshProjects,
     refreshAttachments,
   };

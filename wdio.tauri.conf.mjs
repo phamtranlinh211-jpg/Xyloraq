@@ -37,9 +37,9 @@ export const config = {
         autoInstallTauriDriver: true,
         // The manual workflow prepends and verifies the exact driver before WDIO starts.
         autoDownloadEdgeDriver: false,
-        captureBackendLogs: false,
-        captureFrontendLogs: false,
-        logLevel: "warn",
+        captureBackendLogs: true,
+        captureFrontendLogs: true,
+        logLevel: "info",
         commandTimeout: 30_000,
         startTimeout: 60_000,
       },

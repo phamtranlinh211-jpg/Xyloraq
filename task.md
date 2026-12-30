@@ -1,3 +1,90 @@
+## Phase 1 — WDIO desktop E2E harness repair (30/12/2026)
+
+- [x] Diagnosed the first latest-source E2E failure: WebDriverIO had no registered Tauri bridge, so the native command helper's direct `window.__TAURI_INTERNALS__` call failed with an invalid Origin header; this was a test-harness integration issue, not evidence of a conversation-management regression.
+- [x] Added `tauri-plugin-wdio = 2.0.0` as an optional Rust dependency behind Cargo feature `wdio`; native plugin registration is compiled only for the E2E build.
+- [x] Added the matching `@wdio/tauri-plugin@2.0.0` to the no-save E2E dependency install and conditionally load its frontend bridge only when `VITE_XYLORAQ_WDIO=true`. Release builds resolve a no-op stub instead.
+- [x] Added an isolated `wdio` capability containing `wdio:default`; regular builds explicitly select only the `default` capability. The E2E workflow enables `withGlobalTauri` and both capabilities through the temporary `TAURI_CONFIG` override.
+- [x] Replaced raw internal IPC in the E2E helper with the documented `browser.tauri.execute(({ core }) => core.invoke(...))` API.
+- [x] Updated the source-contract and UI-consistency guards for the new isolated workflow.
+- [x] Quality checks #52746364741 passed on source commit `56ca79e472019d95e3c303e0d09844cef79bd670`.
+- [~] Windows build #52746364739 on `56ca79e` is still running Rust unit/integration tests; no final result yet.
+- [~] Isolated desktop E2E #52746614771 on temporary validation branch `automation/tauri-e2e-plugin-validation-20261230` passed setup, Node/npm/Rust toolchain, `npm ci` and the pinned WDIO plugin install; the Windows Tauri binary is compiling with the WDIO feature. The test suite has not started and no E2E result is claimed.
+- [ ] Confirm E2E plugin-enabled Cargo build, WebView2 driver setup and full desktop suite. Keep Phase 1 in progress until a full E2E pass and manual UI/accessibility review.
+- [ ] Keep PR #11 draft and do not merge until acceptance gates are satisfied.
+
+**Security boundary:** The WDIO native plugin and its `wdio:default` capability are limited to feature-enabled E2E builds. They must not be included in normal release builds.
+
+## Phase 1 — Conversation Management: update 30/12/2026
+
+- [x] Source: Pin/Unpin, Rename, Archive/Restore, Lock/Unlock, Move-to-project and local Markdown export.
+- [x] Sidebar Pinned/Recent/Archived groups and per-conversation `...` menu.
+- [x] Backend read-only guards for locked/archived conversations; lock/archive reject active streaming responses.
+- [x] Backup/restore schema v10 validation keeps support for v6–v9 and validates the three new v10 columns.
+- [x] Menu/dialog motion and keyboard focus handling; Move submenu options now use `role="menuitem"` to make Arrow-key navigation include each destination.
+- [x] Windows E2E journey added for Pin, Rename, Lock + native write rejection, Move, Unpin, Markdown export, Archive/Restore and Delete. It also checks menu Escape/focus return, axe, and ArrowDown navigation into the Move submenu.
+- [x] E2E syntax check (`node --check`) is part of Quality and Windows workflows.
+- [x] Quality checks #52739740593 passed on `5d7a619eb2be84053ff1ccd2d32e3d1438ca47e9`: component tests, conversation-management source contracts, E2E syntax, aggregate source verifier and TypeScript/Vite production build.
+- [x] Windows build #52734663133 passed on earlier complete Phase 1 source commit `f5424bcd3703a303af164e93432b37c6e4a4f5a6`: Rust unit/integration tests, Clippy, Rust formatting, frontend build, NSIS/MSI packaging and installer artifact upload.
+- [x] Windows build #52738254512 on `320b362a2b7bf6a2201f9e4ba48692e222d22ae6` has passed Rust tests, Clippy, component tests and frontend build; Windows installer packaging is still in progress.
+- [~] Windows build #52739740479 on latest `5d7a619` passed source gates and Rustfmt and is running Rust unit/integration tests. No final Windows result yet.
+- [~] Manual Tauri E2E #52738434018 on the first isolated `windows-2022` validation branch built the binary, verified matching WebView2 EdgeDriver and started the suite, but has not returned a test result. It uses an earlier E2E snapshot and is not acceptance.
+- [~] Final E2E #52739845556 uses the latest source snapshot `5d7a619`; frontend build has passed and Tauri binary compilation is in progress. The suite itself has not started yet.
+- [ ] Manual UI acceptance and E2E pass on the latest source are still required before Phase 1 can be marked complete.
+- [ ] Do not merge draft PR #11 until the latest Windows build and final E2E results are confirmed.
+
+**Known boundaries:** Copy link remains disabled until a working deep-link/URI scheme and Windows handoff exist. Share is local Markdown export, not a public link. Lock is read-only editing protection, not encryption/password protection.
+
+
+## Phase 1 validation update — 30/12/2026
+
+- [x] Quality checks pass on commit `f5424bcd3703a303af164e93432b37c6e4a4f5a6`: UI/source consistency, conversation-management source contract + 9 unsafe fixtures, Agent/Skills/tool-gateway/provider/installer/release guards, aggregate verifier and `npm run build` (TypeScript + Vite). Run: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663083
+- [x] Windows source gates pass on the same commit, including conversation-management checks, Agent/Skills/installer/release guards and `Check Rust formatting`.
+- [~] Windows `Run Rust unit and integration tests` is still in progress after 5 minutes (run: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663133). No failure step/log was reported, but no pass result was received; stop waiting and leave this gate pending.
+- [ ] Remaining Windows steps (Clippy, frontend build inside Windows job, Tauri binary/installer packaging and artifact upload) are not yet verified for this commit.
+- [ ] Manual WebView2 interaction acceptance for menu placement, hover actions, keyboard focus, dialog transitions, pin/archive/move and persistent data is not yet performed.
+- [ ] Do not mark Phase 1 complete or merge draft PR #11 until the Windows job is complete and the interaction acceptance is done.
+
+
+## Phase 1 follow-up — CI/source integration
+
+- [x] Update the component test to render the hook-based Sidebar through React SSR instead of invoking the component function directly.
+- [x] Extract Sidebar keyboard resize calculation into `src/lib/sidebarResize.ts`; test arrow keys, Shift step, Home/End, min/max clamps and unsupported keys.
+- [x] Update the UI consistency source contracts to validate the new render/helper boundary without removing keyboard/pointer accessibility checks.
+- [x] Remove backdrop blur from the new conversation dialog so it does not introduce expensive paint work.
+- [x] Extend SQLite backup validation to recognize schema 10, preserve v6–v9, and verify all three v10 conversation columns before accepting a backup.
+- [x] Update Agent/Skills source guards to expect latest schema version 10 while retaining migrations and backup compatibility.
+- [~] Latest Quality checks #52733872867 and Windows build #52733872891 are running on source commit `0796760c138f9564a9e794deda3b62ea4b51f87a`; do not mark Phase 1 accepted until completed statuses, TypeScript build and Rust checks are confirmed.
+
+
+## Roadmap hiện hành — các đợt Codex-style Workspace
+
+- [ ] Đợt 1 — Conversation Management.
+- [ ] Đợt 2 — Agent + File Operations.
+- [ ] Đợt 3.1 — Real Desktop AI.
+- [ ] Đợt 3.2 — AI Mouse Runtime độc lập.
+- [ ] Đợt 3.3 — AI Mouse Viewer.
+- [ ] Đợt 3.4 — Security & Isolation.
+- [ ] Đợt 3.5 — Agent Integration.
+- [ ] Đợt 4 — Integrated Terminal + Git Workspace.
+- [ ] Đợt 5 — Animation System toàn ứng dụng.
+- [ ] Đợt 6 — Kiểm thử và nghiệm thu tổng thể sau khi hoàn tất các đợt 1–5.
+
+### Đợt 1 — Conversation Management (đang triển khai, branch `feature/conversation-management`)
+
+- [x] Migration SQLite v10 lưu `pinned_at`, `archived_at`, `locked_at`; có index cho danh sách pinned/archived.
+- [x] Backend list Pinned/Recent/Archived, pin/unpin, archive/restore, read-only lock/unlock, move-to-project.
+- [x] Ràng buộc read-only ở backend: chặn gửi/lưu/cập nhật message, rename và delete khi conversation bị khóa; từ chối lock/archive khi còn response streaming.
+- [x] Sidebar có Pinned/Recents/Archived, menu hành động theo từng conversation, submenu Move to project, rename/delete dialog.
+- [x] Export conversation ra Markdown với Save dialog và no-overwrite (`create_new`).
+- [x] Chat composer chuyển sang read-only khi conversation đang locked/archived.
+- [x] Menu/dialog có animation, focus return, Escape, Tab containment và phím điều hướng cho menu.
+- [x] Thêm source-contract checker + unsafe fixtures và nối vào Quality/Windows/aggregate source verifier.
+- [x] Thêm Rust migration assertion cho ba cột và hai index.
+
+**Chưa nghiệm thu:** Quality CI, Windows Cargo tests/Clippy, TypeScript/Vite build và giao diện WebView2 chưa chạy trên nhánh này. Không đánh dấu Đợt 1 hoàn thành cho đến khi CI và review tương tác thật đạt.
+
+**Giới hạn đã ghi nhận:** Copy link chưa khả dụng vì ứng dụng chưa có URI scheme/deep-link đã đăng ký, xử lý khi app chưa chạy và single-instance handoff. Mục này đang được hiển thị disabled; không tạo URL giả. Export/Share hiện là xuất snapshot Markdown cục bộ, chưa phải chia sẻ qua Internet.
+
 # Xyloraq — Task Tracker
 
 
@@ -3568,3 +3655,28 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Manual Tauri E2E workflow has not been dispatched; the source suite is present but no native WebView2 journey/session is confirmed.
 - [ ] Windows visual/accessibility acceptance (window sizes, 100/125/150% DPI, forced colors, keyboard/screen reader, tooltips and motion/performance) remains open.
 - [ ] The installers are explicitly unsigned (`NotSigned` in `START-HERE.txt`); Authenticode signing, protected signing environment and clean-VM/update/recovery acceptance remain release blockers.
+
+## Phase 1 — pending CI follow-up after WDIO harness integration (30/12/2026)
+
+- [x] WDIO native Rust plugin is optional behind the `wdio` Cargo feature and registered only in E2E builds.
+- [x] Frontend WDIO bridge is loaded only when `VITE_XYLORAQ_WDIO=true`.
+- [x] E2E-only Tauri capability is isolated from the normal `default` capability.
+- [x] E2E suite uses `browser.tauri.execute` for native IPC.
+- [x] Quality #52746364741 passed.
+- [x] Windows build #52746364739 passed Rustfmt, Rust tests, Clippy, component tests and TypeScript/Vite build.
+- [~] Windows installer packaging / SBOM / artifact upload: still running; not accepted yet.
+- [~] Desktop E2E #52746614771: Tauri binary and EdgeDriver setup passed; actual suite is running but its final result is not available yet. The active step's log endpoint currently returns BlobNotFound, so do not infer pass/fail.
+- [ ] Review E2E result and fix any reproducible test/application failures.
+- [ ] Complete Windows installer workflow and inspect uploaded artifacts if it succeeds.
+- [ ] Perform manual WebView2 UI/accessibility review.
+- [ ] Only after Phase 1 gates pass, proceed to Phase 2. Do not merge PR #11 without explicit approval.
+
+## Phase 1 Windows build follow-up — 30/12/2026 (rechecked during parallel work)
+
+- [x] Windows build #52746364739 completed successfully on `56ca79e472019d95e3c303e0d09844cef79bd670`. All 56 job steps completed successfully, including Rustfmt, Rust unit/integration tests, Clippy, frontend component tests, TypeScript/Vite build, NSIS/MSI installer build, SPDX SBOM generation, checksum manifest and installer artifact upload.
+- [x] Artifact `Xyloraq-v1.0.0-Windows-Installers` ID `18240200670` uploaded (18,530,801 bytes; expires 2027-01-13); digest `sha256:a3e8a713b22e7b8711a28d6486fa84ac3dd3b10042cf2ac2a221334a54981971`.
+- [!] Three Sigstore attestation steps (installer provenance and per-installer SBOM attestations) were skipped, not passed. This must remain visible as a release-evidence gap; the workflow itself succeeded because those steps were conditionally skipped.
+- [~] Desktop E2E #52746614771 remains in progress at the actual suite step. Tauri binary build, frontend bridge, pinned EdgeDriver download and PATH/version verification passed. No suite result is available yet.
+- [ ] Revisit Desktop E2E #52746614771 after parallel Đợt 2 work; inspect final result and screenshots/logs.
+- [ ] Phase 1 still requires full desktop E2E result and manual WebView2 visual/accessibility review before acceptance.
+

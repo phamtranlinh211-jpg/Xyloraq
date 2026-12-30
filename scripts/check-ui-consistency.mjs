@@ -398,7 +398,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && sidebar.includes('dataset.resizeStartWidth = String(expandedWidth)')
     && sidebar.includes('dataset.resizeStartX = String(event.clientX)')
     && sidebar.includes('startWidth + event.clientX - startX')
-    && sidebar.includes('event.key === "ArrowLeft"')
+    && sidebar.includes('getNextSidebarWidth(expandedWidth, event.key, event.shiftKey)')
+    && componentTests.includes('assert.match(sidebarResizeSource, /ArrowLeft/)')
     && styles.includes('.sidebar-resize-handle:focus-visible')
     && styles.includes('min-height: 24px;'),
     'Sidebar width must be clamped, persisted, keyboard/pointer operable and exposed as an accessible separator.');
@@ -584,8 +585,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && workspaceCollections.includes('invokeTyped(invoke, "list_attachments", {})')
     && app.includes('const [workspaceLoadStatus, setWorkspaceLoadStatus] = useState<"loading" | "ready" | "unavailable" | "error">("loading")')
     && app.includes('const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null)')
-    && app.includes('refreshProjects(),\n        refreshConversations(),\n        refreshAttachments(),')
+    && app.includes('refreshProjects(),\n        refreshConversations(),\n        refreshArchivedConversations(),\n        refreshAttachments(),')
     && app.includes('setConversations(conversationList);')
+    && app.includes('setArchivedConversations(archivedConversationList);')
+    && nativeRuntimeHook.includes('setArchivedConversations(archivedConversationList);')
     && app.includes('const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);')
     && app.includes('invokeTyped(invoke, "load_conversation", { conversationId: initialConversation.id })')
     && app.includes('setMessages(mapPersistedMessages(conversation));')
@@ -966,8 +969,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTestRuntime.includes("await rm(runtimeRoot")
     && componentTests.includes('test("TitleBar exposes named window controls')
     && componentTests.includes('test("Sidebar keeps collapsed navigation names')
-    && componentTests.includes('collapsedResizeHandle.props["aria-controls"], "main-sidebar"')
-    && componentTests.includes('resizeHandle.props.onKeyDown')
+    && componentTests.includes('assert.match(collapsedMarkup, /aria-controls="main-sidebar"/)')
+    && componentTests.includes('getNextSidebarWidth(256, "ArrowRight", false)')
+    && componentTests.includes('assert.deepEqual(calculatedWidths, [264, 232, 224, 360])')
+    && sidebar.includes('getNextSidebarWidth(expandedWidth, event.key, event.shiftKey)')
     && componentTests.includes('test("Search Palette labels its dialog')
     && componentTests.includes('test("Search Palette handles closed and no-result states')
     && componentTests.includes('test("Agent Tasks requires native runtime before exposing task controls')
@@ -1123,7 +1128,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !wdioE2eWorkflow.includes("push:")
     && !wdioE2eWorkflow.includes("pull_request:")
     && wdioE2eWorkflow.includes("npm run test:e2e")
-    && wdioE2eWorkflow.includes("cargo build --locked --manifest-path src-tauri/Cargo.toml")
+    && wdioE2eWorkflow.includes("npm run test:e2e:install")
+    && wdioE2eWorkflow.includes("npm exec --no -- wdio run wdio.tauri.conf.mjs")
+    && wdioE2eWorkflow.includes("cargo build --locked --features wdio --manifest-path src-tauri/Cargo.toml")
+    && wdioE2eWorkflow.includes('VITE_XYLORAQ_WDIO: "true"')
+    && wdioE2eWorkflow.includes("TAURI_CONFIG:")
     && wdioE2eWorkflow.includes("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9")
     && wdioE2eWorkflow.includes("Xyloraq-P5-Visual-Captures-")
     && wdioE2eWorkflow.includes("test-results/screenshots/"),
@@ -1538,8 +1547,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('.message-action-button:disabled'),
     'Chat must expose accessible copy/retry actions and replace a failed provider turn without duplicate context.');
   requireCheck(componentTests.includes("aria-valuemin")
-    && componentTests.includes('resizeHandle.props.onKeyDown')
-    && componentTests.includes('assert.deepEqual(calls.widths, [264, 232, 224, 360])'),
+    && componentTests.includes("getNextSidebarWidth")
+    && componentTests.includes('assert.deepEqual(calculatedWidths, [264, 232, 224, 360])')
+    && sidebar.includes('getNextSidebarWidth(expandedWidth, event.key, event.shiftKey)'),
     'Sidebar component contracts must cover the accessible separator and keyboard resize bounds.');
   requireCheck(styles.includes('.composer:focus-within { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }')
     && styles.includes('.context-icon {') && styles.includes('color: var(--accent-strong); background: var(--accent-soft);')

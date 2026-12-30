@@ -23,6 +23,7 @@ interface UseNativeRuntimeOptions {
   setWorkspaceLoadError: Dispatch<SetStateAction<string | null>>;
   setProjects: Dispatch<SetStateAction<ProjectRecord[]>>;
   setConversations: Dispatch<SetStateAction<ConversationSummary[]>>;
+  setArchivedConversations: Dispatch<SetStateAction<ConversationSummary[]>>;
   setAttachments: Dispatch<SetStateAction<AttachmentRecord[]>>;
   setActiveConversationId: Dispatch<SetStateAction<string | null>>;
   setActiveProjectId: Dispatch<SetStateAction<string | null>>;
@@ -40,6 +41,7 @@ export function useNativeRuntime({
   setWorkspaceLoadError,
   setProjects,
   setConversations,
+  setArchivedConversations,
   setAttachments,
   setActiveConversationId,
   setActiveProjectId,
@@ -88,14 +90,16 @@ export function useNativeRuntime({
         ) {
           onToast(`Agent recovery: ${recovery.interruptedTasks} interrupted tasks, ${recovery.unknownToolOutcomes} uncertain outcomes, ${recovery.unstartedActionsCancelled} unclaimed actions cancelled, ${recovery.pendingApprovalsCancelled} pending approvals cancelled. Review before continuing.`);
         }
-        const [projectList, conversationList, attachmentList] = await Promise.all([
+        const [projectList, conversationList, archivedConversationList, attachmentList] = await Promise.all([
           invokeTyped(invoke, "list_projects", {}),
           invokeTyped(invoke, "list_conversations", { projectId: null }),
+          invokeTyped(invoke, "list_archived_conversations", { projectId: null }),
           invokeTyped(invoke, "list_attachments", {}),
         ]);
         if (!active) return;
         setProjects(projectList);
         setConversations(conversationList);
+        setArchivedConversations(archivedConversationList);
         setAttachments(attachmentList);
         setWorkspaceLoadError(null);
         setWorkspaceLoadStatus("ready");
@@ -163,6 +167,7 @@ export function useNativeRuntime({
     setActiveProjectId,
     setAttachments,
     setConversations,
+    setArchivedConversations,
     setMessages,
     setProjects,
     setProviderStatus,

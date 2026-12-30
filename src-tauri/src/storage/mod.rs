@@ -18,7 +18,7 @@ use sqlx::{
 use tokio::sync::OnceCell;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
-const LATEST_SCHEMA_VERSION: i64 = 9;
+const LATEST_SCHEMA_VERSION: i64 = 10;
 const MAX_DATABASE_BACKUP_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize)]
@@ -401,6 +401,26 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
             "agent_skill_activations",
             "agent_skill_reference_loads",
         ],
+        10 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+        ],
         _ => return Err("The backup uses an unsupported Xyloraq schema version.".to_string()),
     };
 
@@ -415,6 +435,22 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
         if exists != 1 {
             let _ = connection.close().await;
             return Err(format!("The backup is missing required table '{table}'."));
+        }
+    }
+
+    if schema_version >= 10 {
+        let conversation_columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('conversations')")
+                .fetch_all(&mut connection)
+                .await
+                .map_err(|error| format!("Could not verify conversation schema: {error}"))?;
+        for column in ["pinned_at", "archived_at", "locked_at"] {
+            if !conversation_columns.iter().any(|name| name == column) {
+                let _ = connection.close().await;
+                return Err(format!(
+                    "The schema 10 backup is missing conversation column '{column}'."
+                ));
+            }
         }
     }
 
@@ -1316,6 +1352,31 @@ mod tests {
         assert!(tables.iter().any(|name| name == "messages"));
         assert!(tables.iter().any(|name| name == "attachments"));
         assert!(tables.iter().any(|name| name == "task_checkpoints"));
+
+        let conversation_columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('conversations')")
+                .fetch_all(pool)
+                .await
+                .expect("conversation columns should be readable");
+        for column in ["pinned_at", "archived_at", "locked_at"] {
+            assert!(
+                conversation_columns.iter().any(|name| name == column),
+                "conversation migration should add the {column} column"
+            );
+        }
+
+        let management_indexes: Vec<String> = sqlx::query_scalar(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_conversations_%' ORDER BY name",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("conversation management indexes should be readable");
+        assert!(management_indexes
+            .iter()
+            .any(|name| name == "idx_conversations_pinned"));
+        assert!(management_indexes
+            .iter()
+            .any(|name| name == "idx_conversations_archived"));
         pool.close().await;
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));

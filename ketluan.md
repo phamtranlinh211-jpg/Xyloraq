@@ -1,3 +1,102 @@
+## Phase 1 — WDIO E2E harness correction (30/12/2026)
+
+The first Windows 2022 desktop E2E reached the suite but failed because the app did not include WebdriverIO's Tauri plugin. Its tests invoked internal Tauri IPC directly from `browser.execute`, triggering an invalid Origin header, while the service reported that the plugin was unavailable. Treat this as an E2E harness integration failure, not a confirmed functional failure in Conversation Management.
+
+The harness has now been corrected on `feature/conversation-management`:
+- Rust `tauri-plugin-wdio 2.0.0` is an optional dependency behind Cargo feature `wdio`; native plugin registration is gated by that feature.
+- Frontend `@wdio/tauri-plugin 2.0.0` loads only when `VITE_XYLORAQ_WDIO=true`; normal builds use a no-op alias.
+- The `wdio` capability grants `wdio:default`, while normal Tauri configuration explicitly allows only `default`.
+- The E2E workflow passes a temporary `TAURI_CONFIG` override with `withGlobalTauri` and both capabilities, builds with `--features wdio`, and calls native commands via the documented `browser.tauri.execute` API.
+- Source/quality checks were adjusted to require these boundaries.
+
+**Verification:** Quality #52746364741 passed on `56ca79e472019d95e3c303e0d09844cef79bd670`. Windows build #52746364739 remains in Rust tests. Isolated E2E #52746614771 has completed setup, frontend dependency install and the WDIO plugin install; the feature-enabled Windows Tauri binary is currently compiling. The actual E2E suite has not yet started, so Phase 1 remains in progress. Manual review is also still pending.
+
+Links:
+- Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364741
+- Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364739
+- E2E validation: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746614771
+- PR #11 (draft): https://github.com/phamtranlinh211-jpg/Xyloraq/pull/11
+
+## Phase 1 — Conversation Management: latest status (30/12/2026)
+
+### Implemented
+Conversation pinning, renaming, archive/restore, read-only locking, project movement and Markdown export are implemented in the native workspace backend and Sidebar. The Chat composer reflects lock/archive state, and the backend independently blocks writes. SQLite schema v10 and backup validation preserve older supported backup versions. Sidebar menus/dialogs include animation, Escape/focus return, arrow navigation and reduced-motion support. Move-to-project destinations now carry menuitem semantics so keyboard navigation can reach them.
+
+The Windows E2E journey covers the actual user actions and native persistence boundary. It also checks Copy link remains disabled, menu focus/Escape, the Move submenu axe/ArrowDown path and Delete persistence.
+
+### Verified
+- Quality #52739740593 **passed** on `5d7a619eb2be84053ff1ccd2d32e3d1438ca47e9`, including component tests, source guards, E2E JavaScript syntax, aggregate verifier and TypeScript/Vite build.
+- Earlier Windows build #52734663133 **passed** on `f5424bcd3703a303af164e93432b37c6e4a4f5a6`, including Rust tests, Clippy, Rustfmt, frontend build, installer packaging and artifact upload.
+- Windows build #52738254512 on `320b362` has passed Rust tests, Clippy, component tests and frontend build; installer packaging remains in progress.
+- The previous WebView2 issue occurred before the suite started on the earlier runner. E2E workflow is now pinned to `windows-2022` with frontend/backend diagnostics enabled. A Windows 2022 run has successfully built the Tauri binary and verified the matching EdgeDriver.
+
+### Pending
+- Latest Windows build #52739740479 on `5d7a619` has passed source gates and Rustfmt; Rust unit/integration tests are still running.
+- The first Windows 2022 E2E run #52738434018 started the suite but has not returned a result. It uses an earlier source snapshot and is not counted as acceptance.
+- The final E2E run #52739845556 uses the latest source snapshot; frontend build is complete and Tauri binary compilation is in progress. The WDIO suite has not started yet.
+- Manual WebView2 UI/accessibility review remains pending.
+- PR #11 is still draft; `main` is unchanged.
+
+**Phase 1 remains IN PROGRESS.** The frontend/source gates are green. Rust tests/Clippy and an installer build have passed on earlier complete Phase 1 snapshots, but the latest native Windows and final E2E runs still need final results before merge or starting Phase 2.
+
+Links:
+- PR #11: https://github.com/phamtranlinh211-jpg/Xyloraq/pull/11
+- Latest Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52739740593
+- Latest Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52739740479
+- Final E2E: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52739845556
+
+
+## Phase 1 validation status — 30/12/2026
+
+### Confirmed
+- Quality checks run #52734663083 passed on commit `f5424bcd3703a303af164e93432b37c6e4a4f5a6`. This includes the source/test guards, all existing Agent/Skills/provider/installer/release checks, aggregate source verification and the TypeScript + Vite production build.
+- Windows build run #52734663133 on the same commit passed the source gates and Rust formatting, including `Check Rust formatting`.
+- The prior Rustfmt failure was fixed by formatting the schema-v10 backup validation and the new conversation-management backend handlers; the latest Windows run passed that formatter step.
+
+### Still pending — not a pass
+- Windows `Run Rust unit and integration tests` remained in progress for more than five minutes. No failing step or useful test log was returned. Waiting was stopped; do not infer that the tests passed.
+- Clippy, Windows-specific frontend/Tauri packaging and installer artifact upload have not been confirmed for the current commit.
+- Manual testing in Windows WebView2 of the Pinned/Recent/Archived groups, menu placement, submenu, keyboard access, dialogs, read-only lock and persistence after restart has not been performed.
+- The draft PR #11 remains unmerged; `main` is unchanged.
+
+**Phase 1 status remains IN PROGRESS.** Source implementation is present on `feature/conversation-management`; frontend Quality is green, but native Windows/Rust and manual UI acceptance remain outstanding. Latest validated Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663083. Latest Windows run: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663133.
+
+
+## Đợt 1 — CI follow-up (30/12/2026)
+
+Các vòng CI đầu đã phát hiện test cũ gọi Sidebar có React hooks như hàm thuần và UI source guards vẫn ràng buộc vào cách test/resize trước đây. Đã sửa bằng cách render Sidebar qua React SSR, trích phép tính resize bàn phím thành helper thuần, bổ sung test Arrow/Shift/Home/End/min/max và cập nhật source checker theo ranh giới mới. Đồng thời bỏ backdrop blur ở dialog để tránh chi phí vẽ không cần thiết.
+
+Việc thêm schema 10 còn đòi hỏi tương thích backup/restore: validator hiện giữ nguyên support schema 6–9, thêm schema 10 và kiểm tra đủ cột `pinned_at`, `archived_at`, `locked_at` trước khi chấp nhận backup v10. Các guard Agent/Skills được cập nhật theo schema mới; không xóa các migration cũ.
+
+**Trạng thái hiện tại:** Phase 1 source đã được tích hợp trên nhánh riêng `feature/conversation-management`; draft PR #11 vẫn chưa merge. Quality checks #52733872867 và Windows build #52733872891 đang chạy trên commit `0796760c138f9564a9e794deda3b62ea4b51f87a`. Chưa xác nhận pass TypeScript/Vite build, Cargo tests/Clippy hoặc Windows installer. Những vòng CI trước thất bại tại các component/source guards cũ đã được phân tích và sửa; không dùng các thất bại cũ làm kết luận cho commit mới.
+
+
+## Đợt 1 — Conversation Management: source implementation (30/12/2026)
+
+Đã bắt đầu triển khai trên nhánh riêng `feature/conversation-management`, không thay đổi `main`.
+
+### Source đã được cập nhật
+
+- SQLite schema v10 thêm `pinned_at`, `archived_at`, `locked_at` và hai partial indexes.
+- Native workspace backend và Tauri IPC có thao tác liệt kê Archived, pin/unpin, archive/restore, lock/unlock, move-to-project và export Markdown.
+- Conversation thường được sắp xếp Pinned trước Recent; Archived được liệt kê riêng.
+- Lock hiện là **read-only lock**, không phải mã hóa hoặc password protection: backend từ chối thêm/cập nhật message, rename và delete trong khi khóa. Lock/archive không được bật nếu response vẫn streaming.
+- Export Markdown ghi file mới bằng `create_new`, flush và sync; không ghi đè file hiện hữu.
+- Sidebar có menu thao tác theo conversation, các nhóm Pinned/Recent/Archived, move-project submenu, rename/delete dialog. Menu/dialog có animation, keyboard handling, Escape, focus return và Tab containment.
+- Chat composer nhận trạng thái locked/archived và chặn thao tác gửi/retry ở UI; backend cũng có guard độc lập.
+- Thêm source contract checker và unsafe fixtures; đăng ký trong Quality, Windows build và aggregate source verifier. Thêm Rust test assertion cho cột/index migration.
+
+### Hạn chế/điểm chưa hoàn thành
+
+- **Copy link:** chưa triển khai. Cần đăng ký URI scheme/deep-link cho installer, xác thực đường dẫn conversation, xử lý app khởi chạy từ URI và single-instance handoff trên Windows. Hiện nút được disable với lý do; không copy URL giả.
+- **Share:** hiện xuất snapshot Markdown về file local; chưa có dịch vụ chia sẻ/link công khai.
+- **Lock:** chỉ là khóa chỉnh sửa cục bộ, không bảo vệ nội dung bằng mật khẩu/mã hóa.
+- Menu/animation/focus vẫn cần chạy và xem trực tiếp trong WebView2 Windows.
+
+### Trạng thái xác minh
+
+Mới xác nhận các thay đổi source và commit trên branch qua GitHub. **Chưa chạy hoặc xác nhận pass** source checker, component tests, Rust migration tests, Cargo fmt/test/Clippy, TypeScript/Vite build, Windows build hay manual WebView2. Đợt 1 vẫn là **in progress**, chưa merge vào `main`, chưa nghiệm thu.
+
 ## Xác nhận Windows CI và bộ cài Xyloraq 1.0.0 (30/12/2026)
 
 Đã hoàn tất một lượt CI đầy đủ trên commit `a1f9088b84b3cf3715d8b735c69229622ab1b86a`.
@@ -3351,3 +3450,25 @@ Da sua hai assertion: cap backslash `\\\\` render thanh mot dau backslash litera
 ## P7.3 — Sua source guard phu thuoc cach xuong dong CSS
 
 Da chinh source guard: kiem tra selector message-actions, width/background va selector button/27px hit area bang cac dieu kien doc lap, khong yeu cau cac thuoc tinh nam tren cung mot dong. Khong doi CSS runtime.
+
+## Phase 1 — WDIO plugin integration: latest CI observation (30/12/2026)
+
+Verified against GitHub Actions after the WDIO harness correction:
+
+- Quality #52746364741 completed successfully.
+- Windows build #52746364739 has passed all source gates, Rust formatting, Rust unit/integration tests, Clippy, UI component tests and TypeScript/Vite production build. The Windows installer build step is still running; packaging, SBOM and artifact upload are not yet confirmed.
+- Desktop E2E #52746614771 has successfully installed the pinned WDIO packages, built the frontend with the E2E bridge, compiled the Windows Tauri binary with the optional WDIO plugin, downloaded the matching WebView2 EdgeDriver and verified its PATH/version.
+- The actual desktop E2E suite is now running. At the latest check, that step remained in progress and the job log endpoint returned BlobNotFound while the step was active. This is **pending**, not a pass or a confirmed failure. Do not wait indefinitely or infer test success.
+- The backend registration is present behind `#[cfg(feature = "wdio")]`, and the workflow builds with `--features wdio`; the production default capability remains separate from the WDIO-only capability.
+
+Links:
+- Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364741
+- Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364739
+- Desktop E2E: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746614771
+
+**Phase 1 remains IN PROGRESS.** Wait for the E2E suite and installer packaging to finish before claiming acceptance. Manual visual review is still outstanding; PR #11 remains Draft and main is unchanged.
+
+## Phase 1 Windows build result — 30/12/2026
+
+Windows build #52746364739 is now **success** on source commit `56ca79e472019d95e3c303e0d09844cef79bd670`. Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build, NSIS/MSI installers, SPDX SBOM, checksum manifest and artifact upload all passed. Uploaded artifact `Xyloraq-v1.0.0-Windows-Installers` (ID `18240200670`, 18,530,801 bytes, SHA-256 `a3e8a713b22e7b8711a28d6486fa84ac3dd3b10042cf2ac2a221334a54981971`). Installer provenance and two per-installer SBOM attestation steps were **skipped**, not successful; keep that release evidence gap explicit. Desktop E2E #52746614771 has compiled the WDIO-enabled Tauri binary and pinned EdgeDriver successfully but is still running the suite. Phase 1 is not accepted yet.
+

@@ -30,6 +30,8 @@ import { stripPromptAttachmentMarkup } from "../lib/promptAttachments";
 interface ChatWorkspaceProps {
   messages: ChatMessage[];
   conversationTitle: string;
+  conversationReadOnly: boolean;
+  readOnlyReason: string | null;
   projectName: string | null;
   mode: WorkMode;
   motionPreference: MotionPreference;
@@ -62,6 +64,8 @@ const modes = workModeMenuOptions;
 export default function ChatWorkspace({
   messages,
   conversationTitle,
+  conversationReadOnly,
+  readOnlyReason,
   projectName,
   mode,
   motionPreference,
@@ -116,6 +120,10 @@ export default function ChatWorkspace({
   }
 
   async function retryMessage(content: string, assistantMessageId: string) {
+    if (conversationReadOnly) {
+      onToast(readOnlyReason ?? "This conversation is read-only. Unlock or restore it before retrying.");
+      return;
+    }
     if (!selectedModel || isStreaming || retryingMessageId) {
       if (!selectedModel) onToast("Choose a connected model before retrying this response.");
       return;
@@ -216,6 +224,10 @@ export default function ChatWorkspace({
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     const value = draft.trim();
+    if (conversationReadOnly) {
+      onToast(readOnlyReason ?? "This conversation is read-only. Unlock or restore it before sending a message.");
+      return;
+    }
     if (!value || isStreaming || isSubmitting) return;
     if (!selectedModel) {
       onToast("Choose an available model first. Connect a provider account or refresh its catalog in Accounts.");
@@ -399,8 +411,9 @@ export default function ChatWorkspace({
             ref={textareaRef}
             value={draft}
             rows={1}
-            placeholder="Message Xyloraq..."
+            placeholder={conversationReadOnly ? "This conversation is read-only" : "Message Xyloraq..."}
             aria-label="Message Xyloraq"
+            disabled={conversationReadOnly || isStreaming || isSubmitting}
             onChange={(event) => {
               setDraft(event.target.value);
             }}
@@ -418,7 +431,7 @@ export default function ChatWorkspace({
                   aria-expanded={actionMenuOpen}
                   aria-controls="xyloraq-workspace-action-menu"
                   title={isImportingAttachments ? "Adding files to prompt…" : "Import local files or open a workspace tool"}
-                  disabled={isImportingAttachments}
+                  disabled={isImportingAttachments || conversationReadOnly}
                   onClick={() => {
                     setActionMenuOpen((open) => !open);
                     setModelMenuOpen(false);
@@ -628,13 +641,13 @@ export default function ChatWorkspace({
             </div>
 
             <div className="composer-tools-right">
-              <span className="composer-hint">Enter to send · Shift + Enter for new line</span>
+              <span className="composer-hint">{conversationReadOnly ? (readOnlyReason ?? "Read-only conversation") : "Enter to send · Shift + Enter for new line"}</span>
               {isStreaming ? (
                 <button type="button" className="send-button stop-send-button" onClick={onStop} aria-label="Stop response" title="Stop response">
                   <Square size={13} fill="currentColor" />
                 </button>
               ) : (
-                <button type="submit" className="send-button" disabled={!draft.trim() || !selectedModel || isSubmitting} aria-label="Send message" title={selectedModel ? "Send message" : "Select a model first"}>
+                <button type="submit" className="send-button" disabled={conversationReadOnly || !draft.trim() || !selectedModel || isSubmitting} aria-label="Send message" title={selectedModel ? "Send message" : "Select a model first"}>
                   <ArrowUp size={18} strokeWidth={2.3} />
                 </button>
               )}

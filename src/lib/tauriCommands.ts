@@ -92,6 +92,12 @@ export interface TauriCommandMap {
   set_default_provider_account: { args: { provider: string; accountId: string }; result: void };
   list_projects: { args: NoArgs; result: ProjectRecord[] };
   list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] };
+  list_archived_conversations: { args: { projectId: string | null }; result: ConversationSummary[] };
+  set_conversation_pinned: { args: { conversationId: string; pinned: boolean }; result: void };
+  set_conversation_archived: { args: { conversationId: string; archived: boolean }; result: void };
+  set_conversation_locked: { args: { conversationId: string; locked: boolean }; result: void };
+  move_conversation_to_project: { args: { conversationId: string; projectId: string | null }; result: void };
+  export_conversation_markdown: { args: { conversationId: string }; result: string | null };
   list_attachments: { args: NoArgs; result: AttachmentRecord[] };
   choose_project_folder: { args: NoArgs; result: WorkspaceFolder | null };
   create_project: { args: { name: string; rootPath: string; instructions: string | null }; result: ProjectRecord };

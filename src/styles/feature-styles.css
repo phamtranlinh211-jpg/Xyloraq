@@ -1465,3 +1465,7 @@
 @media (forced-colors: active) {
   .ui-tooltip-content { border: 1px solid CanvasText; background: Canvas; color: CanvasText; box-shadow: none; }
 }
+
+
+.sidebar-conversation-row .sidebar-conversation span { font-size: var(--type-metadata); }
+.sidebar-conversation-title { font-size: var(--type-metadata); }

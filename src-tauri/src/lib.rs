@@ -628,7 +628,11 @@ fn cancel_openai_request(
 pub fn run() {
     let provider_state = ProviderState::new().expect("failed to initialize Xyloraq provider state");
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "wdio")]
+    let builder = builder.plugin(tauri_plugin_wdio::init());
+
+    let app = builder
         .manage(provider_state)
         .manage(agent::AgentRunManager::default())
         .manage(computer::ComputerState::default())
@@ -709,6 +713,12 @@ pub fn run() {
             workspace::mark_project_opened,
             workspace::delete_project,
             workspace::list_conversations,
+            workspace::list_archived_conversations,
+            workspace::set_conversation_pinned,
+            workspace::set_conversation_archived,
+            workspace::set_conversation_locked,
+            workspace::move_conversation_to_project,
+            workspace::export_conversation_markdown,
             workspace::create_conversation,
             workspace::load_conversation,
             workspace::rename_conversation,

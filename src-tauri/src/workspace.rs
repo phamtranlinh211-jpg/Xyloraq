@@ -147,6 +147,9 @@ pub struct ConversationSummary {
     pub title: String,
     pub created_at: i64,
     pub updated_at: i64,
+    pub pinned_at: Option<i64>,
+    pub archived_at: Option<i64>,
+    pub locked_at: Option<i64>,
     pub message_count: i64,
     pub preview: Option<String>,
 }
@@ -609,8 +612,8 @@ pub async fn list_conversations(
 ) -> Result<Vec<ConversationSummary>, String> {
     let pool = db.pool().await?;
 
-    const PROJECT_CONVERSATIONS_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.project_id = ? ORDER BY c.updated_at DESC LIMIT 200";
-    const ALL_CONVERSATIONS_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c ORDER BY c.updated_at DESC LIMIT 200";
+    const PROJECT_CONVERSATIONS_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, c.pinned_at, c.archived_at, c.locked_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.project_id = ? AND c.archived_at IS NULL ORDER BY (c.pinned_at IS NOT NULL) DESC, c.pinned_at DESC, c.updated_at DESC LIMIT 200";
+    const ALL_CONVERSATIONS_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, c.pinned_at, c.archived_at, c.locked_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.archived_at IS NULL ORDER BY (c.pinned_at IS NOT NULL) DESC, c.pinned_at DESC, c.updated_at DESC LIMIT 200";
 
     if let Some(project_id) = project_id {
         validate_id(&project_id, "project ID")?;
@@ -625,6 +628,222 @@ pub async fn list_conversations(
             .await
             .map_err(db_error)
     }
+}
+
+#[tauri::command]
+pub async fn list_archived_conversations(
+    db: State<'_, DatabaseState>,
+    project_id: Option<String>,
+) -> Result<Vec<ConversationSummary>, String> {
+    let pool = db.pool().await?;
+    const PROJECT_ARCHIVED_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, c.pinned_at, c.archived_at, c.locked_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.project_id = ? AND c.archived_at IS NOT NULL ORDER BY c.archived_at DESC, c.updated_at DESC LIMIT 200";
+    const ALL_ARCHIVED_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, c.pinned_at, c.archived_at, c.locked_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.archived_at IS NOT NULL ORDER BY c.archived_at DESC, c.updated_at DESC LIMIT 200";
+    if let Some(project_id) = project_id {
+        validate_id(&project_id, "project ID")?;
+        sqlx::query_as::<_, ConversationSummary>(PROJECT_ARCHIVED_QUERY)
+            .bind(project_id)
+            .fetch_all(pool)
+            .await
+            .map_err(db_error)
+    } else {
+        sqlx::query_as::<_, ConversationSummary>(ALL_ARCHIVED_QUERY)
+            .fetch_all(pool)
+            .await
+            .map_err(db_error)
+    }
+}
+
+#[tauri::command]
+pub async fn set_conversation_pinned(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+    pinned: bool,
+) -> Result<(), String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let now = now_ms();
+    let result = sqlx::query("UPDATE conversations SET pinned_at = CASE WHEN ? THEN COALESCE(pinned_at, ?) ELSE NULL END, updated_at = ? WHERE id = ?")
+        .bind(pinned)
+        .bind(now)
+        .bind(now)
+        .bind(conversation_id)
+        .execute(db.pool().await?)
+        .await
+        .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Conversation not found.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_conversation_archived(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+    archived: bool,
+) -> Result<(), String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let result = sqlx::query(
+        "UPDATE conversations SET archived_at = CASE WHEN ? THEN COALESCE(archived_at, ?) ELSE NULL END, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id AND status = 'streaming'))",
+    )
+    .bind(archived)
+    .bind(now)
+    .bind(now)
+    .bind(&conversation_id)
+    .bind(archived)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM conversations WHERE id = ?")
+            .bind(&conversation_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+        if exists == 0 {
+            return Err("Conversation not found.".to_string());
+        }
+        return Err("Stop the active response before archiving this conversation.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_conversation_locked(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+    locked: bool,
+) -> Result<(), String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let result = sqlx::query(
+        "UPDATE conversations SET locked_at = CASE WHEN ? THEN COALESCE(locked_at, ?) ELSE NULL END, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id AND status = 'streaming'))",
+    )
+    .bind(locked)
+    .bind(now)
+    .bind(now)
+    .bind(&conversation_id)
+    .bind(locked)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM conversations WHERE id = ?")
+            .bind(&conversation_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+        if exists == 0 {
+            return Err("Conversation not found.".to_string());
+        }
+        return Err("Stop the active response before locking this conversation.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn move_conversation_to_project(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+    project_id: Option<String>,
+) -> Result<(), String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let pool = db.pool().await?;
+    if let Some(project_id) = project_id.as_deref() {
+        validate_id(project_id, "project ID")?;
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM projects WHERE id = ?")
+            .bind(project_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+        if exists == 0 {
+            return Err("The destination project no longer exists.".to_string());
+        }
+    }
+    let result =
+        sqlx::query("UPDATE conversations SET project_id = ?, updated_at = ? WHERE id = ?")
+            .bind(project_id)
+            .bind(now_ms())
+            .bind(conversation_id)
+            .execute(pool)
+            .await
+            .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Conversation not found.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn export_conversation_markdown(
+    db: State<'_, DatabaseState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+    conversation_id: String,
+) -> Result<Option<String>, String> {
+    diagnostics.track_async("workspace", "conversation_export", async {
+        validate_id(&conversation_id, "conversation ID")?;
+        let pool = db.pool().await?;
+        let conversation = fetch_conversation_summary(pool, &conversation_id).await?;
+        let messages = sqlx::query_as::<_, MessageRecord>(
+            "SELECT id, conversation_id, role, content, status, model, error_message, created_at, updated_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, id ASC",
+        )
+        .bind(&conversation_id)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+
+        let safe_title = conversation.title.chars().map(|ch| {
+            if ch.is_ascii_alphanumeric() || matches!(ch, ' ' | '-' | '_') { ch } else { '-' }
+        }).collect::<String>();
+        let file_name = format!("{}.md", safe_title.trim().trim_matches('-').replace(' ', "-"));
+        let export_name = if file_name == ".md" { String::from("conversation.md") } else { file_name };
+        let selected = tauri::async_runtime::spawn_blocking(move || {
+            rfd::FileDialog::new()
+                .set_title("Export Xyloraq conversation")
+                .set_file_name(&export_name)
+                .add_filter("Markdown", &["md"])
+                .save_file()
+        })
+        .await
+        .map_err(|error| format!("Conversation export dialog failed: {error}"))?;
+        let Some(path) = selected else { return Ok(None); };
+
+        let mut markdown = format!("# {}\n\n", conversation.title);
+        if let Some(project_id) = conversation.project_id.as_deref() {
+            markdown.push_str(&format!("Project ID: {}\n\n", project_id));
+        }
+        markdown.push_str("---\n\n");
+        for message in messages {
+            let role = if message.role == "user" { "You" } else { "Xyloraq" };
+            markdown.push_str(&format!("## {}\n\n", role));
+            markdown.push_str(&message.content);
+            markdown.push_str("\n\n");
+            if let Some(error) = message.error_message {
+                markdown.push_str(&format!("> Response status: {}\n> {}\n\n", message.status, error));
+            }
+            markdown.push_str("---\n\n");
+        }
+
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .map_err(|error| {
+                if error.kind() == std::io::ErrorKind::AlreadyExists {
+                    "The selected export file already exists. Choose a new file name; Xyloraq will not overwrite it.".to_string()
+                } else {
+                    format!("Could not create the Markdown export: {error}")
+                }
+            })?;
+        if let Err(error) = file.write_all(markdown.as_bytes()).and_then(|_| file.flush()).and_then(|_| file.sync_all()) {
+            drop(file);
+            let _ = fs::remove_file(&path);
+            return Err(format!("Could not finish the Markdown export: {error}"));
+        }
+        Ok(Some(path.to_string_lossy().into_owned()))
+    }).await
 }
 
 #[tauri::command]
@@ -664,7 +883,7 @@ async fn fetch_conversation_summary(
     conversation_id: &str,
 ) -> Result<ConversationSummary, String> {
     sqlx::query_as::<_, ConversationSummary>(
-        "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.id = ?",
+        "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, c.pinned_at, c.archived_at, c.locked_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.id = ?",
     )
     .bind(conversation_id)
     .fetch_one(pool)
@@ -702,7 +921,7 @@ pub async fn rename_conversation(
 ) -> Result<(), String> {
     validate_id(&conversation_id, "conversation ID")?;
     let title = validate_text(&title, "Conversation title", MAX_TITLE_CHARS)?;
-    let result = sqlx::query("UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?")
+    let result = sqlx::query("UPDATE conversations SET title = ?, updated_at = ? WHERE id = ? AND locked_at IS NULL AND archived_at IS NULL")
         .bind(title)
         .bind(now_ms())
         .bind(conversation_id)
@@ -710,7 +929,7 @@ pub async fn rename_conversation(
         .await
         .map_err(db_error)?;
     if result.rows_affected() == 0 {
-        return Err("Conversation not found.".to_string());
+        return Err("Conversation not found, archived, or locked read-only.".to_string());
     }
     Ok(())
 }
@@ -721,13 +940,15 @@ pub async fn delete_conversation(
     conversation_id: String,
 ) -> Result<(), String> {
     validate_id(&conversation_id, "conversation ID")?;
-    let result = sqlx::query("DELETE FROM conversations WHERE id = ?")
+    let result = sqlx::query("DELETE FROM conversations WHERE id = ? AND locked_at IS NULL")
         .bind(conversation_id)
         .execute(db.pool().await?)
         .await
         .map_err(db_error)?;
     if result.rows_affected() == 0 {
-        return Err("Conversation not found.".to_string());
+        return Err(
+            "Conversation not found or locked read-only. Unlock it before deleting.".to_string(),
+        );
     }
     Ok(())
 }
@@ -754,6 +975,25 @@ pub async fn save_message(
     let now = now_ms();
     let pool = db.pool().await?;
     let mut transaction = pool.begin().await.map_err(db_error)?;
+    let conversation_state: Option<(Option<i64>, Option<i64>)> =
+        sqlx::query_as("SELECT locked_at, archived_at FROM conversations WHERE id = ?")
+            .bind(&input.conversation_id)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(db_error)?;
+    let Some((locked_at, archived_at)) = conversation_state else {
+        return Err("Conversation not found.".to_string());
+    };
+    if locked_at.is_some() {
+        return Err(
+            "This conversation is locked read-only. Unlock it before sending messages.".to_string(),
+        );
+    }
+    if archived_at.is_some() {
+        return Err(
+            "This conversation is archived. Restore it before sending messages.".to_string(),
+        );
+    }
 
     let result = sqlx::query(
         "INSERT INTO messages (id, conversation_id, role, content, status, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET content = excluded.content, status = excluded.status, model = excluded.model, updated_at = excluded.updated_at WHERE messages.conversation_id = excluded.conversation_id",
@@ -809,7 +1049,7 @@ pub async fn update_message(
         return Err("Message content exceeds the 2 MB storage limit.".to_string());
     }
     let error_message = error_message.map(|value| value.chars().take(2000).collect::<String>());
-    let result = sqlx::query("UPDATE messages SET content = ?, status = ?, error_message = ?, updated_at = ? WHERE id = ?")
+    let result = sqlx::query("UPDATE messages SET content = ?, status = ?, error_message = ?, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = messages.conversation_id AND c.locked_at IS NULL AND c.archived_at IS NULL)")
         .bind(content)
         .bind(status)
         .bind(error_message)
@@ -819,7 +1059,9 @@ pub async fn update_message(
         .await
         .map_err(db_error)?;
     if result.rows_affected() == 0 {
-        return Err("Message not found.".to_string());
+        return Err(
+            "Message not found or its conversation is locked read-only/archived.".to_string(),
+        );
     }
     Ok(())
 }
