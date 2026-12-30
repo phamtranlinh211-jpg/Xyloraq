@@ -2,6 +2,12 @@ name: Manual Tauri E2E
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - automation/tauri-e2e-phase1-validation-20261230
+    paths:
+      - .e2e-trigger
+      - .github/workflows/tauri-e2e.yml
 
 permissions:
   contents: read
