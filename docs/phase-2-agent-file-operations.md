@@ -40,7 +40,8 @@ Do not add arbitrary shell execution as a shortcut. Do not allow the model to si
 - Approval summary must include relative path, current hash, proposed hash and byte-size delta. The approval UI should expose a bounded before/after view and a unified-diff preview, not silently hide the replacement.
 - Execution stages a same-directory temporary file using create-new semantics, writes and syncs it, rechecks the expected SHA-256, then uses capability-relative same-directory rename. Rename errors are recorded as uncertain so the UI does not report a definite failure or invite blind retry.
 - Recheck write permission at proposal/claim time and recheck the content hash immediately before replacement. Never retry automatically after an uncertain write. A final external-writer race between the last hash check and the rename system call is not a kernel-level compare-and-swap and remains a hardening caveat.
-- Rust tests have been added for successful replacement, stale hash, traversal, symlink (Unix), sensitive path, directory/missing target and oversized content. Test execution, concurrent-writer simulation and permission-revocation integration coverage remain outstanding.
+- Rust tests have been added for successful replacement, stale hash, traversal, symlink (Unix), sensitive path, directory/missing target, oversized current/proposed content, invalid UTF-8, and the strict write-only tool schema.
+- SQLite integration tests have also been added to prove that a read-only project cannot claim an approved update, and that write permission cannot be revoked while an update execution is running. Tests are source-complete but have not yet been executed. Concurrent-writer simulation and Windows ACL/file-metadata verification remain outstanding.
 
 ### Slice 2.2 — File/folder create and move
 
@@ -84,7 +85,7 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [ ] Run `cargo fmt --all -- --check`, Rust unit/integration tests and Clippy on Windows.
 - [ ] Run `npm run test:components`, `npm run build`, `npm run check:agent-tool-calling`, `npm run test:agent-tool-calling` and source-consistency checks.
 - [ ] Confirm the new WDIO initialization fix with a fresh manual desktop E2E run. The previous Phase 1 run failed because the service could not detect the WDIO plugin; screenshots were not uploaded.
-- [ ] Add concurrent-writer and permission-revocation integration tests, then inspect Windows file metadata/ACL behavior and the final hash-check-to-rename race.
+- [ ] Add a concurrent-writer simulation, then inspect Windows file metadata/ACL behavior and the final hash-check-to-rename race.
 - [ ] Do not mark Slice 2.1 complete until CI and the Windows-specific behavior are verified.
 
 ### Known implementation limitations
