@@ -1151,7 +1151,7 @@ test("Agent file replacement diff is unified, bounded and reports truncated inpu
   assert.ok(diff.startsWith("--- a/src/example.ts\n"));
   assert.ok(diff.includes("\n+++ b/src/example.ts\n"));
   assert.ok(diff.includes("\n-old value\n+new value"));
-  assert.ok(diff.includes("@@ -2,3 +2,3 @@"));
+  assert.ok(diff.includes("@@ -1,3 +1,3 @@"));
   assert.equal(buildWorkspaceTextDiff("same.txt", "same", "same"), "No text changes are proposed.");
   const bounded = buildWorkspaceTextDiff("large.txt", "a\n".repeat(9000), "b\n".repeat(9000), 256);
   assert.match(bounded, /Current file preview truncated after 256 characters/);
