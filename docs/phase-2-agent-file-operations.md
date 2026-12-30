@@ -160,3 +160,6 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - Added a dedicated approval impact section for `workspace.create_directory` showing the requested relative target, the one-level-only behavior, the requirement that the parent already exists within the registered project, and the no-merge/no-overwrite conflict behavior.
 - Added a source-level component regression case for these approval details. It has been authored but intentionally not executed; component test execution remains part of Đợt 6.
 - File/folder move remains unavailable. The cross-platform adapter is still blocked on safely opening a rename-capable source handle under the existing capability boundary; do not expose move until that is solved for Windows and Unix.
+
+- Added semantic journal presentation for `workspace.create_directory`: the action is categorized as a directory operation, titled “Create directory”, and reports success only when the native result explicitly confirms `created=true`, `kind=directory`, and `replacedExistingEntry=false`.
+- Added a component-suite case covering the persisted directory-creation journal summary. Authored only; execution deferred to Đợt 6.
