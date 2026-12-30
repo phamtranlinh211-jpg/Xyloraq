@@ -820,6 +820,21 @@ test("Syntax highlighting preserves source text and classifies common language t
   assert.deepEqual(unknown, [{ kind: "plain", text: "plain <tag> text" }]);
 });
 
+test("Markdown backslash escapes preserve punctuation instead of activating syntax", () => {
+  const source = [
+    "\\*literal stars\\*, \\#not-a-heading, and \\\\ path",
+    "\\>not a quote",
+  ].join("\\n");
+  const markup = renderToStaticMarkup(React.createElement(MarkdownContent, {
+    content: source,
+    onToast: () => {},
+  }));
+
+  assert.ok(markup.includes("*literal stars*, #not-a-heading, and \\ path"));
+  assert.ok(markup.includes("<p>>not a quote</p>"));
+  assert.ok(!markup.includes("<em>literal stars</em>"));
+  assert.ok(!markup.includes("<blockquote>"));
+});
 test("Markdown renders common document blocks and keeps unsafe HTML and link schemes inert", () => {
   const source = [
     "# Release overview",

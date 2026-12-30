@@ -3525,3 +3525,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Require the role-specific action group label in ChatWorkspace.
 - [x] Updated the checker fixtures and added a negative case for a missing accessible group name.
 - [ ] Await Quality and Windows source-gate reruns for this correction.
+
+
+### P7.3 Markdown punctuation escape handling (30/12/2026)
+
+- [x] Tokenized a backslash followed by punctuation before emphasis/link/autolink parsing.
+- [x] Rendered escaped punctuation without its escape marker while preserving escaped backslashes literally.
+- [x] Added regression cases for literal asterisks, a hash at paragraph start, a backslash path separator and a quoted-block marker.
+- [ ] Broader CommonMark/GFM parity and native visual review remain open.

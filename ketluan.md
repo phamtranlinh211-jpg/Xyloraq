@@ -3287,3 +3287,8 @@ Da gom Copy va Retry (khi retry hop le) trong mot action group co ten phu hop va
 ## P7.3 — Dong bo source guard cho message action toolbar (30/12/2026)
 
 Da cap nhat source checker tu hit area 24px cu sang 27px va surface toolbar moi; them bat buoc label role=group theo vai tro message trong ChatWorkspace. Self-test fixture duoc doi theo markup moi va co ca am neu mat group accessible name. Cho Quality/Windows gate chay lai.
+
+
+## P7.3 — Ho tro escape dau cau trong Markdown (30/12/2026)
+
+Da them token backslash + punctuation xu ly truoc emphasis/link. `\\*`, `\\#`, `\\>` duoc hien thi thanh dau cau literal thay vi bat format heading/quote/emphasis; cap `\\\\` hien thanh mot dau backslash literal. Them regression test cho cac truong hop nay; khong phan tich raw HTML.

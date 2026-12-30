@@ -6,7 +6,7 @@ interface MarkdownContentProps {
   onToast: (message: string) => void;
 }
 
-const inlineTokenPattern = /(\x60[^\x60\n]+\x60|\[[^\]\n]+\]\([^)]*\)|\[[^\]\n]+\]\[[^\]\n]*\]|\[[^\]\n]+\]|<https?:\/\/[^>\s]+>|<mailto:[^>\s]+>|<[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+>|https?:\/\/[^\s<]+|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|_[^_\n]+_)/g;
+const inlineTokenPattern = /(\\[^\w\s]|\x60[^\x60\n]+\x60|\[[^\]\n]+\]\([^)]*\)|\[[^\]\n]+\]\[[^\]\n]*\]|\[[^\]\n]+\]|<https?:\/\/[^>\s]+>|<mailto:[^>\s]+>|<[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+>|https?:\/\/[^\s<]+|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|_[^_\n]+_)/g;
 
 function safeLinkTarget(rawTarget: string): string | null {
   const target = rawTarget.trim();
@@ -54,7 +54,7 @@ function renderInline(
     let rendered: ReactNode = token;
     let trailingText = "";
 
-    if (token.startsWith(String.fromCharCode(96))) {
+    if (token.startsWith("\\")) {\n      rendered = token.slice(1);\n    } else if (token.startsWith(String.fromCharCode(96))) {
       rendered = <code className="markdown-inline-code">{token.slice(1, -1)}</code>;
     } else if (token.startsWith("[")) {
       const inlineMatch = token.match(/^\[([^\]]+)\]\(([^\s)]+)(?:\s+"([^"]*)")?\)$/);
