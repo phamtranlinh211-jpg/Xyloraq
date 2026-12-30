@@ -2897,7 +2897,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Finish bottom composer with auto-growing input (43–220 px, then internal scrolling), stronger focus state and removable context chips.
 - [x] Build a grouped, scrollable plus menu using only real Xyloraq actions: Import local files, Browse Library, Projects, Tasks, Terminal, Computer Control, Integrations/Skills and AI providers.
 - [x] Implement native file selection and a bounded prompt-context pipeline; file chips appear only after the native reader confirms the file and context limits.
-- [ ] Keep model picker searchable; show reasoning controls only when supported by the selected model adapter.
+- [x] Keep the model picker searchable by model ID, name, provider and account label. Defer reasoning controls until the catalog exposes a normalized per-model reasoning capability and the matching provider adapters accept an explicit reasoning request option.
 - [x] Distinguish current Ask chat mode from Plan/Agent navigation to Tasks until those become real chat execution modes; Plan/Agent are navigation entries, not alternate chat modes.
 - [x] Implement menu keyboard movement (ArrowUp/Down, Home/End), Escape focus return, Tab dismissal and outside-pointer dismissal.
 - [x] Add unit coverage for mode mapping and shared ArrowUp/Down/Home/End menu navigation, including wrap-around and disabled-option exclusion.
@@ -2940,6 +2940,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Run the manual native E2E workflow and confirm an actual WebDriver/WebView2 session is created; the source fix alone does not prove session success.
 - [x] Add component contracts for Markdown, prompt attachments/composer file-picker state, profile popover, Agent execution result cards, Terminal project-check results, Skills/Library states and System/Reduced/Full motion. Quality #1157 and #1156 pass 41/41 on the documented commits.
 - [x] Add source-consistency contracts for MCP connected/trusted/enabled/per-call approval states, integration/Skills mounting and search, plus composer/Library importer parity.
+- [x] Add native E2E source coverage for Work mode navigation and keyboard routing; this is defined in the manual desktop suite but is not yet run.
 - [ ] Add/run native Windows journeys for profile popover, file attachment/send, Markdown interaction and structured result cards; source/component tests do not replace native E2E.
 
 - [ ] Review screenshots at 1444×923, 1280×800 and 1024×768; light/dark; 100/125/150% scaling; forced-colors; keyboard-only and screen reader.
@@ -3237,3 +3238,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added the real `onNavigate(item.actionPage)` behavior to the valid ChatWorkspace fixture used by `check-ui-consistency.mjs --self-test`.
 - [x] Added a negative fixture that removes this handler and must be rejected, while keeping separate negative tests for Plan and Agent route metadata.
 - [ ] Re-run Quality and Windows source gate on the updated self-test fixture.
+
+
+### P7 implementation log — native Work mode menu journey (30/12/2026)
+
+- [x] Added a manual WDIO desktop journey that opens the mode menu, audits its accessibility tree, verifies the disabled Goal item, tests ArrowUp/Down focus wrap and chooses Plan with Enter.
+- [x] The journey confirms Plan opens the Tasks page while returning to Chat still shows Ask as the selected chat mode.
+- [x] The same journey selects Agent and confirms it also navigates to Tasks without changing Ask mode.
+- [x] Extended the UI/source consistency gate and added a negative fixture so removal of this native journey is caught.
+- [ ] Dispatch and run the manual Windows WebView2 workflow; source coverage does not equal an executed native journey.

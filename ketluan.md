@@ -3100,3 +3100,10 @@ Quality #1169 failed because the `validateUiConsistency` function had been updat
 ## UI consistency gate self-test fixture correction (30/12/2026)
 
 The previous gate update began checking the actual `ChatWorkspace` navigation call, but its valid fixture still represented the older component shape and omitted `onNavigate(item.actionPage)`. Added that call to the valid fixture and a negative fixture which removes it, ensuring the gate validates both metadata and the actual navigation handler. No product runtime code changed.
+
+
+## P7 — Native Work mode menu journey (30/12/2026)
+
+Đã thêm một WDIO native E2E journey cho Work mode menu: mở menu, kiểm tra role/name và axe, xác nhận Goal disabled, xác nhận focus ban đầu ở Ask, kiểm tra ArrowUp wrap từ Ask tới Agent và ArrowDown bỏ qua Goal, sau đó chọn Plan bằng Enter. Journey xác nhận trang Tasks mở, quay về Chat vẫn còn mode Ask; tiếp tục chọn Agent bằng mouse và xác nhận cũng mở Tasks mà không đổi chat mode. Workflow `.github/workflows/tauri-e2e.yml` vẫn chỉ chạy khi dispatch thủ công; E2E này mới được bổ sung vào suite, chưa được chạy trên WebView2. Source-consistency gate đã kiểm tra sự hiện diện của journey và có negative fixture nếu bị xóa.
+
+Model picker đã hỗ trợ search theo ID, tên model, provider và account. Chưa thêm reasoning slider vì model capability schema hiện không có field normalized cho reasoning effort và provider request adapters chưa có option tương ứng; hiển thị control lúc này sẽ là giả lập.

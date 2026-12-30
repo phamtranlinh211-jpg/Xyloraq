@@ -55,6 +55,97 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await settings.getAttribute("aria-label"), "Local profile and settings");
   });
 
+  it("routes Plan and Agent through the Work mode menu into Tasks without changing chat mode", async () => {
+    const chatNavigation = await $('button[aria-label="New conversation"]');
+    await chatNavigation.waitForClickable();
+    await chatNavigation.click();
+
+    const modeTrigger = await $('button[aria-label="Work mode: Ask"]');
+    await modeTrigger.waitForClickable();
+    await modeTrigger.click();
+
+    const modeMenu = await $("#xyloraq-mode-menu");
+    await modeMenu.waitForDisplayed();
+    assert.equal(await modeMenu.getAttribute("role"), "menu");
+    assert.equal(await modeMenu.getAttribute("aria-label"), "Work mode and Tasks navigation");
+    assert.equal(await modeTrigger.getAttribute("aria-expanded"), "true");
+    await expectNoAxeViolations("#xyloraq-mode-menu", "Work mode and Tasks navigation menu");
+
+    const modeItems = await modeMenu.$('button[role="menuitem"]');
+    assert.equal(modeItems.length, 4, "Ask, Plan, Agent and Goal must be represented.");
+    let goalItem = null;
+    for (const item of modeItems) {
+      if ((await item.getText()).includes("Goal")) goalItem = item;
+    }
+    assert.ok(goalItem, "The unsupported Goal mode must remain explicitly visible.");
+    assert.equal(await goalItem.isEnabled(), false, "Goal must remain disabled until implemented.");
+
+    await browser.waitUntil(async () => browser.execute(() => (
+      document.activeElement?.getAttribute("role") === "menuitem"
+      && (document.activeElement?.textContent ?? "").includes("Ask")
+    )), {
+      timeout: 5_000,
+      timeoutMsg: "Opening the Work mode menu did not focus Ask.",
+    });
+    await browser.keys("ArrowUp");
+    await browser.waitUntil(async () => browser.execute(() => (
+      document.activeElement?.getAttribute("role") === "menuitem"
+      && (document.activeElement?.textContent ?? "").includes("Agent")
+    )), {
+      timeout: 5_000,
+      timeoutMsg: "ArrowUp did not wrap from Ask to the last enabled Work mode item.",
+    });
+    await browser.keys("ArrowDown");
+    await browser.waitUntil(async () => browser.execute(() => (
+      document.activeElement?.getAttribute("role") === "menuitem"
+      && (document.activeElement?.textContent ?? "").includes("Ask")
+    )), {
+      timeout: 5_000,
+      timeoutMsg: "ArrowDown did not skip the disabled Goal item and wrap to Ask.",
+    });
+    await browser.keys("ArrowDown");
+    await browser.waitUntil(async () => browser.execute(() => (
+      document.activeElement?.getAttribute("role") === "menuitem"
+      && (document.activeElement?.textContent ?? "").includes("Plan")
+    )), {
+      timeout: 5_000,
+      timeoutMsg: "ArrowDown did not move focus from Ask to Plan.",
+    });
+    await browser.keys("Enter");
+
+    const tasksHeading = await $("h1=Tasks");
+    await tasksHeading.waitForDisplayed({ timeout: 10_000 });
+    assert.equal(await tasksHeading.getText(), "Tasks");
+    assert.equal(await $("#xyloraq-mode-menu").isExisting(), false);
+
+    await chatNavigation.waitForClickable();
+    await chatNavigation.click();
+    const modeTriggerAfterPlan = await $('button[aria-label="Work mode: Ask"]');
+    await modeTriggerAfterPlan.waitForClickable();
+    assert.equal(await modeTriggerAfterPlan.getAttribute("aria-label"), "Work mode: Ask", "Plan navigation must not change the chat execution mode.");
+
+    await modeTriggerAfterPlan.click();
+    const agentMenu = await $("#xyloraq-mode-menu");
+    await agentMenu.waitForDisplayed();
+    const agentItems = await agentMenu.$('button[role="menuitem"]');
+    let agentItem = null;
+    for (const item of agentItems) {
+      if ((await item.getText()).includes("Agent")) agentItem = item;
+    }
+    assert.ok(agentItem, "Agent must remain available as a Tasks navigation entry.");
+    await agentItem.click();
+
+    const secondTasksHeading = await $("h1=Tasks");
+    await secondTasksHeading.waitForDisplayed({ timeout: 10_000 });
+    assert.equal(await secondTasksHeading.getText(), "Tasks");
+    assert.equal(await $("#xyloraq-mode-menu").isExisting(), false);
+
+    await chatNavigation.click();
+    const modeTriggerAfterAgent = await $('button[aria-label="Work mode: Ask"]');
+    await modeTriggerAfterAgent.waitForClickable();
+    assert.equal(await modeTriggerAfterAgent.getAttribute("aria-label"), "Work mode: Ask", "Agent navigation must not change the chat execution mode.");
+  });
+
   it("resizes the sidebar with keyboard controls and persists width", async () => {
     const originalWindow = await browser.getWindowSize();
     const wasCollapsed = await $("#main-sidebar.sidebar-collapsed").isExisting();

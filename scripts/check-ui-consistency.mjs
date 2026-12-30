@@ -1124,6 +1124,14 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eWorkflow.includes("Xyloraq-P5-Visual-Captures-")
     && wdioE2eWorkflow.includes("test-results/screenshots/"),
     'Tauri E2E must use pinned WebdriverIO packages and the external tauri-driver provider, with a manual-only workflow and non-destructive shell journeys.');
+  requireCheck(wdioE2eSpec.includes('routes Plan and Agent through the Work mode menu into Tasks without changing chat mode')
+    && wdioE2eSpec.includes('aria-label="Work mode and Tasks navigation"')
+    && wdioE2eSpec.includes('await browser.keys("ArrowUp")')
+    && wdioE2eSpec.includes('await browser.keys("ArrowDown")')
+    && wdioE2eSpec.includes('await browser.keys("Enter")')
+    && wdioE2eSpec.includes('button[aria-label="Work mode: Ask"]')
+    && wdioE2eSpec.includes('h1=Tasks'),
+    'Tauri E2E must prove the Plan/Agent Work mode menu uses real keyboard routing to Tasks without mutating Ask mode.');
   requireCheck(wdioE2eSpec.includes('runs a disposable MCP echo process through consent, trust, approval and shutdown')
     && wdioE2eSpec.includes('tests/fixtures/mcp-echo-server.mjs')
     && wdioE2eSpec.includes('process.execPath')
@@ -2420,6 +2428,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Tauri E2E uses an unsupported Node version for WebdriverIO', { ...fixture, wdioE2eWorkflow: fixture.wdioE2eWorkflow.replaceAll('node-version: "22.23.4"', 'node-version-file: .nvmrc') }],
     ['Tauri E2E uses the removed official provider alias', { ...fixture, wdioE2eConfig: fixture.wdioE2eConfig.replaceAll('driverProvider: "external"', 'driverProvider: "official"') }],
     ['Tauri E2E switches to the embedded provider', { ...fixture, wdioE2eConfig: fixture.wdioE2eConfig.replaceAll('driverProvider: "external"', 'driverProvider: "embedded"') }],
+    ['Tauri E2E drops Plan/Agent Work mode navigation and keyboard coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('routes Plan and Agent through the Work mode menu into Tasks without changing chat mode', '') }],
     ['Tauri E2E loses Search Palette coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('Search Xyloraq', 'Missing dialog') }],
     ['Tauri E2E dependency installation may rewrite the lockfile', { ...fixture, e2eInstallCommand: fixture.e2eInstallCommand.replaceAll('--no-save --package-lock=false', '') }],
     ['Tauri E2E removes the pinned axe accessibility engine', { ...fixture, e2eInstallCommand: fixture.e2eInstallCommand.replaceAll('axe-core@4.14.1', 'axe-core') }],
