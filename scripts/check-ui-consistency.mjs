@@ -968,8 +968,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && componentTestRuntime.includes("await rm(runtimeRoot")
     && componentTests.includes('test("TitleBar exposes named window controls')
     && componentTests.includes('test("Sidebar keeps collapsed navigation names')
-    && componentTests.includes('collapsedResizeHandle.props["aria-controls"], "main-sidebar"')
-    && componentTests.includes('resizeHandle.props.onKeyDown')
+    && componentTests.includes('assert.match(collapsedMarkup, /aria-controls="main-sidebar"/)')
+    && componentTests.includes('getNextSidebarWidth(256, "ArrowRight", false)')
+    && componentTests.includes('assert.deepEqual(calculatedWidths, [264, 232, 224, 360])')
+    && sidebar.includes('getNextSidebarWidth(expandedWidth, event.key, event.shiftKey)')
     && componentTests.includes('test("Search Palette labels its dialog')
     && componentTests.includes('test("Search Palette handles closed and no-result states')
     && componentTests.includes('test("Agent Tasks requires native runtime before exposing task controls')
@@ -1540,8 +1542,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('.message-action-button:disabled'),
     'Chat must expose accessible copy/retry actions and replace a failed provider turn without duplicate context.');
   requireCheck(componentTests.includes("aria-valuemin")
-    && componentTests.includes('resizeHandle.props.onKeyDown')
-    && componentTests.includes('assert.deepEqual(calls.widths, [264, 232, 224, 360])'),
+    && componentTests.includes("getNextSidebarWidth")
+    && componentTests.includes('assert.deepEqual(calculatedWidths, [264, 232, 224, 360])')
+    && sidebar.includes('getNextSidebarWidth(expandedWidth, event.key, event.shiftKey)'),
     'Sidebar component contracts must cover the accessible separator and keyboard resize bounds.');
   requireCheck(styles.includes('.composer:focus-within { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }')
     && styles.includes('.context-icon {') && styles.includes('color: var(--accent-strong); background: var(--accent-soft);')
