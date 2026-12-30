@@ -1239,3 +1239,8 @@ The existing auto-growing composer, real attachment chips and grouped workspace 
 ### P7.3 implementation note — deterministic Markdown labels and thematic breaks (30/12/2026)
 
 Reference labels now use locale-independent lowercase normalization rather than the machine's current locale. Thematic breaks now require one repeated marker character (*, - or _) with at least three occurrences; the same predicate drives both block-boundary detection and rendering. This closes a parser inconsistency where mixed markers could be treated as a thematic break. Focused regression fixtures and broader CommonMark/GFM compatibility remain part of the deferred consolidated test pass.
+
+
+### P7.3 implementation note — escaped table pipe parity (30/12/2026)
+
+Table row splitting now counts the consecutive backslashes immediately before each pipe. An odd count makes the pipe part of the cell; an even count makes it a column separator. Optional outer pipes are handled with the same rule, and cell escape sequences are preserved for the existing inline renderer. This avoids the previous negative-lookbehind behavior, which misclassified both even-length backslash runs and escaped trailing pipes. Regression fixtures remain deferred to the consolidated test pass.
