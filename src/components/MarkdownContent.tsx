@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { highlightCode } from "../lib/syntaxHighlight";
 
 interface MarkdownContentProps {
   content: string;
@@ -426,8 +427,14 @@ function renderBlocks(
       }
       if (index < lines.length) index += 1;
       const code = codeLines.join("\n");
+      const highlightedTokens = highlightCode(code, language);
+      const highlightedCode = highlightedTokens.map((token, tokenIndex) =>
+        token.kind === "plain"
+          ? token.text
+          : <span className={"code-token code-token-" + token.kind} key={keyPrefix + "-code-" + blockIndex + "-" + tokenIndex}>{token.text}</span>,
+      );
       blocks.push(
-        <section className="markdown-code-card" key={`${keyPrefix}-block-${blockIndex}`}>
+        <section className="markdown-code-card" key={keyPrefix + "-block-" + blockIndex}>
           <div className="markdown-code-toolbar">
             <span>{language || "Code"}</span>
             <button type="button" onClick={() => void copyCode(code, onToast)} aria-label="Copy code block">
@@ -435,7 +442,7 @@ function renderBlocks(
             </button>
           </div>
           <pre className="markdown-code-block">
-            <code className={language ? `language-${language}` : undefined}>{code}</code>
+            <code className={language ? "language-" + language : undefined}>{highlightedCode}</code>
           </pre>
         </section>,
       );

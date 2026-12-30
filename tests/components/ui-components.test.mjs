@@ -45,6 +45,8 @@ await runtime.load("src/lib/data.ts");
 const { default: PageEmptyState } = await runtime.load("src/components/PageEmptyState.tsx");
 const { default: SkeletonBlock } = await runtime.load("src/components/SkeletonBlock.tsx");
 const { default: Tooltip } = await runtime.load("src/components/Tooltip.tsx");
+const syntaxHighlighter = await runtime.load("src/lib/syntaxHighlight.ts");
+const { highlightCode } = syntaxHighlighter;
 const { default: MarkdownContent } = await runtime.load("src/components/MarkdownContent.tsx");
 const { default: ChatWorkspace } = await runtime.load("src/components/ChatWorkspace.tsx");
 const { default: PageHeading } = await runtime.load("src/components/PageHeading.tsx");
@@ -695,6 +697,24 @@ test("Markdown keeps loose list continuations and nested blockquotes inside thei
   assert.match(markup, /<p>Outside paragraph\.<\/p>/);
 });
 
+test("Syntax highlighting preserves source text and classifies common language tokens", () => {
+  const source = 'const answer: number = 42;\\n// keep this comment\\nconst label = "ready";';
+  const tokens = highlightCode(source, "typescript");
+  assert.equal(tokens.map((token) => token.text).join(""), source);
+  assert.ok(tokens.some((token) => token.kind === "keyword" && token.text === "const"));
+  assert.ok(tokens.some((token) => token.kind === "type" && token.text === "number"));
+  assert.ok(tokens.some((token) => token.kind === "number" && token.text === "42"));
+  assert.ok(tokens.some((token) => token.kind === "comment" && token.text === "// keep this comment"));
+  assert.ok(tokens.some((token) => token.kind === "string" && token.text === '"ready"'));
+
+  const python = highlightCode('def greet(name):\\n    return "hello"', "py");
+  assert.ok(python.some((token) => token.kind === "keyword" && token.text === "def"));
+  assert.ok(python.some((token) => token.kind === "function" && token.text === "greet"));
+
+  const unknown = highlightCode("plain <tag> text", "custom-language");
+  assert.deepEqual(unknown, [{ kind: "plain", text: "plain <tag> text" }]);
+});
+
 test("Markdown renders common document blocks and keeps unsafe HTML and link schemes inert", () => {
   const source = [
     "# Release overview",
@@ -760,6 +780,9 @@ test("Markdown renders common document blocks and keeps unsafe HTML and link sch
   assert.match(markup, /Malformed \[broken\]\[missing\] and &lt;javascript:alert\(1\)&gt; stay as text\./);
 
   assert.match(markup, /language-typescript/);
+  assert.match(markup, /code-token-keyword/);
+  assert.match(markup, /code-token-type/);
+  assert.match(markup, /code-token-number/);
   assert.match(markup, /Copy code/);
   assert.match(markup, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.doesNotMatch(markup, /<img src=/i);

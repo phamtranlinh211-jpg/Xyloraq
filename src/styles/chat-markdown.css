@@ -112,6 +112,16 @@
   line-height: 1.7;
   white-space: pre;
 }
+
+.markdown-code-block .code-token-keyword { color: var(--accent-strong); font-weight: 700; }
+.markdown-code-block .code-token-type { color: var(--status-info); font-weight: 650; }
+.markdown-code-block .code-token-string { color: var(--status-success-foreground); }
+.markdown-code-block .code-token-comment { color: var(--text-faint); font-style: italic; }
+.markdown-code-block .code-token-number { color: var(--status-warning-foreground); }
+.markdown-code-block .code-token-function { color: var(--accent); }
+.markdown-code-block .code-token-operator,
+.markdown-code-block .code-token-punctuation { color: var(--text-muted); }
+
 .markdown-table-scroll {
   max-width: 100%;
   margin: 13px 0 17px;
