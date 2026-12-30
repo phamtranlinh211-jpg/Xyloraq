@@ -4075,6 +4075,10 @@ mod windows_noreplace {
     const FILE_ID_INFO_CLASS: i32 = 18;
     const FILE_RENAME_INFO_CLASS: i32 = 3;
 
+    const _: () = assert!(offset_of!(FileStandardInfo, directory) == 21);
+    const _: () = assert!(size_of::<FileStandardInfo>() == 24);
+    const _: () = assert!(offset_of!(FileRenameInfo, file_name) == (2 * size_of::<usize>() + 4));
+
     #[link(name = "ntdll")]
     unsafe extern "system" {
         fn NtCreateFile(
