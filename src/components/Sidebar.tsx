@@ -131,6 +131,8 @@ export default function Sidebar({
   const conversationActionsRef = useRef<HTMLDivElement>(null);
   const conversationMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
+  const conversationDialogRef = useRef<HTMLFormElement>(null);
+  const conversationDialogOpenerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!openConversationMenuId) return;
@@ -143,7 +145,19 @@ export default function Sidebar({
       }
     }
     function handleMenuKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      const menuItems = Array.from(
+        conversationActionsRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [],
+      );
+      const activeIndex = menuItems.indexOf(document.activeElement as HTMLButtonElement);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (menuItems.length === 0) return;
+        const direction = event.key === "ArrowDown" ? 1 : -1;
+        menuItems[(activeIndex + direction + menuItems.length) % menuItems.length]?.focus();
+      } else if (event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        (event.key === "Home" ? menuItems[0] : menuItems.at(-1))?.focus();
+      } else if (event.key === "Escape") {
         event.preventDefault();
         setOpenConversationMenuId(null);
         setMoveMenuConversationId(null);
@@ -159,12 +173,49 @@ export default function Sidebar({
   }, [openConversationMenuId]);
 
   useEffect(() => {
-    if (conversationDialog?.kind !== "rename") return;
-    renameInputRef.current?.focus();
-    renameInputRef.current?.select();
+    if (!conversationDialog) {
+      const opener = conversationDialogOpenerRef.current;
+      conversationDialogOpenerRef.current = null;
+      if (opener?.isConnected) opener.focus();
+      else document.querySelector<HTMLButtonElement>(".new-chat-button")?.focus();
+      return;
+    }
+
+    const dialog = conversationDialogRef.current;
+    if (!dialog) return;
+    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
+    ));
+    (conversationDialog.kind === "rename" ? renameInputRef.current : focusable[0])?.focus();
+    if (conversationDialog.kind === "rename") renameInputRef.current?.select();
+
+    function handleDialogKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setConversationDialog(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = Array.from(dialog.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
+      ));
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", handleDialogKeyDown);
+    return () => document.removeEventListener("keydown", handleDialogKeyDown);
   }, [conversationDialog]);
 
   const openRenameDialog = (conversation: ConversationSummary) => {
+    conversationDialogOpenerRef.current = conversationMenuTriggerRef.current;
     setRenameDraft(conversation.title);
     setConversationDialog({ kind: "rename", conversation });
     setOpenConversationMenuId(null);
@@ -220,7 +271,7 @@ export default function Sidebar({
                 if (!menuOpen) {
                   const rect = event.currentTarget.getBoundingClientRect();
                   setConversationMenuPosition({
-                    top: Math.max(8, Math.min(rect.top, window.innerHeight - 390)),
+                    top: Math.max(8, Math.min(rect.top, window.innerHeight - 448)),
                     left: Math.max(8, Math.min(rect.right - 226, window.innerWidth - 234)),
                   });
                 }
@@ -237,7 +288,7 @@ export default function Sidebar({
                 <span>{pinned ? "Unpin" : "Pin"}</span>
                 <kbd>P</kbd>
               </button>
-              <button type="button" role="menuitem" onClick={() => openRenameDialog(conversation)}>
+              <button type="button" role="menuitem" onClick={() => openRenameDialog(conversation)} disabled={locked || archived}>
                 <Pencil size={15} /><span>Rename</span><kbd>R</kbd>
               </button>
               <button type="button" role="menuitem" onClick={() => { void onShareConversation(conversation.id); setOpenConversationMenuId(null); }}>
@@ -278,7 +329,12 @@ export default function Sidebar({
                 <span>{archived ? "Restore" : "Archive"}</span>
                 {!archived && <kbd>A</kbd>}
               </button>
-              <button type="button" role="menuitem" className="danger" onClick={() => { setConversationDialog({ kind: "delete", conversation }); setOpenConversationMenuId(null); }}>
+              <button type="button" role="menuitem" className="danger" onClick={() => {
+                conversationDialogOpenerRef.current = conversationMenuTriggerRef.current;
+                setConversationDialog({ kind: "delete", conversation });
+                setOpenConversationMenuId(null);
+              }}
+              disabled={locked}>
                 <Trash2 size={15} /><span>Delete</span>
               </button>
             </div>
@@ -490,6 +546,7 @@ export default function Sidebar({
       {conversationDialog && (
         <div className="conversation-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConversationDialog(null); }}>
           <form
+            ref={conversationDialogRef}
             className="conversation-dialog"
             role="dialog"
             aria-modal="true"
