@@ -58,6 +58,24 @@ export function validateConversationManagement(source) {
   requireCheck(source.app.includes("handleShareConversation") && source.app.includes("handleDeleteConversation"), "App must connect export and delete handlers.");
   requireCheck(source.chat.includes("conversationReadOnly") && source.chat.includes("disabled={conversationReadOnly"), "Chat composer must be read-only for locked/archived conversations.");
 
+  requireCheck(source.e2e.includes('it("manages conversation pinning, read-only state, project movement, archive, export and deletion"'), "Windows desktop E2E must exercise the conversation management journey.");
+  for (const action of [
+    'findMenuItem(menu, "Pin")',
+    'findMenuItem(menu, "Rename")',
+    'findMenuItem(menu, "Lock (read-only)")',
+    'findMenuItem(menu, "Move to project")',
+    'findMenuItem(menu, "Unpin")',
+    'findMenuItem(menu, "Export / Share")',
+    'findMenuItem(menu, "Archive")',
+    'findMenuItem(menu, "Restore")',
+    'findMenuItem(menu, "Delete")',
+  ]) {
+    requireCheck(source.e2e.includes(action), `Desktop E2E is missing a conversation action: ${action}.`);
+  }
+  requireCheck(source.e2e.includes('invokeNativeCommand("save_message"') && source.e2e.includes("locked read-only"), "Desktop E2E must prove the native message write guard rejects a locked conversation.");
+  requireCheck(source.workflow.includes("runs-on: windows-2022"), "Tauri WebView2 E2E must use the compatible Windows runner.");
+  requireCheck(source.wdio.includes("captureBackendLogs: true") && source.wdio.includes("captureFrontendLogs: true"), "Desktop E2E must capture frontend/backend logs for diagnostics.");
+
   requireCheck(source.styles.includes("@keyframes conversation-menu-enter"), "Conversation menu must have an entrance animation.");
   requireCheck(source.styles.includes("@keyframes conversation-row-enter"), "Conversation rows must animate into their organization groups.");
   requireCheck(source.styles.includes("@media (prefers-reduced-motion: reduce)"), "Conversation animation must honor reduced-motion preferences.");
@@ -114,6 +132,22 @@ if (process.argv.includes("--self-test")) {
     ].join("\n"),
     app: "handleTogglePinConversation handleArchiveConversation handleToggleConversationLock handleMoveConversation handleShareConversation handleDeleteConversation",
     chat: "conversationReadOnly disabled={conversationReadOnly}",
+    e2e: [
+      'it("manages conversation pinning, read-only state, project movement, archive, export and deletion"',
+      'findMenuItem(menu, "Pin")',
+      'findMenuItem(menu, "Rename")',
+      'findMenuItem(menu, "Lock (read-only)")',
+      'findMenuItem(menu, "Move to project")',
+      'findMenuItem(menu, "Unpin")',
+      'findMenuItem(menu, "Export / Share")',
+      'findMenuItem(menu, "Archive")',
+      'findMenuItem(menu, "Restore")',
+      'findMenuItem(menu, "Delete")',
+      'invokeNativeCommand("save_message")',
+      "locked read-only",
+    ].join("\\n"),
+    workflow: "runs-on: windows-2022",
+    wdio: "captureBackendLogs: true; captureFrontendLogs: true;",
     styles: "@keyframes conversation-menu-enter @keyframes conversation-row-enter @media (prefers-reduced-motion: reduce)",
   };
 
@@ -130,6 +164,8 @@ if (process.argv.includes("--self-test")) {
     ["export overwrites existing file", { workspace: fixture.workspace.replace(".create_new(true)", ".create(true)") }],
     ["copy link shown without deep-link support", { sidebar: fixture.sidebar.replace('disabled title="Local conversations do not have a working shareable deep link yet."', "") }],
     ["reduced motion ignored", { styles: fixture.styles.replace("@media (prefers-reduced-motion: reduce)", "") }],
+    ["missing conversation desktop E2E", { e2e: fixture.e2e.replace("manages conversation pinning", "old E2E journey") }],
+    ["incompatible WebView2 runner", { workflow: "runs-on: windows-latest" }],
   ];
   for (const [label, changes] of unsafe) {
     const candidate = { ...fixture, ...changes };
@@ -149,6 +185,9 @@ const source = {
   sidebar: read("src/components/Sidebar.tsx"),
   app: read("src/App.tsx"),
   chat: read("src/components/ChatWorkspace.tsx"),
+  e2e: read("tests/e2e/desktop-shell.e2e.mjs"),
+  workflow: read(".github/workflows/tauri-e2e.yml"),
+  wdio: read("wdio.tauri.conf.mjs"),
   styles: read("src/styles/shell-components.css") + read("src/styles/feature-styles.css"),
 };
 const errors = validateConversationManagement(source);
