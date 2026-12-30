@@ -3779,3 +3779,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Chỉ sau khi primitive hoàn chỉnh mới expose move file/folder trong catalog và approval.
 - [ ] Không dùng check-then-rename hoặc hard-link-then-unlink làm fallback; chưa có code move nào được thêm ở bước audit này.
 - [ ] Đợt 6 sẽ kiểm tra destination collision, symlink/reparse-point, cross-directory, same-path, move folder vào descendant và unsupported filesystem.
+
+
+### Đợt 2 — Slice 2.2 approval UX follow-up (30/12/2026)
+
+- [x] Approval view cho `workspace.create_directory` hiển thị path đích, giới hạn một cấp, parent phải tồn tại trong project và hành vi conflict không merge/ghi đè.
+- [x] Viết source-level component regression case cho approval impact preview; chưa chạy test (để Đợt 6).
+- [ ] Move/rename file và folder vẫn chưa expose. Cần giải quyết native no-replace primitive cùng cách mở source handle có quyền rename nhưng vẫn giữ capability boundary, đặc biệt trên Windows.
