@@ -284,7 +284,10 @@ describe("Xyloraq desktop shell", () => {
       await expectNoAxeViolations(".conversation-dialog", "Delete conversation confirmation");
       assert.match(await deleteDialog.getText(), /cannot be undone/i);
       await deleteDialog.$("button=Delete permanently").click();
-      await renamedButton.waitForDisplayed({ reverse: true });
+      await browser.waitUntil(async () => !(await browser.$(`button[aria-label="Open conversation ${renamedTitle}"]`).isExisting()), {
+        timeout: 10_000,
+        timeoutMsg: "The deleted conversation is still present in the sidebar.",
+      });
       await assert.rejects(
         () => invokeNativeCommand("load_conversation", { conversationId }),
         /not found/i,
