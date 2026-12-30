@@ -32,12 +32,15 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const proposeTurn = section(agent, 'pub async fn generate_agent_tool_proposal(', '\nfn build_agent_plan_prompt(');
   const complete = section(agent, 'async fn complete_agent_prompt(', '\nfn build_agent_tool_prompt(');
   const catalog = section(agent, 'fn workspace_tool_catalog_for_permissions(', '\nasync fn propose_project_tool_with_pool(');
+  const updateTool = section(catalog, '"name": "workspace.update_file"', '\n        }));');
   const mcpCatalog = section(mcp, 'pub(crate) async fn agent_tool_catalog(', 'pub(crate) async fn validate_agent_tool_call(');
   const proposal = section(agent, 'async fn propose_project_tool_with_pool(', '\n#[tauri::command]\npub async fn propose_project_tool(');
+  const updateProposal = section(proposal, '"workspace.update_file" => {', '\n        }\n        _ => Err');
   const executor = section(agent, 'pub async fn execute_project_tool(', '\npub(crate) async fn recover_agent_runtime_pool(');
   const claim = section(agent, 'async fn claim_project_tool_execution(', '\nfn tool_error_outcome_status(');
   const syncExecutor = section(agent, 'fn execute_tool_sync(', '\n#[cfg(test)]');
   const updateExecutor = section(agent, 'fn execute_update_file(', '\nfn execute_tool_sync(');
+  const updateTargetReader = section(agent, 'fn read_update_target(', '\nfn execute_update_file(');
   const finalize = section(agent, 'async fn finalize_tool_execution(', '\nasync fn mark_tool_execution_unknown(');
   const cancel = section(agent, 'async fn cancel_unstarted_approved_tool(', '\n#[tauri::command]\npub async fn execute_project_tool(');
   const approval = section(agent, 'async fn apply_tool_approval_decision(', '\n#[tauri::command]\npub async fn decide_tool_approval(');
@@ -100,10 +103,15 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const expectedTools = ['workspace.list_directory', 'workspace.read_file', 'workspace.search_text', 'workspace.create_file', 'workspace.update_file'];
   requireCheck(catalog.length > 0 && expectedTools.every((name) => has(catalog, name)),
     'The Agent catalog must expose the bounded project workspace tools, including approved existing-file updates.');
-  requireCheck(has(catalog, '"workspace.update_file"')
-    && has(catalog, 'expectedSha256')
+  requireCheck(has(updateTool, '"requiresApproval": true')
+    && has(updateTool, 'expectedSha256')
+    && has(updateTool, 'maxLength": 524288')
     && has(catalog, 'MAX_UPDATE_FILE_BYTES'),
-  'Existing-file updates must be hash-guarded and size-bounded in the writable catalog.');
+  'The existing-file update tool itself must be write-catalog-only, explicitly approved, hash-guarded and size-bounded.');
+  requireCheck(has(updateProposal, 'if !permissions.write_access')
+    && has(updateProposal, 'validate_sha256(&parsed.expected_sha256)?;')
+    && has(updateProposal, 'parsed.content.len() > MAX_UPDATE_FILE_BYTES'),
+  'Existing-file updates must independently require write permission, a valid expected hash and the configured content limit.');
   requireCheck(has(catalog, 'if permissions.read_access') && has(catalog, 'if permissions.write_access')
     && has(catalog, '"requiresApproval": true') && !has(catalog, 'terminal.run')
     && !has(catalog, 'mcp.call') && !has(catalog, 'computer.click'),
@@ -128,10 +136,15 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(updateExecutor, 'sha256_hex')
     && has(updateExecutor, 'expected_sha256')
     && has(updateExecutor, 'latest_sha256 != expected_sha256')
+    && has(updateTargetReader, 'symlink_metadata')
+    && has(updateTargetReader, 'file_type().is_symlink()')
+    && has(updateTargetReader, 'MAX_FILE_READ_BYTES')
+    && has(updateTargetReader, 'std::str::from_utf8')
     && has(executor, 'claim_project_tool_execution')
     && has(executor, 'execution.status != "approved"') && has(executor, 'execution.task_status != "running"')
     && has(claim, "AND status = 'approved'") && has(claim, "t.status = 'running'")
     && has(claim, "pp.write_access = 1") && has(claim, "pp.read_access = 1")
+    && has(claim, "'workspace.update_file'")
     && has(executor, 'spawn_blocking') && has(executor, 'execute_agent_mcp_tool')
     && has(executor, 'mcp.call') && !has(syncExecutor, 'Command::new('),
   'Only typed workspace actions or approved MCP calls may be claimed once after backend re-check; arbitrary command execution stays absent.');
@@ -283,6 +296,8 @@ if (has(process.argv, '--self-test')) {
     ['remove hash guard from existing-file updates', { ...fixture, agent: fixture.agent.replace('validate_sha256(&parsed.expected_sha256)?;', 'let _ = &parsed.expected_sha256;') }],
     ['remove size bound from existing-file updates', { ...fixture, agent: fixture.agent.replace('if parsed.content.len() > MAX_UPDATE_FILE_BYTES {', 'if false {') }],
     ['remove update-file from the writable catalog', { ...fixture, agent: fixture.agent.replace('"name": "workspace.update_file"', '"name": "workspace.read_file"') }],
+    ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\\.update_file"[\\s\\S]*?"requiresApproval": )true/, '$1false') }],
+    ['remove update-file target validation', { ...fixture, agent: fixture.agent.replace('metadata.file_type().is_symlink()', 'false') }],
     ['remove write permission check', { ...fixture, agent: fixture.agent.replace('if !permissions.write_access {', 'if false {') }],
     ['claim execution without approval', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
     ['remove cancellation around model call', { ...fixture, agent: fixture.agent.replace('tokio::select! {\n            _ = token.cancelled()', 'if true {\n            _ = token.cancelled()') }],
