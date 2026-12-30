@@ -4219,8 +4219,9 @@ mod windows_noreplace {
         Ok(handle)
     }
 
-    fn open_directory_chain(root: Handle, path: &Path) -> Result<OwnedNtHandle, String> {
-        let mut current: Option<OwnedNtHandle> = None;
+    fn open_directory_chain(root: Handle, path: &Path) -> Result<Vec<OwnedNtHandle>, String> {
+        let mut chain = Vec::new();
+        let mut current = root;
         for component in path.components() {
             let Component::Normal(name) = component else {
                 return Err("Only normalized relative workspace paths are accepted.".to_string());
@@ -4229,17 +4230,21 @@ mod windows_noreplace {
             if wide.iter().any(|unit| *unit == b'/' as u16 || *unit == b'\\' as u16) {
                 return Err("A workspace path component contains a separator.".to_string());
             }
-            let parent = current.as_ref().map_or(root, OwnedNtHandle::raw);
             let next = open_nt(
-                parent,
+                current,
                 &wide,
                 FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
                 FILE_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT,
             )?;
             ensure_directory(next.raw())?;
-            current = Some(next);
+            current = next.raw();
+            chain.push(next);
         }
-        current.ok_or_else(|| "The requested directory path is empty.".to_string())
+        Ok(chain)
+    }
+
+    fn same_file_id(left: &FileIdInfo, right: &FileIdInfo) -> bool {
+        left.volume_serial_number == right.volume_serial_number && left.file_id == right.file_id
     }
 
     pub(super) fn rename(
@@ -4258,17 +4263,17 @@ mod windows_noreplace {
         let source_name = source_path.file_name().ok_or_else(|| "Invalid source path.".to_string())?;
         let destination_name = destination_path.file_name().ok_or_else(|| "Invalid destination path.".to_string())?;
         let source_parent = if source_parent_path == Path::new(".") {
-            None
+            Vec::new()
         } else {
-            Some(open_directory_chain(root_handle.raw(), source_parent_path)?)
+            open_directory_chain(root_handle.raw(), source_parent_path)?
         };
         let destination_parent = if destination_parent_path == Path::new(".") {
-            None
+            Vec::new()
         } else {
-            Some(open_directory_chain(root_handle.raw(), destination_parent_path)?)
+            open_directory_chain(root_handle.raw(), destination_parent_path)?
         };
-        let source_parent_handle = source_parent.as_ref().map_or(root_handle.raw(), OwnedNtHandle::raw);
-        let destination_parent_handle = destination_parent.as_ref().map_or(root_handle.raw(), OwnedNtHandle::raw);
+        let source_parent_handle = source_parent.last().map_or(root_handle.raw(), OwnedNtHandle::raw);
+        let destination_parent_handle = destination_parent.last().map_or(root_handle.raw(), OwnedNtHandle::raw);
 
         let source_wide = source_name.encode_wide().collect::<Vec<_>>();
         let destination_wide = destination_name.encode_wide().collect::<Vec<_>>();
@@ -4293,6 +4298,23 @@ mod windows_noreplace {
         } else {
             return Err("The source entry is not a supported regular file or directory.".to_string());
         };
+
+        // Compare object identities, not path spelling: Windows is commonly
+        // case-insensitive, so a differently-cased descendant path must still
+        // be rejected before renaming a directory into itself.
+        if kind == "directory" {
+            let source_id: FileIdInfo = query(source_handle.raw(), FILE_ID_INFO_CLASS)?;
+            let root_id: FileIdInfo = query(root_handle.raw(), FILE_ID_INFO_CLASS)?;
+            if same_file_id(&source_id, &root_id) {
+                return Err("The project root itself cannot be moved.".to_string());
+            }
+            for parent in &destination_parent {
+                let parent_id: FileIdInfo = query(parent.raw(), FILE_ID_INFO_CLASS)?;
+                if same_file_id(&source_id, &parent_id) {
+                    return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
+                }
+            }
+        }
 
         let mut wide_name = [0u16; 512];
         wide_name[..destination_wide.len()].copy_from_slice(&destination_wide);
