@@ -11,13 +11,11 @@ const { createProviderMockServer } = await import("../fixtures/provider-http-ser
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function invokeNativeCommand(command, args = {}) {
-  return browser.execute(async ({ command: commandName, payload }) => {
-    const bridge = window.__TAURI_INTERNALS__;
-    if (typeof bridge?.invoke !== "function") {
-      throw new Error("The native Tauri IPC bridge is unavailable.");
-    }
-    return bridge.invoke(commandName, payload);
-  }, { command, payload: args });
+  return browser.tauri.execute(
+    ({ core }, commandName, payload) => core.invoke(commandName, payload),
+    command,
+    args,
+  );
 }
 
 async function expectNoAxeViolations(selector, label) {
