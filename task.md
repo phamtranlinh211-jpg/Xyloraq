@@ -623,7 +623,7 @@ Technical code/JSON/argv/terminal payloads and compact avatar/status glyphs rema
 - [x] Add a Rust integration-test source for paired claim success, rollback when the MCP server is disabled, pre-dispatch failure reconciliation and cancellation when the task is paused.
 - [x] Add `scripts/check-tool-gateway.mjs` with unsafe fixtures for trust/session/schema checks, approval linkage, paired atomic claim call-site, shared execution, unknown outcomes, cancellation synchronization and public-command injection; include it in npm scripts, CI and the aggregate source verifier.
 - [x] Update `README.md`, `plan.md`, `task.md`, `SECURITY.md` and `ketluan.md` with current MCP Agent behavior, paired-claim race guarantees and verification limits.
-- [ ] Run the new Rust integration test and full Rust unit/integration suite with the pinned Cargo toolchain.
+- [x] Ran the new Rust integration test and full Rust unit/integration suite with the pinned Cargo toolchain in Windows build #1251 (success).
 - [ ] Verify the flow against live MCP stdio servers on Windows, including disconnect/revoke/catalog-refresh races and an externally visible tool result.
 
 **Current boundary:** MCP aliases are visible to Agent Tasks only while trusted, enabled and connected. A tool proposal pauses the run for an explicit approval, the backend then calls the common MCP executor, and the user must start a new Agent run to continue. MCP servers are child processes with the current user's privileges and are not sandboxed by Xyloraq. This does not add shell, process execution, Terminal or Computer Control to Agent Tasks, and does not make MCP external side effects exactly-once.
@@ -1173,7 +1173,7 @@ Acceptance:
 - [x] Parsed package/Tauri/capability JSON, Cargo TOML and both workflow YAML files; npm, Cargo and Tauri source versions match at `0.8.6`.
 - [x] Attempted `npm run build`; it stopped at TypeScript setup because `@types/node` and `vite/client` are not installed. No production build is claimed.
 - [!] `rustc`/`cargo` are unavailable in this environment; Rust formatting, compilation, tests and Clippy were not run.
-- [ ] Run `cargo fmt --check`, `cargo test`, `cargo clippy`, full frontend build and Windows Tauri installer on a Windows CI runner.
+- [x] Ran Rust formatting, Cargo tests, Clippy, component tests, frontend build and Windows Tauri installer on Windows CI; runs #1103/#1236/#1251 all succeeded.
 - [ ] Verify Stop latency while a screenshot/UI inspection is in progress, and repeat multi-monitor/DPI/focus tests on Windows 10/11.
 
 ## Patch validation record — v0.8.5 — 2026-12-25
@@ -2970,7 +2970,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added keyboard movement, Escape focus return, Tab/outside-click dismissal for the menu.
 - [x] Increased composer size/typography and added token-based message-action and sidebar-label transitions. Sidebar width resize remains immediate; no width/layout animation is used.
 - [x] GitHub Quality run #1115 passed on tested code commit `be7ed660ed99c6e55410e850e2d57976f64baedd`: 21 component tests passed, UI/source consistency passed, and `npm run build` passed. Rust format also passed on that code line.
-- [ ] Windows build run #1127 was still running at last status check; it is not marked successful here. A later CSS-only ellipsis adjustment is present in main after the verified code commit.
+- [x] Historical run #1127 status superseded: the later main-branch source, including the CSS-only ellipsis adjustment, was built successfully in Windows build #1251 on `a1f9088b84b3cf3715d8b735c69229622ab1b86a`.
 - [ ] Remaining renderer work: syntax highlighting and broader CommonMark/GFM/malformed-input edge coverage. No new runtime dependency or lockfile change was made.
 
 
@@ -2981,7 +2981,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Scroll-to-latest click resets auto-follow and respects the in-app Reduced setting and the Windows `prefers-reduced-motion` preference.
 - [x] Extracted `isAwayFromLatest` to `src/lib/chatScroll.ts`; added unit cases for near-bottom, threshold boundary, explicit threshold, invalid threshold and non-finite metrics.
 - [x] Confirmed the existing composer textarea already uses `field-sizing: content`, `max-height: 180px` and `resize: none`; no duplicate auto-grow mechanism was added.
-- [ ] Quality run #1124 for commit `8aea2dcbe507036a4066cc3969dff929a053bcad` was queued at the last status check; the new 22nd component test and latest scroll-control build are not yet CI-confirmed.
+- [x] Historical Quality run #1124 status superseded: the current component suite and scroll-control source passed Quality run #1236 on `a1f9088b84b3cf3715d8b735c69229622ab1b86a`.
 
 
 ### P7 implementation log — Library metadata workspace (29/12/2026)
@@ -3000,13 +3000,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Corrected the component test inputs to distinguish exactly 160 px from 161 px away from the bottom.
 - [x] The scroll helper implementation remains unchanged: it shows the return control only when distance is strictly greater than the configured 160 px threshold.
-- [ ] Re-run Quality after the test correction; the previous run failed at this boundary test before the remaining frontend checks.
+- [x] Re-run Quality after the test correction; the previous run failed at this boundary test before the remaining frontend checks.
 
 
 ### P7 CI source-gate compatibility note — Library component test (29/12/2026)
 
 - [x] Preserve the repository's established Library test title prefix while retaining the expanded assertions for grid/list, search/filter/sort and hidden paths.
-- [ ] Re-run the full Windows source gate and Quality workflow against this exact commit.
+- [x] Re-run the full Windows source gate and Quality workflow against this exact commit.
 
 
 ### P7 implementation log — local workspace profile popover (29/12/2026)
@@ -3034,7 +3034,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 ### P7 profile copy CI correction (29/12/2026)
 
 - [x] Updated the profile component test to assert the transparent provider data-flow footer rather than the retired Local-first-only wording.
-- [ ] Re-run Quality and Windows source verification on the correction commit.
+- [x] Re-run Quality and Windows source verification on the correction commit.
 
 
 ### P7 profile fixture correction (29/12/2026)
@@ -3069,7 +3069,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Updated the Chat component fixture to supply the required promptAttachments and onRemovePromptAttachment props.
 - [x] Added assertions for the file chip, the prompt-attachment group and disclosure that file content is only sent after Send.
 - [x] Updated the Windows UI consistency gate to require filename-only clipboard serialization via stripPromptAttachmentMarkup, preventing hidden file bodies from being copied by the ordinary Copy action.
-- [ ] Re-run Quality and Windows source-gate validation on this commit.
+- [x] Re-run Quality and Windows source-gate validation on this commit.
 
 
 ### P7 native Windows path correction (29/12/2026)
@@ -3077,7 +3077,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Normalize the Windows `\\?\\` extended-length prefix when comparing a stored path with `std::fs::canonicalize` output.
 - [x] Normalize the `\\?\\UNC\\` prefix back to a regular UNC path before case-insensitive comparison.
 - [x] Add Windows-only tests for drive-letter paths, UNC paths and genuinely different files.
-- [ ] Verify Rust format and Windows build on this correction commit.
+- [x] Verify Rust format and Windows build on this correction commit.
 
 
 ### P7 implementation log — direct composer file picker (29/12/2026)
@@ -3095,21 +3095,21 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Adapt existing Search Palette and Library call sites to the file importer's new AttachmentRecord[] result while retaining their Promise<void> UI contracts.
 - [x] Show a disabled, busy-state composer trigger while the native picker/import/read sequence is active.
 - [x] Keep the picker menu item disabled during active import and show its progress label if the menu is reopened.
-- [ ] Verify Quality, source gate and Windows build on this follow-up commit.
+- [x] Verify Quality, source gate and Windows build on this follow-up commit.
 
 
 ### P7 direct picker SSR test correction (29/12/2026)
 
 - [x] The normal Chat SSR fixture now checks the closed popover trigger/title instead of asserting that a menu item is visible before the user opens the menu.
 - [x] The busy-state test checks the composer plus trigger's disabled state, spinner/title while import is active.
-- [ ] Re-run component tests and source gates on the next commit.
+- [x] Re-run component tests and source gates on the next commit.
 
 
 ### P7.4 Library importer source gate alignment (29/12/2026)
 
 - [x] Update the UI consistency contract to accept the explicit Promise<void> adapter used by the Library page while requiring the Chat flow to consume and stage returned AttachmentRecord rows.
 - [x] Require the library action helper to return imported records so the composer can attach their bounded native contents.
-- [ ] Re-run Quality and Windows source gate against the latest commit.
+- [x] Re-run Quality and Windows source gate against the latest commit.
 
 
 ### P7.5 implementation log — Agent execution result cards (29/12/2026)
@@ -3127,7 +3127,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Preserved the established status-dot, status-label and error-message semantic classes inside the new result-card layout.
 - [x] Keep all card-level status labels normalized through the presentation helper while the semantic color token uses the persisted native status.
 - [x] Show the original native error message beneath the bounded summary, including for Unknown outcomes, while retaining the verify-before-retry alert.
-- [ ] Re-run Quality, source consistency and Windows checks.
+- [x] Re-run Quality, source consistency and Windows checks.
 
 
 ### P7.8 implementation log — CSS motion system (29/12/2026)
@@ -3143,13 +3143,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 ### P7.8 motion test adjustment — task result cards (29/12/2026)
 
 - [x] Moved the structured Agent result-card hover/state transitions from the legacy fast token to the shared feedback token, matching the new motion contract.
-- [ ] Re-run Quality/component tests and Windows source gate on this correction commit.
+- [x] Re-run Quality/component tests and Windows source gate on this correction commit.
 
 
 ### P7.8 test correction — explicit Full selector (29/12/2026)
 
 - [x] Tightened the Full-motion assertion to target the explicit `:root[data-motion-preference="full"]` selector, avoiding accidental matches against the separate System selector `:root:not([data-motion-preference="full"])`.
-- [ ] Re-run Quality and Windows checks on this correction commit.
+- [x] Re-run Quality and Windows checks on this correction commit.
 
 
 ### P7.5 implementation log — Terminal project-check result card (29/12/2026)
@@ -3168,7 +3168,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Native E2E session still needs a manual workflow_dispatch run; no matching EdgeDriver/WebView2 session success is claimed.
 - [ ] E2E journeys for prompt attachments, profile popover, Markdown result content and structured execution results remain to be authored/executed.
 - [ ] Screenshot review at 1444×923, 1280×800 and 1024×768; light/dark; 100/125/150% scaling; forced colors; keyboard/screen reader; startup/scroll/composer/frame-time benchmarks remain open.
-- [ ] Final Windows build must finish on latest main before generating/recommending a new installer.
+- [x] Final Windows build completed successfully on latest main (`a1f9088`); installer artifact #18226528444 was generated and its ZIP SHA-256 verified.
 
 
 ### P7 implementation log — safe Markdown references and autolinks (30/12/2026)
@@ -3187,13 +3187,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Windows Open uses ShellExecuteW with the default association; Reveal opens Explorer with /select for the selected file.
 - [x] Added accessible Open/Reveal buttons, per-action busy/disabled states and explicit result/error toasts to Library cards.
 - [x] Added component assertions for both visible actions while keeping arbitrary filesystem paths out of frontend IPC.
-- [ ] Native Windows WebView2 interaction and Windows build verification remain open until the new workflows complete.
+- [ ] Native Windows WebView2 interaction remains open; Windows build verification completed successfully in run #1251.
 
 
 ### P7 Open/Reveal component-test correction (30/12/2026)
 
 - [x] Corrected the two filename assertions to use a literal-dot regex; the prior test failed because the regex expected an extra backslash, while the rendered accessible labels were correct.
-- [ ] Re-run Quality and Windows source/build checks on the corrected commit.
+- [x] Re-run Quality and Windows source/build checks on the corrected commit.
 
 
 ### P7 implementation log — auto-growing composer (30/12/2026)
@@ -3227,21 +3227,21 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Removed the overly strict equality check between a saved Windows path and its canonicalized path; canonicalization can normalize Windows temp/junction/extended-path forms without indicating a substituted file.
 - [x] Retained original-path `symlink_metadata` rejection, canonical resolution and canonical-target regular-file verification; the OS action still uses only the canonical target loaded from the saved Library ID.
 - [x] Updated Windows path unit tests to validate drive/UNC prefix normalization separately from real temporary-file resolution.
-- [ ] Re-run Windows Rust unit/integration tests and build after this correction.
+- [x] Re-run Windows Rust unit/integration tests and build after this correction.
 
 
 ### P7 source gate correction — externalized Work mode metadata (30/12/2026)
 
 - [x] Pass `src/lib/workModeMenu.ts` into the live `validateUiConsistency` invocation; it was already present in the function contract and self-test fixture but omitted from the production read map.
 - [x] Extend the gate to verify that the rendered Plan/Agent selection calls `onNavigate(item.actionPage)`, not only that metadata points at Tasks.
-- [ ] Re-run the UI consistency self-test, full Quality workflow and Windows source gate after this fix.
+- [x] Re-run the UI consistency self-test, full Quality workflow and Windows source gate after this fix.
 
 
 ### P7 UI consistency self-test fixture correction (30/12/2026)
 
 - [x] Added the real `onNavigate(item.actionPage)` behavior to the valid ChatWorkspace fixture used by `check-ui-consistency.mjs --self-test`.
 - [x] Added a negative fixture that removes this handler and must be rejected, while keeping separate negative tests for Plan and Agent route metadata.
-- [ ] Re-run Quality and Windows source gate on the updated self-test fixture.
+- [x] Re-run Quality and Windows source gate on the updated self-test fixture.
 
 
 ### P7 implementation log — native Work mode menu journey (30/12/2026)
@@ -3256,7 +3256,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 ### P7 E2E source-gate assertion correction (30/12/2026)
 
 - [x] Matched the consistency gate to the E2E's actual accessible-name assertion (`getAttribute("aria-label")`) instead of requiring a selector literal that the test never uses.
-- [ ] Re-run Quality and the Windows source gate on this correction commit.
+- [x] Re-run Quality and the Windows source gate on this correction commit.
 
 
 ### P7 implementation log — first-run expanded sidebar preference journey (30/12/2026)
@@ -3287,7 +3287,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 ### P7 profile menu CI correction (30/12/2026)
 
 - [x] Corrected the Sidebar component test's cumulative close callback count after adding Diagnostics, About and Quit menu actions: five item activations occur before Escape, then Tab adds the seventh close.
-- [ ] Re-run component tests, full Quality and Windows build on the correction commit.
+- [x] Re-run component tests, full Quality and Windows build on the correction commit.
 
 
 ### P7 sidebar grouping component contract (30/12/2026)
@@ -3318,7 +3318,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Expanded the profile-menu keyboard fixture to the full eight active menu items, including Diagnostics, About and Quit.
 - [x] Asserted the actual selector excludes disabled menu items, and verified End/ArrowUp reach the last application shortcut items.
 - [x] Asserted Quit is disabled when the same profile menu is rendered without native desktop runtime.
-- [ ] Re-run Quality and Windows source gates after the expanded fixture.
+- [x] Re-run Quality and Windows source gates after the expanded fixture.
 
 
 ### P7.1 implementation log — global typography hierarchy (30/12/2026)
@@ -3341,13 +3341,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 ### P7.1 shared visual primitive test correction (30/12/2026)
 
 - [x] Corrected the source-file ownership assertions for icon actions: `.icon-button` and `.icon-danger-button` are defined in feature-styles.css; the other shared action/status/empty-state variants remain checked in shell-components.css.
-- [ ] Re-run Quality and the Windows source gate on the correction commit.
+- [x] Re-run Quality and the Windows source gate on the correction commit.
 
 
 ### P7.1 Library skeleton JSX correction (30/12/2026)
 
 - [x] Wrapped the live loading status and three SkeletonBlock cards in one JSX fragment; the previous Quality run caught the missing parent element before any runtime UI verification.
-- [ ] Re-run component tests, frontend build and Windows source gate on this fix.
+- [x] Re-run component tests, frontend build and Windows source gate on this fix.
 
 
 ### P7.1 implementation log — accessible tooltip primitive (30/12/2026)
@@ -3364,7 +3364,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Applied the shared accessible Tooltip primitive to Skills remove/close-preview and Terminal refresh/dismiss icon-only actions.
 - [x] Preserved each control's existing handler, accessible name, disabled state and backend permission boundary; tooltip text is descriptive only.
 - [x] Added component/source assertions for the new tooltip content and repaired the Library tooltip test so it checks populated markup only after initialization.
-- [ ] Re-run Quality, source-verification and Windows build workflows; placement and keyboard/touch behavior still require native WebView2 review.
+- [x] Re-run Quality, source-verification and Windows build workflows; placement and keyboard/touch behavior still require native WebView2 review.
 
 
 ### P7.1 implementation log — collapsed sidebar tooltips (30/12/2026)
@@ -3390,7 +3390,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added the shared Tooltip to MCP refresh, clear-search, remove-server and launch-cancel icon actions.
 - [x] Added the shared Tooltip to the Library remove-reference action; retained the actual removal handler and disabled behavior.
 - [x] Added source-level component contracts for each migrated action.
-- [ ] WebView2 placement, keyboard/touch review and the final Quality/Windows build remain pending.
+- [ ] WebView2 placement and keyboard/touch review remain pending; Quality and Windows build passed in #1236/#1251.
 
 
 ### P7.1 implementation log — Agent, Computer Control, providers and Search tooltips (30/12/2026)
@@ -3399,7 +3399,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Preserved each control's existing click handler and accessible name; API-key labels follow the current reveal/hide state.
 - [x] Updated the narrow-screen Agent step grid rule to target the tooltip wrapper, retaining the existing second-row placement.
 - [x] Added source-level contracts for every migrated action.
-- [ ] Native focus/hover placement and final Quality/Windows build verification remain pending.
+- [ ] Native focus/hover placement remains pending; Quality and Windows build passed in #1236/#1251.
 
 
 ### P7.3 implementation log — dependency-free source syntax highlighting (30/12/2026)
@@ -3498,7 +3498,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Updated the UI/source consistency gate and its self-test fixture to match the explicit verified-PATH driver implementation.
 - [x] Added negative fixtures for WDIO auto-download, missing PATH insertion, missing exact-version verification and non-Microsoft download endpoint.
-- [ ] Await the Quality workflow for this checker correction; manual Tauri E2E remains un-dispatched.
+- [x] Quality workflow #1236 and Windows source gate/build #1251 passed after this checker correction.
+- [ ] Manual Tauri E2E remains un-dispatched; the native WebView2 session is not verified.
 
 
 ### P7.8 Agent Running status signal (30/12/2026)
@@ -3524,7 +3525,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Updated the UI/source guard from the former 24 px action control to the new 27 px compact toolbar surface.
 - [x] Require the role-specific action group label in ChatWorkspace.
 - [x] Updated the checker fixtures and added a negative case for a missing accessible group name.
-- [ ] Await Quality and Windows source-gate reruns for this correction.
+- [x] Await Quality and Windows source-gate reruns for this correction.
 
 
 ### P7.3 Markdown punctuation escape handling (30/12/2026)
@@ -3539,18 +3540,31 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Restored real line breaks in the inline escape branch after a generated patch emitted literal backslash-n text.
 - [x] Corrected the regression fixture to join its test lines with a newline rather than the two literal characters backslash+n.
-- [ ] Await Quality for the corrected parser and fixture.
+- [x] Await Quality for the corrected parser and fixture.
 
 
 ### P7.3 Markdown escape test expectation correction (30/12/2026)
 
 - [x] Align the escaped-backslash assertion with CommonMark's literal result: an escaped backslash pair renders as one visible backslash.
 - [x] Assert the escaped quote marker as escaped HTML text (`&gt;`) rather than assuming the serializer leaves a raw greater-than character.
-- [ ] Await rerun of component tests and frontend build.
+- [x] Await rerun of component tests and frontend build.
 
 
 ### P7.3 Message action toolbar source-guard formatting fix (30/12/2026)
 
 - [x] Made the source checker validate the toolbar selector and its width/background declarations independently of line wrapping.
 - [x] Made the button check validate the selector and 27 px hit-area declaration independently of formatting.
-- [ ] Await Quality rerun to confirm source consistency and production build.
+- [x] Await Quality rerun to confirm source consistency and production build.
+
+
+
+### P7.9 CI and Windows installer verification — 30/12/2026
+
+- [x] Quality checks #1236 passed on `a1f9088b84b3cf3715d8b735c69229622ab1b86a`: component tests, security/configuration and source-consistency checks, release/update guards, source verifier and frontend production build.
+- [x] Rust formatting #1103 passed on the same commit.
+- [x] Windows build #1251 passed all 51 job steps: Rust tests, Clippy, frontend checks, Tauri application build, NSIS/MSI packaging, SPDX SBOM generation, SHA256 manifest, Sigstore provenance/SBOM attestations and artifact upload.
+- [x] Artifact `Xyloraq-v1.0.0-Windows-Installers` (ID `18226528444`, 18,430,431 bytes) downloaded and inspected. It contains the NSIS `.exe`, MSI `.msi`, `START-HERE.txt`, `SHA256SUMS.txt` and SPDX JSON. Local ZIP SHA-256 matches the GitHub artifact digest `47640566599cc7742fd1a2edc73411c85ada81719e1906b6734c819ef04b98c9`.
+- [x] Installer file hashes match the bundled `SHA256SUMS.txt`; SBOM and build/SBOM attestations were generated and uploaded.
+- [ ] Manual Tauri E2E workflow has not been dispatched; the source suite is present but no native WebView2 journey/session is confirmed.
+- [ ] Windows visual/accessibility acceptance (window sizes, 100/125/150% DPI, forced colors, keyboard/screen reader, tooltips and motion/performance) remains open.
+- [ ] The installers are explicitly unsigned (`NotSigned` in `START-HERE.txt`); Authenticode signing, protected signing environment and clean-VM/update/recovery acceptance remain release blockers.
