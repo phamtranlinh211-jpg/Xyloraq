@@ -3699,7 +3699,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] `workspace.read_file` trả SHA-256; update bắt buộc expected hash, validate relative path/sensitive path/regular file/UTF-8/giới hạn 512 KiB.
 - [x] Ghi ra file tạm cùng thư mục, sync, recheck hash và rename qua project-root capability; không dùng ghi đè trực tiếp bằng `fs::write`.
 - [x] Kiểm tra write permission ở proposal, execution claim và luồng đổi quyền dự án.
-- [x] Approval hiển thị path, hash, before/after và unified diff hunk giới hạn; mỗi preview tối đa 12.000 ký tự.
+- [x] Approval hiển thị path, hash, byte count/delta, before/after và unified diff hunk giới hạn; mỗi preview tối đa 12.000 ký tự.
+- [x] Mở rộng `check-agent-tool-calling.mjs` để kiểm tra tool thứ năm, hash/size guard, staged-rename, recheck hash và thêm negative fixtures.
 - [x] Bổ sung Rust tests cho update thành công, hash cũ, traversal, sensitive path, thư mục/missing target, nội dung quá cỡ và symlink trên Unix.
 - [x] Sửa bootstrap E2E để đợi WDIO frontend plugin `waitForInit()` trước khi mount app.
 - [ ] Chạy Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build và source guards trên CI.
