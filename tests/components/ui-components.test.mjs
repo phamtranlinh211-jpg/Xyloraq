@@ -7,6 +7,7 @@ import { createTsxRuntime } from "../helpers/tsxRuntime.mjs";
 
 const runtime = await createTsxRuntime();
 const terminalWorkspaceSource = await readFile(new URL("../../src/components/TerminalWorkspace.tsx", import.meta.url), "utf8");
+const agentTasksPageSource = await readFile(new URL("../../src/components/AgentTasksPage.tsx", import.meta.url), "utf8");
 const motionStyles = await Promise.all([
   readFile(new URL("../../src/styles/tokens-base.css", import.meta.url), "utf8"),
   readFile(new URL("../../src/styles/shell-components.css", import.meta.url), "utf8"),
@@ -33,7 +34,7 @@ const { addPromptAttachment, buildMessageWithPromptAttachments, stripPromptAttac
 const { isAwayFromLatest } = chatScroll;
 const { buildProviderHistory } = chatHistory;
 const agentJournal = await runtime.load("src/lib/agentJournal.ts");
-const { groupToolExecutionsByStep, describeToolExecution } = agentJournal;
+const { groupToolExecutionsByStep, describeToolExecution, formatToolExecutionElapsed } = agentJournal;
 await runtime.load("src/lib/data.ts");
 await runtime.load("src/components/PageEmptyState.tsx");
 const { default: MarkdownContent } = await runtime.load("src/components/MarkdownContent.tsx");
@@ -776,6 +777,36 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.equal(awaitingApproval.statusKey, "awaiting_approval");
   assert.equal(awaitingApproval.statusLabel, "Awaiting approval");
   assert.match(awaitingApproval.summary, /waiting for your approval/);
+});
+
+test("Agent result cards show recorded execution time without guessing missing or unknown durations", () => {
+  const base = {
+    id: "execution-1",
+    taskId: "task-1",
+    stepId: "step-1",
+    toolName: "workspace.create_file",
+    status: "succeeded",
+    resultJson: null,
+    errorMessage: null,
+    createdAt: 1000,
+    updatedAt: 1345,
+    startedAt: 1000,
+    finishedAt: 1345,
+  };
+
+  assert.equal(formatToolExecutionElapsed(base), "345 ms");
+  assert.equal(formatToolExecutionElapsed({ ...base, finishedAt: 2500 }), "1.5 s");
+  assert.equal(formatToolExecutionElapsed({ ...base, finishedAt: 91_000 }), "1m 30s");
+  assert.equal(formatToolExecutionElapsed({ ...base, finishedAt: 3_721_000 }), "1h 2m");
+  assert.equal(formatToolExecutionElapsed({ ...base, startedAt: null }), null);
+  assert.equal(formatToolExecutionElapsed({ ...base, finishedAt: null, status: "running" }), null);
+  assert.equal(formatToolExecutionElapsed({ ...base, finishedAt: 999 }), null);
+  assert.equal(formatToolExecutionElapsed({ ...base, finishedAt: Number.NaN }), null);
+
+  const unknown = formatToolExecutionElapsed({ ...base, status: "unknown", finishedAt: 1350 });
+  assert.equal(unknown, "350 ms");
+  assert.match(agentTasksPageSource, /formatToolExecutionElapsed\(tool\)/);
+  assert.match(agentTasksPageSource, /task-result-elapsed/);
 });
 
 test("Agent execution journal groups actions by plan step and retains unlinked history", () => {

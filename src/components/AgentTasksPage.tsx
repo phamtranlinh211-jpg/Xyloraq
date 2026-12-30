@@ -22,7 +22,7 @@ import {
 import type { AiModel, ProjectRecord } from "../lib/types";
 import PageHeading from "./PageHeading";
 import PageEmptyState from "./PageEmptyState";
-import { describeToolExecution, groupToolExecutionsByStep } from "../lib/agentJournal";
+import { describeToolExecution, formatToolExecutionElapsed, groupToolExecutionsByStep } from "../lib/agentJournal";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
@@ -635,7 +635,17 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                                     <span className={`journal-status-label journal-label-${tool.status}`}>{presentation.statusLabel}</span>
                                   </span>
                                 </div>
-                                <time>{new Date(tool.createdAt).toLocaleString()}</time>
+                                <div className="task-result-meta">
+                                  <time>{new Date(tool.createdAt).toLocaleString()}</time>
+                                  {formatToolExecutionElapsed(tool) && (
+                                    <span
+                                      className="task-result-elapsed"
+                                      title="Time between native execution start and the recorded finish or uncertainty transition"
+                                    >
+                                      Elapsed {formatToolExecutionElapsed(tool)}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               <p className="task-result-summary">{presentation.summary}</p>
                               {tool.errorMessage && (

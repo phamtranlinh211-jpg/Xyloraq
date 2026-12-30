@@ -211,3 +211,35 @@ export function describeToolExecution(execution: ToolExecutionRecord): ToolExecu
     unknownOutcome,
   };
 }
+
+
+/**
+ * Format elapsed time only when the native journal recorded both endpoints.
+ * Unknown outcomes use the recorded interval to the uncertainty transition; the
+ * neutral label does not imply that the operation completed.
+ */
+export function formatToolExecutionElapsed(execution: ToolExecutionRecord): string | null {
+  const startedAt = execution.startedAt;
+  const finishedAt = execution.finishedAt;
+  if (
+    typeof startedAt !== "number"
+    || !Number.isFinite(startedAt)
+    || typeof finishedAt !== "number"
+    || !Number.isFinite(finishedAt)
+    || finishedAt < startedAt
+  ) {
+    return null;
+  }
+
+  const elapsedMs = Math.round(finishedAt - startedAt);
+  if (elapsedMs < 1_000) return elapsedMs + " ms";
+  if (elapsedMs < 60_000) return (elapsedMs / 1_000).toFixed(1) + " s";
+
+  const totalSeconds = Math.floor(elapsedMs / 1_000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) return minutes + "m " + seconds + "s";
+
+  const hours = Math.floor(minutes / 60);
+  return hours + "h " + (minutes % 60) + "m";
+}

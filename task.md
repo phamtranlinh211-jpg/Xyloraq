@@ -2906,6 +2906,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 ### P7.5 — Structured operation/result cards
 - [x] Add structured Agent execution result cards for native file create/read, directory listing, project search and MCP journal records; derive summaries/status solely from SQLite-backed tool executions.
 - [x] Use native Task/Agent progress and approval states; Terminal project checks render Completed/Timed out/exit-code results with duration, 1.5 MB truncation disclosure, bounded stdout/stderr and explicit Copy output action.
+- [x] Show recorded Agent execution elapsed time from native startedAt/finishedAt fields; omit timing when either endpoint is missing or invalid, and keep the label neutral for Unknown outcomes.
 - [ ] Add a download card only when the application has a real native artifact/export pipeline; do not invent download links.
 - [ ] Implement diff review before showing View changes.
 - [ ] Design reversible-operation journal and atomic rollback before showing Undo.
@@ -3262,3 +3263,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] The test restores the user's original storage value in `finally`; it does not leave the E2E session in a changed preference state.
 - [x] Extended the source gate to keep this first-run and saved-preference journey in the manual suite.
 - [ ] Run native WebView2 E2E and review expanded/collapsed label spacing at 100/125/150% scale.
+
+
+### P7 implementation log — Agent journal timing (30/12/2026)
+
+- [x] Added a formatter for elapsed intervals using only the native journal's startedAt and finishedAt timestamps.
+- [x] Show the recorded interval in each Agent execution result card; format milliseconds, seconds, minutes and hours for quick scanning.
+- [x] Omit the timing when an endpoint is missing, non-finite or earlier than start. For Unknown outcomes the UI labels only elapsed time to the uncertainty transition and does not imply completion.
+- [x] Added unit coverage for valid intervals, larger durations and malformed/incomplete timestamps.

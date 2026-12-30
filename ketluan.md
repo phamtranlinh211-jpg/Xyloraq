@@ -3117,3 +3117,10 @@ The new Work mode native E2E source journey passed the frontend component tests.
 ## P7 — First-run expanded sidebar preference journey (30/12/2026)
 
 Sidebar code hiện đã dùng trạng thái mở rộng khi không có `xyloraq.sidebar-collapsed` trong localStorage; lựa chọn thu gọn đã lưu vẫn được giữ nguyên qua lần khởi động. Đã bổ sung một WDIO native E2E regression: xóa key rồi reload để chứng minh sidebar mở rộng và ghi lại `false`; tiếp tục đặt `true`, reload để chứng minh sidebar thu gọn được khôi phục. Bài test lưu lại và restore chính xác giá trị ban đầu trong `finally`, không để lại thay đổi tuỳ chọn sau test. Source gate có negative fixture để ngăn journey này bị xoá. E2E vẫn cần được dispatch trên Windows WebView2; test chưa được thực thi native.
+
+
+## P7.5 — Agent journal timing (30/12/2026)
+
+Đã bổ sung thời lượng ghi nhận cho các card kết quả Agent. UI lấy đúng hai mốc `startedAt` và `finishedAt` từ SQLite journal; hiển thị ms/s/phút/giờ. Không suy ra duration nếu thiếu mốc thời gian, giá trị không hữu hạn hoặc timestamp kết thúc nhỏ hơn bắt đầu. Với `Unknown outcome`, nhãn chỉ thể hiện khoảng thời gian đến lúc journal chuyển sang trạng thái không chắc chắn, không nói thao tác đã hoàn tất. Có unit tests cho các khoảng thời gian ngắn/dài và timestamp lỗi/thiếu.
+
+P7.5 vẫn chưa bật `View changes` hoặc `Undo`: tool `workspace.create_file` hiện chỉ tạo file mới bằng `create_new(true)` và từ chối ghi đè; chưa tồn tại thao tác sửa/xóa file có snapshot/diff và rollback journal. Không đưa các nút này vào UI trước khi có backend thay đổi file và cơ chế khôi phục nguyên tử.
