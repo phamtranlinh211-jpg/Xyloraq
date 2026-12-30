@@ -676,16 +676,29 @@ pub async fn set_conversation_archived(
 ) -> Result<(), String> {
     validate_id(&conversation_id, "conversation ID")?;
     let pool = db.pool().await?;
-    if archived {
-        let streaming: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM messages WHERE conversation_id = ? AND status = 'streaming'")
-            .bind(&conversation_id).fetch_one(pool).await.map_err(db_error)?;
-        if streaming > 0 { return Err("Stop the active response before archiving this conversation.".to_string()); }
-    }
     let now = now_ms();
-    let result = sqlx::query("UPDATE conversations SET archived_at = CASE WHEN ? THEN COALESCE(archived_at, ?) ELSE NULL END, updated_at = ? WHERE id = ?")
-        .bind(archived).bind(now).bind(now).bind(conversation_id)
-        .execute(pool).await.map_err(db_error)?;
-    if result.rows_affected() == 0 { return Err("Conversation not found.".to_string()); }
+    let result = sqlx::query(
+        "UPDATE conversations SET archived_at = CASE WHEN ? THEN COALESCE(archived_at, ?) ELSE NULL END, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id AND status = 'streaming'))",
+    )
+    .bind(archived)
+    .bind(now)
+    .bind(now)
+    .bind(&conversation_id)
+    .bind(archived)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM conversations WHERE id = ?")
+            .bind(&conversation_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+        if exists == 0 {
+            return Err("Conversation not found.".to_string());
+        }
+        return Err("Stop the active response before archiving this conversation.".to_string());
+    }
     Ok(())
 }
 
@@ -697,16 +710,29 @@ pub async fn set_conversation_locked(
 ) -> Result<(), String> {
     validate_id(&conversation_id, "conversation ID")?;
     let pool = db.pool().await?;
-    if locked {
-        let streaming: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM messages WHERE conversation_id = ? AND status = 'streaming'")
-            .bind(&conversation_id).fetch_one(pool).await.map_err(db_error)?;
-        if streaming > 0 { return Err("Stop the active response before locking this conversation.".to_string()); }
-    }
     let now = now_ms();
-    let result = sqlx::query("UPDATE conversations SET locked_at = CASE WHEN ? THEN COALESCE(locked_at, ?) ELSE NULL END, updated_at = ? WHERE id = ?")
-        .bind(locked).bind(now).bind(now).bind(conversation_id)
-        .execute(pool).await.map_err(db_error)?;
-    if result.rows_affected() == 0 { return Err("Conversation not found.".to_string()); }
+    let result = sqlx::query(
+        "UPDATE conversations SET locked_at = CASE WHEN ? THEN COALESCE(locked_at, ?) ELSE NULL END, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id AND status = 'streaming'))",
+    )
+    .bind(locked)
+    .bind(now)
+    .bind(now)
+    .bind(&conversation_id)
+    .bind(locked)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM conversations WHERE id = ?")
+            .bind(&conversation_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+        if exists == 0 {
+            return Err("Conversation not found.".to_string());
+        }
+        return Err("Stop the active response before locking this conversation.".to_string());
+    }
     Ok(())
 }
 
