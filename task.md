@@ -3767,7 +3767,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Cập nhật permission revocation và execution claim để coi create-directory là write operation.
 - [x] Thêm Rust regression test cho tạo thư mục, duplicate path và missing parent.
 - [ ] Tiếp tục triển khai rename/move file và folder, bảo vệ destination collision và symlink/reparse-point traversal.
-- [ ] Hoàn thiện approval UX cho create-directory/move; runtime tests và Windows checks vẫn để Đợt 6.
+- [x] Thêm approval impact preview riêng cho create-directory: path đích, chỉ tạo một cấp, parent phải tồn tại và không ghi đè/merge entry có sẵn.
+- [ ] Hoàn thiện approval UX cho move sau khi có native no-replace primitive; runtime tests và Windows checks vẫn để Đợt 6.
 
 
 ### Đợt 2 — Slice 2.2 no-clobber rename design review (30/12/2026)
