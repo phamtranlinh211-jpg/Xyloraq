@@ -3374,3 +3374,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Replaced native title hints on these controls with accessible descriptions and stopped exposing project root paths through hover titles.
 - [x] Added component coverage for collapsed/expanded tooltip counts, opt-out behavior and the full-width wrapper contract.
 - [ ] Verify tooltip placement around the sidebar/window edges and keyboard/touch use in native Windows WebView2.
+
+
+### P7.1 tooltip placement refinement — compact sidebar (30/12/2026)
+
+- [x] Added an opt-in right-side tooltip placement so compact sidebar labels open beside the rail rather than above it.
+- [x] Applied right-side placement to collapsed navigation, New chat, project rows/actions, recent conversations and the profile trigger.
+- [x] Removed the project root path from the sidebar hover title; the tooltip now exposes only the project name/action.
+- [x] Added a component contract for the right-side placement and a regression assertion that the absolute project path is not rendered.
+- [ ] Native WebView2 edge placement and keyboard/touch visual acceptance remain open.
