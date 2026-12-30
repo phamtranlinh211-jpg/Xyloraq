@@ -105,7 +105,7 @@ function getWorkspaceCreateDirectoryPath(approval: ToolApprovalRecord): string |
   try {
     const args = JSON.parse(approval.argumentsJson) as Record<string, unknown>;
     if (typeof args.path !== "string" || !args.path.trim()) return null;
-    return args.path.replaceAll("\\\\", "/");
+    return args.path.replaceAll("\\", "/");
   } catch {
     return null;
   }
