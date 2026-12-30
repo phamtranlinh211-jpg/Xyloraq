@@ -264,8 +264,16 @@ export function describeToolExecution(execution: ToolExecutionRecord): ToolExecu
     }
   } else if (result && execution.toolName === "workspace.list_trash") {
     const entries = Array.isArray(result.entries) ? result.entries : null;
-    summary = entries
-      ? `${entries.length} recoverable ${entries.length === 1 ? "item" : "items"} available.`
+    const validEntries = entries?.filter((entry) =>
+      isJsonObject(entry)
+      && typeof entry.trashId === "string"
+      && typeof entry.originalPath === "string"
+      && (entry.kind === "file" || entry.kind === "directory")
+      && typeof entry.deletedAt === "number"
+      && Number.isFinite(entry.deletedAt),
+    ) ?? [];
+    summary = status.key === "succeeded" && entries && validEntries.length === entries.length
+      ? `${validEntries.length} recoverable ${validEntries.length === 1 ? "item" : "items"} available.`
       : "A recovery-bin listing was recorded. Open details to inspect the native output.";
   } else if (result && execution.toolName === "workspace.move_entry") {
     const sourcePath = boundedPath(result.sourcePath);
