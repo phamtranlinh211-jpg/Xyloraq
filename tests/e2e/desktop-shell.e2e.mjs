@@ -86,7 +86,7 @@ describe("Xyloraq desktop shell", () => {
     };
 
     const findMenuItem = async (menu, label) => {
-      const items = await menu.$('[role="menuitem"]');
+      const items = await menu.$$('[role="menuitem"]');
       for (const item of items) {
         if ((await item.getText()).includes(label)) return item;
       }
@@ -155,7 +155,7 @@ describe("Xyloraq desktop shell", () => {
       ({ menu } = await openConversationMenu(uniqueTitle));
       await (await findMenuItem(menu, "Pin")).click();
       await browser.waitUntil(async () => {
-        const pinned = await $(".pinned-section").$(".sidebar-conversation-title");
+        const pinned = await $(".pinned-section").$$(".sidebar-conversation-title");
         for (const item of pinned) if ((await item.getText()) === uniqueTitle) return true;
         return false;
       }, { timeout: 10_000, timeoutMsg: "Pin did not move the conversation into Pinned." });
@@ -215,7 +215,7 @@ describe("Xyloraq desktop shell", () => {
       await (await findMenuItem(menu, "Move to project")).click();
       const moveSubmenu = await menu.$(".conversation-move-submenu");
       await moveSubmenu.waitForDisplayed();
-      const moveTargets = await moveSubmenu.$("button");
+      const moveTargets = await moveSubmenu.$$("button");
       let projectTarget = null;
       for (const item of moveTargets) {
         if ((await item.getText()).includes(`Xyloraq Conversation E2E`)) {
@@ -233,7 +233,7 @@ describe("Xyloraq desktop shell", () => {
       ({ menu } = await openConversationMenu(renamedTitle));
       await (await findMenuItem(menu, "Unpin")).click();
       await browser.waitUntil(async () => {
-        const recent = await $(".recent-section").$(".sidebar-conversation-title");
+        const recent = await $(".recent-section").$$(".sidebar-conversation-title");
         for (const item of recent) if ((await item.getText()) === renamedTitle) return true;
         return false;
       }, { timeout: 10_000, timeoutMsg: "Unpin did not return the conversation to Recents." });
