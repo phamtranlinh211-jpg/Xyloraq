@@ -439,12 +439,11 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
     }
 
     if schema_version >= 10 {
-        let conversation_columns: Vec<String> = sqlx::query_scalar(
-            "SELECT name FROM pragma_table_info('conversations')",
-        )
-        .fetch_all(&mut connection)
-        .await
-        .map_err(|error| format!("Could not verify conversation schema: {error}"))?;
+        let conversation_columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('conversations')")
+                .fetch_all(&mut connection)
+                .await
+                .map_err(|error| format!("Could not verify conversation schema: {error}"))?;
         for column in ["pinned_at", "archived_at", "locked_at"] {
             if !conversation_columns.iter().any(|name| name == column) {
                 let _ = connection.close().await;
@@ -1354,12 +1353,11 @@ mod tests {
         assert!(tables.iter().any(|name| name == "attachments"));
         assert!(tables.iter().any(|name| name == "task_checkpoints"));
 
-        let conversation_columns: Vec<String> = sqlx::query_scalar(
-            "SELECT name FROM pragma_table_info('conversations')",
-        )
-        .fetch_all(pool)
-        .await
-        .expect("conversation columns should be readable");
+        let conversation_columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('conversations')")
+                .fetch_all(pool)
+                .await
+                .expect("conversation columns should be readable");
         for column in ["pinned_at", "archived_at", "locked_at"] {
             assert!(
                 conversation_columns.iter().any(|name| name == column),
@@ -1373,8 +1371,12 @@ mod tests {
         .fetch_all(pool)
         .await
         .expect("conversation management indexes should be readable");
-        assert!(management_indexes.iter().any(|name| name == "idx_conversations_pinned"));
-        assert!(management_indexes.iter().any(|name| name == "idx_conversations_archived"));
+        assert!(management_indexes
+            .iter()
+            .any(|name| name == "idx_conversations_pinned"));
+        assert!(management_indexes
+            .iter()
+            .any(|name| name == "idx_conversations_archived"));
         pool.close().await;
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
