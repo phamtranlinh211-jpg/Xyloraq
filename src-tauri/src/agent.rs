@@ -4272,6 +4272,9 @@ mod windows_noreplace {
             if wide.iter().any(|unit| *unit == b'/' as u16 || *unit == b'\\' as u16) {
                 return Err("A workspace path component contains a separator.".to_string());
             }
+            if wide.is_empty() || wide.len() > 255 {
+                return Err("A workspace folder name exceeds the supported Windows component length.".to_string());
+            }
             let next = open_nt(
                 current,
                 &wide,
