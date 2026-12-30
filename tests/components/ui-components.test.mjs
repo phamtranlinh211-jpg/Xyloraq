@@ -1054,9 +1054,6 @@ test("Desktop E2E exercises an approved hash-guarded existing-file update", () =
   assert.match(desktopE2eSource, /toolName: "workspace\.read_file"/);
   assert.match(desktopE2eSource, /execute_project_tool/);
   assert.match(desktopE2eSource, /readExecution\.result\.sha256/);
-  assert.match(desktopE2eSource, /toolName: "workspace\.read_file"/);
-  assert.match(desktopE2eSource, /execute_project_tool/);
-  assert.match(desktopE2eSource, /readExecution\.result\.sha256/);
   assert.match(desktopE2eSource, /toolName: "workspace\.update_file"/);
   assert.match(desktopE2eSource, /expectedSha256/);
   assert.match(desktopE2eSource, /Preview current and proposed file contents/);
