@@ -2,7 +2,7 @@
 
 **Working branch:** `feature/agent-file-operations`  
 **Base:** `feature/conversation-management`  
-**Status:** Slice 2.1 source implementation and audit are complete; acceptance/Windows verification is deferred to Đợt 6. Slice 2.2 source implementation is next.
+**Status:** Slices 2.1–2.4 have source implementations. The supported target for this delivery is Windows. Do not spend implementation time on Linux/macOS. All runtime tests, builds, CI and desktop acceptance remain deferred to the single final verification pass (Đợt 6).
 
 ## 1. Existing implementation confirmed
 
@@ -45,28 +45,39 @@ Do not add arbitrary shell execution as a shortcut. Do not allow the model to si
 
 ### Slice 2.2 — File/folder create and move
 
-- [x] Add approved project directory creation, with no implicit parent creation and no replacement/merge of an existing entry.
-- [ ] Add rename/move for files and folders, including source/destination no-follow traversal and race-safe destination collision protection.
-- [ ] Keep operations inside the project root and reject symlink/reparse-point traversal.
-- [ ] Require per-action approval and destination conflict checks.
+- [x] Create one directory level inside an existing project parent; require write permission and per-operation approval.
+- [x] Move/rename regular files and directories through the Windows handle-based adapter.
+- [x] Open the registered project root and verify its native file identity against the existing project capability.
+- [x] Traverse source/destination parents relative to native directory handles, rejecting reparse points.
+- [x] Open the source with rename access and commit with `SetFileInformationByHandle(FileRenameInfo)`, `ReplaceIfExists = false`.
+- [x] Reject source reparse points, project-root moves, directory self-descendant moves, sensitive paths, invalid names and occupied destinations.
+- [x] Add approval impact preview and journal summaries.
+- [ ] Windows compilation/runtime behavior and edge cases remain for the final verification pass.
 
 ### Slice 2.3 — Delete with recovery
 
-- Deletion must be a separate high-impact approved action.
-- Prefer moving into an app-managed project trash/recovery location over irreversible deletion.
-- Add restore and retention semantics before exposing permanent delete.
+- [x] Delete means atomically move the entry into the project-private `.xyloraq-trash`; no permanent-delete operation is exposed.
+- [x] Persist a bounded recovery sidecar before moving the source; clean the sidecar if the move fails.
+- [x] List recoverable entries with metadata validation and a 100-entry display cap.
+- [x] Restore to the recorded original relative path using the same no-replace move primitive; destination collision leaves the recovery item intact.
+- [x] Reject sensitive/internal paths and reparse-point entries.
+- [x] Require write permission and explicit approval for delete/restore; listing is read-only.
+- [ ] Windows crash-recovery and runtime behavior remain for the final verification pass.
 
 ### Slice 2.4 — Agent file-operation UX
 
-- Display exact target path, operation type, content/diff preview, size, and any conflict.
-- Clearly distinguish read-only tools from write actions.
-- Show execution outcome as succeeded/failed/unknown; unknown must never look like success.
-- Support keyboard navigation and reduced-motion preferences.
+- [x] Show exact source/destination paths for move approval and explain no-overwrite behavior.
+- [x] Show recoverable-delete target and explain restoration/collision behavior.
+- [x] Show restore ID and recorded original path when available.
+- [x] Show bounded create-file content preview and create-directory impact.
+- [x] Classify create/move/delete/restore/recovery-list journal events and only show success summaries for confirmed native result payloads.
+- [x] Render recovery-bin entries with original path, kind, deletion time and recovery ID.
+- [x] Add source-level component regression coverage for approval/journal/recovery views.
+- [ ] Keyboard/accessibility and live desktop flows remain for the final verification pass.
 
 ## 4. Current decision
 
-Slice 2.1 source implementation is now in progress, with acceptance tests and Windows CI still outstanding. The existing create-file behavior remains unchanged. Do not start Slice 2.2 until replacement semantics, ACL behavior and the known hash-check-to-rename race have been reviewed and the first slice is verified.
-
+Continue forward from Slice 2.2–2.4 on Windows only. Do not reopen earlier slices or add Linux/macOS work unless explicitly requested. Do not run tests/build/CI during implementation; record remaining verification for the one final Đợt 6 pass. Keep the Windows move adapter fail-closed when the filesystem or native rename operation cannot guarantee no-replace semantics.
 
 ## 5. Slice 2.1 implementation log (30/12/2026)
 
@@ -209,3 +220,4 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [ ] Manual desktop interaction, keyboard/accessibility review and component tests remain Đợt 6 acceptance gates.
 
 **Slice 2 source status:** 2.2, 2.3 and 2.4 have source implementation and authored regression coverage on this branch. They are not runtime-verified or accepted until Đợt 6. Linux source-name replacement by a concurrent external writer between no-follow stat and rename remains a documented integrity race; the rename operation itself is atomic no-replace and never follows the source entry. Windows handle adapter requires Windows compile/runtime verification; root-level source/destination paths are normalized to the project root before native relative-open.
+\n\n## Windows-only implementation follow-up\n\n- Windows path validation rejects DOS device aliases including extension variants, superscript COM/LPT aliases, CONIN$, CONOUT$, CLOCK$, and alternate data stream syntax.\n- The native rename adapter uses handle-relative opens and a no-replace rename request; it does not fall back to path-based `std::fs::rename`.\n- Linux/macOS implementation or verification is not part of this delivery scope.\n- No tests, builds or CI were run during this implementation pass.\n
