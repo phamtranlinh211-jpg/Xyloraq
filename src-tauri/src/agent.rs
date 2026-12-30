@@ -4502,11 +4502,10 @@ fn count_trash_entries(trash: &Dir) -> Result<usize, String> {
     {
         let entry = entry
             .map_err(|error| format!("Could not inspect a recovery-bin entry: {error}"))?;
-        if entry
-            .file_name()
-            .to_str()
-            .is_some_and(|name| name.ends_with(".entry"))
-        {
+        // Only inspect the suffix; never reopen this lossy display name.
+        // Lossy conversion keeps the ASCII suffix visible even if a Windows
+        // entry has an unusual UTF-16 prefix, so it cannot evade the capacity cap.
+        if entry.file_name().to_string_lossy().ends_with(".entry") {
             count = count.saturating_add(1);
             if count >= MAX_TRASH_ENTRIES {
                 return Ok(count);
