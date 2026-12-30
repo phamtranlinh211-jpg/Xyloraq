@@ -106,7 +106,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     'The Agent catalog must expose the bounded project workspace tools, including approved existing-file updates.');
   requireCheck(has(updateTool, '"requiresApproval": true')
     && has(updateTool, 'expectedSha256')
-    && has(updateTool, 'maxLength": 524288')
+    && has(updateTool, 'maxLength":524288')
     && has(catalog, 'MAX_UPDATE_FILE_BYTES'),
   'The existing-file update tool itself must be write-catalog-only, explicitly approved, hash-guarded and size-bounded.');
   requireCheck(has(updateProposal, 'if !permissions.write_access')
