@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture, nativeComputer, nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, workModeMenu, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture, nativeComputer, nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
   const errors = [];
   const mcpCancelTitle = 'cancels the MCP process consent dialog without starting a server';
   const mcpCancelStart = wdioE2eSpec.indexOf(`it("${mcpCancelTitle}"`);
@@ -1724,13 +1724,13 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
   requireCheck(styles.includes('input:not([type="checkbox"]):not([type="radio"]):disabled')
     && styles.includes('textarea:disabled') && styles.includes('select:disabled'),
     'Editable disabled form controls must use shared disabled-state styling without replacing native checkbox/radio rendering.');
-  const planMode = chatWorkspace.match(/\{[^{}]*name:\s*"Plan"[^{}]*\}/)?.[0] ?? "";
-  const agentMode = chatWorkspace.match(/\{[^{}]*name:\s*"Agent"[^{}]*\}/)?.[0] ?? "";
+  const planMode = workModeMenu.match(/\{[^{}]*name:\s*"Plan"[^{}]*\}/)?.[0] ?? "";
+  const agentMode = workModeMenu.match(/\{[^{}]*name:\s*"Agent"[^{}]*\}/)?.[0] ?? "";
   requireCheck(planMode.includes('actionPage: "tasks"'),
     'The Plan Work mode must navigate to the implemented Tasks planner.');
   requireCheck(agentMode.includes('actionPage: "tasks"'),
     'The Agent Work mode must navigate to the bounded Agent Tasks runtime.');
-  requireCheck(!/Task planning runtime is not implemented yet|Agent execution is not implemented yet/i.test(chatWorkspace),
+  requireCheck(!/Task planning runtime is not implemented yet|Agent execution is not implemented yet/i.test(chatWorkspace + "\n" + workModeMenu),
     'Chat Work mode copy must not describe the implemented Tasks features as unavailable.');
   return errors;
 }
@@ -1931,6 +1931,7 @@ if (!active) return null;
     projectPermissionPanel: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "get_project_permissions", { projectId }); void invokeTyped(invoke, "set_project_permissions", { projectId, readAccess, writeAccess });<span>{!runtimeReady ? "Native runtime required" : permissions ? "Explicit permission" : "Loading permissions"}</span><input type="checkbox" checked={permissions?.readAccess ?? false} disabled={!runtimeReady || !permissions || busy} /><input type="checkbox" checked={permissions?.writeAccess ?? false} disabled={!runtimeReady || !permissions || busy} />`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button id="titlebar-search-button" className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
     sidebar: '<aside id="main-sidebar" aria-label="Application sidebar"><button aria-label="New chat" /><nav><button aria-label={label}>Accounts</button></nav><section aria-label="Projects"><button aria-label="Open project" aria-pressed={activeProjectId === project.id} /></section><section aria-label="Recent conversations"><button aria-label="Open conversation" aria-pressed={activeConversationId === conversation.id} /></section><button aria-label="Local profile and settings" /></aside><div role="separator" aria-label="Resize sidebar" aria-controls="main-sidebar" aria-valuemin={MIN_SIDEBAR_WIDTH} aria-valuemax={MAX_SIDEBAR_WIDTH} dataset.resizeStartWidth = String(expandedWidth); dataset.resizeStartX = String(event.clientX); startWidth + event.clientX - startX; onPointerMove={handleResizePointerMove} onKeyDown={handleResizeKeyDown}>event.key === "ArrowLeft"</div>',
+    workModeMenu: 'export const workModeMenuOptions = [{ name: "Ask", available: true }, { name: "Plan", available: false, actionPage: "tasks" }, { name: "Agent", description: "Run a bounded task", available: false, actionPage: "tasks" }, { name: "Goal", available: false }];',
     chatWorkspace: `Connect an account in Accounts.
       motionPreference: MotionPreference;
       const motionPreference = "system" as MotionPreference;
@@ -2134,6 +2135,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     titleBar: read("src/components/TitleBar.tsx"),
     sidebar: read("src/components/Sidebar.tsx"),
     chatWorkspace: read("src/components/ChatWorkspace.tsx"),
+    workModeMenu: read("src/lib/workModeMenu.ts"),
     pluginsPanel: read("src/components/PluginsPanel.tsx"),
     styles: [
       "tokens-base.css",
@@ -2380,8 +2382,8 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['missing forced-colors focus fallback', { ...fixture, styles: fixture.styles.replaceAll('--focus-shadow: none;', '--focus-shadow: 0 0 0 3px rgba(80,121,207,.08);') }],
     ['hard-coded extension status color', { ...fixture, styles: fixture.styles.replaceAll('.extension-state-dot.enabled { background: var(--status-success); }', '.extension-state-dot.enabled { background: #3fa77b; }') }],
     ['extension tabs lack keyboard navigation', { ...fixture, pluginsPanel: fixture.pluginsPanel.replaceAll('ArrowLeft', 'ArrowDown') }],
-    ['Plan mode not routed to Tasks', { ...fixture, chatWorkspace: fixture.chatWorkspace.replaceAll('actionPage: "tasks"', 'available: false') }],
-    ['Agent mode stale unavailable copy', { ...fixture, chatWorkspace: fixture.chatWorkspace.replaceAll('Run a bounded task', 'Agent execution is not implemented yet') }],
+    ['Plan mode not routed to Tasks', { ...fixture, workModeMenu: fixture.workModeMenu.replace('name: "Plan"', 'name: "Unavailable"') }],
+    ['Agent mode stale unavailable copy', { ...fixture, workModeMenu: fixture.workModeMenu.replace('Run a bounded task', 'Agent execution is not implemented yet') }],
     ['component test loader allows source paths outside its allowlist', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.includes("..")', 'false') }],
     ['component test helper copy allows arbitrary repository files', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.startsWith("src/lib/")', 'true') }],
     ['component test loader no longer rejects path traversal', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.includes("..")', 'false') }],
