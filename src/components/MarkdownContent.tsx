@@ -5,7 +5,7 @@ interface MarkdownContentProps {
   onToast: (message: string) => void;
 }
 
-const inlineTokenPattern = /(`[^`\n]+`|\[[^\]\n]+\]\([^)]*\)|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|_[^_\n]+_)/g;
+const inlineTokenPattern = /(\x60[^\x60\n]+\x60|\[[^\]\n]+\]\([^)]*\)|\[[^\]\n]+\]\[[^\]\n]*\]|\[[^\]\n]+\]|<https?:\/\/[^>\s]+>|<mailto:[^>\s]+>|<[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+>|https?:\/\/[^\s<]+|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|_[^_\n]+_)/g;
 
 function safeLinkTarget(rawTarget: string): string | null {
   const target = rawTarget.trim();
@@ -16,35 +16,89 @@ function safeLinkTarget(rawTarget: string): string | null {
   return null;
 }
 
-function renderInline(source: string, keyPrefix: string): ReactNode[] {
+function normalizeReferenceLabel(label: string): string {
+  return label.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+
+interface MarkdownReference {
+  target: string;
+  title?: string;
+}
+
+function renderInline(
+  source: string,
+  keyPrefix: string,
+  references: Map<string, MarkdownReference> = new Map(),
+): ReactNode[] {
   const output: ReactNode[] = [];
   let lastIndex = 0;
   let tokenIndex = 0;
 
+  const renderSafeAnchor = (label: ReactNode, target: string, title?: string) => {
+    const safeTarget = safeLinkTarget(target);
+    if (!safeTarget) return null;
+    const external = /^https?:/i.test(safeTarget);
+    return (
+      <a href={safeTarget} title={title} target={external ? "_blank" : undefined} rel={external ? "noreferrer noopener" : undefined}>
+        {label}
+      </a>
+    );
+  };
+
   for (const match of source.matchAll(inlineTokenPattern)) {
     const token = match[0];
-    const start = match.index ?? 0;
-    if (start > lastIndex) output.push(source.slice(lastIndex, start));
+    const startIndex = match.index ?? 0;
+    if (startIndex > lastIndex) output.push(source.slice(lastIndex, startIndex));
 
     let rendered: ReactNode = token;
-    if (token.startsWith("`")) {
+    let trailingText = "";
+
+    if (token.startsWith(String.fromCharCode(96))) {
       rendered = <code className="markdown-inline-code">{token.slice(1, -1)}</code>;
     } else if (token.startsWith("[")) {
-      const linkMatch = token.match(/^\[([^\]]+)\]\(([^\s)]+)(?:\s+"([^"]*)")?\)$/);
-      const safeTarget = linkMatch ? safeLinkTarget(linkMatch[2]) : null;
-      if (linkMatch && safeTarget) {
-        const external = /^https?:/i.test(safeTarget);
-        rendered = (
-          <a
-            href={safeTarget}
-            title={linkMatch[3]}
-            target={external ? "_blank" : undefined}
-            rel={external ? "noreferrer noopener" : undefined}
-          >
-            {renderInline(linkMatch[1], `${keyPrefix}-link-${tokenIndex}`)}
-          </a>
-        );
+      const inlineMatch = token.match(/^\[([^\]]+)\]\(([^\s)]+)(?:\s+"([^"]*)")?\)$/);
+      if (inlineMatch) {
+        rendered = renderSafeAnchor(
+          renderInline(inlineMatch[1], keyPrefix + "-link-" + tokenIndex, references),
+          inlineMatch[2],
+          inlineMatch[3],
+        ) ?? token;
+      } else {
+        const fullReference = token.match(/^\[([^\]]+)\]\[([^\]]*)\]$/);
+        const shortcutReference = token.match(/^\[([^\]]+)\]$/);
+        const label = fullReference?.[1] ?? shortcutReference?.[1];
+        const referenceLabel = fullReference
+          ? (fullReference[2] || fullReference[1])
+          : shortcutReference?.[1];
+        const reference = referenceLabel ? references.get(normalizeReferenceLabel(referenceLabel)) : undefined;
+        if (label && reference) {
+          rendered = renderSafeAnchor(
+            renderInline(label, keyPrefix + "-reference-" + tokenIndex, references),
+            reference.target,
+            reference.title,
+          ) ?? token;
+        }
       }
+    } else if (token.startsWith("<")) {
+      const autolinkTarget = token.slice(1, -1);
+      const emailTarget = /^[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+$/.test(autolinkTarget)
+        ? "mailto:" + autolinkTarget
+        : autolinkTarget;
+      rendered = renderSafeAnchor(autolinkTarget, emailTarget) ?? token;
+    } else if (/^https?:\/\//i.test(token)) {
+      let visibleUrl = token;
+      while (/[.,!?;:]$/.test(visibleUrl)) {
+        trailingText = visibleUrl.slice(-1) + trailingText;
+        visibleUrl = visibleUrl.slice(0, -1);
+      }
+      while (
+        visibleUrl.endsWith(")")
+        && (visibleUrl.match(/\(/g)?.length ?? 0) < (visibleUrl.match(/\)/g)?.length ?? 0)
+      ) {
+        trailingText = ")" + trailingText;
+        visibleUrl = visibleUrl.slice(0, -1);
+      }
+      rendered = renderSafeAnchor(visibleUrl, visibleUrl) ?? token;
     } else if (token.startsWith("**") || token.startsWith("__")) {
       rendered = <strong>{token.slice(2, -2)}</strong>;
     } else if (token.startsWith("~~")) {
@@ -53,9 +107,9 @@ function renderInline(source: string, keyPrefix: string): ReactNode[] {
       rendered = <em>{token.slice(1, -1)}</em>;
     }
 
-    output.push(<Fragment key={`${keyPrefix}-${tokenIndex}`}>{rendered}</Fragment>);
+    output.push(<Fragment key={keyPrefix + "-" + tokenIndex}>{rendered}{trailingText}</Fragment>);
     tokenIndex += 1;
-    lastIndex = start + token.length;
+    lastIndex = startIndex + token.length;
   }
 
   if (lastIndex < source.length) output.push(source.slice(lastIndex));
@@ -104,6 +158,39 @@ function isBlockStart(lines: string[], index: number): boolean {
   );
 }
 
+function extractReferenceDefinitions(source: string): { lines: string[]; references: Map<string, MarkdownReference> } {
+  const references = new Map<string, MarkdownReference>();
+  let fenceCharacter: string | null = null;
+  let fenceLength = 0;
+  const lines = source.replace(/\r\n?/g, "\n").split("\n").filter((line) => {
+    const fenceMatch = line.match(/^ {0,3}([\x60]{3,}|~{3,})/);
+    if (fenceMatch) {
+      const marker = fenceMatch[1];
+      if (!fenceCharacter) {
+        fenceCharacter = marker[0];
+        fenceLength = marker.length;
+      } else if (marker[0] === fenceCharacter && marker.length >= fenceLength) {
+        fenceCharacter = null;
+        fenceLength = 0;
+      }
+      return true;
+    }
+    if (fenceCharacter) return true;
+
+    const match = line.match(/^ {0,3}\[([^\]]+)\]:\s*(?:<([^>\s]+)>|(\S+))(?:\s+(?:"([^"]*)"|'([^']*)'|\(([^)]*)\)))?\s*$/);
+    if (!match) return true;
+
+    const label = normalizeReferenceLabel(match[1]);
+    const target = match[2] ?? match[3];
+    const title = match[4] ?? match[5] ?? match[6];
+    if (label && target && safeLinkTarget(target) && !references.has(label)) {
+      references.set(label, { target, title });
+    }
+    return false;
+  });
+  return { lines, references };
+}
+
 interface ParsedMarkdownList {
   element: ReactNode;
   nextIndex: number;
@@ -131,6 +218,7 @@ function renderMarkdownList(
   lines: string[],
   startIndex: number,
   keyPrefix: string,
+  references: Map<string, MarkdownReference>,
 ): ParsedMarkdownList | null {
   const firstMarker = parseListMarker(lines[startIndex] ?? "");
   if (!firstMarker) return null;
@@ -148,7 +236,7 @@ function renderMarkdownList(
     if (marker.indent > baseIndent) {
       const previousItem = items.at(-1);
       if (!previousItem) break;
-      const nested = renderMarkdownList(lines, index, `${keyPrefix}-nested-${items.length}`);
+      const nested = renderMarkdownList(lines, index, `${keyPrefix}-nested-${items.length}`, references);
       if (!nested || nested.nextIndex <= index) break;
       previousItem.children.push(nested.element);
       index = nested.nextIndex;
@@ -179,7 +267,7 @@ function renderMarkdownList(
           {item.taskState === "complete" ? "✓" : ""}
         </span>
       )}
-      {renderInline(item.content, `${keyPrefix}-inline-${itemIndex}`)}
+      {renderInline(item.content, `${keyPrefix}-inline-${itemIndex}`, references)}
       {item.children}
     </li>
   ));
@@ -193,7 +281,7 @@ function renderMarkdownList(
 }
 
 function renderBlocks(source: string, keyPrefix: string, onToast: (message: string) => void): ReactNode[] {
-  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  const { lines, references } = extractReferenceDefinitions(source);
   const blocks: ReactNode[] = [];
   let index = 0;
   let blockIndex = 0;
@@ -268,7 +356,7 @@ function renderBlocks(source: string, keyPrefix: string, onToast: (message: stri
     const headingMatch = line.match(/^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
     if (headingMatch) {
       const level = headingMatch[1].length;
-      const content = renderInline(headingMatch[2], `${keyPrefix}-heading-${blockIndex}`);
+      const content = renderInline(headingMatch[2], `${keyPrefix}-heading-${blockIndex}`, references);
       const heading = level === 1
         ? <h1>{content}</h1>
         : level === 2
@@ -310,12 +398,12 @@ function renderBlocks(source: string, keyPrefix: string, onToast: (message: stri
         <div className="markdown-table-scroll" key={`${keyPrefix}-block-${blockIndex}`}>
           <table>
             <thead>
-              <tr>{headers.map((cell, cellIndex) => <th key={cellIndex} style={{ textAlign: alignments[cellIndex] ?? "left" }}>{renderInline(cell, `${keyPrefix}-th-${blockIndex}-${cellIndex}`)}</th>)}</tr>
+              <tr>{headers.map((cell, cellIndex) => <th key={cellIndex} style={{ textAlign: alignments[cellIndex] ?? "left" }}>{renderInline(cell, `${keyPrefix}-th-${blockIndex}-${cellIndex}`, references)}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((row, rowIndex) => (
                 <tr key={rowIndex}>
-                  {headers.map((_, cellIndex) => <td key={cellIndex} style={{ textAlign: alignments[cellIndex] ?? "left" }}>{renderInline(row[cellIndex] ?? "", `${keyPrefix}-td-${blockIndex}-${rowIndex}-${cellIndex}`)}</td>)}
+                  {headers.map((_, cellIndex) => <td key={cellIndex} style={{ textAlign: alignments[cellIndex] ?? "left" }}>{renderInline(row[cellIndex] ?? "", `${keyPrefix}-td-${blockIndex}-${rowIndex}-${cellIndex}`, references)}</td>)}
                 </tr>
               ))}
             </tbody>
@@ -326,7 +414,7 @@ function renderBlocks(source: string, keyPrefix: string, onToast: (message: stri
       continue;
     }
 
-    const parsedList = renderMarkdownList(lines, index, `${keyPrefix}-list-${blockIndex}`);
+    const parsedList = renderMarkdownList(lines, index, `${keyPrefix}-list-${blockIndex}`, references);
     if (parsedList) {
       blocks.push(parsedList.element);
       index = parsedList.nextIndex;
@@ -360,7 +448,7 @@ function renderBlocks(source: string, keyPrefix: string, onToast: (message: stri
         {paragraphLines.map((paragraphLine, lineIndex) => (
           <Fragment key={lineIndex}>
             {lineIndex > 0 && <br />}
-            {renderInline(paragraphLine, `${keyPrefix}-paragraph-${blockIndex}-${lineIndex}`)}
+            {renderInline(paragraphLine, `${keyPrefix}-paragraph-${blockIndex}-${lineIndex}`, references)}
           </Fragment>
         ))}
       </p>,
