@@ -2910,7 +2910,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Add a download card only when the application has a real native artifact/export pipeline; do not invent download links.
 - [ ] Implement diff review before showing View changes.
 - [ ] Design reversible-operation journal and atomic rollback before showing Undo.
-- [ ] Keep Unknown outcomes clearly separate from Completed.
+- [x] Keep Unknown outcomes clearly separate from Completed; Unknown carries a dedicated warning and is not presented as a successful result.
 
 ### P7.6 — Integrations and Skills
 - [x] Redesign MCP/Skills into searchable, responsive cards with trust, connection, enabled and discovered-tool states; Skills and discovered-tool search remain within their existing local catalogs.

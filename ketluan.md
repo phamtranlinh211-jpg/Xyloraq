@@ -3148,3 +3148,8 @@ Sidebar component test now asserts that the page links are grouped within a name
 Đã thêm WDIO journey cho profile popover: mở menu, xác nhận Diagnostics/About/Quit đều hiện trong native desktop và Quit được bật. Test chọn Diagnostics, kiểm tra section `#settings-diagnostics`; tiếp tục mở menu và chọn About, kiểm tra `#settings-about` cùng version pill. Cuối test xác nhận Quit vẫn có thật nhưng không bấm vì thao tác đó sẽ đóng app và dừng các test tiếp theo. Consistency gate kiểm tra journey và có negative fixture nếu tiêu đề test bị xóa.
 
 Workflow Tauri E2E vẫn manual-only. Đây là coverage được thêm vào suite, chưa được chạy trên WebView2.
+
+
+## P7.5 — Unknown outcome presentation contract (30/12/2026)
+
+Đã xác minh và chốt bằng source/unit test hiện có: native status `succeeded`/`completed` map thành `Completed`; status `unknown` map thành `Unknown outcome`, `unknownOutcome: true` và summary yêu cầu kiểm chứng trạng thái workspace trước khi retry. AgentTasksPage hiển thị cảnh báo riêng cho Unknown, khóa các lượt Agent tiếp theo khi còn action chưa xác định, và không biến kết quả không rõ thành Completed. Test `Agent execution result cards summarize native file/search outputs and preserve unknown outcomes` kiểm tra Unknown tách biệt với Completed và có hướng dẫn xác minh. Không thêm Undo hoặc tự chạy lại action; rollback vẫn chờ một journal/atomic undo có thể chứng minh an toàn.
