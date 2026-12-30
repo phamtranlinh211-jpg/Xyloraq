@@ -3527,3 +3527,8 @@ Desktop E2E source được mở rộng: task tạo một `workspace.read_file` 
 Đã rà source consistency trên commit `fb77d2d0c73786b394adb7a289fa5c4e52f16f3b`: workspace catalog/proposal/claim, hash/size guard, no-follow parent + final target, staged rename, concurrent-writer test, permission lifecycle tests, approval diff, E2E update/stale-hash scenario và README/plan/source guards đều có mặt. Đây là kiểm tra source qua GitHub file contents, không phải chạy tests/compile.
 
 GitHub không có Actions run gắn với commit này. Workflow Quality/Windows chỉ chạy trên main hoặc PR nhắm main; Manual Tauri E2E chỉ có `workflow_dispatch`. Kết nối hiện tại không cung cấp thao tác dispatch nên Rust tests, frontend component tests/build và desktop E2E chưa được thực thi. Không đánh dấu Slice 2.1 là pass cho tới khi có các kết quả đó.
+
+
+## Đợt 2 — Preserve target permission bits during file replacement (30/12/2026)
+
+Đã chỉnh `read_update_target` trả về cả bytes và `cap_std::fs::Permissions` lấy từ file handle no-follow. Khi staging replacement, backend ghi bytes, áp dụng permissions hiện tại lên staged handle rồi mới sync; test Unix đặt file gốc mode `0600` và kiểm tra mode sau thay thế vẫn `0600`. Điều này giảm nguy cơ file riêng tư bị nới quyền do temp file mặc định. Đây không phải bản sao toàn bộ metadata: ownership, timestamps, extended attributes và Windows DACL/ACL tùy chỉnh vẫn không được đảm bảo giữ. Source guard có negative fixture bỏ `set_permissions`. Chưa chạy Cargo tests/Windows CI.
