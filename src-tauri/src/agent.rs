@@ -12,6 +12,7 @@ use cap_std::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use sqlx::{FromRow, Row};
 use tauri::{Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
@@ -26,6 +27,7 @@ const MAX_STEP_DESCRIPTION: usize = 4_000;
 const MAX_TOOL_ARGUMENTS: usize = 1_048_576;
 const MAX_FILE_READ_BYTES: u64 = 512 * 1024;
 const MAX_NEW_FILE_BYTES: usize = 256 * 1024;
+const MAX_UPDATE_FILE_BYTES: usize = 512 * 1024;
 const MAX_DIRECTORY_ENTRIES: usize = 200;
 const MAX_SEARCH_FILES: usize = 400;
 const MAX_SEARCH_RESULTS: usize = 100;
@@ -1301,6 +1303,14 @@ struct CreateFileArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct UpdateFileArgs {
+    path: String,
+    expected_sha256: String,
+    content: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct GeneratedToolDecision {
     action: String,
     #[serde(default)]
@@ -1959,7 +1969,7 @@ pub async fn set_project_permissions(
     let read_access = read_access || write_access;
     let now = now_ms();
     let update = sqlx::query(
-        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name = 'workspace.create_file' AND excluded.write_access = 0) OR (e.tool_name <> 'workspace.create_file' AND excluded.read_access = 0)))",
+        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.update_file') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.update_file') AND excluded.read_access = 0)))",
     )
     .bind(&project_id)
     .bind(read_access)
@@ -2002,6 +2012,12 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
             "description": "Create a new regular text file inside the project. Never overwrites existing files and always requires user approval.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string","maxLength":262144}},"required":["path","content"],"additionalProperties":false}
+        }));
+        tools.push(json!({
+            "name": "workspace.update_file",
+            "description": "Safely replace an existing regular UTF-8 project file only when its current SHA-256 matches expectedSha256. Always requires user approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"path":{"type":"string"},"expectedSha256":{"type":"string","minLength":64,"maxLength":64},"content":{"type":"string","maxLength":524288}},"required":["path","expectedSha256","content"],"additionalProperties":false}
         }));
     }
     tools
@@ -2127,6 +2143,26 @@ async fn propose_project_tool_with_pool(
                     parsed.path,
                     parsed.content.len()
                 ),
+            )
+        }
+        "workspace.update_file" => {
+            let parsed: UpdateFileArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid update-file arguments: {error}"))?;
+            if !permissions.write_access {
+                return Err("Project write access has not been granted by the user.".to_string());
+            }
+            let path = validate_relative_path(&parsed.path, false)?;
+            if is_sensitive_path(&path) {
+                return Err("Updating credential-like files is blocked by the default project safety policy.".to_string());
+            }
+            validate_sha256(&parsed.expected_sha256)?;
+            if parsed.content.len() > MAX_UPDATE_FILE_BYTES {
+                return Err(format!("Updated file content exceeds the {} KB limit.", MAX_UPDATE_FILE_BYTES / 1024));
+            }
+            let proposed_sha256 = sha256_hex(parsed.content.as_bytes());
+            (
+                true,
+                format!("Update project file: {} (expected SHA-256 {}; proposed SHA-256 {}; {} bytes)", parsed.path, parsed.expected_sha256.to_ascii_lowercase(), proposed_sha256, parsed.content.len()),
             )
         }
         _ if mcp_tool_call.is_some() => {
@@ -2461,7 +2497,7 @@ async fn claim_project_tool_execution(
     started_at: i64,
 ) -> Result<bool, String> {
     let update = sqlx::query(
-        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name = 'workspace.create_file' AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'mcp.call') AND pp.read_access = 1)))",
+        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.update_file') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.update_file', 'mcp.call') AND pp.read_access = 1)))",
     )
     .bind(started_at)
     .bind(started_at)
@@ -2473,7 +2509,7 @@ async fn claim_project_tool_execution(
 }
 
 fn tool_error_outcome_status(error: &str) -> &'static str {
-    if error.contains("A partial file may remain") {
+    if error.contains("A partial file may remain") || error.contains("A partial update file may remain") {
         "unknown"
     } else {
         "failed"
@@ -2621,7 +2657,7 @@ pub(crate) async fn execute_project_tool_for_database(
 
     let permissions = project_permissions_for_pool(pool, &execution.project_id).await?;
     let is_mcp_call = execution.tool_name == "mcp.call";
-    let needs_write = execution.tool_name == "workspace.create_file";
+    let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.update_file");
     if !is_mcp_call
         && ((needs_write && !permissions.write_access)
             || (!needs_write && !permissions.read_access))
@@ -3792,6 +3828,120 @@ fn open_project_root(root_path: &str) -> Result<Dir, String> {
         .map_err(|error| format!("Could not open the approved project workspace: {error}"))
 }
 
+fn sha256_hex(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+fn validate_sha256(value: &str) -> Result<(), String> {
+    if value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        Ok(())
+    } else {
+        Err("expectedSha256 must be exactly 64 hexadecimal characters.".to_string())
+    }
+}
+
+fn read_update_target(parent_dir: &Dir, file_name: &std::ffi::OsStr) -> Result<Vec<u8>, String> {
+    let metadata = parent_dir
+        .symlink_metadata(file_name)
+        .map_err(|error| format!("Could not inspect the existing project file: {error}"))?;
+    if metadata.is_symlink() || !metadata.is_file() {
+        return Err("Only an existing regular file can be updated; symlinks and other filesystem entries are blocked.".to_string());
+    }
+    if metadata.len() > MAX_FILE_READ_BYTES {
+        return Err(format!("The existing file exceeds the {} KB update limit.", MAX_FILE_READ_BYTES / 1024));
+    }
+    let file = parent_dir
+        .open(file_name)
+        .map_err(|error| format!("Could not open the existing project file: {error}"))?;
+    let mut bytes = Vec::new();
+    file.take(MAX_FILE_READ_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("Could not read the existing project file: {error}"))?;
+    if bytes.len() as u64 > MAX_FILE_READ_BYTES {
+        return Err("The existing file grew beyond the update limit while it was read.".to_string());
+    }
+    std::str::from_utf8(&bytes)
+        .map_err(|_| "Only valid UTF-8 text files can be updated.".to_string())?;
+    Ok(bytes)
+}
+
+fn execute_update_file(root: &Dir, args: &UpdateFileArgs) -> Result<Value, String> {
+    let path = validate_relative_path(&args.path, false)?;
+    if is_sensitive_path(&path) {
+        return Err("Updating credential-like files is blocked by the default project safety policy.".to_string());
+    }
+    validate_sha256(&args.expected_sha256)?;
+    if args.content.len() > MAX_UPDATE_FILE_BYTES {
+        return Err(format!("Updated file content exceeds the {} KB limit.", MAX_UPDATE_FILE_BYTES / 1024));
+    }
+
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let file_name = path
+        .file_name()
+        .ok_or_else(|| "Invalid project file path.".to_string())?;
+    let parent_dir = open_relative_directory(root, parent)?;
+    let current_bytes = read_update_target(&parent_dir, file_name)?;
+    let expected_sha256 = args.expected_sha256.to_ascii_lowercase();
+    let current_sha256 = sha256_hex(&current_bytes);
+    if current_sha256 != expected_sha256 {
+        return Err(format!("The file changed since it was read or approved. Expected SHA-256 {expected_sha256}, found {current_sha256}. Read the file again and review a new update proposal."));
+    }
+
+    let temp_name = format!(".xyloraq-update-{}.tmp", Uuid::new_v4());
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    let mut staged_file = parent_dir
+        .open_with(&temp_name, &options)
+        .map_err(|error| format!("Could not stage the updated file beside its target: {error}"))?;
+    let staged_write = staged_file
+        .write_all(args.content.as_bytes())
+        .and_then(|_| staged_file.sync_all());
+    drop(staged_file);
+    if let Err(error) = staged_write {
+        return match parent_dir.remove_file(&temp_name) {
+            Ok(()) => Err(format!("The updated file was not committed; the original file remains unchanged: {error}")),
+            Err(cleanup_error) => Err(format!("The update was not committed. A partial update file may remain at '{}': {error}; cleanup failed: {cleanup_error}", temp_name)),
+        };
+    }
+
+    // Recheck immediately before the atomic same-directory replacement. This
+    // rejects edits made while the new contents were being staged.
+    let latest_bytes = match read_update_target(&parent_dir, file_name) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            return match parent_dir.remove_file(&temp_name) {
+                Ok(()) => Err(error),
+                Err(cleanup_error) => Err(format!("{error} A staged update file may remain at '{}': {cleanup_error}", temp_name)),
+            };
+        }
+    };
+    let latest_sha256 = sha256_hex(&latest_bytes);
+    if latest_sha256 != expected_sha256 {
+        return match parent_dir.remove_file(&temp_name) {
+            Ok(()) => Err(format!("The file changed while the update was being prepared. Expected SHA-256 {expected_sha256}, found {latest_sha256}. The original file was not replaced; read it again and review a new proposal.")),
+            Err(cleanup_error) => Err(format!("The file changed while the update was being prepared and a partial update file may remain at '{}': {cleanup_error}", temp_name)),
+        };
+    }
+
+    parent_dir
+        .rename(&temp_name, &parent_dir, file_name)
+        .map_err(|error| match parent_dir.remove_file(&temp_name) {
+            Ok(()) => format!("Could not atomically replace the existing project file; the original file was not reported as updated: {error}"),
+            Err(cleanup_error) => format!("The update replacement failed and a partial update file may remain at '{}': {error}; cleanup failed: {cleanup_error}", temp_name),
+        })?;
+
+    let updated_sha256 = sha256_hex(args.content.as_bytes());
+    let delta_bytes = args.content.len() as i64 - current_bytes.len() as i64;
+    Ok(json!({
+        "updated": true,
+        "relativePath": path.to_string_lossy(),
+        "previousSha256": current_sha256,
+        "sha256": updated_sha256,
+        "bytes": args.content.len(),
+        "deltaBytes": delta_bytes
+    }))
+}
+
 fn execute_tool_sync(
     root_path: &str,
     tool_name: &str,
@@ -3882,10 +4032,11 @@ fn execute_tool_sync(
             if bytes.len() as u64 > MAX_FILE_READ_BYTES {
                 return Err("The file grew beyond the read limit while being read.".to_string());
             }
+            let sha256 = sha256_hex(&bytes);
             let content = String::from_utf8(bytes)
                 .map_err(|_| "The requested file is not valid UTF-8 text.".to_string())?;
             Ok(
-                json!({ "relativePath": path.to_string_lossy(), "content": content, "bytes": content.len() }),
+                json!({ "relativePath": path.to_string_lossy(), "content": content, "bytes": content.len(), "sha256": sha256 }),
             )
         }
         "workspace.search_text" => {
@@ -4045,6 +4196,11 @@ fn execute_tool_sync(
                 json!({ "created": true, "relativePath": path.to_string_lossy(), "bytes": args.content.len(), "overwroteExistingFile": false }),
             )
         }
+        "workspace.update_file" => {
+            let args: UpdateFileArgs = serde_json::from_str(arguments_json)
+                .map_err(|error| format!("Invalid update-file arguments: {error}"))?;
+            execute_update_file(&root, &args)
+        }
         _ => Err("Unknown or unsupported workspace tool.".to_string()),
     }
 }
@@ -4061,6 +4217,86 @@ pub async fn get_workspace_tool_catalog(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sha256_validation_and_known_digest_are_stable() {
+        assert_eq!(
+            sha256_hex(b"hello"),
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        );
+        assert!(validate_sha256(&"a".repeat(64)).is_ok());
+        assert!(validate_sha256(&"g".repeat(64)).is_err());
+        assert!(validate_sha256(&"a".repeat(63)).is_err());
+    }
+
+    #[test]
+    fn update_file_replaces_only_the_matching_regular_text_file() {
+        use std::{env, fs};
+
+        let directory = env::temp_dir().join(format!("xyloraq-update-file-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        let target = directory.join("notes.txt");
+        fs::write(&target, "before").expect("initial file should be written");
+        let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
+        let expected = sha256_hex(b"before");
+        let args = UpdateFileArgs {
+            path: "notes.txt".to_string(),
+            expected_sha256: expected.clone(),
+            content: "after\nupdated".to_string(),
+        };
+
+        let result = execute_update_file(
+            &Dir::open_ambient_dir(&root, ambient_authority()).expect("workspace should open"),
+            &args,
+        )
+        .expect("matching file should update");
+        assert_eq!(result["updated"], true);
+        assert_eq!(result["previousSha256"], expected);
+        assert_eq!(result["sha256"], sha256_hex(b"after\nupdated"));
+        assert_eq!(fs::read_to_string(&target).unwrap(), "after\nupdated");
+        assert_eq!(
+            fs::read_dir(&directory)
+                .unwrap()
+                .filter_map(Result::ok)
+                .count(),
+            1,
+            "the staging file should be renamed into place"
+        );
+        fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
+    }
+
+    #[test]
+    fn update_file_rejects_stale_hash_without_changing_the_file() {
+        use std::{env, fs};
+
+        let directory = env::temp_dir().join(format!("xyloraq-update-stale-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        let target = directory.join("notes.txt");
+        fs::write(&target, "external edit").expect("current file should be written");
+        let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
+        let args = UpdateFileArgs {
+            path: "notes.txt".to_string(),
+            expected_sha256: sha256_hex(b"old content"),
+            content: "agent edit".to_string(),
+        };
+
+        let result = execute_update_file(
+            &Dir::open_ambient_dir(&root, ambient_authority()).expect("workspace should open"),
+            &args,
+        );
+        assert!(result.unwrap_err().contains("changed since it was read"));
+        assert_eq!(fs::read_to_string(&target).unwrap(), "external edit");
+        assert_eq!(
+            fs::read_dir(&directory)
+                .unwrap()
+                .filter_map(Result::ok)
+                .count(),
+            1,
+            "a stale update must not leave a staging file"
+        );
+        fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
+    }
+
 
     #[test]
     fn agent_history_budget_keeps_newest_entries_and_drops_oldest_first() {
@@ -4348,7 +4584,7 @@ mod tests {
             write_access: true,
             updated_at: None,
         });
-        assert_eq!(writable.len(), 4);
+        assert_eq!(writable.len(), 5);
         assert_eq!(
             writable
                 .iter()
@@ -4356,6 +4592,14 @@ mod tests {
                 .unwrap()["requiresApproval"],
             true
         );
+        assert_eq!(
+            writable
+                .iter()
+                .find(|tool| tool["name"] == "workspace.update_file")
+                .unwrap()["requiresApproval"],
+            true
+        );
+        assert!(!read_only.iter().any(|tool| tool["name"] == "workspace.update_file"));
     }
 
     #[test]
@@ -5103,6 +5347,7 @@ mod tests {
             "failed"
         );
         assert_eq!(tool_error_outcome_status("The new file could not be fully written. A partial file may remain at 'out.txt': disk full"), "unknown");
+        assert_eq!(tool_error_outcome_status("The update was not committed. A partial update file may remain at '.xyloraq-update.tmp': cleanup failed"), "unknown");
     }
 
     #[tokio::test]
