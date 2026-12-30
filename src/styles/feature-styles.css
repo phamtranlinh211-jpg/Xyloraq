@@ -1332,6 +1332,8 @@
 
 /* Accessible visual tooltip primitive */
 .ui-tooltip-anchor { position: relative; display: inline-flex; min-width: 0; align-items: center; vertical-align: middle; }
+.ui-tooltip-anchor-block { display: flex; width: 100%; }
+.ui-tooltip-anchor-block > .ui-tooltip-trigger { width: 100%; }
 .ui-tooltip-trigger { position: relative; }
 .ui-tooltip-content {
   position: absolute;
