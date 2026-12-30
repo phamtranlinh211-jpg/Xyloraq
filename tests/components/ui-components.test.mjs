@@ -724,10 +724,7 @@ test("Markdown blockquotes keep lazy continuations and multiple paragraphs toget
     onToast: () => {},
   }));
 
-  assert.match(
-  assert.ok(markup.includes(    "<blockquote><p>First paragraph lazy continuation line</p><p>Second paragraph</p></blockquote><p>Outside paragraph.</p>",));
-    "<blockquote><p>First paragraph lazy continuation line</p><p>Second paragraph</p></blockquote><p>Outside paragraph.</p>",
-  );
+  assert.ok(markup.includes("<blockquote><p>First paragraph lazy continuation line</p><p>Second paragraph</p></blockquote><p>Outside paragraph.</p>"));
 });
 
 test("Markdown blockquotes stop lazy continuation after headings, lists and fenced code", () => {
