@@ -4322,6 +4322,31 @@ pub async fn get_workspace_tool_catalog(
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
+    #[test]
+    fn directory_listing_skips_non_utf8_names_instead_of_returning_lossy_paths() {
+        use std::{env, ffi::OsString, fs, os::unix::ffi::OsStringExt};
+
+        let directory = env::temp_dir().join(format!("xyloraq-list-non-utf8-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        fs::write(directory.join("visible.txt"), "visible").expect("UTF-8 file should be created");
+        let invalid_name = OsString::from_vec(vec![b'n', b'o', b'n', b'u', b't', b'f', b'8', 0xff]);
+        fs::write(directory.join(invalid_name), "hidden").expect("non-UTF-8 file should be created");
+        let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
+
+        let result = execute_tool_sync(&root.to_string_lossy(), "workspace.list_directory", r#"{"path":""}"#)
+            .expect("directory listing should succeed");
+        let names = result["entries"]
+            .as_array()
+            .expect("entries should be an array")
+            .iter()
+            .filter_map(|entry| entry["name"].as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(names, vec!["visible.txt"]);
+
+        fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
+    }
+
     #[test]
     fn sha256_validation_and_known_digest_are_stable() {
         assert_eq!(
