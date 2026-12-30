@@ -5254,6 +5254,15 @@ mod tests {
         assert_eq!(fs::read_to_string(directory.join("target/new.txt")).unwrap(), "move me");
         assert!(!directory.join("source/old.txt").exists());
 
+        fs::write(directory.join("root-level.txt"), "root").unwrap();
+        let root_level = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.move_entry",
+            r#"{"sourcePath":"root-level.txt","destinationPath":"renamed-root-level.txt"}"#,
+        ).expect("root-level file move should succeed");
+        assert_eq!(root_level["kind"], "file");
+        assert_eq!(fs::read_to_string(directory.join("renamed-root-level.txt")).unwrap(), "root");
+
         fs::write(directory.join("source/collision.txt"), "source").unwrap();
         fs::write(directory.join("target/collision.txt"), "destination").unwrap();
         let collision = execute_tool_sync(
