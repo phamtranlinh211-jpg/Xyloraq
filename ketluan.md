@@ -3361,3 +3361,8 @@ Da chinh hai diem trong MarkdownContent.tsx: reference label dung toLowerCase() 
 ## P7.3 — Sua parser pipe trong Markdown table (30/12/2026)
 
 Da thay cach tach cot bang negative lookbehind bang scanner dem so dau backslash lien tiep truoc pipe. So le thi pipe duoc escape va nam trong cell; so chan thi pipe la dau phan tach cot. Pipe ngoai cung chi duoc loai bo neu khong bi escape. Chuoi escape duoc giu lai de inline renderer xu ly tiep, tranh mat dau backslash hoac hien sai pipe. Chua chay component tests; fixture so le/so chan se duoc them vao dot kiem tra tong hop sau.
+
+
+## P7.3 — Kiem tra so cot cua Markdown table (30/12/2026)
+
+Da gom nhan dien bang vao ham isTableStart(): delimiter row phai co dung so cell nhu header row va moi cell phai dung mau delimiter. Ham nay duoc dung chung cho block-boundary va render table, tranh mot dong sai so cot bi nhan dien khac nhau o hai luong. Chua chay component tests; se bo sung fixture delimiter thua/thieu cot trong dot kiem tra tong hop.
