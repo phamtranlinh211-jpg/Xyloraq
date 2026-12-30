@@ -4319,6 +4319,12 @@ mod windows_noreplace {
 
         let source_wide = source_name.encode_wide().collect::<Vec<_>>();
         let destination_wide = destination_name.encode_wide().collect::<Vec<_>>();
+        // NTFS and the Win32 component contract cap a single name at 255
+        // UTF-16 code units. Check both sides before opening/renaming so an
+        // overlong source cannot surface as an opaque NtCreateFile failure.
+        if source_wide.is_empty() || source_wide.len() > 255 {
+            return Err("The source name exceeds the supported Windows component length.".to_string());
+        }
         if destination_wide.is_empty() || destination_wide.len() > 255 {
             return Err("The destination name exceeds the supported Windows component length.".to_string());
         }
