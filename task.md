@@ -3691,3 +3691,25 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Revisit Desktop E2E #52746614771 after parallel Đợt 2 work; inspect final result and screenshots/logs.
 - [ ] Phase 1 still requires full desktop E2E result and manual WebView2 visual/accessibility review before acceptance.
 
+
+
+## Đợt 2 — Slice 2.1 implementation tracking (30/12/2026)
+
+- [x] Thêm backend `workspace.update_file` yêu cầu write permission + approval cho từng thao tác.
+- [x] `workspace.read_file` trả SHA-256; update bắt buộc expected hash, validate relative path/sensitive path/regular file/UTF-8/giới hạn 512 KiB.
+- [x] Ghi ra file tạm cùng thư mục, sync, recheck hash và rename qua project-root capability; không dùng ghi đè trực tiếp bằng `fs::write`.
+- [x] Kiểm tra write permission ở proposal, execution claim và luồng đổi quyền dự án.
+- [x] Approval hiển thị path, hash, before/after và unified diff hunk giới hạn; mỗi preview tối đa 12.000 ký tự.
+- [x] Bổ sung Rust tests cho update thành công, hash cũ, traversal, sensitive path, thư mục/missing target, nội dung quá cỡ và symlink trên Unix.
+- [x] Sửa bootstrap E2E để đợi WDIO frontend plugin `waitForInit()` trước khi mount app.
+- [ ] Chạy Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build và source guards trên CI.
+- [ ] Chạy lại manual E2E sau khi sửa WDIO bridge.
+- [ ] Bổ sung test race concurrent writer + permission revoke; kiểm tra ACL/file metadata trên Windows và cửa sổ race cực ngắn giữa hash-check và rename.
+- [ ] Chưa đánh dấu Slice 2.1 hoàn tất khi CI/Windows chưa xác nhận.
+
+### Phase 1 — E2E run #52746614771 (recheck)
+
+- [x] Suite đã hoàn tất với failure; không còn trạng thái pending.
+- [x] Root log có cảnh báo lặp lại `Tauri plugin not available`, WDIO service không lấy được window state/focus; các bước UI sau đó timeout/cascade-fail. Binary build và EdgeDriver setup đều thành công.
+- [x] Tìm thấy bootstrap đã import plugin nhưng chỉ await dynamic import; đã bổ sung await `waitForInit()` trong nhánh E2E-only.
+- [ ] Dispatch/chạy lại manual E2E và xác nhận bridge hoạt động, rồi kiểm tra lại toàn bộ journeys/screenshot.
