@@ -139,7 +139,8 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [x] Updated permission revocation and atomic execution-claim checks so directory creation is treated as a write action.
 - [x] Added Rust source regression coverage for successful creation, duplicate destination rejection and missing-parent rejection.
 - [ ] Implement file/folder move and rename with destination collision protection before considering Slice 2.2 complete.
-- [ ] Add frontend approval/preview presentation for the new action and move action.
+- [x] Add a dedicated approval impact preview for directory creation (exact target path, one-level-only behavior, existing-entry conflict behavior).
+- [ ] Add approval/preview presentation for file/folder move after the safe native no-replace primitive is implemented.
 - [ ] Keep all runtime and Windows checks deferred to Đợt 6.
 
 
