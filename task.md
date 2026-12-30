@@ -3801,3 +3801,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Chưa thêm hoặc expose move/rename; chỉ làm sau khi Windows relative-open và Unix `renameat2(RENAME_NOREPLACE)` đạt cùng contract capability + atomic no-clobber.
 
 **Kết quả:** Đây là bước nghiên cứu source/API, không phải implementation hoặc test pass. Giữ move/rename fail-closed; không dùng check-then-rename, absolute-path fallback hay hard-link-then-unlink.
+
+
+- [x] Bổ sung kiểm tra hợp đồng `NtCreateFile`: tài liệu Microsoft mô tả `RootDirectory` là directory handle thu được từ lần gọi `NtCreateFile` trước đó; chưa có bảo đảm tài liệu rằng handle Win32/`cap_std` bất kỳ có thể dùng thay thế.
+- [ ] Trước khi code Windows adapter, chứng minh cách lấy/duy trì chuỗi directory handle tương thích với `RootDirectory` mà vẫn bắt đầu từ project capability đã đăng ký; nếu không chứng minh được thì giữ Windows move/rename unsupported và fail closed.
