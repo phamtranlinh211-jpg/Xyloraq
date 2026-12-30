@@ -394,16 +394,17 @@ export default function LibraryPage({
                       >
                         {showingPath ? "Hide location" : "Show location"}
                       </button>
-                      <button
+                      <Tooltip label="Remove reference from Library">
+<button
                         className="icon-danger-button"
                         type="button"
                         aria-label={"Remove " + file.displayName + " from Library"}
-                        title="Remove reference from Library"
                         disabled={isRemoving}
                         onClick={() => void removeFile(file)}
                       >
                         <Trash2 size={14} aria-hidden="true" />
                       </button>
+                      </Tooltip>
                     </div>
                   </article>
                 );
