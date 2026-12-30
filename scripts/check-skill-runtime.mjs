@@ -87,7 +87,7 @@ export function validateSkillRuntime({ skills, agent, migration, storage, readme
   check(has(storage, 'LATEST_SCHEMA_VERSION: i64 = 10')
     && has(storage, 'agent_skill_activations')
     && has(storage, '6 | 7 =>') && has(storage, '8 =>') && has(storage, '9 =>') && has(storage, '10 =>'),
-  'Database restore validation must recognize schema 8 while preserving support for schema 6 and 7 backups.');
+  'Database restore validation must preserve schema 6–9 backups and validate the latest schema 10.');
 
   const docs = [
     [readme, 'trusted/enabled Skills are discovered from metadata first'],
