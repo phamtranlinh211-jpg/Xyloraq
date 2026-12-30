@@ -1,3 +1,32 @@
+## Roadmap hiện hành — các đợt Codex-style Workspace
+
+- [ ] Đợt 1 — Conversation Management.
+- [ ] Đợt 2 — Agent + File Operations.
+- [ ] Đợt 3.1 — Real Desktop AI.
+- [ ] Đợt 3.2 — AI Mouse Runtime độc lập.
+- [ ] Đợt 3.3 — AI Mouse Viewer.
+- [ ] Đợt 3.4 — Security & Isolation.
+- [ ] Đợt 3.5 — Agent Integration.
+- [ ] Đợt 4 — Integrated Terminal + Git Workspace.
+- [ ] Đợt 5 — Animation System toàn ứng dụng.
+- [ ] Đợt 6 — Kiểm thử và nghiệm thu tổng thể sau khi hoàn tất các đợt 1–5.
+
+### Đợt 1 — Conversation Management (đang triển khai, branch `feature/conversation-management`)
+
+- [x] Migration SQLite v10 lưu `pinned_at`, `archived_at`, `locked_at`; có index cho danh sách pinned/archived.
+- [x] Backend list Pinned/Recent/Archived, pin/unpin, archive/restore, read-only lock/unlock, move-to-project.
+- [x] Ràng buộc read-only ở backend: chặn gửi/lưu/cập nhật message, rename và delete khi conversation bị khóa; từ chối lock/archive khi còn response streaming.
+- [x] Sidebar có Pinned/Recents/Archived, menu hành động theo từng conversation, submenu Move to project, rename/delete dialog.
+- [x] Export conversation ra Markdown với Save dialog và no-overwrite (`create_new`).
+- [x] Chat composer chuyển sang read-only khi conversation đang locked/archived.
+- [x] Menu/dialog có animation, focus return, Escape, Tab containment và phím điều hướng cho menu.
+- [x] Thêm source-contract checker + unsafe fixtures và nối vào Quality/Windows/aggregate source verifier.
+- [x] Thêm Rust migration assertion cho ba cột và hai index.
+
+**Chưa nghiệm thu:** Quality CI, Windows Cargo tests/Clippy, TypeScript/Vite build và giao diện WebView2 chưa chạy trên nhánh này. Không đánh dấu Đợt 1 hoàn thành cho đến khi CI và review tương tác thật đạt.
+
+**Giới hạn đã ghi nhận:** Copy link chưa khả dụng vì ứng dụng chưa có URI scheme/deep-link đã đăng ký, xử lý khi app chưa chạy và single-instance handoff. Mục này đang được hiển thị disabled; không tạo URL giả. Export/Share hiện là xuất snapshot Markdown cục bộ, chưa phải chia sẻ qua Internet.
+
 # Xyloraq — Task Tracker
 
 
