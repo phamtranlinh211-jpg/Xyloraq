@@ -3932,7 +3932,7 @@ fn rename_entry_noreplace(
     source_path: &Path,
     destination_path: &Path,
 ) -> Result<&'static str, String> {
-    use rustix::fs::{renameat_with, statat, AtFlags, RenameFlags};
+    use rustix::fs::{fstat, renameat_with, statat, AtFlags, RenameFlags};
     use std::os::fd::AsFd;
 
     let source_parent = source_path.parent().unwrap_or_else(|| Path::new("."));
@@ -3952,6 +3952,23 @@ fn rename_entry_noreplace(
         0o120000 => return Err("Moving symbolic links is blocked by the workspace safety policy.".to_string()),
         _ => return Err("Only regular files and directories can be moved.".to_string()),
     };
+
+    if kind == "directory" {
+        let mut current = root.try_clone()
+            .map_err(|error| format!("Could not reopen the project root: {error}"))?;
+        for component in destination_parent.components() {
+            let Component::Normal(name) = component else {
+                return Err("Only normalized relative workspace paths are accepted.".to_string());
+            };
+            current = current.open_dir_nofollow(name)
+                .map_err(|error| format!("Could not safely open a destination parent: {error}"))?;
+            let parent_metadata = fstat(&current)
+                .map_err(|error| format!("Could not inspect a destination parent handle: {error}"))?;
+            if parent_metadata.st_dev == source_metadata.st_dev && parent_metadata.st_ino == source_metadata.st_ino {
+                return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
+            }
+        }
+    }
 
     renameat_with(
         source_dir.as_fd(),
