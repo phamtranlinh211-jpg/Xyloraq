@@ -719,6 +719,8 @@ pub fn run() {
             workspace::import_library_files,
             workspace::remove_attachment,
             workspace::read_attachment_preview,
+            workspace::open_attachment,
+            workspace::reveal_attachment,
             workspace::save_task_checkpoint,
             workspace::load_task_checkpoint,
             workspace::delete_task_checkpoint,

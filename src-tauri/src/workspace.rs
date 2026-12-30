@@ -9,6 +9,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use tauri::State;
 use uuid::Uuid;
+#[cfg(windows)]
+use windows_sys::Win32::UI::Shell::ShellExecuteW;
+#[cfg(windows)]
+use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use crate::{diagnostics::DiagnosticsLogState, storage::DatabaseState};
 
@@ -998,6 +1002,94 @@ fn same_canonical_attachment_path(expected: &Path, actual: &Path) -> bool {
     }
 }
 
+fn resolve_regular_attachment_path(path: &Path) -> Result<PathBuf, String> {
+    let path_metadata = fs::symlink_metadata(path).map_err(|_| {
+        "The saved file is no longer available at its original location.".to_string()
+    })?;
+    if path_metadata.file_type().is_symlink() || !path_metadata.is_file() {
+        return Err("The saved Library reference no longer points to a regular file.".to_string());
+    }
+
+    let canonical = path.canonicalize().map_err(|_| {
+        "The saved file could not be resolved. Re-import it into Library.".to_string()
+    })?;
+    if !same_canonical_attachment_path(path, &canonical) {
+        return Err(
+            "The saved file location changed. Re-import it into Library before opening it."
+                .to_string(),
+        );
+    }
+
+    let canonical_metadata = fs::metadata(&canonical)
+        .map_err(|_| "The saved file could not be inspected.".to_string())?;
+    if !canonical_metadata.is_file() {
+        return Err("The saved Library reference no longer points to a regular file.".to_string());
+    }
+    Ok(canonical)
+}
+
+async fn load_library_attachment_path(
+    db: &DatabaseState,
+    attachment_id: &str,
+) -> Result<PathBuf, String> {
+    validate_id(attachment_id, "attachment ID")?;
+    let stored_path = sqlx::query_scalar::<_, String>(
+        "SELECT file_path FROM attachments WHERE id = ?",
+    )
+    .bind(attachment_id)
+    .fetch_optional(db.pool().await?)
+    .await
+    .map_err(db_error)?
+    .ok_or_else(|| "Library item not found. Refresh the Library and try again.".to_string())?;
+    resolve_regular_attachment_path(Path::new(&stored_path))
+}
+
+#[cfg(windows)]
+fn open_attachment_with_default_app(path: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+
+    let operation: Vec<u16> = "open".encode_utf16().chain(std::iter::once(0)).collect();
+    let target: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let result = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            operation.as_ptr(),
+            target.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if result as isize <= 32 {
+        return Err("Windows could not open this file with its default application.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn open_attachment_with_default_app(_path: &Path) -> Result<(), String> {
+    Err("Opening Library files is only supported by the Windows desktop runtime.".to_string())
+}
+
+#[cfg(windows)]
+fn reveal_attachment_in_explorer(path: &Path) -> Result<(), String> {
+    let windows_directory = std::env::var_os("WINDIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+    let explorer = windows_directory.join("explorer.exe");
+    let target = normalize_windows_path_for_comparison(path);
+    std::process::Command::new(explorer)
+        .arg(format!("/select,{target}"))
+        .spawn()
+        .map_err(|_| "Windows File Explorer could not reveal this Library file.".to_string())?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn reveal_attachment_in_explorer(_path: &Path) -> Result<(), String> {
+    Err("Revealing Library files is only supported by the Windows desktop runtime.".to_string())
+}
+
 fn read_bounded_text_attachment(
     path: &Path,
     stored_extension: &str,
@@ -1013,22 +1105,7 @@ fn read_bounded_text_attachment(
         return Err("This file type does not support local text preview.".to_string());
     }
 
-    let path_metadata = fs::symlink_metadata(path).map_err(|_| {
-        "The saved file is no longer available at its original location.".to_string()
-    })?;
-    if path_metadata.file_type().is_symlink() || !path_metadata.is_file() {
-        return Err("The saved Library reference no longer points to a regular file.".to_string());
-    }
-
-    let canonical = path.canonicalize().map_err(|_| {
-        "The saved file could not be resolved. Re-import it into Library.".to_string()
-    })?;
-    if !same_canonical_attachment_path(path, &canonical) {
-        return Err(
-            "The saved file location changed. Re-import it into Library before previewing."
-                .to_string(),
-        );
-    }
+    let canonical = resolve_regular_attachment_path(path)?;
 
     let mut file = File::open(&canonical)
         .map_err(|_| "The saved file could not be opened for local preview.".to_string())?;
@@ -1094,6 +1171,24 @@ pub async fn read_attachment_preview(
         size_bytes,
         content,
     })
+}
+
+#[tauri::command]
+pub async fn open_attachment(
+    db: State<'_, DatabaseState>,
+    attachment_id: String,
+) -> Result<(), String> {
+    let path = load_library_attachment_path(&db, &attachment_id).await?;
+    open_attachment_with_default_app(&path)
+}
+
+#[tauri::command]
+pub async fn reveal_attachment(
+    db: State<'_, DatabaseState>,
+    attachment_id: String,
+) -> Result<(), String> {
+    let path = load_library_attachment_path(&db, &attachment_id).await?;
+    reveal_attachment_in_explorer(&path)
 }
 
 #[tauri::command]
@@ -1247,6 +1342,30 @@ mod tests {
             Path::new(r"C:\Users\Admin\notes.txt"),
             Path::new(r"\\?\C:\Users\Admin\other.txt"),
         ));
+    }
+
+    #[test]
+    fn library_attachment_path_resolver_only_returns_existing_regular_files() {
+        let root = env::temp_dir().join(format!("xyloraq-library-open-{}", Uuid::new_v4()));
+        fs::create_dir_all(&root).expect("test directory should be created");
+        let file = root.join("notes.txt");
+        fs::write(&file, "local file").expect("test file should be written");
+
+        let resolved = resolve_regular_attachment_path(&file)
+            .expect("a regular Library file should resolve");
+        assert!(resolved.is_absolute());
+        assert!(resolved.is_file());
+        assert!(same_canonical_attachment_path(&file, &resolved));
+
+        assert!(
+            resolve_regular_attachment_path(&root).is_err(),
+            "a directory must not be accepted as a file reference"
+        );
+        assert!(
+            resolve_regular_attachment_path(&root.join("missing.txt")).is_err(),
+            "a missing file must not be opened or revealed"
+        );
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]
