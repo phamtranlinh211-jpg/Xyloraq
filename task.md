@@ -3365,3 +3365,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Preserved each control's existing handler, accessible name, disabled state and backend permission boundary; tooltip text is descriptive only.
 - [x] Added component/source assertions for the new tooltip content and repaired the Library tooltip test so it checks populated markup only after initialization.
 - [ ] Re-run Quality, source-verification and Windows build workflows; placement and keyboard/touch behavior still require native WebView2 review.
+
+
+### P7.1 implementation log — collapsed sidebar tooltips (30/12/2026)
+
+- [x] Added the shared Tooltip to New chat, primary navigation, project rows, recent conversations and the local profile trigger while the sidebar is collapsed.
+- [x] Added a full-width tooltip wrapper for sidebar rows; expanded mode returns the original controls without duplicate tooltip surfaces.
+- [x] Replaced native title hints on these controls with accessible descriptions and stopped exposing project root paths through hover titles.
+- [x] Added component coverage for collapsed/expanded tooltip counts, opt-out behavior and the full-width wrapper contract.
+- [ ] Verify tooltip placement around the sidebar/window edges and keyboard/touch use in native Windows WebView2.
