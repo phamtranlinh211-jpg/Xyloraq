@@ -58,14 +58,14 @@ function getWorkspaceUpdatePreview(
       || typeof args.content !== "string"
     ) return null;
 
-    const path = args.path.replaceAll("\\\\", "/");
+    const path = args.path.replaceAll("\\", "/");
     const expectedSha256 = args.expectedSha256.toLowerCase();
     const matchingRead = [...executions].reverse().find((execution) => {
       if (execution.toolName !== "workspace.read_file" || execution.status !== "succeeded" || !execution.resultJson) return false;
       try {
         const result = JSON.parse(execution.resultJson) as Record<string, unknown>;
         return typeof result.relativePath === "string"
-          && result.relativePath.replaceAll("\\\\", "/") === path
+          && result.relativePath.replaceAll("\\", "/") === path
           && typeof result.sha256 === "string"
           && result.sha256.toLowerCase() === expectedSha256;
       } catch {
@@ -90,7 +90,7 @@ function getWorkspaceUpdatePreview(
 
 function boundedFilePreview(value: string): string {
   return value.length > MAX_FILE_APPROVAL_PREVIEW_CHARS
-    ? `${value.slice(0, MAX_FILE_APPROVAL_PREVIEW_CHARS)}\\n… Preview truncated at 12,000 characters.`
+    ? `${value.slice(0, MAX_FILE_APPROVAL_PREVIEW_CHARS)}\n… Preview truncated at 12,000 characters.`
     : value;
 }
 
