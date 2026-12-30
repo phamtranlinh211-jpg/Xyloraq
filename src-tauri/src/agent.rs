@@ -4488,6 +4488,28 @@ fn read_trash_metadata(trash: &Dir, id: &str) -> Result<TrashEntryMetadata, Stri
     serde_json::from_slice(&bytes).map_err(|error| format!("The recovery record is invalid: {error}"))
 }
 
+fn count_trash_entries(trash: &Dir) -> Result<usize, String> {
+    let mut count = 0usize;
+    for entry in trash
+        .read_dir(".")
+        .map_err(|error| format!("Could not inspect the recovery bin before deletion: {error}"))?
+    {
+        let entry = entry
+            .map_err(|error| format!("Could not inspect a recovery-bin entry: {error}"))?;
+        if entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| name.ends_with(".entry"))
+        {
+            count = count.saturating_add(1);
+            if count >= MAX_TRASH_ENTRIES {
+                return Ok(count);
+            }
+        }
+    }
+    Ok(count)
+}
+
 fn execute_delete_entry(root: &Dir, root_path: &str, path: &str) -> Result<Value, String> {
     let source = validate_relative_path(path, false)?;
     if is_sensitive_path(&source) {
@@ -4495,6 +4517,12 @@ fn execute_delete_entry(root: &Dir, root_path: &str, path: &str) -> Result<Value
     }
     let trash = open_trash_directory(root, true)?
         .ok_or_else(|| "The project recovery folder could not be opened.".to_string())?;
+    let existing_entries = count_trash_entries(&trash)?;
+    if existing_entries >= MAX_TRASH_ENTRIES {
+        return Err(format!(
+            "The project recovery bin is full ({MAX_TRASH_ENTRIES} entries). Restore or remove an existing recovery item before deleting another entry."
+        ));
+    }
     let id = Uuid::new_v4().to_string();
     let entry_name = format!("{id}.entry");
     let metadata_name = format!("{id}.json");
@@ -5227,6 +5255,35 @@ mod tests {
         assert!(nested_missing_parent.is_err(), "missing parents must not be created implicitly");
 
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
+    }
+
+    #[cfg(any(target_os = "linux", windows))]
+    #[test]
+    fn delete_entry_refuses_to_exceed_recovery_bin_capacity() {
+        use std::{env, fs};
+
+        let directory = env::temp_dir().join(format!("xyloraq-trash-cap-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        fs::write(directory.join("keep.txt"), "keep me").unwrap();
+        let trash = directory.join(".xyloraq-trash");
+        fs::create_dir(&trash).unwrap();
+        for index in 0..MAX_TRASH_ENTRIES {
+            fs::write(trash.join(format!("reserved-{index}.entry")), b"").unwrap();
+        }
+        let root = fs::canonicalize(&directory).unwrap();
+        let result = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.delete_entry",
+            r#"{"path":"keep.txt"}"#,
+        );
+        assert!(result.unwrap_err().contains("recovery bin is full"));
+        assert_eq!(fs::read_to_string(directory.join("keep.txt")).unwrap(), "keep me");
+        assert_eq!(
+            fs::read_dir(&trash).unwrap().count(),
+            MAX_TRASH_ENTRIES,
+            "a full recovery bin must not receive another entry or sidecar"
+        );
+        fs::remove_dir_all(&directory).unwrap();
     }
 
     #[cfg(any(target_os = "linux", windows))]
