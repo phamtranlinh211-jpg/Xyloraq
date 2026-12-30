@@ -3090,3 +3090,8 @@ Logic tính vị trí focus được tách thành workModeMenu.ts và dùng chun
 ## Native Windows path correction — canonicalization (30/12/2026)
 
 Windows `cargo test --all-targets` found one failing test: a regular file under the runner's temporary directory was rejected because the resolver required the original saved path string to equal the canonicalized path (after a prefix/case comparison). Windows can legitimately normalize temporary-directory/junction/extended-path forms. Removed only that equality gate. The resolver still rejects a symlink at the file path via `symlink_metadata`, canonicalizes the saved path, verifies the canonical target is a regular file, and opens/reveals only that canonical target. The Windows extended-drive/UNC prefix normalizer remains covered by separate unit assertions. `read_attachment_preview` still uses the same resolver, so the fix also avoids false negatives when previewing valid Library references.
+
+
+## Plan/Agent source-gate wiring correction (30/12/2026)
+
+Quality #1169 failed because the `validateUiConsistency` function had been updated to accept a separate `workModeMenu` source, and the self-test fixture supplied it, but the production invocation at the bottom of `scripts/check-ui-consistency.mjs` did not read/pass that file. This made the value `undefined` and caused a TypeError before the checks ran. Added `workModeMenu: read('src/lib/workModeMenu.ts')`. Also strengthened the rule to require `ChatWorkspace` to call `onNavigate(item.actionPage)` so the gate verifies the actual Plan/Agent route handler. The data module continues to define both routes as `tasks`; no product behavior was changed.

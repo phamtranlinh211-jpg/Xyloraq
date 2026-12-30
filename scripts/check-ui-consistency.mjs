@@ -1730,6 +1730,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'The Plan Work mode must navigate to the implemented Tasks planner.');
   requireCheck(agentMode.includes('actionPage: "tasks"'),
     'The Agent Work mode must navigate to the bounded Agent Tasks runtime.');
+  requireCheck(chatWorkspace.includes('onNavigate(item.actionPage)'),
+    'Plan and Agent Work mode actions must invoke the Tasks page through the actual ChatWorkspace navigation handler.');
   requireCheck(!/Task planning runtime is not implemented yet|Agent execution is not implemented yet/i.test(chatWorkspace + "\n" + workModeMenu),
     'Chat Work mode copy must not describe the implemented Tasks features as unavailable.');
   return errors;
@@ -2585,6 +2587,7 @@ const errors = validateUiConsistency({
   titleBar: read('src/components/TitleBar.tsx'),
   sidebar: read('src/components/Sidebar.tsx'),
   chatWorkspace: read('src/components/ChatWorkspace.tsx'),
+  workModeMenu: read('src/lib/workModeMenu.ts'),
   pluginsPanel: read('src/components/PluginsPanel.tsx'),
   styles: [
     'tokens-base.css',

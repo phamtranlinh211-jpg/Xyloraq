@@ -3223,3 +3223,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Retained original-path `symlink_metadata` rejection, canonical resolution and canonical-target regular-file verification; the OS action still uses only the canonical target loaded from the saved Library ID.
 - [x] Updated Windows path unit tests to validate drive/UNC prefix normalization separately from real temporary-file resolution.
 - [ ] Re-run Windows Rust unit/integration tests and build after this correction.
+
+
+### P7 source gate correction — externalized Work mode metadata (30/12/2026)
+
+- [x] Pass `src/lib/workModeMenu.ts` into the live `validateUiConsistency` invocation; it was already present in the function contract and self-test fixture but omitted from the production read map.
+- [x] Extend the gate to verify that the rendered Plan/Agent selection calls `onNavigate(item.actionPage)`, not only that metadata points at Tasks.
+- [ ] Re-run the UI consistency self-test, full Quality workflow and Windows source gate after this fix.
