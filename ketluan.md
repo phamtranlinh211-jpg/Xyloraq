@@ -3532,3 +3532,8 @@ GitHub không có Actions run gắn với commit này. Workflow Quality/Windows 
 ## Đợt 2 — Preserve target permission bits during file replacement (30/12/2026)
 
 Đã chỉnh `read_update_target` trả về cả bytes và `cap_std::fs::Permissions` lấy từ file handle no-follow. Khi staging replacement, backend ghi bytes, áp dụng permissions hiện tại lên staged handle rồi mới sync; test Unix đặt file gốc mode `0600` và kiểm tra mode sau thay thế vẫn `0600`. Điều này giảm nguy cơ file riêng tư bị nới quyền do temp file mặc định. Đây không phải bản sao toàn bộ metadata: ownership, timestamps, extended attributes và Windows DACL/ACL tùy chỉnh vẫn không được đảm bảo giữ. Source guard có negative fixture bỏ `set_permissions`. Chưa chạy Cargo tests/Windows CI.
+
+
+### Cập nhật phạm vi permission preservation
+
+Đã cập nhật plan.md và docs/phase-2-agent-file-operations.md: quyền do cap-std::Metadata::permissions() cung cấp được copy sang staged file; test Unix mode 0600 được thêm. Điều này không đồng nghĩa bảo toàn owner, timestamp, extended attributes hay Windows DACL/ACL. Không giả định Windows custom ACL được giữ nguyên cho tới khi có kiểm tra Windows thực tế.
