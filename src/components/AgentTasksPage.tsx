@@ -148,6 +148,40 @@ function getWorkspaceRestoreId(approval: ToolApprovalRecord): string | null {
   }
 }
 
+interface WorkspaceTrashEntryPreview {
+  trashId: string;
+  originalPath: string;
+  kind: "file" | "directory";
+  deletedAt: number;
+}
+
+function getWorkspaceTrashEntries(resultJson: string | null): WorkspaceTrashEntryPreview[] | null {
+  if (!resultJson) return null;
+  try {
+    const result = JSON.parse(resultJson) as Record<string, unknown>;
+    if (!Array.isArray(result.entries)) return null;
+    return result.entries.flatMap((entry): WorkspaceTrashEntryPreview[] => {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return [];
+      const value = entry as Record<string, unknown>;
+      if (
+        typeof value.trashId !== "string"
+        || typeof value.originalPath !== "string"
+        || (value.kind !== "file" && value.kind !== "directory")
+        || typeof value.deletedAt !== "number"
+        || !Number.isFinite(value.deletedAt)
+      ) return [];
+      return [{
+        trashId: value.trashId,
+        originalPath: value.originalPath,
+        kind: value.kind,
+        deletedAt: value.deletedAt,
+      }];
+    });
+  } catch {
+    return null;
+  }
+}
+
 
 interface AgentTasksPageProps {
   projects: ProjectRecord[];
@@ -852,6 +886,28 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                                   Do not retry automatically. Verify the file/project state and resolve this uncertain outcome first.
                                 </p>
                               )}
+                              {tool.toolName === "workspace.list_trash" && (() => {
+                                const entries = getWorkspaceTrashEntries(tool.resultJson);
+                                if (!entries) return null;
+                                return (
+                                  <section className="task-recovery-list" aria-label="Recoverable project entries">
+                                    <strong>Recoverable items</strong>
+                                    {entries.length === 0 ? (
+                                      <p>The recovery bin is empty.</p>
+                                    ) : (
+                                      <ul>
+                                        {entries.map((entry) => (
+                                          <li key={entry.trashId}>
+                                            <span><strong>{entry.originalPath}</strong><small>{entry.kind} · {new Date(entry.deletedAt).toLocaleString()}</small></span>
+                                            <code>{entry.trashId}</code>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    )}
+                                    <p>To restore an item, ask the Agent to restore its recovery ID. It will request approval before changing the project.</p>
+                                  </section>
+                                );
+                              })()}
                               {tool.resultJson && (
                                 <details className="task-result-details">
                                   <summary>View recorded output</summary>
