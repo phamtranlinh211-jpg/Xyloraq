@@ -1128,7 +1128,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !wdioE2eWorkflow.includes("push:")
     && !wdioE2eWorkflow.includes("pull_request:")
     && wdioE2eWorkflow.includes("npm run test:e2e")
-    && wdioE2eWorkflow.includes("cargo build --locked --manifest-path src-tauri/Cargo.toml")
+    && wdioE2eWorkflow.includes("npm run test:e2e:install")
+    && wdioE2eWorkflow.includes("npm exec --no -- wdio run wdio.tauri.conf.mjs")
+    && wdioE2eWorkflow.includes("cargo build --locked --features wdio --manifest-path src-tauri/Cargo.toml")
+    && wdioE2eWorkflow.includes('VITE_XYLORAQ_WDIO: "true"')
+    && wdioE2eWorkflow.includes("TAURI_CONFIG:")
     && wdioE2eWorkflow.includes("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9")
     && wdioE2eWorkflow.includes("Xyloraq-P5-Visual-Captures-")
     && wdioE2eWorkflow.includes("test-results/screenshots/"),
