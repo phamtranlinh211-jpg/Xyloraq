@@ -1317,6 +1317,27 @@ struct MoveEntryArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DeleteEntryArgs {
+    path: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct RestoreEntryArgs {
+    trash_id: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TrashEntryMetadata {
+    id: String,
+    original_path: String,
+    entry_name: String,
+    deleted_at: i64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct UpdateFileArgs {
     path: String,
     expected_sha256: String,
@@ -4269,7 +4290,7 @@ fn is_sensitive_path(path: &Path) -> bool {
         .filter_map(|component| component.as_os_str().to_str());
     let all: Vec<String> = components.by_ref().map(str::to_ascii_lowercase).collect();
     let sensitive_directories = [
-        ".git", ".ssh", ".aws", ".azure", ".gnupg", ".kube", ".docker",
+        ".git", ".ssh", ".aws", ".azure", ".gnupg", ".kube", ".docker", ".xyloraq-trash",
     ];
     if all
         .iter()
@@ -4306,6 +4327,164 @@ fn is_sensitive_path(path: &Path) -> bool {
             file_name.as_str(),
             "id_rsa" | "id_ed25519" | "id_ecdsa" | "id_dsa" | "known_hosts.old"
         )
+}
+
+const MAX_TRASH_ENTRIES: usize = 100;
+const MAX_TRASH_METADATA_BYTES: u64 = 16 * 1024;
+
+fn open_trash_directory(root: &Dir, create: bool) -> Result<Option<Dir>, String> {
+    let name = ".xyloraq-trash";
+    if create {
+        if let Err(create_error) = root.create_dir(name) {
+            if root.open_dir_nofollow(name).is_err() {
+                return Err(format!("Could not create or safely open the project recovery folder: {create_error}"));
+            }
+        }
+    }
+    match root.open_dir_nofollow(name) {
+        Ok(directory) => Ok(Some(directory)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(format!("The project recovery folder is not a safe directory: {error}")),
+    }
+}
+
+fn read_trash_metadata(trash: &Dir, id: &str) -> Result<TrashEntryMetadata, String> {
+    let metadata_name = format!("{id}.json");
+    let mut options = OpenOptions::new();
+    options.read(true).follow(FollowSymlinks::No);
+    let file = trash.open_with(metadata_name.as_str(), &options)
+        .map_err(|error| format!("Could not open the recovery record without following links: {error}"))?;
+    let metadata = file.metadata().map_err(|error| format!("Could not inspect the recovery record: {error}"))?;
+    if !metadata.is_file() || metadata.len() > MAX_TRASH_METADATA_BYTES {
+        return Err("The recovery record is not a small regular file.".to_string());
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_TRASH_METADATA_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("Could not read the recovery record: {error}"))?;
+    if bytes.len() as u64 > MAX_TRASH_METADATA_BYTES {
+        return Err("The recovery record exceeds its size limit.".to_string());
+    }
+    serde_json::from_slice(&bytes).map_err(|error| format!("The recovery record is invalid: {error}"))
+}
+
+fn execute_delete_entry(root: &Dir, root_path: &str, path: &str) -> Result<Value, String> {
+    let source = validate_relative_path(path, false)?;
+    if is_sensitive_path(&source) {
+        return Err("Deleting credential-like or internal workspace paths is blocked.".to_string());
+    }
+    let trash = open_trash_directory(root, true)?
+        .ok_or_else(|| "The project recovery folder could not be opened.".to_string())?;
+    let id = Uuid::new_v4().to_string();
+    let entry_name = format!("{id}.entry");
+    let metadata_name = format!("{id}.json");
+    let record = TrashEntryMetadata {
+        id: id.clone(),
+        original_path: source.to_string_lossy().replace('\\', "/"),
+        entry_name: entry_name.clone(),
+        deleted_at: now_ms(),
+    };
+    let encoded = serde_json::to_vec(&record)
+        .map_err(|error| format!("Could not encode the recovery record: {error}"))?;
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    let mut metadata_file = trash.open_with(metadata_name.as_str(), &options)
+        .map_err(|error| format!("Could not reserve a unique recovery record: {error}"))?;
+    if let Err(error) = metadata_file.write_all(&encoded).and_then(|_| metadata_file.sync_all()) {
+        drop(metadata_file);
+        let _ = trash.remove_file(metadata_name.as_str());
+        return Err(format!("Could not persist the recovery record; the source was not moved: {error}"));
+    }
+    drop(metadata_file);
+
+    let destination = Path::new(".xyloraq-trash").join(&entry_name);
+    let kind = match rename_entry_noreplace(root, root_path, &source, &destination) {
+        Ok(kind) => kind,
+        Err(error) => {
+            let _ = trash.remove_file(metadata_name.as_str());
+            return Err(error);
+        }
+    };
+    Ok(json!({
+        "deleted": true,
+        "recoverable": true,
+        "trashId": id,
+        "originalPath": record.original_path,
+        "kind": kind,
+        "deletedAt": record.deleted_at
+    }))
+}
+
+fn execute_list_trash(root: &Dir) -> Result<Value, String> {
+    let Some(trash) = open_trash_directory(root, false)? else {
+        return Ok(json!({ "entries": [], "limit": MAX_TRASH_ENTRIES }));
+    };
+    let mut entry_kinds = HashMap::<String, &'static str>::new();
+    for entry in trash.read_dir(".").map_err(|error| format!("Could not list the recovery folder: {error}"))? {
+        let entry = entry.map_err(|error| format!("Could not inspect a recovery entry: {error}"))?;
+        let name_os = entry.file_name();
+        let Some(name) = name_os.to_str() else { continue };
+        let file_type = entry.file_type().map_err(|error| format!("Could not inspect a recovery entry type: {error}"))?;
+        if file_type.is_file() {
+            entry_kinds.insert(name.to_string(), "file");
+        } else if file_type.is_dir() {
+            entry_kinds.insert(name.to_string(), "directory");
+        }
+    }
+    let mut entries = Vec::<Value>::new();
+    for (name, _) in entry_kinds.iter().filter(|(name, _)| name.ends_with(".json")) {
+        let Some(id) = name.strip_suffix(".json") else { continue };
+        if Uuid::parse_str(id).is_err() { continue; }
+        let record = match read_trash_metadata(&trash, id) {
+            Ok(record) => record,
+            Err(_) => continue,
+        };
+        if record.id != id || record.entry_name != format!("{id}.entry") { continue; }
+        let original = match validate_relative_path(&record.original_path, false) {
+            Ok(path) if !is_sensitive_path(&path) => path,
+            _ => continue,
+        };
+        let Some(kind) = entry_kinds.get(&record.entry_name) else { continue };
+        entries.push(json!({
+            "trashId": id,
+            "originalPath": original.to_string_lossy().replace('\\', "/"),
+            "kind": kind,
+            "deletedAt": record.deleted_at
+        }));
+    }
+    entries.sort_by(|left, right| right["deletedAt"].as_i64().cmp(&left["deletedAt"].as_i64()));
+    entries.truncate(MAX_TRASH_ENTRIES);
+    Ok(json!({ "entries": entries, "limit": MAX_TRASH_ENTRIES }))
+}
+
+fn execute_restore_entry(root: &Dir, root_path: &str, trash_id: &str) -> Result<Value, String> {
+    let parsed_id = Uuid::parse_str(trash_id)
+        .map_err(|_| "The recovery ID is invalid.".to_string())?;
+    let id = parsed_id.to_string();
+    if id != trash_id.to_ascii_lowercase() {
+        return Err("The recovery ID is not in its canonical format.".to_string());
+    }
+    let trash = open_trash_directory(root, false)?
+        .ok_or_else(|| "The project recovery folder does not exist.".to_string())?;
+    let record = read_trash_metadata(&trash, &id)?;
+    if record.id != id || record.entry_name != format!("{id}.entry") {
+        return Err("The recovery record does not match the requested ID.".to_string());
+    }
+    let destination = validate_relative_path(&record.original_path, false)?;
+    if is_sensitive_path(&destination) {
+        return Err("Restoring to a sensitive or internal workspace path is blocked.".to_string());
+    }
+    let source = Path::new(".xyloraq-trash").join(&record.entry_name);
+    let kind = rename_entry_noreplace(root, root_path, &source, &destination)?;
+    // A stale sidecar is harmless: listing ignores records whose .entry is gone.
+    let _ = trash.remove_file(format!("{id}.json").as_str());
+    Ok(json!({
+        "restored": true,
+        "trashId": id,
+        "relativePath": destination.to_string_lossy().replace('\\', "/"),
+        "kind": kind,
+        "replacedExistingEntry": false
+    }))
 }
 
 fn open_project_root(root_path: &str) -> Result<Dir, String> {
