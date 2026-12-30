@@ -779,10 +779,11 @@ pub async fn export_conversation_markdown(
             if ch.is_ascii_alphanumeric() || matches!(ch, ' ' | '-' | '_') { ch } else { '-' }
         }).collect::<String>();
         let file_name = format!("{}.md", safe_title.trim().trim_matches('-').replace(' ', "-"));
+        let export_name = if file_name == ".md" { String::from("conversation.md") } else { file_name };
         let selected = tauri::async_runtime::spawn_blocking(move || {
             rfd::FileDialog::new()
                 .set_title("Export Xyloraq conversation")
-                .set_file_name(if file_name == ".md" { String::from("conversation.md") } else { file_name })
+                .set_file_name(&export_name)
                 .add_filter("Markdown", &["md"])
                 .save_file()
         })
