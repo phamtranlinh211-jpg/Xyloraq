@@ -3357,3 +3357,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added Reduced Motion and forced-colors styling and applied the primitive to Library Grid/List view controls.
 - [x] Added component coverage to assert the referenced tooltip node exists and the trigger points to it with aria-describedby.
 - [ ] Add tooltip use to the remaining icon-only actions during their respective page migrations and verify placement near window edges in WebView2.
+
+
+### P7.1 implementation log — Skills and Terminal icon tooltips (30/12/2026)
+
+- [x] Applied the shared accessible Tooltip primitive to Skills remove/close-preview and Terminal refresh/dismiss icon-only actions.
+- [x] Preserved each control's existing handler, accessible name, disabled state and backend permission boundary; tooltip text is descriptive only.
+- [x] Added component/source assertions for the new tooltip content and repaired the Library tooltip test so it checks populated markup only after initialization.
+- [ ] Re-run Quality, source-verification and Windows build workflows; placement and keyboard/touch behavior still require native WebView2 review.
