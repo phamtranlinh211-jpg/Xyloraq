@@ -3192,3 +3192,8 @@ Quality #1184 could not transpile LibraryPage.tsx because the loading branch ret
 ## P7.1 — Accessible tooltip primitive (30/12/2026)
 
 Da them component `Tooltip` tai `src/components/Tooltip.tsx`: wrapper nhan mot control, gan `aria-describedby` vao trigger va giu cac described-by IDs da co; tooltip text co role=tooltip va duoc hien khi hover/focus-within. Touch co the hien tooltip khi control nhan focus, khong can hover. Motion tuan theo Reduced Motion va border/color tuan theo forced-colors. Library Grid/List buttons da su dung primitive, unit test kiem tra `aria-describedby` trung voi ID tooltip thuc. Cac icon action khac se duoc migrate theo tung page; vi tri tooltip gan canh cua so van can review trong WebView2.
+
+
+## P7.1 — Tooltip cho icon-only actions (30/12/2026)
+
+Da dung lai Tooltip component cho cac thao tac chi co bieu tuong trong Skills (remove, close preview) va Terminal (refresh project checks, dismiss result). Tooltip chi mo ta hanh dong; handler, accessible name, disabled state va permission/backend boundary duoc giu nguyen. Dong thoi sua thu tu assertion cua Library component test: chi kiem tra tooltip tren populated markup sau khi markup da duoc tao, tranh loi Temporal Dead Zone. Can chay lai Quality/source gate/Windows build va review vi tri tooltip tren WebView2 truoc khi nghiem thu.
