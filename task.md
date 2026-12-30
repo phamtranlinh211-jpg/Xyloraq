@@ -3805,3 +3805,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Bổ sung kiểm tra hợp đồng `NtCreateFile`: tài liệu Microsoft mô tả `RootDirectory` là directory handle thu được từ lần gọi `NtCreateFile` trước đó; chưa có bảo đảm tài liệu rằng handle Win32/`cap_std` bất kỳ có thể dùng thay thế.
 - [ ] Trước khi code Windows adapter, chứng minh cách lấy/duy trì chuỗi directory handle tương thích với `RootDirectory` mà vẫn bắt đầu từ project capability đã đăng ký; nếu không chứng minh được thì giữ Windows move/rename unsupported và fail closed.
+
+
+### Đợt 2 — Slice 2.2 move/rename source implementation (30/12/2026)
+
+- [x] Linux adapter: `rustix::fs::renameat_with` + `RenameFlags::NOREPLACE`; source inspected with `statat(SYMLINK_NOFOLLOW)`, source symlinks rejected, parents opened from project capability, unsupported filesystems fail closed.
+- [x] Windows adapter: native root handle opened by `NtCreateFile` and identity-matched against the `cap_std` project root; parent chain opened relative with `RootDirectory` and `FILE_OPEN_REPARSE_POINT`; source opened with `DELETE`; `SetFileInformationByHandle(FileRenameInfo)` uses replace=false.
+- [x] Added `workspace.move_entry` to write-only tool catalog and approval flow; validates both paths, sensitive paths, identical paths and self-descendant moves.
+- [x] Approval preview and journal summary added; regression cases authored for file/folder move, collision, descendant and symlink behavior.
+- [ ] Compile, runtime, Windows and component tests remain deferred to Đợt 6. Linux source-name replacement by a concurrent external writer between no-follow stat and rename remains a documented integrity race; rename itself does not follow the source entry or escape its parent capabilities.
