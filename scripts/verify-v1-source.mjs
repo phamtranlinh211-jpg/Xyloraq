@@ -115,7 +115,8 @@ const checks = [
   'check-github-actions-pinning.mjs',
   'check-security-config.mjs',
   'check-ui-consistency.mjs',
-  'check-ui-consistency.mjs --self-test',  'check-conversation-management.mjs',
+  'check-ui-consistency.mjs --self-test',
+  'check-conversation-management.mjs',
   'check-conversation-management.mjs --self-test',
 
   'check-provider-credential-flow.mjs',
