@@ -1968,7 +1968,10 @@ async fn save_project_permissions_for_pool(
     .await
     .map_err(db_error)?;
     if update.rows_affected() != 1 {
-        return Err("A workspace action is currently running with this permission. Wait for it to finish before revoking access.".to_string());
+        return Err(
+            "A workspace action is currently running with this permission. Wait for it to finish before revoking access."
+                .to_string(),
+        );
     }
     project_permissions_for_pool(pool, project_id).await
 }
@@ -2137,7 +2140,10 @@ async fn propose_project_tool_with_pool(
             }
             let path = validate_relative_path(&parsed.path, false)?;
             if is_sensitive_path(&path) {
-                return Err("Creating credential-like files is blocked by the default project safety policy.".to_string());
+                return Err(
+                    "Creating credential-like files is blocked by the default project safety policy."
+                        .to_string(),
+                );
             }
             if parsed.content.len() > MAX_NEW_FILE_BYTES {
                 return Err(format!(
@@ -2162,16 +2168,28 @@ async fn propose_project_tool_with_pool(
             }
             let path = validate_relative_path(&parsed.path, false)?;
             if is_sensitive_path(&path) {
-                return Err("Updating credential-like files is blocked by the default project safety policy.".to_string());
+                return Err(
+                    "Updating credential-like files is blocked by the default project safety policy."
+                        .to_string(),
+                );
             }
             validate_sha256(&parsed.expected_sha256)?;
             if parsed.content.len() > MAX_UPDATE_FILE_BYTES {
-                return Err(format!("Updated file content exceeds the {} KB limit.", MAX_UPDATE_FILE_BYTES / 1024));
+                return Err(format!(
+                    "Updated file content exceeds the {} KB limit.",
+                    MAX_UPDATE_FILE_BYTES / 1024
+                ));
             }
             let proposed_sha256 = sha256_hex(parsed.content.as_bytes());
             (
                 true,
-                format!("Update project file: {} (expected SHA-256 {}; proposed SHA-256 {}; {} bytes)", parsed.path, parsed.expected_sha256.to_ascii_lowercase(), proposed_sha256, parsed.content.len()),
+                format!(
+                    "Update project file: {} (expected SHA-256 {}; proposed SHA-256 {}; {} bytes)",
+                    parsed.path,
+                    parsed.expected_sha256.to_ascii_lowercase(),
+                    proposed_sha256,
+                    parsed.content.len()
+                ),
             )
         }
         _ if mcp_tool_call.is_some() => {
@@ -3854,10 +3872,16 @@ fn read_update_target(parent_dir: &Dir, file_name: &std::ffi::OsStr) -> Result<V
         .symlink_metadata(file_name)
         .map_err(|error| format!("Could not inspect the existing project file: {error}"))?;
     if metadata.file_type().is_symlink() || !metadata.is_file() {
-        return Err("Only an existing regular file can be updated; symlinks and other filesystem entries are blocked.".to_string());
+        return Err(
+            "Only an existing regular file can be updated; symlinks and other filesystem entries are blocked."
+                .to_string(),
+        );
     }
     if metadata.len() > MAX_FILE_READ_BYTES {
-        return Err(format!("The existing file exceeds the {} KB update limit.", MAX_FILE_READ_BYTES / 1024));
+        return Err(format!(
+            "The existing file exceeds the {} KB update limit.",
+            MAX_FILE_READ_BYTES / 1024
+        ));
     }
     let file = parent_dir
         .open(file_name)
@@ -3881,7 +3905,10 @@ fn execute_update_file(root: &Dir, args: &UpdateFileArgs) -> Result<Value, Strin
     }
     validate_sha256(&args.expected_sha256)?;
     if args.content.len() > MAX_UPDATE_FILE_BYTES {
-        return Err(format!("Updated file content exceeds the {} KB limit.", MAX_UPDATE_FILE_BYTES / 1024));
+        return Err(format!(
+            "Updated file content exceeds the {} KB limit.",
+            MAX_UPDATE_FILE_BYTES / 1024
+        ));
     }
 
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
@@ -3893,7 +3920,9 @@ fn execute_update_file(root: &Dir, args: &UpdateFileArgs) -> Result<Value, Strin
     let expected_sha256 = args.expected_sha256.to_ascii_lowercase();
     let current_sha256 = sha256_hex(&current_bytes);
     if current_sha256 != expected_sha256 {
-        return Err(format!("The file changed since it was read or approved. Expected SHA-256 {expected_sha256}, found {current_sha256}. Read the file again and review a new update proposal."));
+        return Err(format!(
+            "The file changed since it was read or approved. Expected SHA-256 {expected_sha256}, found {current_sha256}. Read the file again and review a new update proposal."
+        ));
     }
 
     let temp_name = format!(".xyloraq-update-{}.tmp", Uuid::new_v4());
@@ -3908,8 +3937,13 @@ fn execute_update_file(root: &Dir, args: &UpdateFileArgs) -> Result<Value, Strin
     drop(staged_file);
     if let Err(error) = staged_write {
         return match parent_dir.remove_file(&temp_name) {
-            Ok(()) => Err(format!("The updated file was not committed; the original file remains unchanged: {error}")),
-            Err(cleanup_error) => Err(format!("The update was not committed. A partial update file may remain at '{}': {error}; cleanup failed: {cleanup_error}", temp_name)),
+            Ok(()) => Err(format!(
+                "The updated file was not committed; the original file remains unchanged: {error}"
+            )),
+            Err(cleanup_error) => Err(format!(
+                "The update was not committed. A partial update file may remain at '{}': {error}; cleanup failed: {cleanup_error}",
+                temp_name
+            )),
         };
     }
 
@@ -3920,23 +3954,36 @@ fn execute_update_file(root: &Dir, args: &UpdateFileArgs) -> Result<Value, Strin
         Err(error) => {
             return match parent_dir.remove_file(&temp_name) {
                 Ok(()) => Err(error),
-                Err(cleanup_error) => Err(format!("{error} A staged update file may remain at '{}': {cleanup_error}", temp_name)),
+                Err(cleanup_error) => Err(format!(
+                    "{error} A staged update file may remain at '{}': {cleanup_error}",
+                    temp_name
+                )),
             };
         }
     };
     let latest_sha256 = sha256_hex(&latest_bytes);
     if latest_sha256 != expected_sha256 {
         return match parent_dir.remove_file(&temp_name) {
-            Ok(()) => Err(format!("The file changed while the update was being prepared. Expected SHA-256 {expected_sha256}, found {latest_sha256}. The original file was not replaced; read it again and review a new proposal.")),
-            Err(cleanup_error) => Err(format!("The file changed while the update was being prepared and a partial update file may remain at '{}': {cleanup_error}", temp_name)),
+            Ok(()) => Err(format!(
+                "The file changed while the update was being prepared. Expected SHA-256 {expected_sha256}, found {latest_sha256}. The original file was not replaced; read it again and review a new proposal."
+            )),
+            Err(cleanup_error) => Err(format!(
+                "The file changed while the update was being prepared and a partial update file may remain at '{}': {cleanup_error}",
+                temp_name
+            )),
         };
     }
 
     parent_dir
         .rename(&temp_name, &parent_dir, file_name)
         .map_err(|error| match parent_dir.remove_file(&temp_name) {
-            Ok(()) => format!("The update replacement outcome may be uncertain; verify the target file before retrying. Rename reported: {error}"),
-            Err(cleanup_error) => format!("The update replacement failed and a partial update file may remain at '{}': {error}; cleanup failed: {cleanup_error}", temp_name),
+            Ok(()) => format!(
+                "The update replacement outcome may be uncertain; verify the target file before retrying. Rename reported: {error}"
+            ),
+            Err(cleanup_error) => format!(
+                "The update replacement failed and a partial update file may remain at '{}': {error}; cleanup failed: {cleanup_error}",
+                temp_name
+            ),
         })?;
 
     let updated_sha256 = sha256_hex(args.content.as_bytes());
@@ -4323,7 +4370,8 @@ mod tests {
         fs::write(directory.join("invalid.txt"), [0xff, 0xfe])
             .expect("invalid UTF-8 fixture should be written");
         let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
-        let root_dir = Dir::open_ambient_dir(&root, ambient_authority()).expect("workspace should open");
+        let root_dir = Dir::open_ambient_dir(&root, ambient_authority())
+            .expect("workspace should open");
         let expected = sha256_hex(b"before");
         let mut args = UpdateFileArgs {
             path: "../outside.txt".to_string(),
@@ -5483,7 +5531,10 @@ mod tests {
         use crate::storage::DatabaseState;
         use std::env;
 
-        let path = env::temp_dir().join(format!("xyloraq-update-permission-{}.sqlite3", Uuid::new_v4()));
+        let path = env::temp_dir().join(format!(
+            "xyloraq-update-permission-{}.sqlite3",
+            Uuid::new_v4()
+        ));
         let state = DatabaseState::new(path.clone());
         let pool = state.pool().await.expect("database should initialize");
         let now = now_ms();
@@ -5497,7 +5548,8 @@ mod tests {
         sqlx::query("INSERT INTO tool_executions (id, task_id, tool_name, arguments_json, idempotency_key, status, created_at, updated_at) VALUES ('update-permission-execution', 'update-permission-task', 'workspace.update_file', '{}', 'update-permission-key', 'running', ?, ?)")
             .bind(now).bind(now).execute(pool).await.expect("running update should insert");
 
-        let revoke = save_project_permissions_for_pool(pool, "update-permission-project", true, false).await;
+        let revoke =
+            save_project_permissions_for_pool(pool, "update-permission-project", true, false).await;
         assert!(
             revoke.unwrap_err().contains("currently running"),
             "write permission must not be revoked while an update is running"
@@ -5510,7 +5562,12 @@ mod tests {
 
         sqlx::query("UPDATE tool_executions SET status = 'succeeded' WHERE id = 'update-permission-execution'")
             .execute(pool).await.expect("running update should finish");
-        let revoked = save_project_permissions_for_pool(pool, "update-permission-project", true, false)
+        let revoked = save_project_permissions_for_pool(
+            pool,
+            "update-permission-project",
+            true,
+            false,
+        )
             .await
             .expect("write permission may be revoked after the operation finishes");
         assert!(revoked.read_access);
@@ -5566,8 +5623,18 @@ mod tests {
             tool_error_outcome_status("Could not create file: already exists"),
             "failed"
         );
-        assert_eq!(tool_error_outcome_status("The new file could not be fully written. A partial file may remain at 'out.txt': disk full"), "unknown");
-        assert_eq!(tool_error_outcome_status("The update was not committed. A partial update file may remain at '.xyloraq-update.tmp': cleanup failed"), "unknown");
+        assert_eq!(
+            tool_error_outcome_status(
+                "The new file could not be fully written. A partial file may remain at 'out.txt': disk full"
+            ),
+            "unknown"
+        );
+        assert_eq!(
+            tool_error_outcome_status(
+                "The update was not committed. A partial update file may remain at '.xyloraq-update.tmp': cleanup failed"
+            ),
+            "unknown"
+        );
     }
 
     #[tokio::test]
