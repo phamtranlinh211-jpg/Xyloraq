@@ -3768,3 +3768,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Thêm Rust regression test cho tạo thư mục, duplicate path và missing parent.
 - [ ] Tiếp tục triển khai rename/move file và folder, bảo vệ destination collision và symlink/reparse-point traversal.
 - [ ] Hoàn thiện approval UX cho create-directory/move; runtime tests và Windows checks vẫn để Đợt 6.
+
+
+### Đợt 2 — Slice 2.2 no-clobber rename design review (30/12/2026)
+
+- [x] Xác nhận `cap_std::fs::Dir::rename` có semantics thay thế destination; check-then-rename không bảo vệ được race tạo entry đích.
+- [x] Xác định hướng primitive: atomic OS no-replace rename, thao tác tương đối với directory capability đã mở; Linux dùng `renameat2(RENAME_NOREPLACE)`, Windows dùng handle-based `SetFileInformationByHandle` với replacement disabled. API portable `std::fs::rename_noreplace` hiện vẫn nightly-only.
+- [ ] Xây adapter theo từng nền tảng, giữ no-follow/reparse-point protections cho parent và source; fail closed nếu filesystem không hỗ trợ semantics cần thiết.
+- [ ] Chỉ sau khi primitive hoàn chỉnh mới expose move file/folder trong catalog và approval.
+- [ ] Không dùng check-then-rename hoặc hard-link-then-unlink làm fallback; chưa có code move nào được thêm ở bước audit này.
+- [ ] Đợt 6 sẽ kiểm tra destination collision, symlink/reparse-point, cross-directory, same-path, move folder vào descendant và unsupported filesystem.
