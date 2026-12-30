@@ -772,7 +772,7 @@ test("Markdown paragraphs render soft breaks as spaces and preserve explicit har
     "A backslash hard break\\",
     "also starts a new visual line.",
     "",
-    "An escaped trailing backslash remains literal \\\\",
+    "An escaped trailing backslash remains literal " + String.fromCharCode(92, 92),
     "and this is still a soft break.",
   ].join("\n");
   const markup = renderToStaticMarkup(React.createElement(MarkdownContent, {
@@ -783,7 +783,7 @@ test("Markdown paragraphs render soft breaks as spaces and preserve explicit har
   assert.match(markup, /<p>A soft line continues in the same paragraph\.<\/p>/);
   assert.match(markup, /<p>A two-space hard break<br\/>starts a new visual line\.<\/p>/);
   assert.match(markup, /<p>A backslash hard break<br\/>also starts a new visual line\.<\/p>/);
-  assert.match(markup, /An escaped trailing backslash remains literal \\\\ and this is still a soft break\./);
+  assert.ok(markup.includes("An escaped trailing backslash remains literal " + String.fromCharCode(92, 92) + " and this is still a soft break."));
 });
 
 test("Syntax highlighting preserves source text and classifies common language tokens", () => {
