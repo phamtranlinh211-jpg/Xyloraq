@@ -3492,3 +3492,8 @@ Run #52746614771 đã kết thúc failure. Log cho thấy Tauri binary build và
 ## Đợt 2 — Permission lifecycle tests for existing-file updates (30/12/2026)
 
 Đã tách persistence của project permission vào helper dùng chung để kiểm chứng bằng SQLite test: khi execution `workspace.update_file` ở trạng thái `running`, lời gọi thu hồi `write_access` phải bị từ chối và quyền cũ được giữ nguyên; sau khi execution kết thúc mới cho phép thu hồi. Thêm một test riêng xác nhận một update đã được approve vẫn không thể claim nếu project chỉ còn read access. Các test đã được thêm vào source nhưng chưa chạy do chưa có lượt Windows CI xác nhận.
+
+
+## Đợt 2 — Close final-component symlink TOCTOU (30/12/2026)
+
+Khi rà bảo mật, phát hiện kiểu kiểm tra `symlink_metadata` rồi sau đó gọi `open` vẫn có khe TOCTOU nếu file cuối bị thay thành symlink giữa hai bước. Đã thêm `cap-fs-ext = 4.0.3` và lockfile; backend mở bằng `OpenOptionsFollowExt::follow(FollowSymlinks::No)`, sau đó lấy metadata từ chính handle đã mở thay vì kiểm tra đường dẫn trước. Source guard giờ yêu cầu tùy chọn no-follow và có fixture âm bỏ tuỳ chọn này. Dựa trên API của cap-fs-ext, tuỳ chọn này áp dụng cho thành phần cuối của đường dẫn; các thư mục cha tiếp tục đi qua project-root capability. Chưa chạy Cargo build/test để xác nhận dependency và Windows behavior. 
