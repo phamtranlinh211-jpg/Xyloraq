@@ -8,7 +8,7 @@
 - [x] Began Đợt 2 — Agent + File Operations: completed source audit and implemented the initial Slice 2.1 backend, approval UI, journal, tests and source-guard changes.
 - [x] Returned to both Phase 1 workflow runs and recorded their actual outcomes in `task.md` and `ketluan.md`.
 - [ ] Run fresh Windows/manual E2E verification for the WDIO initialization and Mocha timeout fixes; the available GitHub connection does not expose a workflow-dispatch action.
-- [!] No GitHub Actions run is attached to current Phase 2 head `fb77d2d0c73786b394adb7a289fa5c4e52f16f3b`. Quality/Windows workflows are scoped to main and pull requests targeting main; Manual Tauri E2E is `workflow_dispatch` only. This GitHub connection has no workflow-dispatch action, so no test pass is claimed.
+- [!] No GitHub Actions run or commit status is attached to the latest Phase 2 source head. Quality/Windows workflows are scoped to main and pull requests targeting main; Manual Tauri E2E is `workflow_dispatch` only. This GitHub connection has no workflow-dispatch action, so no test pass is claimed.
 
 ## Phase 1 — WDIO desktop E2E harness repair (30/12/2026)
 
@@ -3712,6 +3712,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Giữ permission bits khi thay thế: đọc `Metadata::permissions()` từ target handle, áp dụng lên file tạm trước sync; test Unix xác nhận mode `0600` không bị nới. Windows DACL/ACL tùy chỉnh vẫn chưa được xác minh/bảo toàn.
 - [x] Cập nhật plan và Slice 2.1 spec để phân biệt quyền `cap-std::Permissions` đã copy với ownership/timestamps/xattrs/Windows ACL không được đảm bảo.
 - [x] Sửa bootstrap E2E để đợi WDIO frontend plugin `waitForInit()` trước khi mount app.
+- [x] Bổ sung bảo toàn permission của target: `read_update_target` lấy `Metadata::permissions()`; staged file áp dụng `set_permissions` trước `sync_all()`; test Unix xác nhận mode `0600` còn nguyên.
 - [ ] Chạy Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build và source guards trên CI.
 - [ ] Chạy lại manual E2E sau khi sửa WDIO bridge.
 - [x] Bổ sung Rust integration tests chứng minh approved update không được claim khi chỉ có read permission, và write permission không thể bị thu hồi khi update đang chạy.
