@@ -1972,7 +1972,7 @@ async fn save_project_permissions_for_pool(
     let read_access = read_access || write_access;
     let now = now_ms();
     let update = sqlx::query(
-        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file') AND excluded.read_access = 0)))",
+        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file') AND excluded.read_access = 0)))",
     )
     .bind(project_id)
     .bind(read_access)
@@ -2038,6 +2038,13 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
             "description": "Create a new directory inside the project. Never merges with or replaces an existing entry and always requires user approval.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}
+        }));
+        #[cfg(any(target_os = "linux", windows))]
+        tools.push(json!({
+            "name": "workspace.move_entry",
+            "description": "Move or rename a regular file or directory inside the registered project. Source and destination parents must already exist; symbolic links/reparse points are blocked; destination is never overwritten or merged. Always requires approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"sourcePath":{"type":"string"},"destinationPath":{"type":"string"}},"required":["sourcePath","destinationPath"],"additionalProperties":false}
         }));
         tools.push(json!({
             "name": "workspace.create_file",
@@ -2163,6 +2170,25 @@ async fn propose_project_tool_with_pool(
                 return Err("Creating credential-like directories is blocked by the default project safety policy.".to_string());
             }
             (true, format!("Create project directory: {}", parsed.path))
+        }
+        "workspace.move_entry" => {
+            let parsed: MoveEntryArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid move-entry arguments: {error}"))?;
+            if !permissions.write_access {
+                return Err("Project write access has not been granted by the user.".to_string());
+            }
+            let source = validate_relative_path(&parsed.source_path, false)?;
+            let destination = validate_relative_path(&parsed.destination_path, false)?;
+            if source == destination {
+                return Err("The source and destination paths are identical.".to_string());
+            }
+            if destination.starts_with(&source) {
+                return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
+            }
+            if is_sensitive_path(&source) || is_sensitive_path(&destination) {
+                return Err("Moving credential-like paths is blocked by the default project safety policy.".to_string());
+            }
+            (true, format!("Move project entry: {} → {}", parsed.source_path, parsed.destination_path))
         }
         "workspace.create_file" => {
             let parsed: CreateFileArgs = serde_json::from_value(arguments.clone())
@@ -2556,7 +2582,7 @@ async fn claim_project_tool_execution(
     started_at: i64,
 ) -> Result<bool, String> {
     let update = sqlx::query(
-        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'mcp.call') AND pp.read_access = 1)))",
+        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'mcp.call') AND pp.read_access = 1)))",
     )
     .bind(started_at)
     .bind(started_at)
@@ -2716,7 +2742,7 @@ pub(crate) async fn execute_project_tool_for_database(
 
     let permissions = project_permissions_for_pool(pool, &execution.project_id).await?;
     let is_mcp_call = execution.tool_name == "mcp.call";
-    let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.create_directory" | "workspace.update_file");
+    let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.create_directory" | "workspace.update_file" | "workspace.move_entry");
     if !is_mcp_call
         && ((needs_write && !permissions.write_access)
             || (!needs_write && !permissions.read_access))
@@ -4723,6 +4749,29 @@ fn execute_tool_sync(
                 format!("Could not create the directory. Existing entries are never replaced: {error}")
             })?;
             Ok(json!({ "created": true, "relativePath": path.to_string_lossy(), "kind": "directory", "replacedExistingEntry": false }))
+        }
+        "workspace.move_entry" => {
+            let args: MoveEntryArgs = serde_json::from_str(arguments_json)
+                .map_err(|error| format!("Invalid move-entry arguments: {error}"))?;
+            let source = validate_relative_path(&args.source_path, false)?;
+            let destination = validate_relative_path(&args.destination_path, false)?;
+            if source == destination {
+                return Err("The source and destination paths are identical.".to_string());
+            }
+            if destination.starts_with(&source) {
+                return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
+            }
+            if is_sensitive_path(&source) || is_sensitive_path(&destination) {
+                return Err("Moving credential-like paths is blocked by the default project safety policy.".to_string());
+            }
+            let kind = rename_entry_noreplace(&root, root_path, &source, &destination)?;
+            Ok(json!({
+                "moved": true,
+                "sourcePath": source.to_string_lossy().replace('\\', "/"),
+                "destinationPath": destination.to_string_lossy().replace('\\', "/"),
+                "kind": kind,
+                "replacedExistingEntry": false
+            }))
         }
         "workspace.create_file" => {
             let args: CreateFileArgs = serde_json::from_str(arguments_json)
