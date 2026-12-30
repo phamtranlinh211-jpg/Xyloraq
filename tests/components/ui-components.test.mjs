@@ -769,7 +769,7 @@ test("Markdown paragraphs render soft breaks as spaces and preserve explicit har
     "A two-space hard break  ",
     "starts a new visual line.",
     "",
-    "A backslash hard break\\",
+    "A backslash hard break" + String.fromCharCode(92),
     "also starts a new visual line.",
     "",
     "An escaped trailing backslash remains literal " + String.fromCharCode(92, 92),
