@@ -143,6 +143,8 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(updateExecutor, 'sha256_hex')
     && has(updateExecutor, 'expected_sha256')
     && has(updateExecutor, 'latest_sha256 != expected_sha256')
+    && has(updateExecutor, 'before_final_hash_check();')
+    && has(agent, 'update_file_rejects_concurrent_writer_after_staging')
     && has(updateTargetReader, 'follow(FollowSymlinks::No)')
     && has(updateTargetReader, 'open_with(file_name, &options)')
     && has(updateTargetReader, 'file.metadata()')
@@ -319,6 +321,7 @@ if (has(process.argv, '--self-test')) {
     ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\.update_file"[\s\S]*?"requiresApproval": )true/, '$1false') }],
     ['allow update-file to follow target symlinks', { ...fixture, agent: fixture.agent.replace('options.read(true).follow(FollowSymlinks::No);', 'options.read(true);') }],
     ['allow update-file to traverse a symlink parent directory', { ...fixture, agent: fixture.agent.replace('open_dir_nofollow(name)', 'open_dir(name)') }],
+    ['skip the final concurrent-writer hash check', { ...fixture, agent: fixture.agent.replace('before_final_hash_check();', 'let _ = before_final_hash_check;') }],
     ['allow revoking write permission during update', { ...fixture, agent: fixture.agent.replaceAll("'workspace.create_file', 'workspace.update_file'", "'workspace.create_file'") }],
     ['remove write permission check', { ...fixture, agent: fixture.agent.replace('if !permissions.write_access {', 'if false {') }],
     ['claim execution without approval', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
