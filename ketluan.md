@@ -3497,3 +3497,8 @@ Run #52746614771 đã kết thúc failure. Log cho thấy Tauri binary build và
 ## Đợt 2 — Close final-component symlink TOCTOU (30/12/2026)
 
 Khi rà bảo mật, phát hiện kiểu kiểm tra `symlink_metadata` rồi sau đó gọi `open` vẫn có khe TOCTOU nếu file cuối bị thay thành symlink giữa hai bước. Đã thêm `cap-fs-ext = 4.0.3` và lockfile; backend mở bằng `OpenOptionsFollowExt::follow(FollowSymlinks::No)`, sau đó lấy metadata từ chính handle đã mở thay vì kiểm tra đường dẫn trước. Source guard giờ yêu cầu tùy chọn no-follow và có fixture âm bỏ tuỳ chọn này. Dựa trên API của cap-fs-ext, tuỳ chọn này áp dụng cho thành phần cuối của đường dẫn; các thư mục cha tiếp tục đi qua project-root capability. Chưa chạy Cargo build/test để xác nhận dependency và Windows behavior. 
+
+
+## Đợt 2 — Deterministic concurrent-writer test (30/12/2026)
+
+Đã thêm một hook nội bộ no-op ở production ngay sau khi file tạm được ghi và sync, trước lần đọc/hash cuối. Rust test dùng hook để một writer độc lập thay đổi file đích đúng tại khe này; kỳ vọng là update trả lỗi stale/concurrent, giữ nguyên nội dung external và dọn file tạm. Source guard bắt buộc vẫn có lần hash-check cuối và fixture âm bỏ hook. Đây là test source đã viết, chưa có kết quả chạy CI.
