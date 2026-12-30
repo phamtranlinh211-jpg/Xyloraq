@@ -1,3 +1,13 @@
+## Phase 1 validation update — 30/12/2026
+
+- [x] Quality checks pass on commit `f5424bcd3703a303af164e93432b37c6e4a4f5a6`: UI/source consistency, conversation-management source contract + 9 unsafe fixtures, Agent/Skills/tool-gateway/provider/installer/release guards, aggregate verifier and `npm run build` (TypeScript + Vite). Run: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663083
+- [x] Windows source gates pass on the same commit, including conversation-management checks, Agent/Skills/installer/release guards and `Check Rust formatting`.
+- [~] Windows `Run Rust unit and integration tests` is still in progress after 5 minutes (run: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663133). No failure step/log was reported, but no pass result was received; stop waiting and leave this gate pending.
+- [ ] Remaining Windows steps (Clippy, frontend build inside Windows job, Tauri binary/installer packaging and artifact upload) are not yet verified for this commit.
+- [ ] Manual WebView2 interaction acceptance for menu placement, hover actions, keyboard focus, dialog transitions, pin/archive/move and persistent data is not yet performed.
+- [ ] Do not mark Phase 1 complete or merge draft PR #11 until the Windows job is complete and the interaction acceptance is done.
+
+
 ## Phase 1 follow-up — CI/source integration
 
 - [x] Update the component test to render the hook-based Sidebar through React SSR instead of invoking the component function directly.
