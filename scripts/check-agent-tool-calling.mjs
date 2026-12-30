@@ -53,6 +53,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const resumeCommand = section(lib, 'async fn resume_agent_run(', '\n#[tauri::command]\nasync fn fetch_provider_models(');
   const resume = section(agent, 'pub(crate) async fn prepare_agent_run_resume(', '\nasync fn update_agent_run_progress(');
   const approvalHandler = section(ui, 'async function resolveApproval(', '\n  if (!runtimeReady)');
+  const e2eSource = read('tests/e2e/desktop-shell.e2e.mjs');
   const approvalPanel = section(ui, '{selectedTask.approvals.some((approval) => approval.status === "pending")', '\n            {selectedTask.steps.length > 0');
 
   requireCheck(parser.length > 0 && has(parser, 'MAX_TOOL_DECISION_BYTES: usize = 64 * 1024'),
@@ -250,6 +251,12 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   requireCheck(has(approvalHandler, 'decide_tool_approval')
     && has(approvalHandler, 'execute_project_tool') && has(approvalHandler, 'approved'),
   'The UI approval handler must persist the user decision before running an approved action.');
+  requireCheck(has(e2eSource, 'toolName: "workspace.update_file"')
+    && has(e2eSource, 'expectedSha256')
+    && has(e2eSource, 'Preview current and proposed file contents')
+    && has(e2eSource, 'updateResult.previousSha256')
+    && has(e2eSource, 'updateResult.sha256'),
+  'The desktop E2E suite must approve, execute and verify one hash-guarded replacement of an existing file.');
   requireCheck(has(approvalPanel, 'approval.argumentsJson')
     && has(approvalPanel, 'getWorkspaceUpdatePreview')
     && has(approvalPanel, 'buildWorkspaceTextDiff')
