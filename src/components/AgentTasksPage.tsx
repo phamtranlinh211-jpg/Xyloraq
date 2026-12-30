@@ -111,6 +111,23 @@ function getWorkspaceCreateDirectoryPath(approval: ToolApprovalRecord): string |
   }
 }
 
+function getWorkspaceMovePreview(approval: ToolApprovalRecord): { sourcePath: string; destinationPath: string } | null {
+  if (approval.toolName !== "workspace.move_entry") return null;
+  try {
+    const args = JSON.parse(approval.argumentsJson) as Record<string, unknown>;
+    if (
+      typeof args.sourcePath !== "string" || !args.sourcePath.trim()
+      || typeof args.destinationPath !== "string" || !args.destinationPath.trim()
+    ) return null;
+    return {
+      sourcePath: args.sourcePath.replaceAll("\\", "/"),
+      destinationPath: args.destinationPath.replaceAll("\\", "/"),
+    };
+  } catch {
+    return null;
+  }
+}
+
 
 interface AgentTasksPageProps {
   projects: ProjectRecord[];
@@ -650,6 +667,19 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                             <p>Target directory: <code>{path}</code></p>
                             <p>This creates exactly one new directory level. Its parent must already exist inside the registered project.</p>
                             <p>Existing files or directories are not merged, replaced, or overwritten. If the target already exists, the operation fails.</p>
+                          </details>
+                        );
+                      })()}
+                      {(() => {
+                        const preview = getWorkspaceMovePreview(approval);
+                        if (!preview) return null;
+                        return (
+                          <details className="approval-details" open>
+                            <summary>Move impact</summary>
+                            <p>Source: <code>{preview.sourcePath}</code></p>
+                            <p>Destination: <code>{preview.destinationPath}</code></p>
+                            <p>The source must be a regular file or directory. Symbolic links and reparse points are blocked.</p>
+                            <p>The destination parent must already exist inside the registered project. Existing destinations are never replaced or merged; cross-volume moves may fail without changing the source.</p>
                           </details>
                         );
                       })()}
