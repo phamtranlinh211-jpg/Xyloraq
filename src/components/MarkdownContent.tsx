@@ -178,7 +178,6 @@ function isThematicBreak(line: string): boolean {
 
 function isBlockStart(lines: string[], index: number): boolean {
   const line = lines[index] ?? "";
-  const nextLine = lines[index + 1] ?? "";
   return (
     /^ {0,3}#{1,6}\s+/.test(line)
     || isFence(line)
