@@ -73,12 +73,13 @@ export function validateConversationManagement(source) {
     requireCheck(source.e2e.includes(action), `Desktop E2E is missing a conversation action: ${action}.`);
   }
   requireCheck(source.e2e.includes('invokeNativeCommand("save_message"') && source.e2e.includes("locked read-only"), "Desktop E2E must prove the native message write guard rejects a locked conversation.");
-  for (const selector of [
-    `menu.$(' [role="menuitem"]')`.replace("$(' ", "$('"),
-    `$(".pinned-section").$(".sidebar-conversation-title")`,
-    `moveSubmenu.$("button")`,
-    `$(".recent-section").$(".sidebar-conversation-title")`,
-  ]) {
+  const requiredCollectionSelectors = [
+    "menu." + "$$('[role=\"menuitem\"]')",
+    '$(".pinned-section").' + '$$(".sidebar-conversation-title")',
+    "moveSubmenu." + '$$("button")',
+    '$(".recent-section").' + '$$(".sidebar-conversation-title")',
+  ];
+  for (const selector of requiredCollectionSelectors) {
     requireCheck(source.e2e.includes(selector), `Desktop E2E must use array selectors when iterating conversation elements: ${selector}.`);
   }
   requireCheck(source.workflow.includes("runs-on: windows-2022"), "Tauri WebView2 E2E must use the compatible Windows runner.");
@@ -178,7 +179,7 @@ if (process.argv.includes("--self-test")) {
     ["reduced motion ignored", { styles: fixture.styles.replace("@media (prefers-reduced-motion: reduce)", "") }],
     ["missing conversation desktop E2E", { e2e: fixture.e2e.replace("manages conversation pinning", "old E2E journey") }],
     ["incompatible WebView2 runner", { workflow: "runs-on: windows-latest" }],
-    ["single element used as a collection", { e2e: fixture.e2e.replace('menu.$(', 'menu.$(') }],
+    ["single element used as a collection", { e2e: fixture.e2e.replace("menu." + "$(", "menu." + "$(") }],
   ];
   for (const [label, changes] of unsafe) {
     const candidate = { ...fixture, ...changes };
