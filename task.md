@@ -3709,6 +3709,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Approval hiển thị path, hash, byte count/delta, before/after và unified diff hunk giới hạn; mỗi preview tối đa 12.000 ký tự.
 - [x] Mở rộng `check-agent-tool-calling.mjs` để kiểm tra tool thứ năm, hash/size guard, staged-rename, recheck hash và thêm negative fixtures.
 - [x] Bổ sung Rust tests cho update thành công, hash cũ, traversal, sensitive path, thư mục/missing target, oversized target/content, invalid UTF-8, schema tool chặt và symlink trên Unix.
+- [x] Giữ permission bits khi thay thế: đọc `Metadata::permissions()` từ target handle, áp dụng lên file tạm trước sync; test Unix xác nhận mode `0600` không bị nới. Windows DACL/ACL tùy chỉnh vẫn chưa được xác minh/bảo toàn.
 - [x] Sửa bootstrap E2E để đợi WDIO frontend plugin `waitForInit()` trước khi mount app.
 - [ ] Chạy Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build và source guards trên CI.
 - [ ] Chạy lại manual E2E sau khi sửa WDIO bridge.
