@@ -3222,3 +3222,8 @@ Da them Tooltip cho thao tac hoan tat/bo qua step cua Agent, bo huy computer act
 ## P7.3 — Syntax highlighting cho code block (30/12/2026)
 
 Da them helper src/lib/syntaxHighlight.ts de tach token cho JavaScript/JSX, TypeScript/TSX, Python, Rust, JSON, Bash/Shell va SQL/CSS. Renderer chi tao span React voi class token, khong parse HTML tu model; nut Copy van dung chuoi code goc khong bi bien doi. Ngon ngu khong ho tro va code block tren 150 KB giu nguyen plain text de gioi han chi phi render. Tests kiem tra token, alias, tai lap nguyen van source va class trong Markdown. Chua co native WebView2 visual QA, performance benchmark hay xac nhan CI cho commit nay.
+
+
+## P7.3 — Setext heading va indented code (30/12/2026)
+
+Da bo sung heading kieu Setext cho H1/H2 bang dong dau bang hoac gach ngang, va code block thut le bon space/tab, ho tro dong trong nam giua cac dong code thut le. Noi dung code van duoc render nhu React text, dung style scrollable rieng, khong phan tich HTML. Them component tests kiem tra ca hai cap heading, indented code va doan van tiep theo. Full CommonMark/GFM va native visual QA van con mo.

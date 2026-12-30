@@ -1210,3 +1210,8 @@ Reference links:
 ### P7.3 implementation note — safe syntax highlighting (30/12/2026)
 
 A dependency-free tokenizer now decorates supported fenced code blocks with semantic token spans. It preserves original source text for copy, keeps unknown languages and code blocks above 150 KB plain, and does not parse model-supplied HTML. Component tests cover token categories, aliases and lossless reconstruction. Native appearance/performance acceptance remains open.
+
+
+### P7.3 implementation note — additional Markdown block types (30/12/2026)
+
+The renderer now recognizes Setext H1/H2 underlines and four-space/tab indented code blocks with blank-line continuation. The code surface reuses the scrollable code treatment and React escaping. Broader CommonMark/GFM coverage and malformed-input/native review remain open.

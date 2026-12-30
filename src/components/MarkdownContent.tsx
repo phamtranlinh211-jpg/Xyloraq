@@ -450,6 +450,52 @@ function renderBlocks(
       continue;
     }
 
+    const isIndentedCodeLine = (candidate: string) => candidate.startsWith("    ") || candidate.startsWith("\t");
+    if (isIndentedCodeLine(line)) {
+      const indentedCodeLines: string[] = [];
+      let cursor = index;
+      while (cursor < lines.length) {
+        const candidate = lines[cursor];
+        if (isIndentedCodeLine(candidate)) {
+          indentedCodeLines.push(candidate.replace(/\t/g, "    ").slice(4));
+          cursor += 1;
+          continue;
+        }
+        if (!candidate.trim()) {
+          let nextIndex = cursor + 1;
+          while (nextIndex < lines.length && !lines[nextIndex].trim()) nextIndex += 1;
+          if (nextIndex < lines.length && isIndentedCodeLine(lines[nextIndex])) {
+            indentedCodeLines.push("");
+            cursor = nextIndex;
+            continue;
+          }
+        }
+        break;
+      }
+      while (indentedCodeLines.at(-1) === "") indentedCodeLines.pop();
+      blocks.push(
+        <pre className="markdown-code-block markdown-indented-code" key={keyPrefix + "-block-" + blockIndex}>
+          <code>{indentedCodeLines.join("\n")}</code>
+        </pre>,
+      );
+      index = cursor;
+      blockIndex += 1;
+      continue;
+    }
+
+    const setextMatch = (lines[index + 1] ?? "").match(/^ {0,3}(=+|-+)\s*$/);
+    if (setextMatch && line.trim()) {
+      const headingContent = renderInline(line.trim(), keyPrefix + "-setext-" + blockIndex, references);
+      blocks.push(
+        setextMatch[1][0] === "="
+          ? <h1 key={keyPrefix + "-block-" + blockIndex}>{headingContent}</h1>
+          : <h2 key={keyPrefix + "-block-" + blockIndex}>{headingContent}</h2>,
+      );
+      index += 2;
+      blockIndex += 1;
+      continue;
+    }
+
     const headingMatch = line.match(/^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
     if (headingMatch) {
       const level = headingMatch[1].length;

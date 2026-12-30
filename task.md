@@ -3409,3 +3409,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added a 150 KB per-block fallback to plain text to bound highlighting work and preserve the existing output path for unknown languages.
 - [x] Added component/unit coverage for token classification, language aliases, lossless text reconstruction and rendered syntax classes.
 - [ ] Verify bundle impact, large blocks, light/dark/forced-colors contrast and visual appearance on native WebView2; full CommonMark/GFM edge coverage remains open.
+
+
+### P7.3 implementation log — Setext headings and indented code blocks (30/12/2026)
+
+- [x] Added Setext level-one/level-two headings using equals-sign and dash underline syntax.
+- [x] Added CommonMark-style four-space/tab indented code blocks, including blank lines between indented lines.
+- [x] Kept source text escaped by React and added a dedicated indented-code surface style.
+- [x] Added component fixtures for both Setext heading levels, indented code and following paragraph boundaries.
+- [ ] Full CommonMark/GFM conformance, malformed-input fuzzing and native visual review remain open.

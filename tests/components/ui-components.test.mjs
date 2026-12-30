@@ -745,6 +745,18 @@ test("Markdown renders common document blocks and keeps unsafe HTML and link sch
     "",
     "Autolinks <https://example.com/autolink> and <support@example.com>; bare https://example.com/bare.",
     "",
+    "Setext main heading",
+    "===",
+    "",
+    "Setext section heading",
+    "---",
+    "",
+    "    const indented = 7;",
+    "    // remains a literal code comment",
+    "",
+    "After indented code.",
+
+    "",
     "Malformed [broken][missing] and <javascript:alert(1)> stay as text.",
     "",
     "```typescript",
@@ -759,6 +771,12 @@ test("Markdown renders common document blocks and keeps unsafe HTML and link sch
   }));
 
   assert.match(markup, /<h1>Release overview<\/h1>/);
+  assert.match(markup, /<h1>Setext main heading<\/h1>/);
+  assert.match(markup, /<h2>Setext section heading<\/h2>/);
+  assert.match(markup, /markdown-indented-code/);
+  assert.match(markup, /const indented = 7;/);
+  assert.match(markup, /After indented code\.<\/p>/);
+
   assert.match(markup, /<strong>important<\/strong>/);
   assert.match(markup, /<em>emphasis<\/em>/);
   assert.match(markup, /<del>removed text<\/del>/);

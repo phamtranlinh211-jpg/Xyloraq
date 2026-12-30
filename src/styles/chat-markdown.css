@@ -93,6 +93,12 @@
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
+.markdown-indented-code {
+  margin: 14px 0 17px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-feature);
+  background: var(--surface-soft);
+}
 .markdown-code-block {
   max-width: 100%;
   margin: 0;
