@@ -36,7 +36,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const mcpCatalog = section(mcp, 'pub(crate) async fn agent_tool_catalog(', 'pub(crate) async fn validate_agent_tool_call(');
   const permissionUpdate = section(agent, 'async fn save_project_permissions_for_pool(', '\n#[tauri::command]\npub async fn set_project_permissions(');
   const proposal = section(agent, 'async fn propose_project_tool_with_pool(', '\n#[tauri::command]\npub async fn propose_project_tool(');
-  const updateProposal = section(proposal, '"workspace.update_file" => {', '\n        }\n        _ => Err');
+  const updateProposal = section(proposal, '"workspace.update_file" => {', '\n        _ if mcp_tool_call.is_some() => {');
   const executor = section(agent, 'pub async fn execute_project_tool(', '\npub(crate) async fn recover_agent_runtime_pool(');
   const claim = section(agent, 'async fn claim_project_tool_execution(', '\nfn tool_error_outcome_status(');
   const syncExecutor = section(agent, 'fn execute_tool_sync(', '\n#[cfg(test)]');
