@@ -3085,3 +3085,8 @@ Work mode menu được làm rõ semantics và bàn phím. Ask là mode duy nh�
 Logic tính vị trí focus được tách thành workModeMenu.ts và dùng chung cho workspace action menu; unit tests bao phủ routing options, empty list, first/last wrap, Home/End, invalid active index và non-navigation key.
 
 **Chưa xác minh:** popup overflow/placement, focus behavior và screen reader trên Windows WebView2 thực tế; cần native acceptance run và keyboard journey.
+
+
+## Native Windows path correction — canonicalization (30/12/2026)
+
+Windows `cargo test --all-targets` found one failing test: a regular file under the runner's temporary directory was rejected because the resolver required the original saved path string to equal the canonicalized path (after a prefix/case comparison). Windows can legitimately normalize temporary-directory/junction/extended-path forms. Removed only that equality gate. The resolver still rejects a symlink at the file path via `symlink_metadata`, canonicalizes the saved path, verifies the canonical target is a regular file, and opens/reveals only that canonical target. The Windows extended-drive/UNC prefix normalizer remains covered by separate unit assertions. `read_attachment_preview` still uses the same resolver, so the fix also avoids false negatives when previewing valid Library references.

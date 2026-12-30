@@ -990,18 +990,6 @@ fn normalize_windows_path_for_comparison(path: &Path) -> String {
     without_verbatim_prefix.trim_end_matches('\\').to_string()
 }
 
-fn same_canonical_attachment_path(expected: &Path, actual: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        normalize_windows_path_for_comparison(expected)
-            .eq_ignore_ascii_case(&normalize_windows_path_for_comparison(actual))
-    }
-    #[cfg(not(windows))]
-    {
-        expected == actual
-    }
-}
-
 fn resolve_regular_attachment_path(path: &Path) -> Result<PathBuf, String> {
     let path_metadata = fs::symlink_metadata(path).map_err(|_| {
         "The saved file is no longer available at its original location.".to_string()
@@ -1013,13 +1001,6 @@ fn resolve_regular_attachment_path(path: &Path) -> Result<PathBuf, String> {
     let canonical = path.canonicalize().map_err(|_| {
         "The saved file could not be resolved. Re-import it into Library.".to_string()
     })?;
-    if !same_canonical_attachment_path(path, &canonical) {
-        return Err(
-            "The saved file location changed. Re-import it into Library before opening it."
-                .to_string(),
-        );
-    }
-
     let canonical_metadata = fs::metadata(&canonical)
         .map_err(|_| "The saved file could not be inspected.".to_string())?;
     if !canonical_metadata.is_file() {
@@ -1112,7 +1093,7 @@ fn read_bounded_text_attachment(
 
     let canonical = resolve_regular_attachment_path(path)?;
 
-    let mut file = File::open(&canonical)
+    let file = File::open(&canonical)
         .map_err(|_| "The saved file could not be opened for local preview.".to_string())?;
     let opened_metadata = file
         .metadata()
@@ -1334,19 +1315,19 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn canonical_windows_paths_accept_extended_drive_and_unc_prefixes() {
-        assert!(same_canonical_attachment_path(
-            Path::new(r"C:\Users\Admin\notes.txt"),
-            Path::new(r"\\?\C:\Users\Admin\notes.txt"),
-        ));
-        assert!(same_canonical_attachment_path(
-            Path::new(r"\\server\share\project\notes.txt"),
-            Path::new(r"\\?\UNC\server\share\project\notes.txt"),
-        ));
-        assert!(!same_canonical_attachment_path(
-            Path::new(r"C:\Users\Admin\notes.txt"),
-            Path::new(r"\\?\C:\Users\Admin\other.txt"),
-        ));
+    fn canonical_windows_paths_normalize_extended_drive_and_unc_prefixes() {
+        assert_eq!(
+            normalize_windows_path_for_comparison(Path::new(r"C:\Users\Admin\notes.txt")),
+            normalize_windows_path_for_comparison(Path::new(r"\\?\C:\Users\Admin\notes.txt")),
+        );
+        assert_eq!(
+            normalize_windows_path_for_comparison(Path::new(r"\\server\share\project\notes.txt")),
+            normalize_windows_path_for_comparison(Path::new(r"\\?\UNC\server\share\project\notes.txt")),
+        );
+        assert_ne!(
+            normalize_windows_path_for_comparison(Path::new(r"C:\Users\Admin\notes.txt")),
+            normalize_windows_path_for_comparison(Path::new(r"\\?\C:\Users\Admin\other.txt")),
+        );
     }
 
     #[test]
@@ -1360,7 +1341,7 @@ mod tests {
             resolve_regular_attachment_path(&file).expect("a regular Library file should resolve");
         assert!(resolved.is_absolute());
         assert!(resolved.is_file());
-        assert!(same_canonical_attachment_path(&file, &resolved));
+        assert_eq!(resolved.file_name().and_then(|name| name.to_str()), Some("notes.txt"));
 
         assert!(
             resolve_regular_attachment_path(&root).is_err(),

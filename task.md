@@ -3215,3 +3215,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Reused the same tested focus-index helper in the grouped workspace action menu.
 - [x] Added unit tests for Work mode routing and the keyboard index algorithm.
 - [ ] Native WebView2 menu focus, popup overflow and screen reader review remain open.
+
+
+### P7 native path resolver correction (30/12/2026)
+
+- [x] Removed the overly strict equality check between a saved Windows path and its canonicalized path; canonicalization can normalize Windows temp/junction/extended-path forms without indicating a substituted file.
+- [x] Retained original-path `symlink_metadata` rejection, canonical resolution and canonical-target regular-file verification; the OS action still uses only the canonical target loaded from the saved Library ID.
+- [x] Updated Windows path unit tests to validate drive/UNC prefix normalization separately from real temporary-file resolution.
+- [ ] Re-run Windows Rust unit/integration tests and build after this correction.
