@@ -3965,8 +3965,8 @@ where
     // This hook is a no-op in production and makes the race window deterministic in tests.
     before_final_hash_check();
 
-    // Recheck immediately before the atomic same-directory replacement. This
-    // rejects edits made while the new contents were being staged.
+    // Recheck immediately before the same-directory replacement rename.
+    // The rename's atomicity depends on the underlying filesystem/platform.
     let latest_bytes = match read_update_target(&parent_dir, file_name) {
         Ok(bytes) => bytes,
         Err(error) => {
