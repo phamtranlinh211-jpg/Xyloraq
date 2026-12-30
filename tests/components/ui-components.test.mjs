@@ -1139,13 +1139,13 @@ test("Agent file update approval previews the matched before and proposed conten
 });
 
 test("Agent file replacement diff is unified, bounded and reports truncated inputs", () => {
-  const diff = buildWorkspaceTextDiff("src/example.ts", "first\\nold value\\nlast", "first\\nnew value\\nlast");
+  const diff = buildWorkspaceTextDiff("src/example.ts", "first\nold value\nlast", "first\nnew value\nlast");
   assert.match(diff, /^--- a\\/src\\/example\\.ts/);
-  assert.match(diff, /\\n\\+\\+\\+ b\\/src\\/example\\.ts/);
-  assert.match(diff, /\\n-old value\\n\\+new value/);
+  assert.match(diff, /\n\+\+\+ b\\/src\\/example\\.ts/);
+  assert.match(diff, /\n-old value\n\+new value/);
   assert.match(diff, /@@ -2,3 \\+2,3 @@/);
   assert.equal(buildWorkspaceTextDiff("same.txt", "same", "same"), "No text changes are proposed.");
-  const bounded = buildWorkspaceTextDiff("large.txt", "a\\n".repeat(9000), "b\\n".repeat(9000), 256);
+  const bounded = buildWorkspaceTextDiff("large.txt", "a\n".repeat(9000), "b\n".repeat(9000), 256);
   assert.match(bounded, /Current file preview truncated after 256 characters/);
   assert.match(bounded, /Proposed file preview truncated after 256 characters/);
 });
