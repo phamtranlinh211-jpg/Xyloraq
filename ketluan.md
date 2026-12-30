@@ -3502,3 +3502,16 @@ Khi rà bảo mật, phát hiện kiểu kiểm tra `symlink_metadata` rồi sau
 ## Đợt 2 — Deterministic concurrent-writer test (30/12/2026)
 
 Đã thêm một hook nội bộ no-op ở production ngay sau khi file tạm được ghi và sync, trước lần đọc/hash cuối. Rust test dùng hook để một writer độc lập thay đổi file đích đúng tại khe này; kỳ vọng là update trả lỗi stale/concurrent, giữ nguyên nội dung external và dọn file tạm. Source guard bắt buộc vẫn có lần hash-check cuối và fixture âm bỏ hook. Đây là test source đã viết, chưa có kết quả chạy CI.
+
+
+## Đợt 2 — Desktop E2E và parent-directory hardening (30/12/2026)
+
+Đã chuyển cả đường dẫn thư mục cha sang `DirExt::open_dir_nofollow`, không còn kiểm tra symlink riêng rồi mới `open_dir`. Unix Rust test hiện kiểm tra cả symlink file cuối và symlink thư mục cha trỏ ra ngoài project.
+
+Desktop E2E source được mở rộng: task tạo một `workspace.read_file` execution để nhận hash/snapshot thật, tạo approval `workspace.update_file`, mở diff before/after, duyệt và xác nhận nội dung/hash mới, kiểm tra không replay; một kịch bản khác thay đổi file từ external writer trong lúc approval chờ và xác nhận Agent không ghi đè nội dung đó. Đây mới là test source, chưa chạy trên Windows.
+
+Đã thêm deterministic Rust test hook no-op ở production: test thay đổi file đúng sau khi nội dung staging đã sync nhưng trước final hash-check; thao tác phải bị từ chối, giữ nội dung external và xóa temp file. Source guard cũng yêu cầu hook/hash guard này tồn tại.
+
+### Windows rename/metadata caveat
+
+`cap_std::fs::Dir::rename` có semantics thay thế file đích theo tài liệu crate. Trên Windows, Rust mô tả primitive bên dưới là `MoveFileExW` với fallback `SetFileInformationByHandle`; hành vi kiểu Unix trên Windows 10 1607+ phụ thuộc volume có `FileRenameInfoEx`. Chưa xác minh thực tế trên CI/NTFS; target ACL/metadata của file đích cũng chưa được đảm bảo giữ nguyên. Do đó Slice 2.1 vẫn chưa được chấp nhận.
