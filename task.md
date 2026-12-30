@@ -1,3 +1,14 @@
+## Parallel work while Phase 1 verification runs — 30/12/2026
+
+**Rule:** Phase 1 Windows installer and desktop E2E runs remain in progress. Do not block all development waiting for them. Work on the next roadmap area in an isolated branch, then return to inspect those exact runs and update their status. Do not claim Phase 1 acceptance until its gates pass.
+
+- [ ] Revisit Windows build #52746364739: confirm installer packaging, SBOM, attestations and artifact upload; inspect logs if failed.
+- [ ] Revisit Desktop E2E #52746614771: confirm the actual suite result, inspect failure logs/screenshots if failed, fix and rerun if needed.
+- [ ] Keep PR #11 Draft and do not merge or modify main.
+- [x] Create isolated work branch `feature/agent-file-operations` from `feature/conversation-management`; keep Phase 1 validation snapshots unchanged.
+- [ ] Begin Đợt 2 — Agent + File Operations: audit current Agent/workspace file-operation implementation, define missing safe user-facing workflows and permission boundaries, then implement the first independently verifiable slice.
+- [ ] After the first Đợt 2 slice, return to the two Phase 1 workflows above and record their final state in `task.md` and `ketluan.md`.
+
 ## Phase 1 — WDIO desktop E2E harness repair (30/12/2026)
 
 - [x] Diagnosed the first latest-source E2E failure: WebDriverIO had no registered Tauri bridge, so the native command helper's direct `window.__TAURI_INTERNALS__` call failed with an invalid Origin header; this was a test-harness integration issue, not evidence of a conversation-management regression.
