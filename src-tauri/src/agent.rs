@@ -4574,6 +4574,9 @@ fn execute_delete_entry(root: &Dir, root_path: &str, path: &str) -> Result<Value
 }
 
 fn execute_list_trash(root: &Dir) -> Result<Value, String> {
+    let _recovery_lock = RECOVERY_BIN_MUTATION_LOCK
+        .lock()
+        .map_err(|_| "The project recovery bin is temporarily unavailable.".to_string())?;
     let Some(trash) = open_trash_directory(root, false)? else {
         return Ok(json!({ "entries": [], "limit": MAX_TRASH_ENTRIES }));
     };
