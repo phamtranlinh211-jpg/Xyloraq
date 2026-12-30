@@ -3279,3 +3279,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added Quit Xyloraq using the same native Tauri window close action as the title-bar Close button; it is disabled in browser/preview mode.
 - [x] Added component test coverage for section targets, quit callback and all three entries.
 - [ ] Verify popover placement, tab order and native close behavior in Windows WebView2 E2E.
+
+
+### P7 profile menu CI correction (30/12/2026)
+
+- [x] Corrected the Sidebar component test's cumulative close callback count after adding Diagnostics, About and Quit menu actions: five item activations occur before Escape, then Tab adds the seventh close.
+- [ ] Re-run component tests, full Quality and Windows build on the correction commit.

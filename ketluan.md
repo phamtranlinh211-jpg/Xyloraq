@@ -3131,3 +3131,8 @@ P7.5 vẫn chưa bật `View changes` hoặc `Undo`: tool `workspace.create_file
 Profile popover nay co them shortcut den Diagnostics & support, About Xyloraq va Quit Xyloraq. Hai shortcut dau chuyen toi Settings va focus scroll den section co ID that (`settings-diagnostics`, `settings-about`); scroll tuan theo reduced-motion setting/he thong. About section hien version runtime hien co. Quit goi chinh Tauri `getCurrentWindow().close()` duoc TitleBar su dung, va disabled neu dang o browser preview thay vi native desktop. Khong tao command quit gia hay route khong co that. Component tests kiem tra target section, quit callback va noi dung ba menu entries.
 
 **Chua xac minh:** thao tac close tren Windows WebView2, focus/keyboard khi popover them cac item moi va popup placement tren sidebar collapsed; can native E2E sign-off.
+
+
+## CI correction — profile menu close-count assertions (30/12/2026)
+
+Quality #1176 failed one of 34 component tests. All three newly added profile shortcut assertions and callbacks were exercised successfully; the test then expected the old pre-shortcut close count after Escape/Tab. Since five navigation/quit item activations now close the menu before those keyboard dismissal cases, the correct cumulative counts are six after Escape and seven after Tab. Updated those two assertions only; no application runtime behavior changed.

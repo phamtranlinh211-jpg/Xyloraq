@@ -359,7 +359,7 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
     preventDefault() {},
     stopPropagation() {},
   });
-  assert.equal(calls.profileCloses, 3);
+  assert.equal(calls.profileCloses, 6);
   assert.equal(profileTrigger.focusCount, 1);
   profileMenu.props.onKeyDown({
     key: "Tab",
@@ -367,7 +367,7 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
     preventDefault() {},
     stopPropagation() {},
   });
-  assert.equal(calls.profileCloses, 4);
+  assert.equal(calls.profileCloses, 7);
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, props)), /aria-label="Open project Xyloraq"/);
 });
 
