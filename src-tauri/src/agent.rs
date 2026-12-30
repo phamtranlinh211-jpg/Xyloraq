@@ -3956,16 +3956,18 @@ fn rename_entry_noreplace(
     if kind == "directory" {
         let mut current = root.try_clone()
             .map_err(|error| format!("Could not reopen the project root: {error}"))?;
-        for component in destination_parent.components() {
-            let Component::Normal(name) = component else {
-                return Err("Only normalized relative workspace paths are accepted.".to_string());
-            };
-            current = current.open_dir_nofollow(name)
-                .map_err(|error| format!("Could not safely open a destination parent: {error}"))?;
-            let parent_metadata = fstat(&current)
-                .map_err(|error| format!("Could not inspect a destination parent handle: {error}"))?;
-            if parent_metadata.st_dev == source_metadata.st_dev && parent_metadata.st_ino == source_metadata.st_ino {
-                return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
+        if destination_parent != Path::new(".") {
+            for component in destination_parent.components() {
+                let Component::Normal(name) = component else {
+                    return Err("Only normalized relative workspace paths are accepted.".to_string());
+                };
+                current = current.open_dir_nofollow(name)
+                    .map_err(|error| format!("Could not safely open a destination parent: {error}"))?;
+                let parent_metadata = fstat(&current)
+                    .map_err(|error| format!("Could not inspect a destination parent handle: {error}"))?;
+                if parent_metadata.st_dev == source_metadata.st_dev && parent_metadata.st_ino == source_metadata.st_ino {
+                    return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
+                }
             }
         }
     }
