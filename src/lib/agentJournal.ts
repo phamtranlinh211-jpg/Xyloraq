@@ -156,8 +156,10 @@ export function buildWorkspaceTextDiff(
   const limit = Number.isFinite(maxChars) ? Math.max(256, Math.min(24_000, Math.floor(maxChars))) : 12_000;
   const beforeTruncated = before.length > limit;
   const afterTruncated = after.length > limit;
-  const oldLines = before.slice(0, limit).split("\n");
-  const newLines = after.slice(0, limit).split("\n");
+  const oldSample = before.slice(0, limit);
+  const newSample = after.slice(0, limit);
+  const oldLines = oldSample.length > 0 ? oldSample.split("\n") : [];
+  const newLines = newSample.length > 0 ? newSample.split("\n") : [];
 
   let prefix = 0;
   while (
@@ -183,11 +185,13 @@ export function buildWorkspaceTextDiff(
   const newEnd = newLines.length - suffix + contextAfter;
   const oldCount = oldEnd - oldStart;
   const newCount = newEnd - newStart;
+  const oldRangeStart = oldCount === 0 ? oldStart : oldStart + 1;
+  const newRangeStart = newCount === 0 ? newStart : newStart + 1;
 
   const diffLines = [
     `--- a/${relativePath}`,
     `+++ b/${relativePath}`,
-    `@@ -${oldStart + 1},${oldCount} +${newStart + 1},${newCount} @@`,
+    `@@ -${oldRangeStart},${oldCount} +${newRangeStart},${newCount} @@`,
     ...oldLines.slice(oldStart, prefix).map((line) => " " + line),
     ...oldLines.slice(prefix, oldChangeEnd).map((line) => "-" + line),
     ...newLines.slice(prefix, newChangeEnd).map((line) => "+" + line),
