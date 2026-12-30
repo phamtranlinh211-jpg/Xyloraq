@@ -1135,6 +1135,29 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.match(createdDirectory.summary, /Created new directory/);
   assert.match(createdDirectory.summary, /docs\/generated/);
 
+  const trashed = describeToolExecution({
+    ...base,
+    toolName: "workspace.delete_entry",
+    resultJson: JSON.stringify({
+      deleted: true,
+      recoverable: true,
+      trashId: "8f14e45f-ea4d-4d6f-a2b1-8f1f4c6b1e11",
+      originalPath: "docs/old.md",
+      kind: "file",
+    }),
+  });
+  assert.equal(trashed.kind, "recovery");
+  assert.equal(trashed.title, "Move to recovery bin");
+  assert.match(trashed.summary, /Moved file to recovery bin/);
+  const restored = describeToolExecution({
+    ...base,
+    toolName: "workspace.restore_entry",
+    resultJson: JSON.stringify({ restored: true, relativePath: "docs/old.md", kind: "file", replacedExistingEntry: false }),
+  });
+  assert.equal(restored.kind, "recovery");
+  assert.equal(restored.title, "Restore recovery item");
+  assert.equal(restored.summary, "Restored file · docs/old.md");
+
   const moved = describeToolExecution({
     ...base,
     toolName: "workspace.move_entry",
@@ -1184,6 +1207,14 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.equal(awaitingApproval.statusKey, "awaiting_approval");
   assert.equal(awaitingApproval.statusLabel, "Awaiting approval");
   assert.match(awaitingApproval.summary, /waiting for your approval/);
+});
+
+test("Agent delete and restore approvals explain recoverability and no-overwrite restore", () => {
+  assert.match(agentTasksPageSource, /Recoverable deletion impact/);
+  assert.match(agentTasksPageSource, /private recovery bin/);
+  assert.match(agentTasksPageSource, /restore to its original path/);
+  assert.match(agentTasksPageSource, /Recovery restore impact/);
+  assert.match(agentTasksPageSource, /nothing is overwritten and the recovery item remains available/);
 });
 
 test("Agent move approval shows exact source and destination without overwrite", () => {
