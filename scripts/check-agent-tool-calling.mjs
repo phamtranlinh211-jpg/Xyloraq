@@ -96,9 +96,13 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(proposeTurn, 'cancellation.clone()') && has(proposeTurn, 'reset_agent_turn_claim'),
   'Cancelling a provider request must drop the in-flight request and attempt to restore the task claim safely.');
 
-  const expectedTools = ['workspace.list_directory', 'workspace.read_file', 'workspace.search_text', 'workspace.create_file'];
+  const expectedTools = ['workspace.list_directory', 'workspace.read_file', 'workspace.search_text', 'workspace.create_file', 'workspace.update_file'];
   requireCheck(catalog.length > 0 && expectedTools.every((name) => has(catalog, name)),
-    'The Agent catalog must expose the four bounded project workspace tools.');
+    'The Agent catalog must expose the bounded project workspace tools, including approved existing-file updates.');
+  requireCheck(has(catalog, '"workspace.update_file"')
+    && has(catalog, 'expectedSha256')
+    && has(catalog, 'MAX_UPDATE_FILE_BYTES'),
+  'Existing-file updates must be hash-guarded and size-bounded in the writable catalog.');
   requireCheck(has(catalog, 'if permissions.read_access') && has(catalog, 'if permissions.write_access')
     && has(catalog, '"requiresApproval": true') && !has(catalog, 'terminal.run')
     && !has(catalog, 'mcp.call') && !has(catalog, 'computer.click'),
@@ -107,13 +111,20 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   requireCheck(has(proposal, 'validate_relative_path')
     && has(proposal, 'permissions.read_access') && has(proposal, 'permissions.write_access')
     && has(proposal, '"workspace.create_file"') && has(proposal, 'MAX_NEW_FILE_BYTES')
+    && has(proposal, '"workspace.update_file"') && has(proposal, 'MAX_UPDATE_FILE_BYTES')
+    && has(proposal, 'expected_sha256') && has(proposal, 'validate_sha256')
     && has(proposal, 'step_id') && has(proposal, 'pool.begin()') && has(proposal, 'transaction.commit()') && has(proposal, 'agent_run_id') && has(proposal, 'owns_active_run')
     && has(proposal, 'validate_agent_tool_call') && has(proposal, 'insert_agent_mcp_approval')
     && has(proposal, 'journal_tool_name') && has(proposal, 'mcp.call')
     && has(proposal, 'INSERT INTO tool_executions (id, task_id, step_id, agent_run_id, tool_name')
     && has(proposal, '.bind(agent_run_id)'),
-  'Rust proposal validation must enforce workspace permissions, MCP schema/trust checks, new-file bounds, step linking and transactional persistence.');
-  requireCheck(has(syncExecutor, 'create_new(true)') && has(executor, 'claim_project_tool_execution')
+  'Rust proposal validation must enforce workspace permissions, MCP schema/trust checks, create/update file bounds and SHA-256 validation, step linking and transactional persistence.');
+  requireCheck(has(syncExecutor, 'create_new(true)')
+    && has(syncExecutor, 'execute_update_file')
+    && has(syncExecutor, 'rename(&temp_name')
+    && has(syncExecutor, 'sync_all()')
+    && has(syncExecutor, 'sha256_hex')
+    && has(executor, 'claim_project_tool_execution')
     && has(executor, 'execution.status != "approved"') && has(executor, 'execution.task_status != "running"')
     && has(claim, "AND status = 'approved'") && has(claim, "t.status = 'running'")
     && has(claim, "pp.write_access = 1") && has(claim, "pp.read_access = 1")
@@ -214,9 +225,13 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   requireCheck(has(approvalHandler, 'decide_tool_approval')
     && has(approvalHandler, 'execute_project_tool') && has(approvalHandler, 'approved'),
   'The UI approval handler must persist the user decision before running an approved action.');
-  requireCheck(has(approvalPanel, 'approval.argumentsJson') && has(approvalPanel, 'Approve & run')
+  requireCheck(has(approvalPanel, 'approval.argumentsJson')
+    && has(approvalPanel, 'getWorkspaceUpdatePreview')
+    && has(approvalPanel, 'buildWorkspaceTextDiff')
+    && has(approvalPanel, 'MAX_FILE_APPROVAL_PREVIEW_CHARS')
+    && has(approvalPanel, 'Approve & run')
     && has(approvalPanel, 'Deny'),
-  'The approval panel must display exact stored arguments and provide explicit approve/deny controls.');
+  'The approval panel must display exact arguments, bounded update before/after diff and explicit approve/deny controls.');
   requireCheck(has(ui, 'recent tool results (which can include file text)')
     && has(ui, 'selected provider') && has(ui, 'Run Agent (up to 5 actions)'),
   'The UI must disclose that task/project/tool-history data, including file content, is sent to the selected provider.');
@@ -261,6 +276,9 @@ if (has(process.argv, '--self-test')) {
     ['allow unknown nested tool arguments', { ...fixture, agent: fixture.agent.replace('if schema.get("additionalProperties") == Some(&Value::Bool(false)) {', 'if false {') }],
     ['expose a shell tool', { ...fixture, agent: fixture.agent.replace('"name": "workspace.create_file"', '"name": "terminal.run"') }],
     ['skip explicit approval for writes', { ...fixture, agent: fixture.agent.replace('"requiresApproval": true', '"requiresApproval": false') }],
+    ['remove hash guard from existing-file updates', { ...fixture, agent: fixture.agent.replace('validate_sha256(&parsed.expected_sha256)?;', 'let _ = &parsed.expected_sha256;') }],
+    ['remove size bound from existing-file updates', { ...fixture, agent: fixture.agent.replace('if parsed.content.len() > MAX_UPDATE_FILE_BYTES {', 'if false {') }],
+    ['remove update-file from the writable catalog', { ...fixture, agent: fixture.agent.replace('"name": "workspace.update_file"', '"name": "workspace.read_file"') }],
     ['remove write permission check', { ...fixture, agent: fixture.agent.replace('if !permissions.write_access {', 'if false {') }],
     ['claim execution without approval', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
     ['remove cancellation around model call', { ...fixture, agent: fixture.agent.replace('tokio::select! {\n            _ = token.cancelled()', 'if true {\n            _ = token.cancelled()') }],
