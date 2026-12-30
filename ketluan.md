@@ -3292,3 +3292,8 @@ Da cap nhat source checker tu hit area 24px cu sang 27px va surface toolbar moi;
 ## P7.3 — Ho tro escape dau cau trong Markdown (30/12/2026)
 
 Da them token backslash + punctuation xu ly truoc emphasis/link. `\\*`, `\\#`, `\\>` duoc hien thi thanh dau cau literal thay vi bat format heading/quote/emphasis; cap `\\\\` hien thanh mot dau backslash literal. Them regression test cho cac truong hop nay; khong phan tich raw HTML.
+
+
+## P7.3 — Sua cu phap patch cho Markdown escape (30/12/2026)
+
+Da sua ngay loi patch tao ra chuoi `\\n` literal trong source: inline escape branch duoc tach thanh cac dong TSX thuc va fixture dung `.join("\\n")` de ghep dong bang newline thuc. Commit truoc chua duoc xem la hop le; can Quality xac nhan ban sua.

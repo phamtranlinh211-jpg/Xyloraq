@@ -824,7 +824,7 @@ test("Markdown backslash escapes preserve punctuation instead of activating synt
   const source = [
     "\\*literal stars\\*, \\#not-a-heading, and \\\\ path",
     "\\>not a quote",
-  ].join("\\n");
+  ].join("\n");
   const markup = renderToStaticMarkup(React.createElement(MarkdownContent, {
     content: source,
     onToast: () => {},

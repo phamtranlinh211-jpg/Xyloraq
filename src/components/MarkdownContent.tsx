@@ -54,7 +54,9 @@ function renderInline(
     let rendered: ReactNode = token;
     let trailingText = "";
 
-    if (token.startsWith("\\")) {\n      rendered = token.slice(1);\n    } else if (token.startsWith(String.fromCharCode(96))) {
+    if (token.startsWith("\\")) {
+      rendered = token.slice(1);
+    } else if (token.startsWith(String.fromCharCode(96))) {
       rendered = <code className="markdown-inline-code">{token.slice(1, -1)}</code>;
     } else if (token.startsWith("[")) {
       const inlineMatch = token.match(/^\[([^\]]+)\]\(([^\s)]+)(?:\s+"([^"]*)")?\)$/);

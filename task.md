@@ -3533,3 +3533,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Rendered escaped punctuation without its escape marker while preserving escaped backslashes literally.
 - [x] Added regression cases for literal asterisks, a hash at paragraph start, a backslash path separator and a quoted-block marker.
 - [ ] Broader CommonMark/GFM parity and native visual review remain open.
+
+
+### P7.3 Markdown escape patch syntax correction (30/12/2026)
+
+- [x] Restored real line breaks in the inline escape branch after a generated patch emitted literal backslash-n text.
+- [x] Corrected the regression fixture to join its test lines with a newline rather than the two literal characters backslash+n.
+- [ ] Await Quality for the corrected parser and fixture.
