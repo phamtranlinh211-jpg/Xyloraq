@@ -703,7 +703,6 @@
   place-items: center;
   padding: 22px;
   background: rgba(5, 10, 18, .44);
-  backdrop-filter: blur(3px);
   animation: conversation-backdrop-enter var(--motion-popover) var(--ease-standard) both;
 }
 .conversation-dialog {
