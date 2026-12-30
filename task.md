@@ -3675,9 +3675,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] E2E suite uses `browser.tauri.execute` for native IPC.
 - [x] Quality #52746364741 passed.
 - [x] Windows build #52746364739 passed Rustfmt, Rust tests, Clippy, component tests and TypeScript/Vite build.
-- [~] Windows installer packaging / SBOM / artifact upload: still running; not accepted yet.
-- [~] Desktop E2E #52746614771: Tauri binary and EdgeDriver setup passed; actual suite is running but its final result is not available yet. The active step's log endpoint currently returns BlobNotFound, so do not infer pass/fail.
-- [ ] Review E2E result and fix any reproducible test/application failures.
+- [x] Windows installer packaging / SBOM / artifact upload completed successfully in #52746364739; installer provenance and two SBOM attestation steps were skipped and remain a release-evidence gap.
+- [x] Desktop E2E #52746614771 completed with failure. The WDIO bridge was not detected and UI tests cascaded; the separate Mocha arrow-function timeout-context bug was also fixed on the Phase 2 branch.
+- [x] Reviewed E2E logs and fixed the WDIO frontend initialization wait plus a separate Mocha timeout-context bug on `feature/agent-file-operations`.
+- [ ] Dispatch a fresh manual E2E run after the fixes; the available GitHub connection does not expose a workflow-dispatch action.
 - [ ] Complete Windows installer workflow and inspect uploaded artifacts if it succeeds.
 - [ ] Perform manual WebView2 UI/accessibility review.
 - [ ] Only after Phase 1 gates pass, proceed to Phase 2. Do not merge PR #11 without explicit approval.
@@ -3687,8 +3688,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Windows build #52746364739 completed successfully on `56ca79e472019d95e3c303e0d09844cef79bd670`. All 56 job steps completed successfully, including Rustfmt, Rust unit/integration tests, Clippy, frontend component tests, TypeScript/Vite build, NSIS/MSI installer build, SPDX SBOM generation, checksum manifest and installer artifact upload.
 - [x] Artifact `Xyloraq-v1.0.0-Windows-Installers` ID `18240200670` uploaded (18,530,801 bytes; expires 2027-01-13); digest `sha256:a3e8a713b22e7b8711a28d6486fa84ac3dd3b10042cf2ac2a221334a54981971`.
 - [!] Three Sigstore attestation steps (installer provenance and per-installer SBOM attestations) were skipped, not passed. This must remain visible as a release-evidence gap; the workflow itself succeeded because those steps were conditionally skipped.
-- [~] Desktop E2E #52746614771 remains in progress at the actual suite step. Tauri binary build, frontend bridge, pinned EdgeDriver download and PATH/version verification passed. No suite result is available yet.
-- [ ] Revisit Desktop E2E #52746614771 after parallel Đợt 2 work; inspect final result and screenshots/logs.
+- [x] Desktop E2E #52746614771 completed with failure after Tauri binary/EdgeDriver setup passed; repeated `Tauri plugin not available` errors caused the UI test cascade.
+- [x] Revisited Desktop E2E #52746614771 and inspected logs; no screenshots were uploaded because the test runner could not establish a working bridge.
 - [ ] Phase 1 still requires full desktop E2E result and manual WebView2 visual/accessibility review before acceptance.
 
 
