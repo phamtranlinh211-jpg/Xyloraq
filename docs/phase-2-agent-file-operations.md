@@ -144,12 +144,15 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [ ] Keep all runtime and Windows checks deferred to Đợt 6.
 
 
-### Slice 2.2 — no-clobber rename design review (30/12/2026; Windows handle follow-up)
+### Slice 2.2 — no-clobber rename implementation (30/12/2026)
 
 - [x] Reviewed the current `cap_std::fs::Dir::rename` contract: it follows replacement semantics, so a separate destination-exists check followed by this call is not race-safe.
 - [x] Confirmed that a true no-replace rename must be one atomic OS operation. Linux has `renameat2(RENAME_NOREPLACE)`; Windows exposes handle-based `SetFileInformationByHandle` rename information with replacement disabled; the portable `std::fs::rename_noreplace` API is still nightly-only.
-- [ ] Implement a platform adapter that operates relative to already-opened source/destination directory capabilities and fails closed when the filesystem/platform does not support atomic no-replace semantics.
-- [ ] Do not expose file or directory move until source and destination are both resolved without following symlinks/reparse points, source type is verified from a handle, and the no-replace operation is atomic.
+- [x] Implement Linux `renameat2(RENAME_NOREPLACE)` through `rustix`, using already-opened source/destination directory capabilities; unsupported kernel/filesystem errors fail closed.
+- [x] Implement Windows source-handle rename: reopen the registered root through `NtCreateFile`, compare its volume/file ID with the existing `cap_std` capability, resolve parent directories one component at a time with `RootDirectory` + `FILE_OPEN_REPARSE_POINT`, open the source with `DELETE`, reject reparse points, and call `SetFileInformationByHandle(FileRenameInfo)` with replacement disabled.
+- [x] Keep other operating systems fail-closed; the tool is omitted from their catalog.
+- [x] Expose `workspace.move_entry` only on Linux/Windows, behind write permission and explicit approval. Both parent paths are opened capability-relative without following links; destination no-clobber is atomic.
+- [x] Reject same-path moves, sensitive paths, symbolic links/reparse points, non-regular entries, and lexical moves into the source path/descendants. Destination parents must already exist; cross-volume moves fail rather than copy.
 - [ ] Add regression coverage for existing destination, source/destination symlinks, cross-directory moves, same-path moves, directory self-descendant moves, and unsupported filesystem behavior; execute only in Đợt 6.
 
 **Decision:** Do not implement a check-then-rename fallback or a hard-link-then-unlink workaround. The latter can race on the source entry and is not a safe general move primitive. Folder moves remain blocked until the native no-replace adapter is implemented. This is a source-design decision, not a test result.
@@ -174,4 +177,12 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [ ] Verify required Windows SDK bindings, trusted RootDirectory handle provenance, NTSTATUS-to-I/O error conversion, object-name encoding, directory-vs-file open flags, handle lifetime, and supported Windows/filesystem behavior before implementation.
 - [ ] Keep move/rename unavailable until the Windows relative-open path and Unix `renameat2(RENAME_NOREPLACE)` path both satisfy the same capability and no-clobber contract.
 
-**Current result:** No move/rename implementation was added. The Windows blocker is now two-part: obtain a DELETE-capable source handle relative to a directory handle whose `RootDirectory` provenance is documented/supported, while preserving the registered-project capability boundary. Microsoft documentation currently does not establish that a `cap_std` handle can simply be passed as `RootDirectory`; the proposed NT API adapter remains a research direction, not an approved implementation.
+**Current result:** Source implementation is present on Linux and Windows. The Windows adapter does not pass a `cap_std` handle as `RootDirectory`: it opens the canonical root with `NtCreateFile`, checks the returned handle's volume/file ID against the already-opened `cap_std` root, and builds the relative directory chain from that verified native handle. Linux inspects the source entry with `statat(..., SYMLINK_NOFOLLOW)` and then performs a single atomic `renameat2(RENAME_NOREPLACE)`; a hostile external writer can still race the source name between those two syscalls, but the rename never dereferences the entry and cannot escape the opened parent capabilities. Runtime and Windows compile verification remain deferred to Đợt 6.
+
+
+#### Slice 2.2 — move approval and journal
+
+- [x] Added an explicit approval impact preview with exact source and destination paths, source type restrictions, no-follow behavior, existing-destination conflict behavior and cross-volume failure behavior.
+- [x] Added journal classification/title and success summary gated on the native result confirming `moved=true`, valid `kind`, and `replacedExistingEntry=false`.
+- [x] Authored Rust regression coverage for file move, directory move, destination collision, descendant rejection and symlink rejection, plus component coverage for approval and journal presentation.
+- [ ] Do not mark Slice 2.2 accepted until Đợt 6 compiles both target platforms and runs the Rust/component tests plus filesystem-specific manual checks.
