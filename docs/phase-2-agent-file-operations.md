@@ -20,14 +20,12 @@ The current source already contains a bounded Agent runtime and a project-scoped
 
 ## 2. Gaps for the roadmap
 
-The current local Agent file tool catalog is intentionally small. It has no approved operation for:
+The local Agent file tool catalog remains intentionally small. Slice 2.1 now adds an approved existing-file replacement and bounded before/after diff preview. Remaining gaps are:
 
-- Editing/replacing an existing file.
 - Renaming or moving a file/folder.
 - Deleting a file/folder.
 - Creating a directory.
-- Applying a structured patch/diff with conflict detection.
-- Showing a first-class before/after diff in the approval surface.
+- Applying a structured multi-hunk patch with conflict detection.
 
 Do not add arbitrary shell execution as a shortcut. Do not allow the model to silently overwrite/delete. Do not grant a project root blanket write access without per-action approval.
 
@@ -65,7 +63,7 @@ Do not add arbitrary shell execution as a shortcut. Do not allow the model to si
 
 ## 4. Current decision
 
-Start with Slice 2.1, but do not write production code until the update semantics have a safe Windows implementation and tests. The existing create-file implementation remains unchanged. Phase 1 CI/E2E runs continue independently and must be revisited after this slice.
+Slice 2.1 source implementation is now in progress, with acceptance tests and Windows CI still outstanding. The existing create-file behavior remains unchanged. Do not start Slice 2.2 until replacement semantics, ACL behavior and the known hash-check-to-rename race have been reviewed and the first slice is verified.
 
 
 ## 5. Slice 2.1 implementation log (30/12/2026)
