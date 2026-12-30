@@ -1322,7 +1322,9 @@ mod tests {
         );
         assert_eq!(
             normalize_windows_path_for_comparison(Path::new(r"\\server\share\project\notes.txt")),
-            normalize_windows_path_for_comparison(Path::new(r"\\?\UNC\server\share\project\notes.txt")),
+            normalize_windows_path_for_comparison(Path::new(
+                r"\\?\UNC\server\share\project\notes.txt"
+            )),
         );
         assert_ne!(
             normalize_windows_path_for_comparison(Path::new(r"C:\Users\Admin\notes.txt")),
@@ -1341,7 +1343,10 @@ mod tests {
             resolve_regular_attachment_path(&file).expect("a regular Library file should resolve");
         assert!(resolved.is_absolute());
         assert!(resolved.is_file());
-        assert_eq!(resolved.file_name().and_then(|name| name.to_str()), Some("notes.txt"));
+        assert_eq!(
+            resolved.file_name().and_then(|name| name.to_str()),
+            Some("notes.txt")
+        );
 
         assert!(
             resolve_regular_attachment_path(&root).is_err(),
