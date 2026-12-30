@@ -701,6 +701,37 @@ test("Composer textarea grows to its content and caps internal scrolling", () =>
   assert.deepEqual(getComposerTextareaLayout(500, 180, 44), { height: 180, overflowY: "auto" });
 });
 
+test("Markdown list roots have stable keys and emit no missing-key React warnings", () => {
+  const source = [
+    "- First item",
+    "  - Nested item",
+    "    - Deeply nested item",
+    "- Second item",
+    "",
+    "1. First ordered item",
+    "2. Second ordered item",
+  ].join("\n");
+  const warnings = [];
+  const originalConsoleError = console.error;
+  let markup = "";
+  try {
+    console.error = (...args) => warnings.push(args.map(String).join(" "));
+    markup = renderToStaticMarkup(React.createElement(MarkdownContent, {
+      content: source,
+      onToast: () => {},
+    }));
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  assert.match(markup, /<ul><li>First item/);
+  assert.match(markup, /<ol><li>First ordered item/);
+  assert.deepEqual(
+    warnings.filter((message) => /Each child in a list should have a unique "key" prop/.test(message)),
+    [],
+  );
+});
+
 test("Markdown keeps loose list continuations and nested blockquotes inside their list items", () => {
   const source = [
     "- First paragraph",
