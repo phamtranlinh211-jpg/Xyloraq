@@ -5137,6 +5137,53 @@ mod tests {
 
     #[cfg(any(target_os = "linux", windows))]
     #[test]
+    fn delete_entry_moves_to_recovery_and_restore_never_overwrites() {
+        use std::{env, fs};
+
+        let directory = env::temp_dir().join(format!("xyloraq-trash-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        fs::write(directory.join("notes.txt"), "recover me").unwrap();
+        let root = fs::canonicalize(&directory).unwrap();
+
+        let deleted = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.delete_entry",
+            r#"{"path":"notes.txt"}"#,
+        ).expect("delete should move the file to recovery");
+        assert_eq!(deleted["deleted"], true);
+        assert_eq!(deleted["recoverable"], true);
+        let trash_id = deleted["trashId"].as_str().unwrap();
+        assert!(!directory.join("notes.txt").exists());
+
+        let listed = execute_tool_sync(&root.to_string_lossy(), "workspace.list_trash", "{}")
+            .expect("recovery listing should succeed");
+        assert_eq!(listed["entries"].as_array().unwrap().len(), 1);
+
+        fs::write(directory.join("notes.txt"), "new occupant").unwrap();
+        let restore_collision = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.restore_entry",
+            &format!(r#"{{"trashId":"{trash_id}"}}"#),
+        );
+        assert!(restore_collision.is_err(), "restore must not overwrite a new occupant");
+        assert_eq!(fs::read_to_string(directory.join("notes.txt")).unwrap(), "new occupant");
+
+        fs::remove_file(directory.join("notes.txt")).unwrap();
+        let restored = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.restore_entry",
+            &format!(r#"{{"trashId":"{trash_id}"}}"#),
+        ).expect("restore should return the entry to its original path");
+        assert_eq!(restored["restored"], true);
+        assert_eq!(fs::read_to_string(directory.join("notes.txt")).unwrap(), "recover me");
+        let listed_after = execute_tool_sync(&root.to_string_lossy(), "workspace.list_trash", "{}").unwrap();
+        assert_eq!(listed_after["entries"].as_array().unwrap().len(), 0);
+
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[cfg(any(target_os = "linux", windows))]
+    #[test]
     fn move_entry_renames_files_and_directories_without_overwriting() {
         use std::{env, fs};
 
