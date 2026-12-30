@@ -4712,12 +4712,30 @@ mod tests {
                 .unwrap()["requiresApproval"],
             true
         );
+        let update_tool = writable
+            .iter()
+            .find(|tool| tool["name"] == "workspace.update_file")
+            .expect("existing-file updates should be available with write access");
+        assert_eq!(update_tool["requiresApproval"], true);
         assert_eq!(
-            writable
-                .iter()
-                .find(|tool| tool["name"] == "workspace.update_file")
-                .unwrap()["requiresApproval"],
-            true
+            update_tool["inputSchema"]["properties"]["expectedSha256"]["minLength"],
+            64
+        );
+        assert_eq!(
+            update_tool["inputSchema"]["properties"]["expectedSha256"]["maxLength"],
+            64
+        );
+        assert_eq!(
+            update_tool["inputSchema"]["properties"]["content"]["maxLength"],
+            MAX_UPDATE_FILE_BYTES
+        );
+        assert_eq!(
+            update_tool["inputSchema"]["required"],
+            json!(["path", "expectedSha256", "content"])
+        );
+        assert_eq!(
+            update_tool["inputSchema"]["additionalProperties"],
+            false
         );
         assert!(!read_only.iter().any(|tool| tool["name"] == "workspace.update_file"));
     }
