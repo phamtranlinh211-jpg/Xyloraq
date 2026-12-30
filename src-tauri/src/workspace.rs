@@ -1033,14 +1033,15 @@ async fn load_library_attachment_path(
     attachment_id: &str,
 ) -> Result<PathBuf, String> {
     validate_id(attachment_id, "attachment ID")?;
-    let stored_path = sqlx::query_scalar::<_, String>(
-        "SELECT file_path FROM attachments WHERE id = ?",
-    )
-    .bind(attachment_id)
-    .fetch_optional(db.pool().await?)
-    .await
-    .map_err(db_error)?
-    .ok_or_else(|| "Library item not found. Refresh the Library and try again.".to_string())?;
+    let stored_path =
+        sqlx::query_scalar::<_, String>("SELECT file_path FROM attachments WHERE id = ?")
+            .bind(attachment_id)
+            .fetch_optional(db.pool().await?)
+            .await
+            .map_err(db_error)?
+            .ok_or_else(|| {
+                "Library item not found. Refresh the Library and try again.".to_string()
+            })?;
     resolve_regular_attachment_path(Path::new(&stored_path))
 }
 
@@ -1049,7 +1050,11 @@ fn open_attachment_with_default_app(path: &Path) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
 
     let operation: Vec<u16> = "open".encode_utf16().chain(std::iter::once(0)).collect();
-    let target: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let target: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
     let result = unsafe {
         ShellExecuteW(
             std::ptr::null_mut(),
@@ -1351,8 +1356,8 @@ mod tests {
         let file = root.join("notes.txt");
         fs::write(&file, "local file").expect("test file should be written");
 
-        let resolved = resolve_regular_attachment_path(&file)
-            .expect("a regular Library file should resolve");
+        let resolved =
+            resolve_regular_attachment_path(&file).expect("a regular Library file should resolve");
         assert!(resolved.is_absolute());
         assert!(resolved.is_file());
         assert!(same_canonical_attachment_path(&file, &resolved));
