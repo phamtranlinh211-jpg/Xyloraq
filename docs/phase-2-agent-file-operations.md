@@ -141,3 +141,14 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [ ] Implement file/folder move and rename with destination collision protection before considering Slice 2.2 complete.
 - [ ] Add frontend approval/preview presentation for the new action and move action.
 - [ ] Keep all runtime and Windows checks deferred to Đợt 6.
+
+
+### Slice 2.2 — no-clobber rename design review (30/12/2026)
+
+- [x] Reviewed the current `cap_std::fs::Dir::rename` contract: it follows replacement semantics, so a separate destination-exists check followed by this call is not race-safe.
+- [x] Confirmed that a true no-replace rename must be one atomic OS operation. Linux has `renameat2(RENAME_NOREPLACE)`; Windows exposes handle-based `SetFileInformationByHandle` rename information with replacement disabled; the portable `std::fs::rename_noreplace` API is still nightly-only.
+- [ ] Implement a platform adapter that operates relative to already-opened source/destination directory capabilities and fails closed when the filesystem/platform does not support atomic no-replace semantics.
+- [ ] Do not expose file or directory move until source and destination are both resolved without following symlinks/reparse points, source type is verified from a handle, and the no-replace operation is atomic.
+- [ ] Add regression coverage for existing destination, source/destination symlinks, cross-directory moves, same-path moves, directory self-descendant moves, and unsupported filesystem behavior; execute only in Đợt 6.
+
+**Decision:** Do not implement a check-then-rename fallback or a hard-link-then-unlink workaround. The latter can race on the source entry and is not a safe general move primitive. Folder moves remain blocked until the native no-replace adapter is implemented. This is a source-design decision, not a test result.
