@@ -2863,8 +2863,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Record unavailable actions as unavailable; do not design false marketplace, file preview, reasoning or Undo behavior.
 
 ### P7.1 — Visual foundation
-- [ ] Refine semantic color, type, spacing, radius, shadow, focus and overlay tokens.
-- [ ] Improve main reading typography and metadata hierarchy without sacrificing dense-layout fit.
+- [ ] Refine semantic color, spacing, radius, shadow, focus and overlay tokens.
+- [x] Raise the global type hierarchy to 15 px body, 14 px controls, 13 px labels, 12 px metadata and 11 px captions; retain compact data-only exceptions only where necessary.
+- [x] Improve main reading typography and metadata hierarchy without sacrificing dense-layout fit.
 - [x] Establish an initial 15 px assistant-document reading surface with responsive 14 px sizing and readable paragraph/heading spacing.
 - [ ] Build shared button, icon-action, badge, chip, card, empty state, tooltip and skeleton variants.
 - [ ] Verify light/dark/system/forced-colors and contrast before page migration.
@@ -3316,3 +3317,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Asserted the actual selector excludes disabled menu items, and verified End/ArrowUp reach the last application shortcut items.
 - [x] Asserted Quit is disabled when the same profile menu is rendered without native desktop runtime.
 - [ ] Re-run Quality and Windows source gates after the expanded fixture.
+
+
+### P7.1 implementation log — global typography hierarchy (30/12/2026)
+
+- [x] Raised semantic typography tokens one step: body 15 px, controls 14 px, labels 13 px, metadata 12 px and captions 11 px; page/section title tokens remain 24–32 px / 20 px.
+- [x] Replaced the most visible fixed 10 px metadata in elapsed-time, attachment chips and attachment summaries with the shared caption token.
+- [x] Added a component-suite token contract so later CSS changes cannot silently return these roles to the previous undersized hierarchy.
+- [ ] Review dense integration/agent tables and 100/125/150% Windows scaling visually; retain local compact code labels only where readability and fit require it.

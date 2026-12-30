@@ -82,11 +82,11 @@
   --font-family-sans: 'Segoe UI Variable', 'Segoe UI', sans-serif;
   --type-page-title: clamp(24px, 3vw, 32px);
   --type-section-title: 20px;
-  --type-body: 14px;
-  --type-control: 13px;
-  --type-label: 12px;
-  --type-metadata: 11px;
-  --type-caption: 10px;
+  --type-body: 15px;
+  --type-control: 14px;
+  --type-label: 13px;
+  --type-metadata: 12px;
+  --type-caption: 11px;
   --line-body: 1.55;
   --line-compact: 1.35;
   --weight-regular: 400;

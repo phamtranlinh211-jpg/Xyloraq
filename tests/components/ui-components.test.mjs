@@ -81,6 +81,17 @@ test("Terminal project-check results expose native outcome, duration, truncation
   assert.match(terminalWorkspaceSource, /Copy output to terminal/);
 });
 
+test("Typography tokens establish a readable application hierarchy", () => {
+  const tokens = motionStyles[0];
+  assert.match(tokens, /--type-body:\s*15px/);
+  assert.match(tokens, /--type-control:\s*14px/);
+  assert.match(tokens, /--type-label:\s*13px/);
+  assert.match(tokens, /--type-metadata:\s*12px/);
+  assert.match(tokens, /--type-caption:\s*11px/);
+  assert.match(tokens, /--type-page-title:\s*clamp\(24px, 3vw, 32px\)/);
+  assert.match(tokens, /--type-section-title:\s*20px/);
+});
+
 test("Motion system uses shared CSS timings and honors System, Reduced and Full preferences", () => {
   const [tokens, shell, feature, chat, accessibility] = motionStyles;
 

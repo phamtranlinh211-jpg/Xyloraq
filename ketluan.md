@@ -3163,3 +3163,10 @@ Sau khi chọn Diagnostics/About trong profile menu, Settings deep-link giờ g�
 ## P7 — Profile keyboard regression refinement (30/12/2026)
 
 Profile keyboard unit fixture now models all eight enabled entries instead of only two dummy buttons. It verifies the focus selector excludes `[disabled]` menuitems, ArrowDown/Home still work, End and ArrowUp reach the tail application shortcuts, and Quit is disabled when `runtimeReady=false` (browser preview). This pins the newly added Diagnostics/About/Quit entries into the keyboard regression contract; Windows WebView2 execution remains a separate manual acceptance step.
+
+
+## P7.1 — Global typography hierarchy (30/12/2026)
+
+Da nang cap phan cap chu dung chung cua ung dung: body 15 px, controls 14 px, labels 13 px, metadata 12 px, captions 11 px; page title van 24–32 px va section title 20 px. Mot so metadata co dinh 10 px o elapsed-time, attachment chips va attachment summaries da chuyen sang caption token de tranh co chu khong dong bo. Them unit contract trong component suite kiem tra cac gia tri token nay.
+
+Day la dieu chinh readability baseline, khong phai thay the buoc visual QA. Dense tables/cards va Windows DPI 100/125/150% can duoc review tren WebView2 truoc khi chot style; mot so code labels co the tiep tuc giu compact theo ngu canh.
