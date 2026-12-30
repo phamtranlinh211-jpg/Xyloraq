@@ -3383,3 +3383,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Removed the project root path from the sidebar hover title; the tooltip now exposes only the project name/action.
 - [x] Added a component contract for the right-side placement and a regression assertion that the absolute project path is not rendered.
 - [ ] Native WebView2 edge placement and keyboard/touch visual acceptance remain open.
+
+
+### P7.1 implementation log — MCP and Library icon tooltips (30/12/2026)
+
+- [x] Added the shared Tooltip to MCP refresh, clear-search, remove-server and launch-cancel icon actions.
+- [x] Added the shared Tooltip to the Library remove-reference action; retained the actual removal handler and disabled behavior.
+- [x] Added source-level component contracts for each migrated action.
+- [ ] WebView2 placement, keyboard/touch review and the final Quality/Windows build remain pending.

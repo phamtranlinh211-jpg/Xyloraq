@@ -3207,3 +3207,8 @@ Da mo rong Tooltip de co the bat/tat theo trang thai va dung wrapper block full 
 ## P7.1 — Vi tri tooltip cho sidebar hep (30/12/2026)
 
 Them tuy chon side="right" cho Tooltip, giu side="top" lam mac dinh. Cac tooltip cua sidebar thu gon mo sang ben phai de khong bi day ra ngoai mep trai cua cua so. Cac nut tao project, quay ve personal workspace, dieu huong, project/recent va profile dung vi tri phu hop voi thanh ben. Da bo root path khoi hover title cua project; tooltip chi hien ten va hanh dong. Unit contract kiem tra class vi tri moi va test xac nhan path tuyet doi khong xuat hien trong markup. Native WebView2 visual/keyboard/touch review van chua duoc thuc hien.
+
+
+## P7.1 — Tooltip cho MCP va Library (30/12/2026)
+
+Da them Tooltip cho Refresh extensions, Clear MCP server search, Remove MCP server, Cancel MCP launch va Remove reference from Library. Chi bo sung mo ta hover/focus co aria-describedby; cac handler hien huu va disabled state khong thay doi. Them component/source contracts de khoa cac vi tri dung Tooltip nay. Native WebView2 visual/keyboard/touch va ket qua Quality/Windows build van chua duoc xac nhan.
