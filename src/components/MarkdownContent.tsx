@@ -156,9 +156,16 @@ function splitTableRow(line: string): string[] {
   return cells;
 }
 
-function isTableDelimiter(line: string): boolean {
-  const cells = splitTableRow(line);
-  return cells.length > 1 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+function isTableStart(lines: string[], index: number): boolean {
+  const headerLine = lines[index] ?? "";
+  const delimiterLine = lines[index + 1] ?? "";
+  if (!headerLine.includes("|")) return false;
+
+  const headers = splitTableRow(headerLine);
+  const delimiters = splitTableRow(delimiterLine);
+  return headers.length > 1
+    && headers.length === delimiters.length
+    && delimiters.every((cell) => /^:?-{3,}:?$/.test(cell));
 }
 
 function isFence(line: string): boolean {
@@ -180,7 +187,7 @@ function isBlockStart(lines: string[], index: number): boolean {
     || /^ {0,3}[-+*]\s+/.test(line)
     || /^ {0,3}\d+[.)]\s+/.test(line)
     || /^ {0,3}:::xyloraq-attachment\s+/.test(line)
-    || (line.includes("|") && isTableDelimiter(nextLine))
+    || isTableStart(lines, index)
   );
 }
 
@@ -549,7 +556,7 @@ function renderBlocks(
       continue;
     }
 
-    if (index + 1 < lines.length && line.includes("|") && isTableDelimiter(lines[index + 1])) {
+    if (isTableStart(lines, index)) {
       const headers = splitTableRow(line);
       const alignments = splitTableRow(lines[index + 1]).map((cell): "left" | "center" | "right" => {
         if (cell.startsWith(":") && cell.endsWith(":")) return "center";
