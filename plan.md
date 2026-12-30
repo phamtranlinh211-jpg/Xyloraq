@@ -1249,3 +1249,8 @@ Table row splitting now counts the consecutive backslashes immediately before ea
 ### P7.3 implementation note — table delimiter column count (30/12/2026)
 
 The renderer now recognizes a GFM-style table only when its delimiter row has exactly the same number of cells as the header. A shared table-start predicate is used by both block-boundary detection and rendering, so a malformed delimiter row cannot be classified as a table in one parser path and ordinary paragraph content in another. Focused malformed-column fixtures remain deferred to the consolidated test pass.
+
+
+### P7.3 implementation note — fenced-code reference extraction (30/12/2026)
+
+Reference-definition extraction now mirrors the renderer's strict fenced-code closing rule. While inside a fence, a line closes it only when it uses the same marker character, has at least the opening marker length and contains no non-whitespace suffix. A longer fence-like code line with trailing text therefore remains code and cannot cause a later reference definition to be incorrectly removed from the document. Regression fixtures remain deferred to the consolidated test pass.
