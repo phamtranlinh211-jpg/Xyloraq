@@ -99,7 +99,7 @@ function formatResultBytes(value: unknown): string | null {
 
 function toolExecutionKind(toolName: string): ToolExecutionKind {
   if (toolName === "workspace.create_file" || toolName === "workspace.update_file" || toolName === "workspace.read_file") return "file";
-  if (toolName === "workspace.create_directory" || toolName === "workspace.list_directory") return "directory";
+  if (toolName === "workspace.create_directory" || toolName === "workspace.list_directory" || toolName === "workspace.move_entry") return "directory";
   if (toolName === "workspace.search_text") return "search";
   if (toolName === "mcp.call") return "integration";
   return "tool";
@@ -111,6 +111,7 @@ function toolExecutionTitle(toolName: string): string {
     case "workspace.update_file": return "Update file";
     case "workspace.read_file": return "Read file";
     case "workspace.create_directory": return "Create directory";
+    case "workspace.move_entry": return "Move file or directory";
     case "workspace.list_directory": return "List directory";
     case "workspace.search_text": return "Search project";
     case "mcp.call": return "MCP tool call";
@@ -239,6 +240,15 @@ export function describeToolExecution(execution: ToolExecutionRecord): ToolExecu
       summary = "Updated existing file · " + path + (bytes ? " · " + bytes : "") + sizeChange;
     } else {
       summary = "A file-update result was recorded. Open details to inspect the native output.";
+    }
+  } else if (result && execution.toolName === "workspace.move_entry") {
+    const sourcePath = boundedPath(result.sourcePath);
+    const destinationPath = boundedPath(result.destinationPath);
+    const kind = result.kind === "file" || result.kind === "directory" ? result.kind : null;
+    if (status.key === "succeeded" && result.moved === true && result.replacedExistingEntry === false && sourcePath && destinationPath && kind) {
+      summary = `Moved ${kind} · ${sourcePath} → ${destinationPath}`;
+    } else {
+      summary = "A move result was recorded. Open details to inspect the native output.";
     }
   } else if (result && execution.toolName === "workspace.create_directory") {
     const path = boundedPath(result.relativePath);
