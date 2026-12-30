@@ -1,3 +1,47 @@
+## Xác nhận Windows CI và bộ cài Xyloraq 1.0.0 (30/12/2026)
+
+Đã hoàn tất một lượt CI đầy đủ trên commit `a1f9088b84b3cf3715d8b735c69229622ab1b86a`.
+
+### Kết quả đã xác minh
+
+- **Quality checks #1236:** success. Toàn bộ component tests, security/configuration checks, diagnostics, UI consistency, provider credential flow, Agent/tool gateway/Skills guards, release/updater checks, source verifier và frontend production build đều hoàn tất.
+- **Format Rust #1103:** success.
+- **Windows build #1251:** success, đủ **51/51 bước**. Bao gồm Rust format/tests/Clippy, npm ci, component tests, TypeScript/Vite production build, Tauri build, đóng gói NSIS/MSI, tạo SPDX SBOM, SHA256 manifest, Sigstore build provenance/SBOM attestations và upload artifact.
+- **Artifact:** [Xyloraq-v1.0.0-Windows-Installers](https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52714215523/artifacts/18226528444), ID `18226528444`, 18,430,431 bytes. Đã tải và kiểm tra ZIP thực tế. Bên trong có:
+  - `Xyloraq_1.0.0_x64-setup.exe` — 7,543,255 bytes.
+  - `Xyloraq_1.0.0_x64_en-US.msi` — 11,030,528 bytes.
+  - `START-HERE.txt`, `SHA256SUMS.txt`, `xyloraq-v1.0.0.spdx.json`.
+- SHA-256 của ZIP tải về trùng digest GitHub: `47640566599cc7742fd1a2edc73411c85ada81719e1906b6734c819ef04b98c9`. Hash của hai installer và SBOM cũng khớp manifest `SHA256SUMS.txt`.
+- Build provenance và SBOM attestations được tạo, ký qua Sigstore và tải lên transparency log/repository: [provenance](https://github.com/phamtranlinh211-jpg/Xyloraq/attestations/88816362), [NSIS SBOM](https://github.com/phamtranlinh211-jpg/Xyloraq/attestations/88816400), [MSI SBOM](https://github.com/phamtranlinh211-jpg/Xyloraq/attestations/88816426).
+
+### Cảnh báo kỹ thuật còn phải xử lý
+
+Các cảnh báo dưới đây không làm CI thất bại nhưng cần được đưa vào backlog:
+- Clippy báo 11 warning trong crate library (các warning lặp lại ở lib test).
+- React test output báo thiếu `key` cho một số phần tử con trong `MarkdownContent`.
+- Vite báo chunk JavaScript chính 815.05 kB minified (222.62 kB gzip), vượt ngưỡng cảnh báo 500 kB; CSS 153.85 kB (23.68 kB gzip). Nên phân tích import graph và tách chunk theo page/feature thay vì chỉ nâng ngưỡng cảnh báo.
+
+### Trạng thái phát hành — vẫn bị chặn
+
+Release-readiness checker chạy thành công và chủ động trả về `status: blocked`, `readyForReleaseReview: false`, **5 blocker**:
+1. Nghiệm thu Computer Control trên Windows vẫn chưa hoàn tất.
+2. Signed NSIS/MSI Windows release workflow chưa được chạy và review.
+3. Protected GitHub signed-release environment, reviewer rules và signing material do owner giữ chưa được cấu hình/xác minh.
+4. Cài đặt NSIS/MSI trên clean VM và kiểm thử matching updater channel còn thiếu.
+5. Kiểm thử updater install, interruption và recovery còn thiếu.
+
+**Quan trọng:** `START-HERE.txt` trong artifact ghi NSIS và MSI đều là `NotSigned`. Sigstore provenance/SBOM attestation chứng minh nguồn gốc build và liên kết SBOM; chúng **không thay thế Authenticode signing**. Bộ cài này là Windows testing build chưa ký, chưa phải Stable Release được ký.
+
+### Việc còn mở
+
+- Manual Tauri E2E workflow chưa được dispatch; 28 test declarations trong `tests/e2e/desktop-shell.e2e.mjs` là source coverage, chưa phải kết quả native WebView2 pass. Workflow hiện chỉ có `workflow_dispatch`; phiên làm việc này không có thao tác dispatch workflow nên không thể báo đã chạy.
+- Cần review Windows WebView2 thật: menu focus/overflow, tooltip edge placement, keyboard/touch, screen reader, forced colors, cửa sổ 1444×923/1280×800/1024×768 và DPI 100/125/150%.
+- Cần xử lý/đánh giá Clippy warnings, React missing-key warnings và chunk JS lớn; đo startup, first paint, scroll và motion frame time trên Windows.
+- Chỉ chuyển trạng thái release sau khi năm blocker ở trên được xử lý và kiểm chứng độc lập.
+
+
+---
+
 ## Tiếp tục P5/P6 — Computer Control, SQLite và Diagnostics hardening (29/12/2026)
 
 Đã thêm hai Windows E2E journey còn thiếu cho P5 và một lớp hardening cho P6:
