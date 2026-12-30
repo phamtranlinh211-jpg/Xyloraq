@@ -1842,20 +1842,38 @@ describe("Xyloraq desktop shell", () => {
       return null;
     }
 
-    async function createFileUpdateApproval(title, fileName, expectedSha256, content) {
+    async function createFileUpdateApproval(title, fileName, content) {
       const task = await invokeNativeCommand("create_agent_task", {
         projectId,
         conversationId: null,
         title,
-        goal: "Exercise one explicitly approved, hash-guarded replacement of an existing regular text file.",
+        goal: "Read the current file, then exercise one explicitly approved, hash-guarded replacement of that exact snapshot.",
         mode: "agent",
       });
       createdTaskIds.push(task.id);
       const step = await invokeNativeCommand("add_agent_step", {
         taskId: task.id,
-        title: "Review one existing-file replacement",
+        title: "Read and review one existing-file replacement",
         description: null,
       });
+      const readProposal = await invokeNativeCommand("propose_project_tool", {
+        taskId: task.id,
+        toolName: "workspace.read_file",
+        argumentsJson: JSON.stringify({ path: fileName }),
+      });
+      assert.equal(readProposal.requiresApproval, false);
+      assert.equal(readProposal.status, "approved");
+      const readExecution = await invokeNativeCommand("execute_project_tool", {
+        executionId: readProposal.executionId,
+      });
+      assert.equal(readExecution.status, "succeeded");
+      assert.equal(readExecution.result.relativePath, fileName);
+      const expectedSha256 = readExecution.result.sha256;
+      assert.equal(
+        expectedSha256,
+        createHash("sha256").update(readExecution.result.content, "utf8").digest("hex"),
+        "The native read result must expose the SHA-256 of the exact UTF-8 file snapshot.",
+      );
       const proposal = await invokeNativeCommand("propose_project_tool", {
         taskId: task.id,
         toolName: "workspace.update_file",
@@ -1868,7 +1886,7 @@ describe("Xyloraq desktop shell", () => {
       assert.equal(proposal.requiresApproval, true);
       assert.equal(proposal.status, "awaiting_approval");
       assert.ok(proposal.approvalId);
-      return { taskId: task.id, stepId: step.id, ...proposal };
+      return { taskId: task.id, stepId: step.id, expectedSha256, readExecutionId: readProposal.executionId, ...proposal };
     }
 
     try {
@@ -1961,14 +1979,13 @@ describe("Xyloraq desktop shell", () => {
       });
 
       const originalContent = "Created exactly once after the E2E user approval.";
-      const expectedSha256 = createHash("sha256").update(originalContent, "utf8").digest("hex");
       const proposedContent = "Updated exactly once after a separate E2E review.";
       const updateApproval = await createFileUpdateApproval(
         "E2E approved existing-file update",
         "xyloraq-agent-approved.txt",
-        expectedSha256,
         proposedContent,
       );
+      const expectedSha256 = updateApproval.expectedSha256;
       await $("button=Refresh").click();
       await browser.waitUntil(async () => Boolean(await findApprovalCard("xyloraq-agent-approved.txt")), {
         timeout: 10_000,
