@@ -81,6 +81,8 @@ test("Terminal project-check results expose native outcome, duration, truncation
   assert.match(terminalWorkspaceSource, /Output was truncated at 1\.5 MB/);
   assert.match(terminalWorkspaceSource, /aria-label="Captured project check output"/);
   assert.match(terminalWorkspaceSource, /Copy output to terminal/);
+  assert.match(terminalWorkspaceSource, /Refresh available project checks/);
+  assert.match(terminalWorkspaceSource, /Dismiss result/);
 });
 
 test("Tooltip adds an accessible description and remains connected to its trigger", () => {
@@ -1171,6 +1173,8 @@ test("Skills renders inactive, empty, warning and trust/preview states", () => {
   assert.match(skillMarkup, /Untrusted preview/);
   assert.match(skillMarkup, /aria-label="Remove Review checklist from catalog"/);
   assert.match(skillMarkup, /aria-label="Close skill preview"/);
+  assert.match(skillMarkup, /Remove skill from catalog/);
+  assert.match(skillMarkup, /ui-tooltip-content/);
 });
 
 
