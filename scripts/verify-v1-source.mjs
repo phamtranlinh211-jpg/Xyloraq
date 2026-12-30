@@ -95,7 +95,7 @@ const errors = validateSnapshot({
 for (const required of [
   'README.md', 'plan.md', 'task.md', 'SECURITY.md',
   'scripts/check-lockfiles.mjs', 'scripts/check-release-readiness.mjs',
-  'scripts/check-ui-consistency.mjs', 'scripts/check-provider-credential-flow.mjs', 'scripts/check-agent-planner.mjs', 'scripts/check-agent-tool-calling.mjs', 'scripts/check-tool-gateway.mjs', 'scripts/check-skill-runtime.mjs',
+  'scripts/check-ui-consistency.mjs', 'scripts/check-conversation-management.mjs', 'scripts/check-provider-credential-flow.mjs', 'scripts/check-agent-planner.mjs', 'scripts/check-agent-tool-calling.mjs', 'scripts/check-tool-gateway.mjs', 'scripts/check-skill-runtime.mjs',
   'scripts/check-skill-reference-runtime.mjs', 'scripts/check-agent-evaluations.mjs', 'tests/agent-evaluation-cases.json', 'scripts/check-github-actions-pinning.mjs', 'scripts/verify-release-artifacts.mjs',
   'scripts/build-release.ps1', 'scripts/package-windows-installers.ps1', 'scripts/check-windows-installer.mjs',
   'src-tauri/src/diagnostics.rs', '.syft.yaml', 'scripts/finalize-installer-checksums.mjs', 'scripts/check-diagnostics-logging.mjs',
@@ -115,7 +115,9 @@ const checks = [
   'check-github-actions-pinning.mjs',
   'check-security-config.mjs',
   'check-ui-consistency.mjs',
-  'check-ui-consistency.mjs --self-test',
+  'check-ui-consistency.mjs --self-test',  'check-conversation-management.mjs',
+  'check-conversation-management.mjs --self-test',
+
   'check-provider-credential-flow.mjs',
   'check-provider-credential-flow.mjs --self-test',
   'check-agent-planner.mjs',
