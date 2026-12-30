@@ -4839,6 +4839,9 @@ fn execute_tool_sync(
                 .map_err(|error| format!("Invalid search arguments: {error}"))?;
             let query = validate_text(&args.query, "Search query", 200)?;
             let start = validate_relative_path(args.path.as_deref().unwrap_or(""), true)?;
+            if is_sensitive_path(&start) {
+                return Err("Searching sensitive or internal workspace directories is blocked.".to_string());
+            }
             let max_results = args.max_results.unwrap_or(40).clamp(1, MAX_SEARCH_RESULTS);
             let query_lower = query.to_lowercase();
             let start_directory = open_relative_directory(&root, &start)?;
@@ -5158,6 +5161,13 @@ mod tests {
         let trash_id = deleted["trashId"].as_str().unwrap();
         assert!(!directory.join("notes.txt").exists());
 
+        let direct_internal_listing = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.list_directory",
+            r#"{"path":".xyloraq-trash"}"#,
+        );
+        assert!(direct_internal_listing.is_err(), "internal recovery data must not be browsable as a normal project directory");
+
         let listed = execute_tool_sync(&root.to_string_lossy(), "workspace.list_trash", "{}")
             .expect("recovery listing should succeed");
         assert_eq!(listed["entries"].as_array().unwrap().len(), 1);
@@ -5181,6 +5191,36 @@ mod tests {
         assert_eq!(fs::read_to_string(directory.join("notes.txt")).unwrap(), "recover me");
         let listed_after = execute_tool_sync(&root.to_string_lossy(), "workspace.list_trash", "{}").unwrap();
         assert_eq!(listed_after["entries"].as_array().unwrap().len(), 0);
+
+        fs::create_dir(directory.join("folder")).unwrap();
+        fs::write(directory.join("folder/inside.txt"), "directory recovery").unwrap();
+        let deleted_folder = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.delete_entry",
+            r#"{"path":"folder"}"#,
+        ).expect("directory should move into recovery");
+        let folder_id = deleted_folder["trashId"].as_str().unwrap();
+        assert!(!directory.join("folder").exists());
+        let restored_folder = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.restore_entry",
+            &format!(r#"{{"trashId":"{folder_id}"}}"#),
+        ).expect("directory should restore");
+        assert_eq!(restored_folder["kind"], "directory");
+        assert_eq!(fs::read_to_string(directory.join("folder/inside.txt")).unwrap(), "directory recovery");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            symlink(directory.join("folder/inside.txt"), directory.join("folder-link")).unwrap();
+            let rejected_link = execute_tool_sync(
+                &root.to_string_lossy(),
+                "workspace.delete_entry",
+                r#"{"path":"folder-link"}"#,
+            );
+            assert!(rejected_link.is_err(), "symlink deletion must not follow or quarantine link targets");
+            assert!(fs::symlink_metadata(directory.join("folder-link")).unwrap().file_type().is_symlink());
+        }
 
         fs::remove_dir_all(&directory).unwrap();
     }
