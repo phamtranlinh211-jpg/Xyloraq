@@ -28,7 +28,7 @@ export default function Tooltip({ label, enabled = true, block = false, children
   });
 
   return (
-    <span className={\`ui-tooltip-anchor\${block ? " ui-tooltip-anchor-block" : ""}\`}>
+    <span className={"ui-tooltip-anchor" + (block ? " ui-tooltip-anchor-block" : "")}>
       {trigger}
       <span id={tooltipId} className="ui-tooltip-content" role="tooltip">{label}</span>
     </span>
