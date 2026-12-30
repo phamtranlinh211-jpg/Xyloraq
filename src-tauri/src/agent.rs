@@ -2509,7 +2509,7 @@ async fn claim_project_tool_execution(
 }
 
 fn tool_error_outcome_status(error: &str) -> &'static str {
-    if error.contains("may remain") {
+    if error.contains("may remain") || error.contains("may be uncertain") {
         "unknown"
     } else {
         "failed"
@@ -3844,7 +3844,7 @@ fn read_update_target(parent_dir: &Dir, file_name: &std::ffi::OsStr) -> Result<V
     let metadata = parent_dir
         .symlink_metadata(file_name)
         .map_err(|error| format!("Could not inspect the existing project file: {error}"))?;
-    if metadata.is_symlink() || !metadata.is_file() {
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
         return Err("Only an existing regular file can be updated; symlinks and other filesystem entries are blocked.".to_string());
     }
     if metadata.len() > MAX_FILE_READ_BYTES {
@@ -3926,7 +3926,7 @@ fn execute_update_file(root: &Dir, args: &UpdateFileArgs) -> Result<Value, Strin
     parent_dir
         .rename(&temp_name, &parent_dir, file_name)
         .map_err(|error| match parent_dir.remove_file(&temp_name) {
-            Ok(()) => format!("Could not atomically replace the existing project file; the original file was not reported as updated: {error}"),
+            Ok(()) => format!("The update replacement outcome may be uncertain; verify the target file before retrying. Rename reported: {error}"),
             Err(cleanup_error) => format!("The update replacement failed and a partial update file may remain at '{}': {error}; cleanup failed: {cleanup_error}", temp_name),
         })?;
 
@@ -4297,6 +4297,94 @@ mod tests {
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
     }
 
+
+    #[test]
+    fn update_file_rejects_unsafe_targets_and_oversized_content() {
+        use std::{env, fs};
+
+        let directory = env::temp_dir().join(format!("xyloraq-update-guards-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        fs::create_dir(directory.join("folder")).expect("target directory should be created");
+        fs::write(directory.join("notes.txt"), "before").expect("initial file should be written");
+        let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
+        let root_dir = Dir::open_ambient_dir(&root, ambient_authority()).expect("workspace should open");
+        let expected = sha256_hex(b"before");
+        let mut args = UpdateFileArgs {
+            path: "../outside.txt".to_string(),
+            expected_sha256: expected.clone(),
+            content: "agent edit".to_string(),
+        };
+
+        assert!(execute_update_file(&root_dir, &args).is_err(), "path traversal must be rejected");
+
+        args.path = ".env".to_string();
+        assert!(
+            execute_update_file(&root_dir, &args)
+                .unwrap_err()
+                .contains("credential-like"),
+            "sensitive paths must be rejected"
+        );
+
+        args.path = "folder".to_string();
+        assert!(
+            execute_update_file(&root_dir, &args)
+                .unwrap_err()
+                .contains("regular file"),
+            "directories must not be treated as file targets"
+        );
+
+        args.path = "missing.txt".to_string();
+        assert!(
+            execute_update_file(&root_dir, &args).is_err(),
+            "missing targets must not be implicitly created"
+        );
+
+        args.path = "notes.txt".to_string();
+        args.content = "x".repeat(MAX_UPDATE_FILE_BYTES + 1);
+        assert!(
+            execute_update_file(&root_dir, &args)
+                .unwrap_err()
+                .contains("exceeds"),
+            "oversized replacement content must be rejected"
+        );
+
+        assert_eq!(fs::read_to_string(directory.join("notes.txt")).unwrap(), "before");
+        assert_eq!(
+            fs::read_dir(&directory)
+                .unwrap()
+                .filter_map(Result::ok)
+                .count(),
+            2,
+            "rejected updates must not leave a staging file"
+        );
+        fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn update_file_rejects_symlink_targets() {
+        use std::{env, fs, os::unix::fs::symlink};
+
+        let directory = env::temp_dir().join(format!("xyloraq-update-symlink-{}", Uuid::new_v4()));
+        fs::create_dir(&directory).expect("temporary workspace should be created");
+        let target = directory.join("real.txt");
+        fs::write(&target, "before").expect("initial file should be written");
+        symlink(&target, directory.join("link.txt")).expect("symlink should be created");
+        let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
+        let args = UpdateFileArgs {
+            path: "link.txt".to_string(),
+            expected_sha256: sha256_hex(b"before"),
+            content: "after".to_string(),
+        };
+
+        let result = execute_update_file(
+            &Dir::open_ambient_dir(&root, ambient_authority()).expect("workspace should open"),
+            &args,
+        );
+        assert!(result.unwrap_err().contains("symlinks"));
+        assert_eq!(fs::read_to_string(&target).unwrap(), "before");
+        fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
+    }
 
     #[test]
     fn agent_history_budget_keeps_newest_entries_and_drops_oldest_first() {
