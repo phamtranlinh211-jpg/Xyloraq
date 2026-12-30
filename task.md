@@ -1,3 +1,24 @@
+## Phase 1 — Conversation Management: update 30/12/2026
+
+- [x] Source: Pin/Unpin, Rename, Archive/Restore, Lock/Unlock, Move-to-project and local Markdown export.
+- [x] Sidebar Pinned/Recent/Archived groups and per-conversation `...` menu.
+- [x] Backend read-only guards for locked/archived conversations; lock/archive reject active streaming responses.
+- [x] Backup/restore schema v10 validation keeps support for v6–v9 and validates the three new v10 columns.
+- [x] Menu/dialog motion and keyboard focus handling; Move submenu options now use `role="menuitem"` to make Arrow-key navigation include each destination.
+- [x] Windows E2E journey added for Pin, Rename, Lock + native write rejection, Move, Unpin, Markdown export, Archive/Restore and Delete. It also checks menu Escape/focus return, axe, and ArrowDown navigation into the Move submenu.
+- [x] E2E syntax check (`node --check`) is part of Quality and Windows workflows.
+- [x] Quality checks #52739740593 passed on `5d7a619eb2be84053ff1ccd2d32e3d1438ca47e9`: component tests, conversation-management source contracts, E2E syntax, aggregate source verifier and TypeScript/Vite production build.
+- [x] Windows build #52734663133 passed on earlier complete Phase 1 source commit `f5424bcd3703a303af164e93432b37c6e4a4f5a6`: Rust unit/integration tests, Clippy, Rust formatting, frontend build, NSIS/MSI packaging and installer artifact upload.
+- [x] Windows build #52738254512 on `320b362a2b7bf6a2201f9e4ba48692e222d22ae6` has passed Rust tests, Clippy, component tests and frontend build; Windows installer packaging is still in progress.
+- [~] Windows build #52739740479 on latest `5d7a619` passed source gates and Rustfmt and is running Rust unit/integration tests. No final Windows result yet.
+- [~] Manual Tauri E2E #52738434018 on the first isolated `windows-2022` validation branch built the binary, verified matching WebView2 EdgeDriver and started the suite, but has not returned a test result. It uses an earlier E2E snapshot and is not acceptance.
+- [~] Final E2E #52739845556 uses the latest source snapshot `5d7a619`; frontend build has passed and Tauri binary compilation is in progress. The suite itself has not started yet.
+- [ ] Manual UI acceptance and E2E pass on the latest source are still required before Phase 1 can be marked complete.
+- [ ] Do not merge draft PR #11 until the latest Windows build and final E2E results are confirmed.
+
+**Known boundaries:** Copy link remains disabled until a working deep-link/URI scheme and Windows handoff exist. Share is local Markdown export, not a public link. Lock is read-only editing protection, not encryption/password protection.
+
+
 ## Phase 1 validation update — 30/12/2026
 
 - [x] Quality checks pass on commit `f5424bcd3703a303af164e93432b37c6e4a4f5a6`: UI/source consistency, conversation-management source contract + 9 unsafe fixtures, Agent/Skills/tool-gateway/provider/installer/release guards, aggregate verifier and `npm run build` (TypeScript + Vite). Run: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663083
