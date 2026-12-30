@@ -97,3 +97,10 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - `Dir::rename` follows `cap-std`'s replacement semantics. Rust documents the Windows implementation as `MoveFileExW` with a `SetFileInformationByHandle` fallback; on Windows 10 version 1607+ the Unix-like replacement behavior applies when the volume supports `FileRenameInfoEx`. The exact filesystem behavior and target ACL handling still need verification on the supported Windows/NTFS path and on non-NTFS/network locations.
 - The diff is one bounded hunk based on common prefix/suffix context, not a full multi-hunk diff engine.
 - No automatic retry is performed for unknown outcomes. Verify the target and any leftover `.xyloraq-update-*.tmp` file before a new proposal.
+
+
+### Source audit follow-up — read-file final-component race (30/12/2026)
+
+- [x] Hardened `workspace.read_file`: open the final path component with `OpenOptionsFollowExt` and `FollowSymlinks::No`, then inspect regular-file type and size from the opened handle.
+- [x] Removed the vulnerable metadata-check-then-following-open sequence. A final-component replacement with a symlink between those operations can no longer redirect the read outside the project.
+- [ ] Execute the existing Rust/source-guard tests and Windows CI during the consolidated Đợt 6 verification; this source change has not been runtime-tested.
