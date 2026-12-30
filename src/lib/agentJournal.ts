@@ -156,7 +156,7 @@ export function buildWorkspaceTextDiff(
   const limit = Number.isFinite(maxChars) ? Math.max(256, Math.min(24_000, Math.floor(maxChars))) : 12_000;
   const beforeTruncated = before.length > limit;
   const afterTruncated = after.length > limit;
-  const oldLines = before.slice(0, limit).split("\\n");
+  const oldLines = before.slice(0, limit).split("\n");
   const newLines = after.slice(0, limit).split("\\n");
 
   let prefix = 0;
@@ -195,7 +195,7 @@ export function buildWorkspaceTextDiff(
   ];
   if (beforeTruncated) diffLines.push("… Current file preview truncated after " + limit + " characters.");
   if (afterTruncated) diffLines.push("… Proposed file preview truncated after " + limit + " characters.");
-  return diffLines.join("\\n");
+  return diffLines.join("\n");
 }
 
 /**
