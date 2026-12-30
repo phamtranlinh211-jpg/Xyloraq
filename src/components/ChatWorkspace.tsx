@@ -22,6 +22,7 @@ import {
 import { starterPrompts } from "../lib/data";
 import MarkdownContent from "./MarkdownContent";
 import { isAwayFromLatest } from "../lib/chatScroll";
+import { getComposerTextareaLayout } from "../lib/composerSizing";
 import type { AiModel, AttachmentPreview, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
 import { stripPromptAttachmentMarkup } from "../lib/promptAttachments";
 
@@ -174,6 +175,16 @@ export default function ChatWorkspace({
     document.addEventListener("pointerdown", dismissPopoverOnOutsidePointer);
     return () => document.removeEventListener("pointerdown", dismissPopoverOnOutsidePointer);
   }, [actionMenuOpen, modelMenuOpen, modeMenuOpen]);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    textarea.style.height = "auto";
+    const layout = getComposerTextareaLayout(textarea.scrollHeight);
+    textarea.style.height = `${layout.height}px`;
+    textarea.style.overflowY = layout.overflowY;
+  }, [draft]);
 
   useEffect(() => {
     const container = chatScrollRef.current;

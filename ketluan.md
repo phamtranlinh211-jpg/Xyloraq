@@ -3066,3 +3066,8 @@ Markdown chưa hoàn tất: loose lists/blank-line nested blocks, một số quy
 ## Open/Reveal CI correction — test regex (30/12/2026)
 
 Quality #1163 reached the new Library component test and passed 28/29 tests; the only failure was in the test regex itself. It had been written with an extra escape and therefore looked for a literal backslash before the file extension. Rendered markup correctly exposed `Open notes.txt in its default app` and `Reveal notes.txt in File Explorer`. Corrected both assertions; no UI or native code was changed.
+
+
+## P7 — Implementation slice: auto-growing composer (30/12/2026)
+
+Composer textarea được cho tự tăng theo lượng nội dung khi nhập: giữ tối thiểu 43 px, tăng tới 220 px, sau đó bật cuộn nội bộ thay vì kéo dài cả cửa sổ. Mỗi lần draft thay đổi, UI reset height về auto rồi đo scrollHeight nên xóa bớt chữ sẽ làm composer co lại. Không thêm transition vào height lúc typing để tránh lag/jank. Đã tách logic sizing thành helper thuần và thêm test cho min/intermediate/max/overflow/NaN; giữ nguyên focus-within và chip gỡ file.

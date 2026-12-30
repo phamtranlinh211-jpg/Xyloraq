@@ -970,6 +970,9 @@
 }
 .composer textarea {
   min-height: 43px;
+  max-height: 220px;
+  overflow-y: hidden;
+  resize: none;
   padding: 3px 3px 10px;
   font-size: 15px;
   line-height: 1.65;

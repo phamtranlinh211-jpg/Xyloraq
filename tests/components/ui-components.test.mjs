@@ -22,6 +22,8 @@ await runtime.load("src/lib/errorText.ts");
 const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const chatHistory = await runtime.load("src/lib/chatHistory.ts");
 const chatScroll = await runtime.load("src/lib/chatScroll.ts");
+const composerSizing = await runtime.load("src/lib/composerSizing.ts");
+const { getComposerTextareaLayout } = composerSizing;
 const mcpServerSearch = await runtime.load("src/lib/mcpServerSearch.ts");
 const promptAttachmentTools = await runtime.load("src/lib/promptAttachments.ts");
 const { filterMcpServers } = mcpServerSearch;
@@ -469,6 +471,15 @@ test("Chat scroll-to-latest threshold avoids flicker and rejects invalid metrics
   assert.equal(isAwayFromLatest(1200, 850, 300, -1), false);
   assert.equal(isAwayFromLatest(Number.NaN, 0, 0), false);
   assert.equal(isAwayFromLatest(1200, Number.POSITIVE_INFINITY, 300), false);
+});
+
+test("Composer textarea grows to its content and caps internal scrolling", () => {
+  assert.deepEqual(getComposerTextareaLayout(22), { height: 43, overflowY: "hidden" });
+  assert.deepEqual(getComposerTextareaLayout(78), { height: 78, overflowY: "hidden" });
+  assert.deepEqual(getComposerTextareaLayout(220), { height: 220, overflowY: "hidden" });
+  assert.deepEqual(getComposerTextareaLayout(221), { height: 220, overflowY: "auto" });
+  assert.deepEqual(getComposerTextareaLayout(Number.NaN), { height: 43, overflowY: "hidden" });
+  assert.deepEqual(getComposerTextareaLayout(500, 180, 44), { height: 180, overflowY: "auto" });
 });
 
 test("Markdown renders common document blocks and keeps unsafe HTML and link schemes inert", () => {

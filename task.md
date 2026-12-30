@@ -2893,7 +2893,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 ### P7.4 — Composer and action launcher
 - [x] Increase composer reading/input size, padding and toolbar control targets; provide responsive sizing.
-- [ ] Finish bottom composer with auto-growing input, stronger focus state and removable context chips.
+- [x] Finish bottom composer with auto-growing input (43–220 px, then internal scrolling), stronger focus state and removable context chips.
 - [x] Build a grouped, scrollable plus menu using only real Xyloraq actions: Import local files, Browse Library, Projects, Tasks, Terminal, Computer Control, Integrations/Skills and AI providers.
 - [x] Implement native file selection and a bounded prompt-context pipeline; file chips appear only after the native reader confirms the file and context limits.
 - [ ] Keep model picker searchable; show reasoning controls only when supported by the selected model adapter.
@@ -3187,3 +3187,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Corrected the two filename assertions to use a literal-dot regex; the prior test failed because the regex expected an extra backslash, while the rendered accessible labels were correct.
 - [ ] Re-run Quality and Windows source/build checks on the corrected commit.
+
+
+### P7 implementation log — auto-growing composer (30/12/2026)
+
+- [x] Composer textarea starts at a 43 px minimum, grows with content and caps at 220 px before enabling its own vertical scroll.
+- [x] Height resets before each measurement so deleting text shrinks the composer again; no layout animation is applied while typing.
+- [x] Added a pure sizing helper and component-suite assertions for minimum, intermediate, maximum, overflow and invalid geometry.
+- [x] Preserved the existing focus-within styling and removable prompt-file chips.
