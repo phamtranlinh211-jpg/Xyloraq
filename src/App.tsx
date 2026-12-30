@@ -111,9 +111,12 @@ export default function App() {
     setProjects,
     conversations,
     setConversations,
+    archivedConversations,
+    setArchivedConversations,
     attachments,
     setAttachments,
     refreshConversations,
+    refreshArchivedConversations,
     refreshProjects,
     refreshAttachments,
   } = useWorkspaceCollections();
@@ -219,13 +222,15 @@ export default function App() {
         showToast(`Agent recovery: ${recovery.interruptedTasks} interrupted tasks, ${recovery.unknownToolOutcomes} uncertain outcomes, ${recovery.unstartedActionsCancelled} unclaimed actions cancelled, ${recovery.pendingApprovalsCancelled} pending approvals cancelled. Review before continuing.`);
       }
 
-      const [projectList, conversationList, attachmentList] = await Promise.all([
+      const [projectList, conversationList, archivedConversationList, attachmentList] = await Promise.all([
         refreshProjects(),
         refreshConversations(),
+        refreshArchivedConversations(),
         refreshAttachments(),
       ]);
       setProjects(projectList);
       setConversations(conversationList);
+      setArchivedConversations(archivedConversationList);
       setAttachments(attachmentList);
 
       const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);
@@ -266,6 +271,7 @@ export default function App() {
     setWorkspaceLoadError,
     setProjects,
     setConversations,
+    setArchivedConversations,
     setAttachments,
     setActiveConversationId,
     setActiveProjectId,
@@ -315,6 +321,90 @@ export default function App() {
   const handleStartNewChat = () => {
     recordUiEvent("new_chat");
     return startNewChat();
+  };
+
+  const refreshConversationLists = async () => {
+    await Promise.all([refreshConversations(), refreshArchivedConversations()]);
+  };
+
+  const handleRenameConversation = async (conversationId: string, title: string) => {
+    try {
+      await invokeTyped(invoke, "rename_conversation", { conversationId, title });
+      await refreshConversationLists();
+      showToast("Conversation renamed.");
+    } catch (error) {
+      showToast(`Could not rename conversation: ${errorText(error)}`);
+    }
+  };
+
+  const handleTogglePinConversation = async (conversationId: string, pinned: boolean) => {
+    try {
+      await invokeTyped(invoke, "set_conversation_pinned", { conversationId, pinned });
+      await refreshConversationLists();
+      showToast(pinned ? "Conversation pinned." : "Conversation unpinned.");
+    } catch (error) {
+      showToast(`Could not update pin: ${errorText(error)}`);
+    }
+  };
+
+  const handleArchiveConversation = async (conversationId: string, archived: boolean) => {
+    try {
+      await invokeTyped(invoke, "set_conversation_archived", { conversationId, archived });
+      await refreshConversationLists();
+      showToast(archived ? "Conversation archived." : "Conversation restored.");
+    } catch (error) {
+      showToast(`Could not ${archived ? "archive" : "restore"} conversation: ${errorText(error)}`);
+    }
+  };
+
+  const handleToggleConversationLock = async (conversationId: string, locked: boolean) => {
+    try {
+      await invokeTyped(invoke, "set_conversation_locked", { conversationId, locked });
+      await refreshConversationLists();
+      showToast(locked
+        ? "Conversation locked read-only. This does not encrypt or password-protect its contents."
+        : "Conversation unlocked.");
+    } catch (error) {
+      showToast(`Could not ${locked ? "lock" : "unlock"} conversation: ${errorText(error)}`);
+    }
+  };
+
+  const handleMoveConversation = async (conversationId: string, projectId: string | null) => {
+    try {
+      if (activeRequestId && activeConversationId === conversationId) {
+        throw new Error("Stop the active response before moving this conversation.");
+      }
+      await invokeTyped(invoke, "move_conversation_to_project", { conversationId, projectId });
+      await refreshConversationLists();
+      if (activeConversationId === conversationId) await openConversation(conversationId);
+      const destination = projects.find((project) => project.id === projectId)?.name ?? "Personal workspace";
+      showToast(`Conversation moved to ${destination}.`);
+    } catch (error) {
+      showToast(`Could not move conversation: ${errorText(error)}`);
+    }
+  };
+
+  const handleShareConversation = async (conversationId: string) => {
+    try {
+      const exportedPath = await invokeTyped(invoke, "export_conversation_markdown", { conversationId });
+      if (exportedPath) showToast(`Conversation exported to ${exportedPath}`);
+    } catch (error) {
+      showToast(`Could not export conversation: ${errorText(error)}`);
+    }
+  };
+
+  const handleDeleteConversation = async (conversationId: string) => {
+    try {
+      if (activeRequestId && activeConversationId === conversationId) {
+        throw new Error("Stop the active response before deleting this conversation.");
+      }
+      await invokeTyped(invoke, "delete_conversation", { conversationId });
+      await refreshConversationLists();
+      if (activeConversationId === conversationId) await startNewChat();
+      showToast("Conversation deleted.");
+    } catch (error) {
+      showToast(`Could not delete conversation: ${errorText(error)}`);
+    }
   };
   const handleSendMessage = (message: string, model: string) => {
     recordUiEvent("chat_submit");
@@ -444,12 +534,23 @@ export default function App() {
     conversations,
     actions: searchActions,
   });
-  const activeConversationTitle = conversations.find((item) => item.id === activeConversationId)?.title ?? "New conversation";
+  const activeConversation = conversations.find((item) => item.id === activeConversationId)
+    ?? archivedConversations.find((item) => item.id === activeConversationId)
+    ?? null;
+  const activeConversationTitle = activeConversation?.title ?? "New conversation";
+  const conversationReadOnly = activeConversation?.lockedAt != null || activeConversation?.archivedAt != null;
+  const conversationReadOnlyReason = activeConversation?.archivedAt != null
+    ? "This conversation is archived. Restore it from Archived to continue."
+    : activeConversation?.lockedAt != null
+      ? "This conversation is locked read-only. Unlock it from the sidebar menu to continue."
+      : null;
   const activeProjectName = projects.find((item) => item.id === activeProjectId)?.name ?? null;
 
   const chatPageProps: AppPageContentProps["chat"] = {
     messages,
     conversationTitle: activeConversationTitle,
+    conversationReadOnly,
+    readOnlyReason: conversationReadOnlyReason,
     projectName: activeProjectName,
     mode,
     motionPreference,
@@ -583,6 +684,14 @@ export default function App() {
           activeConversationId={activeConversationId}
           activeProjectId={activeProjectId}
           conversations={conversations}
+          archivedConversations={archivedConversations}
+          onRenameConversation={handleRenameConversation}
+          onTogglePinConversation={handleTogglePinConversation}
+          onArchiveConversation={handleArchiveConversation}
+          onToggleConversationLock={handleToggleConversationLock}
+          onMoveConversation={handleMoveConversation}
+          onShareConversation={handleShareConversation}
+          onDeleteConversation={handleDeleteConversation}
           projects={projects}
           profileMenuOpen={profileMenuOpen}
           profileMenuAnchorRef={profileMenuAnchorRef}
