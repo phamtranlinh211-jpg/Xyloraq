@@ -3181,3 +3181,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added accessible Open/Reveal buttons, per-action busy/disabled states and explicit result/error toasts to Library cards.
 - [x] Added component assertions for both visible actions while keeping arbitrary filesystem paths out of frontend IPC.
 - [ ] Native Windows WebView2 interaction and Windows build verification remain open until the new workflows complete.
+
+
+### P7 Open/Reveal component-test correction (30/12/2026)
+
+- [x] Corrected the two filename assertions to use a literal-dot regex; the prior test failed because the regex expected an extra backslash, while the rendered accessible labels were correct.
+- [ ] Re-run Quality and Windows source/build checks on the corrected commit.

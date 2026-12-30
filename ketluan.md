@@ -3061,3 +3061,8 @@ Markdown chưa hoàn tất: loose lists/blank-line nested blocks, một số quy
 ## P7 — Implementation slice: Library Open/Reveal UI (30/12/2026)
 
 Đã nối hai thao tác native Open/Reveal vào Library UI. Mỗi card có nút Open và Reveal với accessible label theo tên file, trạng thái Opening/Revealing, khóa thao tác đồng thời và toast kết quả. Frontend chỉ gửi `attachmentId`; không truyền đường dẫn file. `App` kiểm tra native runtime rồi gọi `open_attachment`/`reveal_attachment`; type map đã được đồng bộ với Rust `generate_handler!`. Layout list được cập nhật để nhóm nút không làm vỡ grid. CI sẽ kiểm chứng build Windows, source gate và component tests.
+
+
+## Open/Reveal CI correction — test regex (30/12/2026)
+
+Quality #1163 reached the new Library component test and passed 28/29 tests; the only failure was in the test regex itself. It had been written with an extra escape and therefore looked for a literal backslash before the file extension. Rendered markup correctly exposed `Open notes.txt in its default app` and `Reveal notes.txt in File Explorer`. Corrected both assertions; no UI or native code was changed.
