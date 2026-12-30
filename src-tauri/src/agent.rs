@@ -1310,6 +1310,13 @@ struct CreateDirectoryArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct MoveEntryArgs {
+    source_path: String,
+    destination_path: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct UpdateFileArgs {
     path: String,
     expected_sha256: String,
@@ -3815,6 +3822,419 @@ fn open_relative_directory(root: &Dir, path: &Path) -> Result<Dir, String> {
             })?;
     }
     Ok(current)
+}
+
+#[cfg(target_os = "linux")]
+fn rename_entry_noreplace(
+    root: &Dir,
+    source_path: &Path,
+    destination_path: &Path,
+) -> Result<&'static str, String> {
+    use rustix::fs::{renameat_with, statat, AtFlags, RenameFlags};
+    use std::os::fd::AsFd;
+
+    let source_parent = source_path.parent().unwrap_or_else(|| Path::new("."));
+    let destination_parent = destination_path.parent().unwrap_or_else(|| Path::new("."));
+    let source_name = source_path.file_name().ok_or_else(|| "Invalid source path.".to_string())?;
+    let destination_name = destination_path.file_name().ok_or_else(|| "Invalid destination path.".to_string())?;
+    let source_dir = open_relative_directory(root, source_parent)?;
+    let destination_dir = open_relative_directory(root, destination_parent)?;
+
+    // Inspect the entry without following it. renameat2 itself also never follows
+    // the source entry; RENAME_NOREPLACE makes destination collision atomic.
+    let source_metadata = statat(&source_dir, source_name, AtFlags::SYMLINK_NOFOLLOW)
+        .map_err(|error| format!("Could not inspect the source entry: {error}"))?;
+    let kind = match source_metadata.st_mode & 0o170000 {
+        0o100000 => "file",
+        0o040000 => "directory",
+        0o120000 => return Err("Moving symbolic links is blocked by the workspace safety policy.".to_string()),
+        _ => return Err("Only regular files and directories can be moved.".to_string()),
+    };
+
+    renameat_with(
+        source_dir.as_fd(),
+        source_name,
+        destination_dir.as_fd(),
+        destination_name,
+        RenameFlags::NOREPLACE,
+    )
+    .map_err(|error| {
+        if error == rustix::io::Errno::EXIST {
+            "The destination already exists. Move never overwrites or merges entries.".to_string()
+        } else if error == rustix::io::Errno::NOSYS || error == rustix::io::Errno::OPNOTSUPP || error == rustix::io::Errno::INVAL {
+            format!("This filesystem does not support atomic no-replace moves; no change was made: {error}")
+        } else {
+            format!("Could not move the project entry: {error}")
+        }
+    })?;
+    Ok(kind)
+}
+
+#[cfg(windows)]
+mod windows_noreplace {
+    use super::*;
+    use std::{
+        ffi::c_void,
+        io,
+        mem::{offset_of, size_of},
+        os::windows::ffi::OsStrExt,
+        os::windows::io::{AsHandle, AsRawHandle},
+    };
+
+    type Handle = *mut c_void;
+
+    #[repr(C)]
+    struct UnicodeString {
+        length: u16,
+        maximum_length: u16,
+        buffer: *mut u16,
+    }
+
+    #[repr(C)]
+    struct ObjectAttributes {
+        length: u32,
+        root_directory: Handle,
+        object_name: *mut UnicodeString,
+        attributes: u32,
+        security_descriptor: *mut c_void,
+        security_quality_of_service: *mut c_void,
+    }
+
+    #[repr(C)]
+    struct IoStatusBlock {
+        status_or_pointer: usize,
+        information: usize,
+    }
+
+    #[repr(C)]
+    struct FileAttributeTagInfo {
+        file_attributes: u32,
+        reparse_tag: u32,
+    }
+
+    #[repr(C)]
+    struct FileStandardInfo {
+        allocation_size: i64,
+        end_of_file: i64,
+        number_of_links: u32,
+        delete_pending: i32,
+        directory: i32,
+    }
+
+    #[repr(C)]
+    struct FileIdInfo {
+        volume_serial_number: u64,
+        file_id: [u8; 16],
+    }
+
+    #[repr(C)]
+    struct FileRenameInfo {
+        replace_if_exists: u8,
+        padding: [u8; size_of::<usize>() - 1],
+        root_directory: Handle,
+        file_name_length: u32,
+        file_name: [u16; 512],
+    }
+
+    const OBJ_CASE_INSENSITIVE: u32 = 0x40;
+    const DELETE: u32 = 0x0001_0000;
+    const FILE_READ_ATTRIBUTES: u32 = 0x80;
+    const FILE_TRAVERSE: u32 = 0x20;
+    const SYNCHRONIZE: u32 = 0x0010_0000;
+    const FILE_SHARE_ALL: u32 = 0x1 | 0x2 | 0x4;
+    const FILE_OPEN: u32 = 1;
+    const FILE_DIRECTORY_FILE: u32 = 0x1;
+    const FILE_SYNCHRONOUS_IO_NONALERT: u32 = 0x20;
+    const FILE_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    const FILE_ATTRIBUTE_TAG_INFO_CLASS: i32 = 9;
+    const FILE_STANDARD_INFO_CLASS: i32 = 1;
+    const FILE_ID_INFO_CLASS: i32 = 18;
+    const FILE_RENAME_INFO_CLASS: i32 = 3;
+
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn NtCreateFile(
+            file_handle: *mut Handle,
+            desired_access: u32,
+            object_attributes: *const ObjectAttributes,
+            io_status_block: *mut IoStatusBlock,
+            allocation_size: *const i64,
+            file_attributes: u32,
+            share_access: u32,
+            create_disposition: u32,
+            create_options: u32,
+            ea_buffer: *const c_void,
+            ea_length: u32,
+        ) -> i32;
+        fn NtClose(handle: Handle) -> i32;
+        fn RtlNtStatusToDosError(status: i32) -> u32;
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetFileInformationByHandleEx(
+            file: Handle,
+            class: i32,
+            information: *mut c_void,
+            size: u32,
+        ) -> i32;
+        fn SetFileInformationByHandle(
+            file: Handle,
+            class: i32,
+            information: *const c_void,
+            size: u32,
+        ) -> i32;
+        fn GetLastError() -> u32;
+    }
+
+    struct OwnedNtHandle(Handle);
+
+    impl OwnedNtHandle {
+        fn raw(&self) -> Handle { self.0 }
+    }
+
+    impl Drop for OwnedNtHandle {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe { NtClose(self.0); }
+            }
+        }
+    }
+
+    fn nt_error(status: i32) -> String {
+        let code = unsafe { RtlNtStatusToDosError(status) } as i32;
+        io::Error::from_raw_os_error(code).to_string()
+    }
+
+    fn open_nt(
+        parent: Handle,
+        name: &[u16],
+        desired_access: u32,
+        options: u32,
+    ) -> Result<OwnedNtHandle, String> {
+        if name.is_empty() || name.len() > (u16::MAX as usize / 2) {
+            return Err("The Windows path component has an invalid length.".to_string());
+        }
+        let mut name_buffer = name.to_vec();
+        let mut unicode = UnicodeString {
+            length: (name_buffer.len() * 2) as u16,
+            maximum_length: (name_buffer.len() * 2) as u16,
+            buffer: name_buffer.as_mut_ptr(),
+        };
+        let attributes = ObjectAttributes {
+            length: size_of::<ObjectAttributes>() as u32,
+            root_directory: parent,
+            object_name: &mut unicode,
+            attributes: OBJ_CASE_INSENSITIVE,
+            security_descriptor: std::ptr::null_mut(),
+            security_quality_of_service: std::ptr::null_mut(),
+        };
+        let mut handle: Handle = std::ptr::null_mut();
+        let mut io_status = IoStatusBlock { status_or_pointer: 0, information: 0 };
+        let status = unsafe {
+            NtCreateFile(
+                &mut handle,
+                desired_access,
+                &attributes,
+                &mut io_status,
+                std::ptr::null(),
+                0,
+                FILE_SHARE_ALL,
+                FILE_OPEN,
+                options,
+                std::ptr::null(),
+                0,
+            )
+        };
+        if status < 0 {
+            return Err(format!("Could not open a workspace entry without following reparse points: {}", nt_error(status)));
+        }
+        if handle.is_null() {
+            return Err("Windows returned an empty file handle.".to_string());
+        }
+        Ok(OwnedNtHandle(handle))
+    }
+
+    fn query<T>(handle: Handle, class: i32) -> Result<T, String> {
+        let mut value = std::mem::MaybeUninit::<T>::zeroed();
+        let ok = unsafe {
+            GetFileInformationByHandleEx(
+                handle,
+                class,
+                value.as_mut_ptr().cast(),
+                size_of::<T>() as u32,
+            )
+        };
+        if ok == 0 {
+            let code = unsafe { GetLastError() } as i32;
+            return Err(format!("Could not inspect the opened Windows entry: {}", io::Error::from_raw_os_error(code)));
+        }
+        Ok(unsafe { value.assume_init() })
+    }
+
+    fn ensure_directory(handle: Handle) -> Result<(), String> {
+        let attributes: FileAttributeTagInfo = query(handle, FILE_ATTRIBUTE_TAG_INFO_CLASS)?;
+        let standard: FileStandardInfo = query(handle, FILE_STANDARD_INFO_CLASS)?;
+        if attributes.file_attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err("Reparse points and symbolic links are blocked in workspace paths.".to_string());
+        }
+        if attributes.file_attributes & FILE_ATTRIBUTE_DIRECTORY == 0 || standard.directory == 0 {
+            return Err("A workspace parent component is not a regular directory.".to_string());
+        }
+        Ok(())
+    }
+
+    fn open_root(root: &Dir, root_path: &str) -> Result<OwnedNtHandle, String> {
+        let canonical = Path::new(root_path).to_str().ok_or_else(|| "The registered Windows project path is not valid Unicode.".to_string())?;
+        let nt_path = if let Some(rest) = canonical.strip_prefix(r"\\?\UNC\") {
+            format!(r"\??\UNC\{rest}")
+        } else if let Some(rest) = canonical.strip_prefix(r"\\?\") {
+            format!(r"\??\{rest}")
+        } else if let Some(rest) = canonical.strip_prefix(r"\\") {
+            format!(r"\??\UNC\{rest}")
+        } else {
+            format!(r"\??\{canonical}")
+        };
+        let wide = std::ffi::OsStr::new(&nt_path).encode_wide().collect::<Vec<_>>();
+        let handle = open_nt(
+            std::ptr::null_mut(),
+            &wide,
+            FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+            FILE_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT,
+        )?;
+        ensure_directory(handle.raw())?;
+
+        // The native RootDirectory handle must identify the exact same object as
+        // the already-opened cap_std project capability, not merely the same path.
+        let native_id: FileIdInfo = query(handle.raw(), FILE_ID_INFO_CLASS)?;
+        let capability_id: FileIdInfo = query(root.as_handle().as_raw_handle() as Handle, FILE_ID_INFO_CLASS)?;
+        if native_id.volume_serial_number != capability_id.volume_serial_number || native_id.file_id != capability_id.file_id {
+            return Err("The native Windows project handle no longer identifies the registered project capability.".to_string());
+        }
+        Ok(handle)
+    }
+
+    fn open_directory_chain(root: Handle, path: &Path) -> Result<OwnedNtHandle, String> {
+        let mut current: Option<OwnedNtHandle> = None;
+        for component in path.components() {
+            let Component::Normal(name) = component else {
+                return Err("Only normalized relative workspace paths are accepted.".to_string());
+            };
+            let wide = name.encode_wide().collect::<Vec<_>>();
+            if wide.iter().any(|unit| *unit == b'/' as u16 || *unit == b'\\' as u16) {
+                return Err("A workspace path component contains a separator.".to_string());
+            }
+            let parent = current.as_ref().map_or(root, OwnedNtHandle::raw);
+            let next = open_nt(
+                parent,
+                &wide,
+                FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+                FILE_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT,
+            )?;
+            ensure_directory(next.raw())?;
+            current = Some(next);
+        }
+        current.ok_or_else(|| "The requested directory path is empty.".to_string())
+    }
+
+    pub(super) fn rename(
+        root: &Dir,
+        root_path: &str,
+        source_path: &Path,
+        destination_path: &Path,
+    ) -> Result<&'static str, String> {
+        let root_handle = open_root(root, root_path)?;
+        let source_parent_path = source_path.parent().unwrap_or_else(|| Path::new("."));
+        let destination_parent_path = destination_path.parent().unwrap_or_else(|| Path::new("."));
+        let source_name = source_path.file_name().ok_or_else(|| "Invalid source path.".to_string())?;
+        let destination_name = destination_path.file_name().ok_or_else(|| "Invalid destination path.".to_string())?;
+        let source_parent = if source_parent_path == Path::new(".") {
+            None
+        } else {
+            Some(open_directory_chain(root_handle.raw(), source_parent_path)?)
+        };
+        let destination_parent = if destination_parent_path == Path::new(".") {
+            None
+        } else {
+            Some(open_directory_chain(root_handle.raw(), destination_parent_path)?)
+        };
+        let source_parent_handle = source_parent.as_ref().map_or(root_handle.raw(), OwnedNtHandle::raw);
+        let destination_parent_handle = destination_parent.as_ref().map_or(root_handle.raw(), OwnedNtHandle::raw);
+
+        let source_wide = source_name.encode_wide().collect::<Vec<_>>();
+        let destination_wide = destination_name.encode_wide().collect::<Vec<_>>();
+        if destination_wide.is_empty() || destination_wide.len() > 255 {
+            return Err("The destination name exceeds the supported Windows component length.".to_string());
+        }
+        let source_handle = open_nt(
+            source_parent_handle,
+            &source_wide,
+            DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+            FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT,
+        )?;
+        let attributes: FileAttributeTagInfo = query(source_handle.raw(), FILE_ATTRIBUTE_TAG_INFO_CLASS)?;
+        let standard: FileStandardInfo = query(source_handle.raw(), FILE_STANDARD_INFO_CLASS)?;
+        if attributes.file_attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err("Moving symbolic links and reparse points is blocked by the workspace safety policy.".to_string());
+        }
+        let kind = if standard.directory != 0 {
+            "directory"
+        } else if attributes.file_attributes & FILE_ATTRIBUTE_DIRECTORY == 0 {
+            "file"
+        } else {
+            return Err("The source entry is not a supported regular file or directory.".to_string());
+        };
+
+        let mut wide_name = [0u16; 512];
+        wide_name[..destination_wide.len()].copy_from_slice(&destination_wide);
+        let rename_info = FileRenameInfo {
+            replace_if_exists: 0,
+            padding: [0; size_of::<usize>() - 1],
+            root_directory: destination_parent_handle,
+            file_name_length: (destination_wide.len() * 2) as u32,
+            file_name: wide_name,
+        };
+        let information_size = offset_of!(FileRenameInfo, file_name) + destination_wide.len() * 2;
+        let ok = unsafe {
+            SetFileInformationByHandle(
+                source_handle.raw(),
+                FILE_RENAME_INFO_CLASS,
+                (&rename_info as *const FileRenameInfo).cast(),
+                information_size as u32,
+            )
+        };
+        if ok == 0 {
+            let code = unsafe { GetLastError() } as i32;
+            let error = io::Error::from_raw_os_error(code);
+            if code == 80 || code == 183 {
+                return Err("The destination already exists. Move never overwrites or merges entries.".to_string());
+            }
+            return Err(format!("Windows could not complete the atomic no-replace move: {error}"));
+        }
+        Ok(kind)
+    }
+}
+
+#[cfg(windows)]
+fn rename_entry_noreplace(
+    root: &Dir,
+    root_path: &str,
+    source_path: &Path,
+    destination_path: &Path,
+) -> Result<&'static str, String> {
+    windows_noreplace::rename(root, root_path, source_path, destination_path)
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn rename_entry_noreplace(
+    _root: &Dir,
+    _root_path: &str,
+    _source_path: &Path,
+    _destination_path: &Path,
+) -> Result<&'static str, String> {
+    Err("Atomic no-replace moves are not supported on this platform; no change was made.".to_string())
 }
 
 fn is_sensitive_path(path: &Path) -> bool {
