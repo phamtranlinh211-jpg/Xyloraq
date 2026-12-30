@@ -3834,3 +3834,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Component tests, desktop manual E2E, keyboard and accessibility review deferred to Đợt 6.
 
 **Reminder:** Slices 2.2/2.3/2.4 are source-implemented only. Do not mark accepted until Đợt 6 verifies Rust compilation on Windows/Linux, tests, component suite and manual desktop flows. Linux source entry identity has a narrow concurrent external-writer race between no-follow metadata inspection and \`renameat2\`; move never dereferences that entry or leaves its parent capability. Windows native handle path is unverified until Windows CI; root-level path handling was corrected and a regression case authored.
+
+
+### Đợt 2 — Windows-only continuation / scope correction (30/12/2026)
+
+- [x] Chốt target triển khai là Windows; không tiếp tục nghiên cứu hay tối ưu Linux/macOS trong công việc hiện tại.
+- [x] Bổ sung validator tên thiết bị Windows: COM/LPT 1–9, COM/LPT superscript ¹²³, CONIN$, CONOUT$, CLOCK$, kể cả trường hợp có extension; tiếp tục chặn ADS qua dấu hai chấm.
+- [x] Thêm source regression cases cho các tên thiết bị và tên hợp lệ như COM0/LPT0. Chưa chạy.
+- [x] Slices 2.2/2.3/2.4 đã có backend, approval, journal và recovery-bin UI source; tiếp tục rà soát và hoàn thiện Windows-specific code, không quay lại các đợt trước.
+- [ ] Đợt 6 duy nhất: Windows Rust formatting/compile/tests, frontend tests/build/source guards, desktop E2E, keyboard/accessibility và kiểm tra NTFS/network filesystem. Không chạy trước đợt đó.
