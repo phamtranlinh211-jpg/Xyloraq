@@ -1316,6 +1316,28 @@ mod tests {
         assert!(tables.iter().any(|name| name == "messages"));
         assert!(tables.iter().any(|name| name == "attachments"));
         assert!(tables.iter().any(|name| name == "task_checkpoints"));
+
+        let conversation_columns: Vec<String> = sqlx::query_scalar(
+            "SELECT name FROM pragma_table_info('conversations')",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("conversation columns should be readable");
+        for column in ["pinned_at", "archived_at", "locked_at"] {
+            assert!(
+                conversation_columns.iter().any(|name| name == column),
+                "conversation migration should add the {column} column"
+            );
+        }
+
+        let management_indexes: Vec<String> = sqlx::query_scalar(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_conversations_%' ORDER BY name",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("conversation management indexes should be readable");
+        assert!(management_indexes.iter().any(|name| name == "idx_conversations_pinned"));
+        assert!(management_indexes.iter().any(|name| name == "idx_conversations_archived"));
         pool.close().await;
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
