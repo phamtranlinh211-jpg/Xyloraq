@@ -754,7 +754,7 @@ test("Markdown blockquotes stop lazy continuation after headings, lists and fenc
   assert.match(markup, /<blockquote><ul><li>List item<\/li><\/ul><\/blockquote><p>List continuation stays outside\.<\/p>/);
   assert.match(markup, /<blockquote><section class="markdown-code-card"/);
   assert.match(markup, /<\/section><\/blockquote><p>Fence continuation stays outside\.<\/p>/);
-  assert.match(markup, /<blockquote><p>An open paragraph and its lazy continuation</p></blockquote>/);
+  assert.ok(markup.includes("<blockquote><p>An open paragraph and its lazy continuation</p></blockquote>"));
   assert.match(markup, /<p>Outside after the quoted paragraph\.<\/p>/);
 });
 
