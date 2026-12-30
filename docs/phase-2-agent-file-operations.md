@@ -78,6 +78,7 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [x] Permission update and execution-claim SQL treat update-file as a write operation; errors that may leave a temp file or have an uncertain replacement result are persisted as unknown.
 - [x] Approval UI shows path/hash, current and proposed byte counts/delta, a matching prior read snapshot when available, proposed content and one bounded unified-diff hunk. Individual text previews are capped at 12,000 characters.
 - [x] Added Rust and component/source tests for the new flow, diff/preview contracts and deterministic concurrent-writer rejection, including negative source-guard fixtures for no-follow and final-hash guards.
+- [x] Extended the desktop E2E journey to read the file through `workspace.read_file`, approve an update using the returned SHA-256, inspect the actual before/after diff, and reject an external edit made while approval is pending.
 - [x] Added the pinned `cap-fs-ext = 4.0.3` dependency and lockfile entry for `OpenOptionsFollowExt` / `FollowSymlinks::No`.
 - [x] Fixed WDIO bootstrap to await the frontend plugin's `waitForInit()` before mounting the application; the test source now protects this ordering.
 
@@ -93,5 +94,6 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 
 - Every parent directory component is opened through `open_dir_nofollow`, and the final component is opened through `FollowSymlinks::No`; both avoid a separate metadata-check/open race. The last SHA-256 recheck is immediately before rename but does not make the recheck and rename a single kernel compare-and-swap operation; an unrelated external writer can theoretically race in that narrow interval.
 - The staged replacement is a new filesystem object. File-specific metadata/ACL preservation has not yet been verified; do not assume custom target ACLs are preserved.
+- `Dir::rename` follows `cap-std`'s replacement semantics. Rust documents the Windows implementation as `MoveFileExW` with a `SetFileInformationByHandle` fallback; on Windows 10 version 1607+ the Unix-like replacement behavior applies when the volume supports `FileRenameInfoEx`. The exact filesystem behavior and target ACL handling still need verification on the supported Windows/NTFS path and on non-NTFS/network locations.
 - The diff is one bounded hunk based on common prefix/suffix context, not a full multi-hunk diff engine.
 - No automatic retry is performed for unknown outcomes. Verify the target and any leftover `.xyloraq-update-*.tmp` file before a new proposal.
