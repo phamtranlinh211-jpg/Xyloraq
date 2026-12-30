@@ -505,13 +505,13 @@ test("Sidebar keeps collapsed navigation accessible and renders conversation/pro
   assert.match(sidebarSource, /onExpandedWidthChange\(/);
   assert.match(sidebarSource, /onCloseProfileMenu\(\)/);
   assert.match(sidebarSource, /profileTriggerRef\.current\?\.focus\(\)/);
-  assert.match(sidebarSource, /onRenameConversation\\(conversationDialog\\.conversation\\.id, title\\)/);
+  assert.ok(sidebarSource.includes('onRenameConversation(conversationDialog.conversation.id, title)'));
   assert.match(sidebarSource, /onTogglePinConversation\(conversation\.id, !pinned\)/);
   assert.match(sidebarSource, /onArchiveConversation\(conversation\.id, !archived\)/);
   assert.match(sidebarSource, /onToggleConversationLock\(conversation\.id, !locked\)/);
   assert.match(sidebarSource, /onMoveConversation\(conversation\.id/);
   assert.match(sidebarSource, /onShareConversation\(conversation\.id\)/);
-  assert.match(sidebarSource, /onDeleteConversation\\(conversationDialog\\.conversation\\.id\\)/);
+  assert.ok(sidebarSource.includes('onDeleteConversation(conversationDialog.conversation.id)'));
 });
 
 const searchProps = {
