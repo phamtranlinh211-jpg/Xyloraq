@@ -183,7 +183,7 @@ export default function Sidebar({
           </div>
         </div>
 
-        <Tooltip label="New chat" enabled={collapsed} block>
+        <Tooltip label="New chat" enabled={collapsed} block side="right">
           <button className="new-chat-button" type="button" onClick={onNewChat} aria-label="New chat">
           <SquarePen size={17} strokeWidth={1.8} />
           <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>New chat</span>
@@ -193,7 +193,7 @@ export default function Sidebar({
 
         <nav className="sidebar-nav" aria-label="Main navigation">
           {mainNavigation.map(({ label, page, icon: Icon }) => (
-            <Tooltip key={page} label={label} enabled={collapsed} block>
+            <Tooltip key={page} label={label} enabled={collapsed} block side="right">
               <button
               type="button"
               className={`sidebar-nav-item ${activePage === page ? "active" : ""}`}
@@ -215,13 +215,13 @@ export default function Sidebar({
             <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>Projects</span>
             <div className="sidebar-section-actions">
               {activeProjectId && (
-                <Tooltip label="Return to personal workspace">
+                <Tooltip label="Return to personal workspace" side="right">
                   <button type="button" className="subtle-icon-button" onClick={onClearProject} aria-label="Return to personal workspace">
                   <X size={14} />
                 </button>
                 </Tooltip>
               )}
-              <Tooltip label="Create project">
+              <Tooltip label="Create project" side="right">
                 <button
                   type="button"
                   className="subtle-icon-button"
@@ -234,14 +234,13 @@ export default function Sidebar({
             </div>
           </div>
           {projects.length ? projects.slice(0, 12).map((project) => (
-            <Tooltip key={project.id} label={`Open project ${project.name}`} enabled={collapsed} block>
+            <Tooltip key={project.id} label={`Open project ${project.name}`} enabled={collapsed} block side="right">
               <button
               className={`sidebar-project ${activeProjectId === project.id ? "active" : ""}`}
               type="button"
               aria-pressed={activeProjectId === project.id}
               onClick={() => onSelectProject(project.id)}
               aria-label={`Open project ${project.name}`}
-              title={`${project.name}\n${project.rootPath}`}
             >
               <Folder size={16} strokeWidth={1.8} />
               <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>{project.name}</span>
@@ -262,7 +261,7 @@ export default function Sidebar({
             <Clock3 size={14} />
           </div>
           {conversations.length ? conversations.slice(0, 15).map((conversation) => (
-            <Tooltip key={conversation.id} label={`Open conversation ${conversation.title}`} enabled={collapsed} block>
+            <Tooltip key={conversation.id} label={`Open conversation ${conversation.title}`} enabled={collapsed} block side="right">
               <button
               type="button"
               className={`sidebar-conversation ${activeConversationId === conversation.id ? "active" : ""}`}
@@ -390,7 +389,7 @@ export default function Sidebar({
               </div>
             </div>
           )}
-          <Tooltip label="Local profile and settings" enabled={collapsed} block>
+          <Tooltip label="Local profile and settings" enabled={collapsed} block side="right">
             <button
             ref={profileTriggerRef}
             className={`profile-button ${profileMenuOpen ? "profile-button-open" : ""}`}
