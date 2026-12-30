@@ -126,6 +126,8 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(updateExecutor, 'rename(&temp_name')
     && has(updateExecutor, 'sync_all()')
     && has(updateExecutor, 'sha256_hex')
+    && has(updateExecutor, 'expected_sha256')
+    && has(updateExecutor, 'latest_sha256 != expected_sha256')
     && has(executor, 'claim_project_tool_execution')
     && has(executor, 'execution.status != "approved"') && has(executor, 'execution.task_status != "running"')
     && has(claim, "AND status = 'approved'") && has(claim, "t.status = 'running'")
