@@ -7,12 +7,17 @@ export interface TooltipTriggerProps {
 
 export interface TooltipProps {
   label: string;
+  enabled?: boolean;
+  block?: boolean;
   children: ReactElement<TooltipTriggerProps>;
 }
 
-/** Adds an accessible description and a visual hover/focus tooltip to one control. */
-export default function Tooltip({ label, children }: TooltipProps) {
+/** Adds an optional accessible description and visual hover/focus tooltip to one control. */
+export default function Tooltip({ label, enabled = true, block = false, children }: TooltipProps) {
   const tooltipId = useId();
+
+  if (!enabled) return children;
+
   const describedBy = [children.props["aria-describedby"], tooltipId]
     .filter(Boolean)
     .join(" ");
@@ -23,7 +28,7 @@ export default function Tooltip({ label, children }: TooltipProps) {
   });
 
   return (
-    <span className="ui-tooltip-anchor">
+    <span className={\`ui-tooltip-anchor\${block ? " ui-tooltip-anchor-block" : ""}\`}>
       {trigger}
       <span id={tooltipId} className="ui-tooltip-content" role="tooltip">{label}</span>
     </span>
