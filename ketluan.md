@@ -3177,3 +3177,8 @@ Day la dieu chinh readability baseline, khong phai thay the buoc visual QA. Dens
 Da khoa lai cac variant dung chung hien co: primary/secondary/danger button, icon action, status chip, composer attachment chip, library/MCP/Skills/Agent cards va `PageEmptyState`. Them `SkeletonBlock` reusable voi 4 variant line/text/circle/card. Library hien ba card skeleton khi dang nap metadata, van giu live status message; skeleton tuan theo Reduced Motion, forced-colors va responsive one-column. Component suite kiem tra cac shared selectors, empty state va skeleton render.
 
 Custom Tooltip component voi accessible description va xu ly hover/focus/touch van chua duoc lam; cac `title` hien co chi la browser-native hints va chua duoc danh dau thay the.
+
+
+## CI correction — shared icon-action style ownership (30/12/2026)
+
+The new shared-variant test searched for `.icon-button` and `.icon-danger-button` inside shell-components.css. The actual selectors are defined in feature-styles.css, where the feature cards and prompt chips live. Corrected the two test assertions to inspect the right stylesheet; no production CSS or runtime component changed.

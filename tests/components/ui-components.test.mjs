@@ -88,8 +88,8 @@ test("Shared UI variants cover actions, status, chips, cards and reusable empty/
   assert.match(shell, /\.primary-button/);
   assert.match(shell, /\.secondary-button/);
   assert.match(shell, /\.danger-button/);
-  assert.match(shell, /\.icon-button/);
-  assert.match(shell, /\.icon-danger-button/);
+  assert.match(feature, /\.icon-button/);
+  assert.match(feature, /\.icon-danger-button/);
   assert.match(shell, /\.status-chip/);
   assert.match(shell, /\.empty-page-card/);
   assert.match(feature, /\.composer-attachment-chip/);

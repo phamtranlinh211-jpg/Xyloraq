@@ -3336,3 +3336,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Skeleton shimmer respects Reduced Motion and forced-colors; narrow widths collapse to a single column.
 - [x] Added component-suite contract checks for shared action buttons, icon actions, status chips, chips, feature cards, PageEmptyState and SkeletonBlock.
 - [ ] A custom accessible tooltip component remains open; current `title` attributes continue to provide browser-native hints only.
+
+
+### P7.1 shared visual primitive test correction (30/12/2026)
+
+- [x] Corrected the source-file ownership assertions for icon actions: `.icon-button` and `.icon-danger-button` are defined in feature-styles.css; the other shared action/status/empty-state variants remain checked in shell-components.css.
+- [ ] Re-run Quality and the Windows source gate on the correction commit.
