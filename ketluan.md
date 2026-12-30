@@ -3467,3 +3467,7 @@ Links:
 - Desktop E2E: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746614771
 
 **Phase 1 remains IN PROGRESS.** Wait for the E2E suite and installer packaging to finish before claiming acceptance. Manual visual review is still outstanding; PR #11 remains Draft and main is unchanged.
+
+## Đợt 2 — Agent + File Operations audit (30/12/2026)
+
+Đã tạo nhánh riêng `feature/agent-file-operations` dựa trên nhánh Phase 1 để làm song song, không làm thay đổi snapshot CI đang chạy của Phase 1. Audit source xác nhận Agent đã có list/read/search và create-file (write có permission + approval, không overwrite); chưa có update existing file, rename/move, delete, create directory hoặc diff/patch workflow. Các boundary hiện hữu gồm cap_std project-root directory capability, path validation, symlink/sensitive-path rejection, giới hạn kích thước và re-check permission khi claim execution. Kế hoạch Slice 2.1 là update existing file với expected SHA-256 (optimistic concurrency), approval + diff preview, kiểm tra lại hash/permission trước ghi và fail-safe khi atomic replacement không bảo đảm trên Windows. Chưa sửa production code; không được đánh dấu slice hoàn thành cho đến khi triển khai và test. Chi tiết: `docs/phase-2-agent-file-operations.md`.
