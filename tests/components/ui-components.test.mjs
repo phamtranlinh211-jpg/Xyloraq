@@ -106,6 +106,13 @@ test("Tooltip adds an accessible description and remains connected to its trigge
   }));
   assert.match(blockMarkup, /class="ui-tooltip-anchor ui-tooltip-anchor-block"/);
 
+  const rightMarkup = renderToStaticMarkup(React.createElement(Tooltip, {
+    label: "Open section",
+    side: "right",
+    children: React.createElement("button", { type: "button" }, "Open"),
+  }));
+  assert.match(rightMarkup, /class="ui-tooltip-content ui-tooltip-right"/);
+
   const disabledMarkup = renderToStaticMarkup(React.createElement(Tooltip, {
     label: "Hidden hint",
     enabled: false,
@@ -127,6 +134,7 @@ test("Shared UI variants cover actions, status, chips, cards and reusable empty/
   assert.match(feature, /\.composer-attachment-chip/);
   assert.match(feature, /\.library-file-card/);
   assert.match(feature, /\.ui-tooltip-anchor-block/);
+  assert.match(feature, /\.ui-tooltip-right/);
   assert.match(feature, /\.mcp-server-card/);
   assert.match(feature, /\.skill-card/);
   assert.match(feature, /\.task-result-card/);
@@ -348,6 +356,7 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
   assert.equal((collapsedMarkup.match(/ui-tooltip-content/g) || []).length, 12);
   assert.match(collapsedMarkup, /Open project Xyloraq/);
   assert.match(collapsedMarkup, /Open conversation Release review/);
+  assert.doesNotMatch(collapsedMarkup, /C:.*Xyloraq/);
   const expandedMarkup = renderToStaticMarkup(React.createElement(Sidebar, { ...props, collapsed: false }));
   assert.equal((expandedMarkup.match(/ui-tooltip-content/g) || []).length, 2);
 
