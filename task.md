@@ -3690,7 +3690,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [!] Three Sigstore attestation steps (installer provenance and per-installer SBOM attestations) were skipped, not passed. This must remain visible as a release-evidence gap; the workflow itself succeeded because those steps were conditionally skipped.
 - [x] Desktop E2E #52746614771 completed with failure after Tauri binary/EdgeDriver setup passed; repeated `Tauri plugin not available` errors caused the UI test cascade.
 - [x] Revisited Desktop E2E #52746614771 and inspected logs; no screenshots were uploaded because the test runner could not establish a working bridge.
-- [ ] Phase 1 still requires full desktop E2E result and manual WebView2 visual/accessibility review before acceptance.
+- [ ] Phase 1 still requires a fresh passing desktop E2E run after the bridge/test-harness fixes and manual WebView2 visual/accessibility review before acceptance.
 
 
 
@@ -3702,7 +3702,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Kiểm tra write permission ở proposal, execution claim và luồng đổi quyền dự án.
 - [x] Approval hiển thị path, hash, byte count/delta, before/after và unified diff hunk giới hạn; mỗi preview tối đa 12.000 ký tự.
 - [x] Mở rộng `check-agent-tool-calling.mjs` để kiểm tra tool thứ năm, hash/size guard, staged-rename, recheck hash và thêm negative fixtures.
-- [x] Bổ sung Rust tests cho update thành công, hash cũ, traversal, sensitive path, thư mục/missing target, nội dung quá cỡ và symlink trên Unix.
+- [x] Bổ sung Rust tests cho update thành công, hash cũ, traversal, sensitive path, thư mục/missing target, oversized target/content, invalid UTF-8, schema tool chặt và symlink trên Unix.
 - [x] Sửa bootstrap E2E để đợi WDIO frontend plugin `waitForInit()` trước khi mount app.
 - [ ] Chạy Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build và source guards trên CI.
 - [ ] Chạy lại manual E2E sau khi sửa WDIO bridge.
