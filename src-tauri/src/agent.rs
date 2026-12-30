@@ -5275,6 +5275,27 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn windows_path_guards_cover_utf16_length_and_case_insensitive_descendants() {
+        let too_long_component = format!("{}.txt", "x".repeat(256));
+        assert!(validate_relative_path(&too_long_component, false).is_err());
+
+        assert!(path_is_same_or_descendant(
+            Path::new("Project/Folder"),
+            Path::new("project/folder/child.txt"),
+        ));
+        assert!(!path_is_same_or_descendant(
+            Path::new("Project/Folder"),
+            Path::new("Project/FolderSibling/child.txt"),
+        ));
+        // A same-depth case-only rename remains possible on Windows.
+        assert!(path_is_same_or_descendant(
+            Path::new("Project/Folder"),
+            Path::new("project/folder"),
+        ));
+    }
+
     #[test]
     fn create_directory_creates_only_inside_existing_project_parent() {
         use std::{env, fs};
