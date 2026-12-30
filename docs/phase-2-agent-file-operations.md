@@ -104,3 +104,10 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [x] Hardened `workspace.read_file`: open the final path component with `OpenOptionsFollowExt` and `FollowSymlinks::No`, then inspect regular-file type and size from the opened handle.
 - [x] Removed the vulnerable metadata-check-then-following-open sequence. A final-component replacement with a symlink between those operations can no longer redirect the read outside the project.
 - [ ] Execute the existing Rust/source-guard tests and Windows CI during the consolidated Đợt 6 verification; this source change has not been runtime-tested.
+
+
+### Source audit follow-up — search traversal races (30/12/2026)
+
+- [x] Hardened `workspace.search_text` file reads: open each final component through the current directory capability with `FollowSymlinks::No`, then validate regular-file type and size from the opened handle.
+- [x] Child directories are reopened from the project-root capability through `open_relative_directory` rather than relying on an earlier directory-entry type snapshot.
+- [ ] Runtime tests and platform-specific reparse-point behavior remain deferred to Đợt 6.
