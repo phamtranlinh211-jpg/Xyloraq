@@ -7,6 +7,8 @@ import { createTsxRuntime } from "../helpers/tsxRuntime.mjs";
 
 const runtime = await createTsxRuntime();
 const terminalWorkspaceSource = await readFile(new URL("../../src/components/TerminalWorkspace.tsx", import.meta.url), "utf8");
+const pluginsPanelSource = await readFile(new URL("../../src/components/PluginsPanel.tsx", import.meta.url), "utf8");
+const libraryPageSource = await readFile(new URL("../../src/components/LibraryPage.tsx", import.meta.url), "utf8");
 const agentTasksPageSource = await readFile(new URL("../../src/components/AgentTasksPage.tsx", import.meta.url), "utf8");
 const motionStyles = await Promise.all([
   readFile(new URL("../../src/styles/tokens-base.css", import.meta.url), "utf8"),
@@ -83,6 +85,14 @@ test("Terminal project-check results expose native outcome, duration, truncation
   assert.match(terminalWorkspaceSource, /Copy output to terminal/);
   assert.match(terminalWorkspaceSource, /Refresh available project checks/);
   assert.match(terminalWorkspaceSource, /Dismiss result/);
+});
+
+test("MCP and Library icon-only actions use the shared Tooltip primitive", () => {
+  assert.match(pluginsPanelSource, /Tooltip label="Refresh extensions"/);
+  assert.match(pluginsPanelSource, /Tooltip label="Clear MCP server search"/);
+  assert.match(pluginsPanelSource, /Tooltip label="Remove MCP server"/);
+  assert.match(pluginsPanelSource, /Tooltip label="Cancel MCP launch"/);
+  assert.match(libraryPageSource, /Tooltip label="Remove reference from Library"/);
 });
 
 test("Tooltip adds an accessible description and remains connected to its trigger", () => {
