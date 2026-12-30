@@ -1,3 +1,12 @@
+## Đợt 1 — CI follow-up (30/12/2026)
+
+Các vòng CI đầu đã phát hiện test cũ gọi Sidebar có React hooks như hàm thuần và UI source guards vẫn ràng buộc vào cách test/resize trước đây. Đã sửa bằng cách render Sidebar qua React SSR, trích phép tính resize bàn phím thành helper thuần, bổ sung test Arrow/Shift/Home/End/min/max và cập nhật source checker theo ranh giới mới. Đồng thời bỏ backdrop blur ở dialog để tránh chi phí vẽ không cần thiết.
+
+Việc thêm schema 10 còn đòi hỏi tương thích backup/restore: validator hiện giữ nguyên support schema 6–9, thêm schema 10 và kiểm tra đủ cột `pinned_at`, `archived_at`, `locked_at` trước khi chấp nhận backup v10. Các guard Agent/Skills được cập nhật theo schema mới; không xóa các migration cũ.
+
+**Trạng thái hiện tại:** Phase 1 source đã được tích hợp trên nhánh riêng `feature/conversation-management`; draft PR #11 vẫn chưa merge. Quality checks #52733872867 và Windows build #52733872891 đang chạy trên commit `0796760c138f9564a9e794deda3b62ea4b51f87a`. Chưa xác nhận pass TypeScript/Vite build, Cargo tests/Clippy hoặc Windows installer. Những vòng CI trước thất bại tại các component/source guards cũ đã được phân tích và sửa; không dùng các thất bại cũ làm kết luận cho commit mới.
+
+
 ## Đợt 1 — Conversation Management: source implementation (30/12/2026)
 
 Đã bắt đầu triển khai trên nhánh riêng `feature/conversation-management`, không thay đổi `main`.
