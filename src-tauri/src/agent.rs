@@ -4306,6 +4306,13 @@ mod tests {
         fs::create_dir(&directory).expect("temporary workspace should be created");
         fs::create_dir(directory.join("folder")).expect("target directory should be created");
         fs::write(directory.join("notes.txt"), "before").expect("initial file should be written");
+        fs::write(
+            directory.join("oversized.txt"),
+            vec![b'x'; MAX_FILE_READ_BYTES as usize + 1],
+        )
+        .expect("oversized existing file should be written");
+        fs::write(directory.join("invalid.txt"), [0xff, 0xfe])
+            .expect("invalid UTF-8 fixture should be written");
         let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
         let root_dir = Dir::open_ambient_dir(&root, ambient_authority()).expect("workspace should open");
         let expected = sha256_hex(b"before");
@@ -4339,6 +4346,23 @@ mod tests {
             "missing targets must not be implicitly created"
         );
 
+        args.path = "oversized.txt".to_string();
+        args.content = "replacement".to_string();
+        assert!(
+            execute_update_file(&root_dir, &args)
+                .unwrap_err()
+                .contains("existing file exceeds"),
+            "oversized current files must be rejected before staging"
+        );
+
+        args.path = "invalid.txt".to_string();
+        assert!(
+            execute_update_file(&root_dir, &args)
+                .unwrap_err()
+                .contains("valid UTF-8"),
+            "binary or invalid UTF-8 files must not be replaced as text"
+        );
+
         args.path = "notes.txt".to_string();
         args.content = "x".repeat(MAX_UPDATE_FILE_BYTES + 1);
         assert!(
@@ -4349,12 +4373,11 @@ mod tests {
         );
 
         assert_eq!(fs::read_to_string(directory.join("notes.txt")).unwrap(), "before");
-        assert_eq!(
+        assert!(
             fs::read_dir(&directory)
                 .unwrap()
                 .filter_map(Result::ok)
-                .count(),
-            2,
+                .all(|entry| !entry.file_name().to_string_lossy().starts_with(".xyloraq-update-")),
             "rejected updates must not leave a staging file"
         );
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
