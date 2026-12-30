@@ -3471,3 +3471,8 @@ Links:
 ## Đợt 2 — Agent + File Operations audit (30/12/2026)
 
 Đã tạo nhánh riêng `feature/agent-file-operations` dựa trên nhánh Phase 1 để làm song song, không làm thay đổi snapshot CI đang chạy của Phase 1. Audit source xác nhận Agent đã có list/read/search và create-file (write có permission + approval, không overwrite); chưa có update existing file, rename/move, delete, create directory hoặc diff/patch workflow. Các boundary hiện hữu gồm cap_std project-root directory capability, path validation, symlink/sensitive-path rejection, giới hạn kích thước và re-check permission khi claim execution. Kế hoạch Slice 2.1 là update existing file với expected SHA-256 (optimistic concurrency), approval + diff preview, kiểm tra lại hash/permission trước ghi và fail-safe khi atomic replacement không bảo đảm trên Windows. Chưa sửa production code; không được đánh dấu slice hoàn thành cho đến khi triển khai và test. Chi tiết: `docs/phase-2-agent-file-operations.md`.
+
+## Phase 1 Windows build result — 30/12/2026
+
+Windows build #52746364739 is now **success** on source commit `56ca79e472019d95e3c303e0d09844cef79bd670`. Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build, NSIS/MSI installers, SPDX SBOM, checksum manifest and artifact upload all passed. Uploaded artifact `Xyloraq-v1.0.0-Windows-Installers` (ID `18240200670`, 18,530,801 bytes, SHA-256 `a3e8a713b22e7b8711a28d6486fa84ac3dd3b10042cf2ac2a221334a54981971`). Installer provenance and two per-installer SBOM attestation steps were **skipped**, not successful; keep that release evidence gap explicit. Desktop E2E #52746614771 has compiled the WDIO-enabled Tauri binary and pinned EdgeDriver successfully but is still running the suite. Phase 1 is not accepted yet.
+
