@@ -662,9 +662,16 @@ pub async fn set_conversation_pinned(
     validate_id(&conversation_id, "conversation ID")?;
     let now = now_ms();
     let result = sqlx::query("UPDATE conversations SET pinned_at = CASE WHEN ? THEN COALESCE(pinned_at, ?) ELSE NULL END, updated_at = ? WHERE id = ?")
-        .bind(pinned).bind(now).bind(now).bind(conversation_id)
-        .execute(db.pool().await?).await.map_err(db_error)?;
-    if result.rows_affected() == 0 { return Err("Conversation not found.".to_string()); }
+        .bind(pinned)
+        .bind(now)
+        .bind(now)
+        .bind(conversation_id)
+        .execute(db.pool().await?)
+        .await
+        .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Conversation not found.".to_string());
+    }
     Ok(())
 }
 
@@ -747,13 +754,25 @@ pub async fn move_conversation_to_project(
     if let Some(project_id) = project_id.as_deref() {
         validate_id(project_id, "project ID")?;
         let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM projects WHERE id = ?")
-            .bind(project_id).fetch_one(pool).await.map_err(db_error)?;
-        if exists == 0 { return Err("The destination project no longer exists.".to_string()); }
+            .bind(project_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+        if exists == 0 {
+            return Err("The destination project no longer exists.".to_string());
+        }
     }
-    let result = sqlx::query("UPDATE conversations SET project_id = ?, updated_at = ? WHERE id = ?")
-        .bind(project_id).bind(now_ms()).bind(conversation_id)
-        .execute(pool).await.map_err(db_error)?;
-    if result.rows_affected() == 0 { return Err("Conversation not found.".to_string()); }
+    let result =
+        sqlx::query("UPDATE conversations SET project_id = ?, updated_at = ? WHERE id = ?")
+            .bind(project_id)
+            .bind(now_ms())
+            .bind(conversation_id)
+            .execute(pool)
+            .await
+            .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Conversation not found.".to_string());
+    }
     Ok(())
 }
 
@@ -927,7 +946,9 @@ pub async fn delete_conversation(
         .await
         .map_err(db_error)?;
     if result.rows_affected() == 0 {
-        return Err("Conversation not found or locked read-only. Unlock it before deleting.".to_string());
+        return Err(
+            "Conversation not found or locked read-only. Unlock it before deleting.".to_string(),
+        );
     }
     Ok(())
 }
@@ -954,21 +975,24 @@ pub async fn save_message(
     let now = now_ms();
     let pool = db.pool().await?;
     let mut transaction = pool.begin().await.map_err(db_error)?;
-    let conversation_state: Option<(Option<i64>, Option<i64>)> = sqlx::query_as(
-        "SELECT locked_at, archived_at FROM conversations WHERE id = ?",
-    )
-    .bind(&input.conversation_id)
-    .fetch_optional(&mut *transaction)
-    .await
-    .map_err(db_error)?;
+    let conversation_state: Option<(Option<i64>, Option<i64>)> =
+        sqlx::query_as("SELECT locked_at, archived_at FROM conversations WHERE id = ?")
+            .bind(&input.conversation_id)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(db_error)?;
     let Some((locked_at, archived_at)) = conversation_state else {
         return Err("Conversation not found.".to_string());
     };
     if locked_at.is_some() {
-        return Err("This conversation is locked read-only. Unlock it before sending messages.".to_string());
+        return Err(
+            "This conversation is locked read-only. Unlock it before sending messages.".to_string(),
+        );
     }
     if archived_at.is_some() {
-        return Err("This conversation is archived. Restore it before sending messages.".to_string());
+        return Err(
+            "This conversation is archived. Restore it before sending messages.".to_string(),
+        );
     }
 
     let result = sqlx::query(
@@ -1035,7 +1059,9 @@ pub async fn update_message(
         .await
         .map_err(db_error)?;
     if result.rows_affected() == 0 {
-        return Err("Message not found or its conversation is locked read-only/archived.".to_string());
+        return Err(
+            "Message not found or its conversation is locked read-only/archived.".to_string(),
+        );
     }
     Ok(())
 }
