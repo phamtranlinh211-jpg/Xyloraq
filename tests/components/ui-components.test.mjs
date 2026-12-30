@@ -46,7 +46,7 @@ const { addPromptAttachment, buildMessageWithPromptAttachments, stripPromptAttac
 const { isAwayFromLatest } = chatScroll;
 const { buildProviderHistory } = chatHistory;
 const agentJournal = await runtime.load("src/lib/agentJournal.ts");
-const { groupToolExecutionsByStep, describeToolExecution, formatToolExecutionElapsed, getAgentStepResultTone } = agentJournal;
+const { groupToolExecutionsByStep, describeToolExecution, formatToolExecutionElapsed, getAgentStepResultTone, buildWorkspaceTextDiff } = agentJournal;
 await runtime.load("src/lib/data.ts");
 const { default: PageEmptyState } = await runtime.load("src/components/PageEmptyState.tsx");
 const { default: SkeletonBlock } = await runtime.load("src/components/SkeletonBlock.tsx");
@@ -1132,8 +1132,22 @@ test("Agent file update approval previews the matched before and proposed conten
   assert.match(agentTasksPageSource, /result\.sha256\.toLowerCase\(\) === expectedSha256/);
   assert.match(agentTasksPageSource, /beforeContent/);
   assert.match(agentTasksPageSource, /Preview current and proposed file contents/);
+  assert.match(agentTasksPageSource, /buildWorkspaceTextDiff\\(preview\\.path/);
+  assert.match(agentTasksPageSource, /Bounded text diff/);
   assert.match(agentTasksPageSource, /MAX_FILE_APPROVAL_PREVIEW_CHARS = 12_000/);
   assert.match(agentTasksPageSource, /boundedFilePreview\(preview\.proposedContent\)/);
+});
+
+test("Agent file replacement diff is unified, bounded and reports truncated inputs", () => {
+  const diff = buildWorkspaceTextDiff("src/example.ts", "first\\nold value\\nlast", "first\\nnew value\\nlast");
+  assert.match(diff, /^--- a\\/src\\/example\\.ts/);
+  assert.match(diff, /\\n\\+\\+\\+ b\\/src\\/example\\.ts/);
+  assert.match(diff, /\\n-old value\\n\\+new value/);
+  assert.match(diff, /@@ -2,3 \\+2,3 @@/);
+  assert.equal(buildWorkspaceTextDiff("same.txt", "same", "same"), "No text changes are proposed.");
+  const bounded = buildWorkspaceTextDiff("large.txt", "a\\n".repeat(9000), "b\\n".repeat(9000), 256);
+  assert.match(bounded, /Current file preview truncated after 256 characters/);
+  assert.match(bounded, /Proposed file preview truncated after 256 characters/);
 });
 
 test("Agent step result summaries use a semantic tone from the persisted state", () => {
