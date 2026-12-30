@@ -1135,6 +1135,21 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.match(createdDirectory.summary, /Created new directory/);
   assert.match(createdDirectory.summary, /docs\/generated/);
 
+  const moved = describeToolExecution({
+    ...base,
+    toolName: "workspace.move_entry",
+    resultJson: JSON.stringify({
+      moved: true,
+      sourcePath: "src/old.ts",
+      destinationPath: "src/new.ts",
+      kind: "file",
+      replacedExistingEntry: false,
+    }),
+  });
+  assert.equal(moved.kind, "directory");
+  assert.equal(moved.title, "Move file or directory");
+  assert.equal(moved.summary, "Moved file · src/old.ts → src/new.ts");
+
   const searched = describeToolExecution({
     ...base,
     toolName: "workspace.search_text",
@@ -1169,6 +1184,13 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.equal(awaitingApproval.statusKey, "awaiting_approval");
   assert.equal(awaitingApproval.statusLabel, "Awaiting approval");
   assert.match(awaitingApproval.summary, /waiting for your approval/);
+});
+
+test("Agent move approval shows exact source and destination without overwrite", () => {
+  assert.match(agentTasksPageSource, /approval\.toolName !== "workspace\.move_entry"/);
+  assert.match(agentTasksPageSource, /Source: <code>\{preview\.sourcePath\}<\/code>/);
+  assert.match(agentTasksPageSource, /Destination: <code>\{preview\.destinationPath\}<\/code>/);
+  assert.match(agentTasksPageSource, /Existing destinations are never replaced or merged/);
 });
 
 test("Agent directory creation approval clearly describes its bounded filesystem impact", () => {
