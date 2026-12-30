@@ -1046,7 +1046,7 @@ test("Provider retry history replaces the failed turn without duplicating its pr
 });
 
 test("Agent approval E2E test uses Mocha's function context for per-test timeout", () => {
-  assert.match(desktopE2eSource, /denies and executes one-shot Agent file approvals without replaying completed actions", async function \(\) \{\s*this\.timeout\(45_000\)/);
+  assert.match(desktopE2eSource, /denies and executes one-shot Agent file approvals without replaying completed actions", async function \(\) \{\s*this\.timeout\(120_000\)/);
 });
 
 test("Desktop E2E exercises an approved hash-guarded existing-file update", () => {
