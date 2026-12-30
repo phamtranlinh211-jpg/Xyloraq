@@ -3568,3 +3568,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Manual Tauri E2E workflow has not been dispatched; the source suite is present but no native WebView2 journey/session is confirmed.
 - [ ] Windows visual/accessibility acceptance (window sizes, 100/125/150% DPI, forced colors, keyboard/screen reader, tooltips and motion/performance) remains open.
 - [ ] The installers are explicitly unsigned (`NotSigned` in `START-HERE.txt`); Authenticode signing, protected signing environment and clean-VM/update/recovery acceptance remain release blockers.
+
+### P7.3 Markdown parser source hardening (30/12/2026)
+
+- [x] Make reference-label normalization locale-independent so the same Markdown resolves consistently across Windows regional settings.
+- [x] Require thematic-break markers to use one consistent character (*, - or _) with at least three occurrences and optional spaces.
+- [x] Reuse the same thematic-break predicate in block-boundary detection and rendering so parsing and rendering cannot disagree.
+- [ ] Add focused regression fixtures and run the component/source checks in the later consolidated test pass; no runtime tests were run in this implementation pass.
+- [ ] Full CommonMark/GFM parity and native WebView2 visual review remain open.
