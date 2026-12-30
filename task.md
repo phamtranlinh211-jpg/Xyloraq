@@ -3853,3 +3853,5 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - Windows rename adapter now validates source leaf, destination leaf, and every opened parent component against the 255 UTF-16-code-unit component limit before native opens/rename; overlong names fail with a specific error rather than an opaque NTSTATUS/Win32 failure.
 
 - Windows path validation now enforces the 255 UTF-16-code-unit limit per component for all workspace operations. Move/rename descendant checks compare path components case-insensitively on Windows, preventing case-variant paths from bypassing the directory self-descendant guard while still allowing same-depth case-only renames.
+
+- Recovery UI now shows the number of listed items, warns when the 100-item capacity is reached, and provides a copy-ID action with success/failure feedback; restore still goes through the Agent's explicit approval flow.
