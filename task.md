@@ -3726,3 +3726,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Root log có cảnh báo lặp lại `Tauri plugin not available`, WDIO service không lấy được window state/focus; các bước UI sau đó timeout/cascade-fail. Binary build và EdgeDriver setup đều thành công.
 - [x] Tìm thấy bootstrap đã import plugin nhưng chỉ await dynamic import; đã bổ sung await `waitForInit()` trong nhánh E2E-only.
 - [ ] Dispatch/chạy lại manual E2E và xác nhận bridge hoạt động, rồi kiểm tra lại toàn bộ journeys/screenshot.
+
+
+## Đợt 2 — Slice 2.1 source audit follow-up (30/12/2026)
+
+- [x] Rà soát lại luồng `workspace.read_file` và phát hiện TOCTOU: metadata pre-check không follow symlink nhưng lần `open()` sau đó có thể follow nếu final path component bị thay thế giữa hai thao tác.
+- [x] Sửa `src-tauri/src/agent.rs`: mở final component bằng `OpenOptionsFollowExt` + `FollowSymlinks::No`, sau đó kiểm tra regular-file và kích thước từ metadata của handle đã mở.
+- [ ] Chưa chạy Rust tests/build/source guards theo yêu cầu hiện tại; đưa xác minh thay đổi này vào Đợt 6.
+- [ ] Tiếp tục source audit các workspace tools còn lại, đặc biệt race ở `search_text` và giới hạn filesystem traversal; chưa mở rộng Slice 2.2 cho đến khi hoàn tất rà soát các primitive an toàn.
