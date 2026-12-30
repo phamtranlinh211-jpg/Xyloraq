@@ -3076,3 +3076,12 @@ Composer textarea được cho tự tăng theo lượng nội dung khi nhập: g
 ## P7 — Implementation slice: loose lists and nested block continuations (30/12/2026)
 
 Markdown renderer được mở rộng để không tách paragraph tiếp nối và blockquote ra khỏi list item. Hỗ trợ blank lines giữa các item cùng cấp, indented continuation paragraphs và nested blockquotes; các reference links đã định nghĩa ở message vẫn dùng được trong block lồng. Đã thêm regression test cho continuation paragraph, nested quote, reference URL và đoạn văn top-level sau list. Vẫn giữ raw HTML inert/escaped; còn các góc CommonMark/GFM khác và malformed-input coverage rộng hơn.
+
+
+## P7 — Implementation slice: Work mode menu keyboard behavior (30/12/2026)
+
+Work mode menu được làm rõ semantics và bàn phím. Ask là mode duy nhất gửi message thông thường. Plan và Agent là navigation entries mở Tasks planner / approval-gated Agent runtime, không đổi mode chat; Goal vẫn disabled. Trigger khai báo aria-haspopup=menu, popup có role=menu và accessible name, từng option có role=menuitem/tabIndex -1. ArrowUp/Down di chuyển và wrap qua option được bật, Home/End nhảy đầu/cuối, Escape đóng và trả focus về trigger, Tab đóng menu để focus tự nhiên đi tiếp. Mục Goal disabled không xuất hiện trong danh sách focus.
+
+Logic tính vị trí focus được tách thành workModeMenu.ts và dùng chung cho workspace action menu; unit tests bao phủ routing options, empty list, first/last wrap, Home/End, invalid active index và non-navigation key.
+
+**Chưa xác minh:** popup overflow/placement, focus behavior và screen reader trên Windows WebView2 thực tế; cần native acceptance run và keyboard journey.

@@ -2898,9 +2898,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Build a grouped, scrollable plus menu using only real Xyloraq actions: Import local files, Browse Library, Projects, Tasks, Terminal, Computer Control, Integrations/Skills and AI providers.
 - [x] Implement native file selection and a bounded prompt-context pipeline; file chips appear only after the native reader confirms the file and context limits.
 - [ ] Keep model picker searchable; show reasoning controls only when supported by the selected model adapter.
-- [ ] Distinguish current Ask chat mode from Plan/Agent navigation to Tasks until those become real chat execution modes.
+- [x] Distinguish current Ask chat mode from Plan/Agent navigation to Tasks until those become real chat execution modes; Plan/Agent are navigation entries, not alternate chat modes.
 - [x] Implement menu keyboard movement (ArrowUp/Down, Home/End), Escape focus return, Tab dismissal and outside-pointer dismissal.
-- [ ] Add automated interaction tests and verify menu focus/overflow/disabled/error states in the Windows desktop UI.
+- [x] Add unit coverage for mode mapping and shared ArrowUp/Down/Home/End menu navigation, including wrap-around and disabled-option exclusion.
+- [ ] Verify menu focus/overflow/disabled/error states in the Windows desktop UI.
 
 ### P7.5 — Structured operation/result cards
 - [x] Add structured Agent execution result cards for native file create/read, directory listing, project search and MCP journal records; derive summaries/status solely from SQLite-backed tool executions.
@@ -3204,3 +3205,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Parse indented continuation paragraphs as child blocks of their preceding list item.
 - [x] Keep indented blockquotes inside list items and pass inherited reference-link definitions into nested block renderers.
 - [x] Added regression coverage for loose paragraphs, nested blockquotes, references inside list continuations and the following top-level paragraph.
+
+
+### P7 implementation log — Work mode menu keyboard behavior (30/12/2026)
+
+- [x] Extracted Work mode menu metadata so Plan and Agent are explicitly non-chat menu actions that navigate to Tasks; Ask remains the only live chat mode and Goal remains disabled.
+- [x] Added accessible menu semantics and trigger relationship to the mode selector.
+- [x] Added ArrowUp/Down wrap-around, Home/End, Escape focus return and Tab dismissal; disabled Goal is excluded from the focusable menu item set.
+- [x] Reused the same tested focus-index helper in the grouped workspace action menu.
+- [x] Added unit tests for Work mode routing and the keyboard index algorithm.
+- [ ] Native WebView2 menu focus, popup overflow and screen reader review remain open.

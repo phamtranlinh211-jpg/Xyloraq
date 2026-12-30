@@ -23,6 +23,8 @@ const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const chatHistory = await runtime.load("src/lib/chatHistory.ts");
 const chatScroll = await runtime.load("src/lib/chatScroll.ts");
 const composerSizing = await runtime.load("src/lib/composerSizing.ts");
+const workModeMenu = await runtime.load("src/lib/workModeMenu.ts");
+const { getNextMenuFocusIndex, workModeMenuOptions } = workModeMenu;
 const { getComposerTextareaLayout } = composerSizing;
 const mcpServerSearch = await runtime.load("src/lib/mcpServerSearch.ts");
 const promptAttachmentTools = await runtime.load("src/lib/promptAttachments.ts");
@@ -471,6 +473,32 @@ test("Chat scroll-to-latest threshold avoids flicker and rejects invalid metrics
   assert.equal(isAwayFromLatest(1200, 850, 300, -1), false);
   assert.equal(isAwayFromLatest(Number.NaN, 0, 0), false);
   assert.equal(isAwayFromLatest(1200, Number.POSITIVE_INFINITY, 300), false);
+});
+
+test("Work mode menu keeps Ask distinct from Plan/Agent Tasks navigation", () => {
+  assert.deepEqual(
+    workModeMenuOptions.map(({ name, available, actionPage }) => ({ name, available, actionPage })),
+    [
+      { name: "Ask", available: true, actionPage: undefined },
+      { name: "Plan", available: false, actionPage: "tasks" },
+      { name: "Agent", available: false, actionPage: "tasks" },
+      { name: "Goal", available: false, actionPage: undefined },
+    ],
+  );
+});
+
+test("Work mode and workspace menus navigate enabled items with arrows, Home and End", () => {
+  assert.equal(getNextMenuFocusIndex(0, -1, "ArrowDown"), null);
+  assert.equal(getNextMenuFocusIndex(3, -1, "ArrowDown"), 0);
+  assert.equal(getNextMenuFocusIndex(3, 0, "ArrowDown"), 1);
+  assert.equal(getNextMenuFocusIndex(3, 2, "ArrowDown"), 0);
+  assert.equal(getNextMenuFocusIndex(3, -1, "ArrowUp"), 2);
+  assert.equal(getNextMenuFocusIndex(3, 0, "ArrowUp"), 2);
+  assert.equal(getNextMenuFocusIndex(3, 1, "ArrowUp"), 0);
+  assert.equal(getNextMenuFocusIndex(3, 2, "Home"), 0);
+  assert.equal(getNextMenuFocusIndex(3, 0, "End"), 2);
+  assert.equal(getNextMenuFocusIndex(3, 8, "ArrowDown"), 0);
+  assert.equal(getNextMenuFocusIndex(3, -1, "Enter"), null);
 });
 
 test("Composer textarea grows to its content and caps internal scrolling", () => {

@@ -23,6 +23,7 @@ import { starterPrompts } from "../lib/data";
 import MarkdownContent from "./MarkdownContent";
 import { isAwayFromLatest } from "../lib/chatScroll";
 import { getComposerTextareaLayout } from "../lib/composerSizing";
+import { getNextMenuFocusIndex, workModeMenuOptions } from "../lib/workModeMenu";
 import type { AiModel, AttachmentPreview, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
 import { stripPromptAttachmentMarkup } from "../lib/promptAttachments";
 
@@ -56,12 +57,7 @@ const promptIcons: Record<string, LucideIcon> = {
   workflow: Workflow,
 };
 
-const modes: { name: WorkMode; description: string; available: boolean; actionPage?: Page }[] = [
-  { name: "Ask", description: "Send a normal model conversation", available: true },
-  { name: "Plan", description: "Create a persistent task and generate a reviewable plan in Tasks", available: false, actionPage: "tasks" },
-  { name: "Agent", description: "Run a bounded, approval-gated Agent task in Tasks", available: false, actionPage: "tasks" },
-  { name: "Goal", description: "Goal orchestration is not available in this release", available: false },
-];
+const modes = workModeMenuOptions;
 
 export default function ChatWorkspace({
   messages,
@@ -449,20 +445,11 @@ export default function ChatWorkspace({
                         setActionMenuOpen(false);
                         return;
                       }
-                      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-                      const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
-                      if (!items.length) return;
-                      event.preventDefault();
+                      const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not([disabled])'));
                       const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
-                      const nextIndex = event.key === "Home"
-                        ? 0
-                        : event.key === "End"
-                          ? items.length - 1
-                          : currentIndex < 0
-                            ? (event.key === "ArrowUp" ? items.length - 1 : 0)
-                            : event.key === "ArrowDown"
-                              ? (currentIndex + 1) % items.length
-                              : (currentIndex - 1 + items.length) % items.length;
+                      const nextIndex = getNextMenuFocusIndex(items.length, currentIndex, event.key);
+                      if (nextIndex === null) return;
+                      event.preventDefault();
                       items[nextIndex]?.focus();
                     }}
                   >
@@ -574,6 +561,7 @@ export default function ChatWorkspace({
                   type="button"
                   className={`selector-button mode-selector ${modeMenuOpen ? "selector-open" : ""}`}
                   aria-label={`Work mode: ${mode}`}
+                  aria-haspopup="menu"
                   aria-expanded={modeMenuOpen}
                   aria-controls="xyloraq-mode-menu"
                   onClick={() => { setModeMenuOpen(!modeMenuOpen); setModelMenuOpen(false); }}
@@ -587,19 +575,34 @@ export default function ChatWorkspace({
                     ref={modeMenuRef}
                     id="xyloraq-mode-menu"
                     className="popover-menu mode-menu"
+                    role="menu"
+                    aria-label="Work mode and Tasks navigation"
                     onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
                       if (event.key === "Escape") {
                         event.preventDefault();
                         setModeMenuOpen(false);
                         modeSelectorRef.current?.focus();
+                        return;
                       }
+                      if (event.key === "Tab") {
+                        setModeMenuOpen(false);
+                        return;
+                      }
+                      const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not([disabled])'));
+                      const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+                      const nextIndex = getNextMenuFocusIndex(items.length, currentIndex, event.key);
+                      if (nextIndex === null) return;
+                      event.preventDefault();
+                      items[nextIndex]?.focus();
                     }}
                   >
-                    <div className="popover-heading">Work mode</div>
+                    <div className="popover-heading" role="presentation">Work mode &amp; Tasks</div>
                     {modes.map((item) => (
                       <button
                         key={item.name}
                         type="button"
+                        role="menuitem"
+                        tabIndex={-1}
                         disabled={!item.available && !item.actionPage}
                         className={`popover-option ${mode === item.name ? "selected" : ""} ${!item.available && !item.actionPage ? "disabled-option" : ""} ${item.actionPage ? "navigation-option" : ""}`}
                         onClick={() => {
@@ -618,7 +621,7 @@ export default function ChatWorkspace({
                         {item.available ? mode === item.name && <span className="option-check">✓</span> : item.actionPage ? <span className="planned-tag">Open Tasks</span> : <span className="planned-tag">Planned</span>}
                       </button>
                     ))}
-                    <div className="mode-safety-note"><ShieldCheck size={14} /> Modes do not grant extra system permissions.</div>
+                    <div className="mode-safety-note"><ShieldCheck size={14} /> Ask sends chat messages. Plan and Agent open Tasks.</div>
                   </div>
                 )}
               </div>
