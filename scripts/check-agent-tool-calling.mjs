@@ -141,8 +141,9 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(updateExecutor, 'sha256_hex')
     && has(updateExecutor, 'expected_sha256')
     && has(updateExecutor, 'latest_sha256 != expected_sha256')
-    && has(updateTargetReader, 'symlink_metadata')
-    && has(updateTargetReader, 'file_type().is_symlink()')
+    && has(updateTargetReader, 'follow(FollowSymlinks::No)')
+    && has(updateTargetReader, 'open_with(file_name, &options)')
+    && has(updateTargetReader, 'file.metadata()')
     && has(updateTargetReader, 'MAX_FILE_READ_BYTES')
     && has(updateTargetReader, 'std::str::from_utf8')
     && has(executor, 'claim_project_tool_execution')
@@ -302,7 +303,7 @@ if (has(process.argv, '--self-test')) {
     ['remove size bound from existing-file updates', { ...fixture, agent: fixture.agent.replace('if parsed.content.len() > MAX_UPDATE_FILE_BYTES {', 'if false {') }],
     ['remove update-file from the writable catalog', { ...fixture, agent: fixture.agent.replace('"name": "workspace.update_file"', '"name": "workspace.read_file"') }],
     ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\.update_file"[\s\S]*?"requiresApproval": )true/, '$1false') }],
-    ['remove update-file target validation', { ...fixture, agent: fixture.agent.replace('metadata.file_type().is_symlink()', 'false') }],
+    ['allow update-file to follow target symlinks', { ...fixture, agent: fixture.agent.replace('options.read(true).follow(FollowSymlinks::No);', 'options.read(true);') }],
     ['allow revoking write permission during update', { ...fixture, agent: fixture.agent.replaceAll("'workspace.create_file', 'workspace.update_file'", "'workspace.create_file'") }],
     ['remove write permission check', { ...fixture, agent: fixture.agent.replace('if !permissions.write_access {', 'if false {') }],
     ['claim execution without approval', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
