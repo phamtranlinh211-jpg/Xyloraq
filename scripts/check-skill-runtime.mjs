@@ -84,9 +84,9 @@ export function validateSkillRuntime({ skills, agent, migration, storage, readme
     && /agent_run_id\s+TEXT REFERENCES agent_runs/.test(migration)
     && has(migration, 'content_hash') && has(migration, 'idx_agent_skill_activations_run'),
   'Migration 0008 must retain a run-linked Skill activation audit without storing the full instruction body.');
-  check(has(storage, 'LATEST_SCHEMA_VERSION: i64 = 9')
+  check(has(storage, 'LATEST_SCHEMA_VERSION: i64 = 10')
     && has(storage, 'agent_skill_activations')
-    && has(storage, '6 | 7 =>') && has(storage, '8 =>') && has(storage, '9 =>'),
+    && has(storage, '6 | 7 =>') && has(storage, '8 =>') && has(storage, '9 =>') && has(storage, '10 =>'),
   'Database restore validation must recognize schema 8 while preserving support for schema 6 and 7 backups.');
 
   const docs = [
@@ -129,7 +129,7 @@ if (has(process.argv, '--self-test')) {
     ['omit run cancellation from tool decision', { ...fixture, agent: fixture.agent.replace(/&prompt,\s*cancellation\.clone\(\)/, '&prompt, None') }],
     ['record activation after task leaves planning', { ...fixture, skills: fixture.skills.replace("SELECT COUNT(*) FROM agent_tasks WHERE id = ? AND status = 'planning'", "SELECT COUNT(*) FROM agent_tasks WHERE id = ?") }],
     ['record activation after trust is revoked', { ...fixture, skills: fixture.skills.replace('trusted = 1 AND enabled = 1 AND source_path = ? AND content_hash = ?', 'source_path = ? AND content_hash = ?') }],
-    ['break schema version migration gate', { ...fixture, storage: fixture.storage.replace('LATEST_SCHEMA_VERSION: i64 = 9', 'LATEST_SCHEMA_VERSION: i64 = 7') }],
+    ['break schema version migration gate', { ...fixture, storage: fixture.storage.replace('LATEST_SCHEMA_VERSION: i64 = 10', 'LATEST_SCHEMA_VERSION: i64 = 7') }],
   ];
   const baseline = validateSkillRuntime(fixture);
   if (baseline.length) throw new Error(`Current Skills Runtime source rejected: ${baseline.join('; ')}`);
