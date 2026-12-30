@@ -45,9 +45,10 @@ Do not add arbitrary shell execution as a shortcut. Do not allow the model to si
 
 ### Slice 2.2 — File/folder create and move
 
-- Add create-directory and rename/move only after Slice 2.1 safety primitives are proven.
-- Keep operations inside the project root and reject symlink/reparse-point traversal.
-- Require per-action approval and destination conflict checks.
+- [x] Add approved project directory creation, with no implicit parent creation and no replacement/merge of an existing entry.
+- [ ] Add rename/move for files and folders, including source/destination no-follow traversal and race-safe destination collision protection.
+- [ ] Keep operations inside the project root and reject symlink/reparse-point traversal.
+- [ ] Require per-action approval and destination conflict checks.
 
 ### Slice 2.3 — Delete with recovery
 
@@ -128,3 +129,15 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [x] Completed the current Slice 2.1 source audit without running tests/build, as requested.
 - [ ] Slice 2.1 is not accepted yet: Windows replacement semantics, ACL behavior and the final hash-check-to-rename race remain explicit Đợt 6 gates.
 - [ ] Begin Slice 2.2 implementation now: add project-scoped directory creation and file/folder move with per-action approval, no-follow parent traversal and destination conflict protection.
+
+
+### Slice 2.2 implementation log (30/12/2026)
+
+- [x] Added `workspace.create_directory` to the write-permission-filtered Agent tool catalog. It always requires explicit approval.
+- [x] Proposal and execution both validate normalized project-relative paths and block sensitive locations.
+- [x] Execution opens the existing parent through the project-root directory capability and creates exactly one directory level. It does not follow parent symlinks, create missing parents implicitly, or replace/merge an existing entry.
+- [x] Updated permission revocation and atomic execution-claim checks so directory creation is treated as a write action.
+- [x] Added Rust source regression coverage for successful creation, duplicate destination rejection and missing-parent rejection.
+- [ ] Implement file/folder move and rename with destination collision protection before considering Slice 2.2 complete.
+- [ ] Add frontend approval/preview presentation for the new action and move action.
+- [ ] Keep all runtime and Windows checks deferred to Đợt 6.
