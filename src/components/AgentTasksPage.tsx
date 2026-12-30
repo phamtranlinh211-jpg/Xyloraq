@@ -32,9 +32,67 @@ import type {
   AgentTaskDetail,
   AgentTaskSummary,
   ToolApprovalRecord,
+  ToolExecutionRecord,
 } from "../lib/agentTypes";
 
 const MAX_AGENT_ACTIONS_PER_RUN = 5;
+const MAX_FILE_APPROVAL_PREVIEW_CHARS = 12_000;
+
+interface WorkspaceUpdatePreview {
+  path: string;
+  expectedSha256: string;
+  beforeContent: string | null;
+  proposedContent: string;
+}
+
+function getWorkspaceUpdatePreview(
+  approval: ToolApprovalRecord,
+  executions: ToolExecutionRecord[],
+): WorkspaceUpdatePreview | null {
+  if (approval.toolName !== "workspace.update_file") return null;
+  try {
+    const args = JSON.parse(approval.argumentsJson) as Record<string, unknown>;
+    if (
+      typeof args.path !== "string"
+      || typeof args.expectedSha256 !== "string"
+      || typeof args.content !== "string"
+    ) return null;
+
+    const path = args.path.replaceAll("\\\\", "/");
+    const expectedSha256 = args.expectedSha256.toLowerCase();
+    const matchingRead = [...executions].reverse().find((execution) => {
+      if (execution.toolName !== "workspace.read_file" || execution.status !== "succeeded" || !execution.resultJson) return false;
+      try {
+        const result = JSON.parse(execution.resultJson) as Record<string, unknown>;
+        return typeof result.relativePath === "string"
+          && result.relativePath.replaceAll("\\\\", "/") === path
+          && typeof result.sha256 === "string"
+          && result.sha256.toLowerCase() === expectedSha256;
+      } catch {
+        return false;
+      }
+    });
+    let beforeContent: string | null = null;
+    if (matchingRead?.resultJson) {
+      const result = JSON.parse(matchingRead.resultJson) as Record<string, unknown>;
+      if (typeof result.content === "string") beforeContent = result.content;
+    }
+    return {
+      path,
+      expectedSha256,
+      beforeContent,
+      proposedContent: args.content,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function boundedFilePreview(value: string): string {
+  return value.length > MAX_FILE_APPROVAL_PREVIEW_CHARS
+    ? `${value.slice(0, MAX_FILE_APPROVAL_PREVIEW_CHARS)}\\n… Preview truncated at 12,000 characters.`
+    : value;
+}
 
 interface AgentTasksPageProps {
   projects: ProjectRecord[];
@@ -419,7 +477,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
         <PageHeading
           eyebrow="AGENT RUNTIME"
           title="Tasks"
-          description="Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation always requires explicit approval."
+          description="Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation or replacement always requires explicit approval."
         />
 
         {!selectedTask ? (
@@ -565,6 +623,21 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                     <div className="task-approval-icon"><ShieldCheck size={17} /></div>
                     <div className="task-approval-copy"><strong>{approval.summary}</strong><small>{approval.toolName}</small>
                       <details className="approval-details"><summary>Review exact action arguments</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(approval.argumentsJson), null, 2); } catch { return "Arguments could not be formatted."; } })()}</pre></details>
+                      {(() => {
+                        const preview = getWorkspaceUpdatePreview(approval, selectedTask.toolExecutions);
+                        if (!preview) return null;
+                        return (
+                          <details className="approval-details">
+                            <summary>Preview current and proposed file contents</summary>
+                            <p>Path: <code>{preview.path}</code></p>
+                            <p>Expected current SHA-256: <code>{preview.expectedSha256}</code></p>
+                            {preview.beforeContent === null
+                              ? <p>The matching read snapshot is not available in this task history. The backend will still verify the expected SHA-256 before replacing the file.</p>
+                              : <><strong>Current version</strong><pre>{boundedFilePreview(preview.beforeContent)}</pre></>}
+                            <strong>Proposed replacement</strong><pre>{boundedFilePreview(preview.proposedContent)}</pre>
+                          </details>
+                        );
+                      })()}
                     </div>
                     <button className="secondary-button" type="button" disabled={!!busyAction || toolTurnInFlight} onClick={() => void resolveApproval(approval, false)}><X size={13} /> Deny</button>
                     <button className="primary-button" type="button" disabled={!!busyAction || toolTurnInFlight} onClick={() => void resolveApproval(approval, true)}><Check size={13} /> Approve & run</button>
