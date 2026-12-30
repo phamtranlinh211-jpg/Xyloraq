@@ -6230,6 +6230,7 @@ dependencies = [
  "portable-pty",
  "reqwest",
  "rfd",
+ "rustix",
  "rmcp",
  "serde",
  "serde_json",
