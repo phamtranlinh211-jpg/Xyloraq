@@ -3262,3 +3262,8 @@ Da doi paragraph renderer: newline thong thuong duoc noi bang khoang trang; hai 
 ## P7.8 — Sua motion cho message actions (30/12/2026)
 
 Da go bo animation message-action-in gan o selector co so, vi fill-mode forwards co the giu opacity 1 sau mount va lam cac nut an hien len ngoai y muon. Message actions hien van an mac dinh va chi fade/translate khi hover hoac keyboard focus; touch/coarse pointer tiep tuc hien action. Motion CSS contract da duoc cap nhat; native WebView2 visual review con mo.
+
+
+## P7.9 — Pin EdgeDriver theo dung WebView2 tren runner Windows (30/12/2026)
+
+Da sua workflow manual Tauri E2E: doc version WebView2, tai dung EdgeDriver version qua endpoint co version tren msedgedriver.microsoft.com, kiem tra `msedgedriver.exe --version`, chen folder driver da xac minh vao PATH va kiem tra lai lenh se duoc resolve. WDIO khong tu auto-download driver khac nua. Them source contract de giu workflow manual-only va pin driver. Chua dispatch workflow nen chua xac nhan tao duoc desktop session hay chay E2E journeys.

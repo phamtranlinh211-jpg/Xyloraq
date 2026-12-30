@@ -35,8 +35,8 @@ export const config = {
         driverProvider: "external",
         appBinaryPath,
         autoInstallTauriDriver: true,
-        autoDownloadEdgeDriver: true,
-        edgeDriverVersion: process.env.EDGEDRIVER_VERSION,
+        // The manual workflow prepends and verifies the exact driver before WDIO starts.
+        autoDownloadEdgeDriver: false,
         captureBackendLogs: false,
         captureFrontendLogs: false,
         logLevel: "warn",

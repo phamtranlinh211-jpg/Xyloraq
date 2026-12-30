@@ -52,7 +52,7 @@ jobs:
       - name: Build the Windows Tauri application binary
         run: cargo build --locked --manifest-path src-tauri/Cargo.toml
 
-      - name: Resolve matching WebView2 EdgeDriver version
+      - name: Download and pin the matching WebView2 EdgeDriver
         shell: pwsh
         run: |
           $programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
@@ -79,7 +79,40 @@ jobs:
           if ($driverVersion -notmatch "^\d+\.\d+\.\d+\.\d+$") {
             throw "Invalid detected Edge/WebView2 version: $driverVersion"
           }
-          "EDGEDRIVER_VERSION=$driverVersion" >> $env:GITHUB_ENV
+
+          $driverRoot = Join-Path $env:RUNNER_TEMP "xyloraq-msedgedriver"
+          $archivePath = Join-Path $env:RUNNER_TEMP "xyloraq-msedgedriver.zip"
+          New-Item -ItemType Directory -Path $driverRoot -Force | Out-Null
+          $downloadUri = "https://msedgedriver.microsoft.com/$driverVersion/edgedriver_win64.zip"
+          Write-Host "Downloading exact EdgeDriver build from $downloadUri"
+          Invoke-WebRequest -Uri $downloadUri -OutFile $archivePath
+          Expand-Archive -LiteralPath $archivePath -DestinationPath $driverRoot -Force
+
+          $driver = Get-ChildItem -LiteralPath $driverRoot -Filter "msedgedriver.exe" -File -Recurse |
+            Select-Object -First 1
+          if (-not $driver) { throw "The downloaded EdgeDriver archive did not contain msedgedriver.exe." }
+
+          $versionOutput = (& $driver.FullName --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch [regex]::Escape($driverVersion)) {
+            throw "Downloaded EdgeDriver does not match WebView2. Expected $driverVersion; got: $versionOutput"
+          }
+
+          Write-Host "Pinned EdgeDriver: $versionOutput"
+          Add-Content -Path $env:GITHUB_PATH -Value $driver.DirectoryName
+          Add-Content -Path $env:GITHUB_ENV -Value "EDGEDRIVER_VERSION=$driverVersion"
+
+      - name: Verify the pinned EdgeDriver is first on PATH
+        shell: pwsh
+        run: |
+          $expectedVersion = $env:EDGEDRIVER_VERSION
+          $driverCommand = Get-Command "msedgedriver.exe" -ErrorAction Stop
+          $driverPath = $driverCommand.Source
+          $versionOutput = (& $driverPath --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch [regex]::Escape($expectedVersion)) {
+            throw "PATH resolved an unexpected EdgeDriver. Expected $expectedVersion; got $versionOutput at $driverPath"
+          }
+          Write-Host "Using $driverPath"
+          Write-Host $versionOutput
 
       - name: Run the manually requested desktop E2E suite
         run: npm run test:e2e

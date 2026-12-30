@@ -3481,3 +3481,14 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Kept the shared opacity/transform transitions so actions reveal only on hover or keyboard focus; coarse-pointer rules still keep controls visible.
 - [x] Removed the obsolete keyframes and updated motion contracts to protect transition-only reveal.
 - [ ] Native WebView2 hover/focus, touch behavior and reduced-motion visual review remain open.
+
+
+### P7.9 Manual Tauri E2E EdgeDriver pinning (30/12/2026)
+
+- [x] Resolve the installed Evergreen WebView2 runtime version (or the installed Edge fallback) on the Windows runner.
+- [x] Download the exact x64 EdgeDriver build from Microsoft's current `msedgedriver.microsoft.com` versioned endpoint.
+- [x] Verify `msedgedriver.exe --version` against the detected four-part runtime version before adding it to PATH.
+- [x] Prepend the private runner-temp driver directory to GitHub Actions PATH and verify command resolution in the next step.
+- [x] Disable WDIO's independent driver auto-download so it cannot select a different preinstalled version.
+- [x] Add a component/source contract for the manual-only workflow and verified PATH behavior.
+- [ ] Dispatch the manual Tauri E2E workflow and confirm the app session starts with the pinned driver; all journeys and screenshots remain unverified until that run completes.

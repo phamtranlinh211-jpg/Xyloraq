@@ -7,6 +7,8 @@ import { createTsxRuntime } from "../helpers/tsxRuntime.mjs";
 
 const runtime = await createTsxRuntime();
 const terminalWorkspaceSource = await readFile(new URL("../../src/components/TerminalWorkspace.tsx", import.meta.url), "utf8");
+const tauriE2eWorkflowSource = await readFile(new URL("../../.github/workflows/tauri-e2e.yml", import.meta.url), "utf8");
+const tauriWdioConfigSource = await readFile(new URL("../../wdio.tauri.conf.mjs", import.meta.url), "utf8");
 const pluginsPanelSource = await readFile(new URL("../../src/components/PluginsPanel.tsx", import.meta.url), "utf8");
 const libraryPageSource = await readFile(new URL("../../src/components/LibraryPage.tsx", import.meta.url), "utf8");
 const computerControlPanelSource = await readFile(new URL("../../src/components/ComputerControlPanel.tsx", import.meta.url), "utf8");
@@ -80,6 +82,16 @@ test("MCP server search filters by name, executable and transport without inspec
   assert.deepEqual(filterMcpServers(servers, "github-mcp"), [servers[1]]);
   assert.deepEqual(filterMcpServers(servers, "HTTP"), [servers[2]]);
   assert.deepEqual(filterMcpServers(servers, "private-token-value"), []);
+});
+
+test("Manual Tauri E2E pins an exact WebView2-matched EdgeDriver on PATH", () => {
+  assert.match(tauriE2eWorkflowSource, /workflow_dispatch:/);
+  assert.match(tauriE2eWorkflowSource, /https:\/\/msedgedriver\.microsoft\.com\/\$driverVersion\/edgedriver_win64\.zip/);
+  assert.match(tauriE2eWorkflowSource, /Add-Content -Path \$env:GITHUB_PATH -Value \$driver\.DirectoryName/);
+  assert.match(tauriE2eWorkflowSource, /Get-Command "msedgedriver\.exe"/);
+  assert.match(tauriE2eWorkflowSource, /versionOutput -notmatch \[regex\]::Escape\(\$expectedVersion\)/);
+  assert.match(tauriWdioConfigSource, /autoDownloadEdgeDriver: false/);
+  assert.doesNotMatch(tauriWdioConfigSource, /edgeDriverVersion:/);
 });
 
 test("Terminal project-check results expose native outcome, duration, truncation and output states", () => {
