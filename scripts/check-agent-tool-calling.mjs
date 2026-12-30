@@ -296,7 +296,7 @@ if (has(process.argv, '--self-test')) {
     ['remove hash guard from existing-file updates', { ...fixture, agent: fixture.agent.replace('validate_sha256(&parsed.expected_sha256)?;', 'let _ = &parsed.expected_sha256;') }],
     ['remove size bound from existing-file updates', { ...fixture, agent: fixture.agent.replace('if parsed.content.len() > MAX_UPDATE_FILE_BYTES {', 'if false {') }],
     ['remove update-file from the writable catalog', { ...fixture, agent: fixture.agent.replace('"name": "workspace.update_file"', '"name": "workspace.read_file"') }],
-    ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\\.update_file"[\\s\\S]*?"requiresApproval": )true/, '$1false') }],
+    ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\.update_file"[\s\S]*?"requiresApproval": )true/, '$1false') }],
     ['remove update-file target validation', { ...fixture, agent: fixture.agent.replace('metadata.file_type().is_symlink()', 'false') }],
     ['remove write permission check', { ...fixture, agent: fixture.agent.replace('if !permissions.write_access {', 'if false {') }],
     ['claim execution without approval', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
