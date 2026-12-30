@@ -120,6 +120,7 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 
 - [x] Hardened `workspace.list_directory` to skip non-UTF-8 entry names rather than returning a lossy path that could later resolve to a different sibling during a model-proposed operation.
 - [x] The same original-name rule is now applied consistently by directory listing and text search.
+- [x] Added a Unix regression test that creates a non-UTF-8 filename and verifies the listing omits it rather than returning a lossy path.
 - [ ] Runtime and platform verification remain deferred to Đợt 6.
 
 ### Transition to Slice 2.2
