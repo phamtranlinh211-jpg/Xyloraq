@@ -3655,3 +3655,19 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Manual Tauri E2E workflow has not been dispatched; the source suite is present but no native WebView2 journey/session is confirmed.
 - [ ] Windows visual/accessibility acceptance (window sizes, 100/125/150% DPI, forced colors, keyboard/screen reader, tooltips and motion/performance) remains open.
 - [ ] The installers are explicitly unsigned (`NotSigned` in `START-HERE.txt`); Authenticode signing, protected signing environment and clean-VM/update/recovery acceptance remain release blockers.
+
+## Phase 1 — pending CI follow-up after WDIO harness integration (30/12/2026)
+
+- [x] WDIO native Rust plugin is optional behind the `wdio` Cargo feature and registered only in E2E builds.
+- [x] Frontend WDIO bridge is loaded only when `VITE_XYLORAQ_WDIO=true`.
+- [x] E2E-only Tauri capability is isolated from the normal `default` capability.
+- [x] E2E suite uses `browser.tauri.execute` for native IPC.
+- [x] Quality #52746364741 passed.
+- [x] Windows build #52746364739 passed Rustfmt, Rust tests, Clippy, component tests and TypeScript/Vite build.
+- [~] Windows installer packaging / SBOM / artifact upload: still running; not accepted yet.
+- [~] Desktop E2E #52746614771: Tauri binary and EdgeDriver setup passed; actual suite is running but its final result is not available yet. The active step's log endpoint currently returns BlobNotFound, so do not infer pass/fail.
+- [ ] Review E2E result and fix any reproducible test/application failures.
+- [ ] Complete Windows installer workflow and inspect uploaded artifacts if it succeeds.
+- [ ] Perform manual WebView2 UI/accessibility review.
+- [ ] Only after Phase 1 gates pass, proceed to Phase 2. Do not merge PR #11 without explicit approval.
+
