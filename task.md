@@ -3848,4 +3848,4 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Serialize delete/restore qua mutex trong process để hai Agent task đồng thời không thể cùng chiếm slot cuối.
 - [x] Journal recovery-list chỉ hiển thị số mục là thành công khi execution status là succeeded và toàn bộ entry có cấu trúc hợp lệ.
 - [x] Thêm source regression cases cho recovery bin đầy và recovery-list status không thành công. Chưa chạy.
-- [x] Đồng bộ recovery-bin listing với delete/restore bằng cùng mutex để UI không đọc trạng thái nửa chừng khi recovery item đang được di chuyển.\n
+- [x] Đồng bộ recovery-bin listing với delete/restore bằng cùng mutex để UI không đọc trạng thái nửa chừng khi recovery item đang được di chuyển.
