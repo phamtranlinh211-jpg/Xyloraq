@@ -3232,3 +3232,8 @@ Da bo sung heading kieu Setext cho H1/H2 bang dong dau bang hoac gach ngang, va 
 ## P7.4 — Composer surface va motion (30/12/2026)
 
 Da lam noi bat hon vung soan thao bang radius/elevation tiet che, tach toolbar bang duong vien nhe khi focus, tang hit area nut send/stop, them focus-visible va pressed-state feedback. Attachment chips moi co animation vao nhe de bao hieu context vua duoc them; khong animate lai toan bo transcript. Transform cua composer icon button dung shared motion token; global Reduced/System preference van tat animation khong can thiet. Chua co Windows visual QA o cac kich thuoc cua so va DPI.
+
+
+## P7.3 — Sua blockquote va noi dung tiep dong (30/12/2026)
+
+Da cai tien Markdown renderer de giu dong noi tiep khong co dau `>` trong cung blockquote khi doan van van dang mo; dong trong co dau `>` tiep theo duoc giu trong cung blockquote va tach thanh doan van moi. Parser dung lai o block boundary khong thuoc quote, tranh keo doan van ben ngoai vao trich dan. Them component regression test cho ba truong hop nay. Day la bo sung tuong thich cho Markdown subset, khong tuyen bo ho tro day du CommonMark/GFM.

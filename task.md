@@ -3428,3 +3428,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Routed icon-control transform motion through shared timings; the existing global Reduced/System preference still disables non-essential animation.
 - [x] Added CSS contract coverage for the composer surface, focus, pressed and chip-entry states.
 - [ ] Windows visual review at 1444×923, 1280×800, 1024×768 and 100/125/150% scale remains open.
+
+
+### P7.3 Markdown blockquote continuation compatibility (30/12/2026)
+
+- [x] Preserve unmarked lazy-continuation lines within an open blockquote paragraph.
+- [x] Preserve multiple paragraphs separated by an explicit quoted blank line inside the same blockquote element.
+- [x] Stop the quote at the first unquoted block boundary so following content is rendered outside the quote.
+- [x] Added a component regression fixture covering lazy continuation, a second quoted paragraph and the following outside paragraph.
+- [ ] Broader CommonMark/GFM fixtures, malformed-input fuzzing and native WebView2 visual review remain open.

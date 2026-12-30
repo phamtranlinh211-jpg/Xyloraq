@@ -567,13 +567,38 @@ function renderBlocks(
 
     if (/^ {0,3}>/.test(line)) {
       const quoteLines: string[] = [];
-      while (index < lines.length && /^ {0,3}>/.test(lines[index])) {
-        quoteLines.push(lines[index].replace(/^ {0,3}>\s?/, ""));
-        index += 1;
+      while (index < lines.length) {
+        const currentLine = lines[index] ?? "";
+        const quoteMatch = currentLine.match(/^ {0,3}>(?: ?)(.*)$/);
+        if (quoteMatch) {
+          quoteLines.push(quoteMatch[1] ?? "");
+          index += 1;
+          continue;
+        }
+
+        if (!currentLine.trim()) {
+          let nextQuoteIndex = index + 1;
+          while (nextQuoteIndex < lines.length && !lines[nextQuoteIndex].trim()) nextQuoteIndex += 1;
+          if (nextQuoteIndex < lines.length && /^ {0,3}>/.test(lines[nextQuoteIndex])) {
+            quoteLines.push("");
+            index = nextQuoteIndex;
+            continue;
+          }
+          break;
+        }
+
+        // CommonMark permits an unmarked lazy continuation while the quoted paragraph is open.
+        if (quoteLines.length > 0 && quoteLines.at(-1)?.trim() && !isBlockStart(lines, index)) {
+          quoteLines.push(currentLine);
+          index += 1;
+          continue;
+        }
+        break;
       }
+
       blocks.push(
-        <blockquote key={`${keyPrefix}-block-${blockIndex}`}>
-          {renderBlocks(quoteLines.join("\n"), `${keyPrefix}-quote-${blockIndex}`, onToast, references)}
+        <blockquote key={keyPrefix + "-block-" + blockIndex}>
+          {renderBlocks(quoteLines.join("\n"), keyPrefix + "-quote-" + blockIndex, onToast, references)}
         </blockquote>,
       );
       blockIndex += 1;

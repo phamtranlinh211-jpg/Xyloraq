@@ -709,6 +709,26 @@ test("Markdown keeps loose list continuations and nested blockquotes inside thei
   assert.match(markup, /<p>Outside paragraph\.<\/p>/);
 });
 
+test("Markdown blockquotes keep lazy continuations and multiple paragraphs together", () => {
+  const source = [
+    "> First paragraph",
+    "lazy continuation line",
+    ">",
+    "> Second paragraph",
+    "",
+    "Outside paragraph.",
+  ].join("\n");
+  const markup = renderToStaticMarkup(React.createElement(MarkdownContent, {
+    content: source,
+    onToast: () => {},
+  }));
+
+  assert.match(
+    markup,
+    /<blockquote><p>First paragraph<br\/>lazy continuation line<\/p><p>Second paragraph<\/p><\/blockquote><p>Outside paragraph\.<\/p>/,
+  );
+});
+
 test("Syntax highlighting preserves source text and classifies common language tokens", () => {
   const source = 'const answer: number = 42;\n// keep this comment\nconst label = "ready";';
   const tokens = highlightCode(source, "typescript");
