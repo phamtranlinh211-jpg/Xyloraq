@@ -5451,6 +5451,43 @@ mod tests {
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
 
+    #[tokio::test]
+    async fn approved_existing_file_update_cannot_be_claimed_with_read_only_access() {
+        use crate::storage::DatabaseState;
+        use std::env;
+
+        let path = env::temp_dir().join(format!("xyloraq-update-claim-{}.sqlite3", Uuid::new_v4()));
+        let state = DatabaseState::new(path.clone());
+        let pool = state.pool().await.expect("database should initialize");
+        let now = now_ms();
+        sqlx::query("INSERT INTO projects (id, name, root_path, instructions, created_at, updated_at) VALUES ('update-claim-project', 'Update claim', '.', '', ?, ?)")
+            .bind(now).bind(now).execute(pool).await.expect("project should insert");
+        sqlx::query("INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES ('update-claim-project', 1, 0, ?)")
+            .bind(now).execute(pool).await.expect("read-only permission should insert");
+        sqlx::query("INSERT INTO agent_tasks (id, project_id, title, goal, mode, status, created_at, updated_at) VALUES ('update-claim-task', 'update-claim-project', 'Update claim', 'Require write access', 'agent', 'running', ?, ?)")
+            .bind(now).bind(now).execute(pool).await.expect("task should insert");
+        sqlx::query("INSERT INTO tool_executions (id, task_id, tool_name, arguments_json, idempotency_key, status, created_at, updated_at) VALUES ('update-claim-execution', 'update-claim-task', 'workspace.update_file', '{}', 'update-claim-key', 'approved', ?, ?)")
+            .bind(now).bind(now).execute(pool).await.expect("approved update should insert");
+
+        let claimed = claim_project_tool_execution(pool, "update-claim-execution", now_ms())
+            .await
+            .expect("claim attempt should finish");
+        assert!(!claimed, "read access must not be enough to claim a file replacement");
+        let status: String = sqlx::query_scalar(
+            "SELECT status FROM tool_executions WHERE id = 'update-claim-execution'",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("execution status should load");
+        assert_eq!(status, "approved", "denied claim must not start the write");
+
+        pool.close().await;
+        drop(state);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
+    }
+
     #[test]
     fn partial_file_write_errors_are_uncertain_not_clean_failures() {
         assert_eq!(
