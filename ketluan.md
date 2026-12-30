@@ -3366,3 +3366,8 @@ Da thay cach tach cot bang negative lookbehind bang scanner dem so dau backslash
 ## P7.3 — Kiem tra so cot cua Markdown table (30/12/2026)
 
 Da gom nhan dien bang vao ham isTableStart(): delimiter row phai co dung so cell nhu header row va moi cell phai dung mau delimiter. Ham nay duoc dung chung cho block-boundary va render table, tranh mot dong sai so cot bi nhan dien khac nhau o hai luong. Chua chay component tests; se bo sung fixture delimiter thua/thieu cot trong dot kiem tra tong hop.
+
+
+## P7.3 — Dong bo quy tac dong fenced code khi trich xuat reference (30/12/2026)
+
+Da sua extractReferenceDefinitions() de chi thoat khoi fenced code khi dong dong co cung ky tu fence, do dai khong nho hon fence mo va phan con lai chi co whitespace. Dong code bat dau bang mot fence dai hon nhung con noi dung phia sau khong con bi xem nham la dong dong; reference definition nam sau dong do tiep tuc duoc giu trong code block thay vi bi boc tach. Chua chay component tests; fixture se duoc bo sung o dot kiem tra tong hop.
