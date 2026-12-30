@@ -98,6 +98,20 @@ test("Tooltip adds an accessible description and remains connected to its trigge
   assert.match(markup, new RegExp('aria-describedby="' + id + '"'));
   assert.match(markup, /Show grid view/);
   assert.match(markup, /ui-tooltip-anchor/);
+
+  const blockMarkup = renderToStaticMarkup(React.createElement(Tooltip, {
+    label: "Open section",
+    block: true,
+    children: React.createElement("button", { type: "button" }, "Open"),
+  }));
+  assert.match(blockMarkup, /class="ui-tooltip-anchor ui-tooltip-anchor-block"/);
+
+  const disabledMarkup = renderToStaticMarkup(React.createElement(Tooltip, {
+    label: "Hidden hint",
+    enabled: false,
+    children: React.createElement("button", { type: "button" }, "Open"),
+  }));
+  assert.doesNotMatch(disabledMarkup, /ui-tooltip-content/);
 });
 
 test("Shared UI variants cover actions, status, chips, cards and reusable empty/loading states", () => {
@@ -112,6 +126,7 @@ test("Shared UI variants cover actions, status, chips, cards and reusable empty/
   assert.match(shell, /\.empty-page-card/);
   assert.match(feature, /\.composer-attachment-chip/);
   assert.match(feature, /\.library-file-card/);
+  assert.match(feature, /\.ui-tooltip-anchor-block/);
   assert.match(feature, /\.mcp-server-card/);
   assert.match(feature, /\.skill-card/);
   assert.match(feature, /\.task-result-card/);
@@ -329,6 +344,12 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
     onClearProject: () => { calls.cleared += 1; },
   };
   const tree = Sidebar(props);
+  const collapsedMarkup = renderToStaticMarkup(React.createElement(Sidebar, props));
+  assert.equal((collapsedMarkup.match(/ui-tooltip-content/g) || []).length, 12);
+  assert.match(collapsedMarkup, /Open project Xyloraq/);
+  assert.match(collapsedMarkup, /Open conversation Release review/);
+  const expandedMarkup = renderToStaticMarkup(React.createElement(Sidebar, { ...props, collapsed: false }));
+  assert.equal((expandedMarkup.match(/ui-tooltip-content/g) || []).length, 2);
 
   assert.equal(findButton(tree, "Accounts").props["aria-current"], "page");
   assert.equal(findButton(tree, "Open project Xyloraq").props["aria-pressed"], true);
