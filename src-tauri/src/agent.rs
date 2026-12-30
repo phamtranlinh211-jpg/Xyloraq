@@ -4449,6 +4449,8 @@ fn is_sensitive_path(path: &Path) -> bool {
         )
 }
 
+static RECOVERY_BIN_MUTATION_LOCK: Mutex<()> = Mutex::new(());
+
 const MAX_TRASH_ENTRIES: usize = 100;
 const MAX_TRASH_METADATA_BYTES: u64 = 16 * 1024;
 
@@ -4511,6 +4513,11 @@ fn count_trash_entries(trash: &Dir) -> Result<usize, String> {
 }
 
 fn execute_delete_entry(root: &Dir, root_path: &str, path: &str) -> Result<Value, String> {
+    // Serialize recovery-bin mutations so concurrent Agent tasks cannot both
+    // observe the final free slot and exceed the bounded recovery capacity.
+    let _recovery_lock = RECOVERY_BIN_MUTATION_LOCK
+        .lock()
+        .map_err(|_| "The project recovery bin is temporarily unavailable.".to_string())?;
     let source = validate_relative_path(path, false)?;
     if is_sensitive_path(&source) {
         return Err("Deleting credential-like or internal workspace paths is blocked.".to_string());
@@ -4606,6 +4613,9 @@ fn execute_list_trash(root: &Dir) -> Result<Value, String> {
 }
 
 fn execute_restore_entry(root: &Dir, root_path: &str, trash_id: &str) -> Result<Value, String> {
+    let _recovery_lock = RECOVERY_BIN_MUTATION_LOCK
+        .lock()
+        .map_err(|_| "The project recovery bin is temporarily unavailable.".to_string())?;
     let parsed_id = Uuid::parse_str(trash_id)
         .map_err(|_| "The recovery ID is invalid.".to_string())?;
     let id = parsed_id.to_string();
