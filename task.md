@@ -3814,3 +3814,23 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added `workspace.move_entry` to write-only tool catalog and approval flow; validates both paths, sensitive paths, identical paths and self-descendant moves.
 - [x] Approval preview and journal summary added; regression cases authored for file/folder move, collision, descendant and symlink behavior.
 - [ ] Compile, runtime, Windows and component tests remain deferred to Đợt 6. Linux source-name replacement by a concurrent external writer between no-follow stat and rename remains a documented integrity race; rename itself does not follow the source entry or escape its parent capabilities.
+
+
+### Đợt 2 — Slice 2.3 recoverable delete / restore (30/12/2026)
+
+- [x] Added \`workspace.delete_entry\` with write permission and approval. A synced recovery sidecar is created before the entry is atomically moved into \`.xyloraq-trash\`; user content is not permanently deleted.
+- [x] Added read-only \`workspace.list_trash\` with a 100-item cap and validation of sidecars + existing entry types.
+- [x] Added approved \`workspace.restore_entry\` to the original path only; destination collision never overwrites and leaves the recovery item in the bin.
+- [x] Hidden and blocked internal recovery path from normal listing/search/read/write/move/delete operations.
+- [x] Authored Rust cases for file/folder recovery, collision, symlink rejection and internal-path isolation. Not executed.
+- [ ] Runtime and crash-recovery verification deferred to Đợt 6. No permanent purge tool in scope.
+
+### Đợt 2 — Slice 2.4 Agent file-operation UX (30/12/2026)
+
+- [x] Added approval impact panels for move, recoverable delete and restore.
+- [x] Added structured journal summaries for move/delete/restore/list-recovery operations.
+- [x] Added readable recovery-bin list presentation (original path, type, deletion time, recovery ID) and restore-via-Agent guidance.
+- [x] Added component source regression cases for all new approval/journal/list views. Not executed.
+- [ ] Component tests, desktop manual E2E, keyboard and accessibility review deferred to Đợt 6.
+
+**Reminder:** Slices 2.2/2.3/2.4 are source-implemented only. Do not mark accepted until Đợt 6 verifies Rust compilation on Windows/Linux, tests, component suite and manual desktop flows. Linux source entry identity has a narrow concurrent external-writer race between no-follow metadata inspection and \`renameat2\`; move never dereferences that entry or leaves its parent capability. Windows native handle path is unverified until Windows CI.
