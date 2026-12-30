@@ -143,6 +143,62 @@ function toolExecutionStatus(status: string): { key: ToolExecutionStatusKey; lab
 }
 
 /**
+ * Build one bounded unified-diff hunk for an approval preview.
+ * Only the first maxChars of each input are considered; truncation is explicit.
+ */
+export function buildWorkspaceTextDiff(
+  relativePath: string,
+  before: string,
+  after: string,
+  maxChars = 12_000,
+): string {
+  if (before === after) return "No text changes are proposed.";
+  const limit = Number.isFinite(maxChars) ? Math.max(256, Math.min(24_000, Math.floor(maxChars))) : 12_000;
+  const beforeTruncated = before.length > limit;
+  const afterTruncated = after.length > limit;
+  const oldLines = before.slice(0, limit).split("\\n");
+  const newLines = after.slice(0, limit).split("\\n");
+
+  let prefix = 0;
+  while (
+    prefix < oldLines.length
+    && prefix < newLines.length
+    && oldLines[prefix] === newLines[prefix]
+  ) prefix += 1;
+
+  let suffix = 0;
+  while (
+    suffix < oldLines.length - prefix
+    && suffix < newLines.length - prefix
+    && oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]
+  ) suffix += 1;
+
+  const contextBefore = Math.min(3, prefix);
+  const oldStart = prefix - contextBefore;
+  const newStart = oldStart;
+  const contextAfter = Math.min(3, suffix);
+  const oldChangeEnd = oldLines.length - suffix;
+  const newChangeEnd = newLines.length - suffix;
+  const oldEnd = oldLines.length - suffix + contextAfter;
+  const newEnd = newLines.length - suffix + contextAfter;
+  const oldCount = oldEnd - oldStart;
+  const newCount = newEnd - newStart;
+
+  const diffLines = [
+    `--- a/${relativePath}`,
+    `+++ b/${relativePath}`,
+    `@@ -${oldStart + 1},${oldCount} +${newStart + 1},${newCount} @@`,
+    ...oldLines.slice(oldStart, prefix).map((line) => " " + line),
+    ...oldLines.slice(prefix, oldChangeEnd).map((line) => "-" + line),
+    ...newLines.slice(prefix, newChangeEnd).map((line) => "+" + line),
+    ...oldLines.slice(oldChangeEnd, oldEnd).map((line) => " " + line),
+  ];
+  if (beforeTruncated) diffLines.push("… Current file preview truncated after " + limit + " characters.");
+  if (afterTruncated) diffLines.push("… Proposed file preview truncated after " + limit + " characters.");
+  return diffLines.join("\\n");
+}
+
+/**
  * Convert the native SQLite journal record into a truthful, bounded summary.
  * This is presentation only: it never infers success from a result payload or creates actions.
  */
