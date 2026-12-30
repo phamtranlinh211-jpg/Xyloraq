@@ -3592,3 +3592,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Share one table-start predicate between paragraph/block-boundary detection and actual table rendering.
 - [x] Remove the obsolete lookahead local after consolidating table recognition.
 - [ ] Add malformed delimiter-count fixtures and run component/source checks during the deferred consolidated test pass.
+
+
+### P7.3 Markdown reference extraction inside fenced code (30/12/2026)
+
+- [x] Keep reference-definition extraction inside a fenced code block disabled until a matching closing fence is found.
+- [x] Require the closing marker to use the opening fence character, meet its minimum length and contain only trailing whitespace.
+- [x] Prevent a code line such as a longer fence marker followed by text from prematurely ending reference-extraction suppression.
+- [ ] Add regression fixtures for invalid fence-like content and run component/source checks during the deferred consolidated test pass.
