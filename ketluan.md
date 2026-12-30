@@ -3277,3 +3277,8 @@ Da cap nhat `check-ui-consistency.mjs` bo yeu cau WDIO auto-download va edgeDriv
 ## P7.8 — Phan biet Running va Completed tren Agent (30/12/2026)
 
 Da tach mau Running khoi success green sang informational blue, tranh lam trang thai dang thuc thi giong da hoan tat. Them dau cham pulse nhe bang opacity/scale chi tren Agent Tasks running badge; Completed/Failed khong animate. System/Reduced preference chung van tat animation khong can thiet. Them source contract; native WebView2 visual/performance review con mo.
+
+
+## P7.3 — Nhom message actions thanh toolbar (30/12/2026)
+
+Da gom Copy va Retry (khi retry hop le) trong mot action group co ten phu hop vai tro message: `Your message actions` hoac `Response actions`. Toolbar co nen surface nhe, vien, hit area 27px va hover lift nho dung motion token. Khong them control moi; handler hien huu giu nguyen. Them SSR va CSS source tests; native WebView2/forced-colors review con mo.

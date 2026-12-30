@@ -239,6 +239,8 @@ test("Motion system uses shared CSS timings and honors System, Reduced and Full 
   assert.match(chat, /\.message-row:hover \.message-actions,[\s\S]*pointer-events: auto/);
   assert.doesNotMatch(chat, /message-action-in/);
   assert.match(chat, /opacity var\(--motion-feedback\)[\s\S]*transform var\(--motion-feedback\)/);
+  assert.match(shell, /\.message-actions \{[\s\S]*border: 1px solid var\(--border\)[\s\S]*background: var\(--surface-soft\)/);
+  assert.match(shell, /\.message-action-button \{[\s\S]*min-height: 27px[\s\S]*transform var\(--motion-feedback\)/);
 
   assert.match(accessibility, /data-motion-preference="reduced"[\s\S]*animation: none !important/);
   assert.match(accessibility, /prefers-reduced-motion:\s*reduce/);
@@ -951,6 +953,8 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
   assert.match(markup, /Selected contents will be sent to the selected AI provider only when you send this message/);
   assert.match(markup, /aria-label="Retry response"/);
   assert.match(markup, /message-actions/);
+  assert.match(markup, /role="group" aria-label="Your message actions"/);
+  assert.match(markup, /role="group" aria-label="Response actions"/);
   assert.match(markup, /aria-label="Open workspace actions"/);
   assert.match(markup, /class="chat-scroll-region"/);
   assert.match(markup, /aria-haspopup="menu"/);

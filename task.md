@@ -3508,3 +3508,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Reused the global System/Reduced/Full motion preference rules, which disable this non-essential animation in reduced modes.
 - [x] Extended the motion-system contract for informational color and pulse properties.
 - [ ] Native WebView2 contrast and animation review remain open.
+
+
+### P7.3 Message action toolbar grouping and surface (30/12/2026)
+
+- [x] Grouped Copy and conditional Retry controls with a role=group and role-specific accessible label.
+- [x] Styled the action row as a compact bordered toolbar with consistent spacing and 27 px controls.
+- [x] Added short hover lift/feedback using shared motion timing; Reduced/System still suppresses non-essential movement.
+- [x] Added SSR assertions for both user-message and assistant-response action group names and CSS contract coverage.
+- [ ] Native keyboard, touch, forced-colors and visual review remain open.

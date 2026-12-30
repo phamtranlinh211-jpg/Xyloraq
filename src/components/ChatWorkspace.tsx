@@ -342,7 +342,7 @@ export default function ChatWorkspace({
                   {message.status === "cancelled" && <div className="message-status-note">Response stopped by you. Partial output is preserved.</div>}
                   {message.status === "error" && <div className="message-status-note error">{message.errorMessage || "The response did not complete successfully."}</div>}
                   {message.content.trim() && message.status !== "streaming" && (
-                    <div className="message-actions">
+                    <div className="message-actions" role="group" aria-label={message.role === "user" ? "Your message actions" : "Response actions"}>
                       <button type="button" className="message-action-button" onClick={() => void copyMessage(message.content)} aria-label={`Copy ${message.role === "user" ? "your" : "Xyloraq's"} message`} title="Copy message">
                         <ClipboardCopy size={13} /> Copy
                       </button>
