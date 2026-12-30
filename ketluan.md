@@ -3474,7 +3474,7 @@ Links:
 
 ## Phase 1 Windows build result — 30/12/2026
 
-Windows build #52746364739 is now **success** on source commit `56ca79e472019d95e3c303e0d09844cef79bd670`. Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build, NSIS/MSI installers, SPDX SBOM, checksum manifest and artifact upload all passed. Uploaded artifact `Xyloraq-v1.0.0-Windows-Installers` (ID `18240200670`, 18,530,801 bytes, SHA-256 `a3e8a713b22e7b8711a28d6486fa84ac3dd3b10042cf2ac2a221334a54981971`). Installer provenance and two per-installer SBOM attestation steps were **skipped**, not successful; keep that release evidence gap explicit. Desktop E2E #52746614771 has compiled the WDIO-enabled Tauri binary and pinned EdgeDriver successfully but is still running the suite. Phase 1 is not accepted yet.
+Windows build #52746364739 is now **success** on source commit `56ca79e472019d95e3c303e0d09844cef79bd670`. Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build, NSIS/MSI installers, SPDX SBOM, checksum manifest and artifact upload all passed. Uploaded artifact `Xyloraq-v1.0.0-Windows-Installers` (ID `18240200670`, 18,530,801 bytes, SHA-256 `a3e8a713b22e7b8711a28d6486fa84ac3dd3b10042cf2ac2a221334a54981971`). Installer provenance and two per-installer SBOM attestation steps were **skipped**, not successful; keep that release evidence gap explicit. Desktop E2E #52746614771 compiled the WDIO-enabled Tauri binary and pinned EdgeDriver successfully, then completed with failure because the WDIO bridge was not detected; its logs have been inspected. Phase 1 is not accepted yet.
 
 
 
