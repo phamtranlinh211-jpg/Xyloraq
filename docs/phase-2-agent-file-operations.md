@@ -153,3 +153,10 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [ ] Add regression coverage for existing destination, source/destination symlinks, cross-directory moves, same-path moves, directory self-descendant moves, and unsupported filesystem behavior; execute only in Đợt 6.
 
 **Decision:** Do not implement a check-then-rename fallback or a hard-link-then-unlink workaround. The latter can race on the source entry and is not a safe general move primitive. Folder moves remain blocked until the native no-replace adapter is implemented. This is a source-design decision, not a test result.
+
+
+#### Approval UX follow-up — directory creation
+
+- Added a dedicated approval impact section for `workspace.create_directory` showing the requested relative target, the one-level-only behavior, the requirement that the parent already exists within the registered project, and the no-merge/no-overwrite conflict behavior.
+- Added a source-level component regression case for these approval details. It has been authored but intentionally not executed; component test execution remains part of Đợt 6.
+- File/folder move remains unavailable. The cross-platform adapter is still blocked on safely opening a rename-capable source handle under the existing capability boundary; do not expose move until that is solved for Windows and Unix.
