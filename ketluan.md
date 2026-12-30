@@ -3182,3 +3182,8 @@ Custom Tooltip component voi accessible description va xu ly hover/focus/touch v
 ## CI correction — shared icon-action style ownership (30/12/2026)
 
 The new shared-variant test searched for `.icon-button` and `.icon-danger-button` inside shell-components.css. The actual selectors are defined in feature-styles.css, where the feature cards and prompt chips live. Corrected the two test assertions to inspect the right stylesheet; no production CSS or runtime component changed.
+
+
+## CI correction — Library loading skeleton fragment (30/12/2026)
+
+Quality #1184 could not transpile LibraryPage.tsx because the loading branch returned the live status element and skeleton grid as adjacent JSX children. Wrapped both elements in a fragment, preserving the status/live-region and three decorative skeleton cards. No loading logic or data behavior changed.

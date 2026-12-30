@@ -221,14 +221,16 @@ export default function LibraryPage({
       </div>
 
       {loadStatus === "loading" ? (
-        <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
-          <BookOpen size={15} aria-hidden="true" /> Loading local Library metadata…
-        </div>
-        <div className="library-skeleton-grid" aria-hidden="true">
-          <SkeletonBlock variant="card" />
-          <SkeletonBlock variant="card" />
-          <SkeletonBlock variant="card" />
-        </div>
+        <>
+          <div className="inline-loading-status" role="status" aria-live="polite" aria-atomic="true">
+            <BookOpen size={15} aria-hidden="true" /> Loading local Library metadata…
+          </div>
+          <div className="library-skeleton-grid" aria-hidden="true">
+            <SkeletonBlock variant="card" />
+            <SkeletonBlock variant="card" />
+            <SkeletonBlock variant="card" />
+          </div>
+        </>
       ) : loadStatus === "unavailable" ? (
         <PageEmptyState
           icon={<BookOpen size={23} />}

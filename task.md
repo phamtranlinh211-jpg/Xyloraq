@@ -3342,3 +3342,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Corrected the source-file ownership assertions for icon actions: `.icon-button` and `.icon-danger-button` are defined in feature-styles.css; the other shared action/status/empty-state variants remain checked in shell-components.css.
 - [ ] Re-run Quality and the Windows source gate on the correction commit.
+
+
+### P7.1 Library skeleton JSX correction (30/12/2026)
+
+- [x] Wrapped the live loading status and three SkeletonBlock cards in one JSX fragment; the previous Quality run caught the missing parent element before any runtime UI verification.
+- [ ] Re-run component tests, frontend build and Windows source gate on this fix.
