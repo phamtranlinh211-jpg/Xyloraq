@@ -49,6 +49,10 @@ export function validateConversationManagement(source) {
     requireCheck(source.sidebar.includes(label), `Sidebar menu action ${label} is missing.`);
   }
   requireCheck(source.sidebar.includes("aria-haspopup=\"menu\""), "Conversation action trigger must expose its menu relationship.");
+  requireCheck(source.sidebar.includes('<div className="conversation-move-submenu" role="group"')
+    && source.sidebar.includes('role="menuitem" key={project.id}')
+    && source.sidebar.includes('role="menuitem" onClick={() => { void onMoveConversation'),
+    "Move-to-project submenu options must be exposed as keyboard-navigable menu items.");
   requireCheck(source.sidebar.includes("role=\"menuitem\""), "Conversation action entries must use menuitem semantics.");
   requireCheck(source.sidebar.includes("Pinned conversations") && source.sidebar.includes("Archived conversations"), "Pinned and archived sections must be available.");
   requireCheck(source.sidebar.includes("disabled title=\"Local conversations do not have a working shareable deep link yet.\""), "Copy link must remain unavailable until deep-link handling exists.");
@@ -136,7 +140,9 @@ if (process.argv.includes("--self-test")) {
     ].join("\n"),
     sidebar: [
       "Pin", "Rename", "Export / Share", "Lock (read-only)", "Move to project", "Archive", "Delete",
-      'aria-haspopup="menu"', 'role="menuitem"', "Pinned conversations", "Archived conversations",
+      'aria-haspopup="menu"', 'role="menuitem"', '<div className="conversation-move-submenu" role="group"',
+      'role="menuitem" key={project.id}', 'role="menuitem" onClick={() => { void onMoveConversation',
+      "Pinned conversations", "Archived conversations",
       'disabled title="Local conversations do not have a working shareable deep link yet."',
     ].join("\n"),
     app: "handleTogglePinConversation handleArchiveConversation handleToggleConversationLock handleMoveConversation handleShareConversation handleDeleteConversation",
@@ -176,6 +182,7 @@ if (process.argv.includes("--self-test")) {
     ["delete bypasses lock", { workspace: fixture.workspace.replace("DELETE FROM conversations WHERE id = ? AND locked_at IS NULL", "DELETE FROM conversations WHERE id = ?") }],
     ["export overwrites existing file", { workspace: fixture.workspace.replace(".create_new(true)", ".create(true)") }],
     ["copy link shown without deep-link support", { sidebar: fixture.sidebar.replace('disabled title="Local conversations do not have a working shareable deep link yet."', "") }],
+    ["project submenu actions lack menu semantics", { sidebar: fixture.sidebar.replace('role="menuitem" key={project.id}', "") }],
     ["reduced motion ignored", { styles: fixture.styles.replace("@media (prefers-reduced-motion: reduce)", "") }],
     ["missing conversation desktop E2E", { e2e: fixture.e2e.replace("manages conversation pinning", "old E2E journey") }],
     ["incompatible WebView2 runner", { workflow: "runs-on: windows-latest" }],
