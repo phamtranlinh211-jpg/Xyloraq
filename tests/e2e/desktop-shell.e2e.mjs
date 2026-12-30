@@ -55,6 +55,257 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await settings.getAttribute("aria-label"), "Local profile and settings");
   });
 
+  it("manages conversation pinning, read-only state, project movement, archive, export and deletion", async function () {
+    this.timeout(120_000);
+    const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-conversation-e2e-"));
+    const exportPath = path.join(projectRoot, "conversation-export.md");
+    const dialogHelper = path.resolve("tests/fixtures/complete-windows-file-dialog.ps1");
+    const uniqueTitle = `Conversation Management ${Date.now()}`;
+    const renamedTitle = `${uniqueTitle} Renamed`;
+    let projectId = null;
+    let conversationId = null;
+
+    const completeNativeFileDialog = (title, targetPath) => {
+      execFileSync("powershell.exe", [
+        "-NoProfile",
+        "-NoLogo",
+        "-STA",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        dialogHelper,
+        "-DialogTitle",
+        title,
+        "-FilePath",
+        targetPath,
+      ], {
+        windowsHide: true,
+        stdio: "pipe",
+        timeout: 25_000,
+      });
+    };
+
+    const findMenuItem = async (menu, label) => {
+      const items = await menu.$('[role="menuitem"]');
+      for (const item of items) {
+        if ((await item.getText()).includes(label)) return item;
+      }
+      throw new Error(`Conversation menu item not found: ${label}`);
+    };
+
+    const openConversationMenu = async (title) => {
+      const trigger = await browser.$(`button[aria-label="Conversation actions for ${title}"]`);
+      await trigger.waitForClickable();
+      await trigger.click();
+      const menu = await browser.$(`[role="menu"][aria-label="Actions for ${title}"]`);
+      await menu.waitForDisplayed();
+      return { trigger, menu };
+    };
+
+    const waitForConversation = async (predicate, message) => {
+      await browser.waitUntil(async () => {
+        const data = await invokeNativeCommand("load_conversation", { conversationId });
+        return predicate(data.conversation);
+      }, { timeout: 10_000, timeoutMsg: message });
+    };
+
+    try {
+      const project = await invokeNativeCommand("create_project", {
+        name: `Xyloraq Conversation E2E ${Date.now()}`,
+        rootPath: projectRoot,
+        instructions: "Disposable project for conversation management UI acceptance.",
+      });
+      projectId = project.id;
+
+      const created = await invokeNativeCommand("create_conversation", { projectId: null });
+      conversationId = created.id;
+      await invokeNativeCommand("rename_conversation", {
+        conversationId,
+        title: uniqueTitle,
+      });
+      await browser.refresh();
+
+      const conversationButton = await browser.$(`button[aria-label="Open conversation ${uniqueTitle}"]`);
+      await conversationButton.waitForDisplayed({ timeout: 15_000 });
+      await conversationButton.click();
+
+      let { trigger, menu } = await openConversationMenu(uniqueTitle);
+      assert.equal(await menu.getAttribute("role"), "menu");
+      assert.equal(await menu.$('button[role="menuitem"]:disabled').getAttribute("disabled") !== null, true);
+      const copyLink = await findMenuItem(menu, "Copy link");
+      assert.equal(await copyLink.isEnabled(), false, "Copy link must stay disabled until deep-link support exists.");
+      await expectNoAxeViolations(".conversation-action-menu", "Conversation action menu");
+
+      await browser.waitUntil(async () => browser.execute(() => (
+        document.activeElement?.getAttribute("role") === "menuitem"
+        && (document.activeElement?.textContent ?? "").includes("Pin")
+      )), {
+        timeout: 5_000,
+        timeoutMsg: "Opening conversation actions did not focus the first available menu item.",
+      });
+      await browser.keys("Escape");
+      await menu.waitForDisplayed({ reverse: true });
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.activeElement?.getAttribute("aria-label"))
+      ) === `Conversation actions for ${uniqueTitle}`, {
+        timeout: 5_000,
+        timeoutMsg: "Closing conversation actions did not return focus to its trigger.",
+      });
+
+      ({ menu } = await openConversationMenu(uniqueTitle));
+      await (await findMenuItem(menu, "Pin")).click();
+      await browser.waitUntil(async () => {
+        const pinned = await $(".pinned-section").$(".sidebar-conversation-title");
+        for (const item of pinned) if ((await item.getText()) === uniqueTitle) return true;
+        return false;
+      }, { timeout: 10_000, timeoutMsg: "Pin did not move the conversation into Pinned." });
+
+      ({ menu } = await openConversationMenu(uniqueTitle));
+      await (await findMenuItem(menu, "Rename")).click();
+      const renameDialog = await $('.conversation-dialog[role="dialog"]');
+      await renameDialog.waitForDisplayed();
+      await expectNoAxeViolations(".conversation-dialog", "Rename conversation dialog");
+      const renameInput = await $("#conversation-rename-input");
+      await browser.waitUntil(async () => browser.execute(() => (
+        document.activeElement?.id === "conversation-rename-input"
+      )), { timeout: 5_000, timeoutMsg: "Rename dialog did not focus its input." });
+      await renameInput.setValue(renamedTitle);
+      await renameDialog.$("button=Save name").click();
+      const renamedButton = await browser.$(`button[aria-label="Open conversation ${renamedTitle}"]`);
+      await renamedButton.waitForDisplayed();
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Lock (read-only)")).click();
+      const composer = await $('textarea[aria-label="Message Xyloraq"]');
+      await browser.waitUntil(async () => !(await composer.isEnabled()), {
+        timeout: 10_000,
+        timeoutMsg: "Lock did not make the active conversation composer read-only.",
+      });
+      await assert.rejects(
+        () => invokeNativeCommand("save_message", {
+          input: {
+            id: `e2e-locked-message-${Date.now()}`,
+            conversationId,
+            role: "user",
+            content: "This message must be rejected while the conversation is locked.",
+            status: "complete",
+            model: null,
+            createdAt: Date.now(),
+          },
+        }),
+        /locked read-only/i,
+        "The native persistence boundary must reject message writes while locked.",
+      );
+      const lockedConversation = await invokeNativeCommand("load_conversation", { conversationId });
+      assert.equal(lockedConversation.conversation.lockedAt != null, true);
+      assert.equal(lockedConversation.messages.length, 0);
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Unlock")).click();
+      await browser.waitUntil(async () => await composer.isEnabled(), {
+        timeout: 10_000,
+        timeoutMsg: "Unlock did not restore the active conversation composer.",
+      });
+      await waitForConversation(
+        (conversation) => conversation.lockedAt == null,
+        "The backend did not persist the unlocked state.",
+      );
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Move to project")).click();
+      const moveSubmenu = await menu.$(".conversation-move-submenu");
+      await moveSubmenu.waitForDisplayed();
+      const moveTargets = await moveSubmenu.$("button");
+      let projectTarget = null;
+      for (const item of moveTargets) {
+        if ((await item.getText()).includes(`Xyloraq Conversation E2E`)) {
+          projectTarget = item;
+          break;
+        }
+      }
+      assert.ok(projectTarget, "The temporary destination project must be available in the Move submenu.");
+      await projectTarget.click();
+      await waitForConversation(
+        (conversation) => conversation.projectId === projectId,
+        "Move to project did not update the conversation's project association.",
+      );
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Unpin")).click();
+      await browser.waitUntil(async () => {
+        const recent = await $(".recent-section").$(".sidebar-conversation-title");
+        for (const item of recent) if ((await item.getText()) === renamedTitle) return true;
+        return false;
+      }, { timeout: 10_000, timeoutMsg: "Unpin did not return the conversation to Recents." });
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Export / Share")).click();
+      completeNativeFileDialog("Export Xyloraq conversation", exportPath);
+      await browser.waitUntil(async () => {
+        try {
+          return (await readFile(exportPath)).length > 0;
+        } catch {
+          return false;
+        }
+      }, { timeout: 10_000, timeoutMsg: "Conversation Markdown export did not create its selected file." });
+      const exportedMarkdown = await readFile(exportPath, "utf8");
+      assert.ok(exportedMarkdown.includes(`# ${renamedTitle}`), "The exported Markdown must contain the conversation title.");
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Archive")).click();
+      await waitForConversation(
+        (conversation) => conversation.archivedAt != null,
+        "Archive did not persist the conversation's archived state.",
+      );
+      await browser.waitUntil(async () => !(await composer.isEnabled()), {
+        timeout: 10_000,
+        timeoutMsg: "An archived conversation must become read-only.",
+      });
+
+      const archivedHeading = await $(".archived-heading");
+      await archivedHeading.click();
+      const archivedButton = await browser.$(`.archived-section button[aria-label="Open conversation ${renamedTitle}"]`);
+      await archivedButton.waitForDisplayed();
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Restore")).click();
+      await waitForConversation(
+        (conversation) => conversation.archivedAt == null,
+        "Restore did not clear the archived state.",
+      );
+      await browser.waitUntil(async () => await composer.isEnabled(), {
+        timeout: 10_000,
+        timeoutMsg: "Restoring an archived conversation did not restore its composer.",
+      });
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Delete")).click();
+      const deleteDialog = await $('.conversation-dialog[role="dialog"]');
+      await deleteDialog.waitForDisplayed();
+      await expectNoAxeViolations(".conversation-dialog", "Delete conversation confirmation");
+      assert.match(await deleteDialog.getText(), /cannot be undone/i);
+      await deleteDialog.$("button=Delete permanently").click();
+      await renamedButton.waitForDisplayed({ reverse: true });
+      await assert.rejects(
+        () => invokeNativeCommand("load_conversation", { conversationId }),
+        /not found/i,
+        "Delete must remove the conversation from persistent storage.",
+      );
+      conversationId = null;
+    } finally {
+      if (conversationId) {
+        await invokeNativeCommand("set_conversation_locked", { conversationId, locked: false }).catch(() => undefined);
+        await invokeNativeCommand("set_conversation_archived", { conversationId, archived: false }).catch(() => undefined);
+        await invokeNativeCommand("delete_conversation", { conversationId }).catch(() => undefined);
+      }
+      try {
+        if (projectId) await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
+      } finally {
+        await rm(projectRoot, { recursive: true, force: true });
+        await browser.refresh().catch(() => undefined);
+      }
+    }
+  });
+
   it("routes Plan and Agent through the Work mode menu into Tasks without changing chat mode", async () => {
     const chatNavigation = await $('button[aria-label="New conversation"]');
     await chatNavigation.waitForClickable();
