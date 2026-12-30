@@ -3757,3 +3757,14 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Slice 2.1 chưa được acceptance: Windows NTFS/network filesystem rename behavior, custom ACL/DACL preservation và khe race hash-check-to-rename cần xác minh ở Đợt 6.
 - [ ] Đợt 6 vẫn phải chạy Rustfmt/tests/Clippy, frontend component/build/source guards và desktop E2E; không chạy trong đợt code-first hiện tại.
 - [ ] Chuyển sang Slice 2.2: implement create-directory + move/rename file/folder, per-operation approval, no-follow traversal, destination collision protection và source/destination validation.
+
+
+### Đợt 2 — Slice 2.2 implementation progress (30/12/2026)
+
+- [x] Thêm tool `workspace.create_directory` vào catalog chỉ khi có write permission; luôn yêu cầu approval riêng.
+- [x] Validate path ở cả proposal và execution; chặn sensitive paths.
+- [x] Chỉ tạo một cấp thư mục bên trong parent đã tồn tại; parent được mở qua root capability với no-follow; không tự tạo parent và không merge/replace entry đã tồn tại.
+- [x] Cập nhật permission revocation và execution claim để coi create-directory là write operation.
+- [x] Thêm Rust regression test cho tạo thư mục, duplicate path và missing parent.
+- [ ] Tiếp tục triển khai rename/move file và folder, bảo vệ destination collision và symlink/reparse-point traversal.
+- [ ] Hoàn thiện approval UX cho create-directory/move; runtime tests và Windows checks vẫn để Đợt 6.
