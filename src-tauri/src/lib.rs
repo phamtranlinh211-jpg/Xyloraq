@@ -683,6 +683,7 @@ pub fn run() {
             computer::computer_set_enabled,
             computer::computer_capture_screen,
             computer::computer_inspect_ui_tree,
+            computer::computer_observe_desktop,
             computer::computer_prepare_action,
             computer::computer_approve_action,
             computer::computer_emergency_stop,
