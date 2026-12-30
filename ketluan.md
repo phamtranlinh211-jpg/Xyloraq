@@ -3351,3 +3351,8 @@ Da sua hai assertion: cap backslash `\\\\` render thanh mot dau backslash litera
 ## P7.3 — Sua source guard phu thuoc cach xuong dong CSS
 
 Da chinh source guard: kiem tra selector message-actions, width/background va selector button/27px hit area bang cac dieu kien doc lap, khong yeu cau cac thuoc tinh nam tren cung mot dong. Khong doi CSS runtime.
+
+
+## P7.3 — Markdown parser source hardening (30/12/2026)
+
+Da chinh hai diem trong MarkdownContent.tsx: reference label dung toLowerCase() de tranh phu thuoc locale cua Windows; thematic break chi chap nhan mot loai marker lap lai (*, - hoac _) toi thieu ba lan. Cung mot ham isThematicBreak() duoc dung cho ca nhan dien block boundary va render, tranh parser va renderer hieu khac nhau. Chua chay runtime/component tests theo thu tu cong viec da thong nhat; regression fixtures se duoc bo sung va chay o dot kiem tra tong hop sau.
