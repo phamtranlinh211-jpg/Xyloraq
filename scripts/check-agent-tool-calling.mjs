@@ -251,7 +251,12 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   requireCheck(has(approvalHandler, 'decide_tool_approval')
     && has(approvalHandler, 'execute_project_tool') && has(approvalHandler, 'approved'),
   'The UI approval handler must persist the user decision before running an approved action.');
-  requireCheck(has(e2eSource, 'toolName: "workspace.update_file"')
+  requireCheck(has(e2eSource, 'toolName: "workspace.read_file"')
+    && has(e2eSource, 'execute_project_tool')
+    && has(e2eSource, 'readExecution.result.sha256')
+    && has(e2eSource, 'toolName: "workspace.update_file"')
+    && has(e2eSource, 'externalReplacement')
+    && has(e2eSource, 'stale Agent proposal must not overwrite')
     && has(e2eSource, 'expectedSha256')
     && has(e2eSource, 'Preview current and proposed file contents')
     && has(e2eSource, 'updateResult.previousSha256')
