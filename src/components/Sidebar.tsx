@@ -314,11 +314,11 @@ export default function Sidebar({
               </button>
               {moveMenuConversationId === conversation.id && (
                 <div className="conversation-move-submenu" role="group" aria-label="Choose destination project">
-                  <button type="button" onClick={() => { void onMoveConversation(conversation.id, null); setOpenConversationMenuId(null); setMoveMenuConversationId(null); }}>
+                  <button type="button" role="menuitem" onClick={() => { void onMoveConversation(conversation.id, null); setOpenConversationMenuId(null); setMoveMenuConversationId(null); }}>
                     <Folder size={14} /><span>Personal workspace</span>
                   </button>
                   {projects.map((project) => (
-                    <button type="button" key={project.id} disabled={project.id === conversation.projectId} onClick={() => { void onMoveConversation(conversation.id, project.id); setOpenConversationMenuId(null); setMoveMenuConversationId(null); }}>
+                    <button type="button" role="menuitem" key={project.id} disabled={project.id === conversation.projectId} onClick={() => { void onMoveConversation(conversation.id, project.id); setOpenConversationMenuId(null); setMoveMenuConversationId(null); }}>
                       <Folder size={14} /><span>{project.name}</span>
                     </button>
                   ))}
