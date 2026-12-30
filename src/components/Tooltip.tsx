@@ -9,11 +9,12 @@ export interface TooltipProps {
   label: string;
   enabled?: boolean;
   block?: boolean;
+  side?: "top" | "right";
   children: ReactElement<TooltipTriggerProps>;
 }
 
 /** Adds an optional accessible description and visual hover/focus tooltip to one control. */
-export default function Tooltip({ label, enabled = true, block = false, children }: TooltipProps) {
+export default function Tooltip({ label, enabled = true, block = false, side = "top", children }: TooltipProps) {
   const tooltipId = useId();
 
   if (!enabled) return children;
@@ -30,7 +31,7 @@ export default function Tooltip({ label, enabled = true, block = false, children
   return (
     <span className={"ui-tooltip-anchor" + (block ? " ui-tooltip-anchor-block" : "")}>
       {trigger}
-      <span id={tooltipId} className="ui-tooltip-content" role="tooltip">{label}</span>
+      <span id={tooltipId} className={"ui-tooltip-content" + (side === "right" ? " ui-tooltip-right" : "")} role="tooltip">{label}</span>
     </span>
   );
 }
