@@ -91,6 +91,8 @@ jobs:
         run: npm run check:conversation-management
       - name: Test conversation management safety invariants
         run: npm run test:conversation-management
+      - name: Check desktop E2E JavaScript syntax
+        run: npm run check:e2e-syntax
       - name: Check provider credential rollback flow
         run: npm run check:provider-credential-flow
       - name: Test provider credential rollback guards
