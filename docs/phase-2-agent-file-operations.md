@@ -199,6 +199,7 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 
 ### Slice 2.4 — Agent file-operation UX source implementation (30/12/2026)
 
+- [x] Create-file approval previews the exact target, UTF-8 byte count, bounded proposed contents and create-new/no-overwrite behavior.
 - [x] Move approval shows exact source/destination, source-type restrictions, parent requirements, no-follow and no-overwrite behavior.
 - [x] Delete approval explains that the action is recoverable, identifies the exact path and states that restore fails safely on destination collision.
 - [x] Restore approval shows the recovery ID and exact restore semantics (original path only; no overwrite).
@@ -207,4 +208,4 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [x] Added component source regression cases for move approval/journal, delete/restore approval/journal and recovery-bin list rendering. Tests remain deferred to Đợt 6.
 - [ ] Manual desktop interaction, keyboard/accessibility review and component tests remain Đợt 6 acceptance gates.
 
-**Slice 2 source status:** 2.2, 2.3 and 2.4 have source implementation and authored regression coverage on this branch. They are not runtime-verified or accepted until Đợt 6. Linux source-name replacement by a concurrent external writer between no-follow stat and rename remains a documented integrity race; the rename operation itself is atomic no-replace and never follows the source entry. Windows handle adapter requires Windows compile/runtime verification.
+**Slice 2 source status:** 2.2, 2.3 and 2.4 have source implementation and authored regression coverage on this branch. They are not runtime-verified or accepted until Đợt 6. Linux source-name replacement by a concurrent external writer between no-follow stat and rename remains a documented integrity race; the rename operation itself is atomic no-replace and never follows the source entry. Windows handle adapter requires Windows compile/runtime verification; root-level source/destination paths are normalized to the project root before native relative-open.
