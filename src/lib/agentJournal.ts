@@ -48,7 +48,7 @@ export function groupToolExecutionsByStep(
 }
 
 
-export type ToolExecutionKind = "file" | "directory" | "search" | "integration" | "tool";
+export type ToolExecutionKind = "file" | "directory" | "search" | "recovery" | "integration" | "tool";
 export type ToolExecutionStatusKey =
   | "awaiting_approval"
   | "approved"
@@ -100,6 +100,7 @@ function formatResultBytes(value: unknown): string | null {
 function toolExecutionKind(toolName: string): ToolExecutionKind {
   if (toolName === "workspace.create_file" || toolName === "workspace.update_file" || toolName === "workspace.read_file") return "file";
   if (toolName === "workspace.create_directory" || toolName === "workspace.list_directory" || toolName === "workspace.move_entry") return "directory";
+  if (toolName === "workspace.list_trash" || toolName === "workspace.delete_entry" || toolName === "workspace.restore_entry") return "recovery";
   if (toolName === "workspace.search_text") return "search";
   if (toolName === "mcp.call") return "integration";
   return "tool";
@@ -112,6 +113,9 @@ function toolExecutionTitle(toolName: string): string {
     case "workspace.read_file": return "Read file";
     case "workspace.create_directory": return "Create directory";
     case "workspace.move_entry": return "Move file or directory";
+    case "workspace.list_trash": return "List recoverable items";
+    case "workspace.delete_entry": return "Move to recovery bin";
+    case "workspace.restore_entry": return "Restore recovery item";
     case "workspace.list_directory": return "List directory";
     case "workspace.search_text": return "Search project";
     case "mcp.call": return "MCP tool call";
@@ -241,6 +245,28 @@ export function describeToolExecution(execution: ToolExecutionRecord): ToolExecu
     } else {
       summary = "A file-update result was recorded. Open details to inspect the native output.";
     }
+  } else if (result && execution.toolName === "workspace.delete_entry") {
+    const path = boundedPath(result.originalPath);
+    const kind = result.kind === "file" || result.kind === "directory" ? result.kind : null;
+    const trashId = boundedPath(result.trashId);
+    if (status.key === "succeeded" && result.deleted === true && result.recoverable === true && path && trashId && kind) {
+      summary = `Moved ${kind} to recovery bin · ${path} · ID ${trashId}`;
+    } else {
+      summary = "A recovery-bin move was recorded. Open details to inspect the native output.";
+    }
+  } else if (result && execution.toolName === "workspace.restore_entry") {
+    const path = boundedPath(result.relativePath);
+    const kind = result.kind === "file" || result.kind === "directory" ? result.kind : null;
+    if (status.key === "succeeded" && result.restored === true && result.replacedExistingEntry === false && path && kind) {
+      summary = `Restored ${kind} · ${path}`;
+    } else {
+      summary = "A recovery restore was recorded. Open details to inspect the native output.";
+    }
+  } else if (result && execution.toolName === "workspace.list_trash") {
+    const entries = Array.isArray(result.entries) ? result.entries : null;
+    summary = entries
+      ? `${entries.length} recoverable ${entries.length === 1 ? "item" : "items"} available.`
+      : "A recovery-bin listing was recorded. Open details to inspect the native output.";
   } else if (result && execution.toolName === "workspace.move_entry") {
     const sourcePath = boundedPath(result.sourcePath);
     const destinationPath = boundedPath(result.destinationPath);
