@@ -123,6 +123,7 @@ export default function Sidebar({
   const [openConversationMenuId, setOpenConversationMenuId] = useState<string | null>(null);
   const [moveMenuConversationId, setMoveMenuConversationId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [conversationMenuPosition, setConversationMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const [conversationDialog, setConversationDialog] = useState<
     { kind: "rename"; conversation: ConversationSummary } | { kind: "delete"; conversation: ConversationSummary } | null
   >(null);
@@ -214,8 +215,15 @@ export default function Sidebar({
               aria-label={`Conversation actions for ${conversation.title}`}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              onClick={() => {
+              onClick={(event) => {
                 setMoveMenuConversationId(null);
+                if (!menuOpen) {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setConversationMenuPosition({
+                    top: Math.max(8, Math.min(rect.top, window.innerHeight - 390)),
+                    left: Math.max(8, Math.min(rect.right - 226, window.innerWidth - 234)),
+                  });
+                }
                 setOpenConversationMenuId((current) => current === conversation.id ? null : conversation.id);
               }}
             >
@@ -223,7 +231,7 @@ export default function Sidebar({
             </button>
           )}
           {menuOpen && !collapsed && (
-            <div className="conversation-action-menu" role="menu" aria-label={`Actions for ${conversation.title}`}>
+            <div className="conversation-action-menu" role="menu" aria-label={`Actions for ${conversation.title}`} style={conversationMenuPosition ?? undefined}>
               <button type="button" role="menuitem" onClick={() => { void onTogglePinConversation(conversation.id, !pinned); setOpenConversationMenuId(null); }}>
                 {pinned ? <PinOff size={15} /> : <Pin size={15} />}
                 <span>{pinned ? "Unpin" : "Pin"}</span>
