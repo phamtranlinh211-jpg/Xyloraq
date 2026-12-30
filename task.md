@@ -3584,3 +3584,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Preserve escaped pipe sequences in cell content so the existing inline escape renderer can produce the visible literal pipe and backslash correctly.
 - [x] Detect an optional trailing table delimiter only when its pipe is not escaped.
 - [ ] Add odd/even backslash table fixtures and run component/source checks during the deferred consolidated test pass.
+
+
+### P7.3 Markdown table column-count validation (30/12/2026)
+
+- [x] Require the table delimiter row to contain exactly the same number of cells as the header row.
+- [x] Share one table-start predicate between paragraph/block-boundary detection and actual table rendering.
+- [x] Remove the obsolete lookahead local after consolidating table recognition.
+- [ ] Add malformed delimiter-count fixtures and run component/source checks during the deferred consolidated test pass.
