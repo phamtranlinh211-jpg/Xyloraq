@@ -199,7 +199,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   requireCheck(has(migration, 'CREATE TABLE agent_runs') && has(migration, 'max_actions BETWEEN 1 AND 5')
     && has(migration, "status = 'running'") && has(runLinkMigration, 'ADD COLUMN agent_run_id')
     && has(runLinkMigration, 'idx_tool_executions_agent_run_status')
-    && has(storage, 'LATEST_SCHEMA_VERSION: i64 = 9')
+    && has(storage, 'LATEST_SCHEMA_VERSION: i64 = 10')
     && has(skillActivationMigration, 'CREATE TABLE agent_skill_activations')
     && has(skillReferenceMigration, 'CREATE TABLE agent_skill_reference_loads')
     && has(storage, 'agent_skill_reference_loads'),
