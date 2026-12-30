@@ -100,6 +100,18 @@ function boundedFilePreview(value: string): string {
     : value;
 }
 
+function getWorkspaceCreateDirectoryPath(approval: ToolApprovalRecord): string | null {
+  if (approval.toolName !== "workspace.create_directory") return null;
+  try {
+    const args = JSON.parse(approval.argumentsJson) as Record<string, unknown>;
+    if (typeof args.path !== "string" || !args.path.trim()) return null;
+    return args.path.replaceAll("\\\\", "/");
+  } catch {
+    return null;
+  }
+}
+
+
 interface AgentTasksPageProps {
   projects: ProjectRecord[];
   models: AiModel[];
@@ -629,6 +641,18 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                     <div className="task-approval-icon"><ShieldCheck size={17} /></div>
                     <div className="task-approval-copy"><strong>{approval.summary}</strong><small>{approval.toolName}</small>
                       <details className="approval-details"><summary>Review exact action arguments</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(approval.argumentsJson), null, 2); } catch { return "Arguments could not be formatted."; } })()}</pre></details>
+                      {(() => {
+                        const path = getWorkspaceCreateDirectoryPath(approval);
+                        if (!path) return null;
+                        return (
+                          <details className="approval-details" open>
+                            <summary>Directory creation impact</summary>
+                            <p>Target directory: <code>{path}</code></p>
+                            <p>This creates exactly one new directory level. Its parent must already exist inside the registered project.</p>
+                            <p>Existing files or directories are not merged, replaced, or overwritten. If the target already exists, the operation fails.</p>
+                          </details>
+                        );
+                      })()}
                       {(() => {
                         const preview = getWorkspaceUpdatePreview(approval, selectedTask.toolExecutions);
                         if (!preview) return null;
