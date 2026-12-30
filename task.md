@@ -8,6 +8,7 @@
 - [x] Began Đợt 2 — Agent + File Operations: completed source audit and implemented the initial Slice 2.1 backend, approval UI, journal, tests and source-guard changes.
 - [x] Returned to both Phase 1 workflow runs and recorded their actual outcomes in `task.md` and `ketluan.md`.
 - [ ] Run fresh Windows/manual E2E verification for the WDIO initialization and Mocha timeout fixes; the available GitHub connection does not expose a workflow-dispatch action.
+- [!] No GitHub Actions run is attached to current Phase 2 head `fb77d2d0c73786b394adb7a289fa5c4e52f16f3b`. Quality/Windows workflows are scoped to main and pull requests targeting main; Manual Tauri E2E is `workflow_dispatch` only. This GitHub connection has no workflow-dispatch action, so no test pass is claimed.
 
 ## Phase 1 — WDIO desktop E2E harness repair (30/12/2026)
 
