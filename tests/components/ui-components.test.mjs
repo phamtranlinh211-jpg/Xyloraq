@@ -18,6 +18,7 @@ const providerHubPanelSource = await readFile(new URL("../../src/components/Prov
 const providerAccountPanelSource = await readFile(new URL("../../src/components/ProviderAccountPanel.tsx", import.meta.url), "utf8");
 const searchPaletteSource = await readFile(new URL("../../src/components/SearchPalette.tsx", import.meta.url), "utf8");
 const agentTasksPageSource = await readFile(new URL("../../src/components/AgentTasksPage.tsx", import.meta.url), "utf8");
+const mainEntrySource = await readFile(new URL("../../src/main.tsx", import.meta.url), "utf8");
 const motionStyles = await Promise.all([
   readFile(new URL("../../src/styles/tokens-base.css", import.meta.url), "utf8"),
   readFile(new URL("../../src/styles/shell-components.css", import.meta.url), "utf8"),
@@ -1041,6 +1042,13 @@ test("Provider retry history replaces the failed turn without duplicating its pr
     { id: "user-3", role: "user", content: "A newer request", createdAt: 5, status: "complete" },
   ];
   assert.equal(buildProviderHistory(laterUserMessage, "Retry this request", "assistant-2"), null);
+});
+
+test("WDIO frontend bridge finishes initialization before the desktop shell mounts", () => {
+  assert.match(mainEntrySource, /VITE_XYLORAQ_WDIO === "true"/);
+  assert.match(mainEntrySource, /await import\("@wdio\/tauri-plugin"\)/);
+  assert.match(mainEntrySource, /typeof wdioPlugin\.waitForInit !== "function"/);
+  assert.match(mainEntrySource, /await wdioPlugin\.waitForInit\(\)/);
 });
 
 test("Agent execution result cards summarize native file/search outputs and preserve unknown outcomes", () => {
