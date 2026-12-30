@@ -305,9 +305,9 @@ The permission engine lives in Rust and cannot be overridden by model text, tool
 ### Previous implementation boundary (0.4.0)
 - Task records, plan steps, task lifecycle commands and restart recovery are stored in SQLite.
 - Project read and new-file permissions default to denied and are managed per project.
-- The tool catalog currently contains `workspace.list_directory`, `workspace.read_file`, `workspace.search_text` and `workspace.create_file` only.
+- At the historical 0.4.0 boundary, the tool catalog contained `workspace.list_directory`, `workspace.read_file`, `workspace.search_text` and `workspace.create_file` only; the current 1.0.0+ source later adds approved `workspace.update_file`.
 - Read tools require explicit project read permission. Credential-like files and sensitive folders are excluded by default.
-- `workspace.create_file` requires explicit project write permission and a separate approval. It uses create-new semantics: an existing file is never overwritten. Parent folders must already exist.
+- At 0.4.0, `workspace.create_file` required explicit project write permission and a separate approval, used create-new semantics and never overwrote an existing file. Current behavior still keeps create-new semantics and adds a separate hash-guarded approval path for updating existing files.
 - Paths are relative to the selected project root, validated in Rust and accessed through `cap-std` 4.0.3 directory capabilities. The OS ambient authority is used only to open the folder the user explicitly registered; subsequent tool paths are relative to that directory handle. Symlink directory entries are rejected/skipped; this is defense-in-depth, not a claim that every filesystem race is eliminated. Keep `cap-std` pinned at 4.0.3 or later because versions through 4.0.2 had a critical symlink-following sandbox escape advisory.
 - Tool intent is persisted before execution. Status updates use conditional database writes; an action is not automatically replayed after interruption.
 - Approval screens show the stored action arguments before the user approves.
