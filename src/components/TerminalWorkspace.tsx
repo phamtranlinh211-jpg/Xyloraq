@@ -30,6 +30,7 @@ import type { ProjectRecord } from "../lib/types";
 import { dismissDialogOnEscape, trapDialogTab } from "../lib/dialogKeyboard";
 import { restoreFocus } from "../lib/focusManagement";
 import PageHeading from "./PageHeading";
+import Tooltip from "./Tooltip";
 
 const TERMINAL_PANEL_HEIGHT_KEY = "xyloraq.terminal-panel-height";
 const TERMINAL_PANEL_MIN_HEIGHT = 260;
@@ -588,7 +589,7 @@ export default function TerminalWorkspace({
           </div>
         </section>
         <section ref={projectChecksFallbackRef} className="developer-tool-card" tabIndex={-1} aria-labelledby="project-checks-heading" aria-busy={checksBusy}>
-          <div className="developer-tool-heading"><FileCode2 size={16} /><div><strong id="project-checks-heading">Project checks</strong><span>Detected from project files</span></div><button type="button" className="subtle-icon-button" onClick={() => void refreshChecks(selectedProjectId)} disabled={!selectedProjectId || checksBusy} aria-label="Refresh project checks" title="Refresh project checks"><RefreshCw size={13} className={checksBusy ? "spin" : ""} /></button></div>
+          <div className="developer-tool-heading"><FileCode2 size={16} /><div><strong id="project-checks-heading">Project checks</strong><span>Detected from project files</span></div><Tooltip label="Refresh available project checks"><button type="button" className="subtle-icon-button" onClick={() => void refreshChecks(selectedProjectId)} disabled={!selectedProjectId || checksBusy} aria-label="Refresh project checks"><RefreshCw size={13} className={checksBusy ? "spin" : ""} /></button></Tooltip></div>
           {checksBusy ? <div className="developer-empty" role="status" aria-live="polite" aria-atomic="true"><LoaderCircle size={15} className="spin" aria-hidden="true" /> Inspecting project...</div> : checks.length ? (
             <div className="developer-check-list">
               {checks.map((check) => (
@@ -626,7 +627,7 @@ export default function TerminalWorkspace({
               {result.success ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
               <div><strong>{result.commandLabel}</strong><span className={`developer-result-status developer-result-status-${result.success ? "succeeded" : result.timedOut ? "timed-out" : "failed"}`}>{result.success ? "Completed successfully" : result.timedOut ? "Timed out" : `Exited with code ${result.exitCode ?? "unknown"}`}</span></div>
             </div>
-            <div className="developer-result-meta"><span>{formatDuration(result.durationMs)}</span><button type="button" className="subtle-icon-button" onClick={() => setResult(null)} aria-label="Dismiss result"><X size={14} /></button></div>
+            <div className="developer-result-meta"><span>{formatDuration(result.durationMs)}</span><Tooltip label="Dismiss result"><button type="button" className="subtle-icon-button" onClick={() => setResult(null)} aria-label="Dismiss result"><X size={14} /></button></Tooltip></div>
           </div>
           {result.truncated && <div className="developer-truncated-note">Output was truncated at 1.5 MB to keep memory use bounded.</div>}
           <pre className="developer-result-output" aria-label="Captured project check output">{[result.stdout, result.stderr].filter(Boolean).join("\n\n[stderr]\n") || (result.success ? "Command completed with no output." : "No output was captured.")}</pre>
