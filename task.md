@@ -2870,7 +2870,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Verify light/dark/system/forced-colors and contrast before page migration.
 
 ### P7.2 — Desktop shell and navigation
-- [ ] Make expanded labelled navigation the first-run default while preserving saved user preference.
+- [x] Make expanded labelled navigation the first-run default while preserving saved user preference; the E2E regression clears the stored value and then restores an explicit collapsed choice.
 - [ ] Group navigation and recent conversations; clarify active project/conversation context.
 - [x] Add reduced-motion-aware opacity/transform transitions for persistent sidebar labels during collapse/expand; keep pointer width-resizing immediate to avoid layout-transition lag.
 - [ ] Visually verify expanded/collapsed navigation, label spacing and tooltip discoverability at target window scales.
@@ -3253,3 +3253,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Matched the consistency gate to the E2E's actual accessible-name assertion (`getAttribute("aria-label")`) instead of requiring a selector literal that the test never uses.
 - [ ] Re-run Quality and the Windows source gate on this correction commit.
+
+
+### P7 implementation log — first-run expanded sidebar preference journey (30/12/2026)
+
+- [x] Confirmed no saved collapse preference resolves to expanded navigation and the effect persists `false` for a first-run workspace.
+- [x] Added a manual native E2E regression which clears the storage key, reloads and asserts expanded labels, then stores `true`, reloads and asserts the collapsed rail is restored.
+- [x] The test restores the user's original storage value in `finally`; it does not leave the E2E session in a changed preference state.
+- [x] Extended the source gate to keep this first-run and saved-preference journey in the manual suite.
+- [ ] Run native WebView2 E2E and review expanded/collapsed label spacing at 100/125/150% scale.

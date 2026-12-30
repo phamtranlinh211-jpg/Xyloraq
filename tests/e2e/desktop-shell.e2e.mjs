@@ -146,6 +146,44 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await modeTriggerAfterAgent.getAttribute("aria-label"), "Work mode: Ask", "Agent navigation must not change the chat execution mode.");
   });
 
+  it("defaults new workspaces to expanded navigation and preserves explicit saved preference", async () => {
+    const storageKey = "xyloraq.sidebar-collapsed";
+    const originalPreference = await browser.execute((key) => window.localStorage.getItem(key), storageKey);
+    const restorePreference = async () => {
+      await browser.execute(({ key, value }) => {
+        if (value === null) window.localStorage.removeItem(key);
+        else window.localStorage.setItem(key, value);
+      }, { key: storageKey, value: originalPreference });
+      await browser.refresh();
+      await $('aside[aria-label="Application sidebar"]').waitForDisplayed({ timeout: 15_000 });
+    };
+
+    try {
+      await browser.execute((key) => window.localStorage.removeItem(key), storageKey);
+      await browser.refresh();
+      const sidebar = await $('aside[aria-label="Application sidebar"]');
+      await sidebar.waitForDisplayed({ timeout: 15_000 });
+      await browser.waitUntil(async () => browser.execute((key) => (
+        window.localStorage.getItem(key) === "false"
+      ), storageKey), {
+        timeout: 5_000,
+        timeoutMsg: "The first-run expanded sidebar preference was not persisted.",
+      });
+      assert.equal(await $("#main-sidebar.sidebar-collapsed").isExisting(), false, "A new workspace must start with labelled navigation expanded.");
+
+      await browser.execute((key) => window.localStorage.setItem(key, "true"), storageKey);
+      await browser.refresh();
+      await $('aside[aria-label="Application sidebar"]').waitForDisplayed({ timeout: 15_000 });
+      await browser.waitUntil(async () => $("#main-sidebar.sidebar-collapsed").isExisting(), {
+        timeout: 5_000,
+        timeoutMsg: "The saved collapsed sidebar preference was not restored after reload.",
+      });
+      assert.equal(await $("#main-sidebar.sidebar-collapsed").isExisting(), true);
+    } finally {
+      await restorePreference();
+    }
+  });
+
   it("resizes the sidebar with keyboard controls and persists width", async () => {
     const originalWindow = await browser.getWindowSize();
     const wasCollapsed = await $("#main-sidebar.sidebar-collapsed").isExisting();

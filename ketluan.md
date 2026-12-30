@@ -3112,3 +3112,8 @@ Model picker đã hỗ trợ search theo ID, tên model, provider và account. C
 ## CI correction — Work mode E2E accessible-name assertion (30/12/2026)
 
 The new Work mode native E2E source journey passed the frontend component tests. `check:ui-consistency` rejected it because the checker searched for the selector syntax `aria-label="Work mode and Tasks navigation"`, while the test deliberately reads the attribute via `modeMenu.getAttribute("aria-label")` and asserts the returned value. Updated the source contract to match the test implementation; the test still verifies the exact accessible name.
+
+
+## P7 — First-run expanded sidebar preference journey (30/12/2026)
+
+Sidebar code hiện đã dùng trạng thái mở rộng khi không có `xyloraq.sidebar-collapsed` trong localStorage; lựa chọn thu gọn đã lưu vẫn được giữ nguyên qua lần khởi động. Đã bổ sung một WDIO native E2E regression: xóa key rồi reload để chứng minh sidebar mở rộng và ghi lại `false`; tiếp tục đặt `true`, reload để chứng minh sidebar thu gọn được khôi phục. Bài test lưu lại và restore chính xác giá trị ban đầu trong `finally`, không để lại thay đổi tuỳ chọn sau test. Source gate có negative fixture để ngăn journey này bị xoá. E2E vẫn cần được dispatch trên Windows WebView2; test chưa được thực thi native.
