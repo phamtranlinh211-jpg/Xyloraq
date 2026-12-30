@@ -111,3 +111,6 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [x] Hardened `workspace.search_text` file reads: open each final component through the current directory capability with `FollowSymlinks::No`, then validate regular-file type and size from the opened handle.
 - [x] Child directories are reopened from the project-root capability through `open_relative_directory` rather than relying on an earlier directory-entry type snapshot.
 - [ ] Runtime tests and platform-specific reparse-point behavior remain deferred to Đợt 6.
+
+
+- [x] Search now skips non-UTF-8 directory-entry names instead of converting them lossily and then resolving a potentially different sibling; valid UTF-8 names are opened using the original `OsString`.
