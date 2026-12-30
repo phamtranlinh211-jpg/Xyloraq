@@ -46,6 +46,12 @@ export interface ComputerPreparedAction {
   expiresAt: number;
 }
 
+export interface DesktopObservation {
+  capturedAt: number;
+  screen: ScreenCapture;
+  uiTree: UiTreeSnapshot;
+}
+
 export interface ComputerActionResult {
   message: string;
   dispatched: boolean;
