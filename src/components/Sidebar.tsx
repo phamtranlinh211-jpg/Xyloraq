@@ -1,12 +1,24 @@
 import {
   Activity,
+  Archive,
+  ArchiveRestore,
   BookOpen,
+  Copy,
   Info,
   ListTodo,
   Clock3,
+  Ellipsis,
   Folder,
+  FolderInput,
   FolderPlus,
+  Lock,
+  LockOpen,
   MessageSquare,
+  Pin,
+  PinOff,
+  Pencil,
+  Share2,
+  Trash2,
   Monitor,
   Plug,
   Power,
@@ -17,7 +29,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject, type FormEvent } from "react";
 import type { ConversationSummary, Page, ProjectRecord } from "../lib/types";
 import Tooltip from "./Tooltip";
 
@@ -39,6 +51,14 @@ interface SidebarProps {
   activeConversationId: string | null;
   activeProjectId: string | null;
   conversations: ConversationSummary[];
+  archivedConversations: ConversationSummary[];
+  onRenameConversation: (conversationId: string, title: string) => void | Promise<void>;
+  onTogglePinConversation: (conversationId: string, pinned: boolean) => void | Promise<void>;
+  onArchiveConversation: (conversationId: string, archived: boolean) => void | Promise<void>;
+  onToggleConversationLock: (conversationId: string, locked: boolean) => void | Promise<void>;
+  onMoveConversation: (conversationId: string, projectId: string | null) => void | Promise<void>;
+  onShareConversation: (conversationId: string) => void | Promise<void>;
+  onDeleteConversation: (conversationId: string) => void | Promise<void>;
   projects: ProjectRecord[];
   profileMenuOpen: boolean;
   profileMenuAnchorRef: RefObject<HTMLDivElement | null>;
@@ -80,6 +100,14 @@ export default function Sidebar({
   activeConversationId,
   activeProjectId,
   conversations,
+  archivedConversations,
+  onRenameConversation,
+  onTogglePinConversation,
+  onArchiveConversation,
+  onToggleConversationLock,
+  onMoveConversation,
+  onShareConversation,
+  onDeleteConversation,
   projects,
   profileMenuOpen,
   profileMenuAnchorRef,
@@ -92,6 +120,166 @@ export default function Sidebar({
   onOpenSettingsSection,
   onQuit,
 }: SidebarProps) {
+  const [openConversationMenuId, setOpenConversationMenuId] = useState<string | null>(null);
+  const [moveMenuConversationId, setMoveMenuConversationId] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const [conversationDialog, setConversationDialog] = useState<
+    { kind: "rename"; conversation: ConversationSummary } | { kind: "delete"; conversation: ConversationSummary } | null
+  >(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const conversationActionsRef = useRef<HTMLDivElement>(null);
+  const conversationMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!openConversationMenuId) return;
+    const firstItem = conversationActionsRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
+    firstItem?.focus();
+    function dismissMenu(event: PointerEvent) {
+      if (event.target instanceof Node && !conversationActionsRef.current?.contains(event.target)) {
+        setOpenConversationMenuId(null);
+        setMoveMenuConversationId(null);
+      }
+    }
+    function handleMenuKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpenConversationMenuId(null);
+        setMoveMenuConversationId(null);
+        conversationMenuTriggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", dismissMenu);
+    document.addEventListener("keydown", handleMenuKey);
+    return () => {
+      document.removeEventListener("pointerdown", dismissMenu);
+      document.removeEventListener("keydown", handleMenuKey);
+    };
+  }, [openConversationMenuId]);
+
+  useEffect(() => {
+    if (conversationDialog?.kind !== "rename") return;
+    renameInputRef.current?.focus();
+    renameInputRef.current?.select();
+  }, [conversationDialog]);
+
+  const openRenameDialog = (conversation: ConversationSummary) => {
+    setRenameDraft(conversation.title);
+    setConversationDialog({ kind: "rename", conversation });
+    setOpenConversationMenuId(null);
+  };
+
+  const submitConversationDialog = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!conversationDialog) return;
+    if (conversationDialog.kind === "rename") {
+      const title = renameDraft.trim();
+      if (!title || title === conversationDialog.conversation.title) {
+        setConversationDialog(null);
+        return;
+      }
+      void onRenameConversation(conversationDialog.conversation.id, title);
+    } else {
+      void onDeleteConversation(conversationDialog.conversation.id);
+    }
+    setConversationDialog(null);
+  };
+
+  const renderConversationRow = (conversation: ConversationSummary, archived = false) => {
+    const menuOpen = openConversationMenuId === conversation.id;
+    const pinned = conversation.pinnedAt != null;
+    const locked = conversation.lockedAt != null;
+    return (
+      <Tooltip key={conversation.id} label={`Open conversation ${conversation.title}`} enabled={collapsed} block side="right">
+        <div
+          className={`sidebar-conversation-row ${activeConversationId === conversation.id ? "active" : ""} ${menuOpen ? "menu-open" : ""}`}
+          ref={menuOpen ? conversationActionsRef : null}
+        >
+          <button
+            type="button"
+            className={`sidebar-conversation ${activeConversationId === conversation.id ? "active" : ""}`}
+            aria-pressed={activeConversationId === conversation.id}
+            onClick={() => onSelectConversation(conversation.id)}
+            aria-label={`Open conversation ${conversation.title}`}
+          >
+            {locked ? <Lock size={14} strokeWidth={1.8} /> : <MessageSquare size={15} strokeWidth={1.8} />}
+            <span className="sidebar-conversation-title">{conversation.title}</span>
+            {pinned && !archived && <Pin className="sidebar-conversation-pin" size={12} aria-label="Pinned" />}
+          </button>
+          {!collapsed && (
+            <button
+              ref={menuOpen ? conversationMenuTriggerRef : null}
+              type="button"
+              className="sidebar-conversation-menu-trigger"
+              aria-label={`Conversation actions for ${conversation.title}`}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => {
+                setMoveMenuConversationId(null);
+                setOpenConversationMenuId((current) => current === conversation.id ? null : conversation.id);
+              }}
+            >
+              <Ellipsis size={16} />
+            </button>
+          )}
+          {menuOpen && !collapsed && (
+            <div className="conversation-action-menu" role="menu" aria-label={`Actions for ${conversation.title}`}>
+              <button type="button" role="menuitem" onClick={() => { void onTogglePinConversation(conversation.id, !pinned); setOpenConversationMenuId(null); }}>
+                {pinned ? <PinOff size={15} /> : <Pin size={15} />}
+                <span>{pinned ? "Unpin" : "Pin"}</span>
+                <kbd>P</kbd>
+              </button>
+              <button type="button" role="menuitem" onClick={() => openRenameDialog(conversation)}>
+                <Pencil size={15} /><span>Rename</span><kbd>R</kbd>
+              </button>
+              <button type="button" role="menuitem" onClick={() => { void onShareConversation(conversation.id); setOpenConversationMenuId(null); }}>
+                <Share2 size={15} /><span>Export / Share</span>
+              </button>
+              <button type="button" role="menuitem" disabled title="Local conversations do not have a working shareable deep link yet.">
+                <Copy size={15} /><span>Copy link</span>
+              </button>
+              <div className="conversation-menu-divider" />
+              <button type="button" role="menuitem" onClick={() => { void onToggleConversationLock(conversation.id, !locked); setOpenConversationMenuId(null); }}>
+                {locked ? <LockOpen size={15} /> : <Lock size={15} />}
+                <span>{locked ? "Unlock" : "Lock (read-only)"}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={moveMenuConversationId === conversation.id ? "selected" : ""}
+                onClick={() => setMoveMenuConversationId((current) => current === conversation.id ? null : conversation.id)}
+                aria-expanded={moveMenuConversationId === conversation.id}
+              >
+                <FolderInput size={15} /><span>Move to project</span><span className="conversation-menu-chevron">›</span>
+              </button>
+              {moveMenuConversationId === conversation.id && (
+                <div className="conversation-move-submenu" role="group" aria-label="Choose destination project">
+                  <button type="button" onClick={() => { void onMoveConversation(conversation.id, null); setOpenConversationMenuId(null); setMoveMenuConversationId(null); }}>
+                    <Folder size={14} /><span>Personal workspace</span>
+                  </button>
+                  {projects.map((project) => (
+                    <button type="button" key={project.id} disabled={project.id === conversation.projectId} onClick={() => { void onMoveConversation(conversation.id, project.id); setOpenConversationMenuId(null); setMoveMenuConversationId(null); }}>
+                      <Folder size={14} /><span>{project.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="conversation-menu-divider" />
+              <button type="button" role="menuitem" onClick={() => { void onArchiveConversation(conversation.id, !archived); setOpenConversationMenuId(null); }}>
+                {archived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
+                <span>{archived ? "Restore" : "Archive"}</span>
+                {!archived && <kbd>A</kbd>}
+              </button>
+              <button type="button" role="menuitem" className="danger" onClick={() => { setConversationDialog({ kind: "delete", conversation }); setOpenConversationMenuId(null); }}>
+                <Trash2 size={15} /><span>Delete</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </Tooltip>
+    );
+  };
+
   const handleProfileMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -255,32 +443,81 @@ export default function Sidebar({
 
         <div className="sidebar-divider" />
 
+        {conversations.some((conversation) => conversation.pinnedAt != null) && (
+          <section className="sidebar-section pinned-section" aria-label="Pinned conversations">
+            <div className="sidebar-section-heading">
+              <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>Pinned</span>
+              <Pin size={13} />
+            </div>
+            {conversations.filter((conversation) => conversation.pinnedAt != null).map((conversation) => renderConversationRow(conversation))}
+          </section>
+        )}
+
         <section className="sidebar-section recent-section" aria-label="Recent conversations">
-          <div className={`sidebar-section-heading recent-heading sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>
+          <div className={`sidebar-section-heading recent-heading ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>
             <span>Recents</span>
             <Clock3 size={14} />
           </div>
-          {conversations.length ? conversations.slice(0, 15).map((conversation) => (
-            <Tooltip key={conversation.id} label={`Open conversation ${conversation.title}`} enabled={collapsed} block side="right">
-              <button
-              type="button"
-              className={`sidebar-conversation ${activeConversationId === conversation.id ? "active" : ""}`}
-              aria-pressed={activeConversationId === conversation.id}
-              onClick={() => onSelectConversation(conversation.id)}
-              aria-label={`Open conversation ${conversation.title}`}
-            >
-              <MessageSquare size={15} strokeWidth={1.8} />
-              <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>{conversation.title}</span>
-            </button>
-            </Tooltip>
-          )) : (
+          {conversations.filter((conversation) => conversation.pinnedAt == null).length ? (
+            conversations.filter((conversation) => conversation.pinnedAt == null).slice(0, 15).map((conversation) => renderConversationRow(conversation))
+          ) : (
             <div className="empty-recents">
               <MessageSquare size={collapsed ? 16 : 18} />
               <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>Your conversations will appear here.</span>
             </div>
           )}
         </section>
+
+        {archivedConversations.length > 0 && (
+          <section className="sidebar-section archived-section" aria-label="Archived conversations">
+            <button type="button" className="sidebar-section-heading archived-heading" aria-expanded={showArchived} onClick={() => setShowArchived((value) => !value)}>
+              <span className={`sidebar-label ${collapsed ? "sidebar-label-hidden" : ""}`} aria-hidden={collapsed}>Archived ({archivedConversations.length})</span>
+              <Archive size={14} />
+            </button>
+            {showArchived && archivedConversations.slice(0, 15).map((conversation) => renderConversationRow(conversation, true))}
+          </section>
+        )}
       </div>
+
+      {conversationDialog && (
+        <div className="conversation-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConversationDialog(null); }}>
+          <form
+            className="conversation-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="conversation-dialog-title"
+            onSubmit={submitConversationDialog}
+          >
+            <div className="conversation-dialog-heading">
+              <strong id="conversation-dialog-title">{conversationDialog.kind === "rename" ? "Rename conversation" : "Delete conversation?"}</strong>
+              <button type="button" className="subtle-icon-button" onClick={() => setConversationDialog(null)} aria-label="Close dialog"><X size={16} /></button>
+            </div>
+            {conversationDialog.kind === "rename" ? (
+              <>
+                <label htmlFor="conversation-rename-input">Conversation name</label>
+                <input
+                  ref={renameInputRef}
+                  id="conversation-rename-input"
+                  value={renameDraft}
+                  maxLength={200}
+                  onChange={(event) => setRenameDraft(event.target.value)}
+                  autoComplete="off"
+                  required
+                />
+                <p>The title is saved in your local Xyloraq workspace.</p>
+              </>
+            ) : (
+              <p>This permanently deletes “{conversationDialog.conversation.title}” and its saved messages. This cannot be undone. Locked conversations must be unlocked first.</p>
+            )}
+            <div className="conversation-dialog-actions">
+              <button type="button" className="secondary-button" onClick={() => setConversationDialog(null)}>Cancel</button>
+              <button type="submit" className={conversationDialog.kind === "delete" ? "danger-button" : "primary-button"} disabled={conversationDialog.kind === "rename" && !renameDraft.trim()}>
+                {conversationDialog.kind === "rename" ? "Save name" : "Delete permanently"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <div className="sidebar-footer">
         <div className="profile-menu-anchor" ref={profileMenuAnchorRef}>
