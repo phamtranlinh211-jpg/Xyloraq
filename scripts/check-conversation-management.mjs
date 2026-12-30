@@ -154,10 +154,10 @@ if (process.argv.includes("--self-test")) {
       'findMenuItem(menu, "Delete")',
       'invokeNativeCommand("save_message")',
       "locked read-only",
-      `menu.$(' [role="menuitem"]')`.replace("$(' ", "$('"),
-      `$(".pinned-section").$(".sidebar-conversation-title")`,
-      `moveSubmenu.$("button")`,
-      `$(".recent-section").$(".sidebar-conversation-title")`,
+      "menu." + "$$('[role=\"menuitem\"]')",
+      '$(".pinned-section").' + '$$(".sidebar-conversation-title")',
+      "moveSubmenu." + '$$("button")',
+      '$(".recent-section").' + '$$(".sidebar-conversation-title")',
     ].join("\\n"),
     workflow: "runs-on: windows-2022",
     wdio: "captureBackendLogs: true; captureFrontendLogs: true;",
@@ -179,7 +179,7 @@ if (process.argv.includes("--self-test")) {
     ["reduced motion ignored", { styles: fixture.styles.replace("@media (prefers-reduced-motion: reduce)", "") }],
     ["missing conversation desktop E2E", { e2e: fixture.e2e.replace("manages conversation pinning", "old E2E journey") }],
     ["incompatible WebView2 runner", { workflow: "runs-on: windows-latest" }],
-    ["single element used as a collection", { e2e: fixture.e2e.replace("menu." + "$(", "menu." + "$(") }],
+    ["single element used as a collection", { e2e: fixture.e2e.replace("menu." + "$$(", "menu." + "$(") }],
   ];
   for (const [label, changes] of unsafe) {
     const candidate = { ...fixture, ...changes };
