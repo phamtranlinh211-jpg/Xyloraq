@@ -3187,3 +3187,8 @@ The new shared-variant test searched for `.icon-button` and `.icon-danger-button
 ## CI correction — Library loading skeleton fragment (30/12/2026)
 
 Quality #1184 could not transpile LibraryPage.tsx because the loading branch returned the live status element and skeleton grid as adjacent JSX children. Wrapped both elements in a fragment, preserving the status/live-region and three decorative skeleton cards. No loading logic or data behavior changed.
+
+
+## P7.1 — Accessible tooltip primitive (30/12/2026)
+
+Da them component `Tooltip` tai `src/components/Tooltip.tsx`: wrapper nhan mot control, gan `aria-describedby` vao trigger va giu cac described-by IDs da co; tooltip text co role=tooltip va duoc hien khi hover/focus-within. Touch co the hien tooltip khi control nhan focus, khong can hover. Motion tuan theo Reduced Motion va border/color tuan theo forced-colors. Library Grid/List buttons da su dung primitive, unit test kiem tra `aria-describedby` trung voi ID tooltip thuc. Cac icon action khac se duoc migrate theo tung page; vi tri tooltip gan canh cua so van can review trong WebView2.

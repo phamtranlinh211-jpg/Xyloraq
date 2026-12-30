@@ -1328,3 +1328,49 @@
 @media (forced-colors: active) {
   .ui-skeleton { border: 1px solid CanvasText; background: Canvas; animation: none; }
 }
+
+
+/* Accessible visual tooltip primitive */
+.ui-tooltip-anchor { position: relative; display: inline-flex; min-width: 0; align-items: center; vertical-align: middle; }
+.ui-tooltip-trigger { position: relative; }
+.ui-tooltip-content {
+  position: absolute;
+  z-index: 95;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  max-width: min(240px, calc(100vw - 24px));
+  padding: 6px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-inverted, var(--text-strong));
+  color: var(--surface, Canvas);
+  box-shadow: var(--elevation-overlay);
+  font-size: var(--type-caption);
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard),
+    visibility var(--motion-fast) var(--ease-standard);
+}
+.ui-tooltip-anchor:hover .ui-tooltip-content,
+.ui-tooltip-anchor:focus-within .ui-tooltip-content {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+@media (max-width: 520px) {
+  .ui-tooltip-content { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-tooltip-content { transition: none; }
+}
+@media (forced-colors: active) {
+  .ui-tooltip-content { border: 1px solid CanvasText; background: Canvas; color: CanvasText; box-shadow: none; }
+}

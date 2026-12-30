@@ -38,6 +38,7 @@ const { groupToolExecutionsByStep, describeToolExecution, formatToolExecutionEla
 await runtime.load("src/lib/data.ts");
 const { default: PageEmptyState } = await runtime.load("src/components/PageEmptyState.tsx");
 const { default: SkeletonBlock } = await runtime.load("src/components/SkeletonBlock.tsx");
+const { default: Tooltip } = await runtime.load("src/components/Tooltip.tsx");
 const { default: MarkdownContent } = await runtime.load("src/components/MarkdownContent.tsx");
 const { default: ChatWorkspace } = await runtime.load("src/components/ChatWorkspace.tsx");
 const { default: PageHeading } = await runtime.load("src/components/PageHeading.tsx");
@@ -80,6 +81,21 @@ test("Terminal project-check results expose native outcome, duration, truncation
   assert.match(terminalWorkspaceSource, /Output was truncated at 1\.5 MB/);
   assert.match(terminalWorkspaceSource, /aria-label="Captured project check output"/);
   assert.match(terminalWorkspaceSource, /Copy output to terminal/);
+});
+
+test("Tooltip adds an accessible description and remains connected to its trigger", () => {
+  const markup = renderToStaticMarkup(React.createElement(Tooltip, {
+    label: "Show grid view",
+    children: React.createElement("button", {
+      type: "button",
+      "aria-label": "Show grid view",
+    }, "Grid"),
+  }));
+  const id = markup.match(/<span id="([^"]+)" class="ui-tooltip-content" role="tooltip">/)?.[1];
+  assert.ok(id, "Tooltip must render a described tooltip node.");
+  assert.match(markup, new RegExp('aria-describedby="' + id + '"'));
+  assert.match(markup, /Show grid view/);
+  assert.match(markup, /ui-tooltip-anchor/);
 });
 
 test("Shared UI variants cover actions, status, chips, cards and reusable empty/loading states", () => {
@@ -1479,6 +1495,7 @@ test("Library keeps file references metadata-only in empty and populated states,
   assert.match(loadingMarkup, /role="status" aria-live="polite"/);
   assert.match(loadingMarkup, /library-skeleton-grid/);
   assert.equal((loadingMarkup.match(/ui-skeleton-card/g) || []).length, 3);
+  assert.match(populatedMarkup, /ui-tooltip-content/);
 
   const errorMarkup = renderToStaticMarkup(React.createElement(LibraryPage, {
     ...props,

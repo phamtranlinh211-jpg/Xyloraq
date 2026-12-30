@@ -2869,7 +2869,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Establish an initial 15 px assistant-document reading surface with responsive 14 px sizing and readable paragraph/heading spacing.
 - [x] Pin shared primary/secondary/danger buttons, icon actions, status chips, composer chips, feature cards and PageEmptyState as reusable visual variants with component assertions.
 - [x] Add a reduced-motion/forced-colors-aware SkeletonBlock primitive and use it for the Library loading grid.
-- [ ] Build a consistent accessible Tooltip component for mouse, keyboard and touch; existing native title attributes are not counted as a full tooltip system.
+- [x] Add an accessible Tooltip primitive that attaches its text through aria-describedby and reveals on hover/focus, including focus-on-touch behavior; honors Reduced Motion and forced-colors.
 - [ ] Verify light/dark/system/forced-colors and contrast before page migration.
 
 ### P7.2 — Desktop shell and navigation
@@ -3348,3 +3348,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Wrapped the live loading status and three SkeletonBlock cards in one JSX fragment; the previous Quality run caught the missing parent element before any runtime UI verification.
 - [ ] Re-run component tests, frontend build and Windows source gate on this fix.
+
+
+### P7.1 implementation log — accessible tooltip primitive (30/12/2026)
+
+- [x] Added a reusable Tooltip wrapper that clones a single control with `aria-describedby` and preserves any existing description IDs.
+- [x] Tooltip visual content reveals on hover and focus-within; focus behavior supports keyboard and touch-triggered focus without requiring hover.
+- [x] Added Reduced Motion and forced-colors styling and applied the primitive to Library Grid/List view controls.
+- [x] Added component coverage to assert the referenced tooltip node exists and the trigger points to it with aria-describedby.
+- [ ] Add tooltip use to the remaining icon-only actions during their respective page migrations and verify placement near window edges in WebView2.

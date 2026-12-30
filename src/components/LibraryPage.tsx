@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { AttachmentPreview, AttachmentRecord } from "../lib/types";
 import PageEmptyState from "./PageEmptyState";
+import Tooltip from "./Tooltip";
 import SkeletonBlock from "./SkeletonBlock";
 
 export interface LibraryPageProps {
@@ -288,12 +289,16 @@ export default function LibraryPage({
               </select>
             </label>
             <div className="library-view-toggle" role="group" aria-label="Library view">
-              <button type="button" className={viewMode === "grid" ? "active" : ""} aria-label="Show grid view" aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")}>
-                <Grid2X2 size={16} aria-hidden="true" />
-              </button>
-              <button type="button" className={viewMode === "list" ? "active" : ""} aria-label="Show list view" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}>
-                <List size={17} aria-hidden="true" />
-              </button>
+              <Tooltip label="Show grid view">
+                <button type="button" className={viewMode === "grid" ? "active" : ""} aria-label="Show grid view" aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")}>
+                  <Grid2X2 size={16} aria-hidden="true" />
+                </button>
+              </Tooltip>
+              <Tooltip label="Show list view">
+                <button type="button" className={viewMode === "list" ? "active" : ""} aria-label="Show list view" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}>
+                  <List size={17} aria-hidden="true" />
+                </button>
+              </Tooltip>
             </div>
           </div>
 
