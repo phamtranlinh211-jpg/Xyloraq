@@ -3476,3 +3476,14 @@ Links:
 
 Windows build #52746364739 is now **success** on source commit `56ca79e472019d95e3c303e0d09844cef79bd670`. Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build, NSIS/MSI installers, SPDX SBOM, checksum manifest and artifact upload all passed. Uploaded artifact `Xyloraq-v1.0.0-Windows-Installers` (ID `18240200670`, 18,530,801 bytes, SHA-256 `a3e8a713b22e7b8711a28d6486fa84ac3dd3b10042cf2ac2a221334a54981971`). Installer provenance and two per-installer SBOM attestation steps were **skipped**, not successful; keep that release evidence gap explicit. Desktop E2E #52746614771 has compiled the WDIO-enabled Tauri binary and pinned EdgeDriver successfully but is still running the suite. Phase 1 is not accepted yet.
 
+
+
+## Đợt 2 — Slice 2.1: Agent cập nhật file hiện có (30/12/2026)
+
+Đã bắt đầu triển khai trên nhánh riêng `feature/agent-file-operations`, không đổi `main` và không merge PR #11. Backend có tool `workspace.update_file` (chỉ hiện khi project có write permission, luôn cần approval); read file trả thêm SHA-256; đề xuất mang theo expected hash và backend từ chối hash cũ. Trước khi thay file, backend xác thực relative path, sensitive path, regular file, UTF-8 và giới hạn 512 KiB; ghi vào temp file cùng thư mục theo create-new, sync, kiểm tra hash lần nữa rồi rename. Permission được kiểm tra lại ở claim; kết quả rename không chắc chắn hoặc có temp file còn sót được ghi trạng thái unknown.
+
+Approval UI mới có path/hash, snapshot cũ khớp hash (nếu có), nội dung đề xuất và unified diff một hunk; preview giới hạn 12.000 ký tự. Đã thêm các Rust/component tests cho success, stale hash, traversal, sensitive path, thư mục/missing target, oversized, Unix symlink, diff và preview. **Chưa chạy CI nên chưa xác nhận compile/test pass, chưa coi Slice 2.1 hoàn tất.** Còn cần chạy rustfmt/tests/Clippy/frontend build, test writer race + permission revoke và xác minh file ACL/metadata Windows. Hash-check và rename không phải một thao tác compare-and-swap ở cấp kernel; vẫn có một khoảng race rất nhỏ với writer ngoài ứng dụng.
+
+## Phase 1 — Desktop E2E recheck #52746614771 (30/12/2026)
+
+Run #52746614771 đã kết thúc failure. Log cho thấy Tauri binary build và EdgeDriver pin thành công, nhưng WDIO service liên tục báo không nhận ra plugin (không lấy được window state/focus), làm test UI tiếp theo timeout/cascade-fail; một assertion timeout riêng cũng lỗi do truy cập giá trị undefined. Frontend source thực tế đã có dynamic import, vì vậy sửa lần này là đợi `waitForInit()` hoàn tất trước khi mount React trong bản E2E. Cần một lượt manual E2E mới để xác nhận, chưa coi Phase 1 E2E pass.
