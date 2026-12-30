@@ -3473,3 +3473,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Keep even trailing backslashes literal and do not consume them as a hard-break marker.
 - [x] Added component tests for soft breaks, both hard-break forms and escaped trailing backslashes; updated blockquote tests for soft-break rendering.
 - [ ] Broader CommonMark/GFM compatibility and native visual review remain open.
+
+
+### P7.8 Message-action reveal motion correction (30/12/2026)
+
+- [x] Removed the unconditional entrance animation from the base message-action selector; it could fill the hidden controls to opacity 1 after mount.
+- [x] Kept the shared opacity/transform transitions so actions reveal only on hover or keyboard focus; coarse-pointer rules still keep controls visible.
+- [x] Removed the obsolete keyframes and updated motion contracts to protect transition-only reveal.
+- [ ] Native WebView2 hover/focus, touch behavior and reduced-motion visual review remain open.

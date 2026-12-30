@@ -184,11 +184,6 @@
   transition:
     opacity var(--motion-feedback) var(--ease-standard),
     transform var(--motion-feedback) var(--ease-standard);
-  animation: message-action-in var(--motion-message) var(--ease-enter) both;
-}
-@keyframes message-action-in {
-  from { opacity: 0; transform: translateY(-3px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 .message-row:hover .message-actions,
 .message-row:focus-within .message-actions {

@@ -3257,3 +3257,8 @@ Da gioi han dong noi tiep khong co dau `>` vao truong hop quoted paragraph van d
 ## P7.3 — Sua cach render newline va hard break cua Markdown (30/12/2026)
 
 Da doi paragraph renderer: newline thong thuong duoc noi bang khoang trang; hai dau cach cuoi dong hoac mot backslash le o cuoi dong moi tao hard break. Backslash cuoi dong theo cap chan van duoc giu nguyen. Them test cho soft break, ca hai kieu hard break va escaped backslash; cap nhat test blockquote phu hop cach hien thi moi.
+
+
+## P7.8 — Sua motion cho message actions (30/12/2026)
+
+Da go bo animation message-action-in gan o selector co so, vi fill-mode forwards co the giu opacity 1 sau mount va lam cac nut an hien len ngoai y muon. Message actions hien van an mac dinh va chi fade/translate khi hover hoac keyboard focus; touch/coarse pointer tiep tuc hien action. Motion CSS contract da duoc cap nhat; native WebView2 visual review con mo.

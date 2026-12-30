@@ -220,7 +220,9 @@ test("Motion system uses shared CSS timings and honors System, Reduced and Full 
   assert.match(feature, /agent-progress-track > span[\s\S]*transition: transform var\(--motion-layout\)/);
   assert.match(feature, /\.task-result-card[\s\S]*transition:[\s\S]*var\(--motion-feedback\)/);
   assert.match(feature, /\.task-journal-groups,\s*\.task-approval-section[\s\S]*animation: pop-in var\(--motion-message\) var\(--ease-enter\)/);
-  assert.match(chat, /message-action-in var\(--motion-message\) var\(--ease-enter\)/);
+  assert.match(chat, /\.message-row \.message-actions[\s\S]*opacity: 0[\s\S]*transition:[\s\S]*opacity var\(--motion-feedback\)[\s\S]*transform var\(--motion-feedback\)/);
+  assert.match(chat, /\.message-row:hover \.message-actions,[\s\S]*pointer-events: auto/);
+  assert.doesNotMatch(chat, /message-action-in/);
   assert.match(chat, /opacity var\(--motion-feedback\)[\s\S]*transform var\(--motion-feedback\)/);
 
   assert.match(accessibility, /data-motion-preference="reduced"[\s\S]*animation: none !important/);
