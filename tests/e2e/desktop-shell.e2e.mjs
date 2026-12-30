@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { execFileSync, spawn } from "node:child_process";
@@ -1834,11 +1835,40 @@ describe("Xyloraq desktop shell", () => {
     }
 
     async function findApprovalCard(fileName) {
-      const cards = await $$(".task-approval-card");
+      const cards = await $(".task-approval-card");
       for (const card of cards) {
         if ((await card.getText()).includes(fileName)) return card;
       }
       return null;
+    }
+
+    async function createFileUpdateApproval(title, fileName, expectedSha256, content) {
+      const task = await invokeNativeCommand("create_agent_task", {
+        projectId,
+        conversationId: null,
+        title,
+        goal: "Exercise one explicitly approved, hash-guarded replacement of an existing regular text file.",
+        mode: "agent",
+      });
+      createdTaskIds.push(task.id);
+      const step = await invokeNativeCommand("add_agent_step", {
+        taskId: task.id,
+        title: "Review one existing-file replacement",
+        description: null,
+      });
+      const proposal = await invokeNativeCommand("propose_project_tool", {
+        taskId: task.id,
+        toolName: "workspace.update_file",
+        argumentsJson: JSON.stringify({
+          path: fileName,
+          expectedSha256,
+          content,
+        }),
+      });
+      assert.equal(proposal.requiresApproval, true);
+      assert.equal(proposal.status, "awaiting_approval");
+      assert.ok(proposal.approvalId);
+      return { taskId: task.id, stepId: step.id, ...proposal };
     }
 
     try {
@@ -1928,6 +1958,61 @@ describe("Xyloraq desktop shell", () => {
       }, {
         timeout: 10_000,
         timeoutMsg: "The executed Agent approval remained pending.",
+      });
+
+      const originalContent = "Created exactly once after the E2E user approval.";
+      const expectedSha256 = createHash("sha256").update(originalContent, "utf8").digest("hex");
+      const proposedContent = "Updated exactly once after a separate E2E review.";
+      const updateApproval = await createFileUpdateApproval(
+        "E2E approved existing-file update",
+        "xyloraq-agent-approved.txt",
+        expectedSha256,
+        proposedContent,
+      );
+      await $("button=Refresh").click();
+      await browser.waitUntil(async () => Boolean(await findApprovalCard("xyloraq-agent-approved.txt")), {
+        timeout: 10_000,
+        timeoutMsg: "The existing-file update approval was not shown in Tasks.",
+      });
+      const updateCard = await findApprovalCard("xyloraq-agent-approved.txt");
+      const previewToggle = await updateCard.$("summary=Preview current and proposed file contents");
+      await previewToggle.click();
+      const previewText = await updateCard.getText();
+      assert.match(previewText, /Expected current SHA-256/);
+      assert.match(previewText, /Bounded text diff/);
+      assert.ok(previewText.includes("-" + originalContent));
+      assert.ok(previewText.includes("+" + proposedContent));
+
+      await updateCard.$("button=Approve & run").click();
+      await browser.waitUntil(async () => {
+        try {
+          return (await readFile(approvedFile, "utf8")) === proposedContent;
+        } catch {
+          return false;
+        }
+      }, {
+        timeout: 15_000,
+        timeoutMsg: "The explicitly approved existing-file update did not replace the original contents.",
+      });
+
+      const updatedDetail = await invokeNativeCommand("load_agent_task", { taskId: updateApproval.taskId });
+      const updateExecution = updatedDetail.toolExecutions.find((item) => item.id === updateApproval.executionId);
+      assert.equal(updateExecution?.status, "succeeded");
+      const updateResult = JSON.parse(updateExecution.resultJson);
+      assert.equal(updateResult.updated, true);
+      assert.equal(updateResult.previousSha256, expectedSha256);
+      assert.equal(updateResult.sha256, createHash("sha256").update(proposedContent, "utf8").digest("hex"));
+      await assert.rejects(
+        () => invokeNativeCommand("execute_project_tool", { executionId: updateApproval.executionId }),
+        /Only an approved, not-yet-run tool execution can run/,
+        "A completed existing-file update must not be replayable.",
+      );
+      await browser.waitUntil(async () => {
+        const pending = await invokeNativeCommand("list_pending_tool_approvals", {});
+        return !pending.some((item) => item.id === updateApproval.approvalId);
+      }, {
+        timeout: 10_000,
+        timeoutMsg: "The executed existing-file update approval remained pending.",
       });
     } finally {
       try {
