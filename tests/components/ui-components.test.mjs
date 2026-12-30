@@ -1156,6 +1156,18 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.match(awaitingApproval.summary, /waiting for your approval/);
 });
 
+test("Agent directory creation approval clearly describes its bounded filesystem impact", () => {
+  assert.match(agentTasksPageSource, /getWorkspaceCreateDirectoryPath/);
+  assert.match(agentTasksPageSource, /approval\.toolName !== "workspace\.create_directory"/);
+  assert.match(agentTasksPageSource, /typeof args\.path !== "string" \|\| !args\.path\.trim\(\)/);
+  assert.match(agentTasksPageSource, /Directory creation impact/);
+  assert.match(agentTasksPageSource, /Target directory: <code>\{path\}<\/code>/);
+  assert.match(agentTasksPageSource, /creates exactly one new directory level/);
+  assert.match(agentTasksPageSource, /parent must already exist inside the registered project/);
+  assert.match(agentTasksPageSource, /not merged, replaced, or overwritten/);
+  assert.match(agentTasksPageSource, /If the target already exists, the operation fails/);
+});
+
 test("Agent file update approval previews the matched before and proposed contents within a bound", () => {
   assert.match(agentTasksPageSource, /getWorkspaceUpdatePreview/);
   assert.match(agentTasksPageSource, /expectedSha256/);
