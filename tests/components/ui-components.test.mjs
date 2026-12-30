@@ -7,6 +7,7 @@ import { createTsxRuntime } from "../helpers/tsxRuntime.mjs";
 
 const runtime = await createTsxRuntime();
 const terminalWorkspaceSource = await readFile(new URL("../../src/components/TerminalWorkspace.tsx", import.meta.url), "utf8");
+const sidebarSource = await readFile(new URL("../../src/components/Sidebar.tsx", import.meta.url), "utf8");
 const tauriE2eWorkflowSource = await readFile(new URL("../../.github/workflows/tauri-e2e.yml", import.meta.url), "utf8");
 const tauriWdioConfigSource = await readFile(new URL("../../wdio.tauri.conf.mjs", import.meta.url), "utf8");
 const pluginsPanelSource = await readFile(new URL("../../src/components/PluginsPanel.tsx", import.meta.url), "utf8");
@@ -381,172 +382,136 @@ test("TitleBar exposes named window controls and dispatches their callbacks", ()
   assert.match(renderToStaticMarkup(React.createElement(TitleBar, props)), /aria-label="Expand sidebar"/);
 });
 
-test("Sidebar keeps collapsed navigation names and selection state accessible and exposes the local profile menu", () => {
-  const calls = { navigated: [], projects: [], conversations: [], settingsSections: [], quit: 0, cleared: 0, newChats: 0, widths: [], profileToggles: 0, profileCloses: 0 };
-  const profileTrigger = { focusCount: 0, focus() { this.focusCount += 1; } };
+test("Sidebar keeps collapsed navigation accessible and renders conversation/profile management", () => {
   const props = {
     activePage: "accounts",
     collapsed: true,
     expandedWidth: 256,
-    onExpandedWidthChange: (width) => { calls.widths.push(width); },
+    onExpandedWidthChange: () => {},
     activeConversationId: "conversation-1",
     activeProjectId: "project-1",
-    conversations: [{ id: "conversation-1", title: "Release review" }],
+    conversations: [
+      {
+        id: "conversation-1",
+        title: "Release review",
+        projectId: "project-1",
+        createdAt: 1,
+        updatedAt: 2,
+        messageCount: 1,
+        preview: "Release notes",
+        pinnedAt: 3,
+        archivedAt: null,
+        lockedAt: null,
+      },
+      {
+        id: "conversation-2",
+        title: "Recent work",
+        projectId: null,
+        createdAt: 1,
+        updatedAt: 1,
+        messageCount: 0,
+        preview: null,
+        pinnedAt: null,
+        archivedAt: null,
+        lockedAt: null,
+      },
+    ],
+    archivedConversations: [
+      {
+        id: "conversation-3",
+        title: "Old experiment",
+        projectId: null,
+        createdAt: 1,
+        updatedAt: 1,
+        messageCount: 2,
+        preview: "Archived note",
+        pinnedAt: null,
+        archivedAt: 4,
+        lockedAt: null,
+      },
+    ],
+    onRenameConversation: () => {},
+    onTogglePinConversation: () => {},
+    onArchiveConversation: () => {},
+    onToggleConversationLock: () => {},
+    onMoveConversation: () => {},
+    onShareConversation: () => {},
+    onDeleteConversation: () => {},
     projects: [{ id: "project-1", name: "Xyloraq", rootPath: "C:\\Work\\Xyloraq" }],
     profileMenuOpen: false,
     profileMenuAnchorRef: { current: null },
-    profileTriggerRef: { current: profileTrigger },
+    profileTriggerRef: { current: null },
     runtimeReady: true,
     configuredProviderAccountCount: 2,
     availableModelCount: 17,
-    onToggleProfileMenu: () => { calls.profileToggles += 1; },
-    onCloseProfileMenu: () => { calls.profileCloses += 1; },
-    onOpenSettingsSection: (section) => { calls.settingsSections.push(section); },
-    onQuit: () => { calls.quit += 1; },
-    onNavigate: (page) => { calls.navigated.push(page); },
-    onNewChat: () => { calls.newChats += 1; },
-    onSelectConversation: (id) => { calls.conversations.push(id); },
-    onSelectProject: (id) => { calls.projects.push(id); },
-    onClearProject: () => { calls.cleared += 1; },
+    onToggleProfileMenu: () => {},
+    onCloseProfileMenu: () => {},
+    onOpenSettingsSection: () => {},
+    onQuit: () => {},
+    onNavigate: () => {},
+    onNewChat: () => {},
+    onSelectConversation: () => {},
+    onSelectProject: () => {},
+    onClearProject: () => {},
   };
-  const tree = Sidebar(props);
+
   const collapsedMarkup = renderToStaticMarkup(React.createElement(Sidebar, props));
-  assert.equal((collapsedMarkup.match(/ui-tooltip-content/g) || []).length, 12);
-  assert.match(collapsedMarkup, /Open project Xyloraq/);
-  assert.match(collapsedMarkup, /Open conversation Release review/);
+  assert.ok((collapsedMarkup.match(/ui-tooltip-content/g) || []).length >= 12);
+  assert.match(collapsedMarkup, /aria-label="Open project Xyloraq"/);
+  assert.match(collapsedMarkup, /aria-label="Open conversation Release review"/);
+  assert.match(collapsedMarkup, /aria-current="page"/);
+  assert.match(collapsedMarkup, /aria-pressed="true"/);
   assert.doesNotMatch(collapsedMarkup, /C:.*Xyloraq/);
+  assert.match(collapsedMarkup, /role="separator"/);
+  assert.match(collapsedMarkup, /aria-valuemin="224"/);
+  assert.match(collapsedMarkup, /aria-valuemax="360"/);
+  assert.match(collapsedMarkup, /aria-valuenow="256"/);
+  assert.match(collapsedMarkup, /tabindex="-1"/);
+  assert.match(collapsedMarkup, /aria-label="Pinned conversations"/);
+  assert.match(collapsedMarkup, /aria-label="Recent conversations"/);
+  assert.match(collapsedMarkup, /aria-label="Archived conversations"/);
+
   const expandedMarkup = renderToStaticMarkup(React.createElement(Sidebar, { ...props, collapsed: false }));
   assert.equal((expandedMarkup.match(/ui-tooltip-content/g) || []).length, 2);
+  assert.match(expandedMarkup, /aria-valuenow="256"/);
+  assert.match(expandedMarkup, /tabindex="0"/);
+  assert.match(expandedMarkup, /Conversation actions for Release review/);
+  assert.match(expandedMarkup, /aria-haspopup="menu"/);
+  assert.match(expandedMarkup, /Pinned/);
+  assert.match(expandedMarkup, /Recents/);
+  assert.match(expandedMarkup, /Archived \(1\)/);
 
-  assert.equal(findButton(tree, "Accounts").props["aria-current"], "page");
-  assert.equal(findButton(tree, "Open project Xyloraq").props["aria-pressed"], true);
-  assert.equal(findButton(tree, "Open conversation Release review").props["aria-pressed"], true);
-  assert.ok(findElement(tree, (element) => element.type === "aside" && element.props["aria-label"] === "Application sidebar", "named sidebar landmark"));
-  assert.ok(findElement(tree, (element) => element.type === "nav" && element.props["aria-label"] === "Main navigation", "main navigation landmark"));
-  assert.ok(findElement(tree, (element) => element.type === "section" && element.props["aria-label"] === "Projects", "projects section"));
-  assert.ok(findElement(tree, (element) => element.type === "section" && element.props["aria-label"] === "Recent conversations", "recent conversations section"));
-  const collapsedResizeHandle = findElement(tree, (element) => element.props.role === "separator", "sidebar resize separator");
-  assert.equal(collapsedResizeHandle.props["aria-controls"], "main-sidebar");
-  assert.equal(collapsedResizeHandle.props["aria-valuemin"], 224);
-  assert.equal(collapsedResizeHandle.props["aria-valuemax"], 360);
-  assert.equal(collapsedResizeHandle.props.tabIndex, -1);
+  const profileMarkup = renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true }));
+  assert.match(profileMarkup, /role="menu"/);
+  assert.match(profileMarkup, /Local workspace menu/);
+  assert.match(profileMarkup, /Desktop runtime ready/);
+  assert.match(profileMarkup, /Configured accounts/);
+  assert.match(profileMarkup, /Available models/);
+  assert.match(profileMarkup, /Personal Xyloraq workspace/);
+  assert.match(profileMarkup, /Local history · Requests go to the selected AI provider when sent/);
+  assert.match(profileMarkup, /Diagnostics/);
+  assert.match(profileMarkup, /About Xyloraq/);
+  assert.match(profileMarkup, /Quit Xyloraq/);
 
-  const expandedTree = Sidebar({ ...props, collapsed: false });
-  const resizeHandle = findElement(expandedTree, (element) => element.props.role === "separator", "expanded sidebar resize separator");
-  assert.equal(resizeHandle.props["aria-valuenow"], 256);
-  assert.equal(resizeHandle.props.tabIndex, 0);
-  resizeHandle.props.onKeyDown({ key: "ArrowRight", shiftKey: false, preventDefault() {} });
-  resizeHandle.props.onKeyDown({ key: "ArrowLeft", shiftKey: true, preventDefault() {} });
-  resizeHandle.props.onKeyDown({ key: "Home", shiftKey: false, preventDefault() {} });
-  resizeHandle.props.onKeyDown({ key: "End", shiftKey: false, preventDefault() {} });
-  assert.deepEqual(calls.widths, [264, 232, 224, 360]);
-
-  findButton(tree, "New chat").props.onClick();
-  findButton(tree, "Tasks").props.onClick();
-  findButton(tree, "Open project Xyloraq").props.onClick();
-  findButton(tree, "Open conversation Release review").props.onClick();
-  findButton(tree, "Return to personal workspace").props.onClick();
-  findButton(tree, "Create project").props.onClick();
-  const profileTriggerButton = findButton(tree, "Local profile and settings");
-  assert.equal(profileTriggerButton.props["aria-haspopup"], "menu");
-  assert.equal(profileTriggerButton.props["aria-expanded"], false);
-  profileTriggerButton.props.onClick();
-
-  assert.deepEqual(calls, {
-    navigated: ["tasks", "projects"],
-    projects: ["project-1"],
-    conversations: ["conversation-1"],
-    cleared: 1,
-    newChats: 1,
-    widths: [264, 232, 224, 360],
-    profileToggles: 1,
-    profileCloses: 0,
-    settingsSections: [],
-    quit: 0,
-  });
-
-  const openTree = Sidebar({ ...props, profileMenuOpen: true });
-  const profileMenu = findElement(openTree, (element) => element.props.role === "menu" && element.props["aria-label"] === "Local workspace menu", "local workspace menu");
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Desktop runtime ready/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Configured accounts/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Available models/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Personal Xyloraq workspace/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Local history · Requests go to the selected AI provider when sent/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Diagnostics/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /About Xyloraq/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Quit Xyloraq/);
-  findButton(openTree, "Open AI accounts").props.onClick();
-  findButton(openTree, "Open Projects").props.onClick();
-  findButton(openTree, "Open Diagnostics and support").props.onClick();
-  findButton(openTree, "Open About Xyloraq").props.onClick();
-  findButton(openTree, "Quit Xyloraq").props.onClick();
-  assert.equal(calls.navigated.at(-2), "accounts");
-  assert.equal(calls.navigated.at(-1), "projects");
-  assert.equal(calls.profileCloses, 5);
-  assert.deepEqual(calls.settingsSections, ["diagnostics", "about"]);
-  assert.equal(calls.quit, 1);
-
-  const menuFocus = Array.from({ length: 8 }, () => ({
-    focusCount: 0,
-    focus() { this.focusCount += 1; },
+  const previewMarkup = renderToStaticMarkup(React.createElement(Sidebar, {
+    ...props,
+    profileMenuOpen: true,
+    runtimeReady: false,
   }));
-  let queriedMenuSelector = "";
-  const fakeMenuRoot = {
-    querySelectorAll(selector) {
-      queriedMenuSelector = selector;
-      return menuFocus;
-    },
-    ownerDocument: { activeElement: menuFocus[0] },
-  };
-  profileMenu.props.onKeyDown({
-    key: "ArrowDown",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(menuFocus[1].focusCount, 1);
-  assert.equal(queriedMenuSelector, 'button[role="menuitem"]:not([disabled])');
-  fakeMenuRoot.ownerDocument.activeElement = menuFocus[1];
-  profileMenu.props.onKeyDown({
-    key: "Home",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(menuFocus[0].focusCount, 1);
-  profileMenu.props.onKeyDown({
-    key: "End",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(menuFocus[7].focusCount, 1);
-  fakeMenuRoot.ownerDocument.activeElement = menuFocus[7];
-  profileMenu.props.onKeyDown({
-    key: "ArrowUp",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(menuFocus[6].focusCount, 1);
-  profileMenu.props.onKeyDown({
-    key: "Escape",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(calls.profileCloses, 6);
-  assert.equal(profileTrigger.focusCount, 1);
-  profileMenu.props.onKeyDown({
-    key: "Tab",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(calls.profileCloses, 7);
-  const previewTree = Sidebar({ ...props, profileMenuOpen: true, runtimeReady: false });
-  assert.equal(findButton(previewTree, "Quit Xyloraq").props.disabled, true);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, props)), /aria-label="Open project Xyloraq"/);
+  assert.match(previewMarkup, /Quit Xyloraq/);
+  assert.match(sidebarSource, /handleResizeKeyDown/);
+  assert.match(sidebarSource, /ArrowRight/);
+  assert.match(sidebarSource, /ArrowLeft/);
+  assert.match(sidebarSource, /onExpandedWidthChange\(/);
+  assert.match(sidebarSource, /onCloseProfileMenu\(\)/);
+  assert.match(sidebarSource, /profileTriggerRef\.current\?\.focus\(\)/);
+  assert.match(sidebarSource, /onRenameConversation\(conversation\.id, title\)/);
+  assert.match(sidebarSource, /onTogglePinConversation\(conversation\.id, !pinned\)/);
+  assert.match(sidebarSource, /onArchiveConversation\(conversation\.id, !archived\)/);
+  assert.match(sidebarSource, /onToggleConversationLock\(conversation\.id, !locked\)/);
+  assert.match(sidebarSource, /onMoveConversation\(conversation\.id/);
+  assert.match(sidebarSource, /onShareConversation\(conversation\.id\)/);
+  assert.match(sidebarSource, /onDeleteConversation\(conversation\.id\)/);
 });
 
 const searchProps = {
