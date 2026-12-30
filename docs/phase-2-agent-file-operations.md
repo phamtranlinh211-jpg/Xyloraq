@@ -229,3 +229,5 @@ Continue forward from Slice 2.2–2.4 on Windows only. Do not reopen earlier sli
 - The native rename adapter uses handle-relative opens and a no-replace rename request; it does not fall back to path-based `std::fs::rename`.
 - Linux/macOS implementation or verification is not part of this delivery scope.
 - No tests, builds or CI were run during this implementation pass.
+
+- Windows rename adapter now validates source leaf, destination leaf, and every opened parent component against the 255 UTF-16-code-unit component limit before native opens/rename; overlong names fail with a specific error rather than an opaque NTSTATUS/Win32 failure.
