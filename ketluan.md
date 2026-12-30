@@ -3520,3 +3520,10 @@ Desktop E2E source được mở rộng: task tạo một `workspace.read_file` 
 ## Đợt 2 — Documentation and rename semantics (30/12/2026)
 
 Đã cập nhật README và plan để liệt kê tool thứ năm `workspace.update_file`, nói rõ quyền Write + explicit approval + expected SHA-256 + bounded diff; `workspace.create_file` vẫn chỉ create-new, còn rename/move/delete/create-directory chưa được triển khai. Plan cũng cập nhật việc mở parent dirs và file cuối không follow symlink, cùng giới hạn ACL metadata trên Windows. Sửa comment trong backend để không khẳng định rename là atomic trên mọi filesystem: tính chất thay thế/atomic còn phụ thuộc Windows volume và hỗ trợ `FileRenameInfoEx`.
+
+
+## Đợt 2 — Current verification status (30/12/2026)
+
+Đã rà source consistency trên commit `fb77d2d0c73786b394adb7a289fa5c4e52f16f3b`: workspace catalog/proposal/claim, hash/size guard, no-follow parent + final target, staged rename, concurrent-writer test, permission lifecycle tests, approval diff, E2E update/stale-hash scenario và README/plan/source guards đều có mặt. Đây là kiểm tra source qua GitHub file contents, không phải chạy tests/compile.
+
+GitHub không có Actions run gắn với commit này. Workflow Quality/Windows chỉ chạy trên main hoặc PR nhắm main; Manual Tauri E2E chỉ có `workflow_dispatch`. Kết nối hiện tại không cung cấp thao tác dispatch nên Rust tests, frontend component tests/build và desktop E2E chưa được thực thi. Không đánh dấu Slice 2.1 là pass cho tới khi có các kết quả đó.
