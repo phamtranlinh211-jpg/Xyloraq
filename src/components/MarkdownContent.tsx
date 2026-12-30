@@ -155,6 +155,7 @@ function splitTableRow(line: string): string[] {
   cells.push(trimmed.slice(cellStart, end).trim());
   return cells;
 }
+
 function isTableDelimiter(line: string): boolean {
   const cells = splitTableRow(line);
   return cells.length > 1 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
