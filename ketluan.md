@@ -3267,3 +3267,8 @@ Da go bo animation message-action-in gan o selector co so, vi fill-mode forwards
 ## P7.9 — Pin EdgeDriver theo dung WebView2 tren runner Windows (30/12/2026)
 
 Da sua workflow manual Tauri E2E: doc version WebView2, tai dung EdgeDriver version qua endpoint co version tren msedgedriver.microsoft.com, kiem tra `msedgedriver.exe --version`, chen folder driver da xac minh vao PATH va kiem tra lai lenh se duoc resolve. WDIO khong tu auto-download driver khac nua. Them source contract de giu workflow manual-only va pin driver. Chua dispatch workflow nen chua xac nhan tao duoc desktop session hay chay E2E journeys.
+
+
+## P7.9 — Dong bo source guard voi EdgeDriver pinning (30/12/2026)
+
+Da cap nhat `check-ui-consistency.mjs` bo yeu cau WDIO auto-download va edgeDriverVersion override cu. Guard moi kiem tra dung driver Microsoft theo version, PATH insertion, lenh resolve `msedgedriver.exe`, version verification va WDIO auto-download false. Them ca self-test am cho tung dieu kien de ngan regression. Chua dispatch manual Tauri E2E.

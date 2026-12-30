@@ -1228,3 +1228,6 @@ The renderer now recognizes Setext H1/H2 underlines and four-space/tab indented 
 ### P7.4 implementation note — composer surface pass (30/12/2026)
 
 The existing auto-growing composer, real attachment chips and grouped workspace launcher remain intact. The latest visual pass strengthens the writing-surface hierarchy, separates the toolbar on focus, increases the send/stop hit area, adds pressed feedback and animates only newly mounted context chips. Motion remains CSS-only and obeys the existing System/Reduced/Full behavior.
+
+
+**P7.9 source-guard follow-up (30/12/2026):** the UI/source consistency checker now validates the explicit PATH-pinned EdgeDriver path instead of the retired WDIO auto-download/version-override settings. Negative fixtures reject auto-download being re-enabled, losing PATH precedence, omitting the exact version check or changing away from Microsoft's endpoint.

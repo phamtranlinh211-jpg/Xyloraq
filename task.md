@@ -3492,3 +3492,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Disable WDIO's independent driver auto-download so it cannot select a different preinstalled version.
 - [x] Add a component/source contract for the manual-only workflow and verified PATH behavior.
 - [ ] Dispatch the manual Tauri E2E workflow and confirm the app session starts with the pinned driver; all journeys and screenshots remain unverified until that run completes.
+
+
+### P7.9 EdgeDriver source-guard alignment (30/12/2026)
+
+- [x] Updated the UI/source consistency gate and its self-test fixture to match the explicit verified-PATH driver implementation.
+- [x] Added negative fixtures for WDIO auto-download, missing PATH insertion, missing exact-version verification and non-Microsoft download endpoint.
+- [ ] Await the Quality workflow for this checker correction; manual Tauri E2E remains un-dispatched.
