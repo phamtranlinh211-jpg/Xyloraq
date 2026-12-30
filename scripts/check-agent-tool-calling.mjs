@@ -54,6 +54,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const resume = section(agent, 'pub(crate) async fn prepare_agent_run_resume(', '\nasync fn update_agent_run_progress(');
   const approvalHandler = section(ui, 'async function resolveApproval(', '\n  if (!runtimeReady)');
   const e2eSource = read('tests/e2e/desktop-shell.e2e.mjs');
+  const readmeAgentSection = section(readme, '## 6B. Run the Agent with bounded workspace tools', '\n## 7. Data, privacy and security');
   const approvalPanel = section(ui, '{selectedTask.approvals.some((approval) => approval.status === "pending")', '\n            {selectedTask.steps.length > 0');
 
   requireCheck(parser.length > 0 && has(parser, 'MAX_TOOL_DECISION_BYTES: usize = 64 * 1024'),
@@ -279,10 +280,11 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   'Frontend types must include persisted Agent run state and execution results.');
 
   requireCheck(has(readme, 'workspace.update_file')
-    && has(readme, 'expected SHA-256')
-    && has(readme, 'bounded before/after diff')
-    && has(readme, 'There are still no file/folder rename'),
-  'README must document the approved hash-guarded existing-file update and clearly state the still-missing file operations.');
+    && has(readmeAgentSection, 'expected SHA-256')
+    && has(readmeAgentSection, 'bounded before/after diff')
+    && has(readmeAgentSection, 'There are still no file/folder rename')
+    && !has(readmeAgentSection, 'Existing files are never overwritten.'),
+  'README must document the approved hash-guarded existing-file update and clearly state the still-missing file operations without retaining the obsolete Agent-wide no-overwrite claim.');
   requireCheck(has(plan, 'workspace.update_file')
     && has(plan, 'expected SHA-256')
     && has(plan, 'cap-fs-ext')
