@@ -186,3 +186,25 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [x] Added journal classification/title and success summary gated on the native result confirming `moved=true`, valid `kind`, and `replacedExistingEntry=false`.
 - [x] Authored Rust regression coverage for file move, directory move, destination collision, descendant rejection and symlink rejection, plus component coverage for approval and journal presentation.
 - [ ] Do not mark Slice 2.2 accepted until Đợt 6 compiles both target platforms and runs the Rust/component tests plus filesystem-specific manual checks.
+
+
+### Slice 2.3 — recoverable delete and restore source implementation (30/12/2026)
+
+- [x] Added \`workspace.delete_entry\` (write permission + explicit approval). It writes and syncs a unique recovery sidecar before moving the source into \`.xyloraq-trash/<uuid>.entry\` using the same atomic no-replace adapter; it never permanently unlinks user content.
+- [x] Added \`workspace.list_trash\` (read permission, no approval), returning at most 100 validated recovery records whose entry still exists as a regular file or directory.
+- [x] Added \`workspace.restore_entry\` (write permission + explicit approval). It restores only to the recorded original relative path and fails closed if the destination is occupied; stale sidecars after interrupted restore are ignored because the \`.entry\` object is absent.
+- [x] The internal \`.xyloraq-trash\` directory is excluded from normal listings/searches and blocked as a user-supplied read/write/move/delete path. Reparse points and symlink entries are rejected by the shared move primitive.
+- [x] Added Rust source regression coverage for file and directory recovery, destination collision, symlink rejection and direct access to the internal trash path; added journal/approval/recovery-list UI component coverage. Tests are authored only, not executed.
+- [ ] Runtime crash-recovery, Windows, Linux and filesystem behavior remain Đợt 6 acceptance gates. No permanent-delete/purge tool is included in this slice.
+
+### Slice 2.4 — Agent file-operation UX source implementation (30/12/2026)
+
+- [x] Move approval shows exact source/destination, source-type restrictions, parent requirements, no-follow and no-overwrite behavior.
+- [x] Delete approval explains that the action is recoverable, identifies the exact path and states that restore fails safely on destination collision.
+- [x] Restore approval shows the recovery ID and exact restore semantics (original path only; no overwrite).
+- [x] Recovery-bin list results render a bounded human-readable list of path, type, deletion time and recovery ID, with guidance to request restore through the Agent approval flow.
+- [x] Journal distinguishes file/folder move and recovery actions; success summaries are gated on structured native result fields rather than inferred from tool names.
+- [x] Added component source regression cases for move approval/journal, delete/restore approval/journal and recovery-bin list rendering. Tests remain deferred to Đợt 6.
+- [ ] Manual desktop interaction, keyboard/accessibility review and component tests remain Đợt 6 acceptance gates.
+
+**Slice 2 source status:** 2.2, 2.3 and 2.4 have source implementation and authored regression coverage on this branch. They are not runtime-verified or accepted until Đợt 6. Linux source-name replacement by a concurrent external writer between no-follow stat and rename remains a documented integrity race; the rename operation itself is atomic no-replace and never follows the source entry. Windows handle adapter requires Windows compile/runtime verification.
