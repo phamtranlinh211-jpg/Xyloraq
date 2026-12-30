@@ -3107,3 +3107,8 @@ The previous gate update began checking the actual `ChatWorkspace` navigation ca
 Đã thêm một WDIO native E2E journey cho Work mode menu: mở menu, kiểm tra role/name và axe, xác nhận Goal disabled, xác nhận focus ban đầu ở Ask, kiểm tra ArrowUp wrap từ Ask tới Agent và ArrowDown bỏ qua Goal, sau đó chọn Plan bằng Enter. Journey xác nhận trang Tasks mở, quay về Chat vẫn còn mode Ask; tiếp tục chọn Agent bằng mouse và xác nhận cũng mở Tasks mà không đổi chat mode. Workflow `.github/workflows/tauri-e2e.yml` vẫn chỉ chạy khi dispatch thủ công; E2E này mới được bổ sung vào suite, chưa được chạy trên WebView2. Source-consistency gate đã kiểm tra sự hiện diện của journey và có negative fixture nếu bị xóa.
 
 Model picker đã hỗ trợ search theo ID, tên model, provider và account. Chưa thêm reasoning slider vì model capability schema hiện không có field normalized cho reasoning effort và provider request adapters chưa có option tương ứng; hiển thị control lúc này sẽ là giả lập.
+
+
+## CI correction — Work mode E2E accessible-name assertion (30/12/2026)
+
+The new Work mode native E2E source journey passed the frontend component tests. `check:ui-consistency` rejected it because the checker searched for the selector syntax `aria-label="Work mode and Tasks navigation"`, while the test deliberately reads the attribute via `modeMenu.getAttribute("aria-label")` and asserts the returned value. Updated the source contract to match the test implementation; the test still verifies the exact accessible name.

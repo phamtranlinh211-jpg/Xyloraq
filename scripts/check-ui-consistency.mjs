@@ -1125,7 +1125,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eWorkflow.includes("test-results/screenshots/"),
     'Tauri E2E must use pinned WebdriverIO packages and the external tauri-driver provider, with a manual-only workflow and non-destructive shell journeys.');
   requireCheck(wdioE2eSpec.includes('routes Plan and Agent through the Work mode menu into Tasks without changing chat mode')
-    && wdioE2eSpec.includes('aria-label="Work mode and Tasks navigation"')
+    && wdioE2eSpec.includes('modeMenu.getAttribute("aria-label"), "Work mode and Tasks navigation"')
     && wdioE2eSpec.includes('await browser.keys("ArrowUp")')
     && wdioE2eSpec.includes('await browser.keys("ArrowDown")')
     && wdioE2eSpec.includes('await browser.keys("Enter")')

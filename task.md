@@ -3247,3 +3247,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] The same journey selects Agent and confirms it also navigates to Tasks without changing Ask mode.
 - [x] Extended the UI/source consistency gate and added a negative fixture so removal of this native journey is caught.
 - [ ] Dispatch and run the manual Windows WebView2 workflow; source coverage does not equal an executed native journey.
+
+
+### P7 E2E source-gate assertion correction (30/12/2026)
+
+- [x] Matched the consistency gate to the E2E's actual accessible-name assertion (`getAttribute("aria-label")`) instead of requiring a selector literal that the test never uses.
+- [ ] Re-run Quality and the Windows source gate on this correction commit.
