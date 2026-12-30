@@ -215,7 +215,17 @@ describe("Xyloraq desktop shell", () => {
       await (await findMenuItem(menu, "Move to project")).click();
       const moveSubmenu = await menu.$(".conversation-move-submenu");
       await moveSubmenu.waitForDisplayed();
-      const moveTargets = await moveSubmenu.$$("button");
+      await expectNoAxeViolations(".conversation-action-menu", "Conversation move-to-project submenu");
+      assert.ok(await moveSubmenu.$('button[role="menuitem"]').isExisting(), "Move destinations must be exposed as menu items.");
+      await browser.keys("ArrowDown");
+      await browser.waitUntil(async () => browser.execute(() => (
+        document.activeElement?.getAttribute("role") === "menuitem"
+        && (document.activeElement?.textContent ?? "").includes("Personal workspace")
+      )), {
+        timeout: 5_000,
+        timeoutMsg: "Arrow navigation did not enter the Move-to-project destination submenu.",
+      });
+      const moveTargets = await moveSubmenu.$("button");
       let projectTarget = null;
       for (const item of moveTargets) {
         if ((await item.getText()).includes(`Xyloraq Conversation E2E`)) {
