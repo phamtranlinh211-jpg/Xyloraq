@@ -1304,6 +1304,12 @@ struct CreateFileArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CreateDirectoryArgs {
+    path: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct UpdateFileArgs {
     path: String,
     expected_sha256: String,
@@ -1959,7 +1965,7 @@ async fn save_project_permissions_for_pool(
     let read_access = read_access || write_access;
     let now = now_ms();
     let update = sqlx::query(
-        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.update_file') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.update_file') AND excluded.read_access = 0)))",
+        "INSERT INTO project_permissions (project_id, read_access, write_access, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id WHERE t.project_id = excluded.project_id AND e.status = 'running' AND ((e.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file') AND excluded.write_access = 0) OR (e.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file') AND excluded.read_access = 0)))",
     )
     .bind(project_id)
     .bind(read_access)
@@ -2020,6 +2026,12 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
         }));
     }
     if permissions.write_access {
+        tools.push(json!({
+            "name": "workspace.create_directory",
+            "description": "Create a new directory inside the project. Never merges with or replaces an existing entry and always requires user approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}
+        }));
         tools.push(json!({
             "name": "workspace.create_file",
             "description": "Create a new regular text file inside the project. Never overwrites existing files and always requires user approval.",
@@ -2132,6 +2144,18 @@ async fn propose_project_tool_with_pool(
                 validate_relative_path(path, true)?;
             }
             (false, format!("Search project files for: {}", parsed.query))
+        }
+        "workspace.create_directory" => {
+            let parsed: CreateDirectoryArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid create-directory arguments: {error}"))?;
+            if !permissions.write_access {
+                return Err("Project write access has not been granted by the user.".to_string());
+            }
+            let path = validate_relative_path(&parsed.path, false)?;
+            if is_sensitive_path(&path) {
+                return Err("Creating credential-like directories is blocked by the default project safety policy.".to_string());
+            }
+            (true, format!("Create project directory: {}", parsed.path))
         }
         "workspace.create_file" => {
             let parsed: CreateFileArgs = serde_json::from_value(arguments.clone())
@@ -2525,7 +2549,7 @@ async fn claim_project_tool_execution(
     started_at: i64,
 ) -> Result<bool, String> {
     let update = sqlx::query(
-        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.update_file') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.update_file', 'mcp.call') AND pp.read_access = 1)))",
+        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'mcp.call') AND pp.read_access = 1)))",
     )
     .bind(started_at)
     .bind(started_at)
@@ -2685,7 +2709,7 @@ pub(crate) async fn execute_project_tool_for_database(
 
     let permissions = project_permissions_for_pool(pool, &execution.project_id).await?;
     let is_mcp_call = execution.tool_name == "mcp.call";
-    let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.update_file");
+    let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.create_directory" | "workspace.update_file");
     if !is_mcp_call
         && ((needs_write && !permissions.write_access)
             || (!needs_write && !permissions.read_access))
@@ -4262,6 +4286,23 @@ fn execute_tool_sync(
                 truncated,
             })
             .map_err(|error| format!("Could not serialize search results: {error}"))?)
+        }
+        "workspace.create_directory" => {
+            let args: CreateDirectoryArgs = serde_json::from_str(arguments_json)
+                .map_err(|error| format!("Invalid create-directory arguments: {error}"))?;
+            let path = validate_relative_path(&args.path, false)?;
+            if is_sensitive_path(&path) {
+                return Err("Creating credential-like directories is blocked by the default project safety policy.".to_string());
+            }
+            let parent = path.parent().unwrap_or_else(|| Path::new("."));
+            let directory_name = path.file_name()
+                .ok_or_else(|| "Invalid new directory path.".to_string())?;
+            let parent_dir = open_relative_directory(&root, parent)
+                .map_err(|error| format!("The parent folder must already exist inside the project and cannot be a symlink: {error}"))?;
+            parent_dir.create_dir(directory_name).map_err(|error| {
+                format!("Could not create the directory. Existing entries are never replaced: {error}")
+            })?;
+            Ok(json!({ "created": true, "relativePath": path.to_string_lossy(), "kind": "directory", "replacedExistingEntry": false }))
         }
         "workspace.create_file" => {
             let args: CreateFileArgs = serde_json::from_str(arguments_json)
