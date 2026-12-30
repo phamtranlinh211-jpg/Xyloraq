@@ -4019,8 +4019,9 @@ mod windows_noreplace {
         allocation_size: i64,
         end_of_file: i64,
         number_of_links: u32,
-        delete_pending: i32,
-        directory: i32,
+        delete_pending: u8,
+        directory: u8,
+        padding: [u8; 6],
     }
 
     #[repr(C)]
