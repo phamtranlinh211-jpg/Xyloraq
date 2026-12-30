@@ -23,7 +23,7 @@ import type { AiModel, ProjectRecord } from "../lib/types";
 import PageHeading from "./PageHeading";
 import PageEmptyState from "./PageEmptyState";
 import Tooltip from "./Tooltip";
-import { describeToolExecution, formatToolExecutionElapsed, getAgentStepResultTone, groupToolExecutionsByStep } from "../lib/agentJournal";
+import { buildWorkspaceTextDiff, describeToolExecution, formatToolExecutionElapsed, getAgentStepResultTone, groupToolExecutionsByStep } from "../lib/agentJournal";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
@@ -631,6 +631,12 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                             <summary>Preview current and proposed file contents</summary>
                             <p>Path: <code>{preview.path}</code></p>
                             <p>Expected current SHA-256: <code>{preview.expectedSha256}</code></p>
+                            {preview.beforeContent !== null && (
+                              <>
+                                <strong>Bounded text diff</strong>
+                                <pre>{boundedFilePreview(buildWorkspaceTextDiff(preview.path, preview.beforeContent, preview.proposedContent, MAX_FILE_APPROVAL_PREVIEW_CHARS))}</pre>
+                              </>
+                            )}
                             {preview.beforeContent === null
                               ? <p>The matching read snapshot is not available in this task history. The backend will still verify the expected SHA-256 before replacing the file.</p>
                               : <><strong>Current version</strong><pre>{boundedFilePreview(preview.beforeContent)}</pre></>}
