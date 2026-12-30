@@ -1072,6 +1072,24 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.match(created.summary, /1\.5 KB/);
   assert.equal(created.unknownOutcome, false);
 
+  const updated = describeToolExecution({
+    ...base,
+    toolName: "workspace.update_file",
+    resultJson: JSON.stringify({
+      updated: true,
+      relativePath: "docs/plan.md",
+      bytes: 2048,
+      deltaBytes: 512,
+      previousSha256: "a".repeat(64),
+      sha256: "b".repeat(64),
+    }),
+  });
+  assert.equal(updated.kind, "file");
+  assert.equal(updated.title, "Update file");
+  assert.match(updated.summary, /Updated existing file/);
+  assert.match(updated.summary, /docs\/plan\.md/);
+  assert.match(updated.summary, /\+512 bytes/);
+
   const searched = describeToolExecution({
     ...base,
     toolName: "workspace.search_text",
@@ -1106,6 +1124,16 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.equal(awaitingApproval.statusKey, "awaiting_approval");
   assert.equal(awaitingApproval.statusLabel, "Awaiting approval");
   assert.match(awaitingApproval.summary, /waiting for your approval/);
+});
+
+test("Agent file update approval previews the matched before and proposed contents within a bound", () => {
+  assert.match(agentTasksPageSource, /getWorkspaceUpdatePreview/);
+  assert.match(agentTasksPageSource, /expectedSha256/);
+  assert.match(agentTasksPageSource, /result\.sha256\.toLowerCase\(\) === expectedSha256/);
+  assert.match(agentTasksPageSource, /beforeContent/);
+  assert.match(agentTasksPageSource, /Preview current and proposed file contents/);
+  assert.match(agentTasksPageSource, /MAX_FILE_APPROVAL_PREVIEW_CHARS = 12_000/);
+  assert.match(agentTasksPageSource, /boundedFilePreview\(preview\.proposedContent\)/);
 });
 
 test("Agent step result summaries use a semantic tone from the persisted state", () => {
