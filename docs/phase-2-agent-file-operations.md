@@ -2,7 +2,7 @@
 
 **Working branch:** `feature/agent-file-operations`  
 **Base:** `feature/conversation-management`  
-**Status:** audit complete; implementation slices not yet started.
+**Status:** Slice 2.1 implementation in progress; source changes are committed, but acceptance tests and CI are still outstanding.
 
 ## 1. Existing implementation confirmed
 
@@ -39,10 +39,10 @@ Do not add arbitrary shell execution as a shortcut. Do not allow the model to si
 - Require project write permission and a per-operation approval.
 - Require the model to provide the expected SHA-256 of the current regular file; reject if the file changed between proposal and execution (optimistic concurrency).
 - Read and validate the existing file through the project directory capability; reject symlinks, sensitive paths, non-regular files, invalid UTF-8 and files over the configured limit.
-- Approval summary must include relative path, current hash, proposed hash and byte-size delta. The approval UI should expose a bounded diff preview, not silently hide the replacement.
-- Execution must use a same-directory temporary file, flush/sync, and no-clobber/atomic replacement semantics supported on Windows; if atomic replacement cannot be guaranteed, fail safely and record an uncertain outcome rather than claim success.
-- Recheck permission, file identity/hash and expected state immediately before mutation. Never retry automatically after an uncertain write.
-- Add Rust tests for path traversal, symlink, sensitive path, stale hash, concurrent modification, oversized content, no partial-success claim and approval/permission revocation.
+- Approval summary must include relative path, current hash, proposed hash and byte-size delta. The approval UI should expose a bounded before/after view and a unified-diff preview, not silently hide the replacement.
+- Execution stages a same-directory temporary file using create-new semantics, writes and syncs it, rechecks the expected SHA-256, then uses capability-relative same-directory rename. Rename errors are recorded as uncertain so the UI does not report a definite failure or invite blind retry.
+- Recheck write permission at proposal/claim time and recheck the content hash immediately before replacement. Never retry automatically after an uncertain write. A final external-writer race between the last hash check and the rename system call is not a kernel-level compare-and-swap and remains a hardening caveat.
+- Rust tests have been added for successful replacement, stale hash, traversal, symlink (Unix), sensitive path, directory/missing target and oversized content. Test execution, concurrent-writer simulation and permission-revocation integration coverage remain outstanding.
 
 ### Slice 2.2 — File/folder create and move
 
@@ -66,3 +66,32 @@ Do not add arbitrary shell execution as a shortcut. Do not allow the model to si
 ## 4. Current decision
 
 Start with Slice 2.1, but do not write production code until the update semantics have a safe Windows implementation and tests. The existing create-file implementation remains unchanged. Phase 1 CI/E2E runs continue independently and must be revisited after this slice.
+
+
+## 5. Slice 2.1 implementation log (30/12/2026)
+
+### Implemented in source (not yet CI-verified)
+
+- [x] Added `workspace.update_file` to the writable tool catalog only when project write permission is present; it always requires explicit per-operation approval.
+- [x] `workspace.read_file` now returns the content SHA-256 to support an expected-hash proposal.
+- [x] Proposal validation checks write permission, relative path, sensitive path, SHA-256 format and a 512 KiB replacement-content limit.
+- [x] Execution rejects missing, non-regular, symlink, invalid UTF-8, oversized and stale-hash targets; it stages a same-directory temp file, syncs it, rechecks the hash and performs a capability-relative rename.
+- [x] Permission update and execution-claim SQL treat update-file as a write operation; errors that may leave a temp file or have an uncertain replacement result are persisted as unknown.
+- [x] Approval UI shows the path/hash, matching prior read snapshot when available, proposed content and one bounded unified-diff hunk. Individual text previews are capped at 12,000 characters.
+- [x] Added Rust and component/source tests for the new flow and diff/preview contracts.
+- [x] Fixed WDIO bootstrap to await the frontend plugin's `waitForInit()` before mounting the application; the test source now protects this ordering.
+
+### Remaining acceptance gates
+
+- [ ] Run `cargo fmt --all -- --check`, Rust unit/integration tests and Clippy on Windows.
+- [ ] Run `npm test -- --` (or the repository's exact component test command), `npm run build`, and source-consistency checks.
+- [ ] Confirm the new WDIO initialization fix with a fresh manual desktop E2E run. The previous Phase 1 run failed because the service could not detect the WDIO plugin; screenshots were not uploaded.
+- [ ] Add concurrent-writer and permission-revocation integration tests, then inspect Windows file metadata/ACL behavior and the final hash-check-to-rename race.
+- [ ] Do not mark Slice 2.1 complete until CI and the Windows-specific behavior are verified.
+
+### Known implementation limitations
+
+- The last SHA-256 recheck is immediately before the rename but does not make the recheck and rename a single kernel compare-and-swap operation; an unrelated external writer can theoretically race in that narrow interval.
+- The staged replacement is a new filesystem object. File-specific metadata/ACL preservation has not yet been verified; do not assume custom target ACLs are preserved.
+- The diff is one bounded hunk based on common prefix/suffix context, not a full multi-hunk diff engine.
+- No automatic retry is performed for unknown outcomes. Verify the target and any leftover `.xyloraq-update-*.tmp` file before a new proposal.
