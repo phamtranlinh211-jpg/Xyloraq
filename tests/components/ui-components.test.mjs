@@ -1225,6 +1225,12 @@ test("Agent create-file approval previews the exact path and bounded proposed co
   assert.match(agentTasksPageSource, /boundedFilePreview\(preview\.content\)/);
 });
 
+test("Restore approval shows the recorded original path when the recovery list is available", () => {
+  assert.match(agentTasksPageSource, /getWorkspaceRestoreOriginalPath/);
+  assert.match(agentTasksPageSource, /Recorded original path: <code>\{originalPath\}<\/code>/);
+  assert.match(agentTasksPageSource, /execution\.toolName !== "workspace\.list_trash"/);
+});
+
 test("Agent delete and restore approvals explain recoverability and no-overwrite restore", () => {
   assert.match(agentTasksPageSource, /Recoverable deletion impact/);
   assert.match(agentTasksPageSource, /private recovery bin/);
