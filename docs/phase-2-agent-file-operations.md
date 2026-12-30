@@ -220,5 +220,12 @@ Continue forward from Slice 2.2–2.4 on Windows only. Do not reopen earlier sli
 - [ ] Manual desktop interaction, keyboard/accessibility review and component tests remain Đợt 6 acceptance gates.
 
 **Slice 2 source status:** 2.2, 2.3 and 2.4 have source implementation and authored regression coverage on this branch. They are not runtime-verified or accepted until Đợt 6. Linux source-name replacement by a concurrent external writer between no-follow stat and rename remains a documented integrity race; the rename operation itself is atomic no-replace and never follows the source entry. Windows handle adapter requires Windows compile/runtime verification; root-level source/destination paths are normalized to the project root before native relative-open.
-\n\n## Windows-only implementation follow-up\n\n- Windows path validation rejects DOS device aliases including extension variants, superscript COM/LPT aliases, CONIN$, CONOUT$, CLOCK$, and alternate data stream syntax.
-- Recovery-bin capacity is enforced at 100 entries. List/delete/restore operations share an in-process mutex; full-bin deletion fails before touching the requested source.\n- The native rename adapter uses handle-relative opens and a no-replace rename request; it does not fall back to path-based `std::fs::rename`.\n- Linux/macOS implementation or verification is not part of this delivery scope.\n- No tests, builds or CI were run during this implementation pass.\n
+
+
+## Windows-only implementation follow-up
+
+- Windows path validation rejects DOS device aliases including extension variants, superscript COM/LPT aliases, CONIN$, CONOUT$, CLOCK$, and alternate data stream syntax.
+- Recovery-bin capacity is enforced at 100 entries. List/delete/restore operations share an in-process mutex; full-bin deletion fails before touching the requested source.
+- The native rename adapter uses handle-relative opens and a no-replace rename request; it does not fall back to path-based `std::fs::rename`.
+- Linux/macOS implementation or verification is not part of this delivery scope.
+- No tests, builds or CI were run during this implementation pass.
