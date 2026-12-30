@@ -34,6 +34,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const catalog = section(agent, 'fn workspace_tool_catalog_for_permissions(', '\nasync fn propose_project_tool_with_pool(');
   const updateTool = section(catalog, '"name": "workspace.update_file"', '\n        }));');
   const mcpCatalog = section(mcp, 'pub(crate) async fn agent_tool_catalog(', 'pub(crate) async fn validate_agent_tool_call(');
+  const permissionUpdate = section(agent, 'async fn save_project_permissions_for_pool(', '\n#[tauri::command]\npub async fn set_project_permissions(');
   const proposal = section(agent, 'async fn propose_project_tool_with_pool(', '\n#[tauri::command]\npub async fn propose_project_tool(');
   const updateProposal = section(proposal, '"workspace.update_file" => {', '\n        }\n        _ => Err');
   const executor = section(agent, 'pub async fn execute_project_tool(', '\npub(crate) async fn recover_agent_runtime_pool(');
@@ -112,6 +113,10 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(updateProposal, 'validate_sha256(&parsed.expected_sha256)?;')
     && has(updateProposal, 'parsed.content.len() > MAX_UPDATE_FILE_BYTES'),
   'Existing-file updates must independently require write permission, a valid expected hash and the configured content limit.');
+  requireCheck(has(permissionUpdate, "e.tool_name IN ('workspace.create_file', 'workspace.update_file')")
+    && has(permissionUpdate, "e.tool_name NOT IN ('workspace.create_file', 'workspace.update_file')")
+    && has(agent, 'running_existing_file_update_blocks_write_permission_revocation'),
+  'A running existing-file update must hold write permission until its outcome is finalized.');
   requireCheck(has(catalog, 'if permissions.read_access') && has(catalog, 'if permissions.write_access')
     && has(catalog, '"requiresApproval": true') && !has(catalog, 'terminal.run')
     && !has(catalog, 'mcp.call') && !has(catalog, 'computer.click'),
@@ -298,6 +303,7 @@ if (has(process.argv, '--self-test')) {
     ['remove update-file from the writable catalog', { ...fixture, agent: fixture.agent.replace('"name": "workspace.update_file"', '"name": "workspace.read_file"') }],
     ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\.update_file"[\s\S]*?"requiresApproval": )true/, '$1false') }],
     ['remove update-file target validation', { ...fixture, agent: fixture.agent.replace('metadata.file_type().is_symlink()', 'false') }],
+    ['allow revoking write permission during update', { ...fixture, agent: fixture.agent.replaceAll("'workspace.create_file', 'workspace.update_file'", "'workspace.create_file'") }],
     ['remove write permission check', { ...fixture, agent: fixture.agent.replace('if !permissions.write_access {', 'if false {') }],
     ['claim execution without approval', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
     ['remove cancellation around model call', { ...fixture, agent: fixture.agent.replace('tokio::select! {\n            _ = token.cancelled()', 'if true {\n            _ = token.cancelled()') }],
