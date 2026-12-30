@@ -144,7 +144,7 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 - [ ] Keep all runtime and Windows checks deferred to Đợt 6.
 
 
-### Slice 2.2 — no-clobber rename design review (30/12/2026)
+### Slice 2.2 — no-clobber rename design review (30/12/2026; Windows handle follow-up)
 
 - [x] Reviewed the current `cap_std::fs::Dir::rename` contract: it follows replacement semantics, so a separate destination-exists check followed by this call is not race-safe.
 - [x] Confirmed that a true no-replace rename must be one atomic OS operation. Linux has `renameat2(RENAME_NOREPLACE)`; Windows exposes handle-based `SetFileInformationByHandle` rename information with replacement disabled; the portable `std::fs::rename_noreplace` API is still nightly-only.
@@ -163,3 +163,15 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 
 - Added semantic journal presentation for `workspace.create_directory`: the action is categorized as a directory operation, titled “Create directory”, and reports success only when the native result explicitly confirms `created=true`, `kind=directory`, and `replacedExistingEntry=false`.
 - Added a component-suite case covering the persisted directory-creation journal summary. Authored only; execution deferred to Đợt 6.
+
+
+#### Windows capability-relative source-handle investigation (30/12/2026)
+
+- [x] Confirmed that the Windows rename-by-handle path requires a source handle opened with `DELETE` access; the handle-based rename structure can target a destination directory handle and disable replacement.
+- [x] Confirmed that `std::os::windows::fs::OpenOptionsExt::access_mode` can request custom desired access, but this extension belongs to `std::fs::OpenOptions` and is not exposed by the pinned `cap_std::fs::OpenOptions` API used by the workspace capability layer.
+- [x] Rejected opening the source via `root_path.join(relative_path)` plus ordinary `CreateFileW`: resolving the path outside the directory capability would reintroduce parent-component replacement/reparse-point races.
+- [ ] Investigate a native Windows relative-open adapter (for example `NtCreateFile` with `OBJECT_ATTRIBUTES.RootDirectory` set to the already-open parent directory handle, `FILE_OPEN_REPARSE_POINT` and narrowly scoped `DELETE` access), then validate handle type/reparse attributes before `SetFileInformationByHandle` with replacement disabled.
+- [ ] Verify required Windows SDK bindings, NTSTATUS-to-I/O error conversion, object-name encoding, directory-vs-file open flags, handle lifetime, and supported Windows/filesystem behavior before implementation.
+- [ ] Keep move/rename unavailable until the Windows relative-open path and Unix `renameat2(RENAME_NOREPLACE)` path both satisfy the same capability and no-clobber contract.
+
+**Current result:** No move/rename implementation was added. This investigation narrows the Windows blocker to obtaining a DELETE-capable source handle relative to a trusted directory handle; it does not establish that the proposed NT API adapter is implemented or verified.
