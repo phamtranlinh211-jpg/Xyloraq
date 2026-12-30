@@ -3753,6 +3753,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Rà soát quyền: proposal, permission update và atomic execution claim đều kiểm tra lại read/write permission; revoke write bị chặn khi write action đã claim; permission bị revoke trước claim sẽ hủy action chưa chạy.
 - [x] Rà soát approval: chỉ execution approved mới claim được; approval/execution/task được chuyển trạng thái trong transaction; execution claim kiểm tra lại task state và permission.
 - [x] Gia cố `workspace.list_directory`: bỏ qua entry name không phải UTF-8 thay vì trả path lossy có thể trỏ nhầm sibling; nhất quán với `search_text`.
+- [x] Thêm Unix regression test tạo filename không UTF-8 và xác nhận directory listing chỉ trả entry UTF-8 hợp lệ.
 - [ ] Slice 2.1 chưa được acceptance: Windows NTFS/network filesystem rename behavior, custom ACL/DACL preservation và khe race hash-check-to-rename cần xác minh ở Đợt 6.
 - [ ] Đợt 6 vẫn phải chạy Rustfmt/tests/Clippy, frontend component/build/source guards và desktop E2E; không chạy trong đợt code-first hiện tại.
 - [ ] Chuyển sang Slice 2.2: implement create-directory + move/rename file/folder, per-operation approval, no-follow traversal, destination collision protection và source/destination validation.
