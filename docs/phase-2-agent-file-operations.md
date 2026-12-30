@@ -2,7 +2,7 @@
 
 **Working branch:** `feature/agent-file-operations`  
 **Base:** `feature/conversation-management`  
-**Status:** Slice 2.1 implementation in progress; source changes are committed, but acceptance tests and CI are still outstanding.
+**Status:** Slice 2.1 source implementation and audit are complete; acceptance/Windows verification is deferred to Đợt 6. Slice 2.2 source implementation is next.
 
 ## 1. Existing implementation confirmed
 
@@ -114,3 +114,16 @@ Slice 2.1 source implementation is now in progress, with acceptance tests and Wi
 
 
 - [x] Search now skips non-UTF-8 directory-entry names instead of converting them lossily and then resolving a potentially different sibling; valid UTF-8 names are opened using the original `OsString`.
+
+
+### Source audit follow-up — directory listing names (30/12/2026)
+
+- [x] Hardened `workspace.list_directory` to skip non-UTF-8 entry names rather than returning a lossy path that could later resolve to a different sibling during a model-proposed operation.
+- [x] The same original-name rule is now applied consistently by directory listing and text search.
+- [ ] Runtime and platform verification remain deferred to Đợt 6.
+
+### Transition to Slice 2.2
+
+- [x] Completed the current Slice 2.1 source audit without running tests/build, as requested.
+- [ ] Slice 2.1 is not accepted yet: Windows replacement semantics, ACL behavior and the final hash-check-to-rename race remain explicit Đợt 6 gates.
+- [ ] Begin Slice 2.2 implementation now: add project-scoped directory creation and file/folder move with per-action approval, no-follow parent traversal and destination conflict protection.
