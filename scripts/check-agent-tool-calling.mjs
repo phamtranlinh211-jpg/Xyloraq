@@ -203,7 +203,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(skillActivationMigration, 'CREATE TABLE agent_skill_activations')
     && has(skillReferenceMigration, 'CREATE TABLE agent_skill_reference_loads')
     && has(storage, 'agent_skill_reference_loads'),
-  'Agent run state, run-linked executions, Skill activation and reference-load audits must be covered by migrations 0006–0009 and schema version 9.');
+  'Agent run state, run-linked executions, Skill activation and reference-load audits must be covered by migrations 0006–0009 and remain available in schema version 10.');
 
   requireCheck(has(ui, 'invokeTyped(invoke, "start_agent_run"')
     && has(ui, 'listen<AgentRunEvent>("xyloraq-agent-run"')
