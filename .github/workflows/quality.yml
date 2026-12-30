@@ -33,6 +33,8 @@ jobs:
       - run: npm run test:diagnostics-logging
       - run: npm run check:ui-consistency
       - run: npm run test:ui-consistency
+      - run: npm run check:conversation-management
+      - run: npm run test:conversation-management
       - run: npm run check:provider-credential-flow
       - run: npm run test:provider-credential-flow
       - run: npm run check:agent-planner
