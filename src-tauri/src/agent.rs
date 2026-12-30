@@ -4049,7 +4049,7 @@ fn execute_tool_sync(
                     continue;
                 }
                 let relative = if path == Path::new(".") {
-                    PathBuf::from(&name)
+                    PathBuf::from(name)
                 } else {
                     path.join(&name)
                 };
@@ -4176,10 +4176,10 @@ fn execute_tool_sync(
                     let relative = if directory == Path::new(".") {
                         PathBuf::from(&name)
                     } else {
-                        directory.join(&name)
+                        directory.join(name)
                     };
                     if file_type.is_dir() {
-                        if depth < MAX_SEARCH_DEPTH && !ignored.contains(&name.as_str()) {
+                        if depth < MAX_SEARCH_DEPTH && !ignored.contains(&name) {
                             // Re-open each child through the root capability and
                             // no-follow traversal helper. Do not trust the earlier DirEntry
                             // type check as the final authority if the entry changes meanwhile.
