@@ -292,7 +292,8 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   requireCheck(has(plan, 'workspace.update_file')
     && has(plan, 'expected SHA-256')
     && has(plan, 'cap-fs-ext')
-    && has(plan, 'ACL/metadata preservation remains unverified'),
+    && has(plan, 'preserves cap-std permission bits')
+    && has(plan, 'Windows ACL/DACL preservation remains unverified'),
   'The architecture plan must document update-file permission/hash/no-follow behavior and its Windows ACL limitation.');
 
   requireCheck(has(readme, 'Rust runtime') && has(readme, 'agent_runs')
@@ -338,6 +339,7 @@ if (has(process.argv, '--self-test')) {
     ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\.update_file"[\s\S]*?"requiresApproval": )true/, '$1false') }],
     ['allow update-file to follow target symlinks', { ...fixture, agent: fixture.agent.replace('options.read(true).follow(FollowSymlinks::No);', 'options.read(true);') }],
     ['drop the existing target permission bits on replacement', { ...fixture, agent: fixture.agent.replace('.and_then(|_| staged_file.set_permissions(current_permissions))', '/* permission preservation missing */') }],
+    ['stop copying restrictive Unix target mode into the staged file', { ...fixture, agent: fixture.agent.replace('let target_permissions = metadata.permissions();', 'let target_permissions = staged_file.metadata()?.permissions();') }],
     ['allow update-file to traverse a symlink parent directory', { ...fixture, agent: fixture.agent.replace('open_dir_nofollow(name)', 'open_dir(name)') }],
     ['skip the final concurrent-writer hash check', { ...fixture, agent: fixture.agent.replace('before_final_hash_check();', 'let _ = before_final_hash_check;') }],
     ['allow revoking write permission during update', { ...fixture, agent: fixture.agent.replaceAll("'workspace.create_file', 'workspace.update_file'", "'workspace.create_file'") }],
