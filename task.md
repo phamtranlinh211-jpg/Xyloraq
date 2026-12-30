@@ -1,3 +1,14 @@
+## Phase 1 follow-up — CI/source integration
+
+- [x] Update the component test to render the hook-based Sidebar through React SSR instead of invoking the component function directly.
+- [x] Extract Sidebar keyboard resize calculation into `src/lib/sidebarResize.ts`; test arrow keys, Shift step, Home/End, min/max clamps and unsupported keys.
+- [x] Update the UI consistency source contracts to validate the new render/helper boundary without removing keyboard/pointer accessibility checks.
+- [x] Remove backdrop blur from the new conversation dialog so it does not introduce expensive paint work.
+- [x] Extend SQLite backup validation to recognize schema 10, preserve v6–v9, and verify all three v10 conversation columns before accepting a backup.
+- [x] Update Agent/Skills source guards to expect latest schema version 10 while retaining migrations and backup compatibility.
+- [~] Latest Quality checks #52733872867 and Windows build #52733872891 are running on source commit `0796760c138f9564a9e794deda3b62ea4b51f87a`; do not mark Phase 1 accepted until completed statuses, TypeScript build and Rust checks are confirmed.
+
+
 ## Roadmap hiện hành — các đợt Codex-style Workspace
 
 - [ ] Đợt 1 — Conversation Management.
