@@ -2509,7 +2509,7 @@ async fn claim_project_tool_execution(
 }
 
 fn tool_error_outcome_status(error: &str) -> &'static str {
-    if error.contains("A partial file may remain") || error.contains("A partial update file may remain") {
+    if error.contains("may remain") {
         "unknown"
     } else {
         "failed"
