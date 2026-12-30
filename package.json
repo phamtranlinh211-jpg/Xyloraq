@@ -46,7 +46,8 @@
     "check:diagnostics-logging": "node scripts/check-diagnostics-logging.mjs",
     "test:diagnostics-logging": "node scripts/check-diagnostics-logging.mjs --self-test",
     "check:conversation-management": "node scripts/check-conversation-management.mjs",
-    "test:conversation-management": "node scripts/check-conversation-management.mjs --self-test"
+    "test:conversation-management": "node scripts/check-conversation-management.mjs --self-test",
+    "check:e2e-syntax": "node --check tests/e2e/desktop-shell.e2e.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
