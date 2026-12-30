@@ -1244,3 +1244,8 @@ Reference labels now use locale-independent lowercase normalization rather than 
 ### P7.3 implementation note — escaped table pipe parity (30/12/2026)
 
 Table row splitting now counts the consecutive backslashes immediately before each pipe. An odd count makes the pipe part of the cell; an even count makes it a column separator. Optional outer pipes are handled with the same rule, and cell escape sequences are preserved for the existing inline renderer. This avoids the previous negative-lookbehind behavior, which misclassified both even-length backslash runs and escaped trailing pipes. Regression fixtures remain deferred to the consolidated test pass.
+
+
+### P7.3 implementation note — table delimiter column count (30/12/2026)
+
+The renderer now recognizes a GFM-style table only when its delimiter row has exactly the same number of cells as the header. A shared table-start predicate is used by both block-boundary detection and rendering, so a malformed delimiter row cannot be classified as a table in one parser path and ordinary paragraph content in another. Focused malformed-column fixtures remain deferred to the consolidated test pass.
