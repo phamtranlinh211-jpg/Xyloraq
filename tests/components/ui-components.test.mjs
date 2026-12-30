@@ -1217,6 +1217,14 @@ test("Recovery-bin results render a bounded, human-readable item list", () => {
   assert.match(agentTasksPageSource, /new Date\(entry\.deletedAt\)\.toLocaleString\(\)/);
 });
 
+test("Agent create-file approval previews the exact path and bounded proposed contents", () => {
+  assert.match(agentTasksPageSource, /getWorkspaceCreateFilePreview/);
+  assert.match(agentTasksPageSource, /New file creation impact/);
+  assert.match(agentTasksPageSource, /Target file: <code>\{preview\.path\}<\/code>/);
+  assert.match(agentTasksPageSource, /Existing entries are never replaced/);
+  assert.match(agentTasksPageSource, /boundedFilePreview\(preview\.content\)/);
+});
+
 test("Agent delete and restore approvals explain recoverability and no-overwrite restore", () => {
   assert.match(agentTasksPageSource, /Recoverable deletion impact/);
   assert.match(agentTasksPageSource, /private recovery bin/);
