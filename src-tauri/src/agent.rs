@@ -4157,7 +4157,12 @@ fn execute_tool_sync(
                         Ok(entry) => entry,
                         Err(_) => continue,
                     };
-                    let name = entry.file_name().to_string_lossy().into_owned();
+                    let name_os = entry.file_name();
+                    // Skip non-UTF-8 names rather than converting them lossily and
+                    // accidentally resolving a different sibling by the replacement character.
+                    let Some(name) = name_os.to_str() else {
+                        continue;
+                    };
                     if name.starts_with('.') && name != ".env.example" {
                         continue;
                     }
@@ -4197,7 +4202,7 @@ fn execute_tool_sync(
                     // directory-entry metadata snapshot.
                     let mut options = OpenOptions::new();
                     options.read(true).follow(FollowSymlinks::No);
-                    let file = match directory_handle.open_with(&name, &options) {
+                    let file = match directory_handle.open_with(&name_os, &options) {
                         Ok(value) => value,
                         Err(_) => continue,
                     };
