@@ -1,3 +1,29 @@
+## Đợt 1 — Conversation Management: source implementation (30/12/2026)
+
+Đã bắt đầu triển khai trên nhánh riêng `feature/conversation-management`, không thay đổi `main`.
+
+### Source đã được cập nhật
+
+- SQLite schema v10 thêm `pinned_at`, `archived_at`, `locked_at` và hai partial indexes.
+- Native workspace backend và Tauri IPC có thao tác liệt kê Archived, pin/unpin, archive/restore, lock/unlock, move-to-project và export Markdown.
+- Conversation thường được sắp xếp Pinned trước Recent; Archived được liệt kê riêng.
+- Lock hiện là **read-only lock**, không phải mã hóa hoặc password protection: backend từ chối thêm/cập nhật message, rename và delete trong khi khóa. Lock/archive không được bật nếu response vẫn streaming.
+- Export Markdown ghi file mới bằng `create_new`, flush và sync; không ghi đè file hiện hữu.
+- Sidebar có menu thao tác theo conversation, các nhóm Pinned/Recent/Archived, move-project submenu, rename/delete dialog. Menu/dialog có animation, keyboard handling, Escape, focus return và Tab containment.
+- Chat composer nhận trạng thái locked/archived và chặn thao tác gửi/retry ở UI; backend cũng có guard độc lập.
+- Thêm source contract checker và unsafe fixtures; đăng ký trong Quality, Windows build và aggregate source verifier. Thêm Rust test assertion cho cột/index migration.
+
+### Hạn chế/điểm chưa hoàn thành
+
+- **Copy link:** chưa triển khai. Cần đăng ký URI scheme/deep-link cho installer, xác thực đường dẫn conversation, xử lý app khởi chạy từ URI và single-instance handoff trên Windows. Hiện nút được disable với lý do; không copy URL giả.
+- **Share:** hiện xuất snapshot Markdown về file local; chưa có dịch vụ chia sẻ/link công khai.
+- **Lock:** chỉ là khóa chỉnh sửa cục bộ, không bảo vệ nội dung bằng mật khẩu/mã hóa.
+- Menu/animation/focus vẫn cần chạy và xem trực tiếp trong WebView2 Windows.
+
+### Trạng thái xác minh
+
+Mới xác nhận các thay đổi source và commit trên branch qua GitHub. **Chưa chạy hoặc xác nhận pass** source checker, component tests, Rust migration tests, Cargo fmt/test/Clippy, TypeScript/Vite build, Windows build hay manual WebView2. Đợt 1 vẫn là **in progress**, chưa merge vào `main`, chưa nghiệm thu.
+
 ## Xác nhận Windows CI và bộ cài Xyloraq 1.0.0 (30/12/2026)
 
 Đã hoàn tất một lượt CI đầy đủ trên commit `a1f9088b84b3cf3715d8b735c69229622ab1b86a`.
