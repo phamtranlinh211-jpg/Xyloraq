@@ -3537,3 +3537,10 @@ GitHub không có Actions run gắn với commit này. Workflow Quality/Windows 
 ### Cập nhật phạm vi permission preservation
 
 Đã cập nhật plan.md và docs/phase-2-agent-file-operations.md: quyền do cap-std::Metadata::permissions() cung cấp được copy sang staged file; test Unix mode 0600 được thêm. Điều này không đồng nghĩa bảo toàn owner, timestamp, extended attributes hay Windows DACL/ACL. Không giả định Windows custom ACL được giữ nguyên cho tới khi có kiểm tra Windows thực tế.
+
+
+## Đợt 2 — Latest source review (30/12/2026)
+
+Đã mở rộng `workspace.update_file` để giữ permission object mà cap-std đọc được từ target: `read_update_target` trả cả bytes và `Permissions`; staged file nhận lại permissions trước khi sync. Rust test Unix đặt mode `0600` rồi xác nhận sau thay thế mode vẫn `0600`. Đây chỉ bảo toàn permission bits/flags được `cap-std::Permissions` biểu diễn, không khẳng định sao chép owner, timestamps, extended attributes hay Windows DACL/ACL.
+
+Đã rà lại source guard, catalog/proposal/claim, no-follow parent/file, final hash, deterministic concurrent writer, permission lifecycle, E2E update/stale-hash và tài liệu. Source guard vừa được đồng bộ chuỗi kiểm tra permission trong plan. Không có Actions run hoặc commit status gắn với head Phase 2 hiện tại; tests và build vẫn chưa được thực thi, vì vậy Slice 2.1 chưa được xác nhận hoàn tất.
