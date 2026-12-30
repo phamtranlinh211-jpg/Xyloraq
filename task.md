@@ -1,3 +1,19 @@
+## Phase 1 — WDIO desktop E2E harness repair (30/12/2026)
+
+- [x] Diagnosed the first latest-source E2E failure: WebDriverIO had no registered Tauri bridge, so the native command helper's direct `window.__TAURI_INTERNALS__` call failed with an invalid Origin header; this was a test-harness integration issue, not evidence of a conversation-management regression.
+- [x] Added `tauri-plugin-wdio = 2.0.0` as an optional Rust dependency behind Cargo feature `wdio`; native plugin registration is compiled only for the E2E build.
+- [x] Added the matching `@wdio/tauri-plugin@2.0.0` to the no-save E2E dependency install and conditionally load its frontend bridge only when `VITE_XYLORAQ_WDIO=true`. Release builds resolve a no-op stub instead.
+- [x] Added an isolated `wdio` capability containing `wdio:default`; regular builds explicitly select only the `default` capability. The E2E workflow enables `withGlobalTauri` and both capabilities through the temporary `TAURI_CONFIG` override.
+- [x] Replaced raw internal IPC in the E2E helper with the documented `browser.tauri.execute(({ core }) => core.invoke(...))` API.
+- [x] Updated the source-contract and UI-consistency guards for the new isolated workflow.
+- [x] Quality checks #52746364741 passed on source commit `56ca79e472019d95e3c303e0d09844cef79bd670`.
+- [~] Windows build #52746364739 on `56ca79e` is still running Rust unit/integration tests; no final result yet.
+- [~] Isolated desktop E2E #52746614771 on temporary validation branch `automation/tauri-e2e-plugin-validation-20261230` passed setup, Node/npm/Rust toolchain, `npm ci` and the pinned WDIO plugin install; the Windows Tauri binary is compiling with the WDIO feature. The test suite has not started and no E2E result is claimed.
+- [ ] Confirm E2E plugin-enabled Cargo build, WebView2 driver setup and full desktop suite. Keep Phase 1 in progress until a full E2E pass and manual UI/accessibility review.
+- [ ] Keep PR #11 draft and do not merge until acceptance gates are satisfied.
+
+**Security boundary:** The WDIO native plugin and its `wdio:default` capability are limited to feature-enabled E2E builds. They must not be included in normal release builds.
+
 ## Phase 1 — Conversation Management: update 30/12/2026
 
 - [x] Source: Pin/Unpin, Rename, Archive/Restore, Lock/Unlock, Move-to-project and local Markdown export.
