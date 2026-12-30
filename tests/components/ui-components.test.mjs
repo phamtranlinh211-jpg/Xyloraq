@@ -1244,6 +1244,14 @@ test("Agent create-file approval previews the exact path and bounded proposed co
   assert.match(agentTasksPageSource, /boundedFilePreview\(preview\.content\)/);
 });
 
+test("Recovery list exposes capacity and a copyable recovery ID", () => {
+  assert.match(agentTasksPageSource, /Recoverable items · \{entries\.length\} shown/);
+  assert.match(agentTasksPageSource, /entries\.length >= 100/);
+  assert.match(agentTasksPageSource, /navigator\.clipboard\?\.writeText/);
+  assert.match(agentTasksPageSource, /Recovery ID copied\./);
+  assert.match(agentTasksPageSource, /ask the Agent to restore its recovery ID/);
+});
+
 test("Restore approval shows the recorded original path when the recovery list is available", () => {
   assert.match(agentTasksPageSource, /getWorkspaceRestoreOriginalPath/);
   assert.match(agentTasksPageSource, /Recorded original path: <code>\{originalPath\}<\/code>/);
