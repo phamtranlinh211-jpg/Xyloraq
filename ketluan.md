@@ -3095,3 +3095,8 @@ Windows `cargo test --all-targets` found one failing test: a regular file under 
 ## Plan/Agent source-gate wiring correction (30/12/2026)
 
 Quality #1169 failed because the `validateUiConsistency` function had been updated to accept a separate `workModeMenu` source, and the self-test fixture supplied it, but the production invocation at the bottom of `scripts/check-ui-consistency.mjs` did not read/pass that file. This made the value `undefined` and caused a TypeError before the checks ran. Added `workModeMenu: read('src/lib/workModeMenu.ts')`. Also strengthened the rule to require `ChatWorkspace` to call `onNavigate(item.actionPage)` so the gate verifies the actual Plan/Agent route handler. The data module continues to define both routes as `tasks`; no product behavior was changed.
+
+
+## UI consistency gate self-test fixture correction (30/12/2026)
+
+The previous gate update began checking the actual `ChatWorkspace` navigation call, but its valid fixture still represented the older component shape and omitted `onNavigate(item.actionPage)`. Added that call to the valid fixture and a negative fixture which removes it, ensuring the gate validates both metadata and the actual navigation handler. No product runtime code changed.

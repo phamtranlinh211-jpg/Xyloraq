@@ -3230,3 +3230,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Pass `src/lib/workModeMenu.ts` into the live `validateUiConsistency` invocation; it was already present in the function contract and self-test fixture but omitted from the production read map.
 - [x] Extend the gate to verify that the rendered Plan/Agent selection calls `onNavigate(item.actionPage)`, not only that metadata points at Tasks.
 - [ ] Re-run the UI consistency self-test, full Quality workflow and Windows source gate after this fix.
+
+
+### P7 UI consistency self-test fixture correction (30/12/2026)
+
+- [x] Added the real `onNavigate(item.actionPage)` behavior to the valid ChatWorkspace fixture used by `check-ui-consistency.mjs --self-test`.
+- [x] Added a negative fixture that removes this handler and must be rejected, while keeping separate negative tests for Plan and Agent route metadata.
+- [ ] Re-run Quality and Windows source gate on the updated self-test fixture.
