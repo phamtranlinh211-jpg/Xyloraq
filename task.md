@@ -1,13 +1,13 @@
-## Parallel work while Phase 1 verification runs — 30/12/2026
+## Parallel work and Phase 1 follow-up — 30/12/2026
 
-**Rule:** Phase 1 Windows installer and desktop E2E runs remain in progress. Do not block all development waiting for them. Work on the next roadmap area in an isolated branch, then return to inspect those exact runs and update their status. Do not claim Phase 1 acceptance until its gates pass.
+**Rule:** Do not wait idle for verification. Keep parallel development isolated, return to the exact CI runs while other work progresses, and keep test results distinct from source implementation. PR #11 remains Draft; do not merge or modify `main`.
 
-- [ ] Revisit Windows build #52746364739: confirm installer packaging, SBOM, attestations and artifact upload; inspect logs if failed.
-- [ ] Revisit Desktop E2E #52746614771: confirm the actual suite result, inspect failure logs/screenshots if failed, fix and rerun if needed.
-- [ ] Keep PR #11 Draft and do not merge or modify main.
-- [x] Create isolated work branch `feature/agent-file-operations` from `feature/conversation-management`; keep Phase 1 validation snapshots unchanged.
-- [ ] Begin Đợt 2 — Agent + File Operations: audit current Agent/workspace file-operation implementation, define missing safe user-facing workflows and permission boundaries, then implement the first independently verifiable slice.
-- [ ] After the first Đợt 2 slice, return to the two Phase 1 workflows above and record their final state in `task.md` and `ketluan.md`.
+- [x] Revisited Windows build #52746364739: installer packaging, SBOM, checksum and artifact upload succeeded; three Sigstore attestation steps were skipped and remain a release-evidence gap.
+- [x] Revisited Desktop E2E #52746614771: suite failed after WDIO bridge detection errors; logs inspected. No screenshots were uploaded.
+- [x] Created isolated work branch `feature/agent-file-operations` from `feature/conversation-management`; Phase 1 validation snapshots remain unchanged.
+- [x] Began Đợt 2 — Agent + File Operations: completed source audit and implemented the initial Slice 2.1 backend, approval UI, journal, tests and source-guard changes.
+- [x] Returned to both Phase 1 workflow runs and recorded their actual outcomes in `task.md` and `ketluan.md`.
+- [ ] Run fresh Windows/manual E2E verification for the WDIO initialization and Mocha timeout fixes; the available GitHub connection does not expose a workflow-dispatch action.
 
 ## Phase 1 — WDIO desktop E2E harness repair (30/12/2026)
 
@@ -18,9 +18,9 @@
 - [x] Replaced raw internal IPC in the E2E helper with the documented `browser.tauri.execute(({ core }) => core.invoke(...))` API.
 - [x] Updated the source-contract and UI-consistency guards for the new isolated workflow.
 - [x] Quality checks #52746364741 passed on source commit `56ca79e472019d95e3c303e0d09844cef79bd670`.
-- [~] Windows build #52746364739 on `56ca79e` is still running Rust unit/integration tests; no final result yet.
-- [~] Isolated desktop E2E #52746614771 on temporary validation branch `automation/tauri-e2e-plugin-validation-20261230` passed setup, Node/npm/Rust toolchain, `npm ci` and the pinned WDIO plugin install; the Windows Tauri binary is compiling with the WDIO feature. The test suite has not started and no E2E result is claimed.
-- [ ] Confirm E2E plugin-enabled Cargo build, WebView2 driver setup and full desktop suite. Keep Phase 1 in progress until a full E2E pass and manual UI/accessibility review.
+- [x] Windows build #52746364739 on `56ca79e` completed successfully: Rust format/tests/Clippy, frontend build, NSIS/MSI, SBOM/checksum and artifact upload passed; three attestations were skipped.
+- [x] Desktop E2E #52746614771 reached the test suite but failed: the Tauri service repeatedly reported `Tauri plugin not available`. The frontend bootstrap was changed to await `waitForInit()`; the Mocha test using `this.timeout(45_000)` was changed from an arrow function to `async function ()`.
+- [ ] Re-dispatch the manual workflow and confirm the WDIO bridge, complete desktop suite and screenshots. Keep Phase 1 in progress until the run passes and manual UI/accessibility review is complete.
 - [ ] Keep PR #11 draft and do not merge until acceptance gates are satisfied.
 
 **Security boundary:** The WDIO native plugin and its `wdio:default` capability are limited to feature-enabled E2E builds. They must not be included in normal release builds.
@@ -3706,7 +3706,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Sửa bootstrap E2E để đợi WDIO frontend plugin `waitForInit()` trước khi mount app.
 - [ ] Chạy Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build và source guards trên CI.
 - [ ] Chạy lại manual E2E sau khi sửa WDIO bridge.
-- [ ] Bổ sung test race concurrent writer + permission revoke; kiểm tra ACL/file metadata trên Windows và cửa sổ race cực ngắn giữa hash-check và rename.
+- [x] Bổ sung Rust integration tests chứng minh approved update không được claim khi chỉ có read permission, và write permission không thể bị thu hồi khi update đang chạy.
+- [ ] Bổ sung test race concurrent writer; kiểm tra ACL/file metadata trên Windows và cửa sổ race cực ngắn giữa hash-check và rename.
 - [ ] Chưa đánh dấu Slice 2.1 hoàn tất khi CI/Windows chưa xác nhận.
 
 ### Phase 1 — E2E run #52746614771 (recheck)
