@@ -18,7 +18,7 @@ function safeLinkTarget(rawTarget: string): string | null {
 }
 
 function normalizeReferenceLabel(label: string): string {
-  return label.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+  return label.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 interface MarkdownReference {
@@ -146,13 +146,17 @@ function isFence(line: string): boolean {
   return /^ {0,3}(`{3,}|~{3,})/.test(line);
 }
 
+function isThematicBreak(line: string): boolean {
+  return /^ {0,3}(\*|_|-)(?:[ \t]*\1){2,}[ \t]*$/.test(line);
+}
+
 function isBlockStart(lines: string[], index: number): boolean {
   const line = lines[index] ?? "";
   const nextLine = lines[index + 1] ?? "";
   return (
     /^ {0,3}#{1,6}\s+/.test(line)
     || isFence(line)
-    || /^ {0,3}(?:[-*_]\s*){3,}$/.test(line)
+    || isThematicBreak(line)
     || /^ {0,3}>/.test(line)
     || /^ {0,3}[-+*]\s+/.test(line)
     || /^ {0,3}\d+[.)]\s+/.test(line)
@@ -519,7 +523,7 @@ function renderBlocks(
       continue;
     }
 
-    if (/^ {0,3}(?:[-*_]\s*){3,}$/.test(line)) {
+    if (isThematicBreak(line)) {
       blocks.push(<hr key={`${keyPrefix}-block-${blockIndex}`} />);
       index += 1;
       blockIndex += 1;
