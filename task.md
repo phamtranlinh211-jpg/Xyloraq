@@ -3849,3 +3849,5 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Journal recovery-list chỉ hiển thị số mục là thành công khi execution status là succeeded và toàn bộ entry có cấu trúc hợp lệ.
 - [x] Thêm source regression cases cho recovery bin đầy và recovery-list status không thành công. Chưa chạy.
 - [x] Đồng bộ recovery-bin listing với delete/restore bằng cùng mutex để UI không đọc trạng thái nửa chừng khi recovery item đang được di chuyển.
+
+- Windows rename adapter now validates source leaf, destination leaf, and every opened parent component against the 255 UTF-16-code-unit component limit before native opens/rename; overlong names fail with a specific error rather than an opaque NTSTATUS/Win32 failure.
