@@ -128,15 +128,33 @@ async function copyCode(code: string, onToast: (message: string) => void) {
   }
 }
 
-function splitTableRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.trim().replace(/\\\|/g, "|"));
+function isEscapedPipe(value: string, index: number): boolean {
+  let backslashCount = 0;
+  for (let cursor = index - 1; cursor >= 0 && value[cursor] === "\\"; cursor -= 1) {
+    backslashCount += 1;
+  }
+  return backslashCount % 2 === 1;
 }
 
+function splitTableRow(line: string): string[] {
+  const trimmed = line.trim();
+  const start = trimmed.startsWith("|") ? 1 : 0;
+  const end = trimmed.endsWith("|") && !isEscapedPipe(trimmed, trimmed.length - 1)
+    ? trimmed.length - 1
+    : trimmed.length;
+  const cells: string[] = [];
+  let cellStart = start;
+
+  for (let index = start; index < end; index += 1) {
+    if (trimmed[index] === "|" && !isEscapedPipe(trimmed, index)) {
+      cells.push(trimmed.slice(cellStart, index).trim());
+      cellStart = index + 1;
+    }
+  }
+
+  cells.push(trimmed.slice(cellStart, end).trim());
+  return cells;
+}
 function isTableDelimiter(line: string): boolean {
   const cells = splitTableRow(line);
   return cells.length > 1 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
