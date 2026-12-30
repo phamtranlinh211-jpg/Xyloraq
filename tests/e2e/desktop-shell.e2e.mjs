@@ -131,9 +131,9 @@ describe("Xyloraq desktop shell", () => {
 
       let { trigger, menu } = await openConversationMenu(uniqueTitle);
       assert.equal(await menu.getAttribute("role"), "menu");
-      assert.equal(await menu.$('button[role="menuitem"]:disabled').getAttribute("disabled") !== null, true);
       const copyLink = await findMenuItem(menu, "Copy link");
       assert.equal(await copyLink.isEnabled(), false, "Copy link must stay disabled until deep-link support exists.");
+      assert.notEqual(await copyLink.getAttribute("disabled"), null);
       await expectNoAxeViolations(".conversation-action-menu", "Conversation action menu");
 
       await browser.waitUntil(async () => browser.execute(() => (
