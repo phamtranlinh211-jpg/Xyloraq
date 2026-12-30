@@ -8,6 +8,7 @@ import { createTsxRuntime } from "../helpers/tsxRuntime.mjs";
 const runtime = await createTsxRuntime();
 const terminalWorkspaceSource = await readFile(new URL("../../src/components/TerminalWorkspace.tsx", import.meta.url), "utf8");
 const sidebarSource = await readFile(new URL("../../src/components/Sidebar.tsx", import.meta.url), "utf8");
+const sidebarResizeSource = await readFile(new URL("../../src/lib/sidebarResize.ts", import.meta.url), "utf8");
 const tauriE2eWorkflowSource = await readFile(new URL("../../.github/workflows/tauri-e2e.yml", import.meta.url), "utf8");
 const tauriWdioConfigSource = await readFile(new URL("../../wdio.tauri.conf.mjs", import.meta.url), "utf8");
 const pluginsPanelSource = await readFile(new URL("../../src/components/PluginsPanel.tsx", import.meta.url), "utf8");
@@ -513,8 +514,8 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
   assert.equal(getNextSidebarWidth(360, "ArrowRight", false), 360);
   assert.equal(getNextSidebarWidth(256, "Escape", false), null);
   assert.match(sidebarSource, /handleResizeKeyDown/);
-  assert.match(sidebarSource, /ArrowRight/);
-  assert.match(sidebarSource, /ArrowLeft/);
+  assert.match(sidebarResizeSource, /ArrowRight/);
+  assert.match(sidebarResizeSource, /ArrowLeft/);
   assert.match(sidebarSource, /onExpandedWidthChange\(/);
   assert.match(sidebarSource, /onCloseProfileMenu\(\)/);
   assert.match(sidebarSource, /profileTriggerRef\.current\?\.focus\(\)/);
