@@ -1049,6 +1049,17 @@ test("Agent approval E2E test uses Mocha's function context for per-test timeout
   assert.match(desktopE2eSource, /denies and executes one-shot Agent file approvals without replaying completed actions", async function \(\) \{\s*this\.timeout\(45_000\)/);
 });
 
+test("Desktop E2E exercises an approved hash-guarded existing-file update", () => {
+  assert.match(desktopE2eSource, /import \{ createHash \} from "node:crypto"/);
+  assert.match(desktopE2eSource, /toolName: "workspace\.update_file"/);
+  assert.match(desktopE2eSource, /expectedSha256/);
+  assert.match(desktopE2eSource, /Preview current and proposed file contents/);
+  assert.match(desktopE2eSource, /Bounded text diff/);
+  assert.match(desktopE2eSource, /existing-file update did not replace the original contents/);
+  assert.match(desktopE2eSource, /updateResult\.previousSha256/);
+  assert.match(desktopE2eSource, /updateResult\.sha256/);
+});
+
 test("WDIO frontend bridge finishes initialization before the desktop shell mounts", () => {
   assert.match(mainEntrySource, /VITE_XYLORAQ_WDIO === "true"/);
   assert.match(mainEntrySource, /await import\("@wdio\/tauri-plugin"\)/);
