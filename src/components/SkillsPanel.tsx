@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { FileCode2, FolderOpen, RefreshCw, Search, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
 import type { SkillContent, SkillRecord } from "../lib/ipcTypes";
+import Tooltip from "./Tooltip";
 
 interface SkillsPanelProps {
   active: boolean;
@@ -70,7 +71,7 @@ export default function SkillsPanel({
         </div>
       ) : filteredSkills.length ? <div className="skills-list">{filteredSkills.map((skill) => <article className="skill-card" key={skill.id}>
         <div className="skill-card-main"><span className="skill-card-icon"><FileCode2 size={18} /></span><div><strong>{skill.name}</strong><small>{skill.description}</small><span className="skill-meta">{skill.scope} scope{skill.compatibility ? ` · ${skill.compatibility}` : ""}</span></div></div>
-        <div className="skill-card-actions"><span className={`status-chip ${skill.enabled ? "ready" : skill.trusted ? "pending" : "danger"}`}>{skill.enabled ? "Enabled" : skill.trusted ? "Trusted · Off" : "Untrusted"}</span><button type="button" className="secondary-button" onClick={() => void onPreview(skill)}>Preview</button>{!skill.trusted ? <button type="button" className="primary-button" onClick={() => void onSetPermissions(skill, true, false)}>Trust</button> : <><button type="button" className="secondary-button" onClick={() => void onSetPermissions(skill, false, false)}>Revoke</button><button type="button" className={skill.enabled ? "secondary-button" : "primary-button"} onClick={() => void onSetPermissions(skill, true, !skill.enabled)}>{skill.enabled ? "Disable" : "Enable"}</button></>}<button type="button" className="icon-danger-button" onClick={() => void onRemove(skill)} aria-label={`Remove ${skill.name} from catalog`} title="Remove from catalog"><Trash2 size={14} /></button></div>
+        <div className="skill-card-actions"><span className={`status-chip ${skill.enabled ? "ready" : skill.trusted ? "pending" : "danger"}`}>{skill.enabled ? "Enabled" : skill.trusted ? "Trusted · Off" : "Untrusted"}</span><button type="button" className="secondary-button" onClick={() => void onPreview(skill)}>Preview</button>{!skill.trusted ? <button type="button" className="primary-button" onClick={() => void onSetPermissions(skill, true, false)}>Trust</button> : <><button type="button" className="secondary-button" onClick={() => void onSetPermissions(skill, false, false)}>Revoke</button><button type="button" className={skill.enabled ? "secondary-button" : "primary-button"} onClick={() => void onSetPermissions(skill, true, !skill.enabled)}>{skill.enabled ? "Disable" : "Enable"}</button></>}<Tooltip label="Remove skill from catalog"><button type="button" className="icon-danger-button" onClick={() => void onRemove(skill)} aria-label={`Remove ${skill.name} from catalog`}><Trash2 size={14} /></button></Tooltip></div>
       </article>)}</div> : skills.length > 0 ? (
         <div className="extension-empty-state compact">
           <Search size={23} />
@@ -81,7 +82,7 @@ export default function SkillsPanel({
       ) : (
         <div className="extension-empty-state compact"><Sparkles size={23} /><h3>No skills discovered</h3><p>Place a folder containing a valid SKILL.md in one of the supported locations, then scan again.</p><button type="button" className="secondary-button" onClick={() => void onScan()} disabled={busy || loading}><RefreshCw size={14} /> Scan skill folders</button></div>
       )}
-      {preview && <div className="skill-preview-card"><div className="skill-preview-header"><div><strong>{preview.skill.name}</strong><small>{preview.skill.trusted ? "Trusted skill" : "Untrusted preview · instructions are not activated"}</small></div><button type="button" className="icon-button" onClick={onClosePreview} aria-label="Close skill preview"><X size={15} /></button></div><pre>{preview.content}</pre></div>}
+      {preview && <div className="skill-preview-card"><div className="skill-preview-header"><div><strong>{preview.skill.name}</strong><small>{preview.skill.trusted ? "Trusted skill" : "Untrusted preview · instructions are not activated"}</small></div><Tooltip label="Close skill preview"><button type="button" className="icon-button" onClick={onClosePreview} aria-label="Close skill preview"><X size={15} /></button></Tooltip></div><pre>{preview.content}</pre></div>}
     </section>
   );
 }
