@@ -3308,3 +3308,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added a visible focus outline for these deep-link targets.
 - [x] Extended native E2E to assert `document.activeElement` is the intended Diagnostics/About section; source gate includes a negative fixture.
 - [ ] Execute the native WebView2 E2E journey to verify actual focus and screen-reader announcements.
+
+
+### P7 profile keyboard regression refinement (30/12/2026)
+
+- [x] Expanded the profile-menu keyboard fixture to the full eight active menu items, including Diagnostics, About and Quit.
+- [x] Asserted the actual selector excludes disabled menu items, and verified End/ArrowUp reach the last application shortcut items.
+- [x] Asserted Quit is disabled when the same profile menu is rendered without native desktop runtime.
+- [ ] Re-run Quality and Windows source gates after the expanded fixture.

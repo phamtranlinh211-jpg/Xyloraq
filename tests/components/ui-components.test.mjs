@@ -336,9 +336,16 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
   assert.deepEqual(calls.settingsSections, ["diagnostics", "about"]);
   assert.equal(calls.quit, 1);
 
-  const menuFocus = [{ focusCount: 0, focus() { this.focusCount += 1; } }, { focusCount: 0, focus() { this.focusCount += 1; } }];
+  const menuFocus = Array.from({ length: 8 }, () => ({
+    focusCount: 0,
+    focus() { this.focusCount += 1; },
+  }));
+  let queriedMenuSelector = "";
   const fakeMenuRoot = {
-    querySelectorAll() { return menuFocus; },
+    querySelectorAll(selector) {
+      queriedMenuSelector = selector;
+      return menuFocus;
+    },
     ownerDocument: { activeElement: menuFocus[0] },
   };
   profileMenu.props.onKeyDown({
@@ -348,6 +355,7 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
     stopPropagation() {},
   });
   assert.equal(menuFocus[1].focusCount, 1);
+  assert.equal(queriedMenuSelector, 'button[role="menuitem"]:not([disabled])');
   fakeMenuRoot.ownerDocument.activeElement = menuFocus[1];
   profileMenu.props.onKeyDown({
     key: "Home",
@@ -356,6 +364,21 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
     stopPropagation() {},
   });
   assert.equal(menuFocus[0].focusCount, 1);
+  profileMenu.props.onKeyDown({
+    key: "End",
+    currentTarget: fakeMenuRoot,
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  assert.equal(menuFocus[7].focusCount, 1);
+  fakeMenuRoot.ownerDocument.activeElement = menuFocus[7];
+  profileMenu.props.onKeyDown({
+    key: "ArrowUp",
+    currentTarget: fakeMenuRoot,
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  assert.equal(menuFocus[6].focusCount, 1);
   profileMenu.props.onKeyDown({
     key: "Escape",
     currentTarget: fakeMenuRoot,
@@ -371,6 +394,8 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
     stopPropagation() {},
   });
   assert.equal(calls.profileCloses, 7);
+  const previewTree = Sidebar({ ...props, profileMenuOpen: true, runtimeReady: false });
+  assert.equal(findButton(previewTree, "Quit Xyloraq").props.disabled, true);
   assert.match(renderToStaticMarkup(React.createElement(Sidebar, props)), /aria-label="Open project Xyloraq"/);
 });
 

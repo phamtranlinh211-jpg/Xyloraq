@@ -3158,3 +3158,8 @@ Workflow Tauri E2E vẫn manual-only. Đây là coverage được thêm vào sui
 ## P7 — Profile deep-link focus refinement (30/12/2026)
 
 Sau khi chọn Diagnostics/About trong profile menu, Settings deep-link giờ gọi `focus({preventScroll:true})` vào đúng section (`tabIndex=-1`) rồi mới cuộn tới vị trí đọc, tôn trọng System/Reduced motion. Section target có viền focus nhìn thấy được. Native E2E đã bổ sung kiểm tra `document.activeElement` chuyển sang `#settings-diagnostics` hoặc `#settings-about`; source gate có negative fixture nếu bỏ assertion. Đây mới là kiểm tra source coverage, chưa chứng minh focus/screen reader hoạt động trên Windows WebView2 thực tế.
+
+
+## P7 — Profile keyboard regression refinement (30/12/2026)
+
+Profile keyboard unit fixture now models all eight enabled entries instead of only two dummy buttons. It verifies the focus selector excludes `[disabled]` menuitems, ArrowDown/Home still work, End and ArrowUp reach the tail application shortcuts, and Quit is disabled when `runtimeReady=false` (browser preview). This pins the newly added Diagnostics/About/Quit entries into the keyboard regression contract; Windows WebView2 execution remains a separate manual acceptance step.
