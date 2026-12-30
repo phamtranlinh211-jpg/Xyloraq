@@ -3786,3 +3786,6 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Approval view cho `workspace.create_directory` hiển thị path đích, giới hạn một cấp, parent phải tồn tại trong project và hành vi conflict không merge/ghi đè.
 - [x] Viết source-level component regression case cho approval impact preview; chưa chạy test (để Đợt 6).
 - [ ] Move/rename file và folder vẫn chưa expose. Cần giải quyết native no-replace primitive cùng cách mở source handle có quyền rename nhưng vẫn giữ capability boundary, đặc biệt trên Windows.
+
+- [x] Journal UX: phân loại create-directory thành directory operation, có title riêng và chỉ báo “Created new directory” khi payload native xác nhận đủ `created/kind/replacedExistingEntry`.
+- [x] Bổ sung component regression case cho journal summary; chưa chạy, để Đợt 6.
