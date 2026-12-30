@@ -3827,10 +3827,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 ### Đợt 2 — Slice 2.4 Agent file-operation UX (30/12/2026)
 
-- [x] Added approval impact panels for move, recoverable delete and restore.
+- [x] Added bounded create-file approval preview (exact target, UTF-8 byte count and proposed contents), plus approval impact panels for directory creation, move, recoverable delete and restore.
 - [x] Added structured journal summaries for move/delete/restore/list-recovery operations.
 - [x] Added readable recovery-bin list presentation (original path, type, deletion time, recovery ID) and restore-via-Agent guidance.
 - [x] Added component source regression cases for all new approval/journal/list views. Not executed.
 - [ ] Component tests, desktop manual E2E, keyboard and accessibility review deferred to Đợt 6.
 
-**Reminder:** Slices 2.2/2.3/2.4 are source-implemented only. Do not mark accepted until Đợt 6 verifies Rust compilation on Windows/Linux, tests, component suite and manual desktop flows. Linux source entry identity has a narrow concurrent external-writer race between no-follow metadata inspection and \`renameat2\`; move never dereferences that entry or leaves its parent capability. Windows native handle path is unverified until Windows CI.
+**Reminder:** Slices 2.2/2.3/2.4 are source-implemented only. Do not mark accepted until Đợt 6 verifies Rust compilation on Windows/Linux, tests, component suite and manual desktop flows. Linux source entry identity has a narrow concurrent external-writer race between no-follow metadata inspection and \`renameat2\`; move never dereferences that entry or leaves its parent capability. Windows native handle path is unverified until Windows CI; root-level path handling was corrected and a regression case authored.
