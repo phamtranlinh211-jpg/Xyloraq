@@ -4021,7 +4021,7 @@ mod windows_noreplace {
         number_of_links: u32,
         delete_pending: u8,
         directory: u8,
-        padding: [u8; 6],
+        padding: [u8; 2],
     }
 
     #[repr(C)]
