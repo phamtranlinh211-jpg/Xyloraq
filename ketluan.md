@@ -3450,3 +3450,20 @@ Da sua hai assertion: cap backslash `\\\\` render thanh mot dau backslash litera
 ## P7.3 — Sua source guard phu thuoc cach xuong dong CSS
 
 Da chinh source guard: kiem tra selector message-actions, width/background va selector button/27px hit area bang cac dieu kien doc lap, khong yeu cau cac thuoc tinh nam tren cung mot dong. Khong doi CSS runtime.
+
+## Phase 1 — WDIO plugin integration: latest CI observation (30/12/2026)
+
+Verified against GitHub Actions after the WDIO harness correction:
+
+- Quality #52746364741 completed successfully.
+- Windows build #52746364739 has passed all source gates, Rust formatting, Rust unit/integration tests, Clippy, UI component tests and TypeScript/Vite production build. The Windows installer build step is still running; packaging, SBOM and artifact upload are not yet confirmed.
+- Desktop E2E #52746614771 has successfully installed the pinned WDIO packages, built the frontend with the E2E bridge, compiled the Windows Tauri binary with the optional WDIO plugin, downloaded the matching WebView2 EdgeDriver and verified its PATH/version.
+- The actual desktop E2E suite is now running. At the latest check, that step remained in progress and the job log endpoint returned BlobNotFound while the step was active. This is **pending**, not a pass or a confirmed failure. Do not wait indefinitely or infer test success.
+- The backend registration is present behind `#[cfg(feature = "wdio")]`, and the workflow builds with `--features wdio`; the production default capability remains separate from the WDIO-only capability.
+
+Links:
+- Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364741
+- Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364739
+- Desktop E2E: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746614771
+
+**Phase 1 remains IN PROGRESS.** Wait for the E2E suite and installer packaging to finish before claiming acceptance. Manual visual review is still outstanding; PR #11 remains Draft and main is unchanged.
