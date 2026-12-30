@@ -3464,3 +3464,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Preserve lazy continuation for an ordinary open paragraph and keep fenced code grouped until its quoted closing fence.
 - [x] Added regression fixtures for heading/list/fence boundaries and a valid paragraph continuation.
 - [ ] Full CommonMark/GFM compatibility and native WebView2 review remain open.
+
+
+### P7.3 Markdown soft and hard line breaks (30/12/2026)
+
+- [x] Render ordinary paragraph newlines as spaces rather than forced visual line breaks.
+- [x] Preserve CommonMark hard breaks from two-or-more trailing spaces and a single trailing backslash.
+- [x] Keep even trailing backslashes literal and do not consume them as a hard-break marker.
+- [x] Added component tests for soft breaks, both hard-break forms and escaped trailing backslashes; updated blockquote tests for soft-break rendering.
+- [ ] Broader CommonMark/GFM compatibility and native visual review remain open.

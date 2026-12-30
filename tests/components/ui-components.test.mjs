@@ -726,7 +726,7 @@ test("Markdown blockquotes keep lazy continuations and multiple paragraphs toget
 
   assert.match(
     markup,
-    /<blockquote><p>First paragraph<br\/>lazy continuation line<\/p><p>Second paragraph<\/p><\/blockquote><p>Outside paragraph\.<\/p>/,
+    /<blockquote><p>First paragraph lazy continuation line</p><p>Second paragraph</p></blockquote><p>Outside paragraph\.<\/p>/,
   );
 });
 
@@ -757,8 +757,33 @@ test("Markdown blockquotes stop lazy continuation after headings, lists and fenc
   assert.match(markup, /<blockquote><ul><li>List item<\/li><\/ul><\/blockquote><p>List continuation stays outside\.<\/p>/);
   assert.match(markup, /<blockquote><section class="markdown-code-card"/);
   assert.match(markup, /<\/section><\/blockquote><p>Fence continuation stays outside\.<\/p>/);
-  assert.match(markup, /<blockquote><p>An open paragraph<br\/>and its lazy continuation<\/p><\/blockquote>/);
+  assert.match(markup, /<blockquote><p>An open paragraph and its lazy continuation</p></blockquote>/);
   assert.match(markup, /<p>Outside after the quoted paragraph\.<\/p>/);
+});
+
+test("Markdown paragraphs render soft breaks as spaces and preserve explicit hard breaks", () => {
+  const source = [
+    "A soft line",
+    "continues in the same paragraph.",
+    "",
+    "A two-space hard break  ",
+    "starts a new visual line.",
+    "",
+    "A backslash hard break\\",
+    "also starts a new visual line.",
+    "",
+    "An escaped trailing backslash remains literal \\\\",
+    "and this is still a soft break.",
+  ].join("\n");
+  const markup = renderToStaticMarkup(React.createElement(MarkdownContent, {
+    content: source,
+    onToast: () => {},
+  }));
+
+  assert.match(markup, /<p>A soft line continues in the same paragraph\.<\/p>/);
+  assert.match(markup, /<p>A two-space hard break<br\/>starts a new visual line\.<\/p>/);
+  assert.match(markup, /<p>A backslash hard break<br\/>also starts a new visual line\.<\/p>/);
+  assert.match(markup, /An escaped trailing backslash remains literal \\\\ and this is still a soft break\./);
 });
 
 test("Syntax highlighting preserves source text and classifies common language tokens", () => {

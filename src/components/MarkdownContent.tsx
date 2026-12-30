@@ -633,18 +633,29 @@ function renderBlocks(
       continue;
     }
 
-    const paragraphLines = [line.trim()];
+    const readParagraphLine = (rawLine: string) => {
+      const hardBreakSpaces = / {2,}$/.test(rawLine);
+      const trailingBackslashes = rawLine.match(/\\+$/)?.[0] ?? "";
+      const hardBreakBackslash = trailingBackslashes.length % 2 === 1;
+      const content = hardBreakSpaces
+        ? rawLine.replace(/ {2,}$/, "").trim()
+        : hardBreakBackslash
+          ? rawLine.slice(0, -1).trim()
+          : rawLine.trim();
+      return { content, hardBreak: hardBreakSpaces || hardBreakBackslash };
+    };
+    const paragraphLines = [readParagraphLine(line)];
     index += 1;
     while (index < lines.length && lines[index].trim() && !isBlockStart(lines, index)) {
-      paragraphLines.push(lines[index].trim());
+      paragraphLines.push(readParagraphLine(lines[index]));
       index += 1;
     }
     blocks.push(
       <p key={`${keyPrefix}-block-${blockIndex}`}>
         {paragraphLines.map((paragraphLine, lineIndex) => (
           <Fragment key={lineIndex}>
-            {lineIndex > 0 && <br />}
-            {renderInline(paragraphLine, `${keyPrefix}-paragraph-${blockIndex}-${lineIndex}`, references)}
+            {lineIndex > 0 && (paragraphLines[lineIndex - 1].hardBreak ? <br /> : " ")}
+            {renderInline(paragraphLine.content, `${keyPrefix}-paragraph-${blockIndex}-${lineIndex}`, references)}
           </Fragment>
         ))}
       </p>,
