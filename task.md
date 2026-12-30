@@ -3400,3 +3400,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Updated the narrow-screen Agent step grid rule to target the tooltip wrapper, retaining the existing second-row placement.
 - [x] Added source-level contracts for every migrated action.
 - [ ] Native focus/hover placement and final Quality/Windows build verification remain pending.
+
+
+### P7.3 implementation log — dependency-free source syntax highlighting (30/12/2026)
+
+- [x] Added a small token highlighter for JavaScript/JSX, TypeScript/TSX, Python, Rust, JSON, Bash/Shell and SQL/CSS aliases.
+- [x] Kept highlighting inert: source is rendered as React text/spans, arbitrary HTML is not parsed, and the Copy code action still uses the untouched original source string.
+- [x] Added a 150 KB per-block fallback to plain text to bound highlighting work and preserve the existing output path for unknown languages.
+- [x] Added component/unit coverage for token classification, language aliases, lossless text reconstruction and rendered syntax classes.
+- [ ] Verify bundle impact, large blocks, light/dark/forced-colors contrast and visual appearance on native WebView2; full CommonMark/GFM edge coverage remains open.

@@ -3217,3 +3217,8 @@ Da them Tooltip cho Refresh extensions, Clear MCP server search, Remove MCP serv
 ## P7.1 — Tooltip cho Agent, Computer Control, Provider va Search (30/12/2026)
 
 Da them Tooltip cho thao tac hoan tat/bo qua step cua Agent, bo huy computer action dang cho phe duyet, hien/an API key o Provider Hub va Provider Account, va dong Search palette. Handler, aria-label va disabled state hien huu duoc giu nguyen; label API key tu dong doi theo trang thai hien/an. CSS mobile cua task-step-row duoc cap nhat de wrapper tooltip van nam dung hang thu hai. Da them source tests cho cac diem su dung moi.
+
+
+## P7.3 — Syntax highlighting cho code block (30/12/2026)
+
+Da them helper src/lib/syntaxHighlight.ts de tach token cho JavaScript/JSX, TypeScript/TSX, Python, Rust, JSON, Bash/Shell va SQL/CSS. Renderer chi tao span React voi class token, khong parse HTML tu model; nut Copy van dung chuoi code goc khong bi bien doi. Ngon ngu khong ho tro va code block tren 150 KB giu nguyen plain text de gioi han chi phi render. Tests kiem tra token, alias, tai lap nguyen van source va class trong Markdown. Chua co native WebView2 visual QA, performance benchmark hay xac nhan CI cho commit nay.

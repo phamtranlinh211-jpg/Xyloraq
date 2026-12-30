@@ -698,7 +698,7 @@ test("Markdown keeps loose list continuations and nested blockquotes inside thei
 });
 
 test("Syntax highlighting preserves source text and classifies common language tokens", () => {
-  const source = 'const answer: number = 42;\\n// keep this comment\\nconst label = "ready";';
+  const source = 'const answer: number = 42;\n// keep this comment\nconst label = "ready";';
   const tokens = highlightCode(source, "typescript");
   assert.equal(tokens.map((token) => token.text).join(""), source);
   assert.ok(tokens.some((token) => token.kind === "keyword" && token.text === "const"));
@@ -707,7 +707,7 @@ test("Syntax highlighting preserves source text and classifies common language t
   assert.ok(tokens.some((token) => token.kind === "comment" && token.text === "// keep this comment"));
   assert.ok(tokens.some((token) => token.kind === "string" && token.text === '"ready"'));
 
-  const python = highlightCode('def greet(name):\\n    return "hello"', "py");
+  const python = highlightCode('def greet(name):\n    return "hello"', "py");
   assert.ok(python.some((token) => token.kind === "keyword" && token.text === "def"));
   assert.ok(python.some((token) => token.kind === "function" && token.text === "greet"));
 
