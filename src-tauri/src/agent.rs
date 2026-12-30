@@ -4041,7 +4041,13 @@ fn execute_tool_sync(
             for entry in entries.take(MAX_DIRECTORY_ENTRIES) {
                 let entry =
                     entry.map_err(|error| format!("Could not read a directory entry: {error}"))?;
-                let name = entry.file_name().to_string_lossy().into_owned();
+                let name_os = entry.file_name();
+                // Do not expose a lossy path that could resolve to a different
+                // sibling when the model later proposes a read or write action.
+                let Some(name) = name_os.to_str() else {
+                    continue;
+                };
+                let name = name.to_string();
                 let file_type = entry
                     .file_type()
                     .map_err(|error| format!("Could not inspect a directory entry: {error}"))?;
