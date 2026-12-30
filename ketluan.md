@@ -3356,3 +3356,8 @@ Da chinh source guard: kiem tra selector message-actions, width/background va se
 ## P7.3 — Markdown parser source hardening (30/12/2026)
 
 Da chinh hai diem trong MarkdownContent.tsx: reference label dung toLowerCase() de tranh phu thuoc locale cua Windows; thematic break chi chap nhan mot loai marker lap lai (*, - hoac _) toi thieu ba lan. Cung mot ham isThematicBreak() duoc dung cho ca nhan dien block boundary va render, tranh parser va renderer hieu khac nhau. Chua chay runtime/component tests theo thu tu cong viec da thong nhat; regression fixtures se duoc bo sung va chay o dot kiem tra tong hop sau.
+
+
+## P7.3 — Sua parser pipe trong Markdown table (30/12/2026)
+
+Da thay cach tach cot bang negative lookbehind bang scanner dem so dau backslash lien tiep truoc pipe. So le thi pipe duoc escape va nam trong cell; so chan thi pipe la dau phan tach cot. Pipe ngoai cung chi duoc loai bo neu khong bi escape. Chuoi escape duoc giu lai de inline renderer xu ly tiep, tranh mat dau backslash hoac hien sai pipe. Chua chay component tests; fixture so le/so chan se duoc them vao dot kiem tra tong hop sau.
