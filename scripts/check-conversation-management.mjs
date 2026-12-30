@@ -87,6 +87,12 @@ export function validateConversationManagement(source) {
     requireCheck(source.e2e.includes(selector), `Desktop E2E must use array selectors when iterating conversation elements: ${selector}.`);
   }
   requireCheck(source.workflow.includes("runs-on: windows-2022"), "Tauri WebView2 E2E must use the compatible Windows runner.");
+  requireCheck(source.cargo.includes('wdio = ["dep:tauri-plugin-wdio"]') && source.cargo.includes('tauri-plugin-wdio = { version = "=2.0.0", optional = true }'), "WDIO Rust dependency must remain optional and test-feature gated.");
+  requireCheck(source.lib.includes('#[cfg(feature = "wdio")]') && source.lib.includes("builder.plugin(tauri_plugin_wdio::init())"), "Native WDIO plugin must only register in feature-enabled E2E builds.");
+  requireCheck(source.capabilities.includes('"wdio:default"') && source.tauri.includes('"capabilities": ["default"]'), "WDIO permissions must be isolated from the normal release capability set.");
+  requireCheck(source.main.includes('import("@wdio/tauri-plugin")') && source.vite.includes("wdio-plugin-stub.ts"), "Frontend WDIO bridge must only load in dedicated E2E builds.");
+  requireCheck(source.workflow.includes("npm run test:e2e:install") && source.workflow.includes("cargo build --locked --features wdio") && source.workflow.includes("TAURI_CONFIG:") && source.workflow.includes('VITE_XYLORAQ_WDIO: "true"'), "Windows E2E workflow must compile the isolated Rust and frontend WDIO bridge.");
+  requireCheck(source.e2e.includes("browser.tauri.execute") && !source.e2e.includes("window.__TAURI_INTERNALS__"), "Native E2E commands must use the supported WDIO Tauri execute API.");
   requireCheck(source.wdio.includes("captureBackendLogs: true") && source.wdio.includes("captureFrontendLogs: true"), "Desktop E2E must capture frontend/backend logs for diagnostics.");
 
   requireCheck(source.styles.includes("@keyframes conversation-menu-enter"), "Conversation menu must have an entrance animation.");
@@ -131,6 +137,8 @@ if (process.argv.includes("--self-test")) {
       "export_conversation_markdown:",
     ].join("\n"),
     lib: [
+      '#[cfg(feature = "wdio")]',
+      "builder.plugin(tauri_plugin_wdio::init())",
       "workspace::list_archived_conversations",
       "workspace::set_conversation_pinned",
       "workspace::set_conversation_archived",
@@ -148,6 +156,7 @@ if (process.argv.includes("--self-test")) {
     app: "handleTogglePinConversation handleArchiveConversation handleToggleConversationLock handleMoveConversation handleShareConversation handleDeleteConversation",
     chat: "conversationReadOnly disabled={conversationReadOnly}",
     e2e: [
+      "browser.tauri.execute",
       'it("manages conversation pinning, read-only state, project movement, archive, export and deletion"',
       'findMenuItem(menu, "Pin")',
       'findMenuItem(menu, "Rename")',
@@ -165,8 +174,13 @@ if (process.argv.includes("--self-test")) {
       "moveSubmenu." + '$$("button")',
       '$(".recent-section").' + '$$(".sidebar-conversation-title")',
     ].join("\\n"),
-    workflow: "runs-on: windows-2022",
+    workflow: 'runs-on: windows-2022\nnpm run test:e2e:install\ncargo build --locked --features wdio\nTAURI_CONFIG:\nVITE_XYLORAQ_WDIO: "true"',
     wdio: "captureBackendLogs: true; captureFrontendLogs: true;",
+    cargo: 'wdio = ["dep:tauri-plugin-wdio"]\ntauri-plugin-wdio = { version = "=2.0.0", optional = true }',
+    capabilities: '"wdio:default"',
+    tauri: '"capabilities": ["default"]',
+    main: 'import("@wdio/tauri-plugin")',
+    vite: "wdio-plugin-stub.ts",
     styles: "@keyframes conversation-menu-enter @keyframes conversation-row-enter @media (prefers-reduced-motion: reduce)",
   };
 
@@ -186,6 +200,9 @@ if (process.argv.includes("--self-test")) {
     ["reduced motion ignored", { styles: fixture.styles.replace("@media (prefers-reduced-motion: reduce)", "") }],
     ["missing conversation desktop E2E", { e2e: fixture.e2e.replace("manages conversation pinning", "old E2E journey") }],
     ["incompatible WebView2 runner", { workflow: "runs-on: windows-latest" }],
+    ["native WDIO plugin omitted", { lib: fixture.lib.replace("builder.plugin(tauri_plugin_wdio::init())", "") }],
+    ["WDIO permissions exposed in release", { tauri: '"capabilities": ["default", "wdio"]' }],
+    ["native E2E bypasses WDIO execute API", { e2e: fixture.e2e.replace("browser.tauri.execute", "browser.execute") }],
     ["single element used as a collection", { e2e: fixture.e2e.replace("menu." + "$$(", "menu." + "$(") }],
   ];
   for (const [label, changes] of unsafe) {
@@ -209,6 +226,11 @@ const source = {
   e2e: read("tests/e2e/desktop-shell.e2e.mjs"),
   workflow: read(".github/workflows/tauri-e2e.yml"),
   wdio: read("wdio.tauri.conf.mjs"),
+  cargo: read("src-tauri/Cargo.toml"),
+  capabilities: read("src-tauri/capabilities/wdio.json"),
+  tauri: read("src-tauri/tauri.conf.json"),
+  main: read("src/main.tsx"),
+  vite: read("vite.config.ts"),
   styles: read("src/styles/shell-components.css") + read("src/styles/feature-styles.css"),
 };
 const errors = validateConversationManagement(source);
