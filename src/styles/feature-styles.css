@@ -1362,6 +1362,17 @@
     visibility var(--motion-fast) var(--ease-standard);
 }
 .ui-tooltip-anchor:hover .ui-tooltip-content,
+.ui-tooltip-right {
+  left: calc(100% + 8px);
+  top: 50%;
+  bottom: auto;
+  transform: translate(-4px, -50%);
+  text-align: left;
+}
+.ui-tooltip-anchor:hover .ui-tooltip-content.ui-tooltip-right,
+.ui-tooltip-anchor:focus-within .ui-tooltip-content.ui-tooltip-right {
+  transform: translate(0, -50%);
+}
 .ui-tooltip-anchor:focus-within .ui-tooltip-content {
   opacity: 1;
   visibility: visible;
