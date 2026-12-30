@@ -3789,3 +3789,15 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Journal UX: phân loại create-directory thành directory operation, có title riêng và chỉ báo “Created new directory” khi payload native xác nhận đủ `created/kind/replacedExistingEntry`.
 - [x] Bổ sung component regression case cho journal summary; chưa chạy, để Đợt 6.
+
+
+### Đợt 2 — Slice 2.2 Windows rename-handle investigation (30/12/2026)
+
+- [x] Xác nhận rename-by-handle trên Windows cần source handle có quyền `DELETE`; destination có thể định danh bằng directory handle và tắt replace-existing.
+- [x] Xác nhận `std::os::windows::fs::OpenOptionsExt::access_mode` có thể đặt desired access tùy chỉnh, nhưng API này không có trên `cap_std::fs::OpenOptions` đang dùng cho workspace capability.
+- [x] Loại bỏ phương án mở source qua absolute path ghép từ project root: cách đó không bảo toàn việc resolve từng parent component tương đối với directory capability và có thể tái tạo race/reparse-point escape.
+- [ ] Nghiên cứu native relative-open trên Windows (ứng viên: `NtCreateFile` với `OBJECT_ATTRIBUTES.RootDirectory` là parent handle đã tin cậy, `FILE_OPEN_REPARSE_POINT`, quyền `DELETE` tối thiểu), sau đó rename bằng `SetFileInformationByHandle` không replace.
+- [ ] Xác minh bindings Windows SDK, NTSTATUS conversion, UTF-16 object name, flags cho file/directory, handle lifetime và hành vi trên Windows/filesystem hỗ trợ.
+- [ ] Chưa thêm hoặc expose move/rename; chỉ làm sau khi Windows relative-open và Unix `renameat2(RENAME_NOREPLACE)` đạt cùng contract capability + atomic no-clobber.
+
+**Kết quả:** Đây là bước nghiên cứu source/API, không phải implementation hoặc test pass. Giữ move/rename fail-closed; không dùng check-then-rename, absolute-path fallback hay hard-link-then-unlink.
