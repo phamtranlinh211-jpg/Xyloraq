@@ -3197,3 +3197,8 @@ Da them component `Tooltip` tai `src/components/Tooltip.tsx`: wrapper nhan mot c
 ## P7.1 — Tooltip cho icon-only actions (30/12/2026)
 
 Da dung lai Tooltip component cho cac thao tac chi co bieu tuong trong Skills (remove, close preview) va Terminal (refresh project checks, dismiss result). Tooltip chi mo ta hanh dong; handler, accessible name, disabled state va permission/backend boundary duoc giu nguyen. Dong thoi sua thu tu assertion cua Library component test: chi kiem tra tooltip tren populated markup sau khi markup da duoc tao, tranh loi Temporal Dead Zone. Can chay lai Quality/source gate/Windows build va review vi tri tooltip tren WebView2 truoc khi nghiem thu.
+
+
+## P7.1 — Tooltip cho sidebar thu gon (30/12/2026)
+
+Da mo rong Tooltip de co the bat/tat theo trang thai va dung wrapper block full width. Sidebar thu gon hien tooltip cho New chat, cac muc dieu huong, project, hoi thoai gan day va profile; sidebar mo rong khong lap lai tooltip tren cac nhan da hien thi. Hai nut icon hanh dong tai tieu de Projects van co tooltip trong ca hai che do. Cac title hover hien root path cua project da duoc bo; ten project duoc hien thi thong qua tooltip. Unit/component test kiem tra so luong tooltip o ca hai che do, che do opt-out va full-width wrapper. Can review vi tri tooltip gan canh cua so tren Windows WebView2.
