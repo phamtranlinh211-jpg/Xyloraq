@@ -231,3 +231,5 @@ Continue forward from Slice 2.2–2.4 on Windows only. Do not reopen earlier sli
 - No tests, builds or CI were run during this implementation pass.
 
 - Windows rename adapter now validates source leaf, destination leaf, and every opened parent component against the 255 UTF-16-code-unit component limit before native opens/rename; overlong names fail with a specific error rather than an opaque NTSTATUS/Win32 failure.
+
+- Windows path validation now enforces the 255 UTF-16-code-unit limit per component for all workspace operations. Move/rename descendant checks compare path components case-insensitively on Windows, preventing case-variant paths from bypassing the directory self-descendant guard while still allowing same-depth case-only renames.
