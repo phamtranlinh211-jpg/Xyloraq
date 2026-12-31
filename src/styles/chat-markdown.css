@@ -233,3 +233,8 @@
 .agent-chat-controls { justify-content: flex-end; border-top: 1px solid var(--border-subtle); border-bottom: 0; }
 .agent-chat-controls button:disabled, .agent-chat-approval button:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 720px) { .agent-chat-timeline { padding: 0 12px 10px; } }
+
+.agent-chat-screen-consent { display: flex; align-items: flex-start; gap: 8px; margin: 8px 14px; color: var(--text-muted); font-size: 11px; line-height: 1.45; }
+.agent-chat-screen-consent input { flex: 0 0 auto; margin-top: 1px; accent-color: var(--accent); }
+.agent-chat-vision-result { margin: 8px 14px 12px; padding: 10px; border: 1px solid var(--border-subtle); border-radius: 9px; background: var(--surface-muted); font-size: 12px; }
+.agent-chat-vision-result pre { max-height: 220px; overflow: auto; margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-muted); font-size: 11px; }
