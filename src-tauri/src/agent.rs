@@ -1910,6 +1910,7 @@ pub async fn update_agent_task_action(
     db: State<'_, DatabaseState>,
     run_manager: State<'_, AgentRunManager>,
     terminal_state: State<'_, crate::terminal::TerminalState>,
+    provider_state: State<'_, crate::ProviderState>,
     task_id: String,
     action: String,
 ) -> Result<AgentTaskRecord, String> {
@@ -2006,6 +2007,7 @@ pub async fn update_agent_task_action(
         // while leaving the persisted task marked active.
         let _ = run_manager.cancel_task(&task_id)?;
         let _ = crate::terminal::stop_agent_task_sessions(&terminal_state, &task_id)?;
+        let _ = crate::cancel_agent_vision_requests(&provider_state, &task_id)?;
     }
 
     load_task_record(pool, &task_id).await
