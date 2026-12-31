@@ -12,7 +12,10 @@ use std::{
 const RUNTIME_QUEUE_CAPACITY: usize = 16;
 const RUNTIME_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
-type RuntimeJob = Box<dyn FnOnce() + Send + 'static>;
+struct RuntimeJob {
+    id: u64,
+    operation: Box<dyn FnOnce() + Send + 'static>,
+}
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +26,9 @@ pub struct MouseRuntimeSnapshot {
     pub active: usize,
     pub completed: u64,
     pub rejected: u64,
+    pub active_job_id: Option<u64>,
+    pub last_completed_job_id: Option<u64>,
+    pub last_submitted_job_id: Option<u64>,
 }
 
 impl MouseRuntimeSnapshot {
@@ -34,6 +40,9 @@ impl MouseRuntimeSnapshot {
             active: 0,
             completed: 0,
             rejected: 0,
+            active_job_id: None,
+            last_completed_job_id: None,
+            last_submitted_job_id: None,
         }
     }
 }
@@ -45,6 +54,10 @@ struct RuntimeMetrics {
     completed: AtomicU64,
     rejected: AtomicU64,
     worker_alive: AtomicBool,
+    next_job_id: AtomicU64,
+    active_job_id: AtomicU64,
+    last_completed_job_id: AtomicU64,
+    last_submitted_job_id: AtomicU64,
 }
 
 /// Dedicated, bounded, single-consumer Windows mouse/keyboard execution lane.
@@ -68,6 +81,10 @@ impl MouseRuntime {
             completed: AtomicU64::new(0),
             rejected: AtomicU64::new(0),
             worker_alive: AtomicBool::new(true),
+            next_job_id: AtomicU64::new(1),
+            active_job_id: AtomicU64::new(0),
+            last_completed_job_id: AtomicU64::new(0),
+            last_submitted_job_id: AtomicU64::new(0),
         });
         let worker_metrics = Arc::clone(&metrics);
         let worker_shutdown_latch = Arc::clone(&shutdown_latch);
@@ -104,18 +121,26 @@ impl MouseRuntime {
             return Err("The mouse runtime is stopping or its worker is unavailable.".to_string());
         }
 
+        let job_id = self.metrics.next_job_id.fetch_add(1, Ordering::SeqCst);
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         let metrics = Arc::clone(&self.metrics);
-        let job: RuntimeJob = Box::new(move || {
-            metrics.queued.fetch_sub(1, Ordering::SeqCst);
-            metrics.active.fetch_add(1, Ordering::SeqCst);
-            let result = catch_unwind(AssertUnwindSafe(operation));
-            metrics.active.fetch_sub(1, Ordering::SeqCst);
-            metrics.completed.fetch_add(1, Ordering::SeqCst);
-            let _ = reply_tx.send(result.ok());
-        });
+        let job = RuntimeJob {
+            id: job_id,
+            operation: Box::new(move || {
+                metrics.queued.fetch_sub(1, Ordering::SeqCst);
+                metrics.active.fetch_add(1, Ordering::SeqCst);
+                metrics.active_job_id.store(job_id, Ordering::SeqCst);
+                let result = catch_unwind(AssertUnwindSafe(operation));
+                metrics.active_job_id.store(0, Ordering::SeqCst);
+                metrics.active.fetch_sub(1, Ordering::SeqCst);
+                metrics.completed.fetch_add(1, Ordering::SeqCst);
+                metrics.last_completed_job_id.store(job_id, Ordering::SeqCst);
+                let _ = reply_tx.send(result.ok());
+            }),
+        };
 
         self.metrics.queued.fetch_add(1, Ordering::SeqCst);
+        self.metrics.last_submitted_job_id.store(job_id, Ordering::SeqCst);
         match self.sender.try_send(job) {
             Ok(()) => {}
             Err(TrySendError::Full(_)) => {
@@ -147,6 +172,18 @@ impl MouseRuntime {
             active: self.metrics.active.load(Ordering::SeqCst),
             completed: self.metrics.completed.load(Ordering::SeqCst),
             rejected: self.metrics.rejected.load(Ordering::SeqCst),
+            active_job_id: match self.metrics.active_job_id.load(Ordering::SeqCst) {
+                0 => None,
+                id => Some(id),
+            },
+            last_completed_job_id: match self.metrics.last_completed_job_id.load(Ordering::SeqCst) {
+                0 => None,
+                id => Some(id),
+            },
+            last_submitted_job_id: match self.metrics.last_submitted_job_id.load(Ordering::SeqCst) {
+                0 => None,
+                id => Some(id),
+            },
         }
     }
 
@@ -188,7 +225,7 @@ fn worker_loop(
                     metrics.queued.fetch_sub(1, Ordering::SeqCst);
                     break;
                 }
-                job();
+                (job.operation)();
             }
             Err(RecvTimeoutError::Timeout) => continue,
             Err(RecvTimeoutError::Disconnected) => break,
