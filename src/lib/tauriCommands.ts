@@ -171,7 +171,7 @@ export interface TauriCommandMap {
   computer_analyze_desktop_vision: { args: { objective: string; provider: string; accountId: string; model: string; uiTree: UiTreeSnapshot; screenshotDataUrl: string; requestId: string }; result: string };
   computer_prepare_action: { args: { action: ComputerActionInput; expectedGeneration: number }; result: ComputerPreparedAction };
   computer_approve_action: { args: { actionId: string }; result: ComputerActionResult };
-  computer_vm_start: { args: { executablePath: string; diskImagePath: string; memoryMib: number; cpuCount: number }; result: { running: boolean; provider: string; isolation: string; inputTransport: string; hostInputFallback: false; networkAttached: false; diskWritesPersist: false } };
+  computer_vm_start: { args: { executablePath: string; diskImagePath: string; firmwarePath: string | null; memoryMib: number; cpuCount: number }; result: { running: boolean; provider: string; isolation: string; inputTransport: string; hostInputFallback: false; networkAttached: false; diskWritesPersist: false } };
   computer_vm_capture: { args: NoArgs; result: { width: number; height: number; dataUrl: string; source: string } };
   computer_vm_click: { args: { x: number; y: number; button: "left" | "right" | "middle" }; result: void };
   computer_vm_stop: { args: NoArgs; result: void };
