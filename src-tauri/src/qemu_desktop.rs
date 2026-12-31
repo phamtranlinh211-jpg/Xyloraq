@@ -159,8 +159,7 @@ impl QmpSession {
 
     fn read_qmp_message(&mut self) -> Result<Value, String> {
         let mut line = String::new();
-        let bytes = self
-            .output
+        let bytes = (&mut self.output)
             .take(QMP_LINE_LIMIT as u64)
             .read_line(&mut line)
             .map_err(|error| format!("Could not read QEMU monitor response: {error}"))?;
@@ -1044,6 +1043,7 @@ mod tests {
         let config = QemuDesktopConfig {
             executable: PathBuf::from("missing-qemu.exe"),
             disk_image: PathBuf::from("missing-guest.qcow2"),
+            firmware: None,
             memory_mib: 1024,
             cpu_count: 1,
         };
