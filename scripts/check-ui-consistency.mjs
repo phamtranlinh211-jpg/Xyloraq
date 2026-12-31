@@ -1713,15 +1713,20 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !planMode.includes('actionPage')
     && planMode.includes('Planning is being moved into the Chat execution flow.'),
     'Plan mode must no longer route to the standalone Tasks page while its Chat execution flow is being built.');
-  requireCheck(agentMode.includes('available: false')
+  requireCheck(agentMode.includes('available: true')
     && !agentMode.includes('actionPage')
-    && agentMode.includes('Agent execution is being moved into Chat with inline tool activity.'),
-    'Agent mode must be reserved for inline Chat execution rather than navigating to a separate Tasks page.');
+    && agentMode.includes('Run project tasks from the chat composer'),
+    'Agent mode must submit tasks from the Chat composer and must not navigate to a separate Tasks page.');
+  requireCheck(chatWorkspace.includes('onAgentSend(value)')
+    && chatWorkspace.includes('<AgentChatPanel'),
+    'Agent prompts must enter the native Agent lifecycle and render activity inside Chat.');
   requireCheck(chatWorkspace.includes('aria-label="Add to chat"')
     && chatWorkspace.includes('popover-heading" role="presentation">Add to chat</div>')
     && !chatWorkspace.includes('<strong>Terminal</strong>')
     && !chatWorkspace.includes('<strong>Computer Control</strong>'),
     'The composer plus menu must be a Codex-style Add to chat menu without standalone Terminal or Computer Control actions.');
+  requireCheck(chatWorkspace.includes('Change project context'),
+    'The Add to chat menu must expose the project context action used to scope Agent tools.');
   return errors;
 }
 
