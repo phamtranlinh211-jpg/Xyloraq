@@ -92,6 +92,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [detail, setDetail] = useState<AgentTaskDetail | null>(null);
   const [run, setRun] = useState<AgentRunSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
+  const [emergencyStopping, setEmergencyStopping] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [visionResult, setVisionResult] = useState<string | null>(null);
   const [screenPreview, setScreenPreview] = useState<string | null>(null);
@@ -276,8 +277,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   }
 
   async function emergencyStopDesktop() {
-    if (busy || !runtimeReady) return;
-    setBusy(true);
+    if (emergencyStopping || !runtimeReady) return;
+    setEmergencyStopping(true);
     try {
       await invokeTyped(invoke, "computer_emergency_stop", {});
       setAiFocus(null);
@@ -286,7 +287,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       await refresh(taskId);
     } catch (error) {
       onToast("Could not emergency-stop desktop control: " + errorText(error));
-    } finally { setBusy(false); }
+    } finally { setEmergencyStopping(false); }
   }
 
   async function stopAgent() {
@@ -363,7 +364,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
             && !detail.approvals.some((approval) => approval.status === "pending")
             && !detail.toolExecutions.some((execution) => ["proposed", "awaiting_approval", "approved", "running", "unknown"].includes(execution.status))
             && <button type="button" disabled={busy || disabled} onClick={() => void continueAgent()}><Play size={14} /> Continue Agent</button>}
-          {hasComputerActivity && <button type="button" className="agent-chat-emergency-stop" disabled={busy || !runtimeReady} onClick={() => void emergencyStopDesktop()}><ShieldAlert size={14} /> Emergency stop desktop</button>}
+          {hasComputerActivity && <button type="button" className="agent-chat-emergency-stop" disabled={emergencyStopping || !runtimeReady} onClick={() => void emergencyStopDesktop()}>{emergencyStopping ? <LoaderCircle size={14} className="spin" /> : <ShieldAlert size={14} />} Emergency stop desktop</button>}
           <button type="button" disabled={busy || disabled || !active} onClick={() => void stopAgent()}><CircleStop size={14} /> Stop Agent</button>
         </div>
       </>}
