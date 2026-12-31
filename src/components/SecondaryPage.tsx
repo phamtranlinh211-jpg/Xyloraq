@@ -8,7 +8,7 @@ import PageHeading from "./PageHeading";
 import type { AiModel, Page, ProviderAccount, SaveProviderAccountInput } from "../lib/types";
 
 interface SecondaryPageProps {
-  page: Exclude<Page, "chat" | "tasks" | "terminal" | "computer">;
+  page: Exclude<Page, "chat" | "tasks">;
   runtimeReady: boolean;
   activeProjectId: string | null;
   onToast: (message: string) => void;
