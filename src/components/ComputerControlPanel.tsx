@@ -4,6 +4,7 @@ import type { ComputerActionInput, ComputerActionResult as ActionResult, Compute
 import PageHeading from "./PageHeading";
 import Tooltip from "./Tooltip";
 import type { FormEvent } from "react";
+import type { AiModel, ProviderAccount } from "../lib/types";
 import {
   AlertOctagon,
   Camera,
@@ -53,6 +54,12 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   const controlEpochRef = useRef(0);
   const statusRequestRef = useRef(0);
   const [lastResult, setLastResult] = useState<ActionResult | null>(null);
+  const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([]);
+  const [analysisAccountId, setAnalysisAccountId] = useState("");
+  const [analysisModels, setAnalysisModels] = useState<AiModel[]>([]);
+  const [analysisModel, setAnalysisModel] = useState("");
+  const [analysisObjective, setAnalysisObjective] = useState("");
+  const [analysisResult, setAnalysisResult] = useState("");
 
   const clearObservationData = useCallback(() => {
     // Ignore any capture/tree response that was still in flight when Stop or
