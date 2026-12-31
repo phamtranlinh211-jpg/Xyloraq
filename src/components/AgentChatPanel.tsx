@@ -151,7 +151,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         return;
       }
       const gap = payload.sequenceStart > stream.sequence
-        ? `\\n[Terminal output gap: ${payload.sequenceStart - stream.sequence} bytes were not received]\\n`
+        ? `\n[Terminal output gap: ${payload.sequenceStart - stream.sequence} bytes were not received]\n`
         : "";
       const decoded = stream.decoder.decode(bytes, { stream: true });
       stream.sequence = payload.sequenceStart + bytes.length;
