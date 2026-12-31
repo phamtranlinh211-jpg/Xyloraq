@@ -298,7 +298,40 @@ function isComputerApprovalEnvelopeValid(approval: ToolApprovalRecord): boolean 
       return typeof args.objective === "string" && args.objective.trim().length > 0
         && args.objective.length <= 2000 && Object.keys(args).length === 1;
     }
-    if (approval.toolName === "computer.invoke_control") {
+    const isGuestToken = typeof args.observationId === "string"
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(args.observationId)
+      && Number.isSafeInteger(args.observationCapturedAt)
+      && typeof args.observationCapturedAt === "number"
+      && args.observationCapturedAt > 0
+      && Number.isSafeInteger(args.x)
+      && typeof args.x === "number" && args.x >= 0
+      && Number.isSafeInteger(args.y)
+      && typeof args.y === "number" && args.y >= 0;
+    if (approval.toolName === "computer.guest_click") {
+      return isGuestToken && ["left", "right", "middle"].includes(String(args.button))
+        && Object.keys(args).length === 5;
+    }
+    if (approval.toolName === "computer.guest_type_text") {
+      return isGuestToken && typeof args.text === "string"
+        && args.text.length > 0 && args.text.length <= 2000
+        && /^[\\x00-\\x7F]+$/.test(args.text)
+        && Object.keys(args).length === 5;
+    }
+    if (approval.toolName === "computer.guest_press_key") {
+      return isGuestToken
+        && ["enter", "tab", "escape", "backspace", "delete", "up", "down", "left", "right", "home", "end", "pageup", "pagedown", "space"].includes(String(args.key))
+        && Object.keys(args).length === 5;
+    }
+    if (approval.toolName === "computer.guest_click") {
+    return "This clicks only inside the isolated QEMU guest at the exact coordinates shown. The screenshot token is single-use and expires after 60 seconds. Your Windows mouse is not moved.";
+  }
+  if (approval.toolName === "computer.guest_type_text") {
+    return "This clicks inside the isolated QEMU guest and types the exact ASCII text shown in the approval. It does not type into Windows or use the host keyboard.";
+  }
+  if (approval.toolName === "computer.guest_press_key") {
+    return "This clicks inside the isolated QEMU guest and presses the exact key shown. It does not send input to Windows.";
+  }
+  if (approval.toolName === "computer.invoke_control") {
       return typeof args.observationId === "string"
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(args.observationId)
         && Number.isSafeInteger(args.observationCapturedAt)
