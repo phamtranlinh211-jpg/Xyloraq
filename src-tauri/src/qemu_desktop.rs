@@ -663,26 +663,6 @@ pub(crate) async fn computer_vm_capture(
 }
 
 #[tauri::command]
-pub(crate) async fn computer_vm_click(
-    state: tauri::State<'_, QemuDesktopState>,
-    x: u32,
-    y: u32,
-    button: String,
-) -> Result<(), String> {
-    let desktop = state
-        .desktop
-        .lock()
-        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
-        .as_ref()
-        .filter(|desktop| desktop.is_running())
-        .cloned()
-        .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
-    tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, &button))
-        .await
-        .map_err(|error| format!("Isolated input worker failed: {error}"))?
-}
-
-#[tauri::command]
 pub(crate) async fn computer_vm_stop(
     state: tauri::State<'_, QemuDesktopState>,
 ) -> Result<(), String> {
