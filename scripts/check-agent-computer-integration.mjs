@@ -417,7 +417,7 @@ if (process.argv.includes("--self-test")) {
     }],
     ["accept a replayed observation ID", {
       ...source,
-      computer: source.computer.replace(
+      computer: source.computer.replaceAll(
         "snapshot.observation_id != observation_id",
         "false",
       ),
