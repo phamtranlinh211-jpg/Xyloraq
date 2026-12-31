@@ -409,7 +409,7 @@ mod tests {
     use std::{
         sync::{
             atomic::AtomicBool,
-            mpsc::{self, TryRecvError},
+            mpsc,
             Arc,
         },
         thread,
@@ -493,10 +493,10 @@ mod tests {
         assert!(queued_result
             .expect_err("cancelled queued work must not run")
             .contains("cancelled before dispatch"));
-        assert!(matches!(
-            queued_started_rx.try_recv(),
-            Err(TryRecvError::Empty)
-        ));
+        assert!(
+            queued_started_rx.try_recv().is_err(),
+            "a cancelled queued job must not dispatch its operation"
+        );
         assert_eq!(runtime.snapshot().cancelled, 1);
         runtime.shutdown();
     }
