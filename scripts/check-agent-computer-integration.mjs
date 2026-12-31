@@ -109,6 +109,9 @@ function validate(source) {
       && execution.includes("computer.observe")
       && execution.includes("computer.click")
       && execution.includes("!is_computer_call")
+      && execution.includes("execution.task_id")
+      && execution.includes("&args.observation_id")
+      && execution.includes("args.target")
       && execution.includes("will not retry it automatically"),
     "Execution must recheck the generation, whitelist only observe/click and mark uncertain clicks without automatic retry.",
   );
@@ -167,7 +170,7 @@ function validate(source) {
   requireCheck(
     source.frontend.includes("formatApprovalArguments(approval)")
       && source.frontend.includes("function isComputerApprovalEnvelopeValid(approval)")
-      && (source.frontend.match(/\\|\\| !isComputerApprovalEnvelopeValid\\(approval\\)/g) || []).length === 2
+      && (source.frontend.match(/\|\| !isComputerApprovalEnvelopeValid\(approval\)/g) || []).length === 2
       && source.frontend.includes("function isWin32Coordinate(value)")
       && source.frontend.includes("function isAgentComputerClickTarget(value)")
       && source.frontend.includes("args.observationId")
