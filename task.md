@@ -4001,3 +4001,18 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Source review cuối cho process/window identity, session/window-station, shutdown/Stop và queued jobs: 21/21 invariant checks đạt; đã có 19 unsafe mutation fixtures trong checker. Chỉ rà soát nội dung source, không thực thi checker hoặc fixtures.
 - [ ] Windows acceptance cho secure desktop, UAC/elevated target, standard/elevated Xyloraq, quyền truy cập process token, focus changes, Emergency Stop và forced shutdown được giữ ở Đợt 6. Không chạy test/build/CI ở giai đoạn này.
 
+
+## Phase 3.5 — Agent Integration (source implementation in progress)
+
+- [x] Thêm hai capability giới hạn vào Agent catalog: `computer.observe` và `computer.click`; catalog chỉ phát sinh khi Windows Computer Control đang bật trong một control generation hợp lệ.
+- [x] Bắt buộc approval một lần cho từng observation/click; chặn direct/manual project-tool proposal không qua Agent runtime.
+- [x] Ràng buộc approval với generation được chụp tại thời điểm dựng model catalog; generation thay đổi trong lúc chờ model response hoặc sau approval sẽ hủy proposal trước dispatch.
+- [x] Observe tái sử dụng paired screenshot + UI Automation worker nhưng chỉ trả tối đa 80 visible UI metadata entries; không trả screenshot pixels/data URL, loại password/hidden-value/offscreen/out-of-bounds controls.
+- [x] Click chỉ cho phép một left/right click tại absolute virtual-desktop coordinates; tái sử dụng MouseRuntime và toàn bộ Windows input-desktop, foreground HWND+PID, integrity, generation và Stop guards hiện có.
+- [x] Giữ Computer Control permission độc lập với project file Read/Write; atomic claim chỉ miễn project read permission cho đúng hai tool `computer.observe` và `computer.click`.
+- [x] Nếu click outcome không xác minh được, journal trạng thái `unknown` và không tự retry; các approval cũ không được chuyển sang session generation mới.
+- [x] Loại control-generation envelope khỏi model history và approval UI; approval UI hiển thị original arguments cùng disclosure về labels/coordinates có thể được gửi ở Agent turn sau.
+- [x] Thêm Rust unit-test source cho live capability, generation equality, strict click button và metadata visibility; chưa thực thi.
+- [x] Thêm `scripts/check-agent-computer-integration.mjs` với 14 unsafe mutation fixtures; đăng ký lệnh source-check/self-test trong package.json nhưng chưa chạy.
+- [ ] Hoàn tất source-contract review cuối cho Agent catalog → proposal → approval journal → atomic claim → native broker → execution history; kiểm tra lại toàn bộ call sites khi nối UI.
+- [ ] Windows acceptance: bật/tắt Computer Control khi Agent đang chờ model; stale approval sau Stop/re-enable; observation metadata privacy; standard/elevated target; click đúng HWND/PID; uncertain outcome handling; UI approval và task resume. Để toàn bộ test/build/CI và acceptance thực tế ở Đợt 6.
