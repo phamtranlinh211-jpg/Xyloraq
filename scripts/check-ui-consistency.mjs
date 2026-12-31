@@ -1791,6 +1791,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && source.agentChatPanel.includes('Scan screen')
     && source.agentChatPanel.includes('screenScanConsent'),
     'Chat must show approved PTY input, stream terminal output inline and require consent before desktop vision scans.');
+  requireCheck(source.agentChatPanel.includes('terminalStreamsRef')
+    && source.agentChatPanel.includes('payload.sequenceStart < stream.sequence')
+    && source.agentChatPanel.includes('new TextDecoder()'),
+    'Agent PTY output streaming must preserve UTF-8 boundaries and deduplicate/reconcile sequence gaps.');
   return errors;
 }
 
@@ -1805,7 +1809,7 @@ if (process.argv.includes('--self-test')) {
     nativeAgent: 'if approval.status != "pending"; This approval has already been decided.; A partial file may remain; UPDATE tool_executions SET status = \'unknown\'; status IN (\'proposed\', \'awaiting_approval\', \'approved\'); unknown_tool_outcomes; pending_approvals_cancelled; unstarted_actions_cancelled; "name": "terminal.create_session"; "name": "terminal.write_input"; "name": "terminal.read_output"; "requiresApproval": true; "name": "computer.invoke_control"; "name": "computer.set_value"; xyloraq-agent-control-focus; No pointer movement or synthetic mouse/keyboard input; "name": "computer.analyze_screen"; PRIVACY: Capture the current desktop screenshot; e.tool_name NOT IN (\'computer.analyze_screen\', \'terminal.create_session\', \'terminal.write_input\'); cancel_agent_vision_requests(&provider_state; Conversation continuity context from previous Agent tasks; GROUP_CONCAT(s.title;',
     nativeProviders: 'pub async fn fetch_account_models; complete_vision_text_for_account; cancel_agent_vision_requests; .timeout(common::bounded_page_limit()); pub fn bounded_page_limit() { Duration::from_secs(40) }; ProviderErrorKind::Timeout; pub async fn stream_chat; common::consume_sse; assistant-stream-delta;',
     nativeDevtools: 'fn git_diagnostic_args(operation: &str); "status", "--short", "--branch"; "diff", "--no-ext-diff", "--no-textconv"; "log", "-8"; pub async fn prepare_project_check; pub async fn run_prepared_project_check; .remove(&proposal_id); PROPOSAL_LIFETIME_SECONDS; run_agent_terminal_command; ProjectCheckJob::attach; JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;',
-    agentChatPanel: 'formatApprovalDetails terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent',
+    agentChatPanel: 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent',
     providerE2eFixture: 'export async function createProviderMockServer(); /v1/models; /v1/chat/completions; 45_000; text/event-stream; Bearer ${API_KEY}; modelMode = "timeout"; data: [DONE];',
     nativeComputer: 'pub async fn computer_capture_screen; pub async fn computer_inspect_ui_tree; pub fn computer_emergency_stop; fn take_pending_action; dispatch_gate; MAX_SCREEN_PIXELS; fn invoke_ui_automation_control_impl; UIInvokePattern; UITogglePattern; UISelectionItemPattern; UIValuePattern; set_ui_automation_value_impl; "syntheticInputDispatched": false; independent_uia_invoke_requires_the_exact_fresh_unique_observed_control; independent_uia_value_entry_requires_a_fresh_unique_edit_target; agent_capture_desktop_for_vision; xyloraq-agent-screen-preview;',
     nativeWorkspace: 'track_async("database", "backup"; track_async("database", "backup_verify"; track_async("database", "restore_stage"; track_async("database", "restore_cancel";',
