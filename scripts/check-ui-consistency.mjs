@@ -694,6 +694,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && searchPaletteActionsHook.includes('id: "return-personal-workspace"')
     && searchPaletteActionsHook.includes('id: "import-library-files"')
     && searchPaletteActionsHook.includes('id: "open-agent-tasks"')
+    && !searchPaletteActionsHook.includes('id: "open-project-terminal"')
     && !searchPaletteActionsHook.includes('id: "open-terminal"')
     && !searchPaletteActionsHook.includes('id: "open-computer-control"')
     && searchPaletteActionsHook.includes('id: "open-provider-accounts"')
@@ -2320,7 +2321,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['stop response command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('id: "stop-response"', 'id: "missing-stop-response"') }],
     ['current Project command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('id: "view-current-project"', 'id: "missing-view-current-project"') }],
     ['current Conversation command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('id: "open-current-conversation"', 'id: "missing-open-current-conversation"') }],
-    ['project Terminal command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('id: "open-project-terminal"', 'id: "missing-open-project-terminal"') }],
+    ['Standalone project Terminal search route is reintroduced', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook + ' id: "open-project-terminal"' }],
     ['personal workspace command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('id: "return-personal-workspace"', 'id: "missing-return-personal-workspace"') }],
     ['Library import command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('id: "import-library-files"', 'id: "missing-import-library-files"') }],
     ['Agent Tasks command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('id: "open-agent-tasks"', 'id: "missing-open-agent-tasks"') }],
