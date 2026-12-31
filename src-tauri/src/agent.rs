@@ -1409,6 +1409,14 @@ struct RestoreEntryArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AgentComputerInvokeArgs {
+    observation_id: String,
+    observation_captured_at: i64,
+    target: crate::computer::AgentClickTarget,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AgentComputerClickArgs {
     x: i32,
     y: i32,
@@ -2290,6 +2298,12 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
         }),
+        json!({
+            "name": "computer.invoke_control",
+            "description": "Invoke exactly one visible control from the latest approved desktop observation using its Windows UI Automation pattern. This does not move the user's pointer and does not inject mouse or keyboard input. Requires explicit user approval and fails closed if the target changed or the application does not expose a supported pattern.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"target":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":160},"controlType":{"type":"string","minLength":1,"maxLength":120},"left":{"type":"integer"},"top":{"type":"integer"},"right":{"type":"integer"},"bottom":{"type":"integer"}},"required":["name","controlType","left","top","right","bottom"],"additionalProperties":false}},"required":["observationId","observationCapturedAt","target"],"additionalProperties":false}
+        }),
     ]
 }
 
@@ -3124,7 +3138,7 @@ pub(crate) async fn execute_project_tool_for_database(
     let is_mcp_call = execution.tool_name == "mcp.call";
     let is_computer_call = matches!(
         execution.tool_name.as_str(),
-        "computer.observe" | "computer.click"
+        "computer.observe" | "computer.click" | "computer.invoke_control"
     );
     let computer_envelope = if is_computer_call {
         match serde_json::from_str::<AgentComputerToolEnvelope>(&execution.arguments_json) {
@@ -3399,6 +3413,19 @@ pub(crate) async fn execute_project_tool_for_database(
                 )
                 .await
             }
+            "computer.invoke_control" => {
+                let args: AgentComputerInvokeArgs = serde_json::from_value(envelope.arguments)
+                    .map_err(|error| format!("Approved UI Automation target arguments are invalid: {error}"))?;
+                crate::computer::agent_invoke_control(
+                    computer_state,
+                    diagnostics,
+                    envelope.control_generation,
+                    &execution.task_id,
+                    &args.observation_id,
+                    args.observation_captured_at,
+                    args.target,
+                ).await
+            }
             _ => Err("Unsupported Computer Control Agent tool.".to_string()),
         };
 
@@ -3409,6 +3436,8 @@ pub(crate) async fn execute_project_tool_for_database(
                 })?;
                 let summary = if execution.tool_name == "computer.observe" {
                     "Approved Windows observation completed. Only bounded UI metadata was added to Agent history; no screenshot pixels or field values were included.".to_string()
+                } else if execution.tool_name == "computer.invoke_control" {
+                    "Approved control was invoked through Windows UI Automation without moving the user's pointer or injecting mouse/keyboard input.".to_string()
                 } else {
                     "Approved one-time Computer Control click completed.".to_string()
                 };
