@@ -1653,6 +1653,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
       && terminalWorkspace.includes('"get_terminal_output_snapshot"')
       && terminalWorkspace.includes("renderedOutputOffsetRef.current = snapshot.throughSequence")
       && terminalWorkspace.includes("sessionIdRef.current = existing.sessionId")
+      && terminalWorkspace.includes('if (payload.eventType === "exit") {')
       && terminalWorkspace.includes("while (pendingEventsRef.current.has(existing.sessionId))")
       && terminalWorkspace.includes("function switchSession(target: TerminalSessionInfo)")
       && terminalWorkspace.includes('className="terminal-session-tabs"')
