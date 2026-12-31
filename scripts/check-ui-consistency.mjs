@@ -1599,7 +1599,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && wdioE2eSpec.includes('invokeNativeCommand("stop_terminal_session"')
     && wdioE2eSpec.includes('invokeNativeCommand("close_terminal_session"')
     && wdioE2eSpec.includes('echo XYLORAQ_TERMINAL_E2E_%RANDOM%')
-    && !wdioE2eSpec.includes('await browser.refresh()')
+    && !wdioE2eSpec.includes('The freshly registered Terminal E2E project was not hydrated')
     && wdioE2eSpec.includes('await rm(projectRoot, { recursive: true, force: true })'),
     'Terminal PTY lifecycle must be tested through its internal native service, not a separate page.');
   requireCheck(wdioE2eSpec.includes('inspects Git and runs a prepared project check through the internal developer tool service')
