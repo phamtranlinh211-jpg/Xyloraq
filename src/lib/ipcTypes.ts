@@ -14,6 +14,7 @@ export interface MouseRuntimeSnapshot {
   completed: number;
   rejected: number;
   cancelled: number;
+  queuedJobIds: number[];
   activeJobId: number | null;
   lastCompletedJobId: number | null;
   lastSubmittedJobId: number | null;
