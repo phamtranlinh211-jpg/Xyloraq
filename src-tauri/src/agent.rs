@@ -3512,7 +3512,7 @@ pub(crate) async fn execute_project_tool_for_database(
                     Err("Approved Computer Control observation arguments are invalid.".to_string())
                 } else {
                     crate::computer::agent_observe_desktop(
-                        computer_state,
+                        app, computer_state,
                         diagnostics,
                         &execution.task_id,
                         envelope.control_generation,
