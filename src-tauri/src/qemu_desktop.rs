@@ -277,6 +277,7 @@ pub(crate) struct QemuDesktopState {
 
 struct GuestObservation {
     task_id: String,
+    desktop_id: String,
     captured_at: i64,
     width: u32,
     height: u32,
@@ -294,10 +295,12 @@ impl QemuDesktopState {
         if task_id.trim().is_empty() || task_id.len() > 128 || width == 0 || height == 0 {
             return Err("The isolated guest observation metadata is invalid.".into());
         }
-        let desktop_running = self.is_running();
-        if !desktop_running {
-            return Err("The isolated guest stopped before its observation could be authorized.".into());
-        }
+        let desktop_id = self.desktop.lock()
+            .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+            .as_ref()
+            .filter(|desktop| desktop.is_running())
+            .map(|desktop| desktop.id.clone())
+            .ok_or_else(|| "The isolated guest stopped before its observation could be authorized.".to_string())?;
         let id = uuid::Uuid::new_v4().to_string();
         let mut observations = self.observations.lock()
             .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?;
@@ -307,6 +310,7 @@ impl QemuDesktopState {
         }
         observations.insert(id.clone(), GuestObservation {
             task_id: task_id.to_string(),
+            desktop_id,
             captured_at,
             width,
             height,
@@ -336,7 +340,8 @@ impl QemuDesktopState {
                 observations.remove(observation_id);
                 return Err("The guest observation does not belong to this task or is stale. Capture the guest screen again.".into());
             }
-            observations.remove(observation_id).expect("observation was checked above")
+            observations.remove(observation_id)
+                .ok_or_else(|| "The guest observation was already consumed.".to_string())?
         };
         if x >= observation.width || y >= observation.height {
             return Err("The requested point is outside the observed isolated guest display.".into());
@@ -344,9 +349,9 @@ impl QemuDesktopState {
         let desktop = self.desktop.lock()
             .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
             .as_ref()
-            .filter(|desktop| desktop.is_running())
+            .filter(|desktop| desktop.is_running() && desktop.id == observation.desktop_id)
             .cloned()
-            .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+            .ok_or_else(|| "The isolated VM changed after this observation. Capture the guest screen again.".to_string())?;
         tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, button))
             .await
             .map_err(|error| format!("Isolated guest input worker failed: {error}"))?
@@ -556,12 +561,14 @@ pub(crate) fn computer_vm_status(
 /// A managed QEMU guest. Its QMP transport is the only input channel exposed
 /// by this provider; the host desktop is never used for pointer dispatch.
 pub(crate) struct QemuDesktop {
+    id: String,
     session: Mutex<QmpSession>,
 }
 
 impl QemuDesktop {
     pub(crate) fn launch(config: &QemuDesktopConfig) -> Result<Self, String> {
         Ok(Self {
+            id: uuid::Uuid::new_v4().to_string(),
             session: Mutex::new(QmpSession::launch(config)?),
         })
     }
