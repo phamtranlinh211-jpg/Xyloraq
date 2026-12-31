@@ -1699,7 +1699,6 @@ fn ensure_desktop_receives_user_input(
 }
 
 #[cfg(windows)]
-#[cfg(windows)]
 fn ensure_interactive_input_desktop() -> Result<(), String> {
     use std::mem::{size_of, zeroed};
     use windows_sys::Win32::System::StationsAndDesktops::{
