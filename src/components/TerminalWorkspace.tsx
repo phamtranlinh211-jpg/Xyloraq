@@ -362,7 +362,12 @@ export default function TerminalWorkspace({
           .sort((left, right) => right.startedAt - left.startedAt);
         setTerminalSessions(candidates);
         const existing = candidates.find((item) => item.status === "running") ?? candidates[0];
-        if (!existing) return;
+        if (!existing) {
+          terminalRef.current?.clear();
+          terminalRef.current?.writeln("No retained terminal session for this project. Start a new terminal when ready.");
+          pendingEventsRef.current.clear();
+          return;
+        }
 
         const snapshot = await invokeTyped(invoke, "get_terminal_output_snapshot", {
           sessionId: existing.sessionId,
@@ -392,7 +397,11 @@ export default function TerminalWorkspace({
           ? "Reconnected to the running terminal session."
           : "Restored the most recent terminal session output.");
       } catch (error) {
-        if (!cancelled) onToast(`Could not restore the existing terminal session: ${errorText(error)}`);
+        if (!cancelled) {
+          terminalRef.current?.clear();
+          terminalRef.current?.writeln(`\x1b[31mCould not restore terminal session: ${errorText(error)}\x1b[0m`);
+          onToast(`Could not restore the existing terminal session: ${errorText(error)}`);
+        }
       } finally {
         if (!cancelled) {
           pendingStartRef.current = false;
