@@ -57,6 +57,10 @@ export function validateConversationManagement(source) {
   requireCheck(source.sidebar.includes("Pinned conversations") && source.sidebar.includes("Archived conversations"), "Pinned and archived sections must be available.");
   requireCheck(source.sidebar.includes("disabled title=\"Local conversations do not have a working shareable deep link yet.\""), "Copy link must remain unavailable until deep-link handling exists.");
 
+  requireCheck(source.navigation.includes("navigationRequestRef = useRef(0)") && source.navigation.includes("const navigationRequest = ++navigationRequestRef.current"), "Conversation navigation must allocate a monotonically increasing request identity.");
+  requireCheck(source.navigation.includes("if (navigationRequest !== navigationRequestRef.current) return;"), "Stale conversation navigation responses must not commit state.");
+  requireCheck(source.navigation.includes("await refreshConversations();\\n        if (navigationRequest !== navigationRequestRef.current) return;\\n        setActiveConversationId(conversation.id);"), "New Chat must recheck navigation identity after asynchronous sidebar refresh before committing its active ID.");
+
   requireCheck(source.app.includes("handleTogglePinConversation") && source.app.includes("handleArchiveConversation"), "App must connect pin and archive handlers.");
   requireCheck(source.app.includes("handleToggleConversationLock") && source.app.includes("handleMoveConversation"), "App must connect lock and move handlers.");
   requireCheck(source.app.includes("handleShareConversation") && source.app.includes("handleDeleteConversation"), "App must connect export and delete handlers.");
@@ -153,6 +157,7 @@ if (process.argv.includes("--self-test")) {
       "Pinned conversations", "Archived conversations",
       'disabled title="Local conversations do not have a working shareable deep link yet."',
     ].join("\n"),
+    navigation: "navigationRequestRef = useRef(0); const navigationRequest = ++navigationRequestRef.current; if (navigationRequest !== navigationRequestRef.current) return; await refreshConversations();\\n        if (navigationRequest !== navigationRequestRef.current) return;\\n        setActiveConversationId(conversation.id);",
     app: "handleTogglePinConversation handleArchiveConversation handleToggleConversationLock handleMoveConversation handleShareConversation handleDeleteConversation",
     chat: "conversationReadOnly disabled={conversationReadOnly}",
     e2e: [
@@ -198,6 +203,7 @@ if (process.argv.includes("--self-test")) {
     ["copy link shown without deep-link support", { sidebar: fixture.sidebar.replace('disabled title="Local conversations do not have a working shareable deep link yet."', "") }],
     ["project submenu actions lack menu semantics", { sidebar: fixture.sidebar.replace('role="menuitem" key={project.id}', "") }],
     ["reduced motion ignored", { styles: fixture.styles.replace("@media (prefers-reduced-motion: reduce)", "") }],
+    ["stale navigation response commits", { navigation: fixture.navigation.replaceAll("if (navigationRequest !== navigationRequestRef.current) return;", "") }],
     ["missing conversation desktop E2E", { e2e: fixture.e2e.replace("manages conversation pinning", "old E2E journey") }],
     ["incompatible WebView2 runner", { workflow: "runs-on: windows-latest" }],
     ["native WDIO plugin omitted", { lib: fixture.lib.replace("builder.plugin(tauri_plugin_wdio::init())", "") }],
@@ -221,6 +227,7 @@ const source = {
   commands: read("src/lib/tauriCommands.ts"),
   lib: read("src-tauri/src/lib.rs"),
   sidebar: read("src/components/Sidebar.tsx"),
+  navigation: read("src/lib/useConversationActions.ts"),
   app: read("src/App.tsx"),
   chat: read("src/components/ChatWorkspace.tsx"),
   e2e: read("tests/e2e/desktop-shell.e2e.mjs"),
