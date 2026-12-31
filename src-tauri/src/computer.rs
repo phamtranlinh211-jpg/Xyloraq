@@ -1357,6 +1357,49 @@ fn consume_agent_observation_for_click(
     Ok(())
 }
 
+/// Captures a fresh screen image and UI tree for an explicitly approved Agent vision request.
+/// The caller must send the image to the selected provider only after the approval gate.
+pub(crate) async fn agent_capture_desktop_for_vision(
+    state: &ComputerState,
+    diagnostics: &DiagnosticsLogState,
+    task_id: &str,
+    expected_generation: u64,
+) -> Result<DesktopObservation, String> {
+    if task_id.trim().is_empty() || task_id.len() > 80
+        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for desktop vision capture.".to_string());
+    }
+    validate_control_generation(state, expected_generation)?;
+    diagnostics.track_async("computer", "agent_vision_capture", async {
+        let enabled = state.enabled.clone();
+        let stopped = state.stopped.clone();
+        let shutting_down = state.shutting_down.clone();
+        let generation = state.generation.clone();
+        let dispatch_gate = state.dispatch_gate.clone();
+        #[cfg(windows)]
+        {
+            let observation = tauri::async_runtime::spawn_blocking(move || {
+                let _operation_guard = acquire_dispatch_guard(
+                    &dispatch_gate, &enabled, &stopped, &shutting_down, &generation, expected_generation,
+                )?;
+                let screen = capture_screen_impl()?;
+                ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
+                let ui_tree = inspect_ui_tree_impl()?;
+                ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
+                ensure_capture_topology_current(&screen)?;
+                Ok::<DesktopObservation, String>(DesktopObservation { captured_at: now_ms(), screen, ui_tree })
+            }).await.map_err(|error| format!("Agent vision capture worker failed: {error}"))??;
+            Ok(observation)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (enabled, stopped, shutting_down, generation, dispatch_gate, expected_generation);
+            Err("Agent desktop vision capture is available only in the Windows desktop build.".to_string())
+        }
+    }).await
+}
+
 /// Captures one paired Windows observation for the Agent, but deliberately
 /// returns only bounded UI metadata. The screenshot data URL is never serialized
 /// into the Agent tool result or its execution journal.
