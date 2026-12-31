@@ -3340,6 +3340,10 @@ mod tests {
     #[test]
     fn agent_click_target_allows_only_named_interactive_controls() {
         assert!(agent_click_role_is_allowlisted("Button"));
+        assert!(agent_click_role_is_allowlisted("CheckBox"));
+        assert!(agent_click_role_is_allowlisted("RadioButton"));
+        assert!(agent_click_role_is_allowlisted("MenuItem"));
+        assert!(agent_click_role_is_allowlisted("TabItem"));
         assert!(agent_click_role_is_allowlisted("Check Box"));
         assert!(agent_click_role_is_allowlisted("Hyperlink"));
         assert!(!agent_click_role_is_allowlisted("Text"));
