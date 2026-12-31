@@ -3993,8 +3993,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Dùng `UOI_IO` xác minh cả handle desktop của thread native và handle `OpenInputDesktop` đang thực sự nhận input, không chỉ so sánh tên `Default`.
 - [x] Bind handoff theo cặp HWND + PID; mọi lần recheck focus phải giữ đúng PID ban đầu và đọc lại integrity level.
 - [x] Click/scroll giữ nguyên exact HWND + PID nằm dưới con trỏ trước khi di chuyển; từ chối input nếu cửa sổ đổi, kể cả cửa sổ khác cùng tiến trình.
+- [x] Dừng mouse runtime kiểm tra lại enabled/stopped/shutdown ngay dưới registry lock; lệnh Disable/Stop cũ không thể tắt nhầm worker do lệnh Enable mới vừa tạo.
 - [x] Thêm Rust unit-test source cho tên desktop, visible window station, integrity RID, exact foreground PID và exact pointer HWND+PID. Chỉ viết source; không thực thi test.
-- [x] Thêm `scripts/check-computer-security.mjs` với source contracts cho desktop/token/target/dispatch boundaries và 13 unsafe mutation fixtures; đăng ký lệnh package để chạy thủ công, chưa thực thi checker hay fixtures.
+- [x] Thêm `scripts/check-computer-security.mjs` với source contracts cho desktop/token/target/dispatch boundaries và 14 unsafe mutation fixtures; đăng ký lệnh package để chạy thủ công, chưa thực thi checker hay fixtures.
 - [ ] Tiếp tục source review các race về process/window identity, session/window-station và luồng shutdown/Stop; bổ sung source-contract guard cùng unsafe fixtures trước khi đóng Phase 3.4.
 - [ ] Windows acceptance cho secure desktop, UAC/elevated target, standard/elevated Xyloraq, quyền truy cập process token, focus changes, Emergency Stop và forced shutdown được giữ ở Đợt 6. Không chạy test/build/CI ở giai đoạn này.
 
