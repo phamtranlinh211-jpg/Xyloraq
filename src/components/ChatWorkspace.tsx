@@ -626,7 +626,7 @@ export default function ChatWorkspace({
                         {item.available ? mode === item.name && <span className="option-check">✓</span> : <span className="planned-tag">Planned</span>}
                       </button>
                     ))}
-                    <div className="mode-safety-note"><ShieldCheck size={14} /> Ask is available. Plan and Agent will run here after the Chat execution flow is integrated.</div>
+                    <div className="mode-safety-note"><ShieldCheck size={14} /> Agent mode submits the composer message to the native task runtime; Plan and Goal remain unavailable until their own flows are implemented.</div>
                   </div>
                 )}
               </div>
