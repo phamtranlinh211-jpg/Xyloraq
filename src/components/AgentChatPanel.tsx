@@ -67,6 +67,9 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   useEffect(() => {
     setDetail(null);
     setRun(null);
+    setScreenScanConsent(false);
+    setScreenPreview(null);
+    setVisionResult(null);
     if (!taskId || !runtimeReady) return;
     let disposed = false;
     void refresh(taskId).catch((error) => onToast("Could not load Agent timeline: " + errorText(error)));
