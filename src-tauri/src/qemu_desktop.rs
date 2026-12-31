@@ -9,8 +9,9 @@ use std::{
     io::{BufRead, BufReader, Read, Write},
     path::PathBuf,
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    collections::HashMap,
     sync::{Arc, Mutex},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use serde_json::{json, Value};
@@ -271,9 +272,86 @@ impl Drop for QmpSession {
 #[derive(Default)]
 pub(crate) struct QemuDesktopState {
     desktop: Mutex<Option<Arc<QemuDesktop>>>,
+    observations: Mutex<HashMap<String, GuestObservation>>,
+}
+
+struct GuestObservation {
+    task_id: String,
+    captured_at: i64,
+    width: u32,
+    height: u32,
+    expires_at: Instant,
 }
 
 impl QemuDesktopState {
+    pub(crate) fn issue_observation(
+        &self,
+        task_id: &str,
+        captured_at: i64,
+        width: u32,
+        height: u32,
+    ) -> Result<String, String> {
+        if task_id.trim().is_empty() || task_id.len() > 128 || width == 0 || height == 0 {
+            return Err("The isolated guest observation metadata is invalid.".into());
+        }
+        let desktop_running = self.is_running();
+        if !desktop_running {
+            return Err("The isolated guest stopped before its observation could be authorized.".into());
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut observations = self.observations.lock()
+            .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?;
+        observations.retain(|_, item| item.expires_at > Instant::now());
+        if observations.len() >= 64 {
+            return Err("Too many unexpired guest observations are pending; capture a fresh frame after previous actions finish.".into());
+        }
+        observations.insert(id.clone(), GuestObservation {
+            task_id: task_id.to_string(),
+            captured_at,
+            width,
+            height,
+            expires_at: Instant::now() + Duration::from_secs(60),
+        });
+        Ok(id)
+    }
+
+    pub(crate) async fn click_for_task(
+        &self,
+        task_id: &str,
+        observation_id: &str,
+        captured_at: i64,
+        x: u32,
+        y: u32,
+        button: &str,
+    ) -> Result<(), String> {
+        if !matches!(button, "left" | "right" | "middle") {
+            return Err("Only left, right and middle guest mouse buttons are supported.".into());
+        }
+        let observation = {
+            let mut observations = self.observations.lock()
+                .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?;
+            let item = observations.get(observation_id)
+                .ok_or_else(|| "The guest observation is missing, expired or already used. Capture the guest screen again.".to_string())?;
+            if item.task_id != task_id || item.captured_at != captured_at || item.expires_at <= Instant::now() {
+                observations.remove(observation_id);
+                return Err("The guest observation does not belong to this task or is stale. Capture the guest screen again.".into());
+            }
+            observations.remove(observation_id).expect("observation was checked above")
+        };
+        if x >= observation.width || y >= observation.height {
+            return Err("The requested point is outside the observed isolated guest display.".into());
+        }
+        let desktop = self.desktop.lock()
+            .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+            .as_ref()
+            .filter(|desktop| desktop.is_running())
+            .cloned()
+            .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+        tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, button))
+            .await
+            .map_err(|error| format!("Isolated guest input worker failed: {error}"))?
+    }
+
     pub(crate) fn is_running(&self) -> bool {
         self.desktop
             .lock()
@@ -330,6 +408,9 @@ impl QemuDesktopState {
             .lock()
             .ok()
             .and_then(|mut desktop| desktop.take());
+        if let Ok(mut observations) = self.observations.lock() {
+            observations.clear();
+        }
         if let Some(active) = active {
             // App shutdown must not block the Tauri exit hook on QEMU process teardown.
             let _ = std::thread::Builder::new()
@@ -445,6 +526,9 @@ pub(crate) async fn computer_vm_stop(
         .lock()
         .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
         .take();
+    if let Ok(mut observations) = state.observations.lock() {
+        observations.clear();
+    }
     if let Some(desktop) = desktop {
         tauri::async_runtime::spawn_blocking(move || desktop.shutdown())
             .await
