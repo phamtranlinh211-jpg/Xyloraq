@@ -387,7 +387,7 @@ fn action_summary(action: &ComputerAction) -> Result<String, String> {
             let x = action.x.ok_or("A click requires an X coordinate.")?;
             let y = action.y.ok_or("A click requires a Y coordinate.")?;
             let button = action.button.as_deref().unwrap_or("left");
-            if !matches!(button, "left" | "right") {
+            if !agent_click_button_is_supported(button) {
                 return Err("Only left and right mouse clicks are supported.".to_string());
             }
             Ok(format!(
@@ -948,6 +948,23 @@ pub(crate) fn agent_control_is_enabled(state: &ComputerState) -> bool {
     agent_control_generation(state).is_some()
 }
 
+fn agent_click_button_is_supported(button: &str) -> bool {
+    matches!(button, "left" | "right")
+}
+
+fn agent_observation_item_is_exposable(
+    item: &UiElementSummary,
+    screen: &ScreenCapture,
+) -> bool {
+    !item.offscreen
+        && !item.password
+        && !item.value_hidden
+        && item.right > screen.origin_x
+        && item.bottom > screen.origin_y
+        && item.left < screen.origin_x.saturating_add(screen.width as i32)
+        && item.top < screen.origin_y.saturating_add(screen.height as i32)
+}
+
 pub(crate) fn validate_agent_click(
     state: &ComputerState,
     expected_generation: u64,
@@ -1023,15 +1040,7 @@ pub(crate) async fn agent_observe_desktop(
                     ensure_capture_topology_current(&screen)?;
 
                     let eligible = ui_tree.items.iter()
-                        .filter(|item| {
-                            !item.offscreen
-                                && !item.password
-                                && !item.value_hidden
-                                && item.right > screen.origin_x
-                                && item.bottom > screen.origin_y
-                                && item.left < screen.origin_x.saturating_add(screen.width as i32)
-                                && item.top < screen.origin_y.saturating_add(screen.height as i32)
-                        })
+                        .filter(|item| agent_observation_item_is_exposable(item, &screen))
                         .take(80)
                         .map(|item| {
                             serde_json::json!({
@@ -2402,6 +2411,55 @@ fn execute_action_impl(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn agent_click_accepts_only_one_left_or_right_click() {
+        assert!(agent_click_button_is_supported("left"));
+        assert!(agent_click_button_is_supported("right"));
+        assert!(!agent_click_button_is_supported("middle"));
+        assert!(!agent_click_button_is_supported("double"));
+        assert!(!agent_click_button_is_supported("CTRL+CLICK"));
+    }
+
+    #[test]
+    fn agent_observation_excludes_sensitive_offscreen_and_outside_bounds() {
+        let screen = ScreenCapture {
+            data_url: "data:image/png;base64,not-used".to_string(),
+            width: 100,
+            height: 80,
+            origin_x: -100,
+            origin_y: 0,
+            captured_at: 0,
+            format: "png",
+            monitors: Vec::new(),
+        };
+        let item = |left, top, right, bottom| UiElementSummary {
+            depth: 0,
+            name: "Save".to_string(),
+            control_type: "Button".to_string(),
+            class_name: String::new(),
+            automation_id: String::new(),
+            left,
+            top,
+            right,
+            bottom,
+            enabled: true,
+            offscreen: false,
+            password: false,
+            value_hidden: false,
+        };
+        assert!(agent_observation_item_is_exposable(&item(-90, 10, -40, 35), &screen));
+        assert!(!agent_observation_item_is_exposable(&item(1, 10, 20, 35), &screen));
+        let mut password = item(-90, 10, -40, 35);
+        password.password = true;
+        assert!(!agent_observation_item_is_exposable(&password, &screen));
+        let mut hidden = item(-90, 10, -40, 35);
+        hidden.value_hidden = true;
+        assert!(!agent_observation_item_is_exposable(&hidden, &screen));
+        let mut offscreen = item(-90, 10, -40, 35);
+        offscreen.offscreen = true;
+        assert!(!agent_observation_item_is_exposable(&offscreen, &screen));
+    }
 
     #[test]
     fn agent_capability_is_available_only_for_live_windows_control() {
