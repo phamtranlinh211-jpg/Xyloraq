@@ -363,7 +363,7 @@ if (has(process.argv, '--self-test')) {
     ['remove size bound from existing-file updates', { ...fixture, agent: fixture.agent.replace('if parsed.content.len() > MAX_UPDATE_FILE_BYTES {', 'if false {') }],
     ['remove update-file from the writable catalog', { ...fixture, agent: fixture.agent.replace('"name": "workspace.update_file"', '"name": "workspace.read_file"') }],
     ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\.update_file"[\s\S]*?"requiresApproval": )true/, '$1false') }],
-    ['allow update-file to follow target symlinks', { ...fixture, agent: fixture.agent.replace('options.read(true).follow(FollowSymlinks::No);', 'options.read(true);') }],
+    ['allow update-file to follow target symlinks', { ...fixture, agent: replaceWithinSection(fixture.agent, 'fn read_update_target(', '\nfn execute_update_file(', 'options.read(true).follow(FollowSymlinks::No);', 'options.read(true);') }],
     ['drop the existing target permission bits on replacement', { ...fixture, agent: fixture.agent.replace('.and_then(|_| staged_file.set_permissions(current_permissions))', '/* permission preservation missing */') }],
     ['stop copying restrictive Unix target mode into the staged file', { ...fixture, agent: fixture.agent.replace('let target_permissions = metadata.permissions();', 'let target_permissions = staged_file.metadata()?.permissions();') }],
     ['allow update-file to traverse a symlink parent directory', { ...fixture, agent: fixture.agent.replace('open_dir_nofollow(name)', 'open_dir(name)') }],
