@@ -5,7 +5,7 @@
 //! when a session is stopped or Xyloraq exits.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     io::{Read, Write},
     path::{Component, Path, PathBuf},
     sync::{
@@ -31,6 +31,7 @@ const MAX_SESSIONS: usize = 3;
 const MAX_RETAINED_SESSIONS: usize = 12;
 const MAX_INPUT_BYTES: usize = 32 * 1024;
 const MAX_OUTPUT_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_REPLAY_OUTPUT_BYTES: usize = 512 * 1024;
 const MAX_SESSION_LIFETIME_SECONDS: u64 = 4 * 60 * 60;
 const DEFAULT_SESSION_LIFETIME_SECONDS: u64 = 2 * 60 * 60;
 const MIN_SESSION_LIFETIME_SECONDS: u64 = 60;
@@ -79,6 +80,48 @@ pub struct TerminalEvent {
     pub data_base64: Option<String>,
     pub message: Option<String>,
     pub exit_code: Option<u32>,
+    pub sequence_start: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalOutputSnapshot {
+    pub session_id: String,
+    pub from_sequence: u64,
+    pub through_sequence: u64,
+    pub data_base64: String,
+    pub truncated: bool,
+}
+
+#[derive(Default)]
+struct TerminalOutputHistory {
+    total_bytes: u64,
+    bytes: VecDeque<u8>,
+}
+
+impl TerminalOutputHistory {
+    fn append(&mut self, chunk: &[u8]) -> u64 {
+        let start = self.total_bytes;
+        self.total_bytes = self.total_bytes.saturating_add(chunk.len() as u64);
+        self.bytes.extend(chunk.iter().copied());
+        while self.bytes.len() > MAX_REPLAY_OUTPUT_BYTES {
+            self.bytes.pop_front();
+        }
+        start
+    }
+
+    fn snapshot(&self, session_id: String) -> TerminalOutputSnapshot {
+        let bytes = self.bytes.iter().copied().collect::<Vec<_>>();
+        let through_sequence = self.total_bytes;
+        let from_sequence = through_sequence.saturating_sub(bytes.len() as u64);
+        TerminalOutputSnapshot {
+            session_id,
+            from_sequence,
+            through_sequence,
+            data_base64: BASE64.encode(bytes),
+            truncated: from_sequence > 0,
+        }
+    }
 }
 
 #[derive(Default, Clone)]
@@ -108,6 +151,7 @@ struct TerminalSession {
     process_guard: ProcessGuard,
     stop_requested: AtomicBool,
     output_bytes: AtomicU64,
+    output_history: Mutex<TerminalOutputHistory>,
 }
 
 impl TerminalSession {
@@ -574,6 +618,7 @@ fn create_session_sync(
         process_guard,
         stop_requested: AtomicBool::new(false),
         output_bytes: AtomicU64::new(0),
+        output_history: Mutex::new(TerminalOutputHistory::default()),
     });
 
     sessions.insert(session_id.clone(), session.clone());
@@ -599,15 +644,32 @@ fn create_session_sync(
                                 data_base64: None,
                                 message: Some("Terminal output reached the 32 MiB safety limit. The session will be stopped.".to_string()),
                                 exit_code: None,
+                                sequence_start: None,
                             });
                             break;
                         }
+                        let sequence_start = match reader_session.output_history.lock() {
+                            Ok(mut history) => history.append(&buffer[..read]),
+                            Err(_) => {
+                                reader_session.stop_requested.store(true, Ordering::Release);
+                                emit_event(&reader_app, TerminalEvent {
+                                    session_id: reader_session_id.clone(),
+                                    event_type: "warning".to_string(),
+                                    data_base64: None,
+                                    message: Some("Terminal replay buffer became unavailable; the session will be stopped.".to_string()),
+                                    exit_code: None,
+                                    sequence_start: None,
+                                });
+                                break;
+                            }
+                        };
                         emit_event(&reader_app, TerminalEvent {
                             session_id: reader_session_id.clone(),
                             event_type: "output".to_string(),
                             data_base64: Some(BASE64.encode(&buffer[..read])),
                             message: None,
                             exit_code: None,
+                            sequence_start: Some(sequence_start),
                         });
                     }
                     Err(error) => {
@@ -617,6 +679,7 @@ fn create_session_sync(
                             data_base64: None,
                             message: Some(format!("Terminal output stream ended: {error}")),
                             exit_code: None,
+                                sequence_start: None,
                         });
                         break;
                     }
@@ -670,6 +733,7 @@ fn create_session_sync(
                             data_base64: None,
                             message: Some("Terminal session reached its maximum lifetime and is being stopped.".to_string()),
                             exit_code: None,
+                                sequence_start: None,
                         });
                     }
                     match monitor_session.process_guard.terminate() {
@@ -688,6 +752,7 @@ fn create_session_sync(
                                     data_base64: None,
                                     message: Some(format!("Could not stop terminal process tree; cleanup will be retried: {error}")),
                                     exit_code: None,
+                                sequence_start: None,
                                 });
                             }
                         }
@@ -708,6 +773,7 @@ fn create_session_sync(
                                 data_base64: None,
                                 message: Some("Terminal process status became unavailable; cleanup will be attempted.".to_string()),
                                 exit_code: None,
+                                sequence_start: None,
                             });
                         }
                         if child_poll_errors >= 20 {
@@ -737,6 +803,7 @@ fn create_session_sync(
                                         data_base64: None,
                                         message: Some(format!("Shell exited but descendant cleanup failed: {error}")),
                                         exit_code: None,
+                                sequence_start: None,
                                     });
                                 }
                             }
@@ -758,6 +825,7 @@ fn create_session_sync(
                                 data_base64: None,
                                 message: Some(format!("Could not read terminal process status; cleanup will be attempted: {error}")),
                                 exit_code: None,
+                                sequence_start: None,
                             });
                         }
                         if child_poll_errors >= 20 {
@@ -776,6 +844,7 @@ fn create_session_sync(
                 data_base64: None,
                 message: Some(terminal_status),
                 exit_code,
+                sequence_start: None,
             });
         });
     if let Err(error) = monitor_spawn {
@@ -825,6 +894,28 @@ pub fn list_terminal_sessions(
         .collect::<Result<Vec<_>, _>>()?;
     result.sort_by_key(|item| item.started_at);
     Ok(result)
+}
+
+#[tauri::command]
+pub fn get_terminal_output_snapshot(
+    terminal_state: State<'_, TerminalState>,
+    session_id: String,
+) -> Result<TerminalOutputSnapshot, String> {
+    if session_id.is_empty() || session_id.len() > 80 {
+        return Err("Invalid terminal session ID.".to_string());
+    }
+    let session = terminal_state
+        .sessions
+        .lock()
+        .map_err(|_| "Terminal session registry is unavailable.".to_string())?
+        .get(&session_id)
+        .cloned()
+        .ok_or_else(|| "Terminal session was not found.".to_string())?;
+    let history = session
+        .output_history
+        .lock()
+        .map_err(|_| "Terminal output replay buffer is unavailable.".to_string())?;
+    Ok(history.snapshot(session_id))
 }
 
 #[tauri::command]
