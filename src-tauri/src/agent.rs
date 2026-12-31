@@ -664,6 +664,7 @@ async fn reset_agent_turn_claim(
 pub async fn generate_agent_tool_proposal(
     database: &DatabaseState,
     mcp_state: &crate::mcp::McpState,
+    computer_state: &crate::computer::ComputerState,
     client: &reqwest::Client,
     task_id: &str,
     provider: &str,
@@ -673,6 +674,7 @@ pub async fn generate_agent_tool_proposal(
     generate_agent_tool_proposal_inner(
         database,
         Some(mcp_state),
+        Some(computer_state),
         client,
         task_id,
         provider,
@@ -687,6 +689,7 @@ pub async fn generate_agent_tool_proposal(
 async fn generate_agent_tool_proposal_inner(
     database: &DatabaseState,
     mcp_state: Option<&crate::mcp::McpState>,
+    computer_state: Option<&crate::computer::ComputerState>,
     client: &reqwest::Client,
     task_id: &str,
     provider: &str,
@@ -733,6 +736,9 @@ async fn generate_agent_tool_proposal_inner(
 
     let permissions = project_permissions_for_pool(pool, &project_id).await?;
     let mut tools = workspace_tool_catalog_for_permissions(&permissions);
+    if computer_state.is_some_and(crate::computer::agent_control_is_enabled) {
+        tools.extend(computer_agent_tool_catalog());
+    }
     if let Some(mcp_state) = mcp_state {
         tools.extend(crate::mcp::agent_tool_catalog(database, mcp_state).await?);
     }
@@ -1044,6 +1050,7 @@ async fn generate_agent_tool_proposal_inner(
     let proposal = match propose_project_tool_with_pool(
         pool,
         mcp_state,
+        computer_state,
         task_id,
         Some(&current_step.id),
         &tool_name,
@@ -1078,6 +1085,7 @@ async fn generate_agent_tool_proposal_inner(
 pub(crate) async fn generate_agent_tool_proposal_cancellable(
     database: &DatabaseState,
     mcp_state: &crate::mcp::McpState,
+    computer_state: &crate::computer::ComputerState,
     client: &reqwest::Client,
     task_id: &str,
     provider: &str,
@@ -1089,6 +1097,7 @@ pub(crate) async fn generate_agent_tool_proposal_cancellable(
     generate_agent_tool_proposal_inner(
         database,
         Some(mcp_state),
+        Some(computer_state),
         client,
         task_id,
         provider,
@@ -2141,6 +2150,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
 async fn propose_project_tool_with_pool(
     pool: &sqlx::SqlitePool,
     mcp_state: Option<&crate::mcp::McpState>,
+    computer_state: Option<&crate::computer::ComputerState>,
     task_id: &str,
     step_id: Option<&str>,
     tool_name: &str,
@@ -2525,6 +2535,7 @@ pub async fn propose_project_tool(
     }
     propose_project_tool_with_pool(
         pool,
+        None,
         None,
         &task_id,
         None,
@@ -3565,6 +3576,7 @@ pub(crate) async fn run_agent_batch(
     };
 
     let mcp_state = app.state::<crate::mcp::McpState>();
+    let computer_state = app.state::<crate::computer::ComputerState>();
     let diagnostics = app.state::<DiagnosticsLogState>();
     let mut actions_completed = initial_actions_completed;
     let mut current_turn = initial_turn;
@@ -3624,6 +3636,7 @@ pub(crate) async fn run_agent_batch(
         let proposal = generate_agent_tool_proposal_cancellable(
             &database,
             &mcp_state,
+            &computer_state,
             &client,
             &task_id,
             &provider,
@@ -3683,6 +3696,7 @@ pub(crate) async fn run_agent_batch(
         let execution = execute_project_tool_for_database(
             &database,
             &mcp_state,
+            &computer_state,
             &diagnostics,
             proposal.execution_id.clone(),
         )
@@ -5254,10 +5268,15 @@ fn execute_tool_sync(
 #[tauri::command]
 pub async fn get_workspace_tool_catalog(
     db: State<'_, DatabaseState>,
+    computer_state: State<'_, crate::computer::ComputerState>,
     project_id: String,
 ) -> Result<Vec<Value>, String> {
     let permissions = get_project_permissions(db, project_id).await?;
-    Ok(workspace_tool_catalog_for_permissions(&permissions))
+    let mut tools = workspace_tool_catalog_for_permissions(&permissions);
+    if crate::computer::agent_control_is_enabled(&computer_state) {
+        tools.extend(computer_agent_tool_catalog());
+    }
+    Ok(tools)
 }
 
 #[cfg(test)]
