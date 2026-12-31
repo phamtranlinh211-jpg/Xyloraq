@@ -649,6 +649,14 @@ pub(crate) async fn analyze_agent_desktop_vision(
     if mime != "image/png" || image_base64.is_empty() || image_base64.len() > 12 * 1024 * 1024 {
         return Err("The captured desktop image is not a supported PNG or exceeds the vision input limit.".to_string());
     }
+    use base64::Engine as _;
+    let decoded_image = base64::engine::general_purpose::STANDARD.decode(image_base64)
+        .map_err(|_| "The captured desktop image contains invalid base64 data.".to_string())?;
+    if decoded_image.is_empty() || decoded_image.len() > 9 * 1024 * 1024
+        || !decoded_image.starts_with(b"\x89PNG\r\n\x1a\n")
+    {
+        return Err("The captured desktop image bytes do not match the supported PNG input limits.".to_string());
+    }
     let items = &observation.ui_tree.items;
     if items.len() > 2_000 {
         return Err("The captured UI tree is too large for safe vision analysis.".to_string());
