@@ -1749,9 +1749,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'The composer must expose the current project context as a separate Codex-style toolbar selector.');
   requireCheck(nativeAgent.includes('"name": "computer.invoke_control"')
     && nativeAgent.includes('"name": "computer.set_value"')
+    && nativeAgent.includes('"controlType":{"type":"string","minLength":1,"maxLength":120}')
     && nativeAgent.includes('does not inject mouse or keyboard input')
     && !nativeAgent.includes('"name": "computer.click"'),
-    'Agent Computer Control must expose approval-gated pointer-free UI Automation invoke/value actions, not synthetic clicks.');
+    'Agent Computer Control must expose approval-gated UI Automation invoke/value actions for supported control types, not synthetic clicks.');
   requireCheck(nativeAgent.includes('"name": "computer.analyze_screen"')
     && nativeAgent.includes('PRIVACY: Capture the current desktop screenshot')
     && nativeAgent.includes('"requiresApproval": true'),
