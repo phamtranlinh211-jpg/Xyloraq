@@ -923,12 +923,22 @@ pub async fn computer_observe_desktop(
 
 /// Returns whether the Agent may currently see the restricted Computer Control tools.
 /// The native command rechecks this state again when each approved tool executes.
+fn agent_control_state_is_active(
+    windows_supported: bool,
+    enabled: bool,
+    stopped: bool,
+    shutting_down: bool,
+) -> bool {
+    windows_supported && enabled && !stopped && !shutting_down
+}
+
 pub(crate) fn agent_control_generation(state: &ComputerState) -> Option<u64> {
-    if !cfg!(windows)
-        || !state.enabled.load(Ordering::SeqCst)
-        || state.stopped.load(Ordering::SeqCst)
-        || state.shutting_down.load(Ordering::SeqCst)
-    {
+    if !agent_control_state_is_active(
+        cfg!(windows),
+        state.enabled.load(Ordering::SeqCst),
+        state.stopped.load(Ordering::SeqCst),
+        state.shutting_down.load(Ordering::SeqCst),
+    ) {
         return None;
     }
     Some(state.generation.load(Ordering::SeqCst))
@@ -2392,6 +2402,15 @@ fn execute_action_impl(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn agent_capability_is_available_only_for_live_windows_control() {
+        assert!(agent_control_state_is_active(true, true, false, false));
+        assert!(!agent_control_state_is_active(false, true, false, false));
+        assert!(!agent_control_state_is_active(true, false, false, false));
+        assert!(!agent_control_state_is_active(true, true, true, false));
+        assert!(!agent_control_state_is_active(true, true, false, true));
+    }
 
     #[test]
     fn key_allowlist_rejects_chords_and_system_keys() {
