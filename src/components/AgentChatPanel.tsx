@@ -183,11 +183,16 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       .catch((error) => onToast("Could not subscribe to Agent terminal output: " + errorText(error)));
     void listen<{
       taskId: string; dataUrl: string; capturedAt: number; privacyNotice: string;
-      width: number; height: number; originX: number; originY: number;
+      provider?: string; width: number; height: number; originX: number; originY: number;
     }>("xyloraq-agent-screen-preview", ({ payload }) => {
       if (payload.taskId !== taskId || !payload.dataUrl.startsWith("data:image/png;base64,")) return;
       setScreenPreview(payload.dataUrl);
       setScreenDimensions({ width: payload.width, height: payload.height, originX: payload.originX, originY: payload.originY });
+      if (payload.provider === "isolated-qemu") {
+        setVmPreview(payload.dataUrl);
+        setVmDimensions({ width: payload.width, height: payload.height });
+        setVmRunning(true);
+      }
       setAiFocus(null);
       setVisionResult(payload.privacyNotice);
     }).then((handler) => { if (disposed) handler(); else unlistenHandlers.push(handler); })
