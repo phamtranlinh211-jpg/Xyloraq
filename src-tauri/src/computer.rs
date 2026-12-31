@@ -581,6 +581,18 @@ fn store_pending_action(
 }
 
 #[tauri::command]
+pub fn computer_get_mouse_runtime_status(
+    state: State<'_, ComputerState>,
+) -> crate::mouse_runtime::MouseRuntimeSnapshot {
+    state
+        .mouse_runtime
+        .lock()
+        .ok()
+        .and_then(|runtime| runtime.as_ref().map(|runtime| runtime.snapshot()))
+        .unwrap_or_else(crate::mouse_runtime::MouseRuntimeSnapshot::idle)
+}
+
+#[tauri::command]
 pub fn computer_get_status(state: State<'_, ComputerState>) -> Result<ComputerStatus, String> {
     // Read a consistent state/generation tuple. An Enable command uses this
     // generation as a compare-and-set token, so mixed snapshots would create
