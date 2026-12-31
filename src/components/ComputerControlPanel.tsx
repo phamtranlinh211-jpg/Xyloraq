@@ -227,13 +227,13 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
 
   const viewerElements = useMemo(() => {
     if (!capture || !tree) return [];
-    return tree.items.map((item, index) => {
+    return tree.items.flatMap((item, index) => {
       const left = Math.max(item.left, capture.originX);
       const top = Math.max(item.top, capture.originY);
       const right = Math.min(item.right, capture.originX + capture.width);
       const bottom = Math.min(item.bottom, capture.originY + capture.height);
-      if (item.offscreen || item.password || item.valueHidden || right <= left || bottom <= top) return null;
-      return {
+      if (item.offscreen || item.password || item.valueHidden || right <= left || bottom <= top) return [];
+      return [{
         index,
         item,
         style: {
@@ -242,8 +242,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
           width: `${((right - left) / capture.width) * 100}%`,
           height: `${((bottom - top) / capture.height) * 100}%`,
         },
-      };
-    }).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+      }];
+    });
   }, [capture, tree]);
 
   const selectedUiElement = selectedUiIndex === null ? null : tree?.items[selectedUiIndex] ?? null;
