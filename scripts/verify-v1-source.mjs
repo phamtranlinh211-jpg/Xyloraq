@@ -109,6 +109,30 @@ if (errors.length) {
   process.exit(1);
 }
 
+// The Windows workflow runs every individual source guard below as its own
+// named step. Keep its pre-bootstrap gate fast while retaining the complete
+// verifier for the quality workflow and local release checks.
+if (process.argv.includes('--configuration-only')) {
+  for (const relative of ['package-lock.json', 'src-tauri/Cargo.lock']) {
+    if (!fs.existsSync(path.join(root, relative))) {
+      console.error(`Required dependency lockfile is missing: ${relative}`);
+      process.exit(1);
+    }
+  }
+  const lockResult = spawnSync(process.execPath, [path.join(root, 'scripts/check-lockfiles.mjs')], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  if (lockResult.status !== 0 || lockResult.error) {
+    process.stderr.write(lockResult.stderr ?? '');
+    process.stdout.write(lockResult.stdout ?? '');
+    process.exit(lockResult.status ?? 1);
+  }
+  console.log('v1.0.0 source configuration and dependency lockfiles verified.');
+  process.exit(0);
+}
+
 const checks = [
   'check-diagnostics-logging.mjs',
   'check-diagnostics-logging.mjs --self-test',
