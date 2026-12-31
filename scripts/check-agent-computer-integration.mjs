@@ -111,11 +111,15 @@ function validate(source) {
       && catalog.includes('"name": "computer.set_value"')
       && catalog.includes('"name": "computer.analyze_screen"')
       && !catalog.includes('"name": "computer.click"')
-      && (catalog.match(/"requiresApproval": true/g) || []).length === 4
+      && (catalog.match(/"requiresApproval": true/g) || []).length === 7
+      && catalog.includes('"name": "computer.guest_click"')
+      && catalog.includes('"name": "computer.guest_type_text"')
+      && catalog.includes('"name": "computer.guest_press_key"')
+      && catalog.includes("single-use and expires after 60 seconds")
       && catalog.includes('"additionalProperties":false')
       && catalog.includes('does not move the user\'s pointer')
       && catalog.includes('does not inject mouse or keyboard input'),
-    "The Agent may expose only approval-gated observation, vision and pointer-free UI Automation tools; raw mouse/keyboard input remains unavailable.",
+    "The Agent may expose only approval-gated observation, vision, pointer-free UI Automation and isolated guest input tools; raw host mouse/keyboard input remains unavailable.",
   );
   requireCheck(
     source.computer.includes("fn ensure_isolated_input_ready(_state: &ComputerState)")
@@ -160,6 +164,12 @@ function validate(source) {
       && execution.includes("if !computer_control_generation_matches(")
       && execution.includes("computer.observe")
       && execution.includes("computer.click")
+      && execution.includes("computer.guest_click")
+      && execution.includes("computer.guest_type_text")
+      && execution.includes("computer.guest_press_key")
+      && execution.includes("qemu_state.click_for_task")
+      && execution.includes("qemu_state.type_text_for_task")
+      && execution.includes("qemu_state.press_key_for_task")
       && projectPermissionGuard.includes("if !is_mcp_call")
       && projectPermissionGuard.includes("&& !is_computer_call")
       && execution.includes("execution.task_id")
@@ -169,9 +179,9 @@ function validate(source) {
     "Execution must recheck the generation, whitelist only observe/click and mark uncertain clicks without automatic retry.",
   );
   requireCheck(
-    claimProjectTool.includes("tool_executions.tool_name IN ('computer.observe', 'computer.click')")
+    claimProjectTool.includes("tool_executions.tool_name IN ('computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_type_text', 'computer.guest_press_key')")
       && claimProjectTool.includes("tool_executions.tool_name NOT IN ('workspace.create_file'"),
-    "The atomic claim may bypass project read permission only for the two globally enabled Computer Control tools.",
+    "The atomic claim may bypass project read permission only for the globally enabled Computer Control and guest input tools.",
   );
   requireCheck(
     observeBroker.includes("validate_control_generation(state, expected_generation)?")
@@ -261,6 +271,11 @@ function validate(source) {
       && source.frontend.includes("computer.invoke_control")
       && source.frontend.includes("computer.set_value")
       && source.frontend.includes("computer.analyze_screen")
+      && source.frontend.includes("computer.guest_click")
+      && source.frontend.includes("computer.guest_type_text")
+      && source.frontend.includes("computer.guest_press_key")
+      && source.frontend.includes("This clicks only inside the isolated QEMU guest")
+      && source.frontend.includes("does not type into Windows")
       && source.frontend.includes("isAgentComputerUiaTarget(args.target, false)")
       && source.frontend.includes("isAgentComputerUiaTarget(args.target, true)")
       && source.frontend.includes("target.right > target.left")
@@ -298,6 +313,19 @@ if (process.argv.includes("--self-test")) {
       agent: source.agent.replace(
         "computer_state.and_then(crate::computer::agent_control_generation)",
         "Some(0)",
+      ),
+    }],
+    ["remove explicit approval from guest input tools", {
+      ...source,
+      agent: replaceInSection(
+        source.agent,
+        "fn computer_agent_tool_catalog()",
+        "async fn propose_project_tool_with_pool(",
+        '"name": "computer.guest_click",\n            "description"',
+        '"name": "computer.guest_click",\n            "description"',
+      ).replace(
+        '"name": "computer.guest_type_text",\n            "description"',
+        '"name": "computer.guest_type_text",\n            "requiresApproval": false,\n            "description"',
       ),
     }],
     ["remove approval from the observation tool", {
