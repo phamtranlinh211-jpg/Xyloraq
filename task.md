@@ -55,6 +55,7 @@ This section supersedes older status statements below when they conflict. Histor
 - [x] Added a monotonically increasing navigation request ID. Opening a conversation checks it after module load, request cancellation, native load and interrupted-message recovery; only the current request commits the active conversation/messages.
 - [x] New Chat uses the same identity gate, checks after native creation before committing, and refreshes the sidebar asynchronously so a slow refresh cannot delay or overwrite navigation state.
 - [x] Extended `scripts/check-conversation-management.mjs` with a source contract and an unsafe fixture that removes the stale-navigation guard.
+- [x] Strengthened the source contract to verify guard ordering after `load_conversation` and `create_conversation`, before either result can commit active conversation state.
 - [ ] Run the updated source contract, component suite, TypeScript/Vite build and Windows workflow together after implementation work is complete. No test pass is claimed for these latest commits yet.
 
 ### Audit execution order
