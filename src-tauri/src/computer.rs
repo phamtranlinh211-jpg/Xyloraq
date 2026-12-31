@@ -1730,7 +1730,12 @@ fn ensure_same_external_target_at(
     expected_target: VerifiedWindowTarget,
 ) -> Result<(), String> {
     let current_target = ensure_external_target_at(x, y)?;
-    if current_target != expected_target {
+    if !window_target_identity_matches(
+        expected_target.window,
+        expected_target.process_id,
+        current_target.window,
+        current_target.process_id,
+    ) {
         return Err("The window under the pointer changed after approval. No pointer input was sent.".to_string());
     }
     Ok(())
@@ -1776,7 +1781,12 @@ fn ensure_scroll_target_matches_foreground(
         process_id: target_process_id,
     };
     if let Some(expected) = expected_pointer_target {
-        if expected != current_target {
+        if !window_target_identity_matches(
+            expected.window,
+            expected.process_id,
+            current_target.window,
+            current_target.process_id,
+        ) {
             return Err("The window under the scroll pointer changed after approval. No wheel input was sent.".to_string());
         }
     }
@@ -1797,6 +1807,17 @@ fn input_integrity_level_allows(current_integrity: u32, target_integrity: u32) -
 
 fn foreground_process_matches(expected_process_id: u32, actual_process_id: u32) -> bool {
     expected_process_id != 0 && expected_process_id == actual_process_id
+}
+
+fn window_target_identity_matches(
+    expected_window: isize,
+    expected_process_id: u32,
+    actual_window: isize,
+    actual_process_id: u32,
+) -> bool {
+    expected_window != 0
+        && foreground_process_matches(expected_process_id, actual_process_id)
+        && expected_window == actual_window
 }
 
 fn reject_password_focus(is_password: bool) -> Result<(), String> {
@@ -2266,6 +2287,15 @@ mod tests {
         assert!(!foreground_process_matches(120, 121));
         assert!(!foreground_process_matches(0, 0));
         assert!(!foreground_process_matches(120, 0));
+    }
+
+    #[test]
+    fn pointer_handoff_requires_the_exact_window_and_nonzero_process() {
+        assert!(window_target_identity_matches(0x100, 120, 0x100, 120));
+        assert!(!window_target_identity_matches(0x100, 120, 0x101, 120));
+        assert!(!window_target_identity_matches(0x100, 120, 0x100, 121));
+        assert!(!window_target_identity_matches(0, 120, 0, 120));
+        assert!(!window_target_identity_matches(0x100, 0, 0x100, 0));
     }
 
     #[test]
