@@ -449,13 +449,13 @@ impl QemuDesktopState {
         captured_at: i64,
         x: u32,
         y: u32,
-        button: &str,
+        button: String,
     ) -> Result<(), String> {
-        if !matches!(button, "left" | "right" | "middle") {
+        if !matches!(button.as_str(), "left" | "right" | "middle") {
             return Err("Only left, right and middle guest mouse buttons are supported.".into());
         }
         let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, button))
+        tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, &button))
             .await
             .map_err(|error| format!("Isolated guest input worker failed: {error}"))?
     }
