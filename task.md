@@ -3979,5 +3979,5 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Đồng bộ clipping UI bounds, selected-element center, click nền, hover pointer và cursor result theo monitor đang xem. Chọn row trong UI tree tự chuyển viewer sang monitor chứa phần lớn bounds của element.
 - [x] Giữ AI desktop analysis sử dụng trọn screenshot + UI tree của cùng paired observation; selector chỉ thay đổi vùng nhìn, không làm sai dữ liệu gửi provider.
 - [ ] Windows acceptance: xác minh DPI/scaling thực tế, multi-monitor virtual origin, topology changes, bounds alignment, zoom/scroll, keyboard navigation và UI Automation tree lớn ở Đợt 6. Không chạy test/build/CI ở giai đoạn này.
-- [x] Rà soát source-only liên kết backend → IPC → viewer → CSS và task tracker: 21/21 invariant checks đạt; đây là kiểm tra cấu trúc source, không thay thế compile hoặc Windows runtime acceptance.
+- [x] Rà soát source-only liên kết backend → IPC → viewer → CSS và task tracker: 24/24 invariant checks đạt; đây là kiểm tra cấu trúc source, không thay thế compile hoặc Windows runtime acceptance.
 - [!] Không chạy frontend typecheck, Cargo fmt/compile, test, build hoặc CI; các việc xác minh thực thi vẫn được giữ ở Đợt 6.
