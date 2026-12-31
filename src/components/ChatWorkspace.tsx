@@ -13,9 +13,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
-  Terminal,
   Workflow,
-  Zap,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -466,7 +464,7 @@ export default function ChatWorkspace({
                       items[nextIndex]?.focus();
                     }}
                   >
-                    <div className="popover-heading" role="presentation">Workspace actions</div>
+                    <div className="popover-heading" role="presentation">Add to chat</div>
                     <div className="composer-action-group" role="group" aria-label="Files and context">
                       <div className="model-list-heading" role="presentation">FILES &amp; CONTEXT</div>
                       <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" disabled={isImportingAttachments} onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); void onAttach(); }}>
@@ -491,14 +489,6 @@ export default function ChatWorkspace({
                     </div>
                     <div className="composer-action-group" role="group" aria-label="Tools and providers">
                       <div className="model-list-heading" role="presentation">TOOLS &amp; PROVIDERS</div>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("terminal"); }}>
-                        <span className="option-icon"><Terminal size={15} /></span>
-                        <span><strong>Terminal</strong><small>Open the bounded local terminal</small></span>
-                      </button>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("computer"); }}>
-                        <span className="option-icon"><Zap size={15} /></span>
-                        <span><strong>Computer Control</strong><small>Open the user-operated desktop control panel</small></span>
-                      </button>
                       <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("plugins"); }}>
                         <span className="option-icon"><ShieldCheck size={15} /></span>
                         <span><strong>Integrations &amp; Skills</strong><small>Manage configured MCP servers and local Skills</small></span>
