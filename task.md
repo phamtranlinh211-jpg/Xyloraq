@@ -3919,3 +3919,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Runtime tự khởi động khi Computer Control được bật, dừng nhận/loại bỏ job đang chờ khi Disable hoặc Emergency Stop; khởi động lại khi người dùng bật lại.
 - [x] Ngăn race giữa approval và Emergency Stop bằng cách kiểm tra trạng thái control khi giữ runtime registry lock; shutdown ứng dụng đóng runtime theo hướng non-blocking. Worker còn quan sát trực tiếp process-shutdown latch, nên app exit không phụ thuộc vào việc shutdown callback lấy được runtime registry mutex. Đồng bộ submit/stop bằng submission gate, không nhận job mới sau khi đóng runtime; worker_alive được cập nhật khi worker thoát và status báo stopped nếu worker không còn tồn tại. Nếu worker đã chết, lần approval kế tiếp có thể tạo worker mới thay vì dùng runtime cũ.
 - [ ] Tiếp tục hoàn thiện runtime protocol/lifecycle và source review trên Windows; chưa chạy test/build/CI theo yêu cầu, dành nghiệm thu tổng thể cho Đợt 6.
+
+
+### Phase 3.2 — queued job cancellation protocol (31/12/2026)
+
+- [x] Mỗi job đang chờ có cancellation token nội bộ; registry được quản lý theo job ID và xóa token đúng tại dispatch boundary.
+- [x] Bổ sung `cancel_pending()`: đánh dấu các job chưa dispatch để worker trả về lỗi hủy rõ ràng thay vì thực thi native input.
+- [x] Shutdown/Disable/Emergency Stop đóng submit gate, đánh dấu các job chờ, sau đó worker drain queue theo chế độ cancellation để giải phóng reply của từng caller; không bỏ lửng request đang đợi.
+- [x] Không cố ngắt native input đang active giữa một OS call. Job active được phép kết thúc operation hiện tại; generation/dispatch gate vẫn ngăn batch tiếp theo và trạng thái runtime vẫn fail closed.
+- [x] Bổ sung metric `cancelled` vào runtime snapshot và TypeScript IPC type.
+- [ ] Tiếp tục source review và hoàn thiện coordination; không chạy test/build/CI, để Đợt 6.
