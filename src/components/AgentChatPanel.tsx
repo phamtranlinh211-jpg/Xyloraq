@@ -316,8 +316,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   if (!taskId) return null;
   const active = run?.status === "running" || run?.status === "awaiting_approval";
   const hasComputerActivity = scanning || screenPreview !== null || aiFocus !== null
-    || detail.toolExecutions.some((execution) => execution.toolName.startsWith("computer."))
-    || detail.approvals.some((approval) => approval.toolName.startsWith("computer."));
+    || (detail?.toolExecutions.some((execution) => execution.toolName.startsWith("computer.")) ?? false)
+    || (detail?.approvals.some((approval) => approval.toolName.startsWith("computer.")) ?? false);
   return (
     <section className="agent-chat-panel" aria-label="Agent activity" aria-live="polite">
       <div className="agent-chat-panel-heading">
