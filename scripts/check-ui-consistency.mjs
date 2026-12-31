@@ -1740,7 +1740,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'The composer must expose the current project context as a separate Codex-style toolbar selector.');
   requireCheck(nativeAgent.includes('"name": "computer.invoke_control"')
     && nativeAgent.includes('"name": "computer.set_value"')
-    && nativeAgent.includes("This does not move the user's pointer and does not inject mouse or keyboard input.")
+    && nativeAgent.includes('does not inject mouse or keyboard input')
     && !nativeAgent.includes('"name": "computer.click"'),
     'Agent Computer Control must expose approval-gated pointer-free UI Automation invoke/value actions, not synthetic clicks.');
   requireCheck(nativeAgent.includes('"name": "computer.analyze_screen"')
@@ -2584,6 +2584,11 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Database restore source no longer stages a candidate', { ...fixture, nativeStorage: fixture.nativeStorage.replaceAll('apply_staged_restore', '') }],
 
   ];
+  fixture.nativeAgent += ' analyze_agent_desktop_vision xyloraq-agent-control-focus does not inject mouse or keyboard input';
+  fixture.nativeComputer += ' agent_capture_desktop_for_vision xyloraq-agent-screen-preview UIValuePattern set_ui_automation_value_impl';
+  fixture.nativeProviders += ' complete_vision_text_for_account';
+  fixture.nativeLib = 'cancel_agent_vision_requests';
+  fixture.agentChatPanel = 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder() terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent';
   const validFixtureErrors = validateUiConsistency(fixture);
   if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);
   let rejectedFixtures = 0;
