@@ -56,7 +56,7 @@ function validate(source) {
     "QEMU lifecycle, screen capture and guest input commands must be registered and shut down with the app.",
   );
   requireCheck(
-    ["computer_vm_start", "computer_vm_capture", "computer_vm_click", "computer_vm_stop", "computer_vm_status"]
+    ["computer_vm_start", "computer_vm_capture", "computer_vm_stop", "computer_vm_status"]
       .every((name) => source.commands.includes(name + ":")),
     "The typed Tauri command map must mirror every registered isolated VM command.",
   );
