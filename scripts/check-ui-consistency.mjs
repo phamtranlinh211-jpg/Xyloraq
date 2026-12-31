@@ -1725,10 +1725,12 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
   requireCheck(chatWorkspace.includes('setAgentTasks')
     && chatWorkspace.includes('.filter((task) => task.conversationId === agent.conversationId)')
     && chatWorkspace.includes('agentTaskIdsByMessage')
+    && chatWorkspace.includes('message.id === `agent-task-${task.id}`')
     && chatWorkspace.includes('message.content.trim() === goal')
     && chatWorkspace.includes('Agent activity for this message')
-    && chatWorkspace.includes('attachedAgentTaskIds'),
-    'Chat must restore all conversation tasks and attach each Agent activity panel to its matching originating user message.');
+    && chatWorkspace.includes('attachedAgentTaskIds')
+    && app.includes('const messageId = `agent-task-${task.id}`;'),
+    'Chat must restore all conversation tasks and persistently attach each Agent activity panel to its exact originating user message.');
   requireCheck(nativeAgent.includes('Conversation continuity context from previous Agent tasks')
     && nativeAgent.includes('GROUP_CONCAT(s.title'),
     'Follow-up Agent plans must receive bounded outcomes from earlier tasks in the same conversation.');
