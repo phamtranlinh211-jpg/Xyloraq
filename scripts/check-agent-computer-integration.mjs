@@ -389,7 +389,7 @@ if (process.argv.includes("--self-test")) {
     }],
     ["automatically retry a click with uncertain outcome", {
       ...source,
-      agent: source.agent.replace(
+      agent: source.agent.replaceAll(
         "will not retry it automatically",
         "will retry it automatically",
       ),
