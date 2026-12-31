@@ -1077,6 +1077,22 @@ pub(crate) fn read_agent_terminal_output(
     })
 }
 
+pub(crate) fn stop_agent_task_sessions(
+    terminal_state: &TerminalState,
+    task_id: &str,
+) -> Result<usize, String> {
+    let sessions = terminal_state.sessions.lock()
+        .map_err(|_| "Terminal session registry is unavailable.".to_string())?;
+    let mut stopped = 0;
+    for session in sessions.values().filter(|session| session.agent_task_id.as_deref() == Some(task_id)) {
+        if session.info()?.status == "running" {
+            terminate_session(session)?;
+            stopped += 1;
+        }
+    }
+    Ok(stopped)
+}
+
 pub(crate) fn stop_agent_terminal_session(
     terminal_state: &TerminalState,
     task_id: &str,
