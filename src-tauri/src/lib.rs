@@ -6,6 +6,7 @@ mod diagnostics;
 mod mcp;
 mod mouse_runtime;
 mod providers;
+mod qemu_desktop;
 mod skills;
 mod storage;
 mod terminal;
@@ -31,6 +32,9 @@ use providers::{ProviderAccount, SaveProviderAccountInput};
 fn shutdown_native_resources(app_handle: &tauri::AppHandle) {
     if let Some(state) = app_handle.try_state::<computer::ComputerState>() {
         computer::shutdown_for_exit(&state);
+    }
+    if let Some(state) = app_handle.try_state::<qemu_desktop::QemuDesktopState>() {
+        state.shutdown_for_exit();
     }
     if let Some(state) = app_handle.try_state::<mcp::McpState>() {
         state.shutdown_for_exit();
@@ -1097,6 +1101,7 @@ pub fn run() {
         .manage(provider_state)
         .manage(agent::AgentRunManager::default())
         .manage(computer::ComputerState::default())
+        .manage(qemu_desktop::QemuDesktopState::default())
         .manage(terminal::TerminalState::default())
         .manage(devtools::DeveloperState::default())
         .manage(mcp::McpState::default())
@@ -1153,6 +1158,11 @@ pub fn run() {
             computer::computer_approve_action,
             computer::computer_emergency_stop,
             computer::computer_discard_action,
+            qemu_desktop::computer_vm_start,
+            qemu_desktop::computer_vm_capture,
+            qemu_desktop::computer_vm_click,
+            qemu_desktop::computer_vm_stop,
+            qemu_desktop::computer_vm_status,
             list_provider_accounts,
             save_provider_account,
             remove_provider_account,
