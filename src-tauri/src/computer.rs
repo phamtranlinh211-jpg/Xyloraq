@@ -935,6 +935,72 @@ fn virtual_screen_bounds() -> Result<(i32, i32, i32, i32), String> {
 }
 
 #[cfg(windows)]
+fn encode_bmp_capture_as_png(bytes: &[u8], expected_width: u32, expected_height: u32) -> Result<Vec<u8>, String> {
+    if bytes.len() < 54 || &bytes[0..2] != b"BM" {
+        return Err("Windows returned an invalid BMP desktop capture.".to_string());
+    }
+    let read_u16 = |offset: usize| -> Result<u16, String> {
+        let slice = bytes.get(offset..offset + 2).ok_or_else(|| "Truncated BMP header.".to_string())?;
+        Ok(u16::from_le_bytes([slice[0], slice[1]]))
+    };
+    let read_u32 = |offset: usize| -> Result<u32, String> {
+        let slice = bytes.get(offset..offset + 4).ok_or_else(|| "Truncated BMP header.".to_string())?;
+        Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
+    };
+    let pixel_offset = read_u32(10)? as usize;
+    let dib_size = read_u32(14)?;
+    let width = i32::from_le_bytes(read_u32(18)?.to_le_bytes());
+    let signed_height = i32::from_le_bytes(read_u32(22)?.to_le_bytes());
+    let planes = read_u16(26)?;
+    let bits_per_pixel = read_u16(28)?;
+    let compression = read_u32(30)?;
+    if dib_size < 40 || width <= 0 || signed_height == 0 || planes != 1
+        || !matches!(bits_per_pixel, 24 | 32) || compression != 0
+        || width as u32 != expected_width || signed_height.unsigned_abs() != expected_height {
+        return Err("The Windows BMP capture uses an unsupported or inconsistent pixel layout.".to_string());
+    }
+    let bytes_per_pixel = usize::from(bits_per_pixel / 8);
+    let row_bytes = (expected_width as usize).checked_mul(bytes_per_pixel)
+        .ok_or_else(|| "Desktop capture row size overflow.".to_string())?;
+    let row_stride = row_bytes.checked_add(3).map(|value| value & !3)
+        .ok_or_else(|| "Desktop capture stride overflow.".to_string())?;
+    let pixel_bytes = row_stride.checked_mul(expected_height as usize)
+        .ok_or_else(|| "Desktop capture pixel size overflow.".to_string())?;
+    if pixel_offset.checked_add(pixel_bytes).filter(|end| *end <= bytes.len()).is_none() {
+        return Err("The Windows BMP capture pixel data is truncated.".to_string());
+    }
+    let output_len = (expected_width as usize).checked_mul(expected_height as usize)
+        .and_then(|pixels| pixels.checked_mul(3))
+        .filter(|length| *length <= 30 * 1024 * 1024)
+        .ok_or_else(|| "The desktop capture exceeds the PNG conversion memory limit.".to_string())?;
+    let mut rgb = vec![0_u8; output_len];
+    let top_down = signed_height < 0;
+    for y in 0..expected_height as usize {
+        let source_y = if top_down { y } else { expected_height as usize - 1 - y };
+        let source_start = pixel_offset + source_y * row_stride;
+        let target_start = y * expected_width as usize * 3;
+        for x in 0..expected_width as usize {
+            let source = source_start + x * bytes_per_pixel;
+            let target = target_start + x * 3;
+            rgb[target] = bytes[source + 2];
+            rgb[target + 1] = bytes[source + 1];
+            rgb[target + 2] = bytes[source];
+        }
+    }
+    let mut png_bytes = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut png_bytes, expected_width, expected_height);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header()
+            .map_err(|error| format!("Could not encode desktop PNG header: {error}"))?;
+        writer.write_image_data(&rgb)
+            .map_err(|error| format!("Could not encode desktop PNG pixels: {error}"))?;
+    }
+    Ok(png_bytes)
+}
+
+#[cfg(windows)]
 fn capture_screen_impl() -> Result<ScreenCapture, String> {
     use uiautomation::screenshots::Screenshot;
     // Reject oversized virtual desktops before asking the capture library to
@@ -955,22 +1021,20 @@ fn capture_screen_impl() -> Result<ScreenCapture, String> {
     if width == 0 || height == 0 || pixels > MAX_SCREEN_PIXELS {
         return Err("The desktop capture exceeded the configured image size limit.".to_string());
     }
-    let bytes = screenshot.to_bmp_bytes();
-    if bytes.len() > 40 * 1024 * 1024 {
-        return Err(
-            "The desktop capture is too large to send to the Xyloraq preview (40 MiB limit)."
-                .to_string(),
-        );
+    let bmp_bytes = screenshot.to_bmp_bytes();
+    if bmp_bytes.len() > 40 * 1024 * 1024 {
+        return Err("The desktop capture is too large to convert safely (40 MiB BMP limit).".to_string());
     }
+    let bytes = encode_bmp_capture_as_png(&bmp_bytes, width, height)?;
     let (origin_x, origin_y, _, _) = virtual_screen_bounds()?;
     Ok(ScreenCapture {
-        data_url: format!("data:image/bmp;base64,{}", STANDARD.encode(bytes)),
+        data_url: format!("data:image/png;base64,{}", STANDARD.encode(bytes)),
         width,
         height,
         origin_x,
         origin_y,
         captured_at: now_ms(),
-        format: "bmp",
+        format: "png",
     })
 }
 
