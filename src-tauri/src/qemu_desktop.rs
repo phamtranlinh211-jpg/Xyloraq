@@ -544,9 +544,7 @@ impl QemuDesktopState {
         }
         let (desktop, width, height) =
             self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || {
-            desktop.click(x, y, &button, width, height)
-        })
+        tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, &button, width, height))
             .await
             .map_err(|error| format!("Isolated guest input worker failed: {error}"))?
     }
@@ -572,8 +570,8 @@ impl QemuDesktopState {
         tauri::async_runtime::spawn_blocking(move || {
             desktop.scroll(x, y, delta_x, delta_y, width, height)
         })
-            .await
-            .map_err(|error| format!("Isolated guest scroll worker failed: {error}"))?
+        .await
+        .map_err(|error| format!("Isolated guest scroll worker failed: {error}"))?
     }
 
     pub(crate) async fn type_text_for_task(
