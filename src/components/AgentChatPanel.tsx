@@ -30,7 +30,7 @@ function formatExecutionResult(toolName: string, resultJson: string): string {
       const binary = encoded ? atob(encoded) : "";
       const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
       const output = new TextDecoder().decode(bytes);
-      return output + (result.truncated === true ? "\\n[Earlier output was truncated]" : "");
+      return output + (result.truncated === true ? "\n[Earlier output was truncated]" : "");
     }
     if (toolName === "terminal.run_command") {
       const stdout = typeof result.stdout === "string" ? result.stdout : "";
