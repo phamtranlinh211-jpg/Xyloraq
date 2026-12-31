@@ -140,7 +140,8 @@ impl MouseRuntime {
     pub fn snapshot(&self) -> MouseRuntimeSnapshot {
         MouseRuntimeSnapshot {
             running: !self.metrics.stopping.load(Ordering::SeqCst)
-                && !self.shutdown_latch.load(Ordering::SeqCst),
+                && !self.shutdown_latch.load(Ordering::SeqCst)
+                && self.metrics.worker_alive.load(Ordering::SeqCst),
             queue_capacity: RUNTIME_QUEUE_CAPACITY,
             queued: self.metrics.queued.load(Ordering::SeqCst),
             active: self.metrics.active.load(Ordering::SeqCst),
