@@ -15,8 +15,8 @@ export const workModeMenuOptions: readonly WorkModeMenuOption[] = [
   },
   {
     name: "Agent",
-    description: "Agent execution is being moved into Chat with inline tool activity.",
-    available: false,
+    description: "Run project tasks from the chat composer with inline plans, tool activity and approvals.",
+    available: true,
   },
   {
     name: "Goal",
