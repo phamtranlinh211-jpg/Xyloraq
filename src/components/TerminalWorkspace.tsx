@@ -141,6 +141,7 @@ export default function TerminalWorkspace({
   const [sessionBusy, setSessionBusy] = useState(false);
   const [checks, setChecks] = useState<AvailableProjectCheck[]>([]);
   const [checksBusy, setChecksBusy] = useState(false);
+  const checksRequestRef = useRef(0);
   const [proposal, setProposal] = useState<ProjectCheckProposal | null>(null);
   const [checkBusy, setCheckBusy] = useState(false);
   const [result, setResult] = useState<DeveloperCommandResult | null>(null);
@@ -322,7 +323,10 @@ export default function TerminalWorkspace({
   }, [runtimeReady, handleTerminalEvent, onToast]);
 
   useEffect(() => {
-    if (!runtimeReady || !selectedProjectId || sessionRunning) return;
+    if (!runtimeReady || !selectedProjectId || sessionRef.current?.status === "running") {
+      setSessionRestoreBusy(false);
+      return;
+    }
     let cancelled = false;
     pendingStartRef.current = true;
     pendingEventsRef.current.clear();
@@ -379,9 +383,8 @@ export default function TerminalWorkspace({
       cancelled = true;
       pendingStartRef.current = false;
       pendingEventsRef.current.clear();
-      setSessionRestoreBusy(false);
     };
-  }, [runtimeReady, selectedProjectId, sessionRunning, invoke, handleTerminalEvent, onToast, projects]);
+  }, [runtimeReady, selectedProjectId, invoke, handleTerminalEvent, onToast, projects]);
 
   useEffect(() => {
     if (terminalRef.current) {
@@ -413,21 +416,25 @@ export default function TerminalWorkspace({
   }, [visible]);
 
   const refreshChecks = useCallback(async (projectId: string) => {
+    const requestId = ++checksRequestRef.current;
     if (!runtimeReady || !projectId) {
       setChecks([]);
+      setChecksBusy(false);
       return;
     }
     setChecksBusy(true);
     try {
       const list = await invokeTyped(invoke, "list_available_project_checks", { projectId });
-      setChecks(list);
+      if (requestId === checksRequestRef.current) setChecks(list);
     } catch (error) {
-      setChecks([]);
-      onToast(`Could not inspect project check options: ${errorText(error)}`);
+      if (requestId === checksRequestRef.current) {
+        setChecks([]);
+        onToast(`Could not inspect project check options: ${errorText(error)}`);
+      }
     } finally {
-      setChecksBusy(false);
+      if (requestId === checksRequestRef.current) setChecksBusy(false);
     }
-  }, [runtimeReady, onToast]);
+  }, [invoke, runtimeReady, onToast]);
 
   useEffect(() => {
     void refreshChecks(selectedProjectId);
@@ -624,7 +631,7 @@ export default function TerminalWorkspace({
         </label>
         {!sessionRunning ? (
           <button className="primary-button terminal-start-button" type="button" onClick={() => void startSession()} disabled={!runtimeReady || !selectedProjectId || sessionBusy || sessionRestoreBusy}>
-            {sessionBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />} Start terminal
+            {sessionBusy || sessionRestoreBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />} {sessionRestoreBusy ? "Reconnecting..." : "Start terminal"}
           </button>
         ) : (
           <button className="danger-button terminal-start-button" type="button" onClick={() => void stopSession()} disabled={sessionBusy}>
