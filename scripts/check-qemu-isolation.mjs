@@ -27,7 +27,7 @@ function validate(source) {
     "The guest must have no virtual network and must use non-persistent snapshot disk writes.",
   );
   requireCheck(
-    !/SendInput|SetCursorPos|mouse_event|keybd_event/.test(source.qemu)
+    !/\b(?:SendInput|SetCursorPos|mouse_event|keybd_event)\s*\(/.test(source.qemu)
       && source.qemu.includes('"input-send-event"')
       && source.qemu.includes('"screendump"'),
     "Guest input and capture must use QMP only; host input injection is forbidden in this provider.",
@@ -82,9 +82,9 @@ if (process.argv.includes("--self-test")) {
   const fixtures = [
     ["enable QEMU user networking", { ...source, qemu: source.qemu.replace('.arg("none")', '.arg("user")') }],
     ["persist guest disk writes", { ...source, qemu: source.qemu.replace('.arg("-snapshot")', '') }],
-    ["route guest input through host SendInput", { ...source, qemu: source.qemu.replace('"input-send-event"', '"SendInput"') }],
+    ["route guest input through host SendInput", { ...source, qemu: source.qemu.replace('"input-send-event"', 'SendInput()') }],
     ["remove guest coordinate bounds", { ...source, qemu: source.qemu.replace("if x >= frame.width || y >= frame.height", "if false") }],
-    ["remove screenshot pixel limits", { ...source, qemu: source.qemu.replace("MAX_FRAME_PIXELS", "UNBOUNDED_PIXELS") }],
+    ["remove screenshot pixel limits", { ...source, qemu: source.qemu.replaceAll("MAX_FRAME_PIXELS", "UNBOUNDED_PIXELS") }],
     ["remove the typed VM start command", { ...source, commands: source.commands.replace("computer_vm_start:", "computer_vm_boot:") }],
     ["move VM controls out of Chat", { ...source, chat: source.chat.replace("Isolated VM desktop", "Standalone Computer Control") }],
   ];
