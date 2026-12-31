@@ -181,7 +181,10 @@ function validate(source) {
       && scrollTarget.includes("foreground_process_matches(expected_foreground.process_id, target_process_id)")
       && scrollTarget.includes("ensure_target_integrity_not_higher(foreground_process_id)?")
       && scrollTarget.includes("expected_pointer_target")
-      && scrollTarget.includes("expected != current_target"),
+      && scrollTarget.includes("window_target_identity_matches(")
+      && scrollTarget.includes("current_target.window")
+      && source.computer.includes("fn window_target_identity_matches(")
+      && source.computer.includes("fn pointer_handoff_requires_the_exact_window_and_nonzero_process"),
     "Click and wheel targets must bind and revalidate the exact approved HWND+PID as well as process integrity.",
   );
   requireCheck(
