@@ -304,7 +304,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
           <div><button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, true, approval.toolExecutionId)}>Approve</button>
             <button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, false, approval.toolExecutionId)}>Reject</button></div>
         </div>)}
-        {screenPreview && <div className="agent-chat-screen-preview" style={screenDimensions ? { aspectRatio: `${screenDimensions.width} / ${screenDimensions.height}` } : undefined}>
+        {screenPreview && <div className="agent-chat-screen-preview" style={screenDimensions ? { aspectRatio: `${screenDimensions.width} / ${screenDimensions.height}`, width: `${Math.round(280 * screenDimensions.width / screenDimensions.height)}px`, maxWidth: "100%" } : undefined}>
           <img src={screenPreview} alt="Captured desktop preview for Agent observation" />
           {aiFocus && screenDimensions && <svg className="agent-chat-focus-overlay" viewBox={`${screenDimensions.originX} ${screenDimensions.originY} ${screenDimensions.width} ${screenDimensions.height}`} preserveAspectRatio="none" aria-label={`AI focus marker on ${aiFocus.name}`}>
             <rect x={aiFocus.left} y={aiFocus.top} width={aiFocus.right - aiFocus.left} height={aiFocus.bottom - aiFocus.top} rx="4" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="8 5" />
