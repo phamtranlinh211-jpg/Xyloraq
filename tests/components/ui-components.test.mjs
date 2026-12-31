@@ -1015,6 +1015,8 @@ test("Chat disables the file picker action while prompt files are being imported
     onRetry: async () => false,
     onAttach: async () => {},
     isImportingAttachments: true,
+    libraryAttachments: [],
+    onAddLibraryFileToPrompt: async () => {},
     onNavigate: () => {},
     onToast: () => {},
     runtimeReady: true,
