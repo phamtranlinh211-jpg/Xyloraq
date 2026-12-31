@@ -7403,12 +7403,29 @@ mod tests {
                 "bottom": 320
             }
         });
-        assert!(serde_json::from_value::<AgentComputerClickArgs>(valid).is_ok());
+        assert!(serde_json::from_value::<AgentComputerClickArgs>(valid.clone()).is_ok());
+
+        let missing_observation_id = serde_json::json!({
+            "x": -120,
+            "y": 300,
+            "button": "left",
+            "observationCapturedAt": 12345,
+            "target": {
+                "name": "Save",
+                "controlType": "Button",
+                "left": -150,
+                "top": 280,
+                "right": -90,
+                "bottom": 320
+            }
+        });
+        assert!(serde_json::from_value::<AgentComputerClickArgs>(missing_observation_id).is_err());
 
         let missing_target = serde_json::json!({
             "x": -120,
             "y": 300,
             "button": "left",
+            "observationId": "01234567-89ab-cdef-0123-456789abcdef",
             "observationCapturedAt": 12345
         });
         assert!(serde_json::from_value::<AgentComputerClickArgs>(missing_target).is_err());
@@ -7417,6 +7434,7 @@ mod tests {
             "x": -120,
             "y": 300,
             "button": "left",
+            "observationId": "01234567-89ab-cdef-0123-456789abcdef",
             "observationCapturedAt": 12345,
             "target": {
                 "name": "Save",
