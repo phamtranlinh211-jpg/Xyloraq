@@ -1203,6 +1203,9 @@ fn enumerate_display_monitors(
             && monitor.bottom <= virtual_bottom
     });
     raw.sort_by_key(|monitor| (!monitor.primary, monitor.top, monitor.left));
+    // EnumDisplayMonitors may surface duplicate mirror-driver rectangles; keep
+    // one stable entry per physical virtual-desktop rectangle.
+    raw.dedup_by_key(|monitor| (monitor.left, monitor.top, monitor.right, monitor.bottom));
     if raw.is_empty() {
         return Err("Windows returned no usable monitors inside the virtual desktop.".to_string());
     }
