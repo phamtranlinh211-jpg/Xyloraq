@@ -107,6 +107,18 @@ pub struct PreparedComputerAction {
     pub expires_at: i64,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayMonitor {
+    pub id: String,
+    pub name: String,
+    pub left: i32,
+    pub top: i32,
+    pub width: u32,
+    pub height: u32,
+    pub primary: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScreenCapture {
@@ -117,6 +129,7 @@ pub struct ScreenCapture {
     pub origin_y: i32,
     pub captured_at: i64,
     pub format: &'static str,
+    pub monitors: Vec<DisplayMonitor>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1113,11 +1126,115 @@ fn encode_bmp_capture_as_png(bytes: &[u8], expected_width: u32, expected_height:
 }
 
 #[cfg(windows)]
+#[derive(Debug, Clone, Copy)]
+struct RawDisplayMonitor {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+    primary: bool,
+}
+
+#[cfg(windows)]
+fn enumerate_display_monitors(
+    virtual_bounds: (i32, i32, i32, i32),
+) -> Result<Vec<DisplayMonitor>, String> {
+    use std::mem::{size_of, zeroed};
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::Foundation::{BOOL, LPARAM, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{
+        EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
+    };
+
+    const MONITORINFOF_PRIMARY_FLAG: u32 = 0x0000_0001;
+
+    unsafe extern "system" fn collect_monitor(
+        monitor: HMONITOR,
+        _dc: HDC,
+        _clip: *mut RECT,
+        data: LPARAM,
+    ) -> BOOL {
+        // SAFETY: data points to the vector owned by enumerate_display_monitors.
+        // EnumDisplayMonitors invokes this callback synchronously before returning.
+        let output = unsafe { &mut *(data as *mut Vec<RawDisplayMonitor>) };
+        // SAFETY: MONITORINFO is a plain Win32 output structure and cbSize is set
+        // to its exact size before GetMonitorInfoW writes into it.
+        let mut info: MONITORINFO = unsafe { zeroed() };
+        info.cbSize = size_of::<MONITORINFO>() as u32;
+        // SAFETY: the monitor handle is supplied by EnumDisplayMonitors and the
+        // output pointer refers to the initialized local structure above.
+        if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
+            let rect = info.rcMonitor;
+            if rect.right > rect.left && rect.bottom > rect.top {
+                output.push(RawDisplayMonitor {
+                    left: rect.left,
+                    top: rect.top,
+                    right: rect.right,
+                    bottom: rect.bottom,
+                    primary: info.dwFlags & MONITORINFOF_PRIMARY_FLAG != 0,
+                });
+            }
+        }
+        1
+    }
+
+    let mut raw = Vec::<RawDisplayMonitor>::new();
+    // SAFETY: null HDC and clip rectangle request the visible virtual screen;
+    // raw remains alive and exclusively borrowed for the synchronous callback.
+    let enumerated = unsafe {
+        EnumDisplayMonitors(
+            null_mut(),
+            null(),
+            Some(collect_monitor),
+            &mut raw as *mut Vec<RawDisplayMonitor> as LPARAM,
+        )
+    };
+    if enumerated == 0 {
+        return Err("Windows could not enumerate the connected display monitors.".to_string());
+    }
+
+    let (virtual_left, virtual_top, virtual_width, virtual_height) = virtual_bounds;
+    let virtual_right = virtual_left.saturating_add(virtual_width);
+    let virtual_bottom = virtual_top.saturating_add(virtual_height);
+    raw.retain(|monitor| {
+        monitor.left >= virtual_left
+            && monitor.top >= virtual_top
+            && monitor.right <= virtual_right
+            && monitor.bottom <= virtual_bottom
+    });
+    raw.sort_by_key(|monitor| (!monitor.primary, monitor.top, monitor.left));
+    if raw.is_empty() {
+        return Err("Windows returned no usable monitors inside the virtual desktop.".to_string());
+    }
+
+    Ok(raw
+        .into_iter()
+        .enumerate()
+        .map(|(index, monitor)| {
+            let width = monitor.right.saturating_sub(monitor.left) as u32;
+            let height = monitor.bottom.saturating_sub(monitor.top) as u32;
+            DisplayMonitor {
+                id: format!("{}:{}:{}:{}", monitor.left, monitor.top, width, height),
+                name: format!("Display {}", index + 1),
+                left: monitor.left,
+                top: monitor.top,
+                width,
+                height,
+                primary: monitor.primary,
+            }
+        })
+        .collect())
+}
+
+#[cfg(windows)]
 fn capture_screen_impl() -> Result<ScreenCapture, String> {
     use uiautomation::screenshots::Screenshot;
-    // Reject oversized virtual desktops before asking the capture library to
-    // allocate the full bitmap. The captured dimensions are checked again below.
-    let (_, _, virtual_width, virtual_height) = virtual_screen_bounds()?;
+    // Record the monitor topology before capture. If Windows changes display
+    // geometry while the image is being taken, reject the snapshot instead of
+    // attaching monitor coordinates that may not describe its pixels.
+    let initial_bounds = virtual_screen_bounds()?;
+    let monitors = enumerate_display_monitors(initial_bounds)?;
+    let (_, _, virtual_width, virtual_height) = initial_bounds;
     let virtual_pixels = (virtual_width as u64).saturating_mul(virtual_height as u64);
     if virtual_pixels > MAX_SCREEN_PIXELS {
         return Err(
@@ -1133,12 +1250,22 @@ fn capture_screen_impl() -> Result<ScreenCapture, String> {
     if width == 0 || height == 0 || pixels > MAX_SCREEN_PIXELS {
         return Err("The desktop capture exceeded the configured image size limit.".to_string());
     }
+    if width != virtual_width as u32 || height != virtual_height as u32 {
+        return Err(format!(
+            "Windows returned a {width}×{height} capture for a {virtual_width}×{virtual_height} virtual desktop. The viewer cannot safely align UI Automation coordinates with this image."
+        ));
+    }
+    let final_bounds = virtual_screen_bounds()?;
+    let final_monitors = enumerate_display_monitors(final_bounds)?;
+    if final_bounds != initial_bounds || final_monitors != monitors {
+        return Err("Display geometry changed while the desktop was captured. Observe the desktop again after the monitor layout settles.".to_string());
+    }
     let bmp_bytes = screenshot.to_bmp_bytes();
     if bmp_bytes.len() > 40 * 1024 * 1024 {
         return Err("The desktop capture is too large to convert safely (40 MiB BMP limit).".to_string());
     }
     let bytes = encode_bmp_capture_as_png(&bmp_bytes, width, height)?;
-    let (origin_x, origin_y, _, _) = virtual_screen_bounds()?;
+    let (origin_x, origin_y, _, _) = initial_bounds;
     Ok(ScreenCapture {
         data_url: format!("data:image/png;base64,{}", STANDARD.encode(bytes)),
         width,
@@ -1147,6 +1274,7 @@ fn capture_screen_impl() -> Result<ScreenCapture, String> {
         origin_y,
         captured_at: now_ms(),
         format: "png",
+        monitors,
     })
 }
 
