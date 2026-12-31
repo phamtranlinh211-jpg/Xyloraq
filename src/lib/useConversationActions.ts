@@ -90,9 +90,10 @@ export function useConversationActions({
       if (isTauri() && storageReady) {
         const conversation = await invokeTyped(invoke, "create_conversation", { projectId: activeProjectId });
         if (navigationRequest !== navigationRequestRef.current) return;
-        await refreshConversations();
-        if (navigationRequest !== navigationRequestRef.current) return;
         setActiveConversationId(conversation.id);
+        void refreshConversations().catch((error) => {
+          if (navigationRequest === navigationRequestRef.current) onToast(`Could not refresh conversations: ${errorText(error)}`);
+        });
       } else {
         setActiveConversationId(null);
       }
