@@ -78,7 +78,7 @@
 - [x] Đợt 3.4 — Security & Isolation (source implementation hoàn tất; Windows acceptance để ở Đợt 6).
 - [x] Đợt 3.5 — Agent Integration (source implementation hoàn tất; Windows acceptance và final tests để ở Đợt 6).
 - [x] Đợt 4 — Integrated Terminal + Git Workspace (source implementation hoàn tất; Windows acceptance và final tests để ở Đợt 6).
-- [ ] Đợt 5 — Animation System toàn ứng dụng.
+- [x] Đợt 5 — Animation System (source implementation hoàn tất; Windows visual/frame-time acceptance để ở Đợt 6).
 - [ ] Đợt 6 — Kiểm thử và nghiệm thu tổng thể sau khi hoàn tất các đợt 1–5.
 
 ### Đợt 1 — Conversation Management (đang triển khai, branch `feature/conversation-management`)
@@ -4041,3 +4041,16 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Windows acceptance: xác minh ConPTY/PowerShell/CMD, 2–3 session đồng thời, chuyển tab, resize, output >512 KiB, reattach sau WebView remount, project switching, Git status/diff/log và Job Object cleanup.
 - [!] Không chạy test/build/CI, TypeScript typecheck, Cargo fmt/compile hoặc checker trong giai đoạn triển khai; tất cả kiểm tra thực thi để lại Đợt 6.
 - [!] Reattach chỉ hỗ trợ component/WebView được tạo lại trong cùng native process. Không phục hồi shell sau khi Xyloraq đóng/khởi động lại; Windows Job Object tiếp tục dọn process tree khi app thoát.
+
+## Phase 5 — Animation System (source implementation complete)
+
+- [x] Chuẩn hóa CSS motion tokens cho feedback, popover, message, layout, easing và khoảng di chuyển; giữ implementation CSS-first, không thêm animation runtime dependency.
+- [x] Áp dụng motion có chủ đích cho menu/popover, dialog, toast, sidebar labels, message actions, task/progress/status, result cards, Library/Skills và các trạng thái tab đã có style riêng.
+- [x] Thêm page-entry transition dùng opacity + translateY trong 220 ms theo shared tokens cho Chat, Secondary Pages, Tasks và Computer Control.
+- [x] Thêm page-entry cho Terminal bằng class state khi mở trang; giữ TerminalWorkspace mounted để không mất PTY, event listeners hoặc scrollback khi chuyển trang.
+- [x] Bổ sung shared feedback transition cho các control có role=tab chưa khai báo transition riêng; các tab có rule chuyên biệt tiếp tục dùng transition của component.
+- [x] Giữ Follow system / Reduced / Full ở global CSS gate; Reduced và OS preference vô hiệu hóa non-essential animation, Full chỉ là opt-out khi người dùng chủ động chọn.
+- [x] Giữ Emergency Stop, Stop response và native safety transitions tức thời; không animate token streaming, toàn transcript, mọi row dài, layout geometry, box-shadow, backdrop blur hoặc decorative loops.
+- [x] Mở rộng source-consistency checker để khóa page-entry motion, tab feedback và yêu cầu Terminal tiếp tục mounted; checker chỉ được cập nhật, chưa thực thi.
+- [x] Source review liên kết AppPageContent → shared motion CSS → System/Reduced/Full gate → source checker → task/plan; không chạy test/build/CI.
+- [ ] Windows WebView2 visual review, hover/focus/touch, Reduced/System/Full behavior, frame-time/CPU/GPU profiling và 100/125/150% DPI acceptance được giữ ở Đợt 6.
