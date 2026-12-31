@@ -198,6 +198,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setSelectedUiIndex(null);
     setSelectedMonitorId("");
     setViewerPointer(null);
+    setViewerZoom(1);
   }, []);
 
   const invoke = useCallback(async <K extends TauriCommandName>(command: K, args: TauriCommandMap[K]["args"]): Promise<TauriCommandMap[K]["result"]> => {
@@ -449,6 +450,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setSelectedUiIndex(null);
     setSelectedMonitorId("");
     setViewerPointer(null);
+    setViewerZoom(1);
     setAnalysisResult("");
     setLastResult(null);
     try {
