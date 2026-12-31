@@ -56,6 +56,20 @@ impl ProviderState {
     }
 }
 
+pub(crate) fn cancel_agent_vision_requests(state: &ProviderState, task_id: &str) -> Result<usize, String> {
+    let prefix = format!("agent:{task_id}:");
+    let active = state.active_requests.lock()
+        .map_err(|_| "The provider request registry is unavailable.".to_string())?;
+    let mut cancelled = 0;
+    for (request_id, token) in active.iter() {
+        if request_id.starts_with(&prefix) {
+            token.cancel();
+            cancelled += 1;
+        }
+    }
+    Ok(cancelled)
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RuntimeInfo {
