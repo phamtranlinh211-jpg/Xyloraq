@@ -205,8 +205,14 @@ function validate(source) {
       && clickBroker.includes("execute_action_impl(")
       && clickBroker.includes("Some(&target)")
       && clickRole.includes("control_type.trim().to_ascii_lowercase()")
-      && clickRole.includes('"checkbox" | "check box" | "radiobutton" | "radio button"')
-      && clickRole.includes('"menuitem" | "menu item" | "tabitem" | "tab item"')
+      && clickRole.includes('"checkbox"')
+      && clickRole.includes('"check box"')
+      && clickRole.includes('"radiobutton"')
+      && clickRole.includes('"radio button"')
+      && clickRole.includes('"menuitem"')
+      && clickRole.includes('"menu item"')
+      && clickRole.includes('"tabitem"')
+      && clickRole.includes('"tab item"')
       && !clickRole.includes('"text"')
       && source.computer.includes("automation_control_type")
       && source.computer.includes("get_control_type()")
@@ -445,8 +451,8 @@ if (process.argv.includes("--self-test")) {
         source.computer,
         "fn agent_click_role_is_allowlisted(",
         "fn clipped_click_center(",
-        '"checkbox" | "check box" | "radiobutton" | "radio button"',
-        '"checkbox" | "check box" | "radiobutton" | "radio button" | "text"',
+        '"hyperlink"',
+        '"hyperlink" | "text"',
       ),
     }],
     ["use localized control labels as UIA authorization identifiers", {
