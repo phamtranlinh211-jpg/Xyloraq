@@ -35,6 +35,11 @@ function validate(source) {
     "pub(crate) async fn agent_click(",
     "#[tauri::command]\npub fn computer_prepare_action",
   );
+  const observationExposure = section(
+    source.computer,
+    "fn agent_observation_item_is_exposable(",
+    "fn validate_agent_click(",
+  );
   const proposal = section(
     source.agent,
     "async fn generate_agent_tool_proposal_inner(",
@@ -142,8 +147,8 @@ function validate(source) {
       && observeBroker.includes(".take(MAX_AGENT_OBSERVED_CONTROLS)")
       && observeBroker.includes("agent_observation_item_is_exposable(item, &screen)")
       && source.computer.includes("fn agent_observation_item_is_exposable(")
-      && source.computer.includes("!item.password")
-      && source.computer.includes("!item.value_hidden")
+      && observationExposure.includes("!item.password")
+      && observationExposure.includes("!item.value_hidden")
       && observeBroker.includes("agent_click_role_is_allowlisted(&control_type)")
       && observeBroker.includes("let observation_id = Uuid::new_v4().to_string()")
       && observeBroker.includes("observation_id: observation_id.clone()")
