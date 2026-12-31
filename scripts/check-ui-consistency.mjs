@@ -1725,8 +1725,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !chatWorkspace.includes('<strong>Terminal</strong>')
     && !chatWorkspace.includes('<strong>Computer Control</strong>'),
     'The composer plus menu must be a Codex-style Add to chat menu without standalone Terminal or Computer Control actions.');
-  requireCheck(chatWorkspace.includes('Change project context'),
-    'The Add to chat menu must expose the project context action used to scope Agent tools.');
+  requireCheck(chatWorkspace.includes('project-context-button')
+    && chatWorkspace.includes('Project context:')
+    && chatWorkspace.includes('onNavigate("projects")'),
+    'The composer must expose the current project context as a separate Codex-style toolbar selector.');
   requireCheck(source.nativeAgent.includes('"name": "computer.invoke_control"')
     && source.nativeAgent.includes('No pointer movement or synthetic mouse/keyboard input')
     && !source.nativeAgent.includes('"name": "computer.click"'),
@@ -1956,7 +1958,7 @@ if (!active) return null;
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button id="titlebar-search-button" className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
     sidebar: '<aside id="main-sidebar" aria-label="Application sidebar"><button aria-label="New chat" /><nav><button aria-label={label}>Accounts</button></nav><section aria-label="Projects"><button aria-label="Open project" aria-pressed={activeProjectId === project.id} /></section><section aria-label="Recent conversations"><button aria-label="Open conversation" aria-pressed={activeConversationId === conversation.id} /></section><button aria-label="Local profile and settings" /></aside><div role="separator" aria-label="Resize sidebar" aria-controls="main-sidebar" aria-valuemin={MIN_SIDEBAR_WIDTH} aria-valuemax={MAX_SIDEBAR_WIDTH} dataset.resizeStartWidth = String(expandedWidth); dataset.resizeStartX = String(event.clientX); startWidth + event.clientX - startX; onPointerMove={handleResizePointerMove} onKeyDown={handleResizeKeyDown}>event.key === "ArrowLeft"</div>',
     workModeMenu: 'export const workModeMenuOptions = [{ name: "Ask", available: true }, { name: "Plan", description: "Planning is being moved into the Chat execution flow.", available: false }, { name: "Agent", description: "Run project tasks from the chat composer with inline plans, tool activity and approvals.", available: true }, { name: "Goal", available: false }];',
-    chatWorkspace: `aria-label="Add to chat" popover-heading" role="presentation">Add to chat</div> onAgentSend(value) <AgentChatPanel Change project context Connect an account in Accounts.
+    chatWorkspace: `aria-label="Add to chat" popover-heading" role="presentation">Add to chat</div> onAgentSend(value) <AgentChatPanel project-context-button Project context: Connect an account in Accounts.
       motionPreference: MotionPreference;
       const motionPreference = "system" as MotionPreference;
       const reduceMotion = motionPreference === "reduced" || (motionPreference !== "full" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
