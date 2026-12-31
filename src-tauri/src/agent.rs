@@ -1321,6 +1321,13 @@ async fn load_agent_task_by_pool(
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TerminalRunCommandArgs {
+    command: String,
+    timeout_seconds: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ListDirectoryArgs {
     path: Option<String>,
 }
@@ -2164,6 +2171,13 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
         }));
     }
     if permissions.write_access {
+        #[cfg(windows)]
+        tools.push(json!({
+            "name": "terminal.run_command",
+            "description": "Run one PowerShell command in the project directory. Always requires explicit user approval. Output is bounded, execution is time-limited, and the process tree is contained in a Windows Job Object.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"command":{"type":"string","minLength":1,"maxLength":8192},"timeoutSeconds":{"type":"integer","minimum":1,"maximum":120}},"required":["command"],"additionalProperties":false}
+        }));
         tools.push(json!({
             "name": "workspace.create_directory",
             "description": "Create a new directory inside the project. Never merges with or replaces an existing entry and always requires user approval.",
@@ -2298,6 +2312,18 @@ async fn propose_project_tool_with_pool(
     };
 
     let (requires_approval, mut summary) = match tool_name {
+        "terminal.run_command" => {
+            let parsed: TerminalRunCommandArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid terminal command arguments: {error}"))?;
+            if !cfg!(windows) {
+                return Err("Agent terminal command execution is currently supported only on Windows.".to_string());
+            }
+            let command = validate_text(&parsed.command, "Terminal command", 8_192)?;
+            if parsed.timeout_seconds.is_some_and(|seconds| !(1..=120).contains(&seconds)) {
+                return Err("Terminal command timeout must be between 1 and 120 seconds.".to_string());
+            }
+            (true, format!("Run approved PowerShell command: {}", command.chars().take(400).collect::<String>()))
+        }
         "workspace.list_directory" => {
             let parsed: ListDirectoryArgs = serde_json::from_value(arguments.clone())
                 .map_err(|error| format!("Invalid directory-list arguments: {error}"))?;
@@ -3057,6 +3083,7 @@ pub(crate) async fn execute_project_tool_for_database(
             | "workspace.move_entry"
             | "workspace.delete_entry"
             | "workspace.restore_entry"
+            | "terminal.run_command"
     );
     if !is_mcp_call
         && !is_computer_call
@@ -5405,6 +5432,18 @@ fn execute_tool_sync(
     tool_name: &str,
     arguments_json: &str,
 ) -> Result<Value, String> {
+    if tool_name == "terminal.run_command" {
+        let args: TerminalRunCommandArgs = serde_json::from_str(arguments_json)
+            .map_err(|error| format!("Invalid terminal command arguments: {error}"))?;
+        let timeout = args.timeout_seconds.unwrap_or(60).clamp(1, 120);
+        let result = crate::devtools::run_agent_terminal_command(
+            PathBuf::from(root_path),
+            args.command,
+            timeout,
+        )?;
+        return serde_json::to_value(result)
+            .map_err(|error| format!("Could not serialize terminal command output: {error}"));
+    }
     let root = open_project_root(root_path)?;
     match tool_name {
         "workspace.list_directory" => {
