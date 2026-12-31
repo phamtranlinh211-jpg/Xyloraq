@@ -168,10 +168,6 @@ export function useSearchPaletteActions({
       void importLibraryFiles().catch((error) => onToast(`Could not import files to Library: ${errorText(error)}`));
     } else if (actionId === "open-agent-tasks") {
       navigate("tasks");
-    } else if (actionId === "open-terminal") {
-      navigate("terminal");
-    } else if (actionId === "open-computer-control") {
-      navigate("computer");
     } else if (actionId === "open-provider-accounts") {
       navigate("accounts");
     } else if (actionId === "open-extensions") {
