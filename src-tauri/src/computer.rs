@@ -244,8 +244,13 @@ fn disable_and_clear(state: &ComputerState, emergency_stop: bool) -> Result<(), 
 /// may be waiting on the OS, and shutdown must not hang while trying to acquire
 /// the native-operation gate. An already-entered OS input call cannot be recalled,
 /// but the monotonic latch and generation prevent subsequent batches or requests.
+fn latch_application_shutdown(shutting_down: &AtomicBool) -> bool {
+    !shutting_down.swap(true, Ordering::SeqCst)
+}
+
+/// Invalidates Computer Control as soon as Tauri accepts an application exit.
 pub fn shutdown_for_exit(state: &ComputerState) {
-    if state.shutting_down.swap(true, Ordering::SeqCst) {
+    if !latch_application_shutdown(&state.shutting_down) {
         return;
     }
     state.generation.fetch_add(1, Ordering::SeqCst);
@@ -2342,6 +2347,15 @@ mod tests {
         assert!(computer_control_is_inactive(true, true, false));
         assert!(computer_control_is_inactive(true, false, true));
         assert!(!computer_control_is_inactive(true, false, false));
+    }
+
+    #[test]
+    fn shutdown_for_exit_latches_before_nonblocking_cleanup() {
+        let latch = AtomicBool::new(false);
+        assert!(latch_application_shutdown(&latch));
+        assert!(latch.load(Ordering::SeqCst));
+        assert!(!latch_application_shutdown(&latch));
+        assert!(latch.load(Ordering::SeqCst));
     }
 
     #[test]
