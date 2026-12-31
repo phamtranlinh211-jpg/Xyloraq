@@ -1135,7 +1135,8 @@ fn collect_ui_items(
         right,
         bottom,
         enabled: element.is_enabled().unwrap_or(false),
-        offscreen: element.is_offscreen().unwrap_or(false),
+        // Fail closed: an unavailable visibility state must never make an AI click proposal eligible.
+        offscreen: element.is_offscreen().unwrap_or(true),
         password,
         value_hidden,
     });
