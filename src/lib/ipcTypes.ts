@@ -6,6 +6,15 @@ export interface ComputerStatus {
   generation: number;
 }
 
+export interface MouseRuntimeSnapshot {
+  running: boolean;
+  queueCapacity: number;
+  queued: number;
+  active: number;
+  completed: number;
+  rejected: number;
+}
+
 export interface ScreenCapture {
   dataUrl: string;
   width: number;
