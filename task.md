@@ -15,6 +15,10 @@
 - [ ] Remove or migrate old Terminal/Computer Control page-specific UI tests and update source guards to assert the unified Chat surface instead.
 
 ### Implementation status
+- [x] Agent mode is now selectable in the Chat composer. Submitting the normal Chat message while Agent mode is selected creates an Agent task bound to the active project and conversation, generates its plan, and starts the native Agent run.
+- [x] Added an inline Agent activity surface to Chat. It restores the task detail/run snapshot, subscribes to `xyloraq-agent-run`, displays plan steps and recent tool execution results, exposes pending approval/rejection controls, and provides Stop Agent.
+- [!] This is the first Agent-in-Chat slice, not the completed unified runtime: task activity is currently presented in a dedicated inline activity panel adjacent to the conversation timeline; it is not yet persisted as first-class message timeline events. Multi-task restoration and switching between task runs still need implementation.
+- [ ] Terminal tool integration, independent Computer Control input backend, final Codex-style plus menu and consolidated tests remain open.
 - [x] First UI consolidation slice: removed `computer` and `terminal` from the Page route type, sidebar navigation, App page labels and AppPageContent routing.
 - [x] Removed standalone Terminal and Computer Control destinations from the Chat composer `+` menu; the menu is now headed **Add to chat** and focuses on file attachment, Library context and connected apps/Skills. Project selection and model selection remain in their dedicated Chat/workspace controls.
 - [x] Removed Terminal and Computer Control commands from the Search Palette and removed the project-to-Terminal navigation action.
