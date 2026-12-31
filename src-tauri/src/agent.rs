@@ -3568,30 +3568,52 @@ pub(crate) async fn execute_project_tool_for_database(
             "computer.analyze_screen" => {
                 let args: AgentComputerVisionArgs = serde_json::from_value(envelope.arguments)
                     .map_err(|error| format!("Approved desktop vision arguments are invalid: {error}"))?;
-                let observation = crate::computer::agent_capture_desktop_for_vision(
-                    computer_state, diagnostics, &execution.task_id, envelope.control_generation
-                ).await?;
-                let _ = app.emit("xyloraq-agent-screen-preview", json!({
-                    "taskId": execution.task_id.clone(),
-                    "dataUrl": observation.screen.data_url,
-                    "capturedAt": observation.captured_at,
-                    "width": observation.screen.width,
-                    "height": observation.screen.height,
-                    "originX": observation.screen.origin_x,
-                    "originY": observation.screen.origin_y,
-                    "privacyNotice": "This screenshot was captured after approval and sent to the selected AI provider."
-                }));
-                let provider_context = sqlx::query_as::<_, (String, String, String)>(
-                    "SELECT provider, account_id, model FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1"
-                ).bind(&execution.task_id).fetch_optional(pool).await.map_err(db_error)?
-                    .ok_or_else(|| "The Agent provider context is unavailable for desktop vision analysis.".to_string())?;
                 let provider_state = app.state::<crate::ProviderState>();
-                let analysis = crate::analyze_agent_desktop_vision(
-                    db, &provider_state, &provider_context.0, &provider_context.1, &provider_context.2,
-                    &args.objective, &observation, CancellationToken::new()
-                ).await?;
-                serde_json::from_str::<Value>(&analysis)
-                    .map_err(|error| format!("Could not decode the Agent vision result: {error}"))
+                let request_id = format!("agent:{}:{}", execution.task_id, execution_id);
+                let cancellation = CancellationToken::new();
+                {
+                    let mut active = provider_state.active_requests.lock()
+                        .map_err(|_| "The provider request registry is unavailable.".to_string())?;
+                    if active.contains_key(&request_id) {
+                        return Err("This Agent desktop vision request is already running.".to_string());
+                    }
+                    active.insert(request_id.clone(), cancellation.clone());
+                }
+                let analysis_result: Result<Value, String> = async {
+                    let task_status: Option<String> = sqlx::query_scalar(
+                        "SELECT status FROM agent_tasks WHERE id = ?"
+                    ).bind(&execution.task_id).fetch_optional(pool).await.map_err(db_error)?;
+                    if task_status.as_deref() != Some("running") {
+                        return Err("The Agent task was stopped before desktop vision capture; no screenshot was sent.".to_string());
+                    }
+                    let observation = crate::computer::agent_capture_desktop_for_vision(
+                        computer_state, diagnostics, &execution.task_id, envelope.control_generation
+                    ).await?;
+                    let _ = app.emit("xyloraq-agent-screen-preview", json!({
+                        "taskId": execution.task_id.clone(),
+                        "dataUrl": observation.screen.data_url.clone(),
+                        "capturedAt": observation.captured_at,
+                        "width": observation.screen.width,
+                        "height": observation.screen.height,
+                        "originX": observation.screen.origin_x,
+                        "originY": observation.screen.origin_y,
+                        "privacyNotice": "This screenshot was captured after approval and sent to the selected AI provider."
+                    }));
+                    let provider_context = sqlx::query_as::<_, (String, String, String)>(
+                        "SELECT provider, account_id, model FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1"
+                    ).bind(&execution.task_id).fetch_optional(pool).await.map_err(db_error)?
+                        .ok_or_else(|| "The Agent provider context is unavailable for desktop vision analysis.".to_string())?;
+                    let analysis = crate::analyze_agent_desktop_vision(
+                        db, &provider_state, &provider_context.0, &provider_context.1, &provider_context.2,
+                        &args.objective, &observation, cancellation.clone()
+                    ).await?;
+                    serde_json::from_str::<Value>(&analysis)
+                        .map_err(|error| format!("Could not decode the Agent vision result: {error}"))
+                }.await;
+                if let Ok(mut active) = provider_state.active_requests.lock() {
+                    active.remove(&request_id);
+                }
+                analysis_result
             }
             "computer.set_value" => {
                 let args: AgentComputerSetValueArgs = serde_json::from_value(envelope.arguments)
