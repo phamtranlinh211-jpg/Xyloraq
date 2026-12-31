@@ -1,0 +1,297 @@
+import fs from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
+
+function section(source, startMarker, endMarker) {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  return start >= 0 && end > start ? source.slice(start, end) : "";
+}
+
+function validate(source) {
+  const failures = [];
+  const requireCheck = (condition, message) => {
+    if (!condition) failures.push(message);
+  };
+
+  const desktopGuard = section(
+    source.computer,
+    "fn ensure_interactive_input_desktop()",
+    "#[cfg(windows)]\nfn virtual_screen_bounds",
+  );
+  const desktopHandle = section(
+    source.computer,
+    "struct InputDesktopGuard(",
+    "#[cfg(windows)]\nfn ensure_interactive_input_desktop",
+  );
+  const integrityHandle = section(
+    source.computer,
+    "struct OwnedWindowsHandle(",
+    "#[cfg(windows)]\nfn token_integrity_level",
+  );
+  const tokenReader = section(
+    source.computer,
+    "fn token_integrity_level(",
+    "#[cfg(windows)]\nfn ensure_target_integrity_not_higher",
+  );
+  const integrityGuard = section(
+    source.computer,
+    "fn ensure_target_integrity_not_higher(",
+    "#[cfg(windows)]\nfn ensure_external_foreground_window",
+  );
+  const foregroundCheck = section(
+    source.computer,
+    "fn ensure_same_foreground_window(",
+    "#[cfg(windows)]\nfn ensure_external_target_at",
+  );
+  const pointerTarget = section(
+    source.computer,
+    "fn ensure_external_target_at(",
+    "#[cfg(windows)]\nfn ensure_scroll_target_matches_foreground",
+  );
+  const scrollTarget = section(
+    source.computer,
+    "fn ensure_scroll_target_matches_foreground(",
+    "fn reject_password_focus",
+  );
+  const capture = section(
+    source.computer,
+    "fn capture_screen_impl()",
+    "#[cfg(windows)]\nfn inspect_ui_tree_impl",
+  );
+  const inspect = section(
+    source.computer,
+    "fn inspect_ui_tree_impl()",
+    "#[cfg(windows)]\nfn collect_ui_items",
+  );
+  const observation = section(
+    source.computer,
+    "pub async fn computer_observe_desktop(",
+    "#[tauri::command]\npub fn computer_prepare_action",
+  );
+  const action = section(
+    source.computer,
+    "fn execute_action_impl(",
+    "#[cfg(test)]\nmod tests",
+  );
+  const click = section(action, '"click" => {', '"typeText" => {');
+  const typeText = section(action, '"typeText" => {', '"pressKey" => {');
+  const pressKey = section(action, '"pressKey" => {', '"scroll" => {');
+  const scroll = section(action, '"scroll" => {', '_ => return Err');
+
+  requireCheck(
+    source.cargo.includes('"Win32_System_StationsAndDesktops"')
+      && source.cargo.includes('"Win32_Security"')
+      && source.cargo.includes('"Win32_System_Threading"'),
+    "Windows Cargo features must include desktop-station, security and process/token APIs.",
+  );
+  requireCheck(
+    desktopGuard.includes("OpenInputDesktop(0, 0, DESKTOP_READOBJECTS)")
+      && desktopGuard.includes("GetUserObjectInformationW")
+      && desktopGuard.includes("UOI_NAME")
+      && desktopGuard.includes("is_default_input_desktop_name(&desktop_name)")
+      && !desktopGuard.includes("DF_ALLOWOTHERACCOUNTHOOK"),
+    "Input-desktop inspection must use read-only access, read UOI_NAME and accept only the Default desktop.",
+  );
+  requireCheck(
+    desktopHandle.includes("impl Drop for InputDesktopGuard")
+      && desktopHandle.includes("CloseDesktop(self.0)"),
+    "The OpenInputDesktop handle must be closed on every return path.",
+  );
+  requireCheck(
+    source.computer.includes("fn is_default_input_desktop_name(name: &str)")
+      && source.computer.includes('name.eq_ignore_ascii_case("Default")')
+      && source.computer.includes("fn non_default_input_desktops_are_never_accepted"),
+    "The exact Default-desktop policy must have regression-test source.",
+  );
+  requireCheck(
+    capture.includes("ensure_interactive_input_desktop()?;")
+      && capture.includes("Screenshot::capture_desktop()")
+      && capture.lastIndexOf("ensure_interactive_input_desktop()?;") > capture.indexOf("encode_bmp_capture_as_png"),
+    "Screen capture must check the input desktop before capture and again before publishing the encoded image.",
+  );
+  requireCheck(
+    inspect.includes("ensure_interactive_input_desktop()?;")
+      && inspect.lastIndexOf("ensure_interactive_input_desktop()?;") > inspect.indexOf("collect_ui_items"),
+    "UI Automation inspection must check the input desktop before and after enumerating the UI tree.",
+  );
+  requireCheck(
+    observation.includes("let ui_tree = inspect_ui_tree_impl()?;")
+      && observation.indexOf("ensure_capture_topology_current(&screen)?;") > observation.indexOf("let ui_tree = inspect_ui_tree_impl()?;")
+      && observation.indexOf("Ok::<DesktopObservation, String>") > observation.indexOf("ensure_capture_topology_current(&screen)?;"),
+    "A paired observation must revalidate the desktop after UI Automation and before returning the screenshot/tree pair.",
+  );
+  requireCheck(
+    integrityHandle.includes("impl Drop for OwnedWindowsHandle")
+      && integrityHandle.includes("CloseHandle(self.0)"),
+    "Owned process and token handles must be closed through RAII.",
+  );
+  requireCheck(
+    tokenReader.includes("OpenProcessToken(process, TOKEN_QUERY")
+      && tokenReader.includes("GetTokenInformation(")
+      && tokenReader.includes("TokenIntegrityLevel")
+      && tokenReader.includes("TOKEN_MANDATORY_LABEL")
+      && tokenReader.includes("IsValidSid(sid)")
+      && tokenReader.includes("GetSidSubAuthorityCount(sid)")
+      && tokenReader.includes("GetSidSubAuthority(sid, u32::from(count - 1))")
+      && tokenReader.includes("required > 16 * 1024"),
+    "Token integrity extraction must be read-only, bounded and validate the SID before reading its final RID.",
+  );
+  requireCheck(
+    integrityGuard.includes("OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, target_process_id)")
+      && integrityGuard.includes("token_integrity_level(unsafe { GetCurrentProcess() })?")
+      && integrityGuard.includes("token_integrity_level(target)?")
+      && integrityGuard.includes("input_integrity_level_allows(current_integrity, target_integrity)"),
+    "The target process must be opened query-only and rejected when its integrity exceeds Xyloraq's.",
+  );
+  requireCheck(
+    pointerTarget.includes("ensure_target_integrity_not_higher(target_process_id)?")
+      && scrollTarget.includes("target_process_id != foreground_process_id")
+      && scrollTarget.includes("ensure_target_integrity_not_higher(foreground_process_id)?"),
+    "Pointer and wheel targets must be external and pass the process-integrity policy.",
+  );
+  requireCheck(
+    foregroundCheck.includes("GetWindowThreadProcessId(current, &mut process_id)")
+      && foregroundCheck.includes("ensure_target_integrity_not_higher(process_id)")
+      && foregroundCheck.includes("GetCurrentProcessId"),
+    "Every foreground-window recheck must re-read the process identity and its integrity level.",
+  );
+  requireCheck(
+    source.computer.includes("fn input_integrity_level_allows(current_integrity: u32, target_integrity: u32)")
+      && source.computer.includes("fn input_integrity_policy_never_targets_a_higher_integrity_process"),
+    "The integrity comparison policy must have regression-test source.",
+  );
+  requireCheck(
+    click.includes("ensure_interactive_input_desktop()?;")
+      && click.includes("ensure_external_target_at(x, y)?;")
+      && click.indexOf("ensure_external_target_at(x, y)?;", click.lastIndexOf("ensure_interactive_input_desktop()?;")) >= 0,
+    "Click dispatch must recheck the desktop and window under the pointer immediately before clicking.",
+  );
+  requireCheck(
+    typeText.includes("for chunk in characters.chunks(32)")
+      && typeText.includes("ensure_interactive_input_desktop()?;")
+      && typeText.includes("ensure_same_foreground_window(target_window)?;")
+      && typeText.includes("keyboard\n                    .send_text(&chunk)"),
+    "Each text batch must recheck the input desktop, foreground process and integrity before sending.",
+  );
+  requireCheck(
+    pressKey.includes("ensure_interactive_input_desktop()?;")
+      && pressKey.includes("ensure_same_foreground_window(target_window)?;")
+      && pressKey.includes(".send_keys(&format!(\"{{{token}}}\"))"),
+    "A keypress must recheck the input desktop and foreground process immediately before dispatch.",
+  );
+  requireCheck(
+    scroll.includes("ensure_interactive_input_desktop()?;")
+      && scroll.includes("ensure_same_foreground_window(target_window)?;")
+      && scroll.includes("ensure_scroll_target_matches_foreground(x, y, target_window)?;")
+      && scroll.includes("SendInput(1, &input"),
+    "Wheel input must recheck the input desktop, foreground process and pointer target before SendInput.",
+  );
+  requireCheck(
+    source.security.includes("not transmitted automatically")
+      && source.security.includes("AI Analyze action sends")
+      && source.security.includes("non-default desktop")
+      && source.security.includes("integrity level"),
+    "The security policy must disclose explicit provider transfer and both new fail-closed isolation boundaries.",
+  );
+  requireCheck(
+    source.plan.includes("AI Analyze action")
+      && source.plan.includes("Default")
+      && source.plan.includes("integrity level"),
+    "The architecture plan must describe explicit vision transfer, input-desktop checks and integrity policy.",
+  );
+
+  return failures;
+}
+
+const source = {
+  computer: read("src-tauri/src/computer.rs"),
+  cargo: read("src-tauri/Cargo.toml"),
+  security: read("SECURITY.md"),
+  plan: read("plan.md"),
+};
+
+if (process.argv.includes("--self-test")) {
+  const fixtures = [
+    ["allow capture from a non-default input desktop", {
+      ...source,
+      computer: source.computer.replace(
+        "if !is_default_input_desktop_name(&desktop_name)",
+        "if false && !is_default_input_desktop_name(&desktop_name)",
+      ),
+    }],
+    ["open the input desktop with cross-account hooks enabled", {
+      ...source,
+      computer: source.computer.replace(
+        "OpenInputDesktop(0, 0, DESKTOP_READOBJECTS)",
+        "OpenInputDesktop(DF_ALLOWOTHERACCOUNTHOOK, 0, DESKTOP_READOBJECTS)",
+      ),
+    }],
+    ["leak the desktop handle", {
+      ...source,
+      computer: source.computer.replace("CloseDesktop(self.0)", "CloseHandle(self.0)"),
+    }],
+    ["remove process-token integrity inspection", {
+      ...source,
+      computer: source.computer.replace("GetTokenInformation(", "GetTokenStatistics("),
+    }],
+    ["accept a target with higher integrity", {
+      ...source,
+      computer: source.computer.replace(
+        "input_integrity_level_allows(current_integrity, target_integrity)",
+        "true",
+      ),
+    }],
+    ["skip pointer-target integrity checks", {
+      ...source,
+      computer: source.computer.replace(
+        "ensure_target_integrity_not_higher(target_process_id)?;",
+        "Ok(())?;",
+      ),
+    }],
+    ["skip foreground integrity revalidation", {
+      ...source,
+      computer: source.computer.replace(
+        "ensure_target_integrity_not_higher(process_id)",
+        "Ok(())",
+      ),
+    }],
+    ["send a text batch without checking its input desktop", {
+      ...source,
+      computer: source.computer.replace(
+        "                ensure_interactive_input_desktop()?;\n                ensure_same_foreground_window(target_window)?;\n                let chunk = chunk.iter().collect::<String>();",
+        "                ensure_same_foreground_window(target_window)?;\n                let chunk = chunk.iter().collect::<String>();",
+      ),
+    }],
+    ["reintroduce an incorrect claim that captures never reach the provider", {
+      ...source,
+      security: source.security.replace(
+        "not transmitted automatically",
+        "never transmitted to an AI provider",
+      ),
+    }],
+  ];
+  for (const [label, candidate] of fixtures) {
+    if (validate(candidate).length === 0) {
+      throw new Error(`Unsafe Computer Control security fixture was accepted: ${label}`);
+    }
+  }
+  const failures = validate(source);
+  if (failures.length) {
+    throw new Error(`Current Computer Control security source rejected: ${failures.join(" | ")}`);
+  }
+  console.log(`Computer Control security source contracts passed; ${fixtures.length} unsafe fixtures were rejected.`);
+  process.exit(0);
+}
+
+const failures = validate(source);
+if (failures.length) {
+  console.error("Computer Control security source checks failed:");
+  for (const failure of failures) console.error(`- ${failure}`);
+  process.exit(1);
+}
+console.log("Computer Control security source contracts passed.");
