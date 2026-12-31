@@ -697,6 +697,20 @@ impl QemuDesktop {
             .click(x, y, button)
     }
 
+    pub(crate) fn type_text(&self, value: &str) -> Result<(), String> {
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .type_text(value)
+    }
+
+    pub(crate) fn press_key(&self, key: &str) -> Result<(), String> {
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .press_key(key)
+    }
+
     pub(crate) fn is_running(&self) -> bool {
         self.session
             .lock()
@@ -723,137 +737,36 @@ fn key_event(qcode: &str, down: bool) -> Value {
 }
 
 fn ascii_qcode(character: char) -> Option<(&'static str, bool)> {
+    let lower = character.to_ascii_lowercase();
+    let letter = match lower {
+        'a' => Some("a"), 'b' => Some("b"), 'c' => Some("c"), 'd' => Some("d"),
+        'e' => Some("e"), 'f' => Some("f"), 'g' => Some("g"), 'h' => Some("h"),
+        'i' => Some("i"), 'j' => Some("j"), 'k' => Some("k"), 'l' => Some("l"),
+        'm' => Some("m"), 'n' => Some("n"), 'o' => Some("o"), 'p' => Some("p"),
+        'q' => Some("q"), 'r' => Some("r"), 's' => Some("s"), 't' => Some("t"),
+        'u' => Some("u"), 'v' => Some("v"), 'w' => Some("w"), 'x' => Some("x"),
+        'y' => Some("y"), 'z' => Some("z"), _ => None,
+    };
+    if let Some(qcode) = letter {
+        return Some((qcode, character.is_ascii_uppercase()));
+    }
     let value = match character {
-        'a'..='z' => return Some((match character { 'a' => "a", 'b' => "b", 'c' => "c", 'd' => "d", 'e' => "e", 'f' => "f", 'g' => "g", 'h' => "h", 'i' => "i", 'j' => "j", 'k' => "k", 'l' => "l", 'm' => "m", 'n' => "n", 'o' => "o", 'p' => "p", 'q' => "q", 'r' => "r", 's' => "s", 't' => "t", 'u' => "u", 'v' => "v", 'w' => "w", 'x' => "x", 'y' => "y", _ => "z" }, false)),
-        'A'..='Z' => return Some((match character.to_ascii_lowercase() { 'a' => "a", 'b' => "b", 'c' => "c", 'd' => "d", 'e' => "e", 'f' => "f", 'g' => "g", 'h' => "h", 'i' => "i", 'j' => "j", 'k' => "k", 'l' => "l", 'm' => "m", 'n' => "n", 'o' => "o", 'p' => "p", 'q' => "q", 'r' => "r", 's' => "s", 't' => "t", 'u' => "u", 'v' => "v", 'w' => "w", 'x' => "x", 'y' => "y", _ => "z" }, true)),
-        '0'..='9' => return Some((match character { '0' => "0", '1' => "1", '2' => "2", '3' => "3", '4' => "4", '5' => "5", '6' => "6", '7' => "7", '8' => "8", _ => "9" }, false)),
-        ' ' => return Some(("spc", false)),
-        '\n' | '\r' => return Some(("ret", false)),
-        '\t' => return Some(("tab", false)),
-        '!' => ("1", true), '@' => ("2", true), '#' => ("3", true), '
-    let mut cursor = 0usize;
-    let magic = ppm_token(bytes, &mut cursor)?;
-    if magic != b"P6" {
-        return Err("QEMU guest frame is not a binary PPM image.".into());
-    }
-    let width = parse_ppm_number(ppm_token(bytes, &mut cursor)?)?;
-    let height = parse_ppm_number(ppm_token(bytes, &mut cursor)?)?;
-    let max_value = parse_ppm_number(ppm_token(bytes, &mut cursor)?)?;
-    if width == 0 || height == 0 || max_value != 255 {
-        return Err("QEMU guest frame has unsupported dimensions or color depth.".into());
-    }
-    let pixels = u64::from(width) * u64::from(height);
-    if pixels > MAX_FRAME_PIXELS {
-        return Err("QEMU guest frame exceeds the pixel limit.".into());
-    }
-    // The final token is followed by one whitespace separator before pixel data.
-    if cursor >= bytes.len() || !bytes[cursor].is_ascii_whitespace() {
-        return Err("QEMU guest frame has an invalid PPM header separator.".into());
-    }
-    if bytes[cursor] == b'\r' && bytes.get(cursor + 1) == Some(&b'\n') {
-        cursor += 2;
-    } else {
-        cursor += 1;
-    }
-    let expected = pixels as usize * 3;
-    if bytes.len().saturating_sub(cursor) != expected {
-        return Err("QEMU guest frame pixel data has an unexpected length.".into());
-    }
-    Ok((width, height, &bytes[cursor..]))
-}
-
-fn ppm_token<'a>(bytes: &'a [u8], cursor: &mut usize) -> Result<&'a [u8], String> {
-    loop {
-        while *cursor < bytes.len() && bytes[*cursor].is_ascii_whitespace() {
-            *cursor += 1;
-        }
-        if *cursor < bytes.len() && bytes[*cursor] == b'#' {
-            while *cursor < bytes.len() && bytes[*cursor] != b'\n' {
-                *cursor += 1;
-            }
-            continue;
-        }
-        break;
-    }
-    let start = *cursor;
-    while *cursor < bytes.len() && !bytes[*cursor].is_ascii_whitespace() && bytes[*cursor] != b'#' {
-        *cursor += 1;
-    }
-    if start == *cursor {
-        return Err("QEMU guest frame has an incomplete PPM header.".into());
-    }
-    Ok(&bytes[start..*cursor])
-}
-
-fn parse_ppm_number(token: &[u8]) -> Result<u32, String> {
-    let value = std::str::from_utf8(token)
-        .map_err(|_| "QEMU guest frame contains an invalid PPM number.".to_string())?;
-    value
-        .parse::<u32>()
-        .map_err(|_| "QEMU guest frame contains an invalid PPM number.".to_string())
-}
-
-fn encode_png(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, String> {
-    let mut output = Vec::new();
-    {
-        let mut encoder = png::Encoder::new(&mut output, width, height);
-        encoder.set_color(png::ColorType::Rgb);
-        encoder.set_depth(png::BitDepth::Eight);
-        let mut writer = encoder
-            .write_header()
-            .map_err(|error| format!("Could not encode isolated guest frame: {error}"))?;
-        writer
-            .write_image_data(rgb)
-            .map_err(|error| format!("Could not encode isolated guest pixels: {error}"))?;
-    }
-    Ok(output)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{parse_ppm, QemuDesktopConfig};
-    use std::path::PathBuf;
-
-    #[test]
-    fn parses_binary_ppm_guest_frames() {
-        let frame = b"P6\n2 1\n255\n\x01\x02\x03\x04\x05\x06";
-        let (width, height, pixels) = parse_ppm(frame).expect("valid PPM should parse");
-        assert_eq!((width, height), (2, 1));
-        assert_eq!(pixels, b"\x01\x02\x03\x04\x05\x06");
-    }
-
-    #[test]
-    fn rejects_ppm_frames_with_trailing_or_missing_pixels() {
-        assert!(parse_ppm(b"P6\n1 1\n255\n\x00\x00").is_err());
-        assert!(parse_ppm(b"P6\n1 1\n255\n\x00\x00\x00x").is_err());
-    }
-
-    #[test]
-    fn rejects_oversized_guest_frame_dimensions() {
-        assert!(parse_ppm(b"P6\n5000 5000\n255\n").is_err());
-    }
-
-    #[test]
-    fn validates_qemu_vm_resource_limits_before_launch() {
-        let config = QemuDesktopConfig {
-            executable: PathBuf::from("missing-qemu.exe"),
-            disk_image: PathBuf::from("missing-guest.qcow2"),
-            memory_mib: 1024,
-            cpu_count: 1,
-        };
-        assert!(config.validate().is_err());
-    }
-}
- => ("4", true),
-        '%' => ("5", true), '^' => ("6", true), '&' => ("7", true), '*' => ("8", true),
-        '(' => ("9", true), ')' => ("0", true), '-' => ("minus", false), '_' => ("minus", true),
-        '=' => ("equal", false), '+' => ("equal", true), '[' => ("bracket_left", false),
-        '{' => ("bracket_left", true), ']' => ("bracket_right", false), '}' => ("bracket_right", true),
-        '\\' => ("backslash", false), '|' => ("backslash", true), ';' => ("semicolon", false),
-        ':' => ("semicolon", true), '\'' => ("apostrophe", false), '"' => ("apostrophe", true),
-        '`' => ("grave_accent", false), '~' => ("grave_accent", true), ',' => ("comma", false),
-        '<' => ("comma", true), '.' => ("dot", false), '>' => ("dot", true), '/' => ("slash", false),
-        '?' => ("slash", true),
+        '0' => ("0", false), '1' => ("1", false), '2' => ("2", false),
+        '3' => ("3", false), '4' => ("4", false), '5' => ("5", false),
+        '6' => ("6", false), '7' => ("7", false), '8' => ("8", false),
+        '9' => ("9", false), ' ' => ("spc", false), '\n' | '\r' => ("ret", false),
+        '\t' => ("tab", false), '!' => ("1", true), '@' => ("2", true),
+        '#' => ("3", true), '$' => ("4", true), '%' => ("5", true),
+        '^' => ("6", true), '&' => ("7", true), '*' => ("8", true),
+        '(' => ("9", true), ')' => ("0", true), '-' => ("minus", false),
+        '_' => ("minus", true), '=' => ("equal", false), '+' => ("equal", true),
+        '[' => ("bracket_left", false), '{' => ("bracket_left", true),
+        ']' => ("bracket_right", false), '}' => ("bracket_right", true),
+        '\\' => ("backslash", false), '|' => ("backslash", true),
+        ';' => ("semicolon", false), ':' => ("semicolon", true),
+        '\'' => ("apostrophe", false), '"' => ("apostrophe", true),
+        ',' => ("comma", false), '<' => ("comma", true), '.' => ("dot", false),
+        '>' => ("dot", true), '/' => ("slash", false), '?' => ("slash", true),
         _ => return None,
     };
     Some(value)
