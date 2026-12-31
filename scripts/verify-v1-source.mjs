@@ -96,7 +96,7 @@ for (const required of [
   'README.md', 'plan.md', 'task.md', 'SECURITY.md',
   'scripts/check-lockfiles.mjs', 'scripts/check-release-readiness.mjs',
   'scripts/check-ui-consistency.mjs', 'scripts/check-conversation-management.mjs', 'scripts/check-provider-credential-flow.mjs', 'scripts/check-agent-planner.mjs', 'scripts/check-agent-tool-calling.mjs', 'scripts/check-tool-gateway.mjs', 'scripts/check-skill-runtime.mjs',
-  'scripts/check-skill-reference-runtime.mjs', 'scripts/check-agent-evaluations.mjs', 'scripts/check-computer-security.mjs', 'scripts/check-agent-computer-integration.mjs', 'tests/agent-evaluation-cases.json', 'scripts/check-github-actions-pinning.mjs', 'scripts/verify-release-artifacts.mjs',
+  'scripts/check-skill-reference-runtime.mjs', 'scripts/check-agent-evaluations.mjs', 'scripts/check-computer-security.mjs', 'scripts/check-agent-computer-integration.mjs', 'scripts/check-qemu-isolation.mjs', 'tests/agent-evaluation-cases.json', 'scripts/check-github-actions-pinning.mjs', 'scripts/verify-release-artifacts.mjs',
   'scripts/build-release.ps1', 'scripts/package-windows-installers.ps1', 'scripts/check-windows-installer.mjs',
   'src-tauri/src/diagnostics.rs', '.syft.yaml', 'scripts/finalize-installer-checksums.mjs', 'scripts/check-diagnostics-logging.mjs',
 ]) {
@@ -131,6 +131,8 @@ const checks = [
   'check-computer-security.mjs --self-test',
   'check-agent-computer-integration.mjs',
   'check-agent-computer-integration.mjs --self-test',
+  'check-qemu-isolation.mjs',
+  'check-qemu-isolation.mjs --self-test',
   'check-skill-runtime.mjs',
   'check-skill-runtime.mjs --self-test',
   'check-skill-reference-runtime.mjs',
