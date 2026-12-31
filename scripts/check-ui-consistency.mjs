@@ -1772,7 +1772,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && source.agentChatPanel.includes('xyloraq-agent-control-focus')
     && source.agentChatPanel.includes('agent-chat-focus-overlay')
     && source.agentChatPanel.includes('physical pointer unchanged'),
-    'The AI focus marker must be a separate visual-only overlay over the captured screen and must never be represented as the user's physical pointer.');
+    "The AI focus marker must be a separate visual-only overlay over the captured screen and must never be represented as the user's physical pointer.");
   requireCheck(source.nativeAgent.includes('"name": "terminal.create_session"')
     && source.nativeAgent.includes('"name": "terminal.write_input"')
     && source.nativeAgent.includes('"name": "terminal.read_output"')
