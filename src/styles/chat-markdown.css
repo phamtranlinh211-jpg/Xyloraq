@@ -241,3 +241,5 @@
 
 .agent-chat-screen-preview { margin: 8px 14px 10px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 9px; background: var(--surface-muted); }
 .agent-chat-screen-preview img { display: block; width: 100%; max-height: 280px; object-fit: contain; }
+
+.agent-chat-approval pre { max-height: 180px; overflow: auto; margin: 8px 0 0; padding: 8px; border-radius: 7px; background: var(--surface-muted); color: var(--text); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
