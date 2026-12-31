@@ -11,15 +11,13 @@ export const workModeMenuOptions: readonly WorkModeMenuOption[] = [
   { name: "Ask", description: "Send a normal model conversation", available: true },
   {
     name: "Plan",
-    description: "Create a persistent task and generate a reviewable plan in Tasks",
+    description: "Planning is being moved into the Chat execution flow.",
     available: false,
-    actionPage: "tasks",
   },
   {
     name: "Agent",
-    description: "Run a bounded, approval-gated Agent task in Tasks",
+    description: "Agent execution is being moved into Chat with inline tool activity.",
     available: false,
-    actionPage: "tasks",
   },
   {
     name: "Goal",
