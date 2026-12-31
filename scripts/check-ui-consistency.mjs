@@ -1653,7 +1653,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
       && terminalWorkspace.includes("sessionBusy || sessionRestoreBusy || terminalSessions.some")
       && terminalWorkspace.includes("async function closeSession()")
       && terminalWorkspace.includes("if (!current || current.status === \"running\" || sessionBusy || sessionRestoreBusy) return;")
-      && terminalWorkspace.includes('finally {\\n      setSessionBusy(false);\\n    }\\n  }\\n\\n  async function switchSession')
+      && terminalWorkspace.slice(terminalWorkspace.indexOf("async function closeSession()"), terminalWorkspace.indexOf("async function switchSession(")).includes("setSessionBusy(true);")
+      && terminalWorkspace.slice(terminalWorkspace.indexOf("async function closeSession()"), terminalWorkspace.indexOf("async function switchSession(")).includes("finally {")
+      && terminalWorkspace.slice(terminalWorkspace.indexOf("async function closeSession()"), terminalWorkspace.indexOf("async function switchSession(")).includes("setSessionBusy(false);")
       && terminalWorkspace.includes("if (requestId === checksRequestRef.current) setChecks(list)"),
     "Terminal UI must restore the latest per-project PTY snapshot, merge sequenced live output, switch independent sessions and ignore stale project checks.",
   );
@@ -2577,7 +2579,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Terminal session attaches without a native event listener', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (!listenerReady) throw new Error', 'if (false) throw new Error') }],
     ['Terminal input is sent when output subscription is unavailable', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('The native terminal event stream is unavailable; input was not sent.', 'input was not sent') }],
     ['Stopped terminal can be closed while a session transition is active', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (sessionBusy || sessionRestoreBusy) return;', 'if (false) return;') }],
-    ['Terminal Close races with a concurrent session transition', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('async function closeSession() { if (!current || current.status === "running" || sessionBusy || sessionRestoreBusy) return; setSessionBusy(true);', 'async function closeSession() { if (!current || current.status === "running" || sessionBusy || sessionRestoreBusy) return;') }],
+    ['Terminal Close races with a concurrent session transition', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('setSessionBusy(true); try { await invokeTyped(invoke, "close_terminal_session"', 'try { await invokeTyped(invoke, "close_terminal_session"') }],
     ['Terminal native E2E loses temporary project cleanup', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('invokeNativeCommand("delete_project")', '') }],
     ['Terminal native shell accepts an unsupported executable', { ...fixture, nativeTerminal: fixture.nativeTerminal.replaceAll('"Unsupported shell. Choose PowerShell or Command Prompt."', '') }],
     ['MCP E2E treats server cards as one element', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('const cards = await $$("#extension-panel-mcp .mcp-server-card")', 'const cards = await $("#extension-panel-mcp .mcp-server-card")') }],
