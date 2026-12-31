@@ -18,6 +18,15 @@ const has = (source, expected) => {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 
+const mutateSection = (source, start, end, pattern, replacement) => {
+  const a = source.indexOf(start);
+  const b = source.indexOf(end, a + start.length);
+  if (a < 0 || b <= a) return source;
+  const current = source.slice(a, b);
+  const updated = current.replace(pattern, replacement);
+  return updated === current ? source : source.slice(0, a) + updated + source.slice(b);
+};
+
 export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, task, conclusions, security }) {
   const errors = [];
   const check = (condition, message) => { if (!condition) errors.push(message); };
@@ -25,15 +34,6 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
     const a = source.indexOf(start);
     const b = source.indexOf(end, a + start.length);
     return a >= 0 && b > a ? source.slice(a, b) : '';
-  };
-
-  const mutateSection = (source, start, end, pattern, replacement) => {
-    const a = source.indexOf(start);
-    const b = source.indexOf(end, a + start.length);
-    if (a < 0 || b <= a) return source;
-    const current = source.slice(a, b);
-    const updated = current.replace(pattern, replacement);
-    return updated === current ? source : source.slice(0, a) + updated + source.slice(b);
   };
 
   const catalog = between(mcp, 'pub(crate) async fn agent_tool_catalog(', 'pub(crate) async fn validate_agent_tool_call(');
