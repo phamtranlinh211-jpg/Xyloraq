@@ -98,6 +98,13 @@ function validate(source) {
     desktopGuard.includes("OpenInputDesktop(0, 0, DESKTOP_READOBJECTS)")
       && desktopGuard.includes("GetUserObjectInformationW")
       && desktopGuard.includes("UOI_NAME")
+      && desktopGuard.includes("GetProcessWindowStation")
+      && desktopGuard.includes("UOI_FLAGS")
+      && desktopGuard.includes("USEROBJECTFLAGS")
+      && desktopGuard.includes("window_station_is_interactive(station_flags.dwFlags)")
+      && desktopGuard.includes("GetThreadDesktop(thread_id)")
+      && desktopGuard.includes("read_windows_user_object_name(thread_desktop)")
+      && desktopGuard.includes("is_default_input_desktop_name(&thread_desktop_name)")
       && desktopGuard.includes("is_default_input_desktop_name(&desktop_name)")
       && !desktopGuard.includes("DF_ALLOWOTHERACCOUNTHOOK"),
     "Input-desktop inspection must use read-only access, read UOI_NAME and accept only the Default desktop.",
@@ -112,6 +119,11 @@ function validate(source) {
       && source.computer.includes('name.eq_ignore_ascii_case("Default")')
       && source.computer.includes("fn non_default_input_desktops_are_never_accepted"),
     "The exact Default-desktop policy must have regression-test source.",
+  );
+  requireCheck(
+    source.computer.includes("fn window_station_is_interactive(flags: u32)")
+      && source.computer.includes("fn hidden_window_stations_are_not_treated_as_interactive"),
+    "The visible-window-station policy must have regression-test source.",
   );
   requireCheck(
     capture.includes("ensure_interactive_input_desktop()?;")
@@ -240,6 +252,13 @@ if (process.argv.includes("--self-test")) {
       computer: source.computer.replace(
         "OpenInputDesktop(0, 0, DESKTOP_READOBJECTS)",
         "OpenInputDesktop(DF_ALLOWOTHERACCOUNTHOOK, 0, DESKTOP_READOBJECTS)",
+      ),
+    }],
+    ["allow a hidden process window station", {
+      ...source,
+      computer: source.computer.replace(
+        "!window_station_is_interactive(station_flags.dwFlags)",
+        "false",
       ),
     }],
     ["leak the desktop handle", {
