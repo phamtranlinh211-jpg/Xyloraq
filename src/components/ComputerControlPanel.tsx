@@ -67,6 +67,46 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+interface ViewerRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+function mapViewerPoint(capture: ScreenCapture, clientX: number, clientY: number, rect: ViewerRect) {
+  if (rect.width <= 0 || rect.height <= 0 || capture.width <= 0 || capture.height <= 0) return null;
+  const relativeX = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+  const relativeY = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+  const pixelX = Math.min(capture.width - 1, Math.floor(relativeX * capture.width));
+  const pixelY = Math.min(capture.height - 1, Math.floor(relativeY * capture.height));
+  return {
+    x: capture.originX + pixelX,
+    y: capture.originY + pixelY,
+    left: `${relativeX * 100}%`,
+    top: `${relativeY * 100}%`,
+  };
+}
+
+function visibleElementCenter(capture: ScreenCapture, item: UiTreeSnapshot["items"][number]) {
+  const left = Math.max(item.left, capture.originX);
+  const top = Math.max(item.top, capture.originY);
+  const right = Math.min(item.right, capture.originX + capture.width);
+  const bottom = Math.min(item.bottom, capture.originY + capture.height);
+  if (right <= left || bottom <= top) return null;
+  return {
+    x: Math.floor((left + right - 1) / 2),
+    y: Math.floor((top + bottom - 1) / 2),
+  };
+}
+
+function uiElementVisualKind(controlType: string): "action" | "text" | "structure" {
+  const role = controlType.toLowerCase();
+  if (["button", "check box", "radio button", "menu item", "tab item", "hyperlink", "slider", "combo box"].includes(role)) return "action";
+  if (["text", "edit", "document"].some((part) => role.includes(part))) return "text";
+  return "structure";
+}
+
 export default function ComputerControlPanel({ runtimeReady, onToast }: ComputerControlPanelProps) {
   const [status, setStatus] = useState<ComputerStatus | null>(null);
   const [mouseRuntime, setMouseRuntime] = useState<MouseRuntimeSnapshot | null>(null);
@@ -253,41 +293,29 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     if (!capture || !tree) return;
     const item = tree.items[index];
     if (!item || item.offscreen || item.password || item.valueHidden) return;
-    const centerX = Math.round((Math.max(item.left, capture.originX) + Math.min(item.right, capture.originX + capture.width)) / 2);
-    const centerY = Math.round((Math.max(item.top, capture.originY) + Math.min(item.bottom, capture.originY + capture.height)) / 2);
+    const center = visibleElementCenter(capture, item);
+    if (!center) return;
     setSelectedUiIndex(index);
     setKind("click");
-    setX(String(centerX));
-    setY(String(centerY));
+    setX(String(center.x));
+    setY(String(center.y));
   }
 
   function updateViewerPointer(event: MouseEvent<HTMLDivElement>) {
     if (!capture) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const relativeX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const relativeY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    const pointX = Math.min(capture.width - 1, Math.floor(relativeX * capture.width));
-    const pointY = Math.min(capture.height - 1, Math.floor(relativeY * capture.height));
-    setViewerPointer({
-      x: capture.originX + pointX,
-      y: capture.originY + pointY,
-      left: `${relativeX * 100}%`,
-      top: `${relativeY * 100}%`,
-    });
+    const point = mapViewerPoint(capture, event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+    if (point) setViewerPointer(point);
   }
 
   function chooseViewerPoint(event: React.MouseEvent<HTMLDivElement>) {
     if (!capture) return;
     updateViewerPointer(event);
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const relativeX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const relativeY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+    const point = mapViewerPoint(capture, event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+    if (!point) return;
     setSelectedUiIndex(null);
     setKind("click");
-    setX(String(capture.originX + Math.min(capture.width - 1, Math.floor(relativeX * capture.width))));
-    setY(String(capture.originY + Math.min(capture.height - 1, Math.floor(relativeY * capture.height))));
+    setX(String(point.x));
+    setY(String(point.y));
   }
 
   async function cancelVisionRequest() {
@@ -583,7 +611,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
             {capture ? (
               <>
                 <div className="computer-viewer-toolbar">
-                  <div><strong>Desktop viewer</strong><span>{viewerElements.length} visible UI bounds · {viewerPointer ? `Pointer ${viewerPointer.x}, ${viewerPointer.y}` : "Move over image for coordinates"}</span></div>
+                  <div><strong>Desktop viewer</strong><span>{capture.width}×{capture.height}px · origin ({capture.originX}, {capture.originY}) · {viewerElements.length} visible UI bounds · {viewerPointer ? `Pointer ${viewerPointer.x}, ${viewerPointer.y}` : "Move over image for coordinates"}</span></div>
                   <div className="computer-viewer-tools">
                     <button type="button" className={showUiOverlay ? "active" : ""} onClick={() => setShowUiOverlay((value) => !value)} disabled={!tree} aria-pressed={showUiOverlay}>UI overlay</button>
                     <button type="button" onClick={() => setViewerZoom((value) => Math.max(0.5, Math.round((value - 0.25) * 100) / 100))} disabled={viewerZoom <= 0.5} aria-label="Zoom out"><ZoomOut size={14} /></button>
@@ -599,7 +627,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
                       <button
                         key={index}
                         type="button"
-                        className={`computer-ui-bound ${selectedUiIndex === index ? "selected" : ""}`}
+                        className={`computer-ui-bound computer-ui-bound-${uiElementVisualKind(item.controlType)} ${selectedUiIndex === index ? "selected" : ""}`}
                         style={style}
                         title={`${item.controlType}: ${item.name || item.className || "Unnamed element"}`}
                         aria-label={`Select ${item.controlType} ${item.name || item.className || "unnamed element"}`}
