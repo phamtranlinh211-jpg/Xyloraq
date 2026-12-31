@@ -113,6 +113,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [vmDiskImagePath, setVmDiskImagePath] = useState("");
   const [vmFirmwarePath, setVmFirmwarePath] = useState("");
   const [vmRunning, setVmRunning] = useState(false);
+  const [vmAgentReady, setVmAgentReady] = useState(false);
   const [vmPreview, setVmPreview] = useState<string | null>(null);
   const [vmDimensions, setVmDimensions] = useState<{ width: number; height: number } | null>(null);
   const [vmBusy, setVmBusy] = useState(false);
@@ -231,6 +232,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       if (!current) return;
       setVmRunning(status.running);
       if (status.running) {
+        const computerStatus = await invokeTyped(invoke, "computer_get_status", {}).catch(() => null);
+        setVmAgentReady(Boolean(computerStatus?.enabled && !computerStatus.stopped));
         const frame = await invokeTyped(invoke, "computer_vm_capture", {});
         if (!current) return;
         setVmPreview(frame.dataUrl);
@@ -239,6 +242,22 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     }).catch(() => undefined);
     return () => { current = false; };
   }, [runtimeReady]);
+
+  async function enableAgentComputerTools(): Promise<boolean> {
+    const status = await invokeTyped(invoke, "computer_get_status", {});
+    if (!status.supported || status.stopped) {
+      setVmAgentReady(false);
+      return false;
+    }
+    if (!status.enabled) {
+      await invokeTyped(invoke, "computer_set_enabled", {
+        enabled: true,
+        expectedGeneration: status.generation,
+      });
+    }
+    setVmAgentReady(true);
+    return true;
+  }
 
   async function startIsolatedVm() {
     if (!vmExecutablePath.trim() || !vmDiskImagePath.trim()) {
@@ -256,7 +275,10 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       });
       setVmRunning(true);
       if (await captureIsolatedVm()) {
-        onToast("The isolated QEMU desktop started. Its guest input and display are separate from your Windows desktop.");
+        const agentReady = await enableAgentComputerTools().catch(() => false);
+        onToast(agentReady
+          ? "The isolated QEMU desktop started. Agent guest tools are ready; each action still requires approval."
+          : "The isolated QEMU desktop started, but Agent tools could not be enabled. Check Computer Control status and restart Xyloraq if it was emergency-stopped.");
       }
     } catch (error) {
       onToast("Could not start isolated QEMU desktop: " + errorText(error));
@@ -270,6 +292,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     try {
       await invokeTyped(invoke, "computer_vm_stop", {});
       setVmRunning(false);
+      setVmAgentReady(false);
       setVmPreview(null);
       setVmDimensions(null);
     } catch (error) {
@@ -468,7 +491,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         <div className="agent-chat-isolated-vm">
           <div className="agent-chat-isolated-vm-heading">
             <strong>Isolated VM desktop</strong>
-            <span data-running={vmRunning}>{vmRunning ? "Guest running" : "Not started"}</span>
+            <span data-running={vmRunning}>{vmRunning ? (vmAgentReady ? "Guest running · Agent ready" : "Guest running · Agent unavailable") : "Not started"}</span>
           </div>
           <p>Separate QEMU guest display and input channel. Requires QEMU built with WHPX and a prepared QCOW2 guest disk; Xyloraq checks accelerator support before launch. No virtual network is attached; disk writes use a temporary snapshot and are discarded when the VM stops. Agent guest actions require individual approval; text entry currently supports ASCII.</p>
           <label>QEMU executable path<input value={vmExecutablePath} onChange={(event) => setVmExecutablePath(event.target.value)} placeholder="C:\\Program Files\\qemu\\qemu-system-x86_64.exe" disabled={vmRunning || vmBusy} /></label>
