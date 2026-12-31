@@ -53,6 +53,8 @@ export default function DesktopViewer({
   const [zoomPercent, setZoomPercent] = useState(100);
   const [pickingCoordinate, setPickingCoordinate] = useState(false);
   const [hoverPoint, setHoverPoint] = useState<DesktopPoint | null>(null);
+  const [fitScale, setFitScale] = useState(1);
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -64,10 +66,33 @@ export default function DesktopViewer({
     };
   }, []);
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const updateFitScale = () => {
+      const bounds = canvas.getBoundingClientRect();
+      const availableWidth = Math.max(0, bounds.width - 28);
+      const availableHeight = Math.max(0, bounds.height - 28);
+      if (availableWidth <= 0 || availableHeight <= 0) return;
+      const nextScale = Math.min(1, availableWidth / capture.width, availableHeight / capture.height);
+      setFitScale(nextScale);
+    };
+
+    updateFitScale();
+    const observer = new ResizeObserver(updateFitScale);
+    observer.observe(canvas);
+    window.addEventListener("resize", updateFitScale);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateFitScale);
+    };
+  }, [capture.height, capture.width]);
+
   const aspectRatio = capture.width / capture.height;
   const stageStyle: CSSProperties = {
     width: fitToView
-      ? "min(100%, calc((100dvh - 220px) * " + aspectRatio + "))"
+      ? String(Math.round(capture.width * fitScale)) + "px"
       : String(Math.round(capture.width * zoomPercent / 100)) + "px",
     aspectRatio: String(capture.width) + " / " + String(capture.height),
   };
@@ -142,7 +167,7 @@ export default function DesktopViewer({
           </button>
         </div>
 
-        <div className="computer-viewer-canvas">
+        <div ref={canvasRef} className="computer-viewer-canvas">
           <div className="computer-viewer-image-scroll">
             <div
               className={"computer-viewer-stage" + (pickingCoordinate ? " is-picking" : "")}
