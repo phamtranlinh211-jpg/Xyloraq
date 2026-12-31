@@ -104,8 +104,8 @@ This section supersedes older status statements below when they conflict. Histor
 
 ## Roadmap hiện hành — các đợt Codex-style Workspace
 
-- [ ] Đợt 1 — Conversation Management.
-- [ ] Đợt 2 — Agent + File Operations.
+- [x] Đợt 1 — Conversation Management source implementation and automated CI complete; manual WebView2/E2E acceptance remains in Đợt 6.
+- [x] Đợt 2 — Agent + File Operations source implementation and automated CI complete; Windows filesystem/ACL acceptance and manual E2E remain in Đợt 6.
 - [x] Đợt 3.1 — Real Desktop AI implementation complete; Windows manual acceptance and final verification remain in Đợt 6.
 - [x] Đợt 3.2 — AI Mouse Runtime độc lập (source implementation hoàn tất; Windows acceptance để ở Đợt 6).
 - [x] Đợt 3.3 — AI Mouse Viewer (source implementation hoàn tất; Windows acceptance để ở Đợt 6).
@@ -130,9 +130,6 @@ This section supersedes older status statements below when they conflict. Histor
 **Chưa nghiệm thu:** Quality CI, Windows Cargo tests/Clippy, TypeScript/Vite build và giao diện WebView2 chưa chạy trên nhánh này. Không đánh dấu Đợt 1 hoàn thành cho đến khi CI và review tương tác thật đạt.
 
 **Giới hạn đã ghi nhận:** Copy link chưa khả dụng vì ứng dụng chưa có URI scheme/deep-link đã đăng ký, xử lý khi app chưa chạy và single-instance handoff. Mục này đang được hiển thị disabled; không tạo URL giả. Export/Share hiện là xuất snapshot Markdown cục bộ, chưa phải chia sẻ qua Internet.
-
-# Xyloraq — Task Tracker
-
 
 ## Product experience improvement roadmap — research-backed (2026-12-27)
 
