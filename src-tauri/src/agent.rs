@@ -2416,25 +2416,25 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
         }),
         json!({
             "name": "computer.guest_click",
-            "description": "Click a point in the active isolated QEMU guest desktop, never the Windows host. Use only guestObservationId and guestObservationCapturedAt returned by the latest approved computer.analyze_screen result. Coordinates are relative to that guest screenshot. The token is task-bound, VM-instance-bound, single-use and expires after 60 seconds. Always requires explicit user approval.",
+            "description": "Click a point in the active isolated QEMU guest desktop, never the Windows host. Copy guestObservationId from the latest approved computer.analyze_screen result into observationId, and guestObservationCapturedAt into observationCapturedAt. Coordinates are relative to that guest screenshot. The token is task-bound, VM-instance-bound, single-use and expires after 60 seconds. Always requires explicit user approval.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"button":{"type":"string","enum":["left","right","middle"]}},"required":["observationId","observationCapturedAt","x","y","button"],"additionalProperties":false}
         }),
         json!({
             "name": "computer.guest_scroll",
-            "description": "Scroll inside the active isolated QEMU guest at the supplied guest-screen point. Use a fresh single-use token from the latest approved computer.analyze_screen result. Each axis is limited to 10 wheel steps. This never scrolls the Windows host and always requires explicit user approval.",
+            "description": "Scroll inside the active isolated QEMU guest at the supplied guest-screen point. Copy guestObservationId from the latest approved computer.analyze_screen result into observationId, and guestObservationCapturedAt into observationCapturedAt. Each axis is limited to 10 wheel steps. This never scrolls the Windows host and always requires explicit user approval.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"deltaX":{"type":"integer","minimum":-10,"maximum":10},"deltaY":{"type":"integer","minimum":-10,"maximum":10}},"required":["observationId","observationCapturedAt","x","y","deltaX","deltaY"],"additionalProperties":false}
         }),
         json!({
             "name": "computer.guest_type_text",
-            "description": "Click a point in the active isolated QEMU guest and type the exact supplied ASCII text. This never types into the Windows host. Requires a fresh single-use guest observation token from computer.analyze_screen and explicit user approval; the exact text is shown in the approval request. 1–2000 ASCII characters only.",
+            "description": "Click a point in the active isolated QEMU guest and type the exact supplied ASCII text. This never types into the Windows host. Copy guestObservationId into observationId and guestObservationCapturedAt into observationCapturedAt from computer.analyze_screen; requires explicit user approval; the exact text is shown in the approval request. 1–2000 ASCII characters only.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"text":{"type":"string","minLength":1,"maxLength":2000}},"required":["observationId","observationCapturedAt","x","y","text"],"additionalProperties":false}
         }),
         json!({
             "name": "computer.guest_press_key",
-            "description": "Click a point in the active isolated QEMU guest and press one supported key. This never sends keyboard input to the Windows host. Requires a fresh single-use guest observation token and explicit user approval.",
+            "description": "Click a point in the active isolated QEMU guest and press one supported key. This never sends keyboard input to the Windows host. Copy guestObservationId into observationId and guestObservationCapturedAt into observationCapturedAt from computer.analyze_screen; requires explicit user approval.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"key":{"type":"string","enum":["enter","tab","escape","backspace","delete","up","down","left","right","home","end","pageup","pagedown","space"]}},"required":["observationId","observationCapturedAt","x","y","key"],"additionalProperties":false}
         }),
