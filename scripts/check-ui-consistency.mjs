@@ -322,14 +322,17 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !app.includes('<main className="main-panel">')
     && appPageContent.includes('export interface AppPageContentProps')
     && appPageContent.includes('ComponentProps<typeof ChatWorkspace>')
-    && appPageContent.includes('ComponentProps<typeof ComputerControlPanel>')
     && appPageContent.includes('ComponentProps<typeof AgentTasksPage>')
     && appPageContent.includes('Omit<ComponentProps<typeof SecondaryPage>, "page">')
-    && appPageContent.includes('activePage === "terminal" ? "none" : "flex"')
-    && appPageContent.includes('activePage === "terminal" ? "flex" : "none"')
-    && appPageContent.includes('<TerminalWorkspace {...terminal} />')
-    && appPageContent.includes('<SecondaryPage page={activePage} {...secondary} />'),
-    'App must delegate rendering to typed page props while keeping Terminal mounted when hidden.');
+    && appPageContent.includes('<ChatWorkspace {...chat} />')
+    && !appPageContent.includes('ComputerControlPanel')
+    && !appPageContent.includes('TerminalWorkspace')
+    && !sidebar.includes('page: "computer"')
+    && !sidebar.includes('page: "terminal"')
+    && !chatWorkspace.includes('onNavigate("computer")')
+    && !chatWorkspace.includes('onNavigate("terminal")')
+    && !app.includes('openProjectInTerminal'),
+    'Terminal and Computer Control must not be separate pages or composer destinations; their runtime services are internal to Chat Agent.');
 
   requireCheck((app.match(/versionLabel=\{runtimeInfo\?\.appVersion \?\? "([^"]+)"\}/g) ?? []).length === 1
     && app.includes(`versionLabel={runtimeInfo?.appVersion ?? "${version}"}`),
