@@ -1886,6 +1886,7 @@ async fn pause_agent_task_with_pool(
 pub async fn update_agent_task_action(
     db: State<'_, DatabaseState>,
     run_manager: State<'_, AgentRunManager>,
+    terminal_state: State<'_, crate::terminal::TerminalState>,
     task_id: String,
     action: String,
 ) -> Result<AgentTaskRecord, String> {
@@ -1981,6 +1982,7 @@ pub async fn update_agent_task_action(
         // This prevents a failed pause/cancel request from silently stopping a run
         // while leaving the persisted task marked active.
         let _ = run_manager.cancel_task(&task_id)?;
+        let _ = crate::terminal::stop_agent_task_sessions(&terminal_state, &task_id)?;
     }
 
     load_task_record(pool, &task_id).await
