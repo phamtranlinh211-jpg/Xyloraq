@@ -205,8 +205,15 @@ function validate(source) {
       && clickBroker.includes("execute_action_impl(")
       && clickBroker.includes("Some(&target)")
       && clickRole.includes("control_type.trim().to_ascii_lowercase()")
-      && clickRole.includes('"button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink"')
+      && clickRole.includes('"checkbox" | "check box" | "radiobutton" | "radio button"')
+      && clickRole.includes('"menuitem" | "menu item" | "tabitem" | "tab item"')
       && !clickRole.includes('"text"')
+      && source.computer.includes("automation_control_type")
+      && source.computer.includes("get_control_type()")
+      && source.computer.includes("ControlType::Edit")
+      && source.computer.includes('"localizedControlType": localized_control_type')
+      && source.frontend.includes('"checkbox"')
+      && source.frontend.includes('"radiobutton"')
       && source.computer.includes("fn agent_click_button_is_supported(")
       && source.computer.includes('matches!(button, "left" | "right")')
       && source.computer.includes("fn validate_observed_agent_click(")
@@ -430,15 +437,19 @@ if (process.argv.includes("--self-test")) {
         "true",
       ),
     }],
-    ["approve a click on a non-interactive control role", {
+    ["approve a non-interactive UIA role", {
       ...source,
       computer: replaceInSection(
         source.computer,
         "fn agent_click_role_is_allowlisted(",
         "fn clipped_click_center(",
-        '"button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink"',
-        '"button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink" | "text"',
+        '"checkbox" | "check box" | "radiobutton" | "radio button"',
+        '"checkbox" | "check box" | "radiobutton" | "radio button" | "text"',
       ),
+    }],
+    ["use localized control labels as UIA authorization identifiers", {
+      ...source,
+      computer: source.computer.replaceAll("get_control_type()", "get_localized_control_type()"),
     }],
     ["approve UIA invoke arguments without target and observation-token checks in the UI", {
       ...source,
