@@ -1828,19 +1828,30 @@ pub async fn update_agent_task_action(
 
     match action.as_str() {
         "pause" => {
-            // Make the no-running-tool check part of the state transition itself.
-            // The same SQLite write lock serializes this with the conditional tool claim.
+            // A task with an unclaimed or uncertain action cannot be paused:
+            // approval decisions require the awaiting_approval task state, and
+            // changing it to paused would strand the pending approval.
+            let mut transaction = pool.begin().await.map_err(db_error)?;
             let update = sqlx::query(
-                "UPDATE agent_tasks SET status = 'paused', updated_at = ? WHERE id = ? AND status IN ('queued', 'planning', 'ready', 'running') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status = 'running')",
+                "UPDATE agent_tasks SET status = 'paused', updated_at = ? WHERE id = ? AND status IN ('queued', 'planning', 'ready', 'running') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')) AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.task_id = agent_tasks.id AND a.status = 'pending')",
             )
             .bind(now)
             .bind(&task_id)
-            .execute(pool)
+            .execute(&mut *transaction)
             .await
             .map_err(db_error)?;
             if update.rows_affected() != 1 {
-                return Err("This task cannot be paused in its current state, or a workspace action is currently running. Refresh and review the task before trying again.".to_string());
+                transaction.rollback().await.map_err(db_error)?;
+                return Err("This task cannot be paused while a tool action is pending, running or has an uncertain outcome. Resolve the action first, then pause the task.".to_string());
             }
+            sqlx::query("UPDATE agent_runs SET status = 'paused', message = 'Task paused by the user.', updated_at = ?, finished_at = ? WHERE task_id = ? AND status IN ('running', 'awaiting_approval')")
+                .bind(now)
+                .bind(now)
+                .bind(&task_id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(db_error)?;
+            transaction.commit().await.map_err(db_error)?;
         }
         "resume" => {
             let update = sqlx::query(
@@ -1900,6 +1911,13 @@ pub async fn update_agent_task_action(
                 .await
                 .map_err(db_error)?;
             sqlx::query("UPDATE agent_steps SET status = 'pending', result_summary = 'Task cancelled before this proposed action started.', updated_at = ? WHERE task_id = ? AND status IN ('running', 'awaiting_approval') AND EXISTS (SELECT 1 FROM tool_executions e WHERE e.step_id = agent_steps.id AND e.status = 'cancelled') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.step_id = agent_steps.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))")
+                .bind(now)
+                .bind(&task_id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(db_error)?;
+            sqlx::query("UPDATE agent_runs SET status = 'cancelled', message = 'Task cancelled by the user.', updated_at = ?, finished_at = ? WHERE task_id = ? AND status IN ('running', 'awaiting_approval')")
+                .bind(now)
                 .bind(now)
                 .bind(&task_id)
                 .execute(&mut *transaction)
