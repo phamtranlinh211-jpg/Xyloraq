@@ -110,6 +110,14 @@ jobs:
         run: npm run check:tool-gateway
       - name: Test Unified Tool Gateway safety invariants
         run: npm run test:tool-gateway
+      - name: Check Computer Control security and isolation
+        run: npm run check:computer-security
+      - name: Test Computer Control security mutation fixtures
+        run: npm run test:computer-security
+      - name: Check Agent and Computer Control integration
+        run: npm run check:agent-computer-integration
+      - name: Test Agent and Computer Control integration fixtures
+        run: npm run test:agent-computer-integration
       - name: Check Agent Skills Runtime
         run: npm run check:skill-runtime
       - name: Test Agent Skills Runtime safety invariants
