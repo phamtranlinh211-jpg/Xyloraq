@@ -16,12 +16,12 @@
 
 ### Implementation status
 - [x] First UI consolidation slice: removed `computer` and `terminal` from the Page route type, sidebar navigation, App page labels and AppPageContent routing.
-- [x] Removed standalone Terminal and Computer Control destinations from the Chat composer `+` menu; the menu is now headed **Add to chat** and retains working file, Library, project, task, integration and provider actions.
+- [x] Removed standalone Terminal and Computer Control destinations from the Chat composer `+` menu; the menu is now headed **Add to chat** and focuses on file attachment, Library context and connected apps/Skills. Project selection and model selection remain in their dedicated Chat/workspace controls.
 - [ ] Integrate Agent task creation/planning/run lifecycle directly into Chat message submission and render run events/approvals inline.
 - [ ] Migrate Terminal sessions/output/input into Agent tool execution surfaced inline in Chat; remove the standalone Terminal page implementation after migration.
 - [ ] Migrate Computer Control observation/actions into the Chat Agent tool lifecycle; replace interactive-desktop `SendInput` dependency with the non-interfering/isolated execution architecture above.
 - [ ] Rebuild the plus menu to the final Codex-style interaction and accessibility contract.
-- [ ] Update source guards/component tests and run consolidated Windows CI after implementation is complete.
+- [ ] Update source guards/component tests and run consolidated Windows CI after implementation is complete. The previous successful CI/installer run predates this UI consolidation; no test/build pass is claimed for the current changes.
 - [ ] Complete real Windows acceptance for simultaneous user mouse/keyboard use while Agent operates, including multi-monitor, DPI and isolated-session lifecycle.
 
 ---
