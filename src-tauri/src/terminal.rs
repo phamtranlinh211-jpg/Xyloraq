@@ -669,6 +669,7 @@ fn create_session_sync(
                                 data_base64: None,
                                 message: Some("Terminal output reached the 32 MiB safety limit. The session will be stopped.".to_string()),
                                 exit_code: None,
+
                                 sequence_start: None,
                             });
                             break;
@@ -683,6 +684,7 @@ fn create_session_sync(
                                     data_base64: None,
                                     message: Some("Terminal replay buffer became unavailable; the session will be stopped.".to_string()),
                                     exit_code: None,
+
                                     sequence_start: None,
                                 });
                                 break;
@@ -704,7 +706,8 @@ fn create_session_sync(
                             data_base64: None,
                             message: Some(format!("Terminal output stream ended: {error}")),
                             exit_code: None,
-                                sequence_start: None,
+
+                            sequence_start: None,
                         });
                         break;
                     }
@@ -758,7 +761,8 @@ fn create_session_sync(
                             data_base64: None,
                             message: Some("Terminal session reached its maximum lifetime and is being stopped.".to_string()),
                             exit_code: None,
-                                sequence_start: None,
+
+                            sequence_start: None,
                         });
                     }
                     match monitor_session.process_guard.terminate() {
@@ -777,7 +781,8 @@ fn create_session_sync(
                                     data_base64: None,
                                     message: Some(format!("Could not stop terminal process tree; cleanup will be retried: {error}")),
                                     exit_code: None,
-                                sequence_start: None,
+
+                                    sequence_start: None,
                                 });
                             }
                         }
@@ -798,6 +803,7 @@ fn create_session_sync(
                                 data_base64: None,
                                 message: Some("Terminal process status became unavailable; cleanup will be attempted.".to_string()),
                                 exit_code: None,
+
                                 sequence_start: None,
                             });
                         }
@@ -828,7 +834,8 @@ fn create_session_sync(
                                         data_base64: None,
                                         message: Some(format!("Shell exited but descendant cleanup failed: {error}")),
                                         exit_code: None,
-                                sequence_start: None,
+
+                                        sequence_start: None,
                                     });
                                 }
                             }
@@ -850,6 +857,7 @@ fn create_session_sync(
                                 data_base64: None,
                                 message: Some(format!("Could not read terminal process status; cleanup will be attempted: {error}")),
                                 exit_code: None,
+
                                 sequence_start: None,
                             });
                         }
@@ -1115,7 +1123,6 @@ mod tests {
         let bounded = history.snapshot("session".to_string());
         assert_eq!(bounded.through_sequence, 12 + (chunk_count * chunk_size) as u64);
         assert_eq!(bounded.from_sequence, 12 + (chunk_size * 2) as u64);
-        assert_eq!(bounded.data_base64.len(), MAX_REPLAY_OUTPUT_BYTES * 4 / 3);
         assert!(bounded.truncated);
         let replay = BASE64.decode(bounded.data_base64).unwrap();
         assert_eq!(replay.len(), MAX_REPLAY_OUTPUT_BYTES);
