@@ -1614,12 +1614,22 @@ fn ensure_external_foreground_window() -> Result<isize, String> {
 
 #[cfg(windows)]
 fn ensure_same_foreground_window(expected_window: isize) -> Result<(), String> {
-    use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    use windows_sys::Win32::{
+        System::Threading::GetCurrentProcessId,
+        UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
+    };
     let current = unsafe { GetForegroundWindow() };
     if current.is_null() || current as isize != expected_window {
         return Err("The target window changed during input dispatch. Remaining input was stopped; inspect the target before retrying.".to_string());
     }
-    Ok(())
+    let mut process_id = 0u32;
+    unsafe { GetWindowThreadProcessId(current, &mut process_id) };
+    if process_id == 0 || process_id == unsafe { GetCurrentProcessId() } {
+        return Err("The foreground target is no longer an external application. No further input was sent.".to_string());
+    }
+    // Re-read the foreground process token for each focus check, including
+    // every text batch, so a stale pre-handoff integrity result is not reused.
+    ensure_target_integrity_not_higher(process_id)
 }
 
 #[cfg(windows)]
@@ -1766,6 +1776,7 @@ fn execute_action_impl(
                 expected_generation,
             )?;
             ensure_interactive_input_desktop()?;
+            ensure_external_target_at(x, y)?;
             let mouse = Mouse::new().interval(1);
             let button = action.button.as_deref().unwrap_or("left");
             mouse
@@ -1812,6 +1823,7 @@ fn execute_action_impl(
                     expected_generation,
                 )?;
                 ensure_interactive_input_desktop()?;
+                ensure_same_foreground_window(target_window)?;
                 let chunk = chunk.iter().collect::<String>();
                 keyboard
                     .send_text(&chunk)
@@ -1856,6 +1868,7 @@ fn execute_action_impl(
                 expected_generation,
             )?;
             ensure_interactive_input_desktop()?;
+            ensure_same_foreground_window(target_window)?;
             Keyboard::new()
                 .interval(0)
                 .send_keys(&format!("{{{token}}}"))
@@ -1914,6 +1927,8 @@ fn execute_action_impl(
                 expected_generation,
             )?;
             ensure_interactive_input_desktop()?;
+            ensure_same_foreground_window(target_window)?;
+            ensure_scroll_target_matches_foreground(x, y, target_window)?;
             let input = INPUT {
                 r#type: INPUT_MOUSE,
                 Anonymous: INPUT_0 {
