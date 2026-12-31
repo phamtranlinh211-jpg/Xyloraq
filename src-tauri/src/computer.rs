@@ -9,7 +9,7 @@ use std::{
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
 use crate::diagnostics::DiagnosticsLogState;
@@ -1583,6 +1583,7 @@ pub(crate) async fn agent_capture_desktop_for_vision(
 /// returns only bounded UI metadata. The screenshot data URL is never serialized
 /// into the Agent tool result or its execution journal.
 pub(crate) async fn agent_observe_desktop(
+    app: &AppHandle,
     state: &ComputerState,
     diagnostics: &DiagnosticsLogState,
     task_id: &str,
@@ -1613,6 +1614,7 @@ pub(crate) async fn agent_observe_desktop(
             let dispatch_gate = state.dispatch_gate.clone();
             let agent_observations = Arc::clone(&state.agent_observations);
             let task_id = task_id.to_string();
+            let app_handle = app.clone();
             #[cfg(windows)]
             {
                 let observation = tauri::async_runtime::spawn_blocking(move || {
@@ -1641,6 +1643,16 @@ pub(crate) async fn agent_observe_desktop(
                         expected_generation,
                     )?;
                     ensure_capture_topology_current(&screen)?;
+                    let _ = app_handle.emit("xyloraq-agent-screen-preview", serde_json::json!({
+                        "taskId": task_id,
+                        "dataUrl": screen.data_url,
+                        "capturedAt": screen.captured_at,
+                        "width": screen.width,
+                        "height": screen.height,
+                        "originX": screen.origin_x,
+                        "originY": screen.origin_y,
+                        "privacyNotice": "Captured locally after approval for Agent observation; screenshot pixels were not sent to the AI provider."
+                    }));
 
                     let desktop = (
                         screen.origin_x,
