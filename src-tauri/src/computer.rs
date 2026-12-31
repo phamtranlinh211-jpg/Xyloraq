@@ -3556,6 +3556,14 @@ mod tests {
         assert!(state.pending.lock().unwrap().is_empty());
     }
     #[test]
+    fn host_input_is_blocked_until_an_isolated_backend_is_registered() {
+        let state = ComputerState::default();
+        assert!(ensure_isolated_input_ready(&state).is_err());
+        state.isolated_input_ready.store(true, Ordering::Release);
+        assert!(ensure_isolated_input_ready(&state).is_ok());
+    }
+
+    #[test]
     fn new_computer_runtime_starts_disabled_with_no_pending_approvals() {
         let state = ComputerState::default();
         assert!(!state.enabled.load(Ordering::SeqCst));
