@@ -360,7 +360,9 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         {terminalSessionLost && <div className="agent-chat-recovery-notice" role="alert">
           <strong>Terminal session was lost</strong>
           <p>The PowerShell process no longer exists, usually because Xyloraq restarted or the process exited. Previous command input will not be replayed automatically.</p>
-          <p>Review the task output, then use <strong>Continue Agent</strong> to let Agent request a fresh task-scoped terminal session if it is still needed.</p>
+          <p>{run?.status === "interrupted" && detail.task.status === "interrupted"
+            ? <>Review the execution history, then use <strong>Review &amp; resume Agent run</strong>. Xyloraq will refuse recovery if any action outcome is uncertain or still needs reconciliation.</>
+            : <>Review the task output, then use <strong>Continue Agent</strong> to let Agent request a fresh task-scoped terminal session if it is still needed.</>}</p>
         </div>}
         <ol className="agent-chat-steps">
           {detail.steps.map((step) => <li key={step.id} data-status={step.status}>
