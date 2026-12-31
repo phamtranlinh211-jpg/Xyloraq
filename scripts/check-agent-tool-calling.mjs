@@ -15,6 +15,15 @@ const has = (source, expected) => {
     || String.prototype.includes.call(normalize(actual), normalize(needle));
 };
 
+const replaceWithinSection = (source, startMarker, endMarker, oldValue, newValue) => {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  if (start < 0 || end <= start) return source;
+  const section = source.slice(start, end);
+  const updated = section.replaceAll(oldValue, newValue);
+  return updated === section ? source : source.slice(0, start) + updated + source.slice(end);
+};
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
@@ -33,6 +42,21 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const complete = section(agent, 'async fn complete_agent_prompt(', '\nfn build_agent_tool_prompt(');
   const catalog = section(agent, 'fn workspace_tool_catalog_for_permissions(', '\nfn computer_agent_tool_catalog(');
   const updateTool = section(catalog, '"name": "workspace.update_file"', '\n        }));');
+  const writeToolNames = [
+    'workspace.create_directory',
+    'workspace.move_entry',
+    'workspace.create_file',
+    'workspace.update_file',
+    'workspace.delete_entry',
+    'workspace.restore_entry',
+  ];
+  const allWriteToolsRequireApproval = writeToolNames.every((name) => {
+    const start = catalog.indexOf('"name": "' + name + '"');
+    if (start < 0) return false;
+    const nextTool = catalog.indexOf('"name": "', start + 1);
+    const definition = catalog.slice(start, nextTool >= 0 ? nextTool : catalog.length);
+    return definition.includes('"requiresApproval": true');
+  });
   const mcpCatalog = section(mcp, 'pub(crate) async fn agent_tool_catalog(', 'pub(crate) async fn validate_agent_tool_call(');
   const permissionUpdate = section(agent, 'async fn save_project_permissions_for_pool(', '\n#[tauri::command]\npub async fn set_project_permissions(');
   const proposal = section(agent, 'async fn propose_project_tool_with_pool(', '\n#[tauri::command]\npub async fn propose_project_tool(');
@@ -122,7 +146,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(agent, 'running_existing_file_update_blocks_write_permission_revocation'),
   'A running existing-file update must hold write permission until its outcome is finalized.');
   requireCheck(has(catalog, 'if permissions.read_access') && has(catalog, 'if permissions.write_access')
-    && has(catalog, '"requiresApproval": true') && !has(catalog, 'terminal.run')
+    && allWriteToolsRequireApproval && !has(catalog, 'terminal.run')
     && !has(catalog, 'mcp.call') && !has(catalog, 'computer.click'),
   'The catalog must filter by project permissions and must not expose shell, MCP or Computer Control.');
 
@@ -334,7 +358,7 @@ if (has(process.argv, '--self-test')) {
     ['accept unknown JSON properties', { ...fixture, agent: fixture.agent.replace('#[serde(rename_all = "camelCase", deny_unknown_fields)]\nstruct GeneratedToolDecision', '#[serde(rename_all = "camelCase")]\nstruct GeneratedToolDecision') }],
     ['allow unknown nested tool arguments', { ...fixture, agent: fixture.agent.replace('if schema.get("additionalProperties") == Some(&Value::Bool(false)) {', 'if false {') }],
     ['expose a shell tool', { ...fixture, agent: fixture.agent.replace('"name": "workspace.create_file"', '"name": "terminal.run"') }],
-    ['skip explicit approval for writes', { ...fixture, agent: fixture.agent.replace('"requiresApproval": true', '"requiresApproval": false') }],
+    ['skip explicit approval for writes', { ...fixture, agent: replaceWithinSection(fixture.agent, 'fn workspace_tool_catalog_for_permissions(', '\nfn computer_agent_tool_catalog(', '"requiresApproval": true', '"requiresApproval": false') }],
     ['remove hash guard from existing-file updates', { ...fixture, agent: fixture.agent.replace('validate_sha256(&parsed.expected_sha256)?;', 'let _ = &parsed.expected_sha256;') }],
     ['remove size bound from existing-file updates', { ...fixture, agent: fixture.agent.replace('if parsed.content.len() > MAX_UPDATE_FILE_BYTES {', 'if false {') }],
     ['remove update-file from the writable catalog', { ...fixture, agent: fixture.agent.replace('"name": "workspace.update_file"', '"name": "workspace.read_file"') }],
