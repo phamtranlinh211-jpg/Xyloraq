@@ -542,8 +542,11 @@ impl QemuDesktopState {
         if !matches!(button.as_str(), "left" | "right" | "middle") {
             return Err("Only left, right and middle guest mouse buttons are supported.".into());
         }
-        let (desktop, width, height) = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, &button, width, height))
+        let (desktop, width, height) =
+            self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || {
+            desktop.click(x, y, &button, width, height)
+        })
             .await
             .map_err(|error| format!("Isolated guest input worker failed: {error}"))?
     }
@@ -564,8 +567,11 @@ impl QemuDesktopState {
         {
             return Err("Guest scroll must be between 1 and 10 wheel steps on either axis.".into());
         }
-        let (desktop, width, height) = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || desktop.scroll(x, y, delta_x, delta_y, width, height))
+        let (desktop, width, height) =
+            self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || {
+            desktop.scroll(x, y, delta_x, delta_y, width, height)
+        })
             .await
             .map_err(|error| format!("Isolated guest scroll worker failed: {error}"))?
     }
@@ -587,8 +593,11 @@ impl QemuDesktopState {
         {
             return Err("Guest text input must contain 1–2000 supported ASCII characters. Unsupported characters were not sent.".into());
         }
-        let (desktop, width, height) = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || desktop.click_and_type(x, y, &value, width, height))
+        let (desktop, width, height) =
+            self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || {
+            desktop.click_and_type(x, y, &value, width, height)
+        })
         .await
         .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
     }
@@ -624,8 +633,11 @@ impl QemuDesktopState {
                     .into(),
             );
         }
-        let (desktop, width, height) = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || desktop.click_and_press_key(x, y, &key, width, height))
+        let (desktop, width, height) =
+            self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || {
+            desktop.click_and_press_key(x, y, &key, width, height)
+        })
         .await
         .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
     }
