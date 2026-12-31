@@ -366,7 +366,7 @@ if (has(process.argv, '--self-test')) {
     ['allow update-file to follow target symlinks', { ...fixture, agent: replaceWithinSection(fixture.agent, 'fn read_update_target(', '\nfn execute_update_file(', 'options.read(true).follow(FollowSymlinks::No);', 'options.read(true);') }],
     ['drop the existing target permission bits on replacement', { ...fixture, agent: fixture.agent.replace('.and_then(|_| staged_file.set_permissions(current_permissions))', '/* permission preservation missing */') }],
     ['stop copying restrictive Unix target mode into the staged file', { ...fixture, agent: fixture.agent.replace('let target_permissions = metadata.permissions();', 'let target_permissions = staged_file.metadata()?.permissions();') }],
-    ['allow update-file to traverse a symlink parent directory', { ...fixture, agent: fixture.agent.replace('open_dir_nofollow(name)', 'open_dir(name)') }],
+    ['allow update-file to traverse a symlink parent directory', { ...fixture, agent: replaceWithinSection(fixture.agent, 'fn open_relative_directory(', '\nfn is_sensitive_path(', 'open_dir_nofollow(name)', 'open_dir(name)') }],
     ['skip the final concurrent-writer hash check', { ...fixture, agent: fixture.agent.replace('before_final_hash_check();', 'let _ = before_final_hash_check;') }],
     ['allow revoking write permission during update', { ...fixture, agent: fixture.agent.replaceAll("'workspace.create_file', 'workspace.update_file'", "'workspace.create_file'") }],
     ['remove write permission check', { ...fixture, agent: fixture.agent.replace('if !permissions.write_access {', 'if false {') }],
