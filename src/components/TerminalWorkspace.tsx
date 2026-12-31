@@ -281,6 +281,13 @@ export default function TerminalWorkspace({
       resolveListenerReady = resolve;
     });
     void listen<TerminalEvent>("terminal-event", ({ payload }) => {
+      // Keep background session tabs accurate even while another PTY is active.
+      if (payload.eventType === "exit") {
+        const nextStatus = payload.message ?? "exited";
+        setTerminalSessions((current) => current.map((item) => item.sessionId === payload.sessionId
+          ? { ...item, status: nextStatus }
+          : item));
+      }
       const currentId = sessionIdRef.current;
       if (currentId === payload.sessionId) {
         handleTerminalEvent(payload);
