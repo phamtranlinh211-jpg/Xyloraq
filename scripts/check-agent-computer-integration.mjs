@@ -33,6 +33,12 @@ function validate(source) {
     "async fn propose_project_tool_with_pool(",
   );
   const observeTool = catalog.slice(catalog.indexOf('"name": "computer.observe"'));
+  const guestToolsAreApprovalGated = ["computer.guest_click", "computer.guest_type_text", "computer.guest_press_key"].every((name) => {
+    const start = catalog.indexOf('"name": "' + name + '"');
+    if (start < 0) return false;
+    const next = catalog.indexOf('"name":', start + 1);
+    return catalog.slice(start, next < 0 ? undefined : next).includes('"requiresApproval": true');
+  });
   const manualApproval = section(source.computer, "pub async fn computer_approve_action(", "#[cfg(windows)]\nfn validate_action_coordinates");
   const observeBroker = section(
     source.computer,
@@ -116,6 +122,7 @@ function validate(source) {
       && catalog.includes('"name": "computer.guest_type_text"')
       && catalog.includes('"name": "computer.guest_press_key"')
       && catalog.includes("single-use and expires after 60 seconds")
+      && guestToolsAreApprovalGated
       && catalog.includes('"additionalProperties":false')
       && catalog.includes('does not move the user\'s pointer')
       && catalog.includes('does not inject mouse or keyboard input'),
@@ -317,15 +324,9 @@ if (process.argv.includes("--self-test")) {
     }],
     ["remove explicit approval from guest input tools", {
       ...source,
-      agent: replaceInSection(
-        source.agent,
-        "fn computer_agent_tool_catalog()",
-        "async fn propose_project_tool_with_pool(",
-        '"name": "computer.guest_click",\n            "description"',
-        '"name": "computer.guest_click",\n            "description"',
-      ).replace(
-        '"name": "computer.guest_type_text",\n            "description"',
-        '"name": "computer.guest_type_text",\n            "requiresApproval": false,\n            "description"',
+      agent: source.agent.replace(
+        /("name": "computer\\.guest_type_text",[\\s\\S]*?"requiresApproval": )true/,
+        "$1false",
       ),
     }],
     ["remove approval from the observation tool", {
