@@ -1,0 +1,399 @@
+//! QEMU-backed isolated desktop transport.
+//!
+//! The guest is a separate virtual machine. All pointer events are sent over
+//! QMP stdio and all frames are captured from the guest framebuffer. This
+//! module deliberately has no Win32 SendInput, host-window, clipboard, shared
+//! folder, or host-desktop fallback path.
+use std::{
+    fs,
+    io::{BufRead, BufReader, Read, Write},
+    path::{Path, PathBuf},
+    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    sync::Mutex,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+use serde_json::{json, Value};
+
+const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
+const MAX_FRAME_PIXELS: u64 = 16_000_000;
+const QMP_LINE_LIMIT: usize = 1024 * 1024;
+
+#[derive(Debug, Clone)]
+pub(crate) struct QemuDesktopConfig {
+    pub executable: PathBuf,
+    pub disk_image: PathBuf,
+    pub memory_mib: u32,
+    pub cpu_count: u8,
+}
+
+impl QemuDesktopConfig {
+    pub(crate) fn validate(&self) -> Result<(), String> {
+        if !self.executable.is_file() {
+            return Err("The configured QEMU executable does not exist.".into());
+        }
+        if !self.disk_image.is_file() {
+            return Err("The configured isolated VM disk image does not exist.".into());
+        }
+        if self.memory_mib < 2048 || self.memory_mib > 16384 {
+            return Err("Isolated VM memory must be between 2048 and 16384 MiB.".into());
+        }
+        if !(2..=16).contains(&self.cpu_count) {
+            return Err("Isolated VM CPU count must be between 2 and 16.".into());
+        }
+        if self.disk_image.to_string_lossy().contains(',') {
+            return Err("The VM disk path cannot contain a comma.".into());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct GuestFrame {
+    pub width: u32,
+    pub height: u32,
+    pub png: Vec<u8>,
+}
+
+struct QmpSession {
+    child: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+    next_id: u64,
+    frame_path: PathBuf,
+    last_dimensions: Option<(u32, u32)>,
+}
+
+impl QmpSession {
+    fn launch(config: &QemuDesktopConfig) -> Result<Self, String> {
+        config.validate()?;
+        let frame_path = std::env::temp_dir().join(format!(
+            "xyloraq-guest-frame-{}.ppm",
+            std::process::id()
+        ));
+
+        let drive = format!(
+            "file={},format=qcow2,if=ide",
+            config.disk_image.to_string_lossy()
+        );
+        let mut child = Command::new(&config.executable)
+            .arg("-machine")
+            .arg("pc,accel=whpx")
+            .arg("-cpu")
+            .arg("max")
+            .arg("-smp")
+            .arg(config.cpu_count.to_string())
+            .arg("-m")
+            .arg(config.memory_mib.to_string())
+            .arg("-drive")
+            .arg(drive)
+            .arg("-snapshot")
+            .arg("-vga")
+            .arg("std")
+            .arg("-display")
+            .arg("none")
+            .arg("-no-reboot")
+            .arg("-name")
+            .arg("Xyloraq-Isolated-Desktop")
+            .arg("-qmp")
+            .arg("stdio")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|error| format!("Could not start the isolated QEMU VM: {error}"))?;
+
+        let input = child
+            .stdin
+            .take()
+            .ok_or_else(|| "QEMU did not expose its QMP input stream.".to_string())?;
+        let output = child
+            .stdout
+            .take()
+            .ok_or_else(|| "QEMU did not expose its QMP output stream.".to_string())?;
+        let mut session = Self {
+            child,
+            input,
+            output: BufReader::new(output),
+            next_id: 1,
+            frame_path,
+            last_dimensions: None,
+        };
+
+        let greeting = session.read_qmp_message()?;
+        if greeting.get("QMP").is_none() {
+            return Err("QEMU returned an invalid QMP greeting.".into());
+        }
+        session.execute("qmp_capabilities", json!({}))?;
+        Ok(session)
+    }
+
+    fn read_qmp_message(&mut self) -> Result<Value, String> {
+        let mut line = String::new();
+        let bytes = self
+            .output
+            .take(QMP_LINE_LIMIT as u64)
+            .read_line(&mut line)
+            .map_err(|error| format!("Could not read QEMU monitor response: {error}"))?;
+        if bytes == 0 {
+            return Err("The isolated QEMU monitor closed its output stream.".into());
+        }
+        if bytes >= QMP_LINE_LIMIT {
+            return Err("QEMU returned an oversized monitor response.".into());
+        }
+        serde_json::from_str(&line)
+            .map_err(|error| format!("QEMU returned invalid monitor JSON: {error}"))
+    }
+
+    fn execute(&mut self, command: &str, arguments: Value) -> Result<Value, String> {
+        let id = self.next_id;
+        self.next_id = self.next_id.saturating_add(1);
+        let request = json!({ "execute": command, "arguments": arguments, "id": id });
+        serde_json::to_writer(&mut self.input, &request)
+            .map_err(|error| format!("Could not encode QEMU monitor command: {error}"))?;
+        self.input
+            .write_all(b"\n")
+            .and_then(|_| self.input.flush())
+            .map_err(|error| format!("Could not send QEMU monitor command: {error}"))?;
+
+        loop {
+            let response = self.read_qmp_message()?;
+            if response.get("id").and_then(Value::as_u64) != Some(id) {
+                // QMP events may be interleaved with command responses.
+                if response.get("event").is_some() {
+                    continue;
+                }
+                return Err("QEMU monitor response did not match the active command.".into());
+            }
+            if let Some(error) = response.get("error") {
+                return Err(format!("QEMU monitor rejected {command}: {error}"));
+            }
+            return Ok(response.get("return").cloned().unwrap_or(Value::Null));
+        }
+    }
+
+    fn capture_frame(&mut self) -> Result<GuestFrame, String> {
+        let path = self.frame_path.to_string_lossy().to_string();
+        self.execute("screendump", json!({ "filename": path, "format": "ppm" }))?;
+        let metadata = fs::metadata(&self.frame_path)
+            .map_err(|error| format!("QEMU did not create a guest screen frame: {error}"))?;
+        if metadata.len() == 0 || metadata.len() as usize > MAX_FRAME_BYTES {
+            let _ = fs::remove_file(&self.frame_path);
+            return Err("The guest screen frame is empty or exceeds the size limit.".into());
+        }
+        let bytes = fs::read(&self.frame_path)
+            .map_err(|error| format!("Could not read the isolated guest frame: {error}"))?;
+        let _ = fs::remove_file(&self.frame_path);
+        let (width, height, rgb) = parse_ppm(&bytes)?;
+        let png = encode_png(width, height, rgb)?;
+        self.last_dimensions = Some((width, height));
+        Ok(GuestFrame { width, height, png })
+    }
+
+    fn click(&mut self, x: u32, y: u32, button: &str) -> Result<(), String> {
+        if !matches!(button, "left" | "right" | "middle") {
+            return Err("Only left, right and middle guest mouse buttons are supported.".into());
+        }
+        // Refresh guest geometry immediately before dispatch; coordinates are
+        // never interpreted in host screen space.
+        let frame = self.capture_frame()?;
+        if x >= frame.width || y >= frame.height {
+            return Err("The requested point is outside the isolated guest display.".into());
+        }
+        let abs_x = ((u64::from(x) * 32767) / u64::from(frame.width.saturating_sub(1).max(1))) as i32;
+        let abs_y = ((u64::from(y) * 32767) / u64::from(frame.height.saturating_sub(1).max(1))) as i32;
+        self.execute(
+            "input-send-event",
+            json!({
+                "events": [
+                    { "type": "abs", "data": { "axis": "x", "value": abs_x } },
+                    { "type": "abs", "data": { "axis": "y", "value": abs_y } },
+                    { "type": "btn", "data": { "down": true, "button": button } },
+                    { "type": "btn", "data": { "down": false, "button": button } }
+                ]
+            }),
+        )?;
+        Ok(())
+    }
+
+    fn shutdown(&mut self) {
+        let _ = self.execute("quit", json!({}));
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        loop {
+            match self.child.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                _ => {
+                    let _ = self.child.kill();
+                    let _ = self.child.wait();
+                    break;
+                }
+            }
+        }
+        let _ = fs::remove_file(&self.frame_path);
+    }
+}
+
+impl Drop for QmpSession {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+/// A managed QEMU guest. Its QMP transport is the only input channel exposed
+/// by this provider; the host desktop is never used for pointer dispatch.
+pub(crate) struct QemuDesktop {
+    session: Mutex<QmpSession>,
+}
+
+impl QemuDesktop {
+    pub(crate) fn launch(config: &QemuDesktopConfig) -> Result<Self, String> {
+        Ok(Self {
+            session: Mutex::new(QmpSession::launch(config)?),
+        })
+    }
+
+    pub(crate) fn capture(&self) -> Result<GuestFrame, String> {
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .capture_frame()
+    }
+
+    pub(crate) fn click(&self, x: u32, y: u32, button: &str) -> Result<(), String> {
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .click(x, y, button)
+    }
+
+    pub(crate) fn is_running(&self) -> bool {
+        self.session
+            .lock()
+            .ok()
+            .and_then(|mut session| session.child.try_wait().ok())
+            .is_some_and(|status| status.is_none())
+    }
+
+    pub(crate) fn shutdown(&self) {
+        if let Ok(mut session) = self.session.lock() {
+            session.shutdown();
+        }
+    }
+}
+
+fn parse_ppm(bytes: &[u8]) -> Result<(u32, u32, &[u8]), String> {
+    let mut cursor = 0usize;
+    let magic = ppm_token(bytes, &mut cursor)?;
+    if magic != b"P6" {
+        return Err("QEMU guest frame is not a binary PPM image.".into());
+    }
+    let width = parse_ppm_number(ppm_token(bytes, &mut cursor)?)?;
+    let height = parse_ppm_number(ppm_token(bytes, &mut cursor)?)?;
+    let max_value = parse_ppm_number(ppm_token(bytes, &mut cursor)?)?;
+    if width == 0 || height == 0 || max_value != 255 {
+        return Err("QEMU guest frame has unsupported dimensions or color depth.".into());
+    }
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels > MAX_FRAME_PIXELS {
+        return Err("QEMU guest frame exceeds the pixel limit.".into());
+    }
+    // The final token is followed by one whitespace separator before pixel data.
+    if cursor >= bytes.len() || !bytes[cursor].is_ascii_whitespace() {
+        return Err("QEMU guest frame has an invalid PPM header separator.".into());
+    }
+    cursor += 1;
+    let expected = pixels as usize * 3;
+    if bytes.len().saturating_sub(cursor) != expected {
+        return Err("QEMU guest frame pixel data has an unexpected length.".into());
+    }
+    Ok((width, height, &bytes[cursor..]))
+}
+
+fn ppm_token<'a>(bytes: &'a [u8], cursor: &mut usize) -> Result<&'a [u8], String> {
+    loop {
+        while *cursor < bytes.len() && bytes[*cursor].is_ascii_whitespace() {
+            *cursor += 1;
+        }
+        if *cursor < bytes.len() && bytes[*cursor] == b'#' {
+            while *cursor < bytes.len() && bytes[*cursor] != b'\n' {
+                *cursor += 1;
+            }
+            continue;
+        }
+        break;
+    }
+    let start = *cursor;
+    while *cursor < bytes.len()
+        && !bytes[*cursor].is_ascii_whitespace()
+        && bytes[*cursor] != b'#'
+    {
+        *cursor += 1;
+    }
+    if start == *cursor {
+        return Err("QEMU guest frame has an incomplete PPM header.".into());
+    }
+    Ok(&bytes[start..*cursor])
+}
+
+fn parse_ppm_number(token: &[u8]) -> Result<u32, String> {
+    let value = std::str::from_utf8(token)
+        .map_err(|_| "QEMU guest frame contains an invalid PPM number.".to_string())?;
+    value
+        .parse::<u32>()
+        .map_err(|_| "QEMU guest frame contains an invalid PPM number.".to_string())
+}
+
+fn encode_png(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, String> {
+    let mut output = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut output, width, height);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|error| format!("Could not encode isolated guest frame: {error}"))?;
+        writer
+            .write_image_data(rgb)
+            .map_err(|error| format!("Could not encode isolated guest pixels: {error}"))?;
+    }
+    Ok(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_ppm, QemuDesktopConfig};
+    use std::path::PathBuf;
+
+    #[test]
+    fn parses_binary_ppm_guest_frames() {
+        let frame = b"P6\n2 1\n255\n\x01\x02\x03\x04\x05\x06";
+        let (width, height, pixels) = parse_ppm(frame).expect("valid PPM should parse");
+        assert_eq!((width, height), (2, 1));
+        assert_eq!(pixels, b"\x01\x02\x03\x04\x05\x06");
+    }
+
+    #[test]
+    fn rejects_ppm_frames_with_trailing_or_missing_pixels() {
+        assert!(parse_ppm(b"P6\n1 1\n255\n\x00\x00").is_err());
+        assert!(parse_ppm(b"P6\n1 1\n255\n\x00\x00\x00x").is_err());
+    }
+
+    #[test]
+    fn rejects_oversized_guest_frame_dimensions() {
+        assert!(parse_ppm(b"P6\n5000 5000\n255\n").is_err());
+    }
+
+    #[test]
+    fn validates_qemu_vm_resource_limits_before_launch() {
+        let config = QemuDesktopConfig {
+            executable: PathBuf::from("missing-qemu.exe"),
+            disk_image: PathBuf::from("missing-guest.qcow2"),
+            memory_mib: 1024,
+            cpu_count: 1,
+        };
+        assert!(config.validate().is_err());
+    }
+}
