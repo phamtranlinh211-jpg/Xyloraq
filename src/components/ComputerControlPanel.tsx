@@ -114,7 +114,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     void invoke("fetch_provider_models", { provider: account.provider, accountId: account.id })
       .then((models) => {
         if (!active) return;
-        const usable = models.filter((model) => model.capabilities.textInput !== false && model.capabilities.textOutput !== false);
+        const usable = models.filter((model) => model.capabilities.textInput !== false && model.capabilities.textOutput !== false && model.capabilities.vision === true);
         setAnalysisModels(usable);
         setAnalysisModel((current) => usable.some((model) => model.id === current) ? current : (usable[0]?.id ?? ""));
       })
@@ -394,24 +394,24 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
             )}
             {capture && <div className="computer-image-meta"><span>{capture.width} × {capture.height}px</span><span>Virtual origin ({capture.originX}, {capture.originY})</span><span>{new Date(capture.capturedAt).toLocaleTimeString()}</span></div>}
             {tree && <div className="computer-analysis-panel">
-              <div className="computer-card-heading"><div><span className="computer-card-icon"><Eye size={15} /></span><div><strong>AI desktop analysis</strong><small>Read-only analysis of accessible UI elements</small></div></div></div>
-              <label>What should the AI inspect?<textarea value={analysisObjective} maxLength={2000} rows={2} onChange={(event) => setAnalysisObjective(event.target.value)} placeholder="e.g. Find the save button and explain which form is open." disabled={busy !== "" || stopping} /></label>
+              <div className="computer-card-heading"><div><span className="computer-card-icon"><Eye size={15} /></span><div><strong>AI desktop analysis</strong><small>Vision analysis of screenshot + accessibility UI tree</small></div></div></div>
+              <label>What should the AI inspect?<textarea value={analysisObjective} maxLength={2000} rows={2} onChange={(event) => setAnalysisObjective(event.target.value)} placeholder="e.g. Identify the active application and locate the Save button." disabled={busy !== "" || stopping} /></label>
               <label>Provider account<select value={analysisAccountId} onChange={(event) => setAnalysisAccountId(event.target.value)} disabled={busy !== "" || stopping}><option value="">Select a configured account</option>{providerAccounts.map((account) => <option key={account.id} value={account.id}>{account.label} · {account.provider}</option>)}</select></label>
               <label>Model<select value={analysisModel} onChange={(event) => setAnalysisModel(event.target.value)} disabled={!analysisAccountId || busy !== "" || stopping}><option value="">Select a model</option>{analysisModels.map((model) => <option key={model.id} value={model.id}>{model.name} ({model.id})</option>)}</select></label>
-              <button className="primary-button" type="button" disabled={!canControl || !analysisObjective.trim() || !analysisAccountId || !analysisModel || busy !== "" || stopping} onClick={() => {
+              <button className="primary-button" type="button" disabled={!canControl || !capture || !analysisObjective.trim() || !analysisAccountId || !analysisModel || busy !== "" || stopping} onClick={() => {
                 const account = providerAccounts.find((item) => item.id === analysisAccountId);
-                if (!account || !tree) return;
+                if (!account || !tree || !capture) return;
                 const epoch = observationEpochRef.current;
                 const controlEpoch = controlEpochRef.current;
                 setBusy("analyze");
                 setAnalysisResult("");
-                void invoke("computer_analyze_ui_tree", { objective: analysisObjective.trim(), provider: account.provider, accountId: account.id, model: analysisModel, uiTree: tree })
+                void invoke("computer_analyze_desktop_vision", { objective: analysisObjective.trim(), provider: account.provider, accountId: account.id, model: analysisModel, uiTree: tree, screenshotDataUrl: capture?.dataUrl ?? "" })
                   .then((result) => { if (epoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) setAnalysisResult(result); })
                   .catch((error) => { if (epoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) onToast(`Desktop analysis failed: ${errorMessage(error)}`); })
                   .finally(() => setBusy(""));
               }}>{busy === "analyze" ? "Analyzing…" : "Analyze desktop"}</button>
               {analysisResult && <div className="computer-analysis-result" role="region" aria-label="AI desktop analysis"><pre>{analysisResult}</pre><small>Advisory only. No desktop action was executed.</small></div>}
-              <small>The UI tree is sent to the selected provider for this request. Password/hidden-value labels are redacted. The screenshot is not sent, so the model cannot visually inspect pixels.</small>
+              <small>The UI tree is sent to the selected provider for this request. Password/hidden-value labels are redacted. The screenshot and redacted UI tree are sent to the selected vision-capable provider for this request.</small>
             </div>}
           </section>
 
