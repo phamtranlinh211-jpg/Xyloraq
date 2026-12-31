@@ -465,33 +465,37 @@ async fn computer_analyze_ui_tree(
     provider: String,
     account_id: String,
     model: String,
-    ui_tree: computer::UiTreeSnapshot,
+    ui_tree: serde_json::Value,
 ) -> Result<String, String> {
     let objective = objective.trim();
     if objective.is_empty() || objective.len() > 2_000 {
         return Err("Enter an objective between 1 and 2,000 characters.".to_string());
     }
-    if ui_tree.items.len() > 2_000 {
+    let items = ui_tree.get("items").and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "The desktop UI snapshot is invalid.".to_string())?;
+    if items.len() > 2_000 {
         return Err("The UI snapshot is too large to analyze safely.".to_string());
     }
-    let safe_items: Vec<_> = ui_tree.items.iter().map(|item| {
+    let safe_items: Vec<_> = items.iter().map(|item| {
+        let hidden = item.get("password").and_then(serde_json::Value::as_bool).unwrap_or(false)
+            || item.get("valueHidden").and_then(serde_json::Value::as_bool).unwrap_or(false);
         serde_json::json!({
-            "depth": item.depth,
-            "name": if item.password || item.value_hidden { "[REDACTED]" } else { item.name.as_str() },
-            "controlType": item.control_type,
-            "className": item.class_name,
-            "automationId": item.automation_id,
-            "bounds": [item.left, item.top, item.right, item.bottom],
-            "enabled": item.enabled,
-            "offscreen": item.offscreen,
-            "password": item.password,
-            "valueHidden": item.value_hidden
+            "depth": item.get("depth"),
+            "name": if hidden { serde_json::json!("[REDACTED]") } else { item.get("name").cloned().unwrap_or(serde_json::Value::Null) },
+            "controlType": item.get("controlType"),
+            "className": item.get("className"),
+            "automationId": item.get("automationId"),
+            "bounds": [item.get("left"), item.get("top"), item.get("right"), item.get("bottom")],
+            "enabled": item.get("enabled"),
+            "offscreen": item.get("offscreen"),
+            "password": item.get("password"),
+            "valueHidden": item.get("valueHidden")
         })
     }).collect();
     let snapshot = serde_json::json!({
-        "capturedAt": ui_tree.captured_at,
-        "itemCount": ui_tree.item_count,
-        "truncated": ui_tree.truncated,
+        "capturedAt": ui_tree.get("capturedAt"),
+        "itemCount": ui_tree.get("itemCount"),
+        "truncated": ui_tree.get("truncated"),
         "items": safe_items
     });
     let prompt = format!(
