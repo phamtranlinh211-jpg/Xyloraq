@@ -407,11 +407,7 @@ fn worker_loop(
 mod tests {
     use super::{runtime_job_may_start, MouseRuntime};
     use std::{
-        sync::{
-            atomic::AtomicBool,
-            mpsc,
-            Arc,
-        },
+        sync::{atomic::AtomicBool, mpsc, Arc},
         thread,
         time::{Duration, Instant},
     };
