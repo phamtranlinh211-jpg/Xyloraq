@@ -30,6 +30,14 @@ This section supersedes older status statements below when they conflict. Histor
 - [x] Startup recovery is performed after database migrations and before the native database pool is exposed; backup/restore validates SQLite integrity, foreign keys and migration checksums, and retains rollback validation/quarantine paths. MCP separately reconciles interrupted approvals/tool calls and does not replay uncertain calls.
 - [!] These are source findings, not proof against Windows races, reparse-point edge cases, runtime deadlocks or process-tree behavior. No new source defect is claimed from this pass.
 
+### Source audit continuation — 31/12/2026
+
+- [x] Reviewed `src/components/TerminalWorkspace.tsx`: event subscription precedes session listing/snapshot replay; output is merged by byte sequence, stale/duplicate chunks are skipped, and events arriving during restore/switch are buffered before live routing. Session switching and project-check requests use request/session identity guards.
+- [x] Reviewed `src/lib/useChatStreaming.ts` and `src/lib/useConversationActions.ts`: user/assistant messages are persisted before provider dispatch; assistant writes are serialized per message; stream listeners are request-ID scoped and cleaned up; final/error/cancel states are persisted; conversation switching cancels the active request before loading.
+- [x] Reviewed `src-tauri/src/devtools.rs`: Git diagnostics use a fixed operation allowlist; project scripts require expiring explicit approval; output and runtime are bounded; Windows project checks use Job Objects with kill-on-close; provider-key environment variables are excluded.
+- [!] No reproducible source defect confirmed in these paths. Remaining risks are Windows runtime races and native process/filesystem behavior, not proven defects; do not apply speculative changes.
+- [ ] Add targeted Windows regression coverage for terminal working-directory reparse-point replacement between validation and spawn, plus process-tree cleanup when parent shells exit while descendants retain PTY handles. Existing Linux symlink coverage does not prove Windows reparse-point behavior.
+
 ### Audit execution order
 1. [x] Reconcile the current status with actual CI evidence and identify stale/contradictory historical checklist entries.
 2. [ ] Continue source audit of security-sensitive native commands, Agent execution/approval state transitions, filesystem boundaries and recovery behavior.
