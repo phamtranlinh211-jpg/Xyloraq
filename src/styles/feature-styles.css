@@ -861,6 +861,10 @@
 .computer-viewer-viewport .computer-image-wrap { cursor: crosshair; }
 .computer-viewer-pointer { position: absolute; z-index: 4; width: 13px; height: 13px; transform: translate(-50%, -50%); border: 1px solid #fff; border-radius: 50%; background: rgba(35, 130, 245, .45); box-shadow: 0 0 0 1px rgba(0,0,0,.7); pointer-events: none; }
 .computer-ui-bound { position: absolute; z-index: 2; min-width: 2px; min-height: 2px; padding: 0; border: 1px solid rgba(65, 165, 255, .82); border-radius: 2px; background: rgba(40, 130, 235, .09); cursor: crosshair; }
+.computer-ui-bound { transition: border-color var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard); }
+.computer-ui-bound-action { border-color: rgba(55, 205, 150, .9); background: rgba(35, 190, 130, .10); }
+.computer-ui-bound-text { border-color: rgba(190, 150, 255, .8); background: rgba(150, 110, 230, .08); }
+.computer-ui-bound-structure { border-color: rgba(90, 165, 245, .68); background: rgba(40, 130, 235, .05); }
 .computer-ui-bound:hover, .computer-ui-bound.selected { border: 2px solid var(--status-warning-foreground); background: rgba(255, 185, 55, .2); box-shadow: 0 0 0 1px rgba(0,0,0,.3); }
 .computer-ui-bound:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .computer-ui-bound-label { position: absolute; left: -1px; bottom: calc(100% + 3px); max-width: min(260px, 40vw); overflow: hidden; padding: 4px 6px; border: 1px solid var(--status-warning-foreground); border-radius: 5px; background: var(--surface); color: var(--text-strong); font: 700 10px/1.35 var(--font-family-sans); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; box-shadow: var(--elevation-overlay); }
