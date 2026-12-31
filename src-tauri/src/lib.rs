@@ -10,7 +10,7 @@ mod storage;
 mod terminal;
 mod workspace;
 
-use std::{collections::HashMap, sync::Mutex, time::Instant};
+use std::{collections::{HashMap, HashSet}, sync::Mutex, time::Instant};
 use uuid::Uuid;
 
 use serde::{Deserialize, Serialize};
@@ -38,6 +38,7 @@ fn shutdown_native_resources(app_handle: &tauri::AppHandle) {
 struct ProviderState {
     http: reqwest::Client,
     active_requests: Mutex<HashMap<String, CancellationToken>>,
+    cancelled_vision_requests: Mutex<HashSet<String>>,
 }
 
 impl ProviderState {
@@ -45,6 +46,7 @@ impl ProviderState {
         Ok(Self {
             http: openai::build_http_client()?,
             active_requests: Mutex::new(HashMap::new()),
+            cancelled_vision_requests: Mutex::new(HashSet::new()),
         })
     }
 }
@@ -618,10 +620,18 @@ async fn computer_analyze_desktop_vision(
     );
     let cancellation = CancellationToken::new();
     {
+        // Keep lock ordering consistent with cancel_provider_request (active,
+        // then cancelled) so a Stop arriving just before command registration
+        // is remembered instead of being lost.
         let mut active = provider_state.active_requests.lock()
             .map_err(|_| "The provider request registry is unavailable.".to_string())?;
         if active.contains_key(&request_id) {
             return Err("A desktop vision request with this ID is already running.".to_string());
+        }
+        let mut cancelled = provider_state.cancelled_vision_requests.lock()
+            .map_err(|_| "The vision cancellation registry is unavailable.".to_string())?;
+        if cancelled.remove(&request_id) {
+            return Err("Desktop vision analysis was cancelled before it started.".to_string());
         }
         active.insert(request_id.clone(), cancellation.clone());
     }
@@ -715,6 +725,18 @@ fn cancel_provider_request(
         .map_err(|_| "The provider request registry is unavailable.".to_string())?;
     if let Some(token) = active.get(&request_id) {
         token.cancel();
+        return Ok(true);
+    }
+    if request_id.starts_with("desktop-vision-") {
+        let mut cancelled = state.cancelled_vision_requests.lock()
+            .map_err(|_| "The vision cancellation registry is unavailable.".to_string())?;
+        // Bound tombstones in case a frontend command was never dispatched.
+        if cancelled.len() >= 128 {
+            if let Some(stale) = cancelled.iter().next().cloned() {
+                cancelled.remove(&stale);
+            }
+        }
+        cancelled.insert(request_id);
         Ok(true)
     } else {
         Ok(false)
