@@ -73,12 +73,15 @@ function validate(source) {
     "Click coordinates must support the full signed Windows virtual-desktop coordinate range.",
   );
   requireCheck(
-    proposal.includes("computer_state.is_some_and(crate::computer::agent_control_is_enabled)")
+    proposal.includes("let computer_catalog_generation =")
+      && proposal.includes("computer_state.and_then(crate::computer::agent_control_generation)")
+      && proposal.includes("if computer_catalog_generation.is_some()")
       && proposal.includes("tools.extend(computer_agent_tool_catalog())"),
     "The Agent may only advertise Computer Control tools when the live native control state is enabled.",
   );
   requireCheck(
-    proposal.includes("agent_control_generation(state)")
+    proposal.includes("computer_catalog_generation")
+      && proposal.includes("catalog_generation == current_generation")
       && proposal.includes('"controlGeneration": control_generation')
       && proposal.includes('"arguments": arguments'),
     "Computer Control proposals must bind their exact arguments to the live control generation.",
@@ -173,8 +176,8 @@ if (process.argv.includes("--self-test")) {
     ["advertise Computer Control while disabled", {
       ...source,
       agent: source.agent.replace(
-        "if computer_state.is_some_and(crate::computer::agent_control_is_enabled)",
-        "if true",
+        "computer_state.and_then(crate::computer::agent_control_generation)",
+        "Some(0)",
       ),
     }],
     ["remove approval from the observation tool", {
@@ -252,6 +255,13 @@ if (process.argv.includes("--self-test")) {
       computer: source.computer.replaceAll(
         "validate_control_generation(state, expected_generation)?;",
         "ensure_enabled(state)?;",
+      ),
+    }],
+    ["accept a generation that changed while the model request was in flight", {
+      ...source,
+      agent: source.agent.replace(
+        "catalog_generation == current_generation",
+        "true",
       ),
     }],
     ["accept a stale generation while creating an approved proposal", {
