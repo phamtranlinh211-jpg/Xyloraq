@@ -261,23 +261,6 @@ function isWin32Coordinate(value: unknown): value is number {
     && value <= 2147483647;
 }
 
-function isAgentComputerClickTarget(value: unknown): boolean {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const target = value as Record<string, unknown>;
-  const role = typeof target.controlType === "string" ? target.controlType.trim().toLowerCase() : "";
-  return typeof target.name === "string"
-    && target.name.trim().length > 0
-    && target.name.length <= 160
-    && ["button", "check box", "radio button", "menu item", "tab item", "hyperlink"].includes(role)
-    && isWin32Coordinate(target.left)
-    && isWin32Coordinate(target.top)
-    && isWin32Coordinate(target.right)
-    && isWin32Coordinate(target.bottom)
-    && target.right > target.left
-    && target.bottom > target.top
-    && Object.keys(target).length === 6;
-}
-
 function isAgentComputerUiaTarget(value: unknown, allowEdit: boolean): boolean {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const target = value as Record<string, unknown>;
