@@ -6,6 +6,21 @@ import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/ag
 import { errorText } from "../lib/errorText";
 import type { AiModel } from "../lib/types";
 
+function formatApprovalDetails(toolName: string, argumentsJson: string): string {
+  try {
+    const args = JSON.parse(argumentsJson) as Record<string, unknown>;
+    if (toolName === "terminal.run_command") {
+      return JSON.stringify({
+        command: typeof args.command === "string" ? args.command : "[invalid command]",
+        timeoutSeconds: args.timeoutSeconds ?? 60,
+      }, null, 2);
+    }
+    return JSON.stringify(args, null, 2);
+  } catch {
+    return "The stored approval arguments could not be parsed. Do not approve this action.";
+  }
+}
+
 function formatExecutionResult(toolName: string, resultJson: string): string {
   try {
     const result = JSON.parse(resultJson) as Record<string, unknown>;
@@ -182,7 +197,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
           </div>)}
         </div>}
         {detail.approvals.filter((item) => item.status === "pending").map((approval) => <div className="agent-chat-approval" key={approval.id}>
-          <strong>{approval.summary}</strong><small>{approval.toolName}</small>
+          <strong>{approval.summary}</strong><small>{approval.toolName}</small><pre>{formatApprovalDetails(approval.toolName, approval.argumentsJson)}</pre>
           <div><button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, true, approval.toolExecutionId)}>Approve</button>
             <button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, false, approval.toolExecutionId)}>Reject</button></div>
         </div>)}
