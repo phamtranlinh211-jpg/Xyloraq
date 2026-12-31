@@ -4164,8 +4164,15 @@ pub(crate) async fn run_agent_batch(
     .flatten();
     let (event_status, event_message, event_turn, event_actions) = persisted_run
         .as_ref()
-        .map(|(status, message, turn, actions)| (status.as_str(), message.as_str(), *turn, *actions))
-        .unwrap_or((&final_status, &final_message, current_turn, actions_completed));
+        .map(|(status, message, turn, actions)| {
+            (status.as_str(), message.as_str(), *turn, *actions)
+        })
+        .unwrap_or((
+            &final_status,
+            &final_message,
+            current_turn,
+            actions_completed,
+        ));
     emit_agent_run_event(
         &app,
         &run_id,
@@ -7366,29 +7373,50 @@ mod tests {
         sqlx::query("INSERT INTO tool_approvals (id, task_id, tool_execution_id, summary, status, created_at) VALUES ('pause-approval', 'pause-task', 'pause-execution', 'Create file', 'pending', ?)")
             .bind(now).execute(pool).await.expect("approval should insert");
 
-        assert!(pause_agent_task_with_pool(pool, "pause-task", now).await.is_err());
-        let unchanged_task: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = 'pause-task'")
-            .fetch_one(pool).await.expect("task status should load");
-        let unchanged_approval: String = sqlx::query_scalar("SELECT status FROM tool_approvals WHERE id = 'pause-approval'")
-            .fetch_one(pool).await.expect("approval status should load");
+        assert!(pause_agent_task_with_pool(pool, "pause-task", now)
+            .await
+            .is_err());
+        let unchanged_task: String =
+            sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = 'pause-task'")
+                .fetch_one(pool)
+                .await
+                .expect("task status should load");
+        let unchanged_approval: String =
+            sqlx::query_scalar("SELECT status FROM tool_approvals WHERE id = 'pause-approval'")
+                .fetch_one(pool)
+                .await
+                .expect("approval status should load");
         assert_eq!(unchanged_task, "running");
         assert_eq!(unchanged_approval, "pending");
-        let unchanged_run: String = sqlx::query_scalar("SELECT status FROM agent_runs WHERE id = 'pause-run'")
-            .fetch_one(pool).await.expect("run status should load");
+        let unchanged_run: String =
+            sqlx::query_scalar("SELECT status FROM agent_runs WHERE id = 'pause-run'")
+                .fetch_one(pool)
+                .await
+                .expect("run status should load");
         assert_eq!(unchanged_run, "running");
 
         sqlx::query("UPDATE tool_approvals SET status = 'denied' WHERE id = 'pause-approval'")
-            .execute(pool).await.expect("approval should be resolved");
+            .execute(pool)
+            .await
+            .expect("approval should be resolved");
         sqlx::query("UPDATE tool_executions SET status = 'denied' WHERE id = 'pause-execution'")
-            .execute(pool).await.expect("execution should be resolved");
+            .execute(pool)
+            .await
+            .expect("execution should be resolved");
         pause_agent_task_with_pool(pool, "pause-task", now + 1)
             .await
             .expect("resolved task should pause");
-        let paused_task: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = 'pause-task'")
-            .fetch_one(pool).await.expect("paused task status should load");
+        let paused_task: String =
+            sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = 'pause-task'")
+                .fetch_one(pool)
+                .await
+                .expect("paused task status should load");
         assert_eq!(paused_task, "paused");
-        let paused_run: String = sqlx::query_scalar("SELECT status FROM agent_runs WHERE id = 'pause-run'")
-            .fetch_one(pool).await.expect("paused run status should load");
+        let paused_run: String =
+            sqlx::query_scalar("SELECT status FROM agent_runs WHERE id = 'pause-run'")
+                .fetch_one(pool)
+                .await
+                .expect("paused run status should load");
         assert_eq!(paused_run, "paused");
 
         pool.close().await;
