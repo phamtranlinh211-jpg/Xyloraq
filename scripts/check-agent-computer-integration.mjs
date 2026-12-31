@@ -156,7 +156,11 @@ function validate(source) {
       && source.computer.includes("fn agent_target_matches_current_item(")
       && source.computer.includes("let current_tree = inspect_ui_tree_impl()?;")
       && source.computer.includes("agent_target_matches_current_item(item, target, x, y, desktop)")
-      && source.computer.includes("observations.remove(task_id);"),
+      && source.computer.includes("observations.remove(task_id);")
+      && source.computer.includes(".div_euclid(2)")
+      && source.computer.includes("fn agent_click_center_matches_floor_rounding_for_negative_virtual_coordinates")
+      && source.computer.includes("fn agent_click_must_match_the_current_task_observation_and_center")
+      && source.computer.includes("fn current_ui_automation_must_still_match_the_approved_control"),
     "Click must consume one fresh task observation and revalidate the exact allowlisted UI control inside the native dispatch gate.",
   );
   requireCheck(
@@ -353,10 +357,11 @@ if (process.argv.includes("--self-test")) {
       frontend: source.frontend.replace(
         "isAgentComputerClickTarget(args.target)",
         "true",
-      ).replace(
-        "args.observationId",
-        "typeof args.observationId === "string"",
       ),
+    }],
+    ["round a negative virtual-desktop center toward zero", {
+      ...source,
+      computer: source.computer.replace(".div_euclid(2)", "/ 2"),
     }],
   ];
 
