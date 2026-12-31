@@ -709,7 +709,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                       {getComputerApprovalDisclosure(approval) && <p className="computer-agent-approval-note">{getComputerApprovalDisclosure(approval)}</p>}
                     </div>
                     <button className="secondary-button" type="button" disabled={busyAction === `approval:${approval.id}`} onClick={() => void resolveApproval(approval, false)}><X size={13} /> Deny</button>
-                    <button className="primary-button" type="button" disabled={busyAction === `approval:${approval.id}`} onClick={() => void resolveApproval(approval, true)}><Check size={13} /> Approve & run</button>
+                    <button className="primary-button" type="button" disabled={busyAction === `approval:${approval.id}` || !isComputerApprovalEnvelopeValid(approval)} onClick={() => void resolveApproval(approval, true)}><Check size={13} /> Approve & run</button>
                   </article>
                 ))}
               </section>
