@@ -114,6 +114,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [vmFirmwarePath, setVmFirmwarePath] = useState("");
   const [vmRunning, setVmRunning] = useState(false);
   const [vmAgentReady, setVmAgentReady] = useState(false);
+  const [vmEnabledAgentControl, setVmEnabledAgentControl] = useState(false);
   const [vmPreview, setVmPreview] = useState<string | null>(null);
   const [vmDimensions, setVmDimensions] = useState<{ width: number; height: number } | null>(null);
   const [vmBusy, setVmBusy] = useState(false);
@@ -247,6 +248,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     const status = await invokeTyped(invoke, "computer_get_status", {});
     if (!status.supported || status.stopped) {
       setVmAgentReady(false);
+      setVmEnabledAgentControl(false);
       return false;
     }
     if (!status.enabled) {
@@ -254,6 +256,9 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         enabled: true,
         expectedGeneration: status.generation,
       });
+      setVmEnabledAgentControl(true);
+    } else {
+      setVmEnabledAgentControl(false);
     }
     setVmAgentReady(true);
     return true;
@@ -291,8 +296,18 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     setVmBusy(true);
     try {
       await invokeTyped(invoke, "computer_vm_stop", {});
+      if (vmEnabledAgentControl) {
+        const status = await invokeTyped(invoke, "computer_get_status", {});
+        if (status.enabled && !status.stopped) {
+          await invokeTyped(invoke, "computer_set_enabled", {
+            enabled: false,
+            expectedGeneration: status.generation,
+          });
+        }
+      }
       setVmRunning(false);
       setVmAgentReady(false);
+      setVmEnabledAgentControl(false);
       setVmPreview(null);
       setVmDimensions(null);
     } catch (error) {
