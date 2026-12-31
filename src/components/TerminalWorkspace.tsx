@@ -381,8 +381,8 @@ export default function TerminalWorkspace({
         if (cancelled) return;
 
         terminalRef.current?.clear();
-        terminalRef.current?.writeln(`\x1b[1;34mRestored ${existing.shell === "cmd" ? "Command Prompt" : "PowerShell"} session · ${existing.status}[0m`);
-        terminalRef.current?.writeln(`\x1b[90mWorking directory: ${existing.workingDirectory}[0m`);
+        terminalRef.current?.writeln(`\x1b[1;34mRestored ${existing.shell === "cmd" ? "Command Prompt" : "PowerShell"} session · ${existing.status}\x1b[0m`);
+        terminalRef.current?.writeln(`\x1b[90mWorking directory: ${existing.workingDirectory}\x1b[0m`);
         if (snapshot.truncated) {
           terminalRef.current?.writeln("\x1b[33m[Earlier output omitted; only the latest 512 KiB is retained in memory.]\x1b[0m");
         }
@@ -518,7 +518,7 @@ export default function TerminalWorkspace({
     } else {
       renderedOutputOffsetRef.current = 0;
       terminalRef.current?.clear();
-      terminalRef.current?.writeln(`\x1b[90mStarting ${shell === "powershell" ? "PowerShell" : "Command Prompt"}...[0m`);
+      terminalRef.current?.writeln(`\x1b[90mStarting ${shell === "powershell" ? "PowerShell" : "Command Prompt"}...\x1b[0m`);
     }
 
     let created: TerminalSessionInfo | null = null;
@@ -543,8 +543,8 @@ export default function TerminalWorkspace({
       }
 
       terminalRef.current?.clear();
-      terminalRef.current?.writeln(`\x1b[1;34m${info.shell === "cmd" ? "Command Prompt" : "PowerShell"} · running[0m`);
-      terminalRef.current?.writeln(`\x1b[90mWorking directory: ${info.workingDirectory}[0m`);
+      terminalRef.current?.writeln(`\x1b[1;34m${info.shell === "cmd" ? "Command Prompt" : "PowerShell"} · running\x1b[0m`);
+      terminalRef.current?.writeln(`\x1b[90mWorking directory: ${info.workingDirectory}\x1b[0m`);
       if (snapshot?.truncated) {
         terminalRef.current?.writeln("\x1b[33m[Earlier output omitted; only the latest 512 KiB is retained in memory.]\x1b[0m");
       }
@@ -580,7 +580,7 @@ export default function TerminalWorkspace({
         }
         sessionIdRef.current = previous.sessionId;
       } else {
-        terminalRef.current?.writeln(`\r\n\x1b[31m${errorText(error)}[0m`);
+        terminalRef.current?.writeln(`\r\n\x1b[31m${errorText(error)}\x1b[0m`);
       }
       pendingEventsRef.current.clear();
       onToast(`Could not start terminal: ${errorText(error)}`);
@@ -642,8 +642,8 @@ export default function TerminalWorkspace({
         .filter((item) => item.projectId === freshTarget.projectId)
         .sort((left, right) => right.startedAt - left.startedAt));
       terminalRef.current?.clear();
-      terminalRef.current?.writeln(`\x1b[1;34m${freshTarget.shell === "cmd" ? "Command Prompt" : "PowerShell"} · ${freshTarget.status}[0m`);
-      terminalRef.current?.writeln(`\x1b[90mWorking directory: ${freshTarget.workingDirectory}[0m`);
+      terminalRef.current?.writeln(`\x1b[1;34m${freshTarget.shell === "cmd" ? "Command Prompt" : "PowerShell"} · ${freshTarget.status}\x1b[0m`);
+      terminalRef.current?.writeln(`\x1b[90mWorking directory: ${freshTarget.workingDirectory}\x1b[0m`);
       if (snapshot.truncated) {
         terminalRef.current?.writeln("\x1b[33m[Earlier output omitted; only the latest 512 KiB is retained in memory.]\x1b[0m");
       }
