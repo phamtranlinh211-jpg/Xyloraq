@@ -62,8 +62,23 @@ fn get_mouse_runtime(state: &ComputerState) -> Result<Arc<crate::mouse_runtime::
     Ok(started)
 }
 
+fn computer_control_is_inactive(enabled: bool, stopped: bool, shutting_down: bool) -> bool {
+    !enabled || stopped || shutting_down
+}
+
 fn stop_mouse_runtime(state: &ComputerState) {
     if let Ok(runtime) = state.mouse_runtime.lock() {
+        // A Disable/Stop command can be delayed after its state transition while
+        // another fresh Enable arrives. Recheck state while holding the runtime
+        // registry lock: a newer Enable either makes us skip shutdown or waits
+        // for this lock and starts a fresh worker after the old one is retired.
+        if !computer_control_is_inactive(
+            state.enabled.load(Ordering::SeqCst),
+            state.stopped.load(Ordering::SeqCst),
+            state.shutting_down.load(Ordering::SeqCst),
+        ) {
+            return;
+        }
         if let Some(runtime) = runtime.as_ref() {
             runtime.shutdown();
         }
@@ -2319,6 +2334,14 @@ mod tests {
         assert!(!foreground_process_matches(120, 121));
         assert!(!foreground_process_matches(0, 0));
         assert!(!foreground_process_matches(120, 0));
+    }
+
+    #[test]
+    fn old_stop_only_retires_the_runtime_while_control_is_inactive() {
+        assert!(computer_control_is_inactive(false, false, false));
+        assert!(computer_control_is_inactive(true, true, false));
+        assert!(computer_control_is_inactive(true, false, true));
+        assert!(!computer_control_is_inactive(true, false, false));
     }
 
     #[test]
