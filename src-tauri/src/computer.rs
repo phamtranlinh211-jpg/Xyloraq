@@ -1077,7 +1077,7 @@ fn ensure_interactive_input_desktop() -> Result<(), String> {
     }
     let end = name.iter().position(|unit| *unit == 0).unwrap_or(name.len());
     let desktop_name = String::from_utf16_lossy(&name[..end]);
-    if !desktop_name.eq_ignore_ascii_case("Default") {
+    if !is_default_input_desktop_name(&desktop_name) {
         return Err(format!(
             "Computer Control is isolated from the '{}' desktop. UAC, lock-screen and other non-default desktops cannot be captured or controlled.",
             desktop_name
@@ -1348,6 +1348,12 @@ fn capture_screen_impl() -> Result<ScreenCapture, String> {
         return Err("The desktop capture is too large to convert safely (40 MiB BMP limit).".to_string());
     }
     let bytes = encode_bmp_capture_as_png(&bmp_bytes, width, height)?;
+    ensure_interactive_input_desktop()?;
+    let final_bounds = virtual_screen_bounds()?;
+    let final_monitors = enumerate_display_monitors(final_bounds)?;
+    if final_bounds != initial_bounds || final_monitors != monitors {
+        return Err("Display geometry changed while the desktop image was being encoded. Capture again after the monitor layout settles.".to_string());
+    }
     let (origin_x, origin_y, _, _) = initial_bounds;
     Ok(ScreenCapture {
         data_url: format!("data:image/png;base64,{}", STANDARD.encode(bytes)),
@@ -1577,7 +1583,7 @@ fn ensure_target_integrity_not_higher(target_process_id: u32) -> Result<(), Stri
     }
     let _target_guard = OwnedWindowsHandle(target);
     let target_integrity = token_integrity_level(target)?;
-    if target_integrity > current_integrity {
+    if !input_integrity_level_allows(current_integrity, target_integrity) {
         return Err("Input to a higher-integrity Windows process is blocked. Keep Xyloraq at the same or higher integrity level; Computer Control will not request elevation or bypass UAC.".to_string());
     }
     Ok(())
@@ -1671,6 +1677,14 @@ fn ensure_scroll_target_matches_foreground(
     }
     ensure_target_integrity_not_higher(foreground_process_id)?;
     Ok(())
+}
+
+fn is_default_input_desktop_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case("Default")
+}
+
+fn input_integrity_level_allows(current_integrity: u32, target_integrity: u32) -> bool {
+    target_integrity <= current_integrity
 }
 
 fn reject_password_focus(is_password: bool) -> Result<(), String> {
@@ -2098,6 +2112,27 @@ mod tests {
     fn password_focus_is_fail_closed() {
         assert!(reject_password_focus(false).is_ok());
         assert!(reject_password_focus(true).is_err());
+    }
+
+    #[test]
+    fn non_default_input_desktops_are_never_accepted() {
+        assert!(is_default_input_desktop_name("Default"));
+        assert!(is_default_input_desktop_name("default"));
+        assert!(!is_default_input_desktop_name("Winlogon"));
+        assert!(!is_default_input_desktop_name("ScreenSaver"));
+        assert!(!is_default_input_desktop_name(""));
+    }
+
+    #[test]
+    fn input_integrity_policy_never_targets_a_higher_integrity_process() {
+        const LOW: u32 = 0x1000;
+        const MEDIUM: u32 = 0x2000;
+        const HIGH: u32 = 0x3000;
+        const SYSTEM: u32 = 0x4000;
+        assert!(input_integrity_level_allows(MEDIUM, LOW));
+        assert!(input_integrity_level_allows(MEDIUM, MEDIUM));
+        assert!(!input_integrity_level_allows(MEDIUM, HIGH));
+        assert!(!input_integrity_level_allows(HIGH, SYSTEM));
     }
 
     #[test]
