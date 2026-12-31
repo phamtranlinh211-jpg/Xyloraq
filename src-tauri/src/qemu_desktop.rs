@@ -7,10 +7,10 @@
 use std::{
     fs,
     io::{BufRead, BufReader, Read, Write},
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
-    sync::Mutex,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use serde_json::{json, Value};
@@ -61,15 +61,15 @@ struct QmpSession {
     output: BufReader<ChildStdout>,
     next_id: u64,
     frame_path: PathBuf,
-    last_dimensions: Option<(u32, u32)>,
 }
 
 impl QmpSession {
     fn launch(config: &QemuDesktopConfig) -> Result<Self, String> {
         config.validate()?;
         let frame_path = std::env::temp_dir().join(format!(
-            "xyloraq-guest-frame-{}.ppm",
-            std::process::id()
+            "xyloraq-guest-frame-{}-{}.ppm",
+            std::process::id(),
+            uuid::Uuid::new_v4()
         ));
 
         let drive = format!(
@@ -117,7 +117,6 @@ impl QmpSession {
             output: BufReader::new(output),
             next_id: 1,
             frame_path,
-            last_dimensions: None,
         };
 
         let greeting = session.read_qmp_message()?;
@@ -186,7 +185,6 @@ impl QmpSession {
         let _ = fs::remove_file(&self.frame_path);
         let (width, height, rgb) = parse_ppm(&bytes)?;
         let png = encode_png(width, height, rgb)?;
-        self.last_dimensions = Some((width, height));
         Ok(GuestFrame { width, height, png })
     }
 
@@ -240,6 +238,136 @@ impl Drop for QmpSession {
     fn drop(&mut self) {
         self.shutdown();
     }
+}
+
+/// Application-owned lifecycle for the isolated QEMU guest.
+#[derive(Default)]
+pub(crate) struct QemuDesktopState {
+    desktop: Mutex<Option<Arc<QemuDesktop>>>,
+}
+
+impl QemuDesktopState {
+    pub(crate) fn shutdown_for_exit(&self) {
+        if let Ok(mut desktop) = self.desktop.lock() {
+            if let Some(active) = desktop.take() {
+                active.shutdown();
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn computer_vm_start(
+    state: tauri::State<'_, QemuDesktopState>,
+    executable_path: String,
+    disk_image_path: String,
+    memory_mib: u32,
+    cpu_count: u8,
+) -> Result<serde_json::Value, String> {
+    let config = QemuDesktopConfig {
+        executable: PathBuf::from(executable_path),
+        disk_image: PathBuf::from(disk_image_path),
+        memory_mib,
+        cpu_count,
+    };
+    config.validate()?;
+    {
+        let current = state.desktop.lock()
+            .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
+        if current.as_ref().is_some_and(|desktop| desktop.is_running()) {
+            return Err("An isolated QEMU desktop is already running.".into());
+        }
+    }
+    let desktop = tauri::async_runtime::spawn_blocking(move || QemuDesktop::launch(&config))
+        .await
+        .map_err(|error| format!("Isolated VM startup worker failed: {error}"))??;
+    let desktop = Arc::new(desktop);
+    let mut current = state.desktop.lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
+    if current.as_ref().is_some_and(|active| active.is_running()) {
+        desktop.shutdown();
+        return Err("Another isolated QEMU desktop started concurrently.".into());
+    }
+    *current = Some(desktop);
+    Ok(json!({
+        "running": true,
+        "provider": "qemu",
+        "isolation": "separate-virtual-machine",
+        "inputTransport": "qmp-stdio",
+        "hostInputFallback": false,
+        "networkAttached": false,
+        "diskWritesPersist": false
+    }))
+}
+
+#[tauri::command]
+pub(crate) async fn computer_vm_capture(
+    state: tauri::State<'_, QemuDesktopState>,
+) -> Result<serde_json::Value, String> {
+    let desktop = state.desktop.lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+        .as_ref()
+        .filter(|desktop| desktop.is_running())
+        .cloned()
+        .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    let frame = tauri::async_runtime::spawn_blocking(move || desktop.capture())
+        .await
+        .map_err(|error| format!("Isolated frame capture worker failed: {error}"))??;
+    use base64::Engine as _;
+    let encoded = base64::engine::general_purpose::STANDARD.encode(frame.png);
+    Ok(json!({
+        "width": frame.width,
+        "height": frame.height,
+        "dataUrl": format!("data:image/png;base64,{encoded}"),
+        "source": "isolated-qemu-guest"
+    }))
+}
+
+#[tauri::command]
+pub(crate) async fn computer_vm_click(
+    state: tauri::State<'_, QemuDesktopState>,
+    x: u32,
+    y: u32,
+    button: String,
+) -> Result<(), String> {
+    let desktop = state.desktop.lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+        .as_ref()
+        .filter(|desktop| desktop.is_running())
+        .cloned()
+        .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, &button))
+        .await
+        .map_err(|error| format!("Isolated input worker failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn computer_vm_stop(
+    state: tauri::State<'_, QemuDesktopState>,
+) -> Result<(), String> {
+    let desktop = state.desktop.lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+        .take();
+    if let Some(desktop) = desktop {
+        tauri::async_runtime::spawn_blocking(move || desktop.shutdown())
+            .await
+            .map_err(|error| format!("Isolated VM shutdown worker failed: {error}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) fn computer_vm_status(
+    state: tauri::State<'_, QemuDesktopState>,
+) -> Result<serde_json::Value, String> {
+    let current = state.desktop.lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
+    let running = current.as_ref().is_some_and(|desktop| desktop.is_running());
+    Ok(json!({
+        "running": running,
+        "provider": if running { "qemu" } else { "none" },
+        "hostInputFallback": false
+    }))
 }
 
 /// A managed QEMU guest. Its QMP transport is the only input channel exposed
@@ -304,7 +432,11 @@ fn parse_ppm(bytes: &[u8]) -> Result<(u32, u32, &[u8]), String> {
     if cursor >= bytes.len() || !bytes[cursor].is_ascii_whitespace() {
         return Err("QEMU guest frame has an invalid PPM header separator.".into());
     }
-    cursor += 1;
+    if bytes[cursor] == b'\\r' && bytes.get(cursor + 1) == Some(&b'\\n') {
+        cursor += 2;
+    } else {
+        cursor += 1;
+    }
     let expected = pixels as usize * 3;
     if bytes.len().saturating_sub(cursor) != expected {
         return Err("QEMU guest frame pixel data has an unexpected length.".into());
