@@ -36,6 +36,11 @@ impl QemuDesktopConfig {
         if !self.disk_image.is_file() {
             return Err("The configured isolated VM disk image does not exist.".into());
         }
+        if self.disk_image.extension().and_then(|value| value.to_str())
+            .is_none_or(|extension| !extension.eq_ignore_ascii_case("qcow2"))
+        {
+            return Err("The isolated VM disk must be a QCOW2 image.".into());
+        }
         if self.firmware.as_ref().is_some_and(|path| !path.is_file()) {
             return Err("The configured UEFI firmware image does not exist.".into());
         }
@@ -102,6 +107,8 @@ impl QmpSession {
             .arg("-no-reboot")
             .arg("-name")
             .arg("Xyloraq-Isolated-Desktop")
+            .arg("-monitor")
+            .arg("none")
             .arg("-qmp")
             .arg("stdio");
         if let Some(firmware) = &config.firmware {
