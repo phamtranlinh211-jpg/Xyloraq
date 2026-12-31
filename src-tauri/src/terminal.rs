@@ -152,6 +152,34 @@ impl TerminalOutputHistory {
             truncated: from_sequence > 0,
         }
     }
+
+    fn snapshot_from(
+        &self,
+        session_id: String,
+        requested_from: u64,
+    ) -> Result<TerminalOutputSnapshot, String> {
+        if requested_from > self.total_bytes {
+            return Err("Requested terminal replay sequence is newer than the available output.".to_string());
+        }
+        let earliest = self.chunks.front()
+            .map(|chunk| chunk.sequence_start)
+            .unwrap_or(self.total_bytes);
+        let effective_from = requested_from.max(earliest);
+        let mut bytes = Vec::new();
+        for chunk in &self.chunks {
+            let chunk_end = chunk.sequence_start.saturating_add(chunk.bytes.len() as u64);
+            if chunk_end <= effective_from { continue; }
+            let skip = effective_from.saturating_sub(chunk.sequence_start) as usize;
+            bytes.extend_from_slice(&chunk.bytes[skip.min(chunk.bytes.len())..]);
+        }
+        Ok(TerminalOutputSnapshot {
+            session_id,
+            from_sequence: effective_from,
+            through_sequence: self.total_bytes,
+            data_base64: BASE64.encode(bytes),
+            truncated: requested_from < earliest,
+        })
+    }
 }
 
 #[derive(Default, Clone)]
@@ -1053,28 +1081,7 @@ pub(crate) fn read_agent_terminal_output(
     let session = agent_owned_session(terminal_state, task_id, session_id)?;
     let history = session.output_history.lock()
         .map_err(|_| "Terminal output replay buffer is unavailable.".to_string())?;
-    let requested_from = from_sequence.unwrap_or(0);
-    if requested_from > history.total_bytes {
-        return Err("Requested terminal replay sequence is newer than the available output.".to_string());
-    }
-    let earliest = history.chunks.front()
-        .map(|chunk| chunk.sequence_start)
-        .unwrap_or(history.total_bytes);
-    let effective_from = requested_from.max(earliest);
-    let mut bytes = Vec::new();
-    for chunk in &history.chunks {
-        let chunk_end = chunk.sequence_start.saturating_add(chunk.bytes.len() as u64);
-        if chunk_end <= effective_from { continue; }
-        let skip = effective_from.saturating_sub(chunk.sequence_start) as usize;
-        bytes.extend_from_slice(&chunk.bytes[skip.min(chunk.bytes.len())..]);
-    }
-    Ok(TerminalOutputSnapshot {
-        session_id: session_id.to_string(),
-        from_sequence: effective_from,
-        through_sequence: history.total_bytes,
-        data_base64: BASE64.encode(bytes),
-        truncated: requested_from < earliest,
-    })
+    history.snapshot_from(session_id.to_string(), from_sequence.unwrap_or(0))
 }
 
 pub(crate) fn stop_agent_task_sessions(
@@ -1311,6 +1318,20 @@ mod tests {
         assert!(validate_session_lifetime(Some(MIN_SESSION_LIFETIME_SECONDS - 1)).is_err());
         assert!(validate_session_lifetime(Some(MAX_SESSION_LIFETIME_SECONDS + 1)).is_err());
         assert!(validate_session_lifetime(Some(MAX_SESSION_LIFETIME_SECONDS)).is_ok());
+    }
+
+    #[test]
+    fn agent_terminal_output_replay_starts_at_requested_sequence() {
+        let mut history = TerminalOutputHistory::default();
+        assert_eq!(history.append(b"first"), 0);
+        assert_eq!(history.append(b"-second"), 5);
+        let snapshot = history.snapshot_from("session".to_string(), 5).unwrap();
+        let decoded = BASE64.decode(snapshot.data_base64).unwrap();
+        assert_eq!(decoded, b"-second");
+        assert_eq!(snapshot.from_sequence, 5);
+        assert_eq!(snapshot.through_sequence, 12);
+        assert!(!snapshot.truncated);
+        assert!(history.snapshot_from("session".to_string(), 13).is_err());
     }
 
     #[test]
