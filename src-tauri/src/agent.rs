@@ -3653,7 +3653,7 @@ pub(crate) async fn execute_project_tool_for_database(
                     terminal_state, &execution.task_id, &args.session_id
                 ).map(|stopped| json!({"sessionId":args.session_id,"stopped":stopped})),
                 Err(error) => Err(format!("Invalid Agent terminal stop request: {error}")),
-            }
+            },
             _ => Err("Unsupported Agent terminal operation.".to_string()),
         };
         let (status, result_json, error_message, step_status, summary) = match result {
