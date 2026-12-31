@@ -3562,6 +3562,10 @@ pub(crate) async fn execute_project_tool_for_database(
                     "taskId": execution.task_id.clone(),
                     "dataUrl": observation.screen.data_url,
                     "capturedAt": observation.captured_at,
+                    "width": observation.screen.width,
+                    "height": observation.screen.height,
+                    "originX": observation.screen.origin_x,
+                    "originY": observation.screen.origin_y,
                     "privacyNotice": "This screenshot was captured after approval and sent to the selected AI provider."
                 }));
                 let provider_context = sqlx::query_as::<_, (String, String, String)>(
