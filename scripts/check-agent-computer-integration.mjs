@@ -153,7 +153,7 @@ function validate(source) {
   requireCheck(
     source.frontend.includes("formatApprovalArguments(approval)")
       && source.frontend.includes("function isComputerApprovalEnvelopeValid(approval)")
-      && source.frontend.includes("!isComputerApprovalEnvelopeValid(approval)")
+      && (source.frontend.match(/\\|\\| !isComputerApprovalEnvelopeValid\\(approval\\)/g) || []).length === 2
       && source.frontend.includes("parsed.controlGeneration")
       && source.frontend.includes("getComputerApprovalDisclosure(approval)")
       && source.frontend.includes("Screenshot pixels and password/hidden-field values are excluded")
@@ -253,7 +253,7 @@ if (process.argv.includes("--self-test")) {
     }],
     ["allow approval of a malformed Computer Control envelope", {
       ...source,
-      frontend: source.frontend.replace(
+      frontend: source.frontend.replaceAll(
         "!isComputerApprovalEnvelopeValid(approval)",
         "false",
       ),
