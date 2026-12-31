@@ -58,6 +58,16 @@ This section supersedes older status statements below when they conflict. Histor
 - [x] Strengthened the source contract to verify guard ordering after `load_conversation` and `create_conversation`, before either result can commit active conversation state.
 - [ ] Run the updated source contract, component suite, TypeScript/Vite build and Windows workflow together after implementation work is complete. No test pass is claimed for these latest commits yet.
 
+### Agent proposal, approval, cancellation and recovery audit — 31/12/2026
+
+- [x] Reviewed `src-tauri/src/agent.rs` proposal generation: task transitions to planning with a compare-and-set; only one unresolved tool proposal is permitted; generated tool names must match the current permission-filtered catalog; argument schemas are checked before tool-specific deserialization; Computer Control catalog generation is captured before model inference and rechecked afterward.
+- [x] Reviewed approval decision transaction: approval, generic execution, MCP approval journal, parent task and step transition are committed atomically; duplicate approval decisions are rejected.
+- [x] Reviewed tool claim/finalization: execution claims are compare-and-set from approved to running with parent-task and permission checks; final result and step state are committed together; uncertain side effects are marked unknown and are not replayed.
+- [x] Reviewed cancellation/pause: task state transition commits before cancellation token signaling; cancel refuses while a tool is running; pending/unclaimed actions and approvals are cancelled transactionally; execution claim is guarded by current task state.
+- [x] Reviewed Agent run loop: cancellation is checked before each turn and after each completed tool action; provider requests are cancellable; run manager permits one active run per task.
+- [!] No reproducible Agent source defect confirmed in these paths. Remaining validation is concurrency/runtime stress on Windows (cancel vs proposal commit, cancel vs tool claim, app exit during native action), plus actual provider/MCP/Computer Control journeys.
+- [ ] Include the Agent runtime race scenarios in the final consolidated Windows acceptance run; do not infer them from static review alone.
+
 ### Audit execution order
 1. [x] Reconcile the current status with actual CI evidence and identify stale/contradictory historical checklist entries.
 2. [ ] Continue source audit of security-sensitive native commands, Agent execution/approval state transitions, filesystem boundaries and recovery behavior.
