@@ -48,6 +48,17 @@ function formatExecutionResult(toolName: string, resultJson: string): string {
       return [result.message, result.verification, result.pointerMoved === false ? "Physical pointer unchanged." : ""]
         .filter((value) => typeof value === "string" && value.length > 0).join("\n");
     }
+    if (toolName === "computer.analyze_screen") {
+      const controls = Array.isArray(result.relevant_controls) ? result.relevant_controls as Array<Record<string, unknown>> : [];
+      const uncertainties = Array.isArray(result.uncertainty) ? result.uncertainty.map(String) : [];
+      return [
+        typeof result.situation === "string" ? result.situation : "Desktop vision analysis completed.",
+        typeof result.visible_app === "string" ? "Visible app: " + result.visible_app : "",
+        controls.length ? "Relevant controls:\\n" + controls.slice(0, 20).map((item) => "• " + String(item.name ?? "Control")).join("\\n") : "",
+        typeof result.suggested_next_step === "string" ? "Suggested next step: " + result.suggested_next_step : "",
+        uncertainties.length ? "Uncertainty:\\n" + uncertainties.slice(0, 8).join("\\n") : "",
+      ].filter(Boolean).join("\\n\\n");
+    }
     if (toolName === "terminal.run_command") {
       const stdout = typeof result.stdout === "string" ? result.stdout : "";
       const stderr = typeof result.stderr === "string" ? result.stderr : "";
@@ -122,6 +133,14 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       setTerminalOutput((previous) => (previous + decoded).slice(-120_000));
     }).then((handler) => { if (disposed) handler(); else unlistenHandlers.push(handler); })
       .catch((error) => onToast("Could not subscribe to Agent terminal output: " + errorText(error)));
+    void listen<{
+      taskId: string; dataUrl: string; capturedAt: number; privacyNotice: string;
+    }>("xyloraq-agent-screen-preview", ({ payload }) => {
+      if (payload.taskId !== taskId || !payload.dataUrl.startsWith("data:image/png;base64,")) return;
+      setScreenPreview(payload.dataUrl);
+      setVisionResult(payload.privacyNotice);
+    }).then((handler) => { if (disposed) handler(); else unlistenHandlers.push(handler); })
+      .catch((error) => onToast("Could not subscribe to Agent screen previews: " + errorText(error)));
     return () => { disposed = true; unlistenHandlers.forEach((handler) => handler()); };
   }, [taskId, runtimeReady, onToast]);
 
