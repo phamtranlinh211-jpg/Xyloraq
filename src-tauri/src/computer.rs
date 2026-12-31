@@ -1046,7 +1046,7 @@ impl Drop for InputDesktopGuard {
 
 #[cfg(windows)]
 fn read_windows_user_object_name(
-    handle: windows_sys::Win32::Foundation::HANDLE,
+    handle: windows_sys::Win32::System::StationsAndDesktops::HDESK,
 ) -> Result<String, String> {
     use windows_sys::Win32::System::StationsAndDesktops::{GetUserObjectInformationW, UOI_NAME};
 
@@ -1644,13 +1644,13 @@ fn ensure_target_integrity_not_higher(target_process_id: u32) -> Result<(), Stri
 
 #[cfg(windows)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct ForegroundTarget {
+struct VerifiedWindowTarget {
     window: isize,
     process_id: u32,
 }
 
 #[cfg(windows)]
-fn ensure_external_foreground_window() -> Result<ForegroundTarget, String> {
+fn ensure_external_foreground_window() -> Result<VerifiedWindowTarget, String> {
     use windows_sys::Win32::{
         System::Threading::GetCurrentProcessId,
         UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
@@ -1669,14 +1669,14 @@ fn ensure_external_foreground_window() -> Result<ForegroundTarget, String> {
         return Err("No input was sent: focus is still on Xyloraq or Windows could not identify the target process. Switch to the target application during the short handoff period, then prepare and approve again.".to_string());
     }
     ensure_target_integrity_not_higher(foreground_process_id)?;
-    Ok(ForegroundTarget {
+    Ok(VerifiedWindowTarget {
         window: foreground as isize,
         process_id: foreground_process_id,
     })
 }
 
 #[cfg(windows)]
-fn ensure_same_foreground_window(expected: ForegroundTarget) -> Result<(), String> {
+fn ensure_same_foreground_window(expected: VerifiedWindowTarget) -> Result<(), String> {
     use windows_sys::Win32::{
         System::Threading::GetCurrentProcessId,
         UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
@@ -1698,7 +1698,7 @@ fn ensure_same_foreground_window(expected: ForegroundTarget) -> Result<(), Strin
 }
 
 #[cfg(windows)]
-fn ensure_external_target_at(x: i32, y: i32) -> Result<(), String> {
+fn ensure_external_target_at(x: i32, y: i32) -> Result<VerifiedWindowTarget, String> {
     use windows_sys::Win32::{
         Foundation::POINT,
         System::Threading::GetCurrentProcessId,
@@ -1713,10 +1713,26 @@ fn ensure_external_target_at(x: i32, y: i32) -> Result<(), String> {
     let mut target_process_id = 0u32;
     unsafe { GetWindowThreadProcessId(target, &mut target_process_id) };
     let current_process_id = unsafe { GetCurrentProcessId() };
-    if target_process_id == current_process_id {
-        return Err("Pointer input inside Xyloraq is blocked. Choose a point in the external target application.".to_string());
+    if target_process_id == 0 || target_process_id == current_process_id {
+        return Err("Pointer input inside Xyloraq or an unidentified process is blocked. Choose a point in the external target application.".to_string());
     }
     ensure_target_integrity_not_higher(target_process_id)?;
+    Ok(VerifiedWindowTarget {
+        window: target as isize,
+        process_id: target_process_id,
+    })
+}
+
+#[cfg(windows)]
+fn ensure_same_external_target_at(
+    x: i32,
+    y: i32,
+    expected_target: VerifiedWindowTarget,
+) -> Result<(), String> {
+    let current_target = ensure_external_target_at(x, y)?;
+    if current_target != expected_target {
+        return Err("The window under the pointer changed after approval. No pointer input was sent.".to_string());
+    }
     Ok(())
 }
 
@@ -1724,8 +1740,9 @@ fn ensure_external_target_at(x: i32, y: i32) -> Result<(), String> {
 fn ensure_scroll_target_matches_foreground(
     x: i32,
     y: i32,
-    expected_foreground: ForegroundTarget,
-) -> Result<(), String> {
+    expected_foreground: VerifiedWindowTarget,
+    expected_pointer_target: Option<VerifiedWindowTarget>,
+) -> Result<VerifiedWindowTarget, String> {
     use windows_sys::Win32::{
         Foundation::POINT,
         System::Threading::GetCurrentProcessId,
@@ -1754,7 +1771,14 @@ fn ensure_scroll_target_matches_foreground(
         return Err("Scroll was blocked because the pointer target is not in the active external application.".to_string());
     }
     ensure_target_integrity_not_higher(foreground_process_id)?;
-    Ok(())
+    let current_target = VerifiedWindowTarget {
+        window: target as isize,
+        process_id: target_process_id,
+    };
+    if expected_pointer_target.is_some_and(|expected| expected != current_target) {
+        return Err("The window under the scroll pointer changed after approval. No wheel input was sent.".to_string());
+    }
+    Ok(current_target)
 }
 
 fn is_default_input_desktop_name(name: &str) -> bool {
@@ -1832,7 +1856,7 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
-            ensure_external_target_at(x, y)?;
+            let pointer_target = ensure_external_target_at(x, y)?;
             ensure_active(
                 enabled,
                 stopped,
@@ -1843,7 +1867,7 @@ fn execute_action_impl(
             ensure_interactive_input_desktop()?;
             Mouse::set_cursor_pos(&Point::new(x, y))
                 .map_err(|error| format!("Could not move the pointer: {error}"))?;
-            ensure_external_target_at(x, y)?;
+            ensure_same_external_target_at(x, y, pointer_target)?;
             ensure_active(
                 enabled,
                 stopped,
@@ -1852,7 +1876,7 @@ fn execute_action_impl(
                 expected_generation,
             )?;
             ensure_interactive_input_desktop()?;
-            ensure_external_target_at(x, y)?;
+            ensure_same_external_target_at(x, y, pointer_target)?;
             let mouse = Mouse::new().interval(1);
             let button = action.button.as_deref().unwrap_or("left");
             mouse
@@ -1982,7 +2006,7 @@ fn execute_action_impl(
                 expected_generation,
             )?;
             ensure_same_foreground_window(target_window)?;
-            ensure_scroll_target_matches_foreground(x, y, target_window)?;
+            let pointer_target = ensure_scroll_target_matches_foreground(x, y, target_window, None)?;
             ensure_active(
                 enabled,
                 stopped,
@@ -1994,7 +2018,7 @@ fn execute_action_impl(
             Mouse::set_cursor_pos(&Point::new(x, y))
                 .map_err(|error| format!("Could not move the pointer: {error}"))?;
             ensure_same_foreground_window(target_window)?;
-            ensure_scroll_target_matches_foreground(x, y, target_window)?;
+            ensure_scroll_target_matches_foreground(x, y, target_window, Some(pointer_target))?;
             ensure_active(
                 enabled,
                 stopped,
@@ -2004,7 +2028,7 @@ fn execute_action_impl(
             )?;
             ensure_interactive_input_desktop()?;
             ensure_same_foreground_window(target_window)?;
-            ensure_scroll_target_matches_foreground(x, y, target_window)?;
+            ensure_scroll_target_matches_foreground(x, y, target_window, Some(pointer_target))?;
             let input = INPUT {
                 r#type: INPUT_MOUSE,
                 Anonymous: INPUT_0 {
