@@ -277,7 +277,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   }
 
   async function emergencyStopDesktop() {
-    if (emergencyStopping || !runtimeReady) return;
+    if (!taskId || emergencyStopping || !runtimeReady) return;
     setEmergencyStopping(true);
     try {
       await invokeTyped(invoke, "computer_emergency_stop", {});
