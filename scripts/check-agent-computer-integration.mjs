@@ -251,6 +251,7 @@ function validate(source) {
       && source.frontend.includes("target.bottom > target.top")
       && source.frontend.includes("getComputerApprovalDisclosure(approval)")
       && observeDisclosure.includes("Mouse coordinates, screenshot pixels and password/hidden-field values are excluded.")
+      && observeDisclosure.includes("Visible UI metadata may be sent to the selected model on a later Agent turn.")
       && source.frontend.includes("does not move the physical pointer or inject mouse/keyboard input")
       && source.frontend.includes("Private content visible on screen may be exposed.")
       && source.frontend.includes("approval envelope is invalid"),
