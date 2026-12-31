@@ -599,7 +599,7 @@ async fn computer_analyze_desktop_vision(
         return Err("The screenshot exceeds the 9 MiB vision input limit.".to_string());
     }
     let valid_signature = match mime {
-        "image/png" => decoded.starts_with(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "image/png" => decoded.starts_with(b"\x89PNG\r\n\x1a\n"),
         "image/jpeg" => decoded.starts_with(&[0xff, 0xd8, 0xff]),
         "image/webp" => decoded.len() >= 12 && &decoded[0..4] == b"RIFF" && &decoded[8..12] == b"WEBP",
         _ => false,
