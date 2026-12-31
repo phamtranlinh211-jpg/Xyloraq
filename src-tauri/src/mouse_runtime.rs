@@ -53,10 +53,11 @@ struct RuntimeMetrics {
 pub struct MouseRuntime {
     sender: SyncSender<RuntimeJob>,
     metrics: Arc<RuntimeMetrics>,
+    shutdown_latch: Arc<AtomicBool>,
 }
 
 impl MouseRuntime {
-    pub fn start() -> Result<Self, String> {
+    pub fn start(shutdown_latch: Arc<AtomicBool>) -> Result<Self, String> {
         let (sender, receiver) = mpsc::sync_channel::<RuntimeJob>(RUNTIME_QUEUE_CAPACITY);
         let metrics = Arc::new(RuntimeMetrics {
             stopping: AtomicBool::new(false),
@@ -66,11 +67,12 @@ impl MouseRuntime {
             rejected: AtomicU64::new(0),
         });
         let worker_metrics = Arc::clone(&metrics);
+        let worker_shutdown_latch = Arc::clone(&shutdown_latch);
         thread::Builder::new()
             .name("xyloraq-mouse-runtime".to_string())
-            .spawn(move || worker_loop(receiver, worker_metrics))
+            .spawn(move || worker_loop(receiver, worker_metrics, worker_shutdown_latch))
             .map_err(|error| format!("Could not start the dedicated mouse runtime: {error}"))?;
-        Ok(Self { sender, metrics })
+        Ok(Self { sender, metrics, shutdown_latch })
     }
 
     /// Submit work and wait for its typed result. Call from a blocking worker,
@@ -80,7 +82,9 @@ impl MouseRuntime {
         T: Send + 'static,
         F: FnOnce() -> T + Send + 'static,
     {
-        if self.metrics.stopping.load(Ordering::SeqCst) {
+        if self.metrics.stopping.load(Ordering::SeqCst)
+            || self.shutdown_latch.load(Ordering::SeqCst)
+        {
             return Err("The mouse runtime is stopping.".to_string());
         }
 
@@ -118,7 +122,8 @@ impl MouseRuntime {
 
     pub fn snapshot(&self) -> MouseRuntimeSnapshot {
         MouseRuntimeSnapshot {
-            running: !self.metrics.stopping.load(Ordering::SeqCst),
+            running: !self.metrics.stopping.load(Ordering::SeqCst)
+                && !self.shutdown_latch.load(Ordering::SeqCst),
             queue_capacity: RUNTIME_QUEUE_CAPACITY,
             queued: self.metrics.queued.load(Ordering::SeqCst),
             active: self.metrics.active.load(Ordering::SeqCst),
@@ -138,14 +143,22 @@ impl Drop for MouseRuntime {
     }
 }
 
-fn worker_loop(receiver: Receiver<RuntimeJob>, metrics: Arc<RuntimeMetrics>) {
+fn worker_loop(
+    receiver: Receiver<RuntimeJob>,
+    metrics: Arc<RuntimeMetrics>,
+    shutdown_latch: Arc<AtomicBool>,
+) {
     loop {
-        if metrics.stopping.load(Ordering::SeqCst) {
+        if metrics.stopping.load(Ordering::SeqCst)
+            || shutdown_latch.load(Ordering::SeqCst)
+        {
             break;
         }
         match receiver.recv_timeout(RUNTIME_POLL_INTERVAL) {
             Ok(job) => {
-                if metrics.stopping.load(Ordering::SeqCst) {
+                if metrics.stopping.load(Ordering::SeqCst)
+                    || shutdown_latch.load(Ordering::SeqCst)
+                {
                     // Dropping the queued closure also drops its reply sender;
                     // the awaiting caller receives a deterministic disconnect.
                     metrics.queued.fetch_sub(1, Ordering::SeqCst);
