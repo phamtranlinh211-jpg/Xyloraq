@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { Crosshair, Maximize2, Minus, Plus, X } from "lucide-react";
+import type { ScreenCapture } from "../lib/ipcTypes";
+
+interface DesktopPoint {
+  x: number;
+  y: number;
+}
+
+interface DesktopViewerProps {
+  capture: ScreenCapture;
+  lastCursor: DesktopPoint | null;
+  selectedPoint: DesktopPoint | null;
+  onClose: () => void;
+  onPickCoordinate: (x: number, y: number) => void;
+}
+
+function markerStyle(point: DesktopPoint | null, capture: ScreenCapture): CSSProperties | null {
+  if (!point) return null;
+  const relativeX = point.x - capture.originX;
+  const relativeY = point.y - capture.originY;
+  if (relativeX < 0 || relativeY < 0 || relativeX >= capture.width || relativeY >= capture.height) return null;
+  return {
+    left: String((relativeX / capture.width) * 100) + "%",
+    top: String((relativeY / capture.height) * 100) + "%",
+  };
+}
+
+function pointFromEvent(event: ReactPointerEvent<HTMLDivElement>, capture: ScreenCapture): DesktopPoint | null {
+  const bounds = event.currentTarget.getBoundingClientRect();
+  if (bounds.width <= 0 || bounds.height <= 0) return null;
+
+  const localX = (event.clientX - bounds.left) / bounds.width;
+  const localY = (event.clientY - bounds.top) / bounds.height;
+  if (localX < 0 || localY < 0 || localX > 1 || localY > 1) return null;
+
+  return {
+    x: capture.originX + Math.min(capture.width - 1, Math.floor(localX * capture.width)),
+    y: capture.originY + Math.min(capture.height - 1, Math.floor(localY * capture.height)),
+  };
+}
+
+export default function DesktopViewer({
+  capture,
+  lastCursor,
+  selectedPoint,
+  onClose,
+  onPickCoordinate,
+}: DesktopViewerProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const [fitToView, setFitToView] = useState(true);
+  const [zoomPercent, setZoomPercent] = useState(100);
+  const [pickingCoordinate, setPickingCoordinate] = useState(false);
+  const [hoverPoint, setHoverPoint] = useState<DesktopPoint | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    closeButtonRef.current?.focus();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
+  }, []);
+
+  const aspectRatio = capture.width / capture.height;
+  const stageStyle: CSSProperties = {
+    width: fitToView
+      ? "min(100%, calc((100dvh - 220px) * " + aspectRatio + "))"
+      : String(Math.round(capture.width * zoomPercent / 100)) + "px",
+    aspectRatio: String(capture.width) + " / " + String(capture.height),
+  };
+  const lastCursorStyle = markerStyle(lastCursor, capture);
+  const selectedPointStyle = markerStyle(selectedPoint, capture);
+
+  function updateHoverPoint(event: ReactPointerEvent<HTMLDivElement>) {
+    setHoverPoint(pointFromEvent(event, capture));
+  }
+
+  function handleImageClick(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!pickingCoordinate) return;
+    const point = pointFromEvent(event, capture);
+    if (!point) return;
+    onPickCoordinate(point.x, point.y);
+    setPickingCoordinate(false);
+  }
+
+  function changeZoom(direction: -1 | 1) {
+    setFitToView(false);
+    setZoomPercent((current) => {
+      const startingValue = fitToView ? 100 : current;
+      return Math.max(50, Math.min(200, startingValue + direction * 25));
+    });
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="computer-viewer-dialog"
+      aria-labelledby="computer-viewer-title"
+      aria-describedby="computer-viewer-description"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="computer-viewer-shell">
+        <header className="computer-viewer-header">
+          <div className="computer-viewer-heading">
+            <span className="computer-viewer-icon"><Maximize2 size={17} /></span>
+            <div>
+              <h2 id="computer-viewer-title">Desktop viewer</h2>
+              <p id="computer-viewer-description">
+                One-time local snapshot · {capture.width} × {capture.height}px · origin ({capture.originX}, {capture.originY})
+              </p>
+            </div>
+          </div>
+          <button ref={closeButtonRef} className="computer-viewer-close" type="button" onClick={onClose} aria-label="Close desktop viewer">
+            <X size={18} />
+          </button>
+        </header>
+
+        <div className="computer-viewer-toolbar" role="toolbar" aria-label="Desktop viewer controls">
+          <div className="computer-viewer-zoom-tools">
+            <button type="button" className="computer-viewer-tool" onClick={() => setFitToView(true)} aria-pressed={fitToView}>Fit</button>
+            <button type="button" className="computer-viewer-tool" onClick={() => { setFitToView(false); setZoomPercent(100); }} aria-pressed={!fitToView && zoomPercent === 100}>100%</button>
+            <button type="button" className="computer-viewer-icon-tool" onClick={() => changeZoom(-1)} disabled={!fitToView && zoomPercent <= 50} aria-label="Zoom out"><Minus size={15} /></button>
+            <span className="computer-viewer-zoom-value">{fitToView ? "Fit" : String(zoomPercent) + "%"}</span>
+            <button type="button" className="computer-viewer-icon-tool" onClick={() => changeZoom(1)} disabled={!fitToView && zoomPercent >= 200} aria-label="Zoom in"><Plus size={15} /></button>
+          </div>
+          <button
+            type="button"
+            className={"computer-viewer-pick-tool" + (pickingCoordinate ? " active" : "")}
+            aria-pressed={pickingCoordinate}
+            onClick={() => setPickingCoordinate((current) => !current)}
+          >
+            <Crosshair size={15} /> {pickingCoordinate ? "Click a screen point…" : "Pick coordinate"}
+          </button>
+        </div>
+
+        <div className="computer-viewer-canvas">
+          <div className="computer-viewer-image-scroll">
+            <div
+              className={"computer-viewer-stage" + (pickingCoordinate ? " is-picking" : "")}
+              style={stageStyle}
+              onPointerMove={updateHoverPoint}
+              onPointerLeave={() => setHoverPoint(null)}
+              onClick={handleImageClick}
+              role="img"
+              aria-label={pickingCoordinate ? "Desktop snapshot. Click to select a virtual desktop coordinate." : "Desktop snapshot. Use Pick coordinate to choose an input coordinate."}
+            >
+              <img src={capture.dataUrl} alt="" draggable={false} />
+              {lastCursorStyle && <span className="computer-viewer-marker last-cursor" style={lastCursorStyle} aria-hidden="true"><i /></span>}
+              {selectedPointStyle && <span className="computer-viewer-marker selected-point" style={selectedPointStyle} aria-hidden="true"><i /></span>}
+            </div>
+          </div>
+        </div>
+
+        <footer className="computer-viewer-footer">
+          <div className="computer-viewer-coordinate" role="status" aria-live="polite" aria-atomic="true">
+            {hoverPoint
+              ? "Virtual desktop: X " + hoverPoint.x + ", Y " + hoverPoint.y
+              : "Move over the snapshot to inspect desktop coordinates."}
+            {pickingCoordinate ? " Click to copy the point into the action form." : ""}
+          </div>
+          <div className="computer-viewer-legend">
+            {lastCursorStyle && <span><i className="last-cursor-dot" /> Last dispatched point</span>}
+            {selectedPointStyle && <span><i className="selected-point-dot" /> Selected point</span>}
+          </div>
+          <p className="computer-viewer-privacy">This is not a live feed. Selecting a point only fills X/Y; it does not send input. Actions still require a separate one-time approval.</p>
+        </footer>
+      </div>
+    </dialog>
+  );
+}
