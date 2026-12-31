@@ -7280,4 +7280,27 @@ mod tests {
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
+
+    #[test]
+    fn computer_generation_envelope_is_removed_from_model_history() {
+        let envelope = serde_json::json!({
+            "controlGeneration": 42,
+            "arguments": { "x": -120, "y": 300, "button": "right" }
+        });
+        let raw = serde_json::to_string(&envelope).unwrap();
+        assert_eq!(
+            agent_history_arguments("computer.click", raw),
+            r#"{"x":-120,"y":300,"button":"right"}"#
+        );
+
+        let workspace = r#"{"path":"notes/readme.md"}"#.to_string();
+        assert_eq!(
+            agent_history_arguments("workspace.read_file", workspace.clone()),
+            workspace
+        );
+
+        let invalid = agent_history_arguments("computer.click", r#"{"controlGeneration":9}"#.to_string());
+        assert!(!invalid.contains("controlGeneration"));
+        assert!(invalid.contains("invalidComputerEnvelope"));
+    }
 }
