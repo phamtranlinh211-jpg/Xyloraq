@@ -629,6 +629,51 @@ fn run_bounded_command(
     })
 }
 
+/// Execute an Agent-approved command through the same bounded process runner used by
+/// project checks. Commands are always approval-gated by the Agent broker.
+pub(crate) fn run_agent_terminal_command(
+    root: PathBuf,
+    command: String,
+    timeout_seconds: u64,
+) -> Result<DeveloperCommandResult, String> {
+    if command.trim().is_empty() || command.len() > 8_192 || command.contains('\0') {
+        return Err("Terminal command must contain 1 to 8,192 valid characters.".to_string());
+    }
+    if !(1..=120).contains(&timeout_seconds) {
+        return Err("Terminal command timeout must be between 1 and 120 seconds.".to_string());
+    }
+    let current_root = root
+        .canonicalize()
+        .map_err(|error| format!("Project root is no longer available: {error}"))?;
+    if current_root != root || !current_root.is_dir() {
+        return Err("Project root changed or is not a directory. Review the project before running a command.".to_string());
+    }
+    #[cfg(windows)]
+    {
+        run_bounded_command(
+            current_root,
+            "powershell.exe".to_string(),
+            vec![
+                "-NoLogo".to_string(),
+                "-NoProfile".to_string(),
+                "-NonInteractive".to_string(),
+                "-Command".to_string(),
+                command,
+            ],
+            timeout_seconds,
+            "agent-terminal".to_string(),
+            "terminal.run_command".to_string(),
+            "Agent-approved PowerShell command".to_string(),
+            true,
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (current_root, command, timeout_seconds);
+        Err("Agent terminal command execution is currently supported only on Windows.".to_string())
+    }
+}
+
 #[tauri::command]
 pub async fn list_available_project_checks(
     db: State<'_, DatabaseState>,
