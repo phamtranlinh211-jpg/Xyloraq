@@ -73,8 +73,8 @@
 - [ ] Đợt 1 — Conversation Management.
 - [ ] Đợt 2 — Agent + File Operations.
 - [x] Đợt 3.1 — Real Desktop AI implementation complete; Windows manual acceptance and final verification remain in Đợt 6.
-- [ ] Đợt 3.2 — AI Mouse Runtime độc lập.
-- [ ] Đợt 3.3 — AI Mouse Viewer.
+- [x] Đợt 3.2 — AI Mouse Runtime độc lập (source implementation hoàn tất; Windows acceptance để ở Đợt 6).
+- [x] Đợt 3.3 — AI Mouse Viewer (source implementation hoàn tất; Windows acceptance để ở Đợt 6).
 - [x] Đợt 3.4 — Security & Isolation (source implementation hoàn tất; Windows acceptance để ở Đợt 6).
 - [x] Đợt 3.5 — Agent Integration (source implementation hoàn tất; Windows acceptance và final tests để ở Đợt 6).
 - [ ] Đợt 4 — Integrated Terminal + Git Workspace.
@@ -4017,7 +4017,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Approval UI ở global pending approvals và task detail xác thực UUID/capturedAt/target schema, int32 coordinates, role allowlist, bounds hợp lệ và khóa nút Approve khi schema sai.
 - [x] Dùng Euclidean division cho tâm bounds để giữ đúng phép floor trên tọa độ âm của virtual desktop/monitor bên trái.
 - [x] Thêm Rust unit-test source cho live capability, generation equality, strict click target, one-time/TTL observation, UIA target revalidation, sensitive metadata và negative-coordinate center; chưa thực thi.
-- [x] Cập nhật `scripts/check-agent-computer-integration.mjs` với 20 unsafe mutation fixtures cho capability gating, direct proposal bypass, observation privacy, target binding, UUID/TTL, one-time consume, live UIA revalidation, approval UI và uncertain outcome; đăng ký source-check/self-test trong package.json nhưng chưa chạy.
+- [x] Cập nhật `scripts/check-agent-computer-integration.mjs` với 21 unsafe mutation fixtures cho capability gating, direct proposal bypass, observation privacy, target binding, UUID/TTL, one-time consume, live UIA revalidation, approval UI và uncertain outcome; đăng ký source-check/self-test trong package.json nhưng chưa chạy.
 - [x] Khóa cả hai bề mặt approval (global pending approvals và task detail): envelope lỗi schema, thiếu observation token/target hoặc target không tương tác/hỏng bounds sẽ không cho bấm Approve & run; generation nội bộ không hiển thị trong arguments.
 - [x] Hoàn tất source-contract review cho Agent catalog → proposal → approval journal → atomic claim → native broker → execution history; xác nhận task ID được load từ journal và truyền xuyên suốt observe/click; 32/32 source invariants đạt. Đây là rà soát source, không phải compile/runtime test.
 - [ ] Windows acceptance: bật/tắt Computer Control khi Agent đang chờ model; stale approval sau Stop/re-enable; observation metadata privacy; standard/elevated target; click đúng HWND/PID; uncertain outcome handling; UI approval và task resume. Để toàn bộ test/build/CI và acceptance thực tế ở Đợt 6.
