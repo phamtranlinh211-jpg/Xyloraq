@@ -11,7 +11,6 @@ interface UseSearchPaletteActionsOptions {
   startNewChat: () => Promise<void>;
   setSidebarCollapsed: Dispatch<SetStateAction<boolean>>;
   stopMessage: () => Promise<void>;
-  openProjectInTerminal: (projectId: string) => Promise<void>;
   returnToPersonalWorkspace: () => void;
   navigate: (page: Page) => void;
   importLibraryFiles: () => Promise<void>;
@@ -29,7 +28,6 @@ export function useSearchPaletteActions({
   startNewChat,
   setSidebarCollapsed,
   stopMessage,
-  openProjectInTerminal,
   returnToPersonalWorkspace,
   navigate,
   importLibraryFiles,
@@ -65,12 +63,6 @@ export function useSearchPaletteActions({
         keywords: "project current workspace manage view",
       },
       {
-        id: "open-project-terminal",
-        label: "Open current project in Terminal",
-        detail: "Open the selected project in the Terminal workspace",
-        keywords: "terminal shell command line",
-      },
-      {
         id: "return-personal-workspace",
         label: "Return to personal workspace",
         detail: "Clear the current project and conversation context",
@@ -94,18 +86,6 @@ export function useSearchPaletteActions({
       label: "Open Agent Tasks",
       detail: "Review task plans, approvals and execution history",
       keywords: "agent tasks plan run approvals journal",
-    },
-    {
-      id: "open-terminal",
-      label: "Open Terminal",
-      detail: "Inspect project scripts and run explicitly approved checks",
-      keywords: "terminal console shell project scripts checks",
-    },
-    {
-      id: "open-computer-control",
-      label: "Open Computer Control",
-      detail: "Review desktop-control status and prepared actions",
-      keywords: "computer desktop control screen capture input",
     },
     {
       id: "open-provider-accounts",
@@ -181,9 +161,6 @@ export function useSearchPaletteActions({
       navigate("projects");
     } else if (actionId === "open-current-conversation" && activeConversationId) {
       navigate("chat");
-    } else if (actionId === "open-project-terminal" && activeProjectId) {
-      void openProjectInTerminal(activeProjectId)
-        .catch((error) => onToast(`Could not open the current project in Terminal: ${errorText(error)}`));
     } else if (actionId === "return-personal-workspace") {
       returnToPersonalWorkspace();
     } else if (actionId === "import-library-files") {
@@ -223,7 +200,6 @@ export function useSearchPaletteActions({
     stopMessage,
     activeProjectId,
     activeConversationId,
-    openProjectInTerminal,
     returnToPersonalWorkspace,
     navigate,
     importLibraryFiles,
