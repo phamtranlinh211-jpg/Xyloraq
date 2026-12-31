@@ -161,7 +161,7 @@ export default function TerminalWorkspace({
   const fitAddonRef = useRef<FitAddon | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const renderedOutputOffsetRef = useRef(0);
-  const terminalEventListenerReadyRef = useRef<Promise<void>>(Promise.resolve());
+  const terminalEventListenerReadyRef = useRef<Promise<boolean>>(Promise.resolve(false));
   const pendingStartRef = useRef(false);
   const pendingEventsRef = useRef<Map<string, TerminalEvent[]>>(new Map());
   const inputQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -282,8 +282,8 @@ export default function TerminalWorkspace({
 
     let unlisten: (() => void) | undefined;
     let observer: ResizeObserver | undefined;
-    let resolveListenerReady: (() => void) | null = null;
-    terminalEventListenerReadyRef.current = new Promise<void>((resolve) => {
+    let resolveListenerReady: ((ready: boolean) => void) | null = null;
+    terminalEventListenerReadyRef.current = new Promise<boolean>((resolve) => {
       resolveListenerReady = resolve;
     });
     void listen<TerminalEvent>("terminal-event", ({ payload }) => {
@@ -305,10 +305,10 @@ export default function TerminalWorkspace({
     }).then((stop) => {
       if (disposed) stop();
       else unlisten = stop;
-      resolveListenerReady?.();
+      resolveListenerReady?.(true);
     }).catch((error: unknown) => {
       onToast(`Terminal event listener failed: ${errorText(error)}`);
-      resolveListenerReady?.();
+      resolveListenerReady?.(false);
     });
 
     observer = new ResizeObserver(() => {
@@ -359,8 +359,9 @@ export default function TerminalWorkspace({
       try {
         // Subscribe before listing/replaying so output produced during the
         // snapshot request is queued and merged by byte sequence afterwards.
-        await terminalEventListenerReadyRef.current;
+        const listenerReady = await terminalEventListenerReadyRef.current;
         if (cancelled) return;
+        if (!listenerReady) throw new Error("The native terminal event stream is unavailable; the session was not attached.");
         const sessions = await invokeTyped(invoke, "list_terminal_sessions", {});
         if (cancelled) return;
         const candidates = sessions
@@ -523,6 +524,8 @@ export default function TerminalWorkspace({
 
     let created: TerminalSessionInfo | null = null;
     try {
+      const listenerReady = await terminalEventListenerReadyRef.current;
+      if (!listenerReady) throw new Error("The native terminal event stream is unavailable; a shell was not started.");
       const info = await invokeTyped(invoke, "create_terminal_session", {
         request: {
           projectId: selectedProjectId,
@@ -642,7 +645,8 @@ export default function TerminalWorkspace({
     pendingStartRef.current = true;
     pendingEventsRef.current.clear();
     try {
-      await terminalEventListenerReadyRef.current;
+      const listenerReady = await terminalEventListenerReadyRef.current;
+      if (!listenerReady) throw new Error("The native terminal event stream is unavailable; the session was not switched.");
       const allSessions = await invokeTyped(invoke, "list_terminal_sessions", {});
       const freshTarget = allSessions.find((item) => item.sessionId === target.sessionId);
       if (!freshTarget) throw new Error("The selected terminal session is no longer retained.");
