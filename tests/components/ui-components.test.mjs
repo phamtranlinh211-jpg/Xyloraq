@@ -982,16 +982,18 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
   assert.match(markup, /aria-label="Copy your message"/);
   assert.match(markup, /project-notes\.md/);
   assert.match(markup, /Files added to prompt/);
-  assert.match(markup, /title="Import local files or open a workspace tool"/);
+  assert.match(markup, /title="Add files, Library context or connected apps"/);
   assert.match(markup, /Selected contents will be sent to the selected AI provider only when you send this message/);
   assert.match(markup, /aria-label="Retry response"/);
   assert.match(markup, /message-actions/);
   assert.match(markup, /role="group" aria-label="Your message actions"/);
   assert.match(markup, /role="group" aria-label="Response actions"/);
-  assert.match(markup, /aria-label="Open workspace actions"/);
+  assert.match(markup, /aria-label="Add to chat"/);
+  assert.match(markup, /class="selector-button project-context-button"/);
+  assert.doesNotMatch(markup, /Computer Control|Terminal/);
   assert.match(markup, /class="chat-scroll-region"/);
   assert.match(markup, /aria-haspopup="menu"/);
-  assert.match(markup, /title="Import local files or open a workspace tool"/);
+  assert.match(markup, /title="Add files, Library context or connected apps"/);
   assert.doesNotMatch(markup, /aria-label="Open Library and add files"/);
 });
 
