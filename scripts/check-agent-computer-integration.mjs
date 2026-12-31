@@ -49,6 +49,11 @@ function validate(source) {
     "fn agent_observation_item_is_exposable(",
     "fn validate_agent_click(",
   );
+  const clickRole = section(
+    source.computer,
+    "fn agent_click_role_is_allowlisted(",
+    "fn clipped_click_center(",
+  );
   const proposal = section(
     source.agent,
     "async fn generate_agent_tool_proposal_inner(",
@@ -186,7 +191,8 @@ function validate(source) {
       && clickBroker.includes("runtime.execute(")
       && clickBroker.includes("execute_action_impl(")
       && clickBroker.includes("Some(&target)")
-      && source.computer.includes("fn agent_click_role_is_allowlisted(")
+      && clickRole.includes("control_type.trim().to_ascii_lowercase()")
+      && clickRole.includes('"button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink"')
       && source.computer.includes("fn agent_click_button_is_supported(")
       && source.computer.includes('matches!(button, "left" | "right")')
       && source.computer.includes("fn validate_observed_agent_click(")
@@ -393,7 +399,10 @@ if (process.argv.includes("--self-test")) {
     }],
     ["approve a click on a non-interactive control role", {
       ...source,
-      computer: source.computer.replace(
+      computer: replaceInSection(
+        source.computer,
+        "fn agent_click_role_is_allowlisted(",
+        "fn clipped_click_center(",
         '"button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink"',
         '"button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink" | "text"',
       ),
