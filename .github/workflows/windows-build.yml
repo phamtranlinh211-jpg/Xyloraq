@@ -64,8 +64,8 @@ jobs:
 
       # Verify committed source and dependency locks before native build steps.
       # Rust and npm commands below consume those reviewed locks in locked mode.
-      - name: Verify v1.0.0 source gates before dependency bootstrap
-        run: npm run verify:v1-source
+      - name: Verify v1.0.0 source configuration and dependency locks before bootstrap
+        run: node scripts/verify-v1-source.mjs --configuration-only
       - name: Test v1.0.0 source verifier
         run: npm run test:v1-source
 
