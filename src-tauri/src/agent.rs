@@ -5537,7 +5537,7 @@ fn execute_tool_sync(
                             // Re-open each child through the root capability and
                             // no-follow traversal helper. Do not trust the earlier DirEntry
                             // type check as the final authority if the entry changes meanwhile.
-                            if let Ok(child_dir) = open_relative_directory(root, &relative) {
+                            if let Ok(child_dir) = open_relative_directory(&root, &relative) {
                                 queue.push_back((child_dir, relative, depth + 1));
                             }
                         }
