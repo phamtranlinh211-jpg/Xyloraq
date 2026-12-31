@@ -1046,6 +1046,7 @@ pub fn run() {
             agent::get_workspace_tool_catalog,
             terminal::create_terminal_session,
             terminal::list_terminal_sessions,
+            terminal::get_terminal_output_snapshot,
             terminal::write_terminal_input,
             terminal::resize_terminal_session,
             terminal::stop_terminal_session,
