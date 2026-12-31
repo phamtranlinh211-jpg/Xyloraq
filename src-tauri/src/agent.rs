@@ -3484,33 +3484,29 @@ pub(crate) async fn execute_project_tool_for_database(
                     Err("Agent terminal session creation does not accept arguments.".to_string())
                 }
             }
-            "terminal.write_input" => {
-                let args: TerminalWriteInputArgs = serde_json::from_str(&execution.arguments_json)
-                    .map_err(|error| format!("Invalid Agent terminal input: {error}"))?;
-                crate::terminal::write_agent_terminal_input(
+            "terminal.write_input" => match serde_json::from_str::<TerminalWriteInputArgs>(&execution.arguments_json) {
+                Ok(args) => crate::terminal::write_agent_terminal_input(
                     terminal_state, &execution.task_id, &args.session_id, &args.data
-                ).map(|()| json!({"sessionId":args.session_id,"accepted":true}))
-            }
-            "terminal.read_output" => {
-                let args: TerminalReadOutputArgs = serde_json::from_str(&execution.arguments_json)
-                    .map_err(|error| format!("Invalid Agent terminal output request: {error}"))?;
-                crate::terminal::read_agent_terminal_output(
+                ).map(|()| json!({"sessionId":args.session_id,"accepted":true})),
+                Err(error) => Err(format!("Invalid Agent terminal input: {error}")),
+            },
+            "terminal.read_output" => match serde_json::from_str::<TerminalReadOutputArgs>(&execution.arguments_json) {
+                Ok(args) => crate::terminal::read_agent_terminal_output(
                     terminal_state, &execution.task_id, &args.session_id, args.from_sequence
-                ).and_then(|snapshot| serde_json::to_value(snapshot).map_err(|error| format!("Could not encode Agent terminal output: {error}")))
-            }
-            "terminal.resize_session" => {
-                let args: TerminalResizeArgs = serde_json::from_str(&execution.arguments_json)
-                    .map_err(|error| format!("Invalid Agent terminal resize request: {error}"))?;
-                crate::terminal::resize_agent_terminal_session(
+                ).and_then(|snapshot| serde_json::to_value(snapshot).map_err(|error| format!("Could not encode Agent terminal output: {error}"))),
+                Err(error) => Err(format!("Invalid Agent terminal output request: {error}")),
+            },
+            "terminal.resize_session" => match serde_json::from_str::<TerminalResizeArgs>(&execution.arguments_json) {
+                Ok(args) => crate::terminal::resize_agent_terminal_session(
                     terminal_state, &execution.task_id, &args.session_id, args.cols, args.rows
-                ).map(|()| json!({"sessionId":args.session_id,"resized":true}))
-            }
-            "terminal.stop_session" => {
-                let args: TerminalStopArgs = serde_json::from_str(&execution.arguments_json)
-                    .map_err(|error| format!("Invalid Agent terminal stop request: {error}"))?;
-                crate::terminal::stop_agent_terminal_session(
+                ).map(|()| json!({"sessionId":args.session_id,"resized":true})),
+                Err(error) => Err(format!("Invalid Agent terminal resize request: {error}")),
+            },
+            "terminal.stop_session" => match serde_json::from_str::<TerminalStopArgs>(&execution.arguments_json) {
+                Ok(args) => crate::terminal::stop_agent_terminal_session(
                     terminal_state, &execution.task_id, &args.session_id
-                ).map(|stopped| json!({"sessionId":args.session_id,"stopped":stopped}))
+                ).map(|stopped| json!({"sessionId":args.session_id,"stopped":stopped})),
+                Err(error) => Err(format!("Invalid Agent terminal stop request: {error}")),
             }
             _ => Err("Unsupported Agent terminal operation.".to_string()),
         };
