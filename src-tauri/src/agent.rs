@@ -1327,6 +1327,14 @@ struct RestoreEntryArgs {
     trash_id: String,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AgentComputerClickArgs {
+    x: i32,
+    y: i32,
+    button: String,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct TrashEntryMetadata {
@@ -2102,6 +2110,32 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
         }
     }
     tools
+}
+
+fn computer_agent_tool_catalog() -> Vec<Value> {
+    vec![
+        json!({
+            "name": "computer.observe",
+            "description": "Request one Windows desktop observation. This always pauses for explicit user approval. The approved result contains only bounded visible UI labels, control types, bounds and display geometry; screenshot pixels and password/hidden-field values are excluded. The labels and coordinates enter Agent history and may be sent to the selected model on a later Agent turn.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
+        }),
+        json!({
+            "name": "computer.click",
+            "description": "Request one left or right click at absolute virtual-desktop coordinates. This always pauses for explicit user approval showing the exact button and coordinates. No typing, keypress, scroll, drag or repeated action is available.",
+            "requiresApproval": true,
+            "inputSchema": {
+                "type":"object",
+                "properties":{
+                    "x":{"type":"integer","minimum":-32768,"maximum":32767},
+                    "y":{"type":"integer","minimum":-32768,"maximum":32767},
+                    "button":{"type":"string","enum":["left","right"]}
+                },
+                "required":["x","y","button"],
+                "additionalProperties":false
+            }
+        })
+    ]
 }
 
 async fn propose_project_tool_with_pool(
