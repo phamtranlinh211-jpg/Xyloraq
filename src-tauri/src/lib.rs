@@ -703,6 +703,12 @@ async fn computer_analyze_desktop_vision(
     let parsed: DesktopVisionAnalysis = serde_json::from_str(&normalized)
         .map_err(|_| "Could not validate the structured desktop proposal.".to_string())?;
     for proposal in &parsed.proposed_actions {
+        // A UIA element can report a non-offscreen state while its rectangle is
+        // stale, clipped, or outside the current virtual desktop. Require the
+        // complete target rectangle to remain inside current Windows bounds.
+        if !computer::desktop_bounds_contain(proposal.bounds) {
+            return Err("The proposed click target is outside the current virtual desktop. Observe the desktop again before reviewing this action.".to_string());
+        }
         let matched = items.iter().any(|item| {
             let hidden = item.get("password").and_then(serde_json::Value::as_bool).unwrap_or(false)
                 || item.get("valueHidden").and_then(serde_json::Value::as_bool).unwrap_or(false);
