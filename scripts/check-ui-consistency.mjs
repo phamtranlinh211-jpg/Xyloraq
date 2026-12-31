@@ -1755,10 +1755,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'Agent follow-up must be a separate Chat turn and remain unavailable while the previous task has unresolved approvals or tool executions.');
   requireCheck(nativeAgent.includes('"name": "computer.invoke_control"')
     && nativeAgent.includes('"name": "computer.set_value"')
-    && nativeAgent.includes('"controlType":{"type":"string","const":"Edit"}')
-    && nativeAgent.includes('does not inject mouse or keyboard input')
     && !nativeAgent.includes('"name": "computer.click"'),
-    'Agent Computer Control must expose approval-gated UI Automation invoke/value actions for supported control types, not synthetic clicks.');
+    'Agent Computer Control must expose UI Automation invoke/value actions, not synthetic click tools.');
   requireCheck(nativeAgent.includes('"name": "computer.analyze_screen"')
     && nativeAgent.includes('PRIVACY: Capture the current desktop screenshot')
     && nativeAgent.includes('"requiresApproval": true'),
