@@ -1708,6 +1708,7 @@ fn execute_action_impl(
         inputs::{Keyboard, Mouse, MouseButton},
         types::Point,
     };
+    ensure_interactive_input_desktop()?;
     match action.kind.as_str() {
         "click" => {
             let x = action.x.ok_or("Missing X coordinate.")?;
@@ -1739,6 +1740,7 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            ensure_interactive_input_desktop()?;
             Mouse::set_cursor_pos(&Point::new(x, y))
                 .map_err(|error| format!("Could not move the pointer: {error}"))?;
             ensure_external_target_at(x, y)?;
@@ -1749,6 +1751,7 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            ensure_interactive_input_desktop()?;
             let mouse = Mouse::new().interval(1);
             let button = action.button.as_deref().unwrap_or("left");
             mouse
@@ -1794,6 +1797,7 @@ fn execute_action_impl(
                     generation,
                     expected_generation,
                 )?;
+                ensure_interactive_input_desktop()?;
                 let chunk = chunk.iter().collect::<String>();
                 keyboard
                     .send_text(&chunk)
@@ -1837,6 +1841,7 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            ensure_interactive_input_desktop()?;
             Keyboard::new()
                 .interval(0)
                 .send_keys(&format!("{{{token}}}"))
@@ -1882,6 +1887,7 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            ensure_interactive_input_desktop()?;
             Mouse::set_cursor_pos(&Point::new(x, y))
                 .map_err(|error| format!("Could not move the pointer: {error}"))?;
             ensure_same_foreground_window(target_window)?;
@@ -1893,6 +1899,7 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            ensure_interactive_input_desktop()?;
             let input = INPUT {
                 r#type: INPUT_MOUSE,
                 Anonymous: INPUT_0 {
