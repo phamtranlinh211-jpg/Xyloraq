@@ -1747,6 +1747,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatWorkspace.includes('Project context:')
     && chatWorkspace.includes('onNavigate("projects")'),
     'The composer must expose the current project context as a separate Codex-style toolbar selector.');
+  requireCheck(String(agentChatPanel ?? '').includes('Start follow-up in Agent')
+    && chatWorkspace.includes('onFollowUp={() =>')
+    && chatWorkspace.includes('onModeChange("Agent")'),
+    'Every inactive Agent task panel must offer an explicit follow-up action that starts a new Agent turn in the same conversation.');
   requireCheck(nativeAgent.includes('"name": "computer.invoke_control"')
     && nativeAgent.includes('"name": "computer.set_value"')
     && nativeAgent.includes('"controlType":{"type":"string","minLength":1,"maxLength":120}')
