@@ -520,8 +520,14 @@ pub async fn complete_vision_text_for_account(
     mime: &str,
     image_base64: &str,
 ) -> Result<String, String> {
-    if model.trim().is_empty() || model.len() > 300 || prompt.trim().is_empty() || prompt.len() > 40_000 {
-        return Err("The desktop vision request is invalid or exceeds its safety limits.".to_string());
+    if model.trim().is_empty()
+        || model.len() > 300
+        || prompt.trim().is_empty()
+        || prompt.len() > 40_000
+    {
+        return Err(
+            "The desktop vision request is invalid or exceeds its safety limits.".to_string(),
+        );
     }
     if image_base64.is_empty() || image_base64.len() > 12 * 1024 * 1024 {
         return Err("The desktop screenshot exceeds the 9 MiB encoded image limit.".to_string());
@@ -531,10 +537,52 @@ pub async fn complete_vision_text_for_account(
     let account = find_account(pool, provider, account_id).await?;
     let api_key = load_key(&account).await?;
     let result = match provider {
-        ProviderId::Openai => openai::complete_vision_text_with_key(client, model, prompt, mime, image_base64, api_key).await,
-        ProviderId::Gemini => gemini::complete_vision_text_with_key(client, model, prompt, mime, image_base64, api_key).await,
-        ProviderId::Anthropic => anthropic::complete_vision_text_with_key(client, model, prompt, mime, image_base64, api_key).await,
-        ProviderId::Groq | ProviderId::Openrouter | ProviderId::Custom => compatible::complete_vision_text_with_key(client, provider, &account.base_url, model, prompt, mime, image_base64, api_key).await,
+        ProviderId::Openai => {
+            openai::complete_vision_text_with_key(
+                client,
+                model,
+                prompt,
+                mime,
+                image_base64,
+                api_key,
+            )
+            .await
+        }
+        ProviderId::Gemini => {
+            gemini::complete_vision_text_with_key(
+                client,
+                model,
+                prompt,
+                mime,
+                image_base64,
+                api_key,
+            )
+            .await
+        }
+        ProviderId::Anthropic => {
+            anthropic::complete_vision_text_with_key(
+                client,
+                model,
+                prompt,
+                mime,
+                image_base64,
+                api_key,
+            )
+            .await
+        }
+        ProviderId::Groq | ProviderId::Openrouter | ProviderId::Custom => {
+            compatible::complete_vision_text_with_key(
+                client,
+                provider,
+                &account.base_url,
+                model,
+                prompt,
+                mime,
+                image_base64,
+                api_key,
+            )
+            .await
+        }
     };
     result.map_err(|error| format_provider_error(&error))
 }

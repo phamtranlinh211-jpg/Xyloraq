@@ -1,17 +1,21 @@
 mod agent;
 mod computer;
-mod mouse_runtime;
 mod credentials;
 mod devtools;
 mod diagnostics;
 mod mcp;
+mod mouse_runtime;
 mod providers;
 mod skills;
 mod storage;
 mod terminal;
 mod workspace;
 
-use std::{collections::{HashMap, HashSet}, sync::Mutex, time::Instant};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Mutex,
+    time::Instant,
+};
 use uuid::Uuid;
 
 use serde::{Deserialize, Serialize};
@@ -461,7 +465,6 @@ async fn fetch_provider_models(
     providers::fetch_account_models(&database, &state.http, &provider, &account_id).await
 }
 
-
 #[tauri::command]
 async fn computer_analyze_ui_tree(
     database: State<'_, storage::DatabaseState>,
@@ -476,7 +479,9 @@ async fn computer_analyze_ui_tree(
     if objective.is_empty() || objective.len() > 2_000 {
         return Err("Enter an objective between 1 and 2,000 characters.".to_string());
     }
-    let items = ui_tree.get("items").and_then(serde_json::Value::as_array)
+    let items = ui_tree
+        .get("items")
+        .and_then(serde_json::Value::as_array)
         .ok_or_else(|| "The desktop UI snapshot is invalid.".to_string())?;
     if items.len() > 2_000 {
         return Err("The UI snapshot is too large to analyze safely.".to_string());
@@ -508,8 +513,14 @@ async fn computer_analyze_ui_tree(
         objective, snapshot
     );
     providers::complete_text_for_account(
-        &database, &provider_state.http, &provider, &account_id, &model, &prompt
-    ).await
+        &database,
+        &provider_state.http,
+        &provider,
+        &account_id,
+        &model,
+        &prompt,
+    )
+    .await
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -546,13 +557,24 @@ struct DesktopVisionAnalysis {
 fn parse_desktop_vision_analysis(raw: &str) -> Result<String, String> {
     // Reject oversized provider output before parsing or allocating nested values.
     if raw.len() > 64 * 1024 {
-        return Err("The vision model response exceeds the 64 KiB output limit. Try a shorter objective.".to_string());
+        return Err(
+            "The vision model response exceeds the 64 KiB output limit. Try a shorter objective."
+                .to_string(),
+        );
     }
     let trimmed = raw.trim();
     let candidate = if let Some(inner) = trimmed.strip_prefix("```json") {
-        inner.trim().strip_suffix("```").unwrap_or(inner.trim()).trim()
+        inner
+            .trim()
+            .strip_suffix("```")
+            .unwrap_or(inner.trim())
+            .trim()
     } else if let Some(inner) = trimmed.strip_prefix("```") {
-        inner.trim().strip_suffix("```").unwrap_or(inner.trim()).trim()
+        inner
+            .trim()
+            .strip_suffix("```")
+            .unwrap_or(inner.trim())
+            .trim()
     } else {
         trimmed
     };
@@ -560,7 +582,10 @@ fn parse_desktop_vision_analysis(raw: &str) -> Result<String, String> {
         .map_err(|_| "The vision model did not return the required structured desktop analysis. Try again or choose another vision model.".to_string())?;
     if parsed.situation.trim().is_empty()
         || parsed.situation.len() > 8_000
-        || parsed.visible_app.as_ref().map_or(false, |value| value.len() > 500)
+        || parsed
+            .visible_app
+            .as_ref()
+            .map_or(false, |value| value.len() > 500)
         || parsed.suggested_next_step.len() > 4_000
         || parsed.relevant_controls.len() > 100
         || parsed.proposed_actions.len() > 10
@@ -589,7 +614,10 @@ fn parse_desktop_vision_analysis(raw: &str) -> Result<String, String> {
                 || action.bounds[3] <= action.bounds[1]
         })
     {
-        return Err("The vision model returned analysis outside Xyloraq's output safety limits.".to_string());
+        return Err(
+            "The vision model returned analysis outside Xyloraq's output safety limits."
+                .to_string(),
+        );
     }
     let normalized = serde_json::to_string(&parsed)
         .map_err(|_| "Could not serialize the desktop vision analysis.".to_string())?;
@@ -618,8 +646,12 @@ async fn computer_analyze_desktop_vision(
     if objective.is_empty() || objective.len() > 2_000 {
         return Err("Enter an objective between 1 and 2,000 characters.".to_string());
     }
-    let (mime, image_base64) = screenshot_data_url.split_once(',').ok_or_else(|| "The screenshot data URL is invalid.".to_string())?;
-    let mime = mime.strip_prefix("data:").and_then(|header| header.strip_suffix(";base64"))
+    let (mime, image_base64) = screenshot_data_url
+        .split_once(',')
+        .ok_or_else(|| "The screenshot data URL is invalid.".to_string())?;
+    let mime = mime
+        .strip_prefix("data:")
+        .and_then(|header| header.strip_suffix(";base64"))
         .ok_or_else(|| "Only base64-encoded screenshot images are accepted.".to_string())?;
     if !matches!(mime, "image/png" | "image/jpeg" | "image/webp") {
         return Err("The screenshot format is not supported for AI vision.".to_string());
@@ -630,7 +662,8 @@ async fn computer_analyze_desktop_vision(
         return Err("The screenshot exceeds the 9 MiB vision input limit.".to_string());
     }
     use base64::Engine as _;
-    let decoded = base64::engine::general_purpose::STANDARD.decode(image_base64)
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(image_base64)
         .map_err(|_| "The screenshot contains invalid base64 data.".to_string())?;
     if decoded.is_empty() || decoded.len() > 9 * 1024 * 1024 {
         return Err("The screenshot exceeds the 9 MiB vision input limit.".to_string());
@@ -638,13 +671,17 @@ async fn computer_analyze_desktop_vision(
     let valid_signature = match mime {
         "image/png" => decoded.starts_with(b"\x89PNG\r\n\x1a\n"),
         "image/jpeg" => decoded.starts_with(&[0xff, 0xd8, 0xff]),
-        "image/webp" => decoded.len() >= 12 && &decoded[0..4] == b"RIFF" && &decoded[8..12] == b"WEBP",
+        "image/webp" => {
+            decoded.len() >= 12 && &decoded[0..4] == b"RIFF" && &decoded[8..12] == b"WEBP"
+        }
         _ => false,
     };
     if !valid_signature {
         return Err("The screenshot bytes do not match the declared image format.".to_string());
     }
-    let items = ui_tree.get("items").and_then(serde_json::Value::as_array)
+    let items = ui_tree
+        .get("items")
+        .and_then(serde_json::Value::as_array)
         .ok_or_else(|| "The desktop UI snapshot is invalid.".to_string())?;
     if items.len() > 2_000 {
         return Err("The UI snapshot is too large to analyze safely.".to_string());
@@ -678,12 +715,16 @@ async fn computer_analyze_desktop_vision(
         // Keep lock ordering consistent with cancel_provider_request (active,
         // then cancelled) so a Stop arriving just before command registration
         // is remembered instead of being lost.
-        let mut active = provider_state.active_requests.lock()
+        let mut active = provider_state
+            .active_requests
+            .lock()
             .map_err(|_| "The provider request registry is unavailable.".to_string())?;
         if active.contains_key(&request_id) {
             return Err("A desktop vision request with this ID is already running.".to_string());
         }
-        let mut cancelled = provider_state.cancelled_vision_requests.lock()
+        let mut cancelled = provider_state
+            .cancelled_vision_requests
+            .lock()
             .map_err(|_| "The vision cancellation registry is unavailable.".to_string())?;
         if cancelled.remove(&request_id) {
             return Err("Desktop vision analysis was cancelled before it started.".to_string());
@@ -713,21 +754,47 @@ async fn computer_analyze_desktop_vision(
             return Err("The proposed click target is outside the current virtual desktop. Observe the desktop again before reviewing this action.".to_string());
         }
         let matched = items.iter().any(|item| {
-            let hidden = item.get("password").and_then(serde_json::Value::as_bool).unwrap_or(false)
-                || item.get("valueHidden").and_then(serde_json::Value::as_bool).unwrap_or(false);
-            let enabled = item.get("enabled").and_then(serde_json::Value::as_bool).unwrap_or(false);
-            let offscreen = item.get("offscreen").and_then(serde_json::Value::as_bool).unwrap_or(true);
-            let name = item.get("name").and_then(serde_json::Value::as_str).unwrap_or("");
-            let bounds = [item.get("left").and_then(serde_json::Value::as_i64), item.get("top").and_then(serde_json::Value::as_i64), item.get("right").and_then(serde_json::Value::as_i64), item.get("bottom").and_then(serde_json::Value::as_i64)];
-            !hidden && enabled && !offscreen && name == proposal.target_name
+            let hidden = item
+                .get("password")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+                || item
+                    .get("valueHidden")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false);
+            let enabled = item
+                .get("enabled")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false);
+            let offscreen = item
+                .get("offscreen")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(true);
+            let name = item
+                .get("name")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            let bounds = [
+                item.get("left").and_then(serde_json::Value::as_i64),
+                item.get("top").and_then(serde_json::Value::as_i64),
+                item.get("right").and_then(serde_json::Value::as_i64),
+                item.get("bottom").and_then(serde_json::Value::as_i64),
+            ];
+            !hidden
+                && enabled
+                && !offscreen
+                && name == proposal.target_name
                 && bounds.iter().all(Option::is_some)
-                && bounds.iter().enumerate().all(|(index, value)| i32::try_from(value.unwrap_or_default()).ok() == Some(proposal.bounds[index]))
+                && bounds.iter().enumerate().all(|(index, value)| {
+                    i32::try_from(value.unwrap_or_default()).ok() == Some(proposal.bounds[index])
+                })
         });
         if !matched {
             return Err("The model proposed a click target that does not exactly match an enabled, visible, non-sensitive UI Automation element. Refresh the desktop observation and analyze again.".to_string());
         }
     }
-    serde_json::to_string(&parsed).map_err(|_| "Could not serialize validated desktop proposals.".to_string())
+    serde_json::to_string(&parsed)
+        .map_err(|_| "Could not serialize validated desktop proposals.".to_string())
 }
 
 #[tauri::command]
@@ -789,7 +856,9 @@ fn cancel_provider_request(
         return Ok(true);
     }
     if request_id.starts_with("desktop-vision-") {
-        let mut cancelled = state.cancelled_vision_requests.lock()
+        let mut cancelled = state
+            .cancelled_vision_requests
+            .lock()
             .map_err(|_| "The vision cancellation registry is unavailable.".to_string())?;
         // Bound tombstones in case a frontend command was never dispatched.
         if cancelled.len() >= 128 {

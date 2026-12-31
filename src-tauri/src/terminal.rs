@@ -125,7 +125,9 @@ impl TerminalOutputHistory {
         self.retained_bytes = self.retained_bytes.saturating_add(retained.len());
 
         while self.retained_bytes > MAX_REPLAY_OUTPUT_BYTES {
-            let Some(oldest) = self.chunks.pop_front() else { break };
+            let Some(oldest) = self.chunks.pop_front() else {
+                break;
+            };
             self.retained_bytes = self.retained_bytes.saturating_sub(oldest.bytes.len());
         }
         sequence_start
@@ -137,7 +139,9 @@ impl TerminalOutputHistory {
             bytes.extend_from_slice(&chunk.bytes);
         }
         let through_sequence = self.total_bytes;
-        let from_sequence = self.chunks.front()
+        let from_sequence = self
+            .chunks
+            .front()
             .map(|chunk| chunk.sequence_start)
             .unwrap_or(through_sequence);
         TerminalOutputSnapshot {
@@ -1114,13 +1118,18 @@ mod tests {
             history.append(&chunk);
         }
         let bounded = history.snapshot("session".to_string());
-        assert_eq!(bounded.through_sequence, 12 + (chunk_count * chunk_size) as u64);
+        assert_eq!(
+            bounded.through_sequence,
+            12 + (chunk_count * chunk_size) as u64
+        );
         assert_eq!(bounded.from_sequence, 12 + (chunk_size * 2) as u64);
         assert!(bounded.truncated);
         let replay = BASE64.decode(bounded.data_base64).unwrap();
         assert_eq!(replay.len(), MAX_REPLAY_OUTPUT_BYTES);
         assert!(replay.chunks(chunk_size).enumerate().all(|(index, chunk)| {
-            chunk.iter().all(|byte| *byte == b'x' + ((index + 2) % 2) as u8)
+            chunk
+                .iter()
+                .all(|byte| *byte == b'x' + ((index + 2) % 2) as u8)
         }));
     }
 

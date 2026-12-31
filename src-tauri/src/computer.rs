@@ -47,7 +47,9 @@ pub struct ComputerState {
     generation: Arc<AtomicU64>,
 }
 
-fn get_mouse_runtime(state: &ComputerState) -> Result<Arc<crate::mouse_runtime::MouseRuntime>, String> {
+fn get_mouse_runtime(
+    state: &ComputerState,
+) -> Result<Arc<crate::mouse_runtime::MouseRuntime>, String> {
     let mut runtime = state
         .mouse_runtime
         .lock()
@@ -63,7 +65,9 @@ fn get_mouse_runtime(state: &ComputerState) -> Result<Arc<crate::mouse_runtime::
     if state.shutting_down.load(Ordering::SeqCst) {
         return Err("The desktop is shutting down; the mouse runtime cannot start.".to_string());
     }
-    let started = Arc::new(crate::mouse_runtime::MouseRuntime::start(Arc::clone(&state.shutting_down))?);
+    let started = Arc::new(crate::mouse_runtime::MouseRuntime::start(Arc::clone(
+        &state.shutting_down,
+    ))?);
     *runtime = Some(Arc::clone(&started));
     Ok(started)
 }
@@ -130,10 +134,7 @@ fn agent_click_role_is_allowlisted(control_type: &str) -> bool {
     )
 }
 
-fn clipped_click_center(
-    bounds: [i32; 4],
-    desktop: (i32, i32, i32, i32),
-) -> Option<(i32, i32)> {
+fn clipped_click_center(bounds: [i32; 4], desktop: (i32, i32, i32, i32)) -> Option<(i32, i32)> {
     let (origin_x, origin_y, width, height) = desktop;
     if width <= 0 || height <= 0 || bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
         return None;
@@ -175,7 +176,10 @@ fn validate_observed_agent_click(
     let observed = snapshot.controls.iter().find(|control| control.target == *target)
         .ok_or_else(|| "The click target was not one of the enabled interactive controls in the approved Agent observation.".to_string())?;
     if observed.click_x != x || observed.click_y != y {
-        return Err("The Agent click coordinates must match the observed control's approved center point.".to_string());
+        return Err(
+            "The Agent click coordinates must match the observed control's approved center point."
+                .to_string(),
+        );
     }
     Ok(())
 }
@@ -187,7 +191,10 @@ fn agent_target_matches_current_item(
     y: i32,
     desktop: (i32, i32, i32, i32),
 ) -> bool {
-    if item.offscreen || item.password || item.value_hidden || !item.enabled
+    if item.offscreen
+        || item.password
+        || item.value_hidden
+        || !item.enabled
         || !agent_click_role_is_allowlisted(&item.control_type)
         || item.name.chars().take(160).collect::<String>() != target.name
         || item.control_type.chars().take(120).collect::<String>() != target.control_type
@@ -196,8 +203,7 @@ fn agent_target_matches_current_item(
     {
         return false;
     }
-    clipped_click_center([item.left, item.top, item.right, item.bottom], desktop)
-        == Some((x, y))
+    clipped_click_center([item.left, item.top, item.right, item.bottom], desktop) == Some((x, y))
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -336,7 +342,9 @@ fn disable_and_clear_under_transition(
         .lock()
         .map_err(|_| "Computer action registry is unavailable.".to_string())?
         .clear();
-    state.agent_observations.lock()
+    state
+        .agent_observations
+        .lock()
         .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?
         .clear();
     Ok(())
@@ -421,7 +429,9 @@ fn set_enabled(
             .lock()
             .map_err(|_| "Computer action registry is unavailable.".to_string())?
             .clear();
-        state.agent_observations.lock()
+        state
+            .agent_observations
+            .lock()
             .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?
             .clear();
         state.stopped.store(false, Ordering::SeqCst);
@@ -1033,7 +1043,10 @@ pub async fn computer_observe_desktop(
                     generation,
                     expected_generation,
                 );
-                Err("Desktop observation is available only in the Windows desktop build.".to_string())
+                Err(
+                    "Desktop observation is available only in the Windows desktop build."
+                        .to_string(),
+                )
             }
         })
         .await
@@ -1070,10 +1083,7 @@ fn agent_click_button_is_supported(button: &str) -> bool {
     matches!(button, "left" | "right")
 }
 
-fn agent_observation_item_is_exposable(
-    item: &UiElementSummary,
-    screen: &ScreenCapture,
-) -> bool {
+fn agent_observation_item_is_exposable(item: &UiElementSummary, screen: &ScreenCapture) -> bool {
     !item.offscreen
         && !item.password
         && !item.value_hidden
@@ -1098,24 +1108,42 @@ pub(crate) fn validate_agent_click(
     if !agent_click_button_is_supported(button) {
         return Err("Agent Computer Control supports only left or right click.".to_string());
     }
-    if task_id.trim().is_empty() || task_id.len() > 80
-        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
     {
         return Err("Invalid Agent task ID for Computer Control.".to_string());
     }
-    if target.name.trim().is_empty() || target.name.chars().count() > 160
-        || target.control_type.trim().is_empty() || target.control_type.chars().count() > 120
+    if target.name.trim().is_empty()
+        || target.name.chars().count() > 160
+        || target.control_type.trim().is_empty()
+        || target.control_type.chars().count() > 120
         || !agent_click_role_is_allowlisted(&target.control_type)
-        || target.right <= target.left || target.bottom <= target.top
+        || target.right <= target.left
+        || target.bottom <= target.top
     {
-        return Err("The Agent click target is empty, unsupported or has invalid bounds.".to_string());
+        return Err(
+            "The Agent click target is empty, unsupported or has invalid bounds.".to_string(),
+        );
     }
     {
-        let observations = state.agent_observations.lock()
+        let observations = state
+            .agent_observations
+            .lock()
             .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
         let snapshot = observations.get(task_id)
             .ok_or_else(|| "No approved desktop observation is available for this Agent task. Request computer.observe first.".to_string())?;
-        validate_observed_agent_click(snapshot, expected_generation, observation_id, observation_captured_at, target, x, y)?;
+        validate_observed_agent_click(
+            snapshot,
+            expected_generation,
+            observation_id,
+            observation_captured_at,
+            target,
+            x,
+            y,
+        )?;
     }
     let action = ComputerAction {
         kind: "click".to_string(),
@@ -1130,7 +1158,9 @@ pub(crate) fn validate_agent_click(
     #[cfg(windows)]
     validate_action_coordinates(&action)?;
     #[cfg(not(windows))]
-    return Err("Agent Computer Control is available only in the Windows desktop build.".to_string());
+    return Err(
+        "Agent Computer Control is available only in the Windows desktop build.".to_string(),
+    );
     #[cfg(windows)]
     Ok(())
 }
@@ -1145,11 +1175,23 @@ fn consume_agent_observation_for_click(
     x: i32,
     y: i32,
 ) -> Result<(), String> {
-    let mut observations = state.agent_observations.lock()
+    let mut observations = state
+        .agent_observations
+        .lock()
         .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
-    let snapshot = observations.get(task_id)
-        .ok_or_else(|| "The approved Agent observation is no longer available. Observe the desktop again.".to_string())?;
-    validate_observed_agent_click(snapshot, expected_generation, observation_id, observation_captured_at, target, x, y)?;
+    let snapshot = observations.get(task_id).ok_or_else(|| {
+        "The approved Agent observation is no longer available. Observe the desktop again."
+            .to_string()
+    })?;
+    validate_observed_agent_click(
+        snapshot,
+        expected_generation,
+        observation_id,
+        observation_captured_at,
+        target,
+        x,
+        y,
+    )?;
     observations.remove(task_id);
     Ok(())
 }
@@ -1163,14 +1205,19 @@ pub(crate) async fn agent_observe_desktop(
     task_id: &str,
     expected_generation: u64,
 ) -> Result<serde_json::Value, String> {
-    if task_id.trim().is_empty() || task_id.len() > 80
-        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
     {
         return Err("Invalid Agent task ID for Computer Control.".to_string());
     }
     validate_control_generation(state, expected_generation)?;
     // A failed refresh must not leave a previous task observation usable.
-    state.agent_observations.lock()
+    state
+        .agent_observations
+        .lock()
         .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?
         .remove(task_id);
 
@@ -1612,7 +1659,10 @@ fn read_windows_user_object_name(
     if read == 0 || required == 0 || required as usize > name.len() * 2 {
         return Err("Computer Control could not read a Windows desktop name. Capture and input are blocked.".to_string());
     }
-    let end = name.iter().position(|unit| *unit == 0).unwrap_or(name.len());
+    let end = name
+        .iter()
+        .position(|unit| *unit == 0)
+        .unwrap_or(name.len());
     Ok(String::from_utf16_lossy(&name[..end]))
 }
 
@@ -1637,7 +1687,10 @@ fn ensure_desktop_receives_user_input(
         )
     };
     if read == 0 || required < size_of::<i32>() as u32 {
-        return Err("Computer Control could not verify whether the desktop currently receives user input.".to_string());
+        return Err(
+            "Computer Control could not verify whether the desktop currently receives user input."
+                .to_string(),
+        );
     }
     if receives_input == 0 {
         return Err("Computer Control is attached to a desktop that is not currently receiving user input. Capture and input are blocked.".to_string());
@@ -1734,63 +1787,95 @@ fn virtual_screen_bounds() -> Result<(i32, i32, i32, i32), String> {
 }
 
 #[cfg(windows)]
-fn encode_bmp_capture_as_png(bytes: &[u8], expected_width: u32, expected_height: u32) -> Result<Vec<u8>, String> {
+fn encode_bmp_capture_as_png(
+    bytes: &[u8],
+    expected_width: u32,
+    expected_height: u32,
+) -> Result<Vec<u8>, String> {
     if bytes.len() < 54 || &bytes[0..2] != b"BM" {
         return Err("Windows returned an invalid BMP desktop capture.".to_string());
     }
     let read_u16 = |offset: usize| -> Result<u16, String> {
-        let slice = bytes.get(offset..offset + 2).ok_or_else(|| "Truncated BMP header.".to_string())?;
+        let slice = bytes
+            .get(offset..offset + 2)
+            .ok_or_else(|| "Truncated BMP header.".to_string())?;
         Ok(u16::from_le_bytes([slice[0], slice[1]]))
     };
     let read_u32 = |offset: usize| -> Result<u32, String> {
-        let slice = bytes.get(offset..offset + 4).ok_or_else(|| "Truncated BMP header.".to_string())?;
+        let slice = bytes
+            .get(offset..offset + 4)
+            .ok_or_else(|| "Truncated BMP header.".to_string())?;
         Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
     };
     let declared_file_size = read_u32(2)? as usize;
     let pixel_offset = read_u32(10)? as usize;
     let dib_size = read_u32(14)?;
-    let dib_end = 14_usize.checked_add(dib_size as usize)
+    let dib_end = 14_usize
+        .checked_add(dib_size as usize)
         .ok_or_else(|| "BMP header size overflow.".to_string())?;
     let width = i32::from_le_bytes(read_u32(18)?.to_le_bytes());
     let signed_height = i32::from_le_bytes(read_u32(22)?.to_le_bytes());
     let planes = read_u16(26)?;
     let bits_per_pixel = read_u16(28)?;
     let compression = read_u32(30)?;
-    if dib_size < 40 || dib_end > bytes.len() || pixel_offset < dib_end
-        || pixel_offset > bytes.len() || width <= 0 || signed_height == 0 || planes != 1
-        || !matches!(bits_per_pixel, 24 | 32) || compression != 0
-        || width as u32 != expected_width || signed_height.unsigned_abs() != expected_height {
-        return Err("The Windows BMP capture uses an unsupported or inconsistent pixel layout.".to_string());
+    if dib_size < 40
+        || dib_end > bytes.len()
+        || pixel_offset < dib_end
+        || pixel_offset > bytes.len()
+        || width <= 0
+        || signed_height == 0
+        || planes != 1
+        || !matches!(bits_per_pixel, 24 | 32)
+        || compression != 0
+        || width as u32 != expected_width
+        || signed_height.unsigned_abs() != expected_height
+    {
+        return Err(
+            "The Windows BMP capture uses an unsupported or inconsistent pixel layout.".to_string(),
+        );
     }
     let bytes_per_pixel = usize::from(bits_per_pixel / 8);
-    let row_bytes = (expected_width as usize).checked_mul(bytes_per_pixel)
+    let row_bytes = (expected_width as usize)
+        .checked_mul(bytes_per_pixel)
         .ok_or_else(|| "Desktop capture row size overflow.".to_string())?;
-    let row_stride = row_bytes.checked_add(3).map(|value| value & !3)
+    let row_stride = row_bytes
+        .checked_add(3)
+        .map(|value| value & !3)
         .ok_or_else(|| "Desktop capture stride overflow.".to_string())?;
-    let pixel_bytes = row_stride.checked_mul(expected_height as usize)
+    let pixel_bytes = row_stride
+        .checked_mul(expected_height as usize)
         .ok_or_else(|| "Desktop capture pixel size overflow.".to_string())?;
-    let pixel_end = pixel_offset.checked_add(pixel_bytes)
+    let pixel_end = pixel_offset
+        .checked_add(pixel_bytes)
         .filter(|end| *end <= bytes.len())
         .ok_or_else(|| "The Windows BMP capture pixel data is truncated.".to_string())?;
     // Some capture libraries leave the BMP file-size field at zero. When it is
     // populated, require it to cover the complete pixel array and stay in-bounds.
     if declared_file_size != 0
-        && (declared_file_size < pixel_end || declared_file_size > bytes.len()) {
+        && (declared_file_size < pixel_end || declared_file_size > bytes.len())
+    {
         return Err("The Windows BMP capture declares an inconsistent file size.".to_string());
     }
     // Keep provider payloads bounded: vision gets a 1920px-long-edge preview.
     let scale = (expected_width.max(expected_height) as f64 / 1920.0).max(1.0);
     let output_width = ((expected_width as f64 / scale).round() as u32).max(1);
     let output_height = ((expected_height as f64 / scale).round() as u32).max(1);
-    let output_len = (output_width as usize).checked_mul(output_height as usize)
+    let output_len = (output_width as usize)
+        .checked_mul(output_height as usize)
         .and_then(|pixels| pixels.checked_mul(3))
         .filter(|length| *length <= 12 * 1024 * 1024)
-        .ok_or_else(|| "The resized desktop capture exceeds the PNG conversion memory limit.".to_string())?;
+        .ok_or_else(|| {
+            "The resized desktop capture exceeds the PNG conversion memory limit.".to_string()
+        })?;
     let mut rgb = vec![0_u8; output_len];
     let top_down = signed_height < 0;
     for y in 0..output_height as usize {
         let source_y = ((y as u64 * expected_height as u64) / output_height as u64) as usize;
-        let source_y = if top_down { source_y } else { expected_height as usize - 1 - source_y };
+        let source_y = if top_down {
+            source_y
+        } else {
+            expected_height as usize - 1 - source_y
+        };
         let source_start = pixel_offset + source_y * row_stride;
         let target_start = y * output_width as usize * 3;
         for x in 0..output_width as usize {
@@ -1807,9 +1892,11 @@ fn encode_bmp_capture_as_png(bytes: &[u8], expected_width: u32, expected_height:
         let mut encoder = png::Encoder::new(&mut png_bytes, output_width, output_height);
         encoder.set_color(png::ColorType::Rgb);
         encoder.set_depth(png::BitDepth::Eight);
-        let mut writer = encoder.write_header()
+        let mut writer = encoder
+            .write_header()
             .map_err(|error| format!("Could not encode desktop PNG header: {error}"))?;
-        writer.write_image_data(&rgb)
+        writer
+            .write_image_data(&rgb)
             .map_err(|error| format!("Could not encode desktop PNG pixels: {error}"))?;
     }
     Ok(png_bytes)
@@ -1922,10 +2009,12 @@ fn enumerate_display_monitors(
 #[cfg(windows)]
 fn ensure_capture_topology_current(capture: &ScreenCapture) -> Result<(), String> {
     ensure_interactive_input_desktop()?;
-    let width = i32::try_from(capture.width)
-        .map_err(|_| "The captured virtual desktop width is outside the supported coordinate range.".to_string())?;
-    let height = i32::try_from(capture.height)
-        .map_err(|_| "The captured virtual desktop height is outside the supported coordinate range.".to_string())?;
+    let width = i32::try_from(capture.width).map_err(|_| {
+        "The captured virtual desktop width is outside the supported coordinate range.".to_string()
+    })?;
+    let height = i32::try_from(capture.height).map_err(|_| {
+        "The captured virtual desktop height is outside the supported coordinate range.".to_string()
+    })?;
     let expected_bounds = (capture.origin_x, capture.origin_y, width, height);
     let current_bounds = virtual_screen_bounds()?;
     if current_bounds != expected_bounds {
@@ -1976,7 +2065,9 @@ fn capture_screen_impl() -> Result<ScreenCapture, String> {
     }
     let bmp_bytes = screenshot.to_bmp_bytes();
     if bmp_bytes.len() > 40 * 1024 * 1024 {
-        return Err("The desktop capture is too large to convert safely (40 MiB BMP limit).".to_string());
+        return Err(
+            "The desktop capture is too large to convert safely (40 MiB BMP limit).".to_string(),
+        );
     }
     let bytes = encode_bmp_capture_as_png(&bmp_bytes, width, height)?;
     ensure_interactive_input_desktop()?;
@@ -2115,7 +2206,7 @@ impl Drop for OwnedWindowsHandle {
 fn token_integrity_level(process: windows_sys::Win32::Foundation::HANDLE) -> Result<u32, String> {
     use windows_sys::Win32::Security::{
         GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, IsValidSid,
-        TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel,
+        TokenIntegrityLevel, TOKEN_MANDATORY_LABEL, TOKEN_QUERY,
     };
     use windows_sys::Win32::System::Threading::OpenProcessToken;
 
@@ -2141,13 +2232,16 @@ fn token_integrity_level(process: windows_sys::Win32::Foundation::HANDLE) -> Res
     };
     let minimum = std::mem::size_of::<TOKEN_MANDATORY_LABEL>() as u32;
     if required < minimum || required > 16 * 1024 {
-        return Err("Windows returned an invalid token-integrity buffer size; input is blocked.".to_string());
+        return Err(
+            "Windows returned an invalid token-integrity buffer size; input is blocked."
+                .to_string(),
+        );
     }
 
     // Use u64 storage so the raw TOKEN_MANDATORY_LABEL view is correctly
     // aligned on both 32-bit and 64-bit Windows targets.
-    let word_count = (required as usize + std::mem::size_of::<u64>() - 1)
-        / std::mem::size_of::<u64>();
+    let word_count =
+        (required as usize + std::mem::size_of::<u64>() - 1) / std::mem::size_of::<u64>();
     let mut buffer = vec![0u64; word_count];
     let buffer_bytes = (buffer.len() * std::mem::size_of::<u64>()) as u32;
     let mut returned = 0u32;
@@ -2165,7 +2259,10 @@ fn token_integrity_level(process: windows_sys::Win32::Foundation::HANDLE) -> Res
         || returned < minimum
         || returned > buffer_bytes
     {
-        return Err("Windows could not retrieve the target token integrity level; input is blocked.".to_string());
+        return Err(
+            "Windows could not retrieve the target token integrity level; input is blocked."
+                .to_string(),
+        );
     }
 
     // SAFETY: successful GetTokenInformation initialized a buffer large enough
@@ -2178,18 +2275,24 @@ fn token_integrity_level(process: windows_sys::Win32::Foundation::HANDLE) -> Res
     // SAFETY: IsValidSid accepted the SID returned inside the token buffer.
     let count_ptr = unsafe { GetSidSubAuthorityCount(sid) };
     if count_ptr.is_null() {
-        return Err("Windows could not read the token integrity SID; input is blocked.".to_string());
+        return Err(
+            "Windows could not read the token integrity SID; input is blocked.".to_string(),
+        );
     }
     // SAFETY: count_ptr refers to the sub-authority count of the validated SID.
     let count = unsafe { *count_ptr };
     if count == 0 || count > 15 {
-        return Err("Windows returned an invalid integrity SID structure; input is blocked.".to_string());
+        return Err(
+            "Windows returned an invalid integrity SID structure; input is blocked.".to_string(),
+        );
     }
     // SAFETY: the validated SID contains count sub-authorities, so count - 1
     // is a valid final index for GetSidSubAuthority.
     let rid_ptr = unsafe { GetSidSubAuthority(sid, u32::from(count - 1)) };
     if rid_ptr.is_null() {
-        return Err("Windows could not read the token integrity RID; input is blocked.".to_string());
+        return Err(
+            "Windows could not read the token integrity RID; input is blocked.".to_string(),
+        );
     }
     // SAFETY: rid_ptr is the final u32 sub-authority of the validated SID.
     Ok(unsafe { *rid_ptr })
@@ -2314,7 +2417,10 @@ fn ensure_same_external_target_at(
         current_target.window,
         current_target.process_id,
     ) {
-        return Err("The window under the pointer changed after approval. No pointer input was sent.".to_string());
+        return Err(
+            "The window under the pointer changed after approval. No pointer input was sent."
+                .to_string(),
+        );
     }
     Ok(())
 }
@@ -2463,12 +2569,20 @@ fn execute_action_impl(
             )?;
             if let Some(target) = agent_click_target {
                 let current_tree = inspect_ui_tree_impl()?;
-                ensure_active(enabled, stopped, shutting_down, generation, expected_generation)?;
-                let (desktop_x, desktop_y, desktop_width, desktop_height) = virtual_screen_bounds()?;
+                ensure_active(
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    expected_generation,
+                )?;
+                let (desktop_x, desktop_y, desktop_width, desktop_height) =
+                    virtual_screen_bounds()?;
                 let desktop = (desktop_x, desktop_y, desktop_width, desktop_height);
-                let still_matches = current_tree.items.iter().any(|item| {
-                    agent_target_matches_current_item(item, target, x, y, desktop)
-                });
+                let still_matches = current_tree
+                    .items
+                    .iter()
+                    .any(|item| agent_target_matches_current_item(item, target, x, y, desktop));
                 if !still_matches {
                     return Err("The observed UI control changed or is no longer enabled and visible. Observe the desktop again before requesting another click.".to_string());
                 }
@@ -2624,7 +2738,8 @@ fn execute_action_impl(
                 expected_generation,
             )?;
             ensure_same_foreground_window(target_window)?;
-            let pointer_target = ensure_scroll_target_matches_foreground(x, y, target_window, None)?;
+            let pointer_target =
+                ensure_scroll_target_matches_foreground(x, y, target_window, None)?;
             ensure_active(
                 enabled,
                 stopped,
@@ -2752,7 +2867,8 @@ mod tests {
             &target,
             -96,
             9,
-        ).is_ok());
+        )
+        .is_ok());
         assert!(validate_observed_agent_click(
             &snapshot,
             8,
@@ -2761,7 +2877,8 @@ mod tests {
             &target,
             -96,
             9,
-        ).is_err());
+        )
+        .is_err());
         assert!(validate_observed_agent_click(
             &snapshot,
             7,
@@ -2770,7 +2887,8 @@ mod tests {
             &target,
             -96,
             9,
-        ).is_err());
+        )
+        .is_err());
         assert!(validate_observed_agent_click(
             &snapshot,
             7,
@@ -2779,7 +2897,8 @@ mod tests {
             &target,
             -95,
             9,
-        ).is_err());
+        )
+        .is_err());
         let expired = AgentObservationSnapshot {
             captured_at: captured_at - AGENT_OBSERVATION_TTL.as_millis() as i64 - 1,
             ..snapshot
@@ -2792,7 +2911,8 @@ mod tests {
             &target,
             -96,
             9,
-        ).is_err());
+        )
+        .is_err());
     }
 
     #[test]
@@ -2821,20 +2941,30 @@ mod tests {
             value_hidden: false,
         };
         let desktop = (-100, 0, 100, 80);
-        assert!(agent_target_matches_current_item(&item, &target, -96, 9, desktop));
-        assert!(!agent_target_matches_current_item(&item, &target, -95, 9, desktop));
+        assert!(agent_target_matches_current_item(
+            &item, &target, -96, 9, desktop
+        ));
+        assert!(!agent_target_matches_current_item(
+            &item, &target, -95, 9, desktop
+        ));
 
         let mut disabled = item.clone();
         disabled.enabled = false;
-        assert!(!agent_target_matches_current_item(&disabled, &target, -96, 9, desktop));
+        assert!(!agent_target_matches_current_item(
+            &disabled, &target, -96, 9, desktop
+        ));
 
         let mut password = item.clone();
         password.password = true;
-        assert!(!agent_target_matches_current_item(&password, &target, -96, 9, desktop));
+        assert!(!agent_target_matches_current_item(
+            &password, &target, -96, 9, desktop
+        ));
 
         let mut moved = item;
         moved.left += 1;
-        assert!(!agent_target_matches_current_item(&moved, &target, -96, 9, desktop));
+        assert!(!agent_target_matches_current_item(
+            &moved, &target, -96, 9, desktop
+        ));
     }
 
     #[test]
@@ -2873,8 +3003,14 @@ mod tests {
             password: false,
             value_hidden: false,
         };
-        assert!(agent_observation_item_is_exposable(&item(-90, 10, -40, 35), &screen));
-        assert!(!agent_observation_item_is_exposable(&item(1, 10, 20, 35), &screen));
+        assert!(agent_observation_item_is_exposable(
+            &item(-90, 10, -40, 35),
+            &screen
+        ));
+        assert!(!agent_observation_item_is_exposable(
+            &item(1, 10, 20, 35),
+            &screen
+        ));
         let mut password = item(-90, 10, -40, 35);
         password.password = true;
         assert!(!agent_observation_item_is_exposable(&password, &screen));

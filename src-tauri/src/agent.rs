@@ -2219,7 +2219,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
                 "required":["x","y","button","observationId","observationCapturedAt","target"],
                 "additionalProperties":false
             }
-        })
+        }),
     ]
 }
 
@@ -2253,7 +2253,9 @@ async fn propose_project_tool_with_pool(
     let (arguments, computer_generation) = if tool_name.starts_with("computer.") {
         let envelope: AgentComputerToolEnvelope = serde_json::from_value(stored_arguments.clone())
             .map_err(|error| format!("Computer Control generation envelope is invalid: {error}"))?;
-        let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed by the live Agent runtime.".to_string())?;
+        let state = computer_state.ok_or_else(|| {
+            "Computer Control tools can only be proposed by the live Agent runtime.".to_string()
+        })?;
         if !computer_control_generation_matches(
             envelope.control_generation,
             crate::computer::agent_control_generation(state),
@@ -2354,7 +2356,10 @@ async fn propose_project_tool_with_pool(
             if !permissions.read_access {
                 return Err("Project read access has not been granted by the user.".to_string());
             }
-            if !arguments.as_object().is_some_and(|object| object.is_empty()) {
+            if !arguments
+                .as_object()
+                .is_some_and(|object| object.is_empty())
+            {
                 return Err("Recovery-bin listing does not accept arguments.".to_string());
             }
             (false, "List recoverable project entries".to_string())
@@ -2367,9 +2372,14 @@ async fn propose_project_tool_with_pool(
             }
             let path = validate_relative_path(&parsed.path, false)?;
             if is_sensitive_path(&path) {
-                return Err("Deleting credential-like or internal workspace paths is blocked.".to_string());
+                return Err(
+                    "Deleting credential-like or internal workspace paths is blocked.".to_string(),
+                );
             }
-            (true, format!("Move project entry to recovery bin: {}", parsed.path))
+            (
+                true,
+                format!("Move project entry to recovery bin: {}", parsed.path),
+            )
         }
         "workspace.restore_entry" => {
             let parsed: RestoreEntryArgs = serde_json::from_value(arguments.clone())
@@ -2398,12 +2408,24 @@ async fn propose_project_tool_with_pool(
             if path_is_same_or_descendant(&source, &destination)
                 && destination.components().count() > source.components().count()
             {
-                return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
+                return Err(
+                    "A directory cannot be moved into itself or one of its descendants."
+                        .to_string(),
+                );
             }
             if is_sensitive_path(&source) || is_sensitive_path(&destination) {
-                return Err("Moving credential-like paths is blocked by the default project safety policy.".to_string());
+                return Err(
+                    "Moving credential-like paths is blocked by the default project safety policy."
+                        .to_string(),
+                );
             }
-            (true, format!("Move project entry: {} → {}", parsed.source_path, parsed.destination_path))
+            (
+                true,
+                format!(
+                    "Move project entry: {} → {}",
+                    parsed.source_path, parsed.destination_path
+                ),
+            )
         }
         "workspace.create_file" => {
             let parsed: CreateFileArgs = serde_json::from_value(arguments.clone())
@@ -2434,7 +2456,10 @@ async fn propose_project_tool_with_pool(
             )
         }
         "computer.observe" => {
-            if !arguments.as_object().is_some_and(|object| object.is_empty()) {
+            if !arguments
+                .as_object()
+                .is_some_and(|object| object.is_empty())
+            {
                 return Err("Computer observation does not accept arguments.".to_string());
             }
             (
@@ -2446,7 +2471,9 @@ async fn propose_project_tool_with_pool(
             let parsed: AgentComputerClickArgs = serde_json::from_value(arguments.clone())
                 .map_err(|error| format!("Invalid Computer Control click arguments: {error}"))?;
             let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed from the live Agent capability catalog.".to_string())?;
-            let generation = computer_generation.ok_or_else(|| "Computer Control generation is missing from the live capability.".to_string())?;
+            let generation = computer_generation.ok_or_else(|| {
+                "Computer Control generation is missing from the live capability.".to_string()
+            })?;
             crate::computer::validate_agent_click(
                 state,
                 generation,
@@ -2984,7 +3011,8 @@ pub async fn execute_project_tool(
     diagnostics: State<'_, DiagnosticsLogState>,
     execution_id: String,
 ) -> Result<ToolExecutionResult, String> {
-    execute_project_tool_for_database(&db, &mcp_state, &computer_state, &diagnostics, execution_id).await
+    execute_project_tool_for_database(&db, &mcp_state, &computer_state, &diagnostics, execution_id)
+        .await
 }
 
 pub(crate) async fn execute_project_tool_for_database(
@@ -3007,12 +3035,17 @@ pub(crate) async fn execute_project_tool_for_database(
 
     let permissions = project_permissions_for_pool(pool, &execution.project_id).await?;
     let is_mcp_call = execution.tool_name == "mcp.call";
-    let is_computer_call = matches!(execution.tool_name.as_str(), "computer.observe" | "computer.click");
+    let is_computer_call = matches!(
+        execution.tool_name.as_str(),
+        "computer.observe" | "computer.click"
+    );
     let computer_envelope = if is_computer_call {
         match serde_json::from_str::<AgentComputerToolEnvelope>(&execution.arguments_json) {
             Ok(envelope) => Some(envelope),
             Err(error) => {
-                let reason = format!("The approved Computer Control capability envelope is invalid: {error}");
+                let reason = format!(
+                    "The approved Computer Control capability envelope is invalid: {error}"
+                );
                 let _ = cancel_unstarted_approved_tool(pool, &execution_id, &reason).await?;
                 return Err(reason);
             }
@@ -3020,7 +3053,15 @@ pub(crate) async fn execute_project_tool_for_database(
     } else {
         None
     };
-    let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.create_directory" | "workspace.update_file" | "workspace.move_entry" | "workspace.delete_entry" | "workspace.restore_entry");
+    let needs_write = matches!(
+        execution.tool_name.as_str(),
+        "workspace.create_file"
+            | "workspace.create_directory"
+            | "workspace.update_file"
+            | "workspace.move_entry"
+            | "workspace.delete_entry"
+            | "workspace.restore_entry"
+    );
     if !is_mcp_call
         && !is_computer_call
         && ((needs_write && !permissions.write_access)
@@ -3228,10 +3269,16 @@ pub(crate) async fn execute_project_tool_for_database(
     }
 
     if is_computer_call {
-        let envelope = computer_envelope.ok_or_else(|| "The approved Computer Control capability envelope is missing.".to_string())?;
+        let envelope = computer_envelope.ok_or_else(|| {
+            "The approved Computer Control capability envelope is missing.".to_string()
+        })?;
         let result = match execution.tool_name.as_str() {
             "computer.observe" => {
-                if !envelope.arguments.as_object().is_some_and(|object| object.is_empty()) {
+                if !envelope
+                    .arguments
+                    .as_object()
+                    .is_some_and(|object| object.is_empty())
+                {
                     Err("Approved Computer Control observation arguments are invalid.".to_string())
                 } else {
                     crate::computer::agent_observe_desktop(
@@ -3239,12 +3286,15 @@ pub(crate) async fn execute_project_tool_for_database(
                         diagnostics,
                         &execution.task_id,
                         envelope.control_generation,
-                    ).await
+                    )
+                    .await
                 }
             }
             "computer.click" => {
                 let args: AgentComputerClickArgs = serde_json::from_value(envelope.arguments)
-                    .map_err(|error| format!("Approved Computer Control click arguments are invalid: {error}"))?;
+                    .map_err(|error| {
+                        format!("Approved Computer Control click arguments are invalid: {error}")
+                    })?;
                 crate::computer::agent_click(
                     computer_state,
                     diagnostics,
@@ -3256,27 +3306,41 @@ pub(crate) async fn execute_project_tool_for_database(
                     args.y,
                     &args.button,
                     args.target,
-                ).await
+                )
+                .await
             }
             _ => Err("Unsupported Computer Control Agent tool.".to_string()),
         };
 
         let (status, result_json, error_message, step_status, summary) = match result {
             Ok(value) => {
-                let raw = serde_json::to_string(&value)
-                    .map_err(|error| format!("Could not serialize the Computer Control result: {error}"))?;
+                let raw = serde_json::to_string(&value).map_err(|error| {
+                    format!("Could not serialize the Computer Control result: {error}")
+                })?;
                 let summary = if execution.tool_name == "computer.observe" {
                     "Approved Windows observation completed. Only bounded UI metadata was added to Agent history; no screenshot pixels or field values were included.".to_string()
                 } else {
                     "Approved one-time Computer Control click completed.".to_string()
                 };
-                ("succeeded".to_string(), Some(raw), None, "running".to_string(), summary)
+                (
+                    "succeeded".to_string(),
+                    Some(raw),
+                    None,
+                    "running".to_string(),
+                    summary,
+                )
             }
             Err(error) if execution.tool_name == "computer.click" => {
                 // Click is not safely repeatable when the native outcome cannot
                 // be confirmed. Never turn an error into an automatic retry.
                 let reason = format!("The approved click outcome could not be confirmed; Xyloraq will not retry it automatically. {error}");
-                ("unknown".to_string(), None, Some(reason.clone()), "interrupted".to_string(), reason)
+                (
+                    "unknown".to_string(),
+                    None,
+                    Some(reason.clone()),
+                    "interrupted".to_string(),
+                    reason,
+                )
             }
             Err(error) => (
                 "failed".to_string(),
@@ -3294,7 +3358,8 @@ pub(crate) async fn execute_project_tool_for_database(
             error_message.as_deref(),
             &step_status,
             &summary,
-        ).await?;
+        )
+        .await?;
         if !saved {
             return Ok(ToolExecutionResult {
                 execution_id,
@@ -4180,18 +4245,21 @@ fn path_is_same_or_descendant(source: &Path, destination: &Path) -> bool {
     if destination_components.len() < source_components.len() {
         return false;
     }
-    source_components.iter().zip(destination_components.iter()).all(|(left, right)| {
-        let (Component::Normal(left), Component::Normal(right)) = (left, right) else {
-            return left == right;
-        };
-        let left = left.to_string_lossy();
-        let right = right.to_string_lossy();
-        if cfg!(windows) {
-            left.to_lowercase() == right.to_lowercase()
-        } else {
-            left == right
-        }
-    })
+    source_components
+        .iter()
+        .zip(destination_components.iter())
+        .all(|(left, right)| {
+            let (Component::Normal(left), Component::Normal(right)) = (left, right) else {
+                return left == right;
+            };
+            let left = left.to_string_lossy();
+            let right = right.to_string_lossy();
+            if cfg!(windows) {
+                left.to_lowercase() == right.to_lowercase()
+            } else {
+                left == right
+            }
+        })
 }
 
 fn validate_relative_path(value: &str, allow_root: bool) -> Result<PathBuf, String> {
@@ -4280,8 +4348,12 @@ fn rename_entry_noreplace(
 
     let source_parent = source_path.parent().unwrap_or_else(|| Path::new("."));
     let destination_parent = destination_path.parent().unwrap_or_else(|| Path::new("."));
-    let source_name = source_path.file_name().ok_or_else(|| "Invalid source path.".to_string())?;
-    let destination_name = destination_path.file_name().ok_or_else(|| "Invalid destination path.".to_string())?;
+    let source_name = source_path
+        .file_name()
+        .ok_or_else(|| "Invalid source path.".to_string())?;
+    let destination_name = destination_path
+        .file_name()
+        .ok_or_else(|| "Invalid destination path.".to_string())?;
     let source_dir = open_relative_directory(root, source_parent)?;
     let destination_dir = open_relative_directory(root, destination_parent)?;
 
@@ -4292,24 +4364,38 @@ fn rename_entry_noreplace(
     let kind = match source_metadata.st_mode & 0o170000 {
         0o100000 => "file",
         0o040000 => "directory",
-        0o120000 => return Err("Moving symbolic links is blocked by the workspace safety policy.".to_string()),
+        0o120000 => {
+            return Err(
+                "Moving symbolic links is blocked by the workspace safety policy.".to_string(),
+            )
+        }
         _ => return Err("Only regular files and directories can be moved.".to_string()),
     };
 
     if kind == "directory" {
-        let mut current = root.try_clone()
+        let mut current = root
+            .try_clone()
             .map_err(|error| format!("Could not reopen the project root: {error}"))?;
         if destination_parent != Path::new(".") {
             for component in destination_parent.components() {
                 let Component::Normal(name) = component else {
-                    return Err("Only normalized relative workspace paths are accepted.".to_string());
+                    return Err(
+                        "Only normalized relative workspace paths are accepted.".to_string()
+                    );
                 };
-                current = current.open_dir_nofollow(name)
-                    .map_err(|error| format!("Could not safely open a destination parent: {error}"))?;
-                let parent_metadata = fstat(&current)
-                    .map_err(|error| format!("Could not inspect a destination parent handle: {error}"))?;
-                if parent_metadata.st_dev == source_metadata.st_dev && parent_metadata.st_ino == source_metadata.st_ino {
-                    return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
+                current = current.open_dir_nofollow(name).map_err(|error| {
+                    format!("Could not safely open a destination parent: {error}")
+                })?;
+                let parent_metadata = fstat(&current).map_err(|error| {
+                    format!("Could not inspect a destination parent handle: {error}")
+                })?;
+                if parent_metadata.st_dev == source_metadata.st_dev
+                    && parent_metadata.st_ino == source_metadata.st_ino
+                {
+                    return Err(
+                        "A directory cannot be moved into itself or one of its descendants."
+                            .to_string(),
+                    );
                 }
             }
         }
@@ -4465,13 +4551,17 @@ mod windows_noreplace {
     struct OwnedNtHandle(Handle);
 
     impl OwnedNtHandle {
-        fn raw(&self) -> Handle { self.0 }
+        fn raw(&self) -> Handle {
+            self.0
+        }
     }
 
     impl Drop for OwnedNtHandle {
         fn drop(&mut self) {
             if !self.0.is_null() {
-                unsafe { NtClose(self.0); }
+                unsafe {
+                    NtClose(self.0);
+                }
             }
         }
     }
@@ -4505,7 +4595,10 @@ mod windows_noreplace {
             security_quality_of_service: std::ptr::null_mut(),
         };
         let mut handle: Handle = std::ptr::null_mut();
-        let mut io_status = IoStatusBlock { status_or_pointer: 0, information: 0 };
+        let mut io_status = IoStatusBlock {
+            status_or_pointer: 0,
+            information: 0,
+        };
         let status = unsafe {
             NtCreateFile(
                 &mut handle,
@@ -4522,7 +4615,10 @@ mod windows_noreplace {
             )
         };
         if status < 0 {
-            return Err(format!("Could not open a workspace entry without following reparse points: {}", nt_error(status)));
+            return Err(format!(
+                "Could not open a workspace entry without following reparse points: {}",
+                nt_error(status)
+            ));
         }
         if handle.is_null() {
             return Err("Windows returned an empty file handle.".to_string());
@@ -4542,7 +4638,10 @@ mod windows_noreplace {
         };
         if ok == 0 {
             let code = unsafe { GetLastError() } as i32;
-            return Err(format!("Could not inspect the opened Windows entry: {}", io::Error::from_raw_os_error(code)));
+            return Err(format!(
+                "Could not inspect the opened Windows entry: {}",
+                io::Error::from_raw_os_error(code)
+            ));
         }
         Ok(unsafe { value.assume_init() })
     }
@@ -4551,7 +4650,9 @@ mod windows_noreplace {
         let attributes: FileAttributeTagInfo = query(handle, FILE_ATTRIBUTE_TAG_INFO_CLASS)?;
         let standard: FileStandardInfo = query(handle, FILE_STANDARD_INFO_CLASS)?;
         if attributes.file_attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return Err("Reparse points and symbolic links are blocked in workspace paths.".to_string());
+            return Err(
+                "Reparse points and symbolic links are blocked in workspace paths.".to_string(),
+            );
         }
         if attributes.file_attributes & FILE_ATTRIBUTE_DIRECTORY == 0 || standard.directory == 0 {
             return Err("A workspace parent component is not a regular directory.".to_string());
@@ -4560,7 +4661,9 @@ mod windows_noreplace {
     }
 
     fn open_root(root: &Dir, root_path: &str) -> Result<OwnedNtHandle, String> {
-        let canonical = Path::new(root_path).to_str().ok_or_else(|| "The registered Windows project path is not valid Unicode.".to_string())?;
+        let canonical = Path::new(root_path).to_str().ok_or_else(|| {
+            "The registered Windows project path is not valid Unicode.".to_string()
+        })?;
         let nt_path = if let Some(rest) = canonical.strip_prefix(r"\\?\UNC\") {
             format!(r"\??\UNC\{rest}")
         } else if let Some(rest) = canonical.strip_prefix(r"\\?\") {
@@ -4570,7 +4673,9 @@ mod windows_noreplace {
         } else {
             format!(r"\??\{canonical}")
         };
-        let wide = std::ffi::OsStr::new(&nt_path).encode_wide().collect::<Vec<_>>();
+        let wide = std::ffi::OsStr::new(&nt_path)
+            .encode_wide()
+            .collect::<Vec<_>>();
         let handle = open_nt(
             std::ptr::null_mut(),
             &wide,
@@ -4582,8 +4687,13 @@ mod windows_noreplace {
         // The native RootDirectory handle must identify the exact same object as
         // the already-opened cap_std project capability, not merely the same path.
         let native_id: FileIdInfo = query(handle.raw(), FILE_ID_INFO_CLASS)?;
-        let capability_id: FileIdInfo = query(root.as_handle().as_raw_handle() as Handle, FILE_ID_INFO_CLASS)?;
-        if native_id.volume_serial_number != capability_id.volume_serial_number || native_id.file_id != capability_id.file_id {
+        let capability_id: FileIdInfo = query(
+            root.as_handle().as_raw_handle() as Handle,
+            FILE_ID_INFO_CLASS,
+        )?;
+        if native_id.volume_serial_number != capability_id.volume_serial_number
+            || native_id.file_id != capability_id.file_id
+        {
             return Err("The native Windows project handle no longer identifies the registered project capability.".to_string());
         }
         Ok(handle)
@@ -4597,11 +4707,17 @@ mod windows_noreplace {
                 return Err("Only normalized relative workspace paths are accepted.".to_string());
             };
             let wide = name.encode_wide().collect::<Vec<_>>();
-            if wide.iter().any(|unit| *unit == b'/' as u16 || *unit == b'\\' as u16) {
+            if wide
+                .iter()
+                .any(|unit| *unit == b'/' as u16 || *unit == b'\\' as u16)
+            {
                 return Err("A workspace path component contains a separator.".to_string());
             }
             if wide.is_empty() || wide.len() > 255 {
-                return Err("A workspace folder name exceeds the supported Windows component length.".to_string());
+                return Err(
+                    "A workspace folder name exceeds the supported Windows component length."
+                        .to_string(),
+                );
             }
             let next = open_nt(
                 current,
@@ -4627,14 +4743,20 @@ mod windows_noreplace {
         destination_path: &Path,
     ) -> Result<&'static str, String> {
         let root_handle = open_root(root, root_path)?;
-        let source_parent_path = source_path.parent()
+        let source_parent_path = source_path
+            .parent()
             .filter(|path| !path.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."));
-        let destination_parent_path = destination_path.parent()
+        let destination_parent_path = destination_path
+            .parent()
             .filter(|path| !path.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."));
-        let source_name = source_path.file_name().ok_or_else(|| "Invalid source path.".to_string())?;
-        let destination_name = destination_path.file_name().ok_or_else(|| "Invalid destination path.".to_string())?;
+        let source_name = source_path
+            .file_name()
+            .ok_or_else(|| "Invalid source path.".to_string())?;
+        let destination_name = destination_path
+            .file_name()
+            .ok_or_else(|| "Invalid destination path.".to_string())?;
         let source_parent = if source_parent_path == Path::new(".") {
             Vec::new()
         } else {
@@ -4645,8 +4767,12 @@ mod windows_noreplace {
         } else {
             open_directory_chain(root_handle.raw(), destination_parent_path)?
         };
-        let source_parent_handle = source_parent.last().map_or(root_handle.raw(), OwnedNtHandle::raw);
-        let destination_parent_handle = destination_parent.last().map_or(root_handle.raw(), OwnedNtHandle::raw);
+        let source_parent_handle = source_parent
+            .last()
+            .map_or(root_handle.raw(), OwnedNtHandle::raw);
+        let destination_parent_handle = destination_parent
+            .last()
+            .map_or(root_handle.raw(), OwnedNtHandle::raw);
 
         let source_wide = source_name.encode_wide().collect::<Vec<_>>();
         let destination_wide = destination_name.encode_wide().collect::<Vec<_>>();
@@ -4654,10 +4780,14 @@ mod windows_noreplace {
         // UTF-16 code units. Check both sides before opening/renaming so an
         // overlong source cannot surface as an opaque NtCreateFile failure.
         if source_wide.is_empty() || source_wide.len() > 255 {
-            return Err("The source name exceeds the supported Windows component length.".to_string());
+            return Err(
+                "The source name exceeds the supported Windows component length.".to_string(),
+            );
         }
         if destination_wide.is_empty() || destination_wide.len() > 255 {
-            return Err("The destination name exceeds the supported Windows component length.".to_string());
+            return Err(
+                "The destination name exceeds the supported Windows component length.".to_string(),
+            );
         }
         let source_handle = open_nt(
             source_parent_handle,
@@ -4665,7 +4795,8 @@ mod windows_noreplace {
             DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
             FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT,
         )?;
-        let attributes: FileAttributeTagInfo = query(source_handle.raw(), FILE_ATTRIBUTE_TAG_INFO_CLASS)?;
+        let attributes: FileAttributeTagInfo =
+            query(source_handle.raw(), FILE_ATTRIBUTE_TAG_INFO_CLASS)?;
         let standard: FileStandardInfo = query(source_handle.raw(), FILE_STANDARD_INFO_CLASS)?;
         if attributes.file_attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
             return Err("Moving symbolic links and reparse points is blocked by the workspace safety policy.".to_string());
@@ -4675,7 +4806,9 @@ mod windows_noreplace {
         } else if attributes.file_attributes & FILE_ATTRIBUTE_DIRECTORY == 0 {
             "file"
         } else {
-            return Err("The source entry is not a supported regular file or directory.".to_string());
+            return Err(
+                "The source entry is not a supported regular file or directory.".to_string(),
+            );
         };
 
         // Compare object identities, not path spelling: Windows is commonly
@@ -4690,7 +4823,10 @@ mod windows_noreplace {
             for parent in &destination_parent {
                 let parent_id: FileIdInfo = query(parent.raw(), FILE_ID_INFO_CLASS)?;
                 if same_file_id(&source_id, &parent_id) {
-                    return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
+                    return Err(
+                        "A directory cannot be moved into itself or one of its descendants."
+                            .to_string(),
+                    );
                 }
             }
         }
@@ -4717,9 +4853,14 @@ mod windows_noreplace {
             let code = unsafe { GetLastError() } as i32;
             let error = io::Error::from_raw_os_error(code);
             if code == 80 || code == 183 {
-                return Err("The destination already exists. Move never overwrites or merges entries.".to_string());
+                return Err(
+                    "The destination already exists. Move never overwrites or merges entries."
+                        .to_string(),
+                );
             }
-            return Err(format!("Windows could not complete the atomic no-replace move: {error}"));
+            return Err(format!(
+                "Windows could not complete the atomic no-replace move: {error}"
+            ));
         }
         Ok(kind)
     }
@@ -4742,7 +4883,10 @@ fn rename_entry_noreplace(
     _source_path: &Path,
     _destination_path: &Path,
 ) -> Result<&'static str, String> {
-    Err("Atomic no-replace moves are not supported on this platform; no change was made.".to_string())
+    Err(
+        "Atomic no-replace moves are not supported on this platform; no change was made."
+            .to_string(),
+    )
 }
 
 fn is_sensitive_path(path: &Path) -> bool {
@@ -4751,7 +4895,14 @@ fn is_sensitive_path(path: &Path) -> bool {
         .filter_map(|component| component.as_os_str().to_str());
     let all: Vec<String> = components.by_ref().map(str::to_ascii_lowercase).collect();
     let sensitive_directories = [
-        ".git", ".ssh", ".aws", ".azure", ".gnupg", ".kube", ".docker", ".xyloraq-trash",
+        ".git",
+        ".ssh",
+        ".aws",
+        ".azure",
+        ".gnupg",
+        ".kube",
+        ".docker",
+        ".xyloraq-trash",
     ];
     if all
         .iter()
@@ -4800,14 +4951,18 @@ fn open_trash_directory(root: &Dir, create: bool) -> Result<Option<Dir>, String>
     if create {
         if let Err(create_error) = root.create_dir(name) {
             if root.open_dir_nofollow(name).is_err() {
-                return Err(format!("Could not create or safely open the project recovery folder: {create_error}"));
+                return Err(format!(
+                    "Could not create or safely open the project recovery folder: {create_error}"
+                ));
             }
         }
     }
     match root.open_dir_nofollow(name) {
         Ok(directory) => Ok(Some(directory)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(format!("The project recovery folder is not a safe directory: {error}")),
+        Err(error) => Err(format!(
+            "The project recovery folder is not a safe directory: {error}"
+        )),
     }
 }
 
@@ -4815,9 +4970,14 @@ fn read_trash_metadata(trash: &Dir, id: &str) -> Result<TrashEntryMetadata, Stri
     let metadata_name = format!("{id}.json");
     let mut options = OpenOptions::new();
     options.read(true).follow(FollowSymlinks::No);
-    let file = trash.open_with(metadata_name.as_str(), &options)
-        .map_err(|error| format!("Could not open the recovery record without following links: {error}"))?;
-    let metadata = file.metadata().map_err(|error| format!("Could not inspect the recovery record: {error}"))?;
+    let file = trash
+        .open_with(metadata_name.as_str(), &options)
+        .map_err(|error| {
+            format!("Could not open the recovery record without following links: {error}")
+        })?;
+    let metadata = file
+        .metadata()
+        .map_err(|error| format!("Could not inspect the recovery record: {error}"))?;
     if !metadata.is_file() || metadata.len() > MAX_TRASH_METADATA_BYTES {
         return Err("The recovery record is not a small regular file.".to_string());
     }
@@ -4828,7 +4988,8 @@ fn read_trash_metadata(trash: &Dir, id: &str) -> Result<TrashEntryMetadata, Stri
     if bytes.len() as u64 > MAX_TRASH_METADATA_BYTES {
         return Err("The recovery record exceeds its size limit.".to_string());
     }
-    serde_json::from_slice(&bytes).map_err(|error| format!("The recovery record is invalid: {error}"))
+    serde_json::from_slice(&bytes)
+        .map_err(|error| format!("The recovery record is invalid: {error}"))
 }
 
 fn count_trash_entries(trash: &Dir) -> Result<usize, String> {
@@ -4837,8 +4998,8 @@ fn count_trash_entries(trash: &Dir) -> Result<usize, String> {
         .read_dir(".")
         .map_err(|error| format!("Could not inspect the recovery bin before deletion: {error}"))?
     {
-        let entry = entry
-            .map_err(|error| format!("Could not inspect a recovery-bin entry: {error}"))?;
+        let entry =
+            entry.map_err(|error| format!("Could not inspect a recovery-bin entry: {error}"))?;
         // Only inspect the suffix; never reopen this lossy display name.
         // Lossy conversion keeps the ASCII suffix visible even if a Windows
         // entry has an unusual UTF-16 prefix, so it cannot evade the capacity cap.
@@ -4883,12 +5044,18 @@ fn execute_delete_entry(root: &Dir, root_path: &str, path: &str) -> Result<Value
         .map_err(|error| format!("Could not encode the recovery record: {error}"))?;
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
-    let mut metadata_file = trash.open_with(metadata_name.as_str(), &options)
+    let mut metadata_file = trash
+        .open_with(metadata_name.as_str(), &options)
         .map_err(|error| format!("Could not reserve a unique recovery record: {error}"))?;
-    if let Err(error) = metadata_file.write_all(&encoded).and_then(|_| metadata_file.sync_all()) {
+    if let Err(error) = metadata_file
+        .write_all(&encoded)
+        .and_then(|_| metadata_file.sync_all())
+    {
         drop(metadata_file);
         let _ = trash.remove_file(metadata_name.as_str());
-        return Err(format!("Could not persist the recovery record; the source was not moved: {error}"));
+        return Err(format!(
+            "Could not persist the recovery record; the source was not moved: {error}"
+        ));
     }
     drop(metadata_file);
 
@@ -4918,11 +5085,19 @@ fn execute_list_trash(root: &Dir) -> Result<Value, String> {
         return Ok(json!({ "entries": [], "limit": MAX_TRASH_ENTRIES }));
     };
     let mut entry_kinds = HashMap::<String, &'static str>::new();
-    for entry in trash.read_dir(".").map_err(|error| format!("Could not list the recovery folder: {error}"))? {
-        let entry = entry.map_err(|error| format!("Could not inspect a recovery entry: {error}"))?;
+    for entry in trash
+        .read_dir(".")
+        .map_err(|error| format!("Could not list the recovery folder: {error}"))?
+    {
+        let entry =
+            entry.map_err(|error| format!("Could not inspect a recovery entry: {error}"))?;
         let name_os = entry.file_name();
-        let Some(name) = name_os.to_str() else { continue };
-        let file_type = entry.file_type().map_err(|error| format!("Could not inspect a recovery entry type: {error}"))?;
+        let Some(name) = name_os.to_str() else {
+            continue;
+        };
+        let file_type = entry
+            .file_type()
+            .map_err(|error| format!("Could not inspect a recovery entry type: {error}"))?;
         if file_type.is_file() {
             entry_kinds.insert(name.to_string(), "file");
         } else if file_type.is_dir() {
@@ -4930,19 +5105,30 @@ fn execute_list_trash(root: &Dir) -> Result<Value, String> {
         }
     }
     let mut entries = Vec::<Value>::new();
-    for (name, _) in entry_kinds.iter().filter(|(name, _)| name.ends_with(".json")) {
-        let Some(id) = name.strip_suffix(".json") else { continue };
-        if Uuid::parse_str(id).is_err() { continue; }
+    for (name, _) in entry_kinds
+        .iter()
+        .filter(|(name, _)| name.ends_with(".json"))
+    {
+        let Some(id) = name.strip_suffix(".json") else {
+            continue;
+        };
+        if Uuid::parse_str(id).is_err() {
+            continue;
+        }
         let record = match read_trash_metadata(&trash, id) {
             Ok(record) => record,
             Err(_) => continue,
         };
-        if record.id != id || record.entry_name != format!("{id}.entry") { continue; }
+        if record.id != id || record.entry_name != format!("{id}.entry") {
+            continue;
+        }
         let original = match validate_relative_path(&record.original_path, false) {
             Ok(path) if !is_sensitive_path(&path) => path,
             _ => continue,
         };
-        let Some(kind) = entry_kinds.get(&record.entry_name) else { continue };
+        let Some(kind) = entry_kinds.get(&record.entry_name) else {
+            continue;
+        };
         entries.push(json!({
             "trashId": id,
             "originalPath": original.to_string_lossy().replace('\\', "/"),
@@ -4959,8 +5145,8 @@ fn execute_restore_entry(root: &Dir, root_path: &str, trash_id: &str) -> Result<
     let _recovery_lock = RECOVERY_BIN_MUTATION_LOCK
         .lock()
         .map_err(|_| "The project recovery bin is temporarily unavailable.".to_string())?;
-    let parsed_id = Uuid::parse_str(trash_id)
-        .map_err(|_| "The recovery ID is invalid.".to_string())?;
+    let parsed_id =
+        Uuid::parse_str(trash_id).map_err(|_| "The recovery ID is invalid.".to_string())?;
     let id = parsed_id.to_string();
     if id != trash_id.to_ascii_lowercase() {
         return Err("The recovery ID is not in its canonical format.".to_string());
@@ -5020,11 +5206,9 @@ fn read_update_target(
 ) -> Result<(Vec<u8>, Permissions), String> {
     let mut options = OpenOptions::new();
     options.read(true).follow(FollowSymlinks::No);
-    let file = parent_dir
-        .open_with(file_name, &options)
-        .map_err(|error| {
-            format!("Could not open the existing project file without following symlinks: {error}")
-        })?;
+    let file = parent_dir.open_with(file_name, &options).map_err(|error| {
+        format!("Could not open the existing project file without following symlinks: {error}")
+    })?;
     let metadata = file
         .metadata()
         .map_err(|error| format!("Could not inspect the opened project file: {error}"))?;
@@ -5047,7 +5231,9 @@ fn read_update_target(
         .read_to_end(&mut bytes)
         .map_err(|error| format!("Could not read the existing project file: {error}"))?;
     if bytes.len() as u64 > MAX_FILE_READ_BYTES {
-        return Err("The existing file grew beyond the update limit while it was read.".to_string());
+        return Err(
+            "The existing file grew beyond the update limit while it was read.".to_string(),
+        );
     }
     std::str::from_utf8(&bytes)
         .map_err(|_| "Only valid UTF-8 text files can be updated.".to_string())?;
@@ -5184,7 +5370,9 @@ fn execute_tool_sync(
                 .map_err(|error| format!("Invalid directory-list arguments: {error}"))?;
             let path = validate_relative_path(args.path.as_deref().unwrap_or(""), true)?;
             if is_sensitive_path(&path) {
-                return Err("Listing sensitive or internal workspace directories is blocked.".to_string());
+                return Err(
+                    "Listing sensitive or internal workspace directories is blocked.".to_string(),
+                );
             }
             let directory = open_relative_directory(&root, &path)?;
             let entries = directory
@@ -5254,9 +5442,11 @@ fn execute_tool_sync(
             // leave a replacement race in which a symlink could be followed.
             let mut options = OpenOptions::new();
             options.read(true).follow(FollowSymlinks::No);
-            let file = parent_dir
-                .open_with(file_name, &options)
-                .map_err(|error| format!("Could not open the requested project file without following symlinks: {error}"))?;
+            let file = parent_dir.open_with(file_name, &options).map_err(|error| {
+                format!(
+                    "Could not open the requested project file without following symlinks: {error}"
+                )
+            })?;
             let metadata = file
                 .metadata()
                 .map_err(|error| format!("Could not inspect the opened project file: {error}"))?;
@@ -5289,7 +5479,9 @@ fn execute_tool_sync(
             let query = validate_text(&args.query, "Search query", 200)?;
             let start = validate_relative_path(args.path.as_deref().unwrap_or(""), true)?;
             if is_sensitive_path(&start) {
-                return Err("Searching sensitive or internal workspace directories is blocked.".to_string());
+                return Err(
+                    "Searching sensitive or internal workspace directories is blocked.".to_string(),
+                );
             }
             let max_results = args.max_results.unwrap_or(40).clamp(1, MAX_SEARCH_RESULTS);
             let query_lower = query.to_lowercase();
@@ -5427,18 +5619,21 @@ fn execute_tool_sync(
                 return Err("Creating credential-like directories is blocked by the default project safety policy.".to_string());
             }
             let parent = path.parent().unwrap_or_else(|| Path::new("."));
-            let directory_name = path.file_name()
+            let directory_name = path
+                .file_name()
                 .ok_or_else(|| "Invalid new directory path.".to_string())?;
             let parent_dir = open_relative_directory(&root, parent)
                 .map_err(|error| format!("The parent folder must already exist inside the project and cannot be a symlink: {error}"))?;
             parent_dir.create_dir(directory_name).map_err(|error| {
-                format!("Could not create the directory. Existing entries are never replaced: {error}")
+                format!(
+                    "Could not create the directory. Existing entries are never replaced: {error}"
+                )
             })?;
-            Ok(json!({ "created": true, "relativePath": path.to_string_lossy(), "kind": "directory", "replacedExistingEntry": false }))
+            Ok(
+                json!({ "created": true, "relativePath": path.to_string_lossy(), "kind": "directory", "replacedExistingEntry": false }),
+            )
         }
-        "workspace.list_trash" => {
-            execute_list_trash(&root)
-        }
+        "workspace.list_trash" => execute_list_trash(&root),
         "workspace.delete_entry" => {
             let args: DeleteEntryArgs = serde_json::from_str(arguments_json)
                 .map_err(|error| format!("Invalid delete-entry arguments: {error}"))?;
@@ -5460,10 +5655,16 @@ fn execute_tool_sync(
             if path_is_same_or_descendant(&source, &destination)
                 && destination.components().count() > source.components().count()
             {
-                return Err("A directory cannot be moved into itself or one of its descendants.".to_string());
+                return Err(
+                    "A directory cannot be moved into itself or one of its descendants."
+                        .to_string(),
+                );
             }
             if is_sensitive_path(&source) || is_sensitive_path(&destination) {
-                return Err("Moving credential-like paths is blocked by the default project safety policy.".to_string());
+                return Err(
+                    "Moving credential-like paths is blocked by the default project safety policy."
+                        .to_string(),
+                );
             }
             let kind = rename_entry_noreplace(&root, root_path, &source, &destination)?;
             Ok(json!({
@@ -5547,11 +5748,16 @@ mod tests {
         fs::create_dir(&directory).expect("temporary workspace should be created");
         fs::write(directory.join("visible.txt"), "visible").expect("UTF-8 file should be created");
         let invalid_name = OsString::from_vec(vec![b'n', b'o', b'n', b'u', b't', b'f', b'8', 0xff]);
-        fs::write(directory.join(invalid_name), "hidden").expect("non-UTF-8 file should be created");
+        fs::write(directory.join(invalid_name), "hidden")
+            .expect("non-UTF-8 file should be created");
         let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
 
-        let result = execute_tool_sync(&root.to_string_lossy(), "workspace.list_directory", r#"{"path":""}"#)
-            .expect("directory listing should succeed");
+        let result = execute_tool_sync(
+            &root.to_string_lossy(),
+            "workspace.list_directory",
+            r#"{"path":""}"#,
+        )
+        .expect("directory listing should succeed");
         let names = result["entries"]
             .as_array()
             .expect("entries should be an array")
@@ -5566,16 +5772,35 @@ mod tests {
     #[test]
     fn path_validation_rejects_windows_device_names_and_stream_syntax() {
         for path in [
-            "CON", "con.txt", "PRN.log", "AUX", "NUL.data", "COM1", "com9.txt",
-            "LPT1", "lpt9.log", "COM¹", "com².txt", "LPT³", "CONIN$", "CONOUT$",
-            "CLOCK$", "folder/COM1.txt", "folder/name:stream",
+            "CON",
+            "con.txt",
+            "PRN.log",
+            "AUX",
+            "NUL.data",
+            "COM1",
+            "com9.txt",
+            "LPT1",
+            "lpt9.log",
+            "COM¹",
+            "com².txt",
+            "LPT³",
+            "CONIN$",
+            "CONOUT$",
+            "CLOCK$",
+            "folder/COM1.txt",
+            "folder/name:stream",
         ] {
             assert!(
                 validate_relative_path(path, false).is_err(),
                 "Windows-reserved path component must be rejected: {path}"
             );
         }
-        for path in ["notes.txt", "folder/report-2026.txt", "COM0.txt", "LPT0.log"] {
+        for path in [
+            "notes.txt",
+            "folder/report-2026.txt",
+            "COM0.txt",
+            "LPT0.log",
+        ] {
             assert!(
                 validate_relative_path(path, false).is_ok(),
                 "ordinary path component should remain valid: {path}"
@@ -5626,14 +5851,20 @@ mod tests {
             "workspace.create_directory",
             r#"{"path":"new-folder"}"#,
         );
-        assert!(duplicate.is_err(), "existing directories must never be merged or replaced");
+        assert!(
+            duplicate.is_err(),
+            "existing directories must never be merged or replaced"
+        );
 
         let nested_missing_parent = execute_tool_sync(
             &root.to_string_lossy(),
             "workspace.create_directory",
             r#"{"path":"missing-parent/child"}"#,
         );
-        assert!(nested_missing_parent.is_err(), "missing parents must not be created implicitly");
+        assert!(
+            nested_missing_parent.is_err(),
+            "missing parents must not be created implicitly"
+        );
 
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
     }
@@ -5658,7 +5889,10 @@ mod tests {
             r#"{"path":"keep.txt"}"#,
         );
         assert!(result.unwrap_err().contains("recovery bin is full"));
-        assert_eq!(fs::read_to_string(directory.join("keep.txt")).unwrap(), "keep me");
+        assert_eq!(
+            fs::read_to_string(directory.join("keep.txt")).unwrap(),
+            "keep me"
+        );
         assert_eq!(
             fs::read_dir(&trash).unwrap().count(),
             MAX_TRASH_ENTRIES,
@@ -5681,7 +5915,8 @@ mod tests {
             &root.to_string_lossy(),
             "workspace.delete_entry",
             r#"{"path":"notes.txt"}"#,
-        ).expect("delete should move the file to recovery");
+        )
+        .expect("delete should move the file to recovery");
         assert_eq!(deleted["deleted"], true);
         assert_eq!(deleted["recoverable"], true);
         let trash_id = deleted["trashId"].as_str().unwrap();
@@ -5692,7 +5927,10 @@ mod tests {
             "workspace.list_directory",
             r#"{"path":".xyloraq-trash"}"#,
         );
-        assert!(direct_internal_listing.is_err(), "internal recovery data must not be browsable as a normal project directory");
+        assert!(
+            direct_internal_listing.is_err(),
+            "internal recovery data must not be browsable as a normal project directory"
+        );
 
         let listed = execute_tool_sync(&root.to_string_lossy(), "workspace.list_trash", "{}")
             .expect("recovery listing should succeed");
@@ -5704,18 +5942,29 @@ mod tests {
             "workspace.restore_entry",
             &format!(r#"{{"trashId":"{trash_id}"}}"#),
         );
-        assert!(restore_collision.is_err(), "restore must not overwrite a new occupant");
-        assert_eq!(fs::read_to_string(directory.join("notes.txt")).unwrap(), "new occupant");
+        assert!(
+            restore_collision.is_err(),
+            "restore must not overwrite a new occupant"
+        );
+        assert_eq!(
+            fs::read_to_string(directory.join("notes.txt")).unwrap(),
+            "new occupant"
+        );
 
         fs::remove_file(directory.join("notes.txt")).unwrap();
         let restored = execute_tool_sync(
             &root.to_string_lossy(),
             "workspace.restore_entry",
             &format!(r#"{{"trashId":"{trash_id}"}}"#),
-        ).expect("restore should return the entry to its original path");
+        )
+        .expect("restore should return the entry to its original path");
         assert_eq!(restored["restored"], true);
-        assert_eq!(fs::read_to_string(directory.join("notes.txt")).unwrap(), "recover me");
-        let listed_after = execute_tool_sync(&root.to_string_lossy(), "workspace.list_trash", "{}").unwrap();
+        assert_eq!(
+            fs::read_to_string(directory.join("notes.txt")).unwrap(),
+            "recover me"
+        );
+        let listed_after =
+            execute_tool_sync(&root.to_string_lossy(), "workspace.list_trash", "{}").unwrap();
         assert_eq!(listed_after["entries"].as_array().unwrap().len(), 0);
 
         fs::create_dir(directory.join("folder")).unwrap();
@@ -5724,28 +5973,43 @@ mod tests {
             &root.to_string_lossy(),
             "workspace.delete_entry",
             r#"{"path":"folder"}"#,
-        ).expect("directory should move into recovery");
+        )
+        .expect("directory should move into recovery");
         let folder_id = deleted_folder["trashId"].as_str().unwrap();
         assert!(!directory.join("folder").exists());
         let restored_folder = execute_tool_sync(
             &root.to_string_lossy(),
             "workspace.restore_entry",
             &format!(r#"{{"trashId":"{folder_id}"}}"#),
-        ).expect("directory should restore");
+        )
+        .expect("directory should restore");
         assert_eq!(restored_folder["kind"], "directory");
-        assert_eq!(fs::read_to_string(directory.join("folder/inside.txt")).unwrap(), "directory recovery");
+        assert_eq!(
+            fs::read_to_string(directory.join("folder/inside.txt")).unwrap(),
+            "directory recovery"
+        );
 
         #[cfg(unix)]
         {
             use std::os::unix::fs::symlink;
-            symlink(directory.join("folder/inside.txt"), directory.join("folder-link")).unwrap();
+            symlink(
+                directory.join("folder/inside.txt"),
+                directory.join("folder-link"),
+            )
+            .unwrap();
             let rejected_link = execute_tool_sync(
                 &root.to_string_lossy(),
                 "workspace.delete_entry",
                 r#"{"path":"folder-link"}"#,
             );
-            assert!(rejected_link.is_err(), "symlink deletion must not follow or quarantine link targets");
-            assert!(fs::symlink_metadata(directory.join("folder-link")).unwrap().file_type().is_symlink());
+            assert!(
+                rejected_link.is_err(),
+                "symlink deletion must not follow or quarantine link targets"
+            );
+            assert!(fs::symlink_metadata(directory.join("folder-link"))
+                .unwrap()
+                .file_type()
+                .is_symlink());
         }
 
         fs::remove_dir_all(&directory).unwrap();
@@ -5760,17 +6024,22 @@ mod tests {
         fs::create_dir(&directory).expect("temporary workspace should be created");
         fs::create_dir(directory.join("source")).expect("source folder should be created");
         fs::create_dir(directory.join("target")).expect("destination folder should be created");
-        fs::write(directory.join("source/old.txt"), "move me").expect("source file should be written");
+        fs::write(directory.join("source/old.txt"), "move me")
+            .expect("source file should be written");
         let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
 
         let moved_file = execute_tool_sync(
             &root.to_string_lossy(),
             "workspace.move_entry",
             r#"{"sourcePath":"source/old.txt","destinationPath":"target/new.txt"}"#,
-        ).expect("file move should succeed");
+        )
+        .expect("file move should succeed");
         assert_eq!(moved_file["moved"], true);
         assert_eq!(moved_file["kind"], "file");
-        assert_eq!(fs::read_to_string(directory.join("target/new.txt")).unwrap(), "move me");
+        assert_eq!(
+            fs::read_to_string(directory.join("target/new.txt")).unwrap(),
+            "move me"
+        );
         assert!(!directory.join("source/old.txt").exists());
 
         fs::write(directory.join("root-level.txt"), "root").unwrap();
@@ -5778,9 +6047,13 @@ mod tests {
             &root.to_string_lossy(),
             "workspace.move_entry",
             r#"{"sourcePath":"root-level.txt","destinationPath":"renamed-root-level.txt"}"#,
-        ).expect("root-level file move should succeed");
+        )
+        .expect("root-level file move should succeed");
         assert_eq!(root_level["kind"], "file");
-        assert_eq!(fs::read_to_string(directory.join("renamed-root-level.txt")).unwrap(), "root");
+        assert_eq!(
+            fs::read_to_string(directory.join("renamed-root-level.txt")).unwrap(),
+            "root"
+        );
 
         fs::write(directory.join("source/collision.txt"), "source").unwrap();
         fs::write(directory.join("target/collision.txt"), "destination").unwrap();
@@ -5789,9 +6062,18 @@ mod tests {
             "workspace.move_entry",
             r#"{"sourcePath":"source/collision.txt","destinationPath":"target/collision.txt"}"#,
         );
-        assert!(collision.is_err(), "an existing destination must never be overwritten");
-        assert_eq!(fs::read_to_string(directory.join("source/collision.txt")).unwrap(), "source");
-        assert_eq!(fs::read_to_string(directory.join("target/collision.txt")).unwrap(), "destination");
+        assert!(
+            collision.is_err(),
+            "an existing destination must never be overwritten"
+        );
+        assert_eq!(
+            fs::read_to_string(directory.join("source/collision.txt")).unwrap(),
+            "source"
+        );
+        assert_eq!(
+            fs::read_to_string(directory.join("target/collision.txt")).unwrap(),
+            "destination"
+        );
 
         fs::create_dir(directory.join("source/folder")).unwrap();
         fs::write(directory.join("source/folder/inside.txt"), "inside").unwrap();
@@ -5799,7 +6081,8 @@ mod tests {
             &root.to_string_lossy(),
             "workspace.move_entry",
             r#"{"sourcePath":"source/folder","destinationPath":"target/folder-renamed"}"#,
-        ).expect("directory move should succeed");
+        )
+        .expect("directory move should succeed");
         assert_eq!(moved_directory["kind"], "directory");
         assert!(directory.join("target/folder-renamed/inside.txt").is_file());
 
@@ -5808,7 +6091,10 @@ mod tests {
             "workspace.move_entry",
             r#"{"sourcePath":"target/folder-renamed","destinationPath":"target/folder-renamed/child"}"#,
         );
-        assert!(self_descendant.is_err(), "a directory cannot move into its own descendant");
+        assert!(
+            self_descendant.is_err(),
+            "a directory cannot move into its own descendant"
+        );
 
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
     }
@@ -5830,7 +6116,10 @@ mod tests {
             r#"{"sourcePath":"link.txt","destinationPath":"target/link.txt"}"#,
         );
         assert!(result.is_err(), "symbolic link entries must not be moved");
-        assert!(fs::symlink_metadata(directory.join("link.txt")).unwrap().file_type().is_symlink());
+        assert!(fs::symlink_metadata(directory.join("link.txt"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
         fs::remove_dir_all(&directory).unwrap();
     }
 
@@ -5900,8 +6189,7 @@ mod tests {
     fn update_file_rejects_concurrent_writer_after_staging() {
         use std::{env, fs};
 
-        let directory =
-            env::temp_dir().join(format!("xyloraq-update-race-{}", Uuid::new_v4()));
+        let directory = env::temp_dir().join(format!("xyloraq-update-race-{}", Uuid::new_v4()));
         fs::create_dir(&directory).expect("temporary workspace should be created");
         let target = directory.join("notes.txt");
         fs::write(&target, "before").expect("initial file should be written");
@@ -5984,7 +6272,6 @@ mod tests {
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
     }
 
-
     #[test]
     fn update_file_rejects_unsafe_targets_and_oversized_content() {
         use std::{env, fs};
@@ -6001,8 +6288,8 @@ mod tests {
         fs::write(directory.join("invalid.txt"), [0xff, 0xfe])
             .expect("invalid UTF-8 fixture should be written");
         let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
-        let root_dir = Dir::open_ambient_dir(&root, ambient_authority())
-            .expect("workspace should open");
+        let root_dir =
+            Dir::open_ambient_dir(&root, ambient_authority()).expect("workspace should open");
         let expected = sha256_hex(b"before");
         let mut args = UpdateFileArgs {
             path: "../outside.txt".to_string(),
@@ -6010,7 +6297,10 @@ mod tests {
             content: "agent edit".to_string(),
         };
 
-        assert!(execute_update_file(&root_dir, &args).is_err(), "path traversal must be rejected");
+        assert!(
+            execute_update_file(&root_dir, &args).is_err(),
+            "path traversal must be rejected"
+        );
 
         args.path = ".env".to_string();
         assert!(
@@ -6060,12 +6350,18 @@ mod tests {
             "oversized replacement content must be rejected"
         );
 
-        assert_eq!(fs::read_to_string(directory.join("notes.txt")).unwrap(), "before");
+        assert_eq!(
+            fs::read_to_string(directory.join("notes.txt")).unwrap(),
+            "before"
+        );
         assert!(
             fs::read_dir(&directory)
                 .unwrap()
                 .filter_map(Result::ok)
-                .all(|entry| !entry.file_name().to_string_lossy().starts_with(".xyloraq-update-")),
+                .all(|entry| !entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".xyloraq-update-")),
             "rejected updates must not leave a staging file"
         );
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
@@ -6083,7 +6379,8 @@ mod tests {
         symlink(&target, directory.join("link.txt")).expect("symlink should be created");
         let outside_directory = directory.join("outside");
         fs::create_dir(&outside_directory).expect("outside target directory should be created");
-        fs::write(outside_directory.join("notes.txt"), "outside").expect("outside file should be written");
+        fs::write(outside_directory.join("notes.txt"), "outside")
+            .expect("outside file should be written");
         symlink(&outside_directory, directory.join("linked-directory"))
             .expect("directory symlink should be created");
         let root = fs::canonicalize(&directory).expect("workspace root should canonicalize");
@@ -6397,8 +6694,14 @@ mod tests {
             updated_at: None,
         });
         assert_eq!(read_only.len(), 4);
-        assert!(read_only.iter().any(|tool| tool["name"] == "workspace.list_trash"));
-        assert!(!read_only.iter().any(|tool| tool["name"] == "workspace.move_entry" || tool["name"] == "workspace.delete_entry" || tool["name"] == "workspace.restore_entry"));
+        assert!(read_only
+            .iter()
+            .any(|tool| tool["name"] == "workspace.list_trash"));
+        assert!(!read_only
+            .iter()
+            .any(|tool| tool["name"] == "workspace.move_entry"
+                || tool["name"] == "workspace.delete_entry"
+                || tool["name"] == "workspace.restore_entry"));
         assert!(!read_only
             .iter()
             .any(|tool| tool["name"] == "workspace.create_file"));
@@ -6409,7 +6712,14 @@ mod tests {
             write_access: true,
             updated_at: None,
         });
-        assert_eq!(writable.len(), 4 + if cfg!(any(target_os = "linux", windows)) { 6 } else { 3 });
+        assert_eq!(
+            writable.len(),
+            4 + if cfg!(any(target_os = "linux", windows)) {
+                6
+            } else {
+                3
+            }
+        );
         assert_eq!(
             writable
                 .iter()
@@ -6442,19 +6752,33 @@ mod tests {
             update_tool["inputSchema"]["additionalProperties"].as_bool(),
             Some(false)
         );
-        for name in ["workspace.create_directory", "workspace.create_file", "workspace.update_file"] {
-            let tool = writable.iter().find(|tool| tool["name"] == name)
+        for name in [
+            "workspace.create_directory",
+            "workspace.create_file",
+            "workspace.update_file",
+        ] {
+            let tool = writable
+                .iter()
+                .find(|tool| tool["name"] == name)
                 .expect("write-enabled catalog should include the filesystem mutation");
             assert_eq!(tool["requiresApproval"].as_bool(), Some(true));
         }
         if cfg!(any(target_os = "linux", windows)) {
-            for name in ["workspace.move_entry", "workspace.delete_entry", "workspace.restore_entry"] {
-                let tool = writable.iter().find(|tool| tool["name"] == name)
+            for name in [
+                "workspace.move_entry",
+                "workspace.delete_entry",
+                "workspace.restore_entry",
+            ] {
+                let tool = writable
+                    .iter()
+                    .find(|tool| tool["name"] == name)
                     .expect("supported platform should expose the approved mutation");
                 assert_eq!(tool["requiresApproval"].as_bool(), Some(true));
             }
         }
-        assert!(!read_only.iter().any(|tool| tool["name"] == "workspace.update_file"));
+        assert!(!read_only
+            .iter()
+            .any(|tool| tool["name"] == "workspace.update_file"));
     }
 
     #[test]
@@ -7231,14 +7555,10 @@ mod tests {
 
         sqlx::query("UPDATE tool_executions SET status = 'succeeded' WHERE id = 'update-permission-execution'")
             .execute(pool).await.expect("running update should finish");
-        let revoked = save_project_permissions_for_pool(
-            pool,
-            "update-permission-project",
-            true,
-            false,
-        )
-            .await
-            .expect("write permission may be revoked after the operation finishes");
+        let revoked =
+            save_project_permissions_for_pool(pool, "update-permission-project", true, false)
+                .await
+                .expect("write permission may be revoked after the operation finishes");
         assert!(revoked.read_access);
         assert!(!revoked.write_access);
 
@@ -7270,7 +7590,10 @@ mod tests {
         let claimed = claim_project_tool_execution(pool, "update-claim-execution", now_ms())
             .await
             .expect("claim attempt should finish");
-        assert!(!claimed, "read access must not be enough to claim a file replacement");
+        assert!(
+            !claimed,
+            "read access must not be enough to claim a file replacement"
+        );
         let status: String = sqlx::query_scalar(
             "SELECT status FROM tool_executions WHERE id = 'update-claim-execution'",
         )
@@ -7381,7 +7704,8 @@ mod tests {
             workspace
         );
 
-        let invalid = agent_history_arguments("computer.click", r#"{"controlGeneration":9}"#.to_string());
+        let invalid =
+            agent_history_arguments("computer.click", r#"{"controlGeneration":9}"#.to_string());
         assert!(!invalid.contains("controlGeneration"));
         assert!(invalid.contains("invalidComputerEnvelope"));
     }

@@ -110,7 +110,12 @@ impl MouseRuntime {
                 // Keep the worker-health contract truthful even if an
                 // unexpected panic escapes the per-job isolation boundary.
                 let result = catch_unwind(AssertUnwindSafe(|| {
-                    worker_loop(receiver, worker_metrics, worker_shutdown_latch, worker_cancellations)
+                    worker_loop(
+                        receiver,
+                        worker_metrics,
+                        worker_shutdown_latch,
+                        worker_cancellations,
+                    )
                 }));
                 if result.is_err() {
                     let mut jobs = match supervisor_cancellations.lock() {
@@ -125,12 +130,16 @@ impl MouseRuntime {
                     supervisor_metrics.active.store(0, Ordering::SeqCst);
                     supervisor_metrics.active_job_id.store(0, Ordering::SeqCst);
                     supervisor_metrics.stopping.store(true, Ordering::SeqCst);
-                    supervisor_metrics.worker_alive.store(false, Ordering::SeqCst);
+                    supervisor_metrics
+                        .worker_alive
+                        .store(false, Ordering::SeqCst);
                 }
             });
         if let Err(error) = spawn_result {
             metrics.worker_alive.store(false, Ordering::SeqCst);
-            return Err(format!("Could not start the dedicated mouse runtime: {error}"));
+            return Err(format!(
+                "Could not start the dedicated mouse runtime: {error}"
+            ));
         }
         Ok(Self {
             sender,
@@ -185,8 +194,9 @@ impl MouseRuntime {
                         "The mouse runtime job was cancelled before dispatch.".to_string()
                     })
                 } else {
-                    catch_unwind(AssertUnwindSafe(operation))
-                        .map_err(|_| "The mouse runtime isolated an unexpected worker panic.".to_string())
+                    catch_unwind(AssertUnwindSafe(operation)).map_err(|_| {
+                        "The mouse runtime isolated an unexpected worker panic.".to_string()
+                    })
                 };
                 let _ = reply_tx.send(result);
             }),
@@ -199,16 +209,25 @@ impl MouseRuntime {
         self.metrics.queued.fetch_add(1, Ordering::SeqCst);
         match self.sender.try_send(job) {
             Ok(()) => {
-                self.metrics.last_submitted_job_id.store(job_id, Ordering::SeqCst);
+                self.metrics
+                    .last_submitted_job_id
+                    .store(job_id, Ordering::SeqCst);
             }
             Err(TrySendError::Full(_)) => {
-                if let Ok(mut jobs) = self.job_cancellations.lock() { jobs.remove(&job_id); }
+                if let Ok(mut jobs) = self.job_cancellations.lock() {
+                    jobs.remove(&job_id);
+                }
                 self.metrics.queued.fetch_sub(1, Ordering::SeqCst);
                 self.metrics.rejected.fetch_add(1, Ordering::SeqCst);
-                return Err("The mouse runtime queue is full. Wait for the current action to finish.".to_string());
+                return Err(
+                    "The mouse runtime queue is full. Wait for the current action to finish."
+                        .to_string(),
+                );
             }
             Err(TrySendError::Disconnected(_)) => {
-                if let Ok(mut jobs) = self.job_cancellations.lock() { jobs.remove(&job_id); }
+                if let Ok(mut jobs) = self.job_cancellations.lock() {
+                    jobs.remove(&job_id);
+                }
                 self.metrics.queued.fetch_sub(1, Ordering::SeqCst);
                 self.metrics.rejected.fetch_add(1, Ordering::SeqCst);
                 return Err("The mouse runtime worker is unavailable.".to_string());
@@ -216,9 +235,9 @@ impl MouseRuntime {
         }
         drop(submission_guard);
 
-        reply_rx
-            .recv()
-            .map_err(|_| "The mouse runtime stopped before returning the action result.".to_string())?
+        reply_rx.recv().map_err(|_| {
+            "The mouse runtime stopped before returning the action result.".to_string()
+        })?
     }
 
     pub fn snapshot(&self) -> MouseRuntimeSnapshot {
@@ -306,13 +325,14 @@ impl Drop for MouseRuntime {
     }
 }
 
-fn remove_job_cancellation(
-    cancellations: &Mutex<HashMap<u64, Arc<AtomicBool>>>,
-    job_id: u64,
-) {
+fn remove_job_cancellation(cancellations: &Mutex<HashMap<u64, Arc<AtomicBool>>>, job_id: u64) {
     match cancellations.lock() {
-        Ok(mut jobs) => { jobs.remove(&job_id); }
-        Err(poisoned) => { poisoned.into_inner().remove(&job_id); }
+        Ok(mut jobs) => {
+            jobs.remove(&job_id);
+        }
+        Err(poisoned) => {
+            poisoned.into_inner().remove(&job_id);
+        }
     }
 }
 
@@ -328,7 +348,9 @@ fn run_cancelled_job(
     // caller without entering the native-operation active section.
     (job.operation)();
     metrics.completed.fetch_add(1, Ordering::SeqCst);
-    metrics.last_completed_job_id.store(job.id, Ordering::SeqCst);
+    metrics
+        .last_completed_job_id
+        .store(job.id, Ordering::SeqCst);
 }
 
 fn drain_cancelled_jobs(
@@ -348,16 +370,13 @@ fn worker_loop(
     cancellations: Arc<Mutex<HashMap<u64, Arc<AtomicBool>>>>,
 ) {
     loop {
-        if metrics.stopping.load(Ordering::SeqCst)
-            || shutdown_latch.load(Ordering::SeqCst)
-        {
+        if metrics.stopping.load(Ordering::SeqCst) || shutdown_latch.load(Ordering::SeqCst) {
             drain_cancelled_jobs(&receiver, &metrics, &cancellations);
             break;
         }
         match receiver.recv_timeout(RUNTIME_POLL_INTERVAL) {
             Ok(job) => {
-                if metrics.stopping.load(Ordering::SeqCst)
-                    || shutdown_latch.load(Ordering::SeqCst)
+                if metrics.stopping.load(Ordering::SeqCst) || shutdown_latch.load(Ordering::SeqCst)
                 {
                     run_cancelled_job(job, &metrics, &cancellations);
                     drain_cancelled_jobs(&receiver, &metrics, &cancellations);
@@ -370,7 +389,9 @@ fn worker_loop(
                 metrics.active_job_id.store(0, Ordering::SeqCst);
                 metrics.active.fetch_sub(1, Ordering::SeqCst);
                 metrics.completed.fetch_add(1, Ordering::SeqCst);
-                metrics.last_completed_job_id.store(job.id, Ordering::SeqCst);
+                metrics
+                    .last_completed_job_id
+                    .store(job.id, Ordering::SeqCst);
             }
             Err(RecvTimeoutError::Timeout) => continue,
             Err(RecvTimeoutError::Disconnected) => break,
@@ -380,7 +401,6 @@ fn worker_loop(
     metrics.worker_alive.store(false, Ordering::SeqCst);
     metrics.stopping.store(true, Ordering::SeqCst);
 }
-
 
 #[cfg(test)]
 mod tests {
