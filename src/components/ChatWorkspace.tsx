@@ -402,6 +402,7 @@ export default function ChatWorkspace({
                 && !isStreaming;
 
               return (
+              <>
               <article key={message.id} className={`message-row ${message.role}`}>
                 <div className={`message-avatar ${message.role}`}>
                   {message.role === "user" ? "B" : <Sparkles size={15} />}
@@ -439,6 +440,7 @@ export default function ChatWorkspace({
                   />
                 </div>
               ))}
+              </>
               );
             })}
           </div>
