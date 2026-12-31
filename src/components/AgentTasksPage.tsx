@@ -265,7 +265,7 @@ function isAgentComputerUiaTarget(value: unknown, allowEdit: boolean): boolean {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const target = value as Record<string, unknown>;
   const role = typeof target.controlType === "string" ? target.controlType.trim().toLowerCase() : "";
-  const allowed = ["button", "check box", "radio button", "menu item", "tab item", "hyperlink"];
+  const allowed = ["button", "checkbox", "check box", "radiobutton", "radio button", "menuitem", "menu item", "tabitem", "tab item", "hyperlink"];
   if (allowEdit) allowed.push("edit");
   return typeof target.name === "string"
     && target.name.trim().length > 0
