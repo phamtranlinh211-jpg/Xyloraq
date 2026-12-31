@@ -575,12 +575,14 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
                         aria-label={`Select ${item.controlType} ${item.name || item.className || "unnamed element"}`}
                         aria-pressed={selectedUiIndex === index}
                         onClick={() => selectUiElement(index)}
-                      />
+                      >
+                        {selectedUiIndex === index && <span className="computer-ui-bound-label">{item.controlType} · {item.name || item.className || "Unnamed"}</span>}
+                      </button>
                     ))}
                     {cursorPosition && <span className="computer-cursor-marker" style={cursorPosition}><i /></span>}
                   </div>
                 </div>
-                {selectedUiElement && <div className="computer-viewer-selection"><Crosshair size={14} /><span><strong>{selectedUiElement.controlType}</strong> · {selectedUiElement.name || selectedUiElement.className || "Unnamed element"} · ({x}, {y})</span><button type="button" onClick={() => setSelectedUiIndex(null)}>Clear</button></div>}
+                {selectedUiElement && <div className="computer-viewer-selection"><Crosshair size={14} /><div><strong>{selectedUiElement.controlType}</strong><span>{selectedUiElement.name || "Unnamed element"} · center ({x}, {y})</span><small>{selectedUiElement.className || "No class"}{selectedUiElement.automationId ? ` · Automation ID: ${selectedUiElement.automationId}` : ""} · {selectedUiElement.enabled ? "Enabled" : "Disabled"} · Bounds {selectedUiElement.left},{selectedUiElement.top}–{selectedUiElement.right},{selectedUiElement.bottom}</small></div><button type="button" onClick={() => setSelectedUiIndex(null)}>Clear</button></div>}
               </>
             ) : (
               <div className="computer-empty-preview"><Monitor size={34} /><strong>No desktop capture yet</strong><span>Enable control, then press Capture to request a one-time preview.</span></div>
