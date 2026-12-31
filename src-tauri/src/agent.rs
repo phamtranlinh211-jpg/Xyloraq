@@ -1480,6 +1480,17 @@ struct AgentGuestClickArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AgentGuestScrollArgs {
+    observation_id: String,
+    observation_captured_at: i64,
+    x: u32,
+    y: u32,
+    delta_x: i32,
+    delta_y: i32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AgentGuestTypeTextArgs {
     observation_id: String,
     observation_captured_at: i64,
@@ -2391,6 +2402,12 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"button":{"type":"string","enum":["left","right","middle"]}},"required":["observationId","observationCapturedAt","x","y","button"],"additionalProperties":false}
         }),
         json!({
+            "name": "computer.guest_scroll",
+            "description": "Scroll inside the active isolated QEMU guest at the supplied guest-screen point. Use a fresh single-use token from the latest approved computer.analyze_screen result. Each axis is limited to 10 wheel steps. This never scrolls the Windows host and always requires explicit user approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"deltaX":{"type":"integer","minimum":-10,"maximum":10},"deltaY":{"type":"integer","minimum":-10,"maximum":10}},"required":["observationId","observationCapturedAt","x","y","deltaX","deltaY"],"additionalProperties":false}
+        }),
+        json!({
             "name": "computer.guest_type_text",
             "description": "Click a point in the active isolated QEMU guest and type the exact supplied ASCII text. This never types into the Windows host. Requires a fresh single-use guest observation token from computer.analyze_screen and explicit user approval; the exact text is shown in the approval request. 1–2000 ASCII characters only.",
             "requiresApproval": true,
@@ -2811,6 +2828,21 @@ async fn propose_project_tool_with_pool(
             (true, format!(
                 "Approve one {} click inside the isolated QEMU guest at guest coordinates ({}, {}). The screenshot token is single-use, tied to this Agent task and VM instance, and expires after 60 seconds. The Windows host pointer will not move.",
                 parsed.button, parsed.x, parsed.y
+            ))
+        }
+        "computer.guest_scroll" => {
+            let parsed: AgentGuestScrollArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid isolated guest scroll arguments: {error}"))?;
+            if parsed.observation_id.len() != 36
+                || !(-10..=10).contains(&parsed.delta_x)
+                || !(-10..=10).contains(&parsed.delta_y)
+                || (parsed.delta_x == 0 && parsed.delta_y == 0)
+            {
+                return Err("Guest scroll requires a fresh observation and 1–10 wheel steps on at least one axis.".to_string());
+            }
+            (true, format!(
+                "Approve scrolling the isolated QEMU guest at ({}, {}) by horizontal {} and vertical {} wheel steps. The observation token is single-use and expires after 60 seconds. The Windows host will not scroll.",
+                parsed.x, parsed.y, parsed.delta_x, parsed.delta_y
             ))
         }
         "computer.guest_type_text" => {
@@ -3265,7 +3297,7 @@ async fn claim_project_tool_execution(
     started_at: i64,
 ) -> Result<bool, String> {
     let update = sqlx::query(
-        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR tool_executions.tool_name IN ('computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_type_text', 'computer.guest_press_key') OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call', 'computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_type_text', 'computer.guest_press_key') AND pp.read_access = 1)))",
+        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR tool_executions.tool_name IN ('computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_scroll', 'computer.guest_type_text', 'computer.guest_press_key') OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call', 'computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_type_text', 'computer.guest_press_key') AND pp.read_access = 1)))",
     )
     .bind(started_at)
     .bind(started_at)
@@ -3448,6 +3480,7 @@ pub(crate) async fn execute_project_tool_for_database(
             | "computer.analyze_screen"
             | "computer.set_value"
             | "computer.guest_click"
+            | "computer.guest_scroll"
             | "computer.guest_type_text"
             | "computer.guest_press_key"
     );
@@ -3736,6 +3769,16 @@ pub(crate) async fn execute_project_tool_for_database(
                     args.x, args.y, &args.button
                 ).await?;
                 Ok(json!({"provider":"isolated-qemu","action":"click","x":args.x,"y":args.y,"button":args.button,"hostInputFallback":false}))
+            }
+            "computer.guest_scroll" => {
+                let args: AgentGuestScrollArgs = serde_json::from_value(envelope.arguments)
+                    .map_err(|error| format!("Approved isolated guest scroll arguments are invalid: {error}"))?;
+                let qemu_state = app.state::<crate::qemu_desktop::QemuDesktopState>();
+                qemu_state.scroll_for_task(
+                    &execution.task_id, &args.observation_id, args.observation_captured_at,
+                    args.x, args.y, args.delta_x, args.delta_y
+                ).await?;
+                Ok(json!({"provider":"isolated-qemu","action":"scroll","deltaX":args.delta_x,"deltaY":args.delta_y,"hostInputFallback":false}))
             }
             "computer.guest_type_text" => {
                 let args: AgentGuestTypeTextArgs = serde_json::from_value(envelope.arguments)
