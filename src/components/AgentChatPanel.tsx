@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Check, CircleStop, LoaderCircle, Play, ScanEye, ShieldCheck } from "lucide-react";
@@ -96,6 +96,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [aiFocus, setAiFocus] = useState<{ name: string; controlType: string; left: number; top: number; right: number; bottom: number } | null>(null);
   const [screenScanConsent, setScreenScanConsent] = useState(false);
   const [terminalOutput, setTerminalOutput] = useState("");
+  const terminalStreamsRef = useRef(new Map<string, { sequence: number; decoder: TextDecoder }>());
 
   async function refresh(id: string) {
     const [nextDetail, nextRun] = await Promise.all([
@@ -115,6 +116,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     setAiFocus(null);
     setVisionResult(null);
     setTerminalOutput("");
+    terminalStreamsRef.current.clear();
     if (!taskId || !runtimeReady) return;
     let disposed = false;
     void refresh(taskId).catch((error) => onToast("Could not load Agent timeline: " + errorText(error)));
@@ -137,8 +139,24 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       if (payload.taskId !== taskId || payload.eventType !== "output") return;
       const binary = atob(payload.dataBase64);
       const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-      const decoded = new TextDecoder().decode(bytes);
-      setTerminalOutput((previous) => (previous + decoded).slice(-120_000));
+      const stream = terminalStreamsRef.current.get(payload.sessionId) ?? { sequence: 0, decoder: new TextDecoder() };
+      if (payload.sequenceStart < stream.sequence) {
+        const overlap = stream.sequence - payload.sequenceStart;
+        if (overlap >= bytes.length) return;
+        const remaining = bytes.slice(overlap);
+        const decoded = stream.decoder.decode(remaining, { stream: true });
+        stream.sequence += remaining.length;
+        terminalStreamsRef.current.set(payload.sessionId, stream);
+        setTerminalOutput((previous) => (previous + decoded).slice(-120_000));
+        return;
+      }
+      const gap = payload.sequenceStart > stream.sequence
+        ? `\\n[Terminal output gap: ${payload.sequenceStart - stream.sequence} bytes were not received]\\n`
+        : "";
+      const decoded = stream.decoder.decode(bytes, { stream: true });
+      stream.sequence = payload.sequenceStart + bytes.length;
+      terminalStreamsRef.current.set(payload.sessionId, stream);
+      setTerminalOutput((previous) => (previous + gap + decoded).slice(-120_000));
     }).then((handler) => { if (disposed) handler(); else unlistenHandlers.push(handler); })
       .catch((error) => onToast("Could not subscribe to Agent terminal output: " + errorText(error)));
     void listen<{
