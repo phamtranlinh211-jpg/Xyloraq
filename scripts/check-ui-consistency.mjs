@@ -1724,6 +1724,21 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatWorkspace.includes('const message = selectedFolderContext')
     && chatWorkspace.includes('<AgentChatPanel'),
     'Agent prompts must enter the native Agent lifecycle and render activity inside Chat.');
+  requireCheck(chatWorkspace.includes('invokeTyped(invoke, "choose_project_folder", {})')
+    && chatWorkspace.includes('Additional folder context:')
+    && chatWorkspace.includes('composer-context-chips'),
+    'The Chat composer must attach a removable folder path context chip and pass its bounded path hint with the next message.');
+  requireCheck(chatWorkspace.includes('invokeTyped(invoke, "list_mcp_servers", {})')
+    && chatWorkspace.includes('invokeTyped(invoke, "list_skills", { projectId: agent.projectId })')
+    && chatWorkspace.includes('set_mcp_server_enabled')
+    && chatWorkspace.includes('set_skill_state')
+    && chatWorkspace.includes('server.trusted')
+    && chatWorkspace.includes('skill.trusted'),
+    'The inline Chat context picker must list apps and skills and must not enable untrusted integrations.');
+  requireCheck(chatWorkspace.includes('Choose apps &amp; Skills')
+    && chatWorkspace.includes('aria-label="Active context"')
+    && chatWorkspace.includes('aria-label="Remove folder context"'),
+    'The Chat composer must expose inline app/skill selection and removable context chips.');
   requireCheck(chatWorkspace.indexOf('className="agent-chat-timeline"') > chatWorkspace.indexOf('chat-scroll')
     && chatWorkspace.indexOf('className="agent-chat-timeline"') < chatWorkspace.indexOf('className="composer-zone"'),
     'Agent activity must be rendered inside the scrollable Chat message timeline, before the composer.');
