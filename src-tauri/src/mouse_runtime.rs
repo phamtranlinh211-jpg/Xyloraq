@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     panic::{catch_unwind, AssertUnwindSafe},
     sync::{
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
@@ -14,6 +15,7 @@ const RUNTIME_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 struct RuntimeJob {
     id: u64,
+    cancelled: Arc<AtomicBool>,
     operation: Box<dyn FnOnce() + Send + 'static>,
 }
 
@@ -26,6 +28,7 @@ pub struct MouseRuntimeSnapshot {
     pub active: usize,
     pub completed: u64,
     pub rejected: u64,
+    pub cancelled: u64,
     pub active_job_id: Option<u64>,
     pub last_completed_job_id: Option<u64>,
     pub last_submitted_job_id: Option<u64>,
@@ -40,6 +43,7 @@ impl MouseRuntimeSnapshot {
             active: 0,
             completed: 0,
             rejected: 0,
+            cancelled: 0,
             active_job_id: None,
             last_completed_job_id: None,
             last_submitted_job_id: None,
@@ -53,6 +57,7 @@ struct RuntimeMetrics {
     active: AtomicUsize,
     completed: AtomicU64,
     rejected: AtomicU64,
+    cancelled: AtomicU64,
     worker_alive: AtomicBool,
     next_job_id: AtomicU64,
     active_job_id: AtomicU64,
@@ -69,6 +74,7 @@ pub struct MouseRuntime {
     metrics: Arc<RuntimeMetrics>,
     shutdown_latch: Arc<AtomicBool>,
     submission_gate: Mutex<()>,
+    job_cancellations: Arc<Mutex<HashMap<u64, Arc<AtomicBool>>>>,
 }
 
 impl MouseRuntime {
@@ -80,6 +86,7 @@ impl MouseRuntime {
             active: AtomicUsize::new(0),
             completed: AtomicU64::new(0),
             rejected: AtomicU64::new(0),
+            cancelled: AtomicU64::new(0),
             worker_alive: AtomicBool::new(true),
             next_job_id: AtomicU64::new(1),
             active_job_id: AtomicU64::new(0),
@@ -100,6 +107,7 @@ impl MouseRuntime {
             metrics,
             shutdown_latch,
             submission_gate: Mutex::new(()),
+            job_cancellations: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 
@@ -129,27 +137,46 @@ impl MouseRuntime {
             })
             .map_err(|_| "The mouse runtime exhausted its job identifier space.".to_string())?;
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let cancellation_token = Arc::clone(&cancelled);
+        let cancellations = Arc::clone(&self.job_cancellations);
         let metrics = Arc::clone(&self.metrics);
         let job = RuntimeJob {
             id: job_id,
+            cancelled,
             operation: Box::new(move || {
                 metrics.queued.fetch_sub(1, Ordering::SeqCst);
-                let result = catch_unwind(AssertUnwindSafe(operation));
-                let _ = reply_tx.send(result.ok());
+                let result = if cancellation_token.load(Ordering::SeqCst) {
+                    metrics.cancelled.fetch_add(1, Ordering::SeqCst);
+                    Err("The mouse runtime job was cancelled before dispatch.".to_string())
+                } else {
+                    catch_unwind(AssertUnwindSafe(operation))
+                        .map_err(|_| "The mouse runtime isolated an unexpected worker panic.".to_string())
+                };
+                if let Ok(mut jobs) = cancellations.lock() {
+                    jobs.remove(&job_id);
+                }
+                let _ = reply_tx.send(result);
             }),
         };
 
+        self.job_cancellations
+            .lock()
+            .map_err(|_| "The mouse runtime cancellation registry is unavailable.".to_string())?
+            .insert(job_id, Arc::clone(&cancellation_token));
         self.metrics.queued.fetch_add(1, Ordering::SeqCst);
         match self.sender.try_send(job) {
             Ok(()) => {
                 self.metrics.last_submitted_job_id.store(job_id, Ordering::SeqCst);
             }
             Err(TrySendError::Full(_)) => {
+                if let Ok(mut jobs) = self.job_cancellations.lock() { jobs.remove(&job_id); }
                 self.metrics.queued.fetch_sub(1, Ordering::SeqCst);
                 self.metrics.rejected.fetch_add(1, Ordering::SeqCst);
                 return Err("The mouse runtime queue is full. Wait for the current action to finish.".to_string());
             }
             Err(TrySendError::Disconnected(_)) => {
+                if let Ok(mut jobs) = self.job_cancellations.lock() { jobs.remove(&job_id); }
                 self.metrics.queued.fetch_sub(1, Ordering::SeqCst);
                 self.metrics.rejected.fetch_add(1, Ordering::SeqCst);
                 return Err("The mouse runtime worker is unavailable.".to_string());
@@ -160,7 +187,6 @@ impl MouseRuntime {
         reply_rx
             .recv()
             .map_err(|_| "The mouse runtime stopped before returning the action result.".to_string())?
-            .ok_or_else(|| "The mouse runtime isolated an unexpected worker panic.".to_string())
     }
 
     pub fn snapshot(&self) -> MouseRuntimeSnapshot {
@@ -173,6 +199,7 @@ impl MouseRuntime {
             active: self.metrics.active.load(Ordering::SeqCst),
             completed: self.metrics.completed.load(Ordering::SeqCst),
             rejected: self.metrics.rejected.load(Ordering::SeqCst),
+            cancelled: self.metrics.cancelled.load(Ordering::SeqCst),
             active_job_id: match self.metrics.active_job_id.load(Ordering::SeqCst) {
                 0 => None,
                 id => Some(id),
@@ -186,6 +213,23 @@ impl MouseRuntime {
                 id => Some(id),
             },
         }
+    }
+
+    /// Mark every not-yet-dispatched job for cancellation. The worker checks
+    /// each token immediately before invoking its operation; active native input
+    /// is deliberately not interrupted mid-call.
+    pub fn cancel_pending(&self) -> usize {
+        let jobs = match self.job_cancellations.lock() {
+            Ok(jobs) => jobs,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let mut cancelled = 0;
+        for token in jobs.values() {
+            if !token.swap(true, Ordering::SeqCst) {
+                cancelled += 1;
+            }
+        }
+        cancelled
     }
 
     pub fn shutdown(&self) {
