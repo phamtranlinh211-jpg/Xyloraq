@@ -947,14 +947,18 @@ fn encode_bmp_capture_as_png(bytes: &[u8], expected_width: u32, expected_height:
         let slice = bytes.get(offset..offset + 4).ok_or_else(|| "Truncated BMP header.".to_string())?;
         Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
     };
+    let declared_file_size = read_u32(2)? as usize;
     let pixel_offset = read_u32(10)? as usize;
     let dib_size = read_u32(14)?;
+    let dib_end = 14_usize.checked_add(dib_size as usize)
+        .ok_or_else(|| "BMP header size overflow.".to_string())?;
     let width = i32::from_le_bytes(read_u32(18)?.to_le_bytes());
     let signed_height = i32::from_le_bytes(read_u32(22)?.to_le_bytes());
     let planes = read_u16(26)?;
     let bits_per_pixel = read_u16(28)?;
     let compression = read_u32(30)?;
-    if dib_size < 40 || width <= 0 || signed_height == 0 || planes != 1
+    if dib_size < 40 || dib_end > bytes.len() || pixel_offset < dib_end
+        || pixel_offset > bytes.len() || width <= 0 || signed_height == 0 || planes != 1
         || !matches!(bits_per_pixel, 24 | 32) || compression != 0
         || width as u32 != expected_width || signed_height.unsigned_abs() != expected_height {
         return Err("The Windows BMP capture uses an unsupported or inconsistent pixel layout.".to_string());
@@ -966,8 +970,14 @@ fn encode_bmp_capture_as_png(bytes: &[u8], expected_width: u32, expected_height:
         .ok_or_else(|| "Desktop capture stride overflow.".to_string())?;
     let pixel_bytes = row_stride.checked_mul(expected_height as usize)
         .ok_or_else(|| "Desktop capture pixel size overflow.".to_string())?;
-    if pixel_offset.checked_add(pixel_bytes).filter(|end| *end <= bytes.len()).is_none() {
-        return Err("The Windows BMP capture pixel data is truncated.".to_string());
+    let pixel_end = pixel_offset.checked_add(pixel_bytes)
+        .filter(|end| *end <= bytes.len())
+        .ok_or_else(|| "The Windows BMP capture pixel data is truncated.".to_string())?;
+    // Some capture libraries leave the BMP file-size field at zero. When it is
+    // populated, require it to cover the complete pixel array and stay in-bounds.
+    if declared_file_size != 0
+        && (declared_file_size < pixel_end || declared_file_size > bytes.len()) {
+        return Err("The Windows BMP capture declares an inconsistent file size.".to_string());
     }
     // Keep provider payloads bounded: vision gets a 1920px-long-edge preview.
     let scale = (expected_width.max(expected_height) as f64 / 1920.0).max(1.0);
