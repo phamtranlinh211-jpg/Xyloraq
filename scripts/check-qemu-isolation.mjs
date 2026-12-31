@@ -34,6 +34,7 @@ function validate(source) {
   );
   requireCheck(
     source.qemu.includes("if x >= frame.width || y >= frame.height")
+      && source.qemu.includes("if x >= item.width || y >= item.height")
       && source.qemu.includes("MAX_FRAME_PIXELS")
       && source.qemu.includes("MAX_FRAME_BYTES")
       && source.qemu.includes("parse_ppm("),
@@ -138,7 +139,7 @@ if (process.argv.includes("--self-test")) {
     ["route guest input through host SendInput", { ...source, qemu: source.qemu.replace('"input-send-event"', 'SendInput()') }],
     ["remove VM instance binding", { ...source, qemu: source.qemu.replace("item.desktop_id != desktop.id", "false") }],
     ["remove task-scoped guest observation", { ...source, qemu: source.qemu.replace("item.task_id != task_id", "false") }],
-    ["remove guest coordinate bounds", { ...source, qemu: source.qemu.replace("if x >= frame.width || y >= frame.height", "if false") }],
+    ["remove guest coordinate bounds", { ...source, qemu: source.qemu.replaceAll("if x >= frame.width || y >= frame.height", "if false") }],
     ["remove screenshot pixel limits", { ...source, qemu: source.qemu.replaceAll("MAX_FRAME_PIXELS", "UNBOUNDED_PIXELS") }],
     ["remove the typed VM start command", { ...source, commands: source.commands.replace("computer_vm_start:", "computer_vm_boot:") }],
     ["move VM controls out of Chat", { ...source, chat: source.chat.replace("Isolated VM desktop", "Standalone Computer Control") }],
