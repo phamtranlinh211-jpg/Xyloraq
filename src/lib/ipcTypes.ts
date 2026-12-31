@@ -45,6 +45,7 @@ export interface UiElementSummary {
   depth: number;
   name: string;
   controlType: string;
+  automationControlType?: string;
   className: string;
   automationId: string;
   left: number;
