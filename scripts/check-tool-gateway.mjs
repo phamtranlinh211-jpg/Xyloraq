@@ -54,7 +54,7 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
   const publicProposal = between(agent, '#[tauri::command]\npub async fn propose_project_tool(', '\n#[tauri::command]\npub async fn list_pending_tool_approvals(');
   const prompt = between(agent, 'fn build_agent_tool_prompt(', '\nasync fn reset_agent_turn_claim(');
   const run = between(agent, 'pub(crate) async fn run_agent_batch(', '\npub(crate) async fn recover_agent_runtime_pool(');
-  const agentExecutionCall = between(run, 'let execution = execute_project_tool_for_database(', ').await;');
+  const agentExecutionCall = between(run, 'let execution = execute_project_tool_for_database(', ')\n        .await;');
 
   check(has(catalog, 's.enabled = 1 AND s.trusted = 1')
     && has(catalog, 'format!("mcp.{tool_id}")')
