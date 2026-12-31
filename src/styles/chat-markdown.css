@@ -243,3 +243,8 @@
 .agent-chat-screen-preview img { display: block; width: 100%; max-height: 280px; object-fit: contain; }
 
 .agent-chat-approval pre { max-height: 180px; overflow: auto; margin: 8px 0 0; padding: 8px; border-radius: 7px; background: var(--surface-muted); color: var(--text); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.agent-chat-terminal-stream { margin: 8px 14px 12px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 9px; background: var(--surface-muted); }
+.agent-chat-terminal-stream > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--border-subtle); font-size: 11px; }
+.agent-chat-terminal-stream button { border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 11px; }
+.agent-chat-terminal-stream pre { max-height: 260px; overflow: auto; margin: 0; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
