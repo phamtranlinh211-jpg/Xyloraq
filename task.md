@@ -38,6 +38,8 @@ This section supersedes older status statements below when they conflict. Histor
 - [!] No reproducible source defect confirmed in these paths. Remaining risks are Windows runtime races and native process/filesystem behavior, not proven defects; do not apply speculative changes.
 - [ ] Add targeted Windows regression coverage for terminal working-directory reparse-point replacement between validation and spawn, plus process-tree cleanup when parent shells exit while descendants retain PTY handles. Existing Linux symlink coverage does not prove Windows reparse-point behavior.
 
+- [x] Additional review of `src-tauri/src/devtools.rs`: Windows project-check Job Object setup is fail-closed; process cleanup warnings are surfaced in the result; Git diagnostics use fixed arguments and do not accept caller-supplied shell text. No confirmed defect found.
+- [x] Repository-wide GitHub code searches for TODO/FIXME/not-implemented placeholders and broad arbitrary shell invocation returned no matches; this is only a search signal, not proof that every feature is complete.
 ### Audit execution order
 1. [x] Reconcile the current status with actual CI evidence and identify stale/contradictory historical checklist entries.
 2. [ ] Continue source audit of security-sensitive native commands, Agent execution/approval state transitions, filesystem boundaries and recovery behavior.
