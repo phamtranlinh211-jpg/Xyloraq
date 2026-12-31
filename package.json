@@ -51,7 +51,9 @@
     "test:computer-security": "node scripts/check-computer-security.mjs --self-test",
     "test:agent-computer-integration": "node scripts/check-agent-computer-integration.mjs --self-test",
     "test:conversation-management": "node scripts/check-conversation-management.mjs --self-test",
-    "check:e2e-syntax": "node --check tests/e2e/desktop-shell.e2e.mjs"
+    "check:e2e-syntax": "node --check tests/e2e/desktop-shell.e2e.mjs",
+    "check:qemu-isolation": "node scripts/check-qemu-isolation.mjs",
+    "test:qemu-isolation": "node scripts/check-qemu-isolation.mjs --self-test"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
