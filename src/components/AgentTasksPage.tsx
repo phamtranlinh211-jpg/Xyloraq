@@ -254,6 +254,30 @@ function formatApprovalArguments(approval: ToolApprovalRecord): string {
   }
 }
 
+function isWin32Coordinate(value: unknown): value is number {
+  return typeof value === "number"
+    && Number.isInteger(value)
+    && value >= -2147483648
+    && value <= 2147483647;
+}
+
+function isAgentComputerClickTarget(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const target = value as Record<string, unknown>;
+  const role = typeof target.controlType === "string" ? target.controlType.trim().toLowerCase() : "";
+  return typeof target.name === "string"
+    && target.name.trim().length > 0
+    && target.name.length <= 160
+    && ["button", "check box", "radio button", "menu item", "tab item", "hyperlink"].includes(role)
+    && isWin32Coordinate(target.left)
+    && isWin32Coordinate(target.top)
+    && isWin32Coordinate(target.right)
+    && isWin32Coordinate(target.bottom)
+    && target.right > target.left
+    && target.bottom > target.top
+    && Object.keys(target).length === 6;
+}
+
 function isComputerApprovalEnvelopeValid(approval: ToolApprovalRecord): boolean {
   if (approval.toolName !== "computer.observe" && approval.toolName !== "computer.click") return true;
   try {
@@ -268,16 +292,16 @@ function isComputerApprovalEnvelopeValid(approval: ToolApprovalRecord): boolean 
     ) return false;
     const args = parsed.arguments as Record<string, unknown>;
     if (approval.toolName === "computer.observe") return Object.keys(args).length === 0;
-    return Number.isInteger(args.x)
-      && Number.isInteger(args.y)
-      && typeof args.x === "number"
-      && typeof args.y === "number"
-      && args.x >= -2147483648
-      && args.x <= 2147483647
-      && args.y >= -2147483648
-      && args.y <= 2147483647
+    return isWin32Coordinate(args.x)
+      && isWin32Coordinate(args.y)
       && (args.button === "left" || args.button === "right")
-      && Object.keys(args).length === 3;
+      && typeof args.observationId === "string"
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(args.observationId)
+      && Number.isSafeInteger(args.observationCapturedAt)
+      && typeof args.observationCapturedAt === "number"
+      && args.observationCapturedAt > 0
+      && isAgentComputerClickTarget(args.target)
+      && Object.keys(args).length === 6;
   } catch {
     return false;
   }
@@ -288,7 +312,7 @@ function getComputerApprovalDisclosure(approval: ToolApprovalRecord): string | n
     return "This captures one paired Windows observation. Only bounded visible UI labels, control types, coordinates and monitor geometry enter Agent history. Screenshot pixels and password/hidden-field values are excluded. Visible labels and coordinates may be sent to the selected model on a later Agent turn.";
   }
   if (approval.toolName === "computer.click") {
-    return "This is one click only at the exact coordinates shown above. It cannot type text, press keys, scroll, drag or repeat. Windows desktop, foreground window, target process and integrity checks run again immediately before input. An uncertain click is never retried automatically.";
+    return "This is one click only on the exact enabled interactive control shown above. Its observation ID is single-use and expires after 60 seconds. The name, control type, bounds and approved center must match the latest task observation; Windows rechecks the control, desktop, foreground window, target process and integrity immediately before input. It cannot type, press keys, scroll, drag or repeat. An uncertain click is never retried automatically.";
   }
   return null;
 }
