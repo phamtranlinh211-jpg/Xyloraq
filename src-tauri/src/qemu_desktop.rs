@@ -440,7 +440,7 @@ fn parse_ppm(bytes: &[u8]) -> Result<(u32, u32, &[u8]), String> {
     if cursor >= bytes.len() || !bytes[cursor].is_ascii_whitespace() {
         return Err("QEMU guest frame has an invalid PPM header separator.".into());
     }
-    if bytes[cursor] == b'\\r' && bytes.get(cursor + 1) == Some(&b'\\n') {
+    if bytes[cursor] == b'\r' && bytes.get(cursor + 1) == Some(&b'\n') {
         cursor += 2;
     } else {
         cursor += 1;
