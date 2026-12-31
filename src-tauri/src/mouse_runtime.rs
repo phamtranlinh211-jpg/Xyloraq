@@ -144,6 +144,11 @@ impl MouseRuntime {
             id: job_id,
             operation: Box::new(move || {
                 metrics.queued.fetch_sub(1, Ordering::SeqCst);
+                // Removing the token is the dispatch boundary: after this point
+                // the job is active and must finish its current native call.
+                if let Ok(mut jobs) = cancellations.lock() {
+                    jobs.remove(&job_id);
+                }
                 let result = if cancellation_token.load(Ordering::SeqCst) {
                     metrics.cancelled.fetch_add(1, Ordering::SeqCst);
                     Err("The mouse runtime job was cancelled before dispatch.".to_string())
@@ -151,9 +156,6 @@ impl MouseRuntime {
                     catch_unwind(AssertUnwindSafe(operation))
                         .map_err(|_| "The mouse runtime isolated an unexpected worker panic.".to_string())
                 };
-                if let Ok(mut jobs) = cancellations.lock() {
-                    jobs.remove(&job_id);
-                }
                 let _ = reply_tx.send(result);
             }),
         };
