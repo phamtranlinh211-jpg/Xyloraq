@@ -188,6 +188,7 @@ pub struct AgentTaskRecord {
 pub struct AgentTaskSummary {
     pub id: String,
     pub project_id: String,
+    pub conversation_id: Option<String>,
     pub project_name: String,
     pub title: String,
     pub goal: String,
@@ -1755,7 +1756,7 @@ pub async fn list_agent_tasks(
 ) -> Result<Vec<AgentTaskSummary>, String> {
     sqlx::query_as::<_, AgentTaskSummary>(
         r#"SELECT
-            t.id, t.project_id, p.name AS project_name, t.title, t.goal, t.mode, t.status,
+            t.id, t.project_id, t.conversation_id, p.name AS project_name, t.title, t.goal, t.mode, t.status,
             (SELECT COUNT(*) FROM agent_steps s WHERE s.task_id = t.id) AS step_count,
             (SELECT COUNT(*) FROM agent_steps s WHERE s.task_id = t.id AND s.status = 'completed') AS completed_steps,
             (SELECT COUNT(*) FROM tool_approvals a WHERE a.task_id = t.id AND a.status = 'pending') AS pending_approvals,
