@@ -1976,7 +1976,7 @@ pub async fn update_agent_task_action(
             // Atomically prevent future tool claims while refusing to cancel an action
             // that has already been claimed by the runtime.
             let update = sqlx::query(
-                "UPDATE agent_tasks SET status = 'cancelled', updated_at = ?, finished_at = ? WHERE id = ? AND status NOT IN ('completed', 'failed', 'cancelled') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status = 'running' AND e.tool_name != 'computer.analyze_screen')",
+                "UPDATE agent_tasks SET status = 'cancelled', updated_at = ?, finished_at = ? WHERE id = ? AND status NOT IN ('completed', 'failed', 'cancelled') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status = 'running' AND e.tool_name NOT IN ('computer.analyze_screen', 'terminal.create_session', 'terminal.write_input', 'terminal.read_output', 'terminal.resize_session', 'terminal.stop_session'))",
             )
             .bind(now)
             .bind(now)
@@ -1986,7 +1986,7 @@ pub async fn update_agent_task_action(
             .map_err(db_error)?;
             if update.rows_affected() != 1 {
                 transaction.rollback().await.map_err(db_error)?;
-                return Err("This task is already in a terminal state, was not found, or has a non-cancellable workspace/tool action currently running. Wait for that action to finish and refresh before cancelling.".to_string());
+                return Err("This task is already in a terminal state, was not found, or has a non-cancellable UI Automation/workspace action currently running. Wait for that action to finish and refresh before cancelling.".to_string());
             }
             sqlx::query("UPDATE tool_approvals SET status = 'cancelled', decided_at = ? WHERE task_id = ? AND status = 'pending'")
                 .bind(now)
