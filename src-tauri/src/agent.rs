@@ -3785,7 +3785,7 @@ pub(crate) async fn execute_project_tool_for_database(
                 let qemu_state = app.state::<crate::qemu_desktop::QemuDesktopState>();
                 qemu_state.click_for_task(
                     &execution.task_id, &args.observation_id, args.observation_captured_at,
-                    args.x, args.y, &args.button
+                    args.x, args.y, args.button.clone()
                 ).await?;
                 emit_isolated_guest_preview(app, &execution.task_id, &qemu_state).await;
                 Ok(json!({"provider":"isolated-qemu","action":"click","x":args.x,"y":args.y,"button":args.button,"hostInputFallback":false}))
