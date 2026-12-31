@@ -298,7 +298,7 @@ function isComputerApprovalEnvelopeValid(approval: ToolApprovalRecord): boolean 
       return typeof args.objective === "string" && args.objective.trim().length > 0
         && args.objective.length <= 2000 && Object.keys(args).length === 1;
     }
-    const isGuestToken = typeof args.observationId === "string"
+    const validGuestToken = typeof args.observationId === "string"
       && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(args.observationId)
       && Number.isSafeInteger(args.observationCapturedAt)
       && typeof args.observationCapturedAt === "number"
@@ -308,30 +308,21 @@ function isComputerApprovalEnvelopeValid(approval: ToolApprovalRecord): boolean 
       && Number.isSafeInteger(args.y)
       && typeof args.y === "number" && args.y >= 0;
     if (approval.toolName === "computer.guest_click") {
-      return isGuestToken && ["left", "right", "middle"].includes(String(args.button))
+      return validGuestToken && ["left", "right", "middle"].includes(String(args.button))
         && Object.keys(args).length === 5;
     }
     if (approval.toolName === "computer.guest_type_text") {
-      return isGuestToken && typeof args.text === "string"
+      return validGuestToken && typeof args.text === "string"
         && args.text.length > 0 && args.text.length <= 2000
-        && /^[\\x00-\\x7F]+$/.test(args.text)
+        && /^[\x20-\x7E\n\r\t]+$/.test(args.text)
         && Object.keys(args).length === 5;
     }
     if (approval.toolName === "computer.guest_press_key") {
-      return isGuestToken
+      return validGuestToken
         && ["enter", "tab", "escape", "backspace", "delete", "up", "down", "left", "right", "home", "end", "pageup", "pagedown", "space"].includes(String(args.key))
         && Object.keys(args).length === 5;
     }
-    if (approval.toolName === "computer.guest_click") {
-    return "This clicks only inside the isolated QEMU guest at the exact coordinates shown. The screenshot token is single-use and expires after 60 seconds. Your Windows mouse is not moved.";
-  }
-  if (approval.toolName === "computer.guest_type_text") {
-    return "This clicks inside the isolated QEMU guest and types the exact ASCII text shown in the approval. It does not type into Windows or use the host keyboard.";
-  }
-  if (approval.toolName === "computer.guest_press_key") {
-    return "This clicks inside the isolated QEMU guest and presses the exact key shown. It does not send input to Windows.";
-  }
-  if (approval.toolName === "computer.invoke_control") {
+    if (approval.toolName === "computer.invoke_control") {
       return typeof args.observationId === "string"
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(args.observationId)
         && Number.isSafeInteger(args.observationCapturedAt)
@@ -364,6 +355,15 @@ function getComputerApprovalDisclosure(approval: ToolApprovalRecord): string | n
   }
   if (approval.toolName === "computer.analyze_screen") {
     return "This captures the current desktop and sends screenshot pixels plus redacted accessibility metadata to the selected AI provider for vision analysis. Private content visible on screen may be exposed. Nothing is captured or transferred until you approve.";
+  }
+  if (approval.toolName === "computer.guest_click") {
+    return "This clicks only inside the isolated QEMU guest at the exact coordinates shown. The screenshot token is single-use and expires after 60 seconds. Your Windows mouse is not moved.";
+  }
+  if (approval.toolName === "computer.guest_type_text") {
+    return "This clicks inside the isolated QEMU guest and types the exact ASCII text shown in the approval. It does not type into Windows or use the host keyboard.";
+  }
+  if (approval.toolName === "computer.guest_press_key") {
+    return "This clicks inside the isolated QEMU guest and presses the exact key shown. It does not send input to Windows.";
   }
   if (approval.toolName === "computer.invoke_control") {
     return "This invokes one exact control from the latest task observation through Windows UI Automation. It does not move the physical pointer or inject mouse/keyboard input. The target must still be unique and unchanged when the action runs.";
