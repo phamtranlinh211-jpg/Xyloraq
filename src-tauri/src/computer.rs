@@ -1634,8 +1634,7 @@ fn ensure_same_foreground_window(expected: ForegroundTarget) -> Result<(), Strin
     }
     let mut process_id = 0u32;
     unsafe { GetWindowThreadProcessId(current, &mut process_id) };
-    if process_id == 0
-        || process_id != expected.process_id
+    if !foreground_process_matches(expected.process_id, process_id)
         || process_id == unsafe { GetCurrentProcessId() }
     {
         return Err("The foreground window no longer belongs to the approved target process. No further input was sent.".to_string());
@@ -1696,8 +1695,8 @@ fn ensure_scroll_target_matches_foreground(
     unsafe { GetWindowThreadProcessId(target, &mut target_process_id) };
     let current_process_id = unsafe { GetCurrentProcessId() };
     if foreground_process_id == current_process_id
-        || foreground_process_id != expected_foreground.process_id
-        || target_process_id != expected_foreground.process_id
+        || !foreground_process_matches(expected_foreground.process_id, foreground_process_id)
+        || !foreground_process_matches(expected_foreground.process_id, target_process_id)
     {
         return Err("Scroll was blocked because the pointer target is not in the active external application.".to_string());
     }
@@ -1711,6 +1710,10 @@ fn is_default_input_desktop_name(name: &str) -> bool {
 
 fn input_integrity_level_allows(current_integrity: u32, target_integrity: u32) -> bool {
     target_integrity <= current_integrity
+}
+
+fn foreground_process_matches(expected_process_id: u32, actual_process_id: u32) -> bool {
+    expected_process_id != 0 && expected_process_id == actual_process_id
 }
 
 fn reject_password_focus(is_password: bool) -> Result<(), String> {
@@ -2164,6 +2167,14 @@ mod tests {
         assert!(input_integrity_level_allows(MEDIUM, MEDIUM));
         assert!(!input_integrity_level_allows(MEDIUM, HIGH));
         assert!(!input_integrity_level_allows(HIGH, SYSTEM));
+    }
+
+    #[test]
+    fn foreground_handoff_requires_the_exact_nonzero_process_id() {
+        assert!(foreground_process_matches(120, 120));
+        assert!(!foreground_process_matches(120, 121));
+        assert!(!foreground_process_matches(0, 0));
+        assert!(!foreground_process_matches(120, 0));
     }
 
     #[test]
