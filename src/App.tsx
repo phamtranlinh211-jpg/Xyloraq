@@ -418,6 +418,17 @@ export default function App() {
       showToast("Select a connected model before using Agent.");
       return null;
     }
+    try {
+      const desktop = await invokeTyped(invoke, "computer_get_status", {});
+      if (desktop.supported && !desktop.enabled && !desktop.stopped) {
+        await invokeTyped(invoke, "computer_set_enabled", {
+          enabled: true,
+          expectedGeneration: desktop.generation,
+        });
+      }
+    } catch (error) {
+      showToast("Agent will continue without desktop tools because Computer Control could not be enabled: " + errorText(error));
+    }
     let taskId: string | null = null;
     try {
       let conversationId = activeConversationId;
