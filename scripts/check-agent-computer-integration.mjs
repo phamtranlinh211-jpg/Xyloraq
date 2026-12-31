@@ -12,6 +12,15 @@ function section(source, startMarker, endMarker) {
   return start >= 0 && end > start ? source.slice(start, end) : "";
 }
 
+function replaceInSection(source, startMarker, endMarker, oldValue, newValue) {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  if (start < 0 || end <= start) return source;
+  const current = source.slice(start, end);
+  const updated = current.replace(oldValue, newValue);
+  return updated === current ? source : source.slice(0, start) + updated + source.slice(end);
+}
+
 function validate(source) {
   const failures = [];
   const requireCheck = (condition, message) => {
@@ -240,9 +249,12 @@ if (process.argv.includes("--self-test")) {
     }],
     ["remove approval from the observation tool", {
       ...source,
-      agent: source.agent.replace(
-        /("name": "computer\.observe",[\s\S]*?"requiresApproval": )true/,
-        "$1false",
+      agent: replaceInSection(
+        source.agent,
+        "fn computer_agent_tool_catalog()",
+        "async fn propose_project_tool_with_pool(",
+        '"requiresApproval": true',
+        '"requiresApproval": false',
       ),
     }],
     ["include screenshot pixels in an Agent observation", {
