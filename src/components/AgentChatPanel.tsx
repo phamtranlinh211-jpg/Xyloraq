@@ -465,7 +465,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
             <strong>Isolated VM desktop</strong>
             <span data-running={vmRunning}>{vmRunning ? "Guest running" : "Not started"}</span>
           </div>
-          <p>Separate QEMU guest display and input channel. Requires QEMU built with WHPX and a prepared QCOW2 guest disk; Xyloraq checks accelerator support before launch. No virtual network is attached; disk writes use a temporary snapshot and are discarded when the VM stops. Agent input integration is the next step.</p>
+          <p>Separate QEMU guest display and input channel. Requires QEMU built with WHPX and a prepared QCOW2 guest disk; Xyloraq checks accelerator support before launch. No virtual network is attached; disk writes use a temporary snapshot and are discarded when the VM stops. Agent guest actions require individual approval; text entry currently supports ASCII.</p>
           <label>QEMU executable path<input value={vmExecutablePath} onChange={(event) => setVmExecutablePath(event.target.value)} placeholder="C:\\Program Files\\qemu\\qemu-system-x86_64.exe" disabled={vmRunning || vmBusy} /></label>
           <label>Prepared QCOW2 guest disk<input value={vmDiskImagePath} onChange={(event) => setVmDiskImagePath(event.target.value)} placeholder="D:\VMs\Windows-guest.qcow2" disabled={vmRunning || vmBusy} /></label>
           <label>Optional UEFI firmware (OVMF)<input value={vmFirmwarePath} onChange={(event) => setVmFirmwarePath(event.target.value)} placeholder="C:\Program Files\qemu\share\edk2-x86_64-code.fd" disabled={vmRunning || vmBusy} /></label>
