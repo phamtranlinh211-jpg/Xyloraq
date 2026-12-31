@@ -117,7 +117,7 @@ function validate(source) {
       && catalog.includes('"name": "computer.set_value"')
       && catalog.includes('"name": "computer.analyze_screen"')
       && !catalog.includes('"name": "computer.click"')
-      && (catalog.match(/"requiresApproval": true/g) || []).length === 7
+      && (catalog.match(/"requiresApproval": true/g) || []).length === 8
       && catalog.includes('"name": "computer.guest_click"')
       && catalog.includes('"name": "computer.guest_scroll"')
       && catalog.includes('"name": "computer.guest_type_text"')
