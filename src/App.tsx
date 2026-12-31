@@ -566,6 +566,7 @@ export default function App() {
     onModelChange: setSelectedModel,
     isStreaming: activeRequestId !== null,
     onStop: handleStopMessage,
+    agent: { projectId: activeProjectId, conversationId: activeConversationId, runtimeReady: runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true, disabled: conversationReadOnly },
   };
   const tasksPageProps: AppPageContentProps["tasks"] = {
     projects,
