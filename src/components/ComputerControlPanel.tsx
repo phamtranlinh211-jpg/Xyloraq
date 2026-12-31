@@ -33,6 +33,7 @@ interface DesktopVisionAnalysisView {
   situation: string;
   visible_app: string | null;
   relevant_controls: Array<{ name: string; bounds: number[] | null; confidence: number }>;
+  proposed_actions: Array<{ kind: "click"; target_name: string; bounds: [number, number, number, number]; reason: string; confidence: number }>;
   suggested_next_step: string;
   uncertainty: string[];
   safety_notes: string[];
@@ -49,6 +50,7 @@ function formatDesktopVisionAnalysis(raw: string): string {
       `Situation\n${result.situation}`,
       result.visible_app ? `Visible application\n${result.visible_app}` : "",
       controls.length ? `Relevant controls\n${controls.join("\n")}` : "",
+      result.proposed_actions?.length ? `Proposed actions (not executed)\n${result.proposed_actions.map((action) => `- Click ${action.target_name} · ${action.reason} · confidence ${Math.round(action.confidence * 100)}%`).join("\n")}` : "Proposed actions\nNo safe, verifiable click proposal.",
       `Suggested next step\n${result.suggested_next_step}`,
       result.uncertainty.length ? `Uncertainty\n${result.uncertainty.map((item) => `- ${item}`).join("\n")}` : "",
       result.safety_notes.length ? `Safety notes\n${result.safety_notes.map((item) => `- ${item}`).join("\n")}` : "",
@@ -440,7 +442,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
                   .catch((error) => { if (epoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) onToast(`Desktop analysis failed: ${errorMessage(error)}`); })
                   .finally(() => setBusy(""));
               }}>{busy === "analyze" ? "Analyzing…" : "Analyze desktop"}</button>
-              {analysisResult && <div className="computer-analysis-result" role="region" aria-label="AI desktop analysis"><pre>{formatDesktopVisionAnalysis(analysisResult)}</pre><small>Advisory only. No desktop action was executed.</small></div>}
+              {analysisResult && <div className="computer-analysis-result" role="region" aria-label="AI desktop analysis"><pre>{formatDesktopVisionAnalysis(analysisResult)}</pre>{(() => { try { const parsed = JSON.parse(analysisResult) as DesktopVisionAnalysisView; return parsed.proposed_actions?.length ? <div className="computer-proposal-list"><strong>Review proposed click targets</strong>{parsed.proposed_actions.map((action, index) => { const centerX = Math.round((action.bounds[0] + action.bounds[2]) / 2); const centerY = Math.round((action.bounds[1] + action.bounds[3]) / 2); return <div className="computer-proposal-item" key={action.target_name + "-" + index}><span><b>{action.target_name}</b><small>{action.reason} · {Math.round(action.confidence * 100)}% confidence · ({centerX}, {centerY})</small></span><button type="button" className="secondary-button" disabled={!canControl || busy !== "" || stopping || prepared !== null} onClick={() => { setKind("click"); setX(String(centerX)); setY(String(centerY)); onToast("Proposal copied into the manual action form. Review coordinates, then select Prepare for approval."); }}>Review in action form</button></div>; })}<small>Nothing is executed by selecting a proposal. Review the target and coordinates, prepare it, then explicitly approve the one-time action.</small></div> : null; } catch { return null; } })()}<small>AI analysis is advisory. No desktop action was executed.</small></div>}
               <small>The UI tree is sent to the selected provider for this request. Password/hidden-value labels are redacted. The screenshot and redacted UI tree are sent to the selected vision-capable provider for this request.</small>
             </div>}
           </section>
