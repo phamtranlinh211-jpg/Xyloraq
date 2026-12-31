@@ -399,6 +399,16 @@ export default function ChatWorkspace({
           </div>
         )}
         </div>
+        <div className="agent-chat-timeline" role="region" aria-label="Agent activity timeline">
+          <AgentChatPanel
+            taskId={activeAgentTaskId}
+            runtimeReady={agent.runtimeReady}
+            models={models}
+            selectedModel={selectedModel}
+            disabled={agent.disabled || isStreaming || isSubmitting}
+            onToast={onToast}
+          />
+        </div>
         {showScrollToLatest && (
           <button
             type="button"
@@ -411,17 +421,6 @@ export default function ChatWorkspace({
             <span>Latest</span>
           </button>
         )}
-      </div>
-
-      <div className="agent-chat-timeline">
-        <AgentChatPanel
-          taskId={activeAgentTaskId}
-          runtimeReady={agent.runtimeReady}
-          models={models}
-          selectedModel={selectedModel}
-          disabled={agent.disabled || isStreaming || isSubmitting}
-          onToast={onToast}
-        />
       </div>
       <div className="composer-zone">
         <form className="composer" onSubmit={(event) => void submit(event)}>
