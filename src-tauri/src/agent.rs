@@ -3939,6 +3939,14 @@ pub(crate) async fn execute_project_tool_for_database(
                     "Approved control was invoked through Windows UI Automation without moving the user's pointer or injecting mouse/keyboard input.".to_string()
                 } else if execution.tool_name == "computer.analyze_screen" {
                     "After explicit approval, the desktop screenshot and redacted UI metadata were sent to the selected provider for vision analysis.".to_string()
+                } else if execution.tool_name == "computer.guest_click" {
+                    "The approved click was dispatched only inside the isolated QEMU guest; the Windows host pointer was not moved.".to_string()
+                } else if execution.tool_name == "computer.guest_scroll" {
+                    "The approved wheel scroll was dispatched only inside the isolated QEMU guest; the Windows host was not scrolled.".to_string()
+                } else if execution.tool_name == "computer.guest_type_text" {
+                    "The approved text was typed only inside the isolated QEMU guest; the Windows host keyboard was not used.".to_string()
+                } else if execution.tool_name == "computer.guest_press_key" {
+                    "The approved keypress was sent only inside the isolated QEMU guest; the Windows host keyboard was not used.".to_string()
                 } else if execution.tool_name == "computer.set_value" {
                     "The approved edit-control value was set through Windows UI Automation without moving the user's pointer or injecting keyboard input.".to_string()
                 } else {
@@ -3961,6 +3969,21 @@ pub(crate) async fn execute_project_tool_for_database(
                     None,
                     Some(reason.clone()),
                     "interrupted".to_string(),
+                    reason,
+                )
+            }
+            Err(error) if execution.tool_name.starts_with("computer.guest_") => {
+                let uncertain = error.contains("may be uncertain");
+                let reason = if uncertain {
+                    format!("The isolated guest input outcome could not be confirmed; Xyloraq will not retry it automatically. {error}")
+                } else {
+                    error.clone()
+                };
+                (
+                    if uncertain { "unknown".to_string() } else { "failed".to_string() },
+                    None,
+                    Some(reason.clone()),
+                    if uncertain { "interrupted".to_string() } else { "running".to_string() },
                     reason,
                 )
             }
