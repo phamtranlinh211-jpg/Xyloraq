@@ -40,6 +40,17 @@ function validate(source) {
     "struct PendingAction",
   );
 
+  const queuedRuntimeJob = section(
+    source.mouseRuntime,
+    "pub fn execute<T, F>",
+    "pub fn snapshot",
+  );
+  const runtimeWorker = section(
+    source.mouseRuntime,
+    "fn worker_loop(",
+    "metrics.queued.store(0, Ordering::SeqCst);",
+  );
+
   const tokenReader = section(
     source.computer,
     "fn token_integrity_level(",
@@ -268,6 +279,17 @@ function validate(source) {
     "Wheel input must recheck the input desktop, foreground process and pointer target before SendInput.",
   );
   requireCheck(
+    queuedRuntimeJob.includes("Arc::clone(&self.shutdown_latch)")
+      && queuedRuntimeJob.includes("shutdown_latch.load(Ordering::SeqCst)")
+      && queuedRuntimeJob.includes("runtime_job_may_start(is_cancelled, is_shutting_down)")
+      && queuedRuntimeJob.indexOf("runtime_job_may_start(is_cancelled, is_shutting_down)") < queuedRuntimeJob.indexOf("catch_unwind(AssertUnwindSafe(operation))")
+      && source.mouseRuntime.includes("fn queued_job_never_starts_after_shutdown_latch")
+      && runtimeWorker.includes("shutdown_latch.load(Ordering::SeqCst)")
+      && runtimeWorker.includes("drain_cancelled_jobs(&receiver, &metrics, &cancellations)"),
+    "Queued mouse runtime jobs must re-check the application shutdown latch before the operation closure starts, even when registry cleanup cannot acquire its lock.",
+  );
+
+  requireCheck(
     source.security.includes("not transmitted automatically")
       && source.security.includes("AI Analyze action sends")
       && source.security.includes("non-default desktop")
@@ -286,6 +308,7 @@ function validate(source) {
 
 const source = {
   computer: read("src-tauri/src/computer.rs"),
+  mouseRuntime: read("src-tauri/src/mouse_runtime.rs"),
   cargo: read("src-tauri/Cargo.toml"),
   security: read("SECURITY.md"),
   plan: read("plan.md"),
@@ -383,6 +406,13 @@ if (process.argv.includes("--self-test")) {
       computer: source.computer.replace(
         "if !computer_control_is_inactive(",
         "if true || !computer_control_is_inactive(",
+      ),
+    }],
+    ["allow queued mouse runtime work after application shutdown", {
+      ...source,
+      mouseRuntime: source.mouseRuntime.replace(
+        "if !runtime_job_may_start(is_cancelled, is_shutting_down)",
+        "if true || !runtime_job_may_start(is_cancelled, is_shutting_down)",
       ),
     }],
     ["reintroduce an incorrect claim that captures never reach the provider", {
