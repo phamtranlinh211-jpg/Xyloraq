@@ -3,6 +3,7 @@ import { invokeTyped, type TauriCommandMap, type TauriCommandName } from "../lib
 import type { ComputerActionInput, ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
 import PageHeading from "./PageHeading";
 import Tooltip from "./Tooltip";
+import DesktopViewer from "./DesktopViewer";
 import type { FormEvent } from "react";
 import {
   AlertOctagon,
@@ -10,6 +11,7 @@ import {
   CheckCircle2,
   Clock3,
   Eye,
+  Expand,
   MousePointer2,
   Monitor,
   RefreshCw,
@@ -53,6 +55,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   const controlEpochRef = useRef(0);
   const statusRequestRef = useRef(0);
   const [lastResult, setLastResult] = useState<ActionResult | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [pickedPoint, setPickedPoint] = useState<{ x: number; y: number } | null>(null);
 
   const clearObservationData = useCallback(() => {
     // Ignore any capture/tree response that was still in flight when Stop or
@@ -61,6 +65,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setCapture(null);
     setTree(null);
     setLastResult(null);
+    setPickedPoint(null);
+    setViewerOpen(false);
   }, []);
 
   const invoke = useCallback(async <K extends TauriCommandName>(command: K, args: TauriCommandMap[K]["args"]): Promise<TauriCommandMap[K]["result"]> => {
@@ -324,7 +330,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
 
         <div className="computer-work-grid">
           <section className="computer-card computer-screen-card">
-            <div className="computer-card-heading"><div><span className="computer-card-icon"><Camera size={16} /></span><div><strong>Desktop preview</strong><small>Manual capture · memory only</small></div></div><button className="secondary-button" type="button" onClick={() => void takeCapture()} disabled={!canControl || busy !== "" || stopping}><RefreshCw size={13} className={busy === "capture" ? "spin" : ""} /> Capture</button></div>
+            <div className="computer-card-heading"><div><span className="computer-card-icon"><Camera size={16} /></span><div><strong>Desktop preview</strong><small>Manual capture · memory only</small></div></div><div className="computer-screen-toolbar"><button className="secondary-button" type="button" onClick={() => void takeCapture()} disabled={!canControl || busy !== "" || stopping}><RefreshCw size={13} className={busy === "capture" ? "spin" : ""} /> Capture</button><button className="secondary-button" type="button" onClick={() => setViewerOpen(true)} disabled={!capture} aria-haspopup="dialog"><Expand size={13} /> Open viewer</button></div></div>
             {capture ? (
               <div className="computer-image-wrap">
                 <img src={capture.dataUrl} alt="Manually captured Windows desktop preview" />
@@ -362,6 +368,20 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
 
         <div className="computer-callout"><ShieldCheck size={18} /><div><strong>Control boundaries</strong><span>Computer Control does not run an autonomous agent loop, does not capture in the background, does not save screenshots or UI trees to SQLite, and does not bypass Windows UAC or the secure desktop. Windows may block input to elevated applications. Typing and key input are blocked when the focused UI Automation element is marked as a password field.</span></div></div>
       </div>
+      {viewerOpen && capture && (
+        <DesktopViewer
+          capture={capture}
+          lastCursor={lastResult ? { x: lastResult.cursorX, y: lastResult.cursorY } : null}
+          selectedPoint={pickedPoint}
+          onClose={() => setViewerOpen(false)}
+          onPickCoordinate={(nextX, nextY) => {
+            setX(String(nextX));
+            setY(String(nextY));
+            setPickedPoint({ x: nextX, y: nextY });
+            onToast("Selected desktop coordinate (" + nextX + ", " + nextY + "). No input was sent.");
+          }}
+        />
+      )}
     </section>
   );
 }
