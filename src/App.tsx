@@ -509,7 +509,6 @@ export default function App() {
     startNewChat: handleStartNewChat,
     setSidebarCollapsed,
     stopMessage: handleStopMessage,
-    openProjectInTerminal,
     returnToPersonalWorkspace,
     navigate: handleNavigate,
     importLibraryFiles: async () => { await importLibraryFiles(); },
