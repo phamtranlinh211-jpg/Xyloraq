@@ -913,6 +913,153 @@ pub async fn create_terminal_session(
         .await
 }
 
+/// Start or reuse one bounded interactive PowerShell PTY owned by an Agent task.
+/// The task/project pair is checked against the database before any process is spawned.
+pub(crate) async fn create_agent_terminal_session(
+    app: AppHandle,
+    db: &DatabaseState,
+    terminal_state: &TerminalState,
+    project_id: &str,
+    task_id: &str,
+) -> Result<TerminalSessionInfo, String> {
+    validate_project_id(project_id)?;
+    validate_project_id(task_id)?;
+    let pool = db.pool().await?;
+    let root_path: Option<String> = sqlx::query_scalar(
+        "SELECT p.root_path FROM agent_tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ? AND t.project_id = ? AND t.status = 'running'",
+    )
+    .bind(task_id)
+    .bind(project_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(db_error)?;
+    let root = PathBuf::from(root_path.ok_or_else(|| {
+        "The Agent task is not running in the selected project. Terminal session creation was refused.".to_string()
+    })?)
+    .canonicalize()
+    .map_err(|error| format!("The Agent project root is unavailable: {error}"))?;
+    if !root.is_dir() {
+        return Err("The Agent project root is not a directory.".to_string());
+    }
+    {
+        let sessions = terminal_state.sessions.lock()
+            .map_err(|_| "Terminal session registry is unavailable.".to_string())?;
+        if let Some(existing) = sessions.values().find(|session| {
+            session.agent_task_id.as_deref() == Some(task_id)
+                && session.info.lock().map(|info| info.status == "running").unwrap_or(false)
+        }) {
+            return existing.info();
+        }
+    }
+    let request = CreateTerminalRequest {
+        project_id: project_id.to_string(),
+        shell: "powershell".to_string(),
+        working_directory: None,
+        cols: 120,
+        rows: 32,
+        max_lifetime_seconds: Some(2 * 60 * 60),
+    };
+    let app_handle = app.clone();
+    let state = terminal_state.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        create_session_sync(app_handle, state, request, root, Some(task_id.to_string()))
+    })
+    .await
+    .map_err(|error| format!("Agent PTY startup worker failed: {error}"))?
+}
+
+fn agent_owned_session(
+    terminal_state: &TerminalState,
+    task_id: &str,
+    session_id: &str,
+) -> Result<Arc<TerminalSession>, String> {
+    if task_id.is_empty() || task_id.len() > 80 || session_id.is_empty() || session_id.len() > 80 {
+        return Err("Invalid Agent terminal task or session ID.".to_string());
+    }
+    let session = terminal_state.sessions.lock()
+        .map_err(|_| "Terminal session registry is unavailable.".to_string())?
+        .get(session_id)
+        .cloned()
+        .ok_or_else(|| "Agent terminal session was not found.".to_string())?;
+    if session.agent_task_id.as_deref() != Some(task_id) {
+        return Err("This terminal session does not belong to the active Agent task.".to_string());
+    }
+    Ok(session)
+}
+
+/// Agent shell input is always invoked only after the broker has claimed an approved tool.
+pub(crate) fn write_agent_terminal_input(
+    terminal_state: &TerminalState,
+    task_id: &str,
+    session_id: &str,
+    data: &str,
+) -> Result<(), String> {
+    if data.is_empty() || data.len() > MAX_INPUT_BYTES || data.contains('\0') {
+        return Err("Agent terminal input must contain 1 to 32,768 valid bytes.".to_string());
+    }
+    let session = agent_owned_session(terminal_state, task_id, session_id)?;
+    if session.info()?.status != "running" || session.stop_requested.load(Ordering::Acquire) {
+        return Err("Agent terminal session is not accepting input.".to_string());
+    }
+    let mut writer = session.writer.lock()
+        .map_err(|_| "Terminal input stream is unavailable.".to_string())?;
+    writer.write_all(data.as_bytes())
+        .and_then(|_| writer.flush())
+        .map_err(|error| format!("Could not write Agent terminal input: {error}"))
+}
+
+pub(crate) fn read_agent_terminal_output(
+    terminal_state: &TerminalState,
+    task_id: &str,
+    session_id: &str,
+    from_sequence: Option<u64>,
+) -> Result<TerminalOutputSnapshot, String> {
+    let session = agent_owned_session(terminal_state, task_id, session_id)?;
+    let history = session.output_history.lock()
+        .map_err(|_| "Terminal output replay buffer is unavailable.".to_string())?;
+    let mut snapshot = history.snapshot(session_id.to_string());
+    if let Some(from) = from_sequence {
+        if from > snapshot.through_sequence {
+            return Err("Requested terminal replay sequence is newer than the available output.".to_string());
+        }
+        // The underlying history retains a bounded tail; return its snapshot and
+        // sequence bounds so the Agent can detect truncation rather than guessing.
+        snapshot.truncated |= from < snapshot.from_sequence;
+    }
+    Ok(snapshot)
+}
+
+pub(crate) fn stop_agent_terminal_session(
+    terminal_state: &TerminalState,
+    task_id: &str,
+    session_id: &str,
+) -> Result<bool, String> {
+    let session = agent_owned_session(terminal_state, task_id, session_id)?;
+    if session.info()?.status != "running" {
+        return Ok(false);
+    }
+    terminate_session(&session)?;
+    Ok(true)
+}
+
+pub(crate) fn resize_agent_terminal_session(
+    terminal_state: &TerminalState,
+    task_id: &str,
+    session_id: &str,
+    cols: u16,
+    rows: u16,
+) -> Result<(), String> {
+    validate_terminal_dimensions(cols, rows)?;
+    let session = agent_owned_session(terminal_state, task_id, session_id)?;
+    if session.info()?.status != "running" {
+        return Ok(());
+    }
+    let master = session.master.lock()
+        .map_err(|_| "Terminal control handle is unavailable.".to_string())?;
+    master.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
+        .map_err(|error| format!("Could not resize Agent terminal: {error}"))
+}
+
 #[tauri::command]
 pub fn list_terminal_sessions(
     terminal_state: State<'_, TerminalState>,
