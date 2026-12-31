@@ -3573,7 +3573,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [~] Added a dedicated modal desktop viewer over the existing in-memory screenshot response; the Computer Control page remains the owner of capture permission and lifecycle.
 - [~] Added Fit/100%/50–200% zoom controls, read-only virtual-desktop coordinate inspection, and distinct markers for the last dispatched point and a newly selected point.
-- [~] Added explicit coordinate-pick mode. Picking a point only copies the virtual-desktop X/Y (including negative multi-monitor origins) into the existing action form; it never prepares, approves or dispatches an action.
+- [~] Added explicit pointer and arrow-key coordinate-pick mode. Picking a point only copies the virtual-desktop X/Y (including negative multi-monitor origins) into the existing action form; it never prepares, approves or dispatches an action.
 - [~] Kept the viewer local and snapshot-based. It does not add background capture, a live stream, persistence, upload, new OS input APIs or automatic control.
 - [ ] Native Windows WebView2 acceptance remains part of the consolidated final validation pass: dialog/focus/keyboard, multi-monitor offsets, image scaling, 100/125/150% DPI and forced-colors review.
 
