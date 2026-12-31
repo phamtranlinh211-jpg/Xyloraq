@@ -3,7 +3,7 @@ import { invokeTyped, type TauriCommandMap, type TauriCommandName } from "../lib
 import type { ComputerActionInput, ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, MouseRuntimeSnapshot, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
 import PageHeading from "./PageHeading";
 import Tooltip from "./Tooltip";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent } from "react";
 import type { AiModel, ProviderAccount } from "../lib/types";
 import {
   AlertOctagon,
@@ -261,7 +261,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setY(String(centerY));
   }
 
-  function updateViewerPointer(event: React.MouseEvent<HTMLDivElement>) {
+  function updateViewerPointer(event: MouseEvent<HTMLDivElement>) {
     if (!capture) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
