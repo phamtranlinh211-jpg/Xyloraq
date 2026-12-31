@@ -802,6 +802,7 @@ fn ascii_qcode(character: char) -> Option<(&'static str, bool)> {
         '\\' => ("backslash", false), '|' => ("backslash", true),
         ';' => ("semicolon", false), ':' => ("semicolon", true),
         '\'' => ("apostrophe", false), '"' => ("apostrophe", true),
+        '\x60' => ("grave_accent", false), '~' => ("grave_accent", true),
         ',' => ("comma", false), '<' => ("comma", true), '.' => ("dot", false),
         '>' => ("dot", true), '/' => ("slash", false), '?' => ("slash", true),
         _ => return None,
