@@ -36,7 +36,7 @@ function validate(source) {
   const proposal = section(
     source.agent,
     "async fn generate_agent_tool_proposal_inner(",
-    "pub async fn generate_agent_tool_proposal_cancellable(",
+    "pub(crate) async fn generate_agent_tool_proposal_cancellable(",
   );
   const proposalPersistence = section(
     source.agent,
@@ -52,6 +52,11 @@ function validate(source) {
     source.agent,
     "pub(crate) async fn execute_project_tool_for_database(",
     "pub(crate) async fn run_agent_batch(",
+  );
+  const claimProjectTool = section(
+    source.agent,
+    "async fn claim_project_tool_execution(",
+    "fn tool_error_outcome_status(",
   );
   const historyHelper = section(
     source.agent,
@@ -116,8 +121,8 @@ function validate(source) {
     "Execution must recheck the generation, whitelist only observe/click and mark uncertain clicks without automatic retry.",
   );
   requireCheck(
-    execution.includes("tool_executions.tool_name IN ('computer.observe', 'computer.click')")
-      && execution.includes("tool_executions.tool_name NOT IN ('workspace.create_file'"),
+    claimProjectTool.includes("tool_executions.tool_name IN ('computer.observe', 'computer.click')")
+      && claimProjectTool.includes("tool_executions.tool_name NOT IN ('workspace.create_file'"),
     "The atomic claim may bypass project read permission only for the two globally enabled Computer Control tools.",
   );
   requireCheck(
@@ -177,10 +182,10 @@ function validate(source) {
   );
   requireCheck(
     source.frontend.includes("formatApprovalArguments(approval)")
-      && source.frontend.includes("function isComputerApprovalEnvelopeValid(approval)")
+      && source.frontend.includes("function isComputerApprovalEnvelopeValid(")
       && (source.frontend.match(/\|\| !isComputerApprovalEnvelopeValid\(approval\)/g) || []).length === 2
-      && source.frontend.includes("function isWin32Coordinate(value)")
-      && source.frontend.includes("function isAgentComputerClickTarget(value)")
+      && source.frontend.includes("function isWin32Coordinate(")
+      && source.frontend.includes("function isAgentComputerClickTarget(")
       && source.frontend.includes("args.observationId")
       && source.frontend.includes("isAgentComputerClickTarget(args.target)")
       && source.frontend.includes("target.right > target.left")
