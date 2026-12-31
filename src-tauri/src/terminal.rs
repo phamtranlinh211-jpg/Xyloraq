@@ -1044,7 +1044,7 @@ fn agent_owned_session(
         .map_err(|_| "Terminal session registry is unavailable.".to_string())?
         .get(session_id)
         .cloned()
-        .ok_or_else(|| "Agent terminal session was not found.".to_string())?;
+        .ok_or_else(|| "Agent terminal session no longer exists (the app may have restarted or the process exited). Create a fresh task-scoped session; do not replay previous command input automatically.".to_string())?;
     if session.agent_task_id.as_deref() != Some(task_id) {
         return Err("This terminal session does not belong to the active Agent task.".to_string());
     }
