@@ -1466,6 +1466,14 @@ pub(crate) async fn agent_observe_desktop(
                                 "y": click_y
                             })
                         });
+                        let invoke_target = click_target.as_ref().map(|_| serde_json::json!({
+                            "name": name,
+                            "controlType": control_type,
+                            "left": item.left,
+                            "top": item.top,
+                            "right": item.right,
+                            "bottom": item.bottom
+                        }));
                         visible_items.push(serde_json::json!({
                             "depth": item.depth,
                             "name": name,
@@ -1477,8 +1485,8 @@ pub(crate) async fn agent_observe_desktop(
                                 "bottom": item.bottom
                             },
                             "enabled": item.enabled,
-                            "clickTarget": click_target.clone(),
-                            "invokeTarget": click_target
+                            "clickTarget": click_target,
+                            "invokeTarget": invoke_target
                         }));
                     }
 
