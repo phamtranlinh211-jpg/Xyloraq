@@ -37,6 +37,24 @@ impl QemuDesktopConfig {
         if !self.disk_image.is_file() {
             return Err("The configured isolated VM disk image does not exist.".into());
         }
+        let accelerator_check = Command::new(&self.executable)
+            .arg("-accel")
+            .arg("help")
+            .output()
+            .map_err(|error| format!("Could not query QEMU accelerator support: {error}"))?;
+        let accelerator_output = format!(
+            "{}{}",
+            String::from_utf8_lossy(&accelerator_check.stdout),
+            String::from_utf8_lossy(&accelerator_check.stderr)
+        );
+        if !accelerator_check.status.success()
+            || !accelerator_output.to_ascii_lowercase().contains("whpx")
+        {
+            return Err(
+                "This QEMU build does not advertise the WHPX accelerator required for an isolated Windows guest."
+                    .into(),
+            );
+        }
         if self
             .disk_image
             .extension()
