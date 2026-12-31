@@ -16,6 +16,7 @@ import type {
   ComputerActionResult,
   ComputerPreparedAction,
   ComputerStatus,
+  MouseRuntimeSnapshot,
   CreateTerminalRequest,
   DeveloperCommandResult,
   FallbackCandidate,
@@ -157,6 +158,7 @@ export interface TauriCommandMap {
 
   // Computer Control.
   computer_get_status: { args: NoArgs; result: ComputerStatus };
+  computer_get_mouse_runtime_status: { args: NoArgs; result: MouseRuntimeSnapshot };
   computer_set_enabled: { args: { enabled: boolean; expectedGeneration: number }; result: ComputerStatus };
   computer_emergency_stop: { args: NoArgs; result: ComputerStatus };
   computer_discard_action: { args: { actionId: string }; result: ComputerStatus };
