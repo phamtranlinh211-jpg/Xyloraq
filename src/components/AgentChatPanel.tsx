@@ -5,6 +5,22 @@ import { invokeTyped } from "../lib/tauriCommands";
 import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/agentTypes";
 import { errorText } from "../lib/errorText";
 
+function formatExecutionResult(toolName: string, resultJson: string): string {
+  try {
+    const result = JSON.parse(resultJson) as Record<string, unknown>;
+    if (toolName === "terminal.run_command") {
+      const stdout = typeof result.stdout === "string" ? result.stdout : "";
+      const stderr = typeof result.stderr === "string" ? result.stderr : "";
+      const exitCode = typeof result.exitCode === "number" ? result.exitCode : "unknown";
+      const sections = [stdout, stderr ? "STDERR:\n" + stderr : ""].filter(Boolean);
+      return (sections.join("\n") || "(no output)") + "\n\nExit code: " + exitCode;
+    }
+    return JSON.stringify(result, null, 2);
+  } catch {
+    return resultJson;
+  }
+}
+
 interface AgentChatPanelProps {
   taskId: string | null;
   runtimeReady: boolean;
@@ -92,7 +108,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, disabled, onToast
           {detail.toolExecutions.slice(-8).map((execution) => <div key={execution.id}>
             <code>{execution.toolName}</code><span>{execution.status}</span>
             {execution.errorMessage && <small>{execution.errorMessage}</small>}
-            {execution.resultJson && <pre>{execution.resultJson.slice(0, 1600)}</pre>}
+            {execution.resultJson && <pre>{formatExecutionResult(execution.toolName, execution.resultJson).slice(0, 6000)}</pre>}
           </div>)}
         </div>}
         {detail.approvals.filter((item) => item.status === "pending").map((approval) => <div className="agent-chat-approval" key={approval.id}>
