@@ -211,6 +211,8 @@ function validate(source) {
       && source.computer.includes("automation_control_type")
       && source.computer.includes("get_control_type()")
       && source.computer.includes("ControlType::Edit")
+      && source.computer.includes('"checkbox" | "check box" =>')
+      && source.computer.includes('"radiobutton" | "radio button" | "tabitem"')
       && source.computer.includes('"localizedControlType": localized_control_type')
       && source.frontend.includes('"checkbox"')
       && source.frontend.includes('"radiobutton"')
