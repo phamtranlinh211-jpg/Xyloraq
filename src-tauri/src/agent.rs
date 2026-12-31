@@ -1037,7 +1037,15 @@ async fn generate_agent_tool_proposal_inner(
                 };
             }
         };
-    let arguments_json = match serde_json::to_string(&arguments) {
+    let journal_arguments = if let Some(control_generation) = computer_generation {
+        json!({
+            "controlGeneration": control_generation,
+            "arguments": arguments
+        })
+    } else {
+        arguments.clone()
+    };
+    let arguments_json = match serde_json::to_string(&journal_arguments) {
         Ok(value) => value,
         Err(error) => {
             let message = format!("Could not encode generated tool arguments: {error}");
@@ -1342,6 +1350,13 @@ struct AgentComputerClickArgs {
     x: i32,
     y: i32,
     button: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AgentComputerToolEnvelope {
+    control_generation: u64,
+    arguments: Value,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -2205,11 +2220,13 @@ async fn propose_project_tool_with_pool(
     } else {
         None
     };
-    if tool_name.starts_with("computer.")
-        && !computer_state.is_some_and(crate::computer::agent_control_is_enabled)
-    {
-        return Err("Computer Control is disabled, stopped or unavailable. Re-enable it and request a fresh Agent proposal.".to_string());
-    }
+    let computer_generation = if tool_name.starts_with("computer.") {
+        let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed from the live Agent capability catalog.".to_string())?;
+        Some(crate::computer::agent_control_generation(state)
+            .ok_or_else(|| "Computer Control is disabled, stopped or unavailable. Re-enable it and request a fresh Agent proposal.".to_string())?)
+    } else {
+        None
+    };
 
     let (requires_approval, mut summary) = match tool_name {
         "workspace.list_directory" => {
@@ -2358,7 +2375,8 @@ async fn propose_project_tool_with_pool(
             let parsed: AgentComputerClickArgs = serde_json::from_value(arguments.clone())
                 .map_err(|error| format!("Invalid Computer Control click arguments: {error}"))?;
             let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed from the live Agent capability catalog.".to_string())?;
-            crate::computer::validate_agent_click(state, parsed.x, parsed.y, &parsed.button)?;
+            let generation = computer_generation.ok_or_else(|| "Computer Control generation is missing from the live capability.".to_string())?;
+            crate::computer::validate_agent_click(state, generation, parsed.x, parsed.y, &parsed.button)?;
             (
                 true,
                 format!(
@@ -2903,6 +2921,18 @@ pub(crate) async fn execute_project_tool_for_database(
     let permissions = project_permissions_for_pool(pool, &execution.project_id).await?;
     let is_mcp_call = execution.tool_name == "mcp.call";
     let is_computer_call = matches!(execution.tool_name.as_str(), "computer.observe" | "computer.click");
+    let computer_envelope = if is_computer_call {
+        match serde_json::from_str::<AgentComputerToolEnvelope>(&execution.arguments_json) {
+            Ok(envelope) => Some(envelope),
+            Err(error) => {
+                let reason = format!("The approved Computer Control capability envelope is invalid: {error}");
+                let _ = cancel_unstarted_approved_tool(pool, &execution_id, &reason).await?;
+                return Err(reason);
+            }
+        }
+    } else {
+        None
+    };
     let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.create_directory" | "workspace.update_file" | "workspace.move_entry" | "workspace.delete_entry" | "workspace.restore_entry");
     if !is_mcp_call
         && !is_computer_call
@@ -2921,10 +2951,12 @@ pub(crate) async fn execute_project_tool_for_database(
         let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
         return Err(reason.to_string());
     }
-    if is_computer_call && !crate::computer::agent_control_is_enabled(computer_state) {
-        let reason = "Computer Control is disabled, stopped or shutting down. The approved Agent action was cancelled without dispatch.";
-        let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
-        return Err(reason.to_string());
+    if let Some(envelope) = computer_envelope.as_ref() {
+        if crate::computer::agent_control_generation(computer_state) != Some(envelope.control_generation) {
+            let reason = "Computer Control changed after this Agent approval was created. The stale approval was cancelled without dispatch; request and review a fresh proposal.";
+            let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
+            return Err(reason.to_string());
+        }
     }
     if execution.task_status != "running" {
         let reason = "The parent task was not running when execution was requested. The approved action was cancelled and must be reviewed again.";
@@ -3106,14 +3138,26 @@ pub(crate) async fn execute_project_tool_for_database(
     }
 
     if is_computer_call {
+        let envelope = computer_envelope.ok_or_else(|| "The approved Computer Control capability envelope is missing.".to_string())?;
         let result = match execution.tool_name.as_str() {
-            "computer.observe" => crate::computer::agent_observe_desktop(computer_state, diagnostics).await,
+            "computer.observe" => {
+                if !envelope.arguments.as_object().is_some_and(|object| object.is_empty()) {
+                    Err("Approved Computer Control observation arguments are invalid.".to_string())
+                } else {
+                    crate::computer::agent_observe_desktop(
+                        computer_state,
+                        diagnostics,
+                        envelope.control_generation,
+                    ).await
+                }
+            }
             "computer.click" => {
-                let args: AgentComputerClickArgs = serde_json::from_str(&execution.arguments_json)
+                let args: AgentComputerClickArgs = serde_json::from_value(envelope.arguments)
                     .map_err(|error| format!("Approved Computer Control click arguments are invalid: {error}"))?;
                 crate::computer::agent_click(
                     computer_state,
                     diagnostics,
+                    envelope.control_generation,
                     args.x,
                     args.y,
                     &args.button,
