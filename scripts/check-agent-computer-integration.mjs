@@ -107,13 +107,15 @@ function validate(source) {
 
   requireCheck(
     catalog.includes('"name": "computer.observe"')
+      && catalog.includes('"name": "computer.invoke_control"')
+      && catalog.includes('"name": "computer.set_value"')
+      && catalog.includes('"name": "computer.analyze_screen"')
       && !catalog.includes('"name": "computer.click"')
-      && observeTool.includes('"requiresApproval": true')
-      && (catalog.match(/"requiresApproval": true/g) || []).length === 1
+      && (catalog.match(/"requiresApproval": true/g) || []).length === 4
       && catalog.includes('"additionalProperties":false')
-      && !catalog.includes('"button":')
-      && !catalog.includes('"observationId":'),
-    "The Agent may observe the desktop with approval, but must not advertise host pointer/keyboard actions before input isolation exists.",
+      && catalog.includes('does not move the user\'s pointer')
+      && catalog.includes('does not inject mouse or keyboard input'),
+    "The Agent may expose only approval-gated observation, vision and pointer-free UI Automation tools; raw mouse/keyboard input remains unavailable.",
   );
   requireCheck(
     source.computer.includes("isolated_input_ready: AtomicBool")
@@ -181,12 +183,17 @@ function validate(source) {
       && observationExposure.includes("!item.password")
       && observationExposure.includes("!item.value_hidden")
       && observeBroker.includes("agent_click_role_is_allowlisted(&control_type)")
+      && observeBroker.includes('"invokeTarget": invoke_target')
+      && !observeBroker.includes('"clickTarget":')
+      && !observeBroker.includes('"x": click_x')
+      && !observeBroker.includes('"y": click_y')
       && observeBroker.includes("let observation_id = Uuid::new_v4().to_string()")
       && observeBroker.includes("observation_id: observation_id.clone()")
       && observeBroker.includes('"observationId": observation_id')
       && observeBroker.includes('"screenshotIncluded": false')
       && observeBroker.includes("MAX_AGENT_OBSERVATIONS")
-      && !observeBroker.includes("screen.data_url"),
+      && observeBroker.includes('"dataUrl": screen.data_url.clone()')
+      && observeBroker.includes('"transferNotice": "Visible UI labels, bounds and supported pointer-free UI Automation targets are included.');
     "Observe must return bounded metadata only and store a task-scoped unique observation token without screenshot pixels or sensitive fields.",
   );
   requireCheck(
