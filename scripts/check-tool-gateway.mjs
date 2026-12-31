@@ -27,6 +27,15 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
     return a >= 0 && b > a ? source.slice(a, b) : '';
   };
 
+  const mutateSection = (source, start, end, pattern, replacement) => {
+    const a = source.indexOf(start);
+    const b = source.indexOf(end, a + start.length);
+    if (a < 0 || b <= a) return source;
+    const current = source.slice(a, b);
+    const updated = current.replace(pattern, replacement);
+    return updated === current ? source : source.slice(0, a) + updated + source.slice(b);
+  };
+
   const catalog = between(mcp, 'pub(crate) async fn agent_tool_catalog(', 'pub(crate) async fn validate_agent_tool_call(');
   const validate = between(mcp, 'pub(crate) async fn validate_agent_tool_call(', 'pub(crate) async fn insert_agent_mcp_approval(');
   const prepare = between(agent, 'async fn propose_project_tool_with_pool(', '\n#[tauri::command]\npub async fn propose_project_tool(');
@@ -199,7 +208,7 @@ if (has(process.argv, '--self-test')) {
     ['remove uncertain-session quarantine', { ...fixture, mcp: fixture.mcp.replace('let retire_session = mcp_outcome_requires_session_retirement(status);', 'let retire_session = false;') }],
     ['remove Agent MCP state wiring', { ...fixture, agent: fixture.agent.replace('app.state::<crate::mcp::McpState>()', 'unavailable_mcp_state()') }],
     ['route MCP results outside shared journal', { ...fixture, agent: fixture.agent.replace('execute_agent_mcp_tool(db, mcp_state, diagnostics, &execution_id)', 'execute_approved_mcp_tool(db, mcp_state, &execution_id)') }],
-    ['remove unknown result state', { ...fixture, agent: fixture.agent.replace(/\(\s*"unknown"\.to_string\(\)\s*,\s*None\s*,\s*Some\(reason\.clone\(\)\)\s*,\s*"interrupted"\.to_string\(\)\s*,\s*reason\s*,?\s*\)/, '("failed".to_string(), None, Some(reason.clone()), "failed".to_string(), reason)') }],
+    ['remove unknown result state', { ...fixture, agent: mutateSection(fixture.agent, 'pub(crate) async fn execute_project_tool_for_database(', '\n#[tauri::command]\npub async fn load_latest_agent_run(', /\(\s*"unknown"\.to_string\(\)\s*,\s*None\s*,\s*Some\(reason\.clone\(\)\)\s*,\s*"interrupted"\.to_string\(\)\s*,\s*reason\s*,?\s*\)/, '("failed".to_string(), None, Some(reason.clone()), "failed".to_string(), reason)') }],
     ['leave Agent approvals orphaned after MCP invalidation', { ...fixture, mcp: fixture.mcp.replace("UPDATE tool_approvals SET status = 'cancelled'", "UPDATE tool_approvals SET status = 'pending'") }],
     ['leave Agent execution approved after MCP preflight failure', { ...fixture, mcp: fixture.mcp.replace("UPDATE tool_executions SET status = 'failed'", "UPDATE tool_executions SET status = 'approved'") }],
     ['allow direct Tauri MCP proposal injection', { ...fixture, agent: fixture.agent.replace('if tool_name.starts_with("mcp.") {', 'if false {') }],
