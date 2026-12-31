@@ -7356,7 +7356,9 @@ mod tests {
         });
         assert_eq!(
             writable.len(),
-            4 + if cfg!(any(target_os = "linux", windows)) {
+            4 + if cfg!(windows) {
+                11
+            } else if cfg!(target_os = "linux") {
                 6
             } else {
                 3
