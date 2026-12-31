@@ -1757,13 +1757,13 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && nativeAgent.includes('"requiresApproval": true'),
     'Agent screenshot analysis must require explicit approval and disclose that visible desktop content is sent to the selected provider.');
   requireCheck(nativeAgent.includes("e.tool_name NOT IN ('computer.analyze_screen', 'terminal.create_session'")
-    && nativeLib.includes('cancel_agent_vision_requests')
+    && String(nativeLib ?? '').includes('cancel_agent_vision_requests')
     && nativeAgent.includes('cancel_agent_vision_requests(&provider_state'),
     'Stopping an Agent task must cancel in-flight desktop vision requests while preserving the guard against interrupting other running tools.');
   requireCheck(nativeComputer.includes('agent_capture_desktop_for_vision')
     && nativeAgent.includes('analyze_agent_desktop_vision')
     && nativeProviders.includes('complete_vision_text_for_account')
-    && agentChatPanel.includes('xyloraq-agent-screen-preview'),
+    && String(agentChatPanel ?? '').includes('xyloraq-agent-screen-preview'),
     'Approved Agent vision scans must capture, analyze and preview the same task-scoped desktop image without persisting pixels in the tool journal.');
   requireCheck(nativeComputer.includes('fn invoke_ui_automation_control_impl')
     && nativeComputer.includes('UIInvokePattern')
@@ -1777,9 +1777,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'Independent Computer Control must use exact fresh UIA targets and must not inject mouse or keyboard input.');
   requireCheck(nativeAgent.includes('xyloraq-agent-control-focus')
     && nativeComputer.includes('xyloraq-agent-screen-preview')
-    && agentChatPanel.includes('xyloraq-agent-control-focus')
-    && agentChatPanel.includes('agent-chat-focus-overlay')
-    && agentChatPanel.includes('physical pointer unchanged'),
+    && String(agentChatPanel ?? '').includes('xyloraq-agent-control-focus')
+    && String(agentChatPanel ?? '').includes('agent-chat-focus-overlay')
+    && String(agentChatPanel ?? '').includes('physical pointer unchanged'),
     "The AI focus marker must be a separate visual-only overlay over the captured screen and must never be represented as the user's physical pointer.");
   requireCheck(nativeAgent.includes('"name": "terminal.create_session"')
     && nativeAgent.includes('"name": "terminal.write_input"')
@@ -1793,15 +1793,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && nativeTerminal.includes('xyloraq-agent-terminal')
     && nativeTerminal.includes('stop_agent_task_sessions'),
     'Agent PTY sessions must be task-owned, replayable, streamed and stopped with their task.');
-  requireCheck(agentChatPanel.includes('formatApprovalDetails')
-    && agentChatPanel.includes('terminal.write_input')
-    && agentChatPanel.includes('xyloraq-agent-terminal')
-    && agentChatPanel.includes('Scan screen')
-    && agentChatPanel.includes('screenScanConsent'),
+  requireCheck(String(agentChatPanel ?? '').includes('formatApprovalDetails')
+    && String(agentChatPanel ?? '').includes('terminal.write_input')
+    && String(agentChatPanel ?? '').includes('xyloraq-agent-terminal')
+    && String(agentChatPanel ?? '').includes('Scan screen')
+    && String(agentChatPanel ?? '').includes('screenScanConsent'),
     'Chat must show approved PTY input, stream terminal output inline and require consent before desktop vision scans.');
-  requireCheck(agentChatPanel.includes('terminalStreamsRef')
-    && agentChatPanel.includes('payload.sequenceStart < stream.sequence')
-    && agentChatPanel.includes('new TextDecoder()'),
+  requireCheck(String(agentChatPanel ?? '').includes('terminalStreamsRef')
+    && String(agentChatPanel ?? '').includes('payload.sequenceStart < stream.sequence')
+    && String(agentChatPanel ?? '').includes('new TextDecoder()'),
     'Agent PTY output streaming must preserve UTF-8 boundaries and deduplicate/reconcile sequence gaps.');
   return errors;
 }
