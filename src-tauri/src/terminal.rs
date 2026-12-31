@@ -175,6 +175,7 @@ impl TerminalState {
 
 struct TerminalSession {
     info: Mutex<TerminalSessionInfo>,
+    agent_task_id: Option<String>,
     writer: Mutex<Box<dyn Write + Send>>,
     master: Mutex<Box<dyn MasterPty + Send>>,
     child: Mutex<Box<dyn Child + Send + Sync>>,
@@ -547,6 +548,7 @@ fn create_session_sync(
     state: TerminalState,
     request: CreateTerminalRequest,
     root: PathBuf,
+    agent_task_id: Option<String>,
 ) -> Result<TerminalSessionInfo, String> {
     validate_terminal_dimensions(request.cols, request.rows)?;
     let lifetime = validate_session_lifetime(request.max_lifetime_seconds)?;
@@ -631,6 +633,7 @@ fn create_session_sync(
     let session_id = Uuid::new_v4().to_string();
     let started_at = now_ms();
     let session = Arc::new(TerminalSession {
+        agent_task_id,
         info: Mutex::new(TerminalSessionInfo {
             session_id: session_id.clone(),
             project_id: request.project_id,
@@ -902,7 +905,7 @@ pub async fn create_terminal_session(
             let app_handle = app.clone();
             let state = terminal_state.inner().clone();
             tauri::async_runtime::spawn_blocking(move || {
-                create_session_sync(app_handle, state, request, root)
+                create_session_sync(app_handle, state, request, root, None)
             })
             .await
             .map_err(|error| format!("Terminal startup worker failed: {error}"))?
