@@ -22,6 +22,8 @@ import {
 import { starterPrompts } from "../lib/data";
 import MarkdownContent from "./MarkdownContent";
 import AgentChatPanel from "./AgentChatPanel";
+import { invoke } from "@tauri-apps/api/core";
+import { invokeTyped } from "../lib/tauriCommands";
 import { isAwayFromLatest } from "../lib/chatScroll";
 import { getComposerTextareaLayout } from "../lib/composerSizing";
 import { getNextMenuFocusIndex, workModeMenuOptions } from "../lib/workModeMenu";
@@ -92,7 +94,19 @@ export default function ChatWorkspace({
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
   const [activeAgentTaskId, setActiveAgentTaskId] = useState<string | null>(null);
-  useEffect(() => { setActiveAgentTaskId(null); }, [agent.conversationId]);
+  useEffect(() => {
+    setActiveAgentTaskId(null);
+    if (!agent.conversationId || !agent.runtimeReady) return;
+    let cancelled = false;
+    void invokeTyped(invoke, "list_agent_tasks", {}).then((tasks) => {
+      if (cancelled) return;
+      const latest = tasks.find((task) => task.conversationId === agent.conversationId);
+      setActiveAgentTaskId(latest?.id ?? null);
+    }).catch((error) => {
+      if (!cancelled) onToast("Could not restore Agent activity for this conversation: " + String(error));
+    });
+    return () => { cancelled = true; };
+  }, [agent.conversationId, agent.runtimeReady, onToast]);
   const [showScrollToLatest, setShowScrollToLatest] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
