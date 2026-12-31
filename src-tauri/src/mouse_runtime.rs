@@ -15,6 +15,7 @@ const RUNTIME_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 struct RuntimeJob {
     id: u64,
+    cancelled: Arc<AtomicBool>,
     operation: Box<dyn FnOnce() + Send + 'static>,
 }
 
@@ -94,6 +95,9 @@ impl MouseRuntime {
             last_completed_job_id: AtomicU64::new(0),
             last_submitted_job_id: AtomicU64::new(0),
         });
+        let job_cancellations = Arc::new(Mutex::new(HashMap::new()));
+        let worker_cancellations = Arc::clone(&job_cancellations);
+        let supervisor_cancellations = Arc::clone(&job_cancellations);
         let worker_metrics = Arc::clone(&metrics);
         let supervisor_metrics = Arc::clone(&metrics);
         let worker_shutdown_latch = Arc::clone(&shutdown_latch);
@@ -103,9 +107,15 @@ impl MouseRuntime {
                 // Keep the worker-health contract truthful even if an
                 // unexpected panic escapes the per-job isolation boundary.
                 let result = catch_unwind(AssertUnwindSafe(|| {
-                    worker_loop(receiver, worker_metrics, worker_shutdown_latch)
+                    worker_loop(receiver, worker_metrics, worker_shutdown_latch, worker_cancellations)
                 }));
                 if result.is_err() {
+                    if let Ok(mut jobs) = supervisor_cancellations.lock() {
+                        for token in jobs.values() {
+                            token.store(true, Ordering::SeqCst);
+                        }
+                        jobs.clear();
+                    }
                     supervisor_metrics.queued.store(0, Ordering::SeqCst);
                     supervisor_metrics.active.store(0, Ordering::SeqCst);
                     supervisor_metrics.active_job_id.store(0, Ordering::SeqCst);
@@ -122,7 +132,7 @@ impl MouseRuntime {
             metrics,
             shutdown_latch,
             submission_gate: Mutex::new(()),
-            job_cancellations: Arc::new(Mutex::new(HashMap::new())),
+            job_cancellations,
         })
     }
 
@@ -154,17 +164,12 @@ impl MouseRuntime {
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
         let cancellation_token = Arc::clone(&cancelled);
-        let cancellations = Arc::clone(&self.job_cancellations);
         let metrics = Arc::clone(&self.metrics);
         let job = RuntimeJob {
             id: job_id,
+            cancelled: Arc::clone(&cancellation_token),
             operation: Box::new(move || {
                 metrics.queued.fetch_sub(1, Ordering::SeqCst);
-                // Removing the token is the dispatch boundary: after this point
-                // the job is active and must finish its current native call.
-                if let Ok(mut jobs) = cancellations.lock() {
-                    jobs.remove(&job_id);
-                }
                 let result = if cancellation_token.load(Ordering::SeqCst) {
                     metrics.cancelled.fetch_add(1, Ordering::SeqCst);
                     Err("The mouse runtime job was cancelled before dispatch.".to_string())
@@ -290,7 +295,24 @@ impl Drop for MouseRuntime {
     }
 }
 
-fn run_cancelled_job(job: RuntimeJob, metrics: &RuntimeMetrics) {
+fn remove_job_cancellation(
+    cancellations: &Mutex<HashMap<u64, Arc<AtomicBool>>>,
+    job_id: u64,
+) {
+    match cancellations.lock() {
+        Ok(mut jobs) => { jobs.remove(&job_id); }
+        Err(poisoned) => { poisoned.into_inner().remove(&job_id); }
+    }
+}
+
+fn run_cancelled_job(
+    job: RuntimeJob,
+    metrics: &RuntimeMetrics,
+    cancellations: &Mutex<HashMap<u64, Arc<AtomicBool>>>,
+) {
+    // Remove the token before publishing the active ID. This is the exact
+    // queue-to-worker boundary observed by cancel_job() and the UI snapshot.
+    remove_job_cancellation(cancellations, job.id);
     metrics.active.fetch_add(1, Ordering::SeqCst);
     metrics.active_job_id.store(job.id, Ordering::SeqCst);
     (job.operation)();
@@ -300,9 +322,13 @@ fn run_cancelled_job(job: RuntimeJob, metrics: &RuntimeMetrics) {
     metrics.last_completed_job_id.store(job.id, Ordering::SeqCst);
 }
 
-fn drain_cancelled_jobs(receiver: &Receiver<RuntimeJob>, metrics: &RuntimeMetrics) {
+fn drain_cancelled_jobs(
+    receiver: &Receiver<RuntimeJob>,
+    metrics: &RuntimeMetrics,
+    cancellations: &Mutex<HashMap<u64, Arc<AtomicBool>>>,
+) {
     while let Ok(job) = receiver.try_recv() {
-        run_cancelled_job(job, metrics);
+        run_cancelled_job(job, metrics, cancellations);
     }
 }
 
@@ -310,12 +336,13 @@ fn worker_loop(
     receiver: Receiver<RuntimeJob>,
     metrics: Arc<RuntimeMetrics>,
     shutdown_latch: Arc<AtomicBool>,
+    cancellations: Arc<Mutex<HashMap<u64, Arc<AtomicBool>>>>,
 ) {
     loop {
         if metrics.stopping.load(Ordering::SeqCst)
             || shutdown_latch.load(Ordering::SeqCst)
         {
-            drain_cancelled_jobs(&receiver, &metrics);
+            drain_cancelled_jobs(&receiver, &metrics, &cancellations);
             break;
         }
         match receiver.recv_timeout(RUNTIME_POLL_INTERVAL) {
@@ -323,10 +350,11 @@ fn worker_loop(
                 if metrics.stopping.load(Ordering::SeqCst)
                     || shutdown_latch.load(Ordering::SeqCst)
                 {
-                    run_cancelled_job(job, &metrics);
-                    drain_cancelled_jobs(&receiver, &metrics);
+                    run_cancelled_job(job, &metrics, &cancellations);
+                    drain_cancelled_jobs(&receiver, &metrics, &cancellations);
                     break;
                 }
+                remove_job_cancellation(&cancellations, job.id);
                 metrics.active.fetch_add(1, Ordering::SeqCst);
                 metrics.active_job_id.store(job.id, Ordering::SeqCst);
                 (job.operation)();
