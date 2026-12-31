@@ -120,6 +120,7 @@ export default function DesktopViewer({
   const lastCursorStyle = markerStyle(lastCursor, capture);
   const selectedPointStyle = markerStyle(selectedPoint, capture);
   const keyboardPointStyle = pickingCoordinate ? markerStyle(hoverPoint ?? keyboardPoint, capture) : null;
+  const inspectedPoint = hoverPoint ?? (pickingCoordinate ? keyboardPoint : selectedPoint);
 
   function updateHoverPoint(event: ReactPointerEvent<HTMLDivElement>) {
     setHoverPoint(pointFromEvent(event, capture));
@@ -240,8 +241,8 @@ export default function DesktopViewer({
 
         <footer className="computer-viewer-footer">
           <div className="computer-viewer-coordinate" role="status" aria-live="polite" aria-atomic="true">
-            {(hoverPoint ?? (pickingCoordinate ? keyboardPoint : selectedPoint))
-              ? "Virtual desktop: X " + (hoverPoint ?? (pickingCoordinate ? keyboardPoint : selectedPoint))!.x + ", Y " + (hoverPoint ?? (pickingCoordinate ? keyboardPoint : selectedPoint))!.y
+            {inspectedPoint
+              ? "Virtual desktop: X " + inspectedPoint.x + ", Y " + inspectedPoint.y
               : "Move over the snapshot to inspect desktop coordinates."}
             {pickingCoordinate ? " Use arrow keys to move, Shift + arrow for 10 px, then Enter to select." : ""}
           </div>
