@@ -1460,6 +1460,11 @@ describe("Xyloraq desktop shell", () => {
       assert.ok(pendingAction.id);
       const pendingStatus = await invokeNativeCommand("computer_get_status", {});
       assert.equal(pendingStatus.pendingActions, 1);
+      await assert.rejects(
+        () => invokeNativeCommand("computer_approve_action", { actionId: pendingAction.id }),
+        /isolated input backend|interactive desktop will not receive synthetic input/i,
+        "No approved Agent action may dispatch to the user's interactive desktop before an isolated input backend exists.",
+      );
 
       await invokeNativeCommand("computer_emergency_stop", {});
       stopAttempted = true;
