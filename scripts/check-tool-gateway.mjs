@@ -42,6 +42,7 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
   const approval = between(agent, 'async fn apply_tool_approval_decision(', '\n#[tauri::command]\npub async fn decide_tool_approval(');
   const claim = between(agent, 'async fn claim_project_tool_execution(', '\nfn tool_error_outcome_status(');
   const executor = between(agent, 'pub(crate) async fn execute_project_tool_for_database(', '\n#[tauri::command]\npub async fn load_latest_agent_run(');
+  const postClaimMcpOutcome = between(executor, 'let reason = format!("The MCP call may have been dispatched but its outcome could not be confirmed: {error}");', '\n                    Some("approved") if mcp_status.as_deref() == Some("approved") => {');
   const mcpExecutor = between(mcp, 'async fn execute_approved_mcp_tool_inner(', '\n#[tauri::command]\npub async fn list_mcp_approval_history(');
   const discovery = between(mcp, 'async fn refresh_tools_for_session(', '\nasync fn server_records(');
   const refreshCommand = between(mcp, 'pub async fn refresh_mcp_tools(', '\n#[tauri::command]\npub async fn list_mcp_tools(');
@@ -106,7 +107,8 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
   'MCP results must return through the shared executor and be finalized in the Agent execution journal.');
   check(has(executor, 'execution_status.as_deref() == Some("approved")')
     && has(executor, 'Some("running") => {')
-    && /Some\("running"\)\s*=>\s*\{[\s\S]*?\(\s*"unknown"\.to_string\(\)\s*,\s*None\s*,\s*Some\(reason\.clone\(\)\)\s*,\s*"interrupted"\.to_string\(\)\s*,\s*reason\s*,?\s*\)/.test(executor),
+    && postClaimMcpOutcome.length > 0
+    && /\(\s*"unknown"\.to_string\(\)\s*,\s*None\s*,\s*Some\(reason\.clone\(\)\)\s*,\s*"interrupted"\.to_string\(\)\s*,\s*reason\s*,?\s*\)/.test(postClaimMcpOutcome),
   'Preflight failures must close unused MCP approvals, while errors after the atomic claim remain unknown.');
   check(has(mcpExecutor, 'approval.status != "approved"')
     && has(mcpExecutor, 'let claimed = if agent_execution {')
@@ -208,7 +210,7 @@ if (has(process.argv, '--self-test')) {
     ['remove uncertain-session quarantine', { ...fixture, mcp: fixture.mcp.replace('let retire_session = mcp_outcome_requires_session_retirement(status);', 'let retire_session = false;') }],
     ['remove Agent MCP state wiring', { ...fixture, agent: fixture.agent.replace('app.state::<crate::mcp::McpState>()', 'unavailable_mcp_state()') }],
     ['route MCP results outside shared journal', { ...fixture, agent: fixture.agent.replace('execute_agent_mcp_tool(db, mcp_state, diagnostics, &execution_id)', 'execute_approved_mcp_tool(db, mcp_state, &execution_id)') }],
-    ['remove unknown result state', { ...fixture, agent: mutateSection(fixture.agent, 'pub(crate) async fn execute_project_tool_for_database(', '\n#[tauri::command]\npub async fn load_latest_agent_run(', /\(\s*"unknown"\.to_string\(\)\s*,\s*None\s*,\s*Some\(reason\.clone\(\)\)\s*,\s*"interrupted"\.to_string\(\)\s*,\s*reason\s*,?\s*\)/, '("failed".to_string(), None, Some(reason.clone()), "failed".to_string(), reason)') }],
+    ['remove unknown result state', { ...fixture, agent: mutateSection(fixture.agent, 'let reason = format!("The MCP call may have been dispatched but its outcome could not be confirmed: {error}");', '\n                    Some("approved") if mcp_status.as_deref() == Some("approved") => {', /\(\s*"unknown"\.to_string\(\)\s*,\s*None\s*,\s*Some\(reason\.clone\(\)\)\s*,\s*"interrupted"\.to_string\(\)\s*,\s*reason\s*,?\s*\)/, '("failed".to_string(), None, Some(reason.clone()), "failed".to_string(), reason)') }],
     ['leave Agent approvals orphaned after MCP invalidation', { ...fixture, mcp: fixture.mcp.replace("UPDATE tool_approvals SET status = 'cancelled'", "UPDATE tool_approvals SET status = 'pending'") }],
     ['leave Agent execution approved after MCP preflight failure', { ...fixture, mcp: fixture.mcp.replace("UPDATE tool_executions SET status = 'failed'", "UPDATE tool_executions SET status = 'approved'") }],
     ['allow direct Tauri MCP proposal injection', { ...fixture, agent: fixture.agent.replace('if tool_name.starts_with("mcp.") {', 'if false {') }],
