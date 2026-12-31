@@ -36,7 +36,10 @@ impl QemuDesktopConfig {
         if !self.disk_image.is_file() {
             return Err("The configured isolated VM disk image does not exist.".into());
         }
-        if self.disk_image.extension().and_then(|value| value.to_str())
+        if self
+            .disk_image
+            .extension()
+            .and_then(|value| value.to_str())
             .is_none_or(|extension| !extension.eq_ignore_ascii_case("qcow2"))
         {
             return Err("The isolated VM disk must be a QCOW2 image.".into());
@@ -216,8 +219,10 @@ impl QmpSession {
         if x >= frame.width || y >= frame.height {
             return Err("The requested point is outside the isolated guest display.".into());
         }
-        let abs_x = ((u64::from(x) * 32767) / u64::from(frame.width.saturating_sub(1).max(1))) as i32;
-        let abs_y = ((u64::from(y) * 32767) / u64::from(frame.height.saturating_sub(1).max(1))) as i32;
+        let abs_x =
+            ((u64::from(x) * 32767) / u64::from(frame.width.saturating_sub(1).max(1))) as i32;
+        let abs_y =
+            ((u64::from(y) * 32767) / u64::from(frame.height.saturating_sub(1).max(1))) as i32;
         self.execute(
             "input-send-event",
             json!({
@@ -270,7 +275,11 @@ pub(crate) struct QemuDesktopState {
 
 impl QemuDesktopState {
     pub(crate) fn shutdown_for_exit(&self) {
-        let active = self.desktop.lock().ok().and_then(|mut desktop| desktop.take());
+        let active = self
+            .desktop
+            .lock()
+            .ok()
+            .and_then(|mut desktop| desktop.take());
         if let Some(active) = active {
             // App shutdown must not block the Tauri exit hook on QEMU process teardown.
             let _ = std::thread::Builder::new()
@@ -292,13 +301,17 @@ pub(crate) async fn computer_vm_start(
     let config = QemuDesktopConfig {
         executable: PathBuf::from(executable_path),
         disk_image: PathBuf::from(disk_image_path),
-        firmware: firmware_path.filter(|path| !path.trim().is_empty()).map(PathBuf::from),
+        firmware: firmware_path
+            .filter(|path| !path.trim().is_empty())
+            .map(PathBuf::from),
         memory_mib,
         cpu_count,
     };
     config.validate()?;
     {
-        let current = state.desktop.lock()
+        let current = state
+            .desktop
+            .lock()
             .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
         if current.as_ref().is_some_and(|desktop| desktop.is_running()) {
             return Err("An isolated QEMU desktop is already running.".into());
@@ -308,7 +321,9 @@ pub(crate) async fn computer_vm_start(
         .await
         .map_err(|error| format!("Isolated VM startup worker failed: {error}"))??;
     let desktop = Arc::new(desktop);
-    let mut current = state.desktop.lock()
+    let mut current = state
+        .desktop
+        .lock()
         .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
     if current.as_ref().is_some_and(|active| active.is_running()) {
         desktop.shutdown();
@@ -330,7 +345,9 @@ pub(crate) async fn computer_vm_start(
 pub(crate) async fn computer_vm_capture(
     state: tauri::State<'_, QemuDesktopState>,
 ) -> Result<serde_json::Value, String> {
-    let desktop = state.desktop.lock()
+    let desktop = state
+        .desktop
+        .lock()
         .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
         .as_ref()
         .filter(|desktop| desktop.is_running())
@@ -371,7 +388,9 @@ pub(crate) async fn computer_vm_click(
 pub(crate) async fn computer_vm_stop(
     state: tauri::State<'_, QemuDesktopState>,
 ) -> Result<(), String> {
-    let desktop = state.desktop.lock()
+    let desktop = state
+        .desktop
+        .lock()
         .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
         .take();
     if let Some(desktop) = desktop {
@@ -386,7 +405,9 @@ pub(crate) async fn computer_vm_stop(
 pub(crate) fn computer_vm_status(
     state: tauri::State<'_, QemuDesktopState>,
 ) -> Result<serde_json::Value, String> {
-    let current = state.desktop.lock()
+    let current = state
+        .desktop
+        .lock()
         .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
     let running = current.as_ref().is_some_and(|desktop| desktop.is_running());
     Ok(json!({
@@ -484,10 +505,7 @@ fn ppm_token<'a>(bytes: &'a [u8], cursor: &mut usize) -> Result<&'a [u8], String
         break;
     }
     let start = *cursor;
-    while *cursor < bytes.len()
-        && !bytes[*cursor].is_ascii_whitespace()
-        && bytes[*cursor] != b'#'
-    {
+    while *cursor < bytes.len() && !bytes[*cursor].is_ascii_whitespace() && bytes[*cursor] != b'#' {
         *cursor += 1;
     }
     if start == *cursor {
