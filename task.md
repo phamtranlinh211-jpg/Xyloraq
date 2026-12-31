@@ -21,6 +21,14 @@ This section supersedes older status statements below when they conflict. Histor
 - [ ] Workspace update-file Windows replacement semantics and preservation of custom Windows DACL/ACL, owner, timestamps and extended attributes require native filesystem acceptance; current permission preservation is limited to permissions represented by cap-std.
 - [ ] Runtime security/robustness scenarios still require execution: external file writer races, symlink/reparse-point traversal, app crash/restart recovery, cancellation while a process/tool is active, and provider/network failures.
 
+### Source audit notes — inspected paths
+- [x] Agent execution checks approved state, task-running state and project permission again at claim; uncertain running outcomes are not automatically replayed on startup.
+- [x] Workspace operations use project-root directory capabilities, no-follow parent/file opens and no-replace rename for move/recovery; Windows rename is implemented with native handle-relative NT calls and has Windows-targeted collision/descendant tests in the Rust suite.
+- [x] Computer Control fails closed for unknown password-state/visibility, restricts Agent clicks to a fresh approved observation, rechecks UI control/foreground window and integrity level before dispatch, and invalidates queued work on stop/shutdown.
+- [x] Mouse Runtime has a bounded single-consumer queue and cancellation gate; Terminal uses a Windows Job Object with kill-on-close and bounded output/session lifetimes.
+- [x] MCP child processes use `env_clear`, an allowlisted system environment plus explicitly stored variables, and `kill_on_drop`; provider secrets use the OS credential store with rollback paths.
+- [!] These are source findings, not proof against Windows races, reparse-point edge cases, runtime deadlocks or process-tree behavior. No new source defect is claimed from this pass.
+
 ### Audit execution order
 1. [x] Reconcile the current status with actual CI evidence and identify stale/contradictory historical checklist entries.
 2. [ ] Continue source audit of security-sensitive native commands, Agent execution/approval state transitions, filesystem boundaries and recovery behavior.
