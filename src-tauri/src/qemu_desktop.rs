@@ -217,7 +217,14 @@ impl QmpSession {
         Ok(GuestFrame { width, height, png })
     }
 
-    fn click(&mut self, x: u32, y: u32, button: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
+    fn click(
+        &mut self,
+        x: u32,
+        y: u32,
+        button: &str,
+        expected_width: u32,
+        expected_height: u32,
+    ) -> Result<(), String> {
         if !matches!(button, "left" | "right" | "middle") {
             return Err("Only left, right and middle guest mouse buttons are supported.".into());
         }
@@ -240,7 +247,15 @@ impl QmpSession {
         ])
     }
 
-    fn scroll(&mut self, x: u32, y: u32, delta_x: i32, delta_y: i32, expected_width: u32, expected_height: u32) -> Result<(), String> {
+    fn scroll(
+        &mut self,
+        x: u32,
+        y: u32,
+        delta_x: i32,
+        delta_y: i32,
+        expected_width: u32,
+        expected_height: u32,
+    ) -> Result<(), String> {
         if !(-10..=10).contains(&delta_x)
             || !(-10..=10).contains(&delta_y)
             || (delta_x == 0 && delta_y == 0)
@@ -307,12 +322,26 @@ impl QmpSession {
         self.send_key_events(events)
     }
 
-    fn click_and_type(&mut self, x: u32, y: u32, value: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
+    fn click_and_type(
+        &mut self,
+        x: u32,
+        y: u32,
+        value: &str,
+        expected_width: u32,
+        expected_height: u32,
+    ) -> Result<(), String> {
         self.click(x, y, "left", expected_width, expected_height)?;
         self.type_text(value)
     }
 
-    fn click_and_press_key(&mut self, x: u32, y: u32, key: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
+    fn click_and_press_key(
+        &mut self,
+        x: u32,
+        y: u32,
+        key: &str,
+        expected_width: u32,
+        expected_height: u32,
+    ) -> Result<(), String> {
         self.click(x, y, "left", expected_width, expected_height)?;
         self.press_key(key)
     }
@@ -815,28 +844,57 @@ impl QemuDesktop {
             .capture_frame()
     }
 
-    pub(crate) fn click(&self, x: u32, y: u32, button: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
+    pub(crate) fn click(
+        &self,
+        x: u32,
+        y: u32,
+        button: &str,
+        expected_width: u32,
+        expected_height: u32,
+    ) -> Result<(), String> {
         self.session
             .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
             .click(x, y, button, expected_width, expected_height)
     }
 
-    pub(crate) fn scroll(&self, x: u32, y: u32, delta_x: i32, delta_y: i32, expected_width: u32, expected_height: u32) -> Result<(), String> {
+    pub(crate) fn scroll(
+        &self,
+        x: u32,
+        y: u32,
+        delta_x: i32,
+        delta_y: i32,
+        expected_width: u32,
+        expected_height: u32,
+    ) -> Result<(), String> {
         self.session
             .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
             .scroll(x, y, delta_x, delta_y, expected_width, expected_height)
     }
 
-    pub(crate) fn click_and_type(&self, x: u32, y: u32, value: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
+    pub(crate) fn click_and_type(
+        &self,
+        x: u32,
+        y: u32,
+        value: &str,
+        expected_width: u32,
+        expected_height: u32,
+    ) -> Result<(), String> {
         self.session
             .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
             .click_and_type(x, y, value, expected_width, expected_height)
     }
 
-    pub(crate) fn click_and_press_key(&self, x: u32, y: u32, key: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
+    pub(crate) fn click_and_press_key(
+        &self,
+        x: u32,
+        y: u32,
+        key: &str,
+        expected_width: u32,
+        expected_height: u32,
+    ) -> Result<(), String> {
         self.session
             .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
@@ -858,7 +916,11 @@ impl QemuDesktop {
     }
 }
 
-fn ensure_observed_geometry(frame: &GuestFrame, expected_width: u32, expected_height: u32) -> Result<(), String> {
+fn ensure_observed_geometry(
+    frame: &GuestFrame,
+    expected_width: u32,
+    expected_height: u32,
+) -> Result<(), String> {
     if frame.width != expected_width || frame.height != expected_height {
         return Err("The isolated guest display resolution changed after observation. Capture a fresh guest screen before acting.".into());
     }
