@@ -75,7 +75,7 @@
 - [x] Đợt 3.1 — Real Desktop AI implementation complete; Windows manual acceptance and final verification remain in Đợt 6.
 - [ ] Đợt 3.2 — AI Mouse Runtime độc lập.
 - [ ] Đợt 3.3 — AI Mouse Viewer.
-- [ ] Đợt 3.4 — Security & Isolation.
+- [~] Đợt 3.4 — Security & Isolation (đang triển khai source).
 - [ ] Đợt 3.5 — Agent Integration.
 - [ ] Đợt 4 — Integrated Terminal + Git Workspace.
 - [ ] Đợt 5 — Animation System toàn ứng dụng.
@@ -3981,3 +3981,15 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Windows acceptance: xác minh DPI/scaling thực tế, multi-monitor virtual origin, topology changes, bounds alignment, zoom/scroll, keyboard navigation và UI Automation tree lớn ở Đợt 6. Không chạy test/build/CI ở giai đoạn này.
 - [x] Rà soát source-only liên kết backend → IPC → viewer → CSS và task tracker: 24/24 invariant checks đạt; đây là kiểm tra cấu trúc source, không thay thế compile hoặc Windows runtime acceptance.
 - [!] Không chạy frontend typecheck, Cargo fmt/compile, test, build hoặc CI; các việc xác minh thực thi vẫn được giữ ở Đợt 6.
+
+## Phase 3.4 — Security & Isolation (source implementation đang triển khai)
+
+- [x] Thêm Windows input-desktop guard: chỉ cho capture, UI Automation và input khi active input desktop đọc được tên `Default`; lỗi truy vấn hoặc desktop khác đều fail closed. Handle desktop được đóng tự động; không bật cross-account hook và không chuyển desktop.
+- [x] Kiểm tra lại input desktop trước/sau capture, trước/sau UIA inspection, cuối paired observation và ngay trước từng native input dispatch/text batch.
+- [x] Thêm process-token integrity inspection bằng quyền truy vấn chỉ đọc; so sánh integrity RID của tiến trình đích với Xyloraq, từ chối target có integrity cao hơn hoặc mọi trường hợp không thể xác minh token/SID.
+- [x] Đóng process/token handles qua RAII; giới hạn kích thước token-information buffer, xác thực SID và kiểm tra số sub-authority trước khi đọc integrity RID.
+- [x] Revalidate foreground window/process/integrity ở từng lần kiểm tra focus; kiểm tra lại pointer target sau khi di chuyển chuột và trước khi click/scroll.
+- [x] Bổ sung Rust unit-test source cho policy tên desktop và policy integrity RID. Chỉ viết source; không thực thi test.
+- [ ] Tiếp tục source review các race về process/window identity, session/window-station và luồng shutdown/Stop; bổ sung source-contract guard cùng unsafe fixtures trước khi đóng Phase 3.4.
+- [ ] Windows acceptance cho secure desktop, UAC/elevated target, standard/elevated Xyloraq, quyền truy cập process token, focus changes, Emergency Stop và forced shutdown được giữ ở Đợt 6. Không chạy test/build/CI ở giai đoạn này.
+
