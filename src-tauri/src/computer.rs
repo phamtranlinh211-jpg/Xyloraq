@@ -1462,6 +1462,128 @@ fn collect_ui_items(
 }
 
 #[cfg(windows)]
+struct OwnedWindowsHandle(windows_sys::Win32::Foundation::HANDLE);
+
+#[cfg(windows)]
+impl Drop for OwnedWindowsHandle {
+    fn drop(&mut self) {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        // SAFETY: this wrapper is only constructed from a successful API call
+        // that transfers ownership of a unique process or token handle.
+        unsafe { CloseHandle(self.0) };
+    }
+}
+
+#[cfg(windows)]
+fn token_integrity_level(process: windows_sys::Win32::Foundation::HANDLE) -> Result<u32, String> {
+    use windows_sys::Win32::Security::{
+        GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, IsValidSid,
+        TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel,
+    };
+    use windows_sys::Win32::System::Threading::OpenProcessToken;
+
+    let mut token = std::ptr::null_mut();
+    // SAFETY: process is either the current-process pseudo handle or an owned
+    // process handle opened with query access. token is a valid output pointer.
+    if unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) } == 0 || token.is_null() {
+        return Err("Windows denied access to the target process token; input is blocked because its integrity level cannot be verified.".to_string());
+    }
+    let _token_guard = OwnedWindowsHandle(token);
+
+    let mut required = 0u32;
+    // SAFETY: the null buffer and zero length are the documented size-query
+    // form for GetTokenInformation; required is a writable output parameter.
+    unsafe {
+        GetTokenInformation(
+            token,
+            TokenIntegrityLevel,
+            std::ptr::null_mut(),
+            0,
+            &mut required,
+        )
+    };
+    let minimum = std::mem::size_of::<TOKEN_MANDATORY_LABEL>() as u32;
+    if required < minimum || required > 16 * 1024 {
+        return Err("Windows returned an invalid token-integrity buffer size; input is blocked.".to_string());
+    }
+
+    // Use u64 storage so the raw TOKEN_MANDATORY_LABEL view is correctly
+    // aligned on both 32-bit and 64-bit Windows targets.
+    let word_count = (required as usize + std::mem::size_of::<u64>() - 1)
+        / std::mem::size_of::<u64>();
+    let mut buffer = vec![0u64; word_count];
+    let buffer_bytes = (buffer.len() * std::mem::size_of::<u64>()) as u32;
+    let mut returned = 0u32;
+    // SAFETY: the buffer is aligned, writable and at least the required byte
+    // count; GetTokenInformation writes the structure and returned byte count.
+    if unsafe {
+        GetTokenInformation(
+            token,
+            TokenIntegrityLevel,
+            buffer.as_mut_ptr().cast(),
+            buffer_bytes,
+            &mut returned,
+        )
+    } == 0
+        || returned < minimum
+        || returned > buffer_bytes
+    {
+        return Err("Windows could not retrieve the target token integrity level; input is blocked.".to_string());
+    }
+
+    // SAFETY: successful GetTokenInformation initialized a buffer large enough
+    // for TOKEN_MANDATORY_LABEL; the allocation above guarantees alignment.
+    let label = unsafe { &*buffer.as_ptr().cast::<TOKEN_MANDATORY_LABEL>() };
+    let sid = label.Label.Sid;
+    if sid.is_null() || unsafe { IsValidSid(sid) } == 0 {
+        return Err("Windows returned an invalid integrity SID; input is blocked.".to_string());
+    }
+    // SAFETY: IsValidSid accepted the SID returned inside the token buffer.
+    let count_ptr = unsafe { GetSidSubAuthorityCount(sid) };
+    if count_ptr.is_null() {
+        return Err("Windows could not read the token integrity SID; input is blocked.".to_string());
+    }
+    // SAFETY: count_ptr refers to the sub-authority count of the validated SID.
+    let count = unsafe { *count_ptr };
+    if count == 0 || count > 15 {
+        return Err("Windows returned an invalid integrity SID structure; input is blocked.".to_string());
+    }
+    // SAFETY: the validated SID contains count sub-authorities, so count - 1
+    // is a valid final index for GetSidSubAuthority.
+    let rid_ptr = unsafe { GetSidSubAuthority(sid, u32::from(count - 1)) };
+    if rid_ptr.is_null() {
+        return Err("Windows could not read the token integrity RID; input is blocked.".to_string());
+    }
+    // SAFETY: rid_ptr is the final u32 sub-authority of the validated SID.
+    Ok(unsafe { *rid_ptr })
+}
+
+#[cfg(windows)]
+fn ensure_target_integrity_not_higher(target_process_id: u32) -> Result<(), String> {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    if target_process_id == 0 {
+        return Err("Windows did not identify the target process; input is blocked.".to_string());
+    }
+    // SAFETY: GetCurrentProcess returns a pseudo handle owned by the OS; it is
+    // borrowed by token_integrity_level and is not wrapped or closed.
+    let current_integrity = token_integrity_level(unsafe { GetCurrentProcess() })?;
+    // SAFETY: requesting query-only access cannot mutate the target process.
+    let target = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, target_process_id) };
+    if target.is_null() {
+        return Err("Windows would not open the target process for a read-only integrity check; input is blocked.".to_string());
+    }
+    let _target_guard = OwnedWindowsHandle(target);
+    let target_integrity = token_integrity_level(target)?;
+    if target_integrity > current_integrity {
+        return Err("Input to a higher-integrity Windows process is blocked. Keep Xyloraq at the same or higher integrity level; Computer Control will not request elevation or bypass UAC.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
 fn ensure_external_foreground_window() -> Result<isize, String> {
     use windows_sys::Win32::{
         System::Threading::GetCurrentProcessId,
@@ -1480,6 +1602,7 @@ fn ensure_external_foreground_window() -> Result<isize, String> {
     if foreground_process_id == current_process_id {
         return Err("No input was sent: focus is still on Xyloraq. Switch to the target application during the short handoff period, then prepare and approve again.".to_string());
     }
+    ensure_target_integrity_not_higher(foreground_process_id)?;
     Ok(foreground as isize)
 }
 
@@ -1512,6 +1635,7 @@ fn ensure_external_target_at(x: i32, y: i32) -> Result<(), String> {
     if target_process_id == current_process_id {
         return Err("Pointer input inside Xyloraq is blocked. Choose a point in the external target application.".to_string());
     }
+    ensure_target_integrity_not_higher(target_process_id)?;
     Ok(())
 }
 
@@ -1545,6 +1669,7 @@ fn ensure_scroll_target_matches_foreground(
     if foreground_process_id == current_process_id || target_process_id != foreground_process_id {
         return Err("Scroll was blocked because the pointer target is not in the active external application.".to_string());
     }
+    ensure_target_integrity_not_higher(foreground_process_id)?;
     Ok(())
 }
 
