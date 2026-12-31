@@ -1417,6 +1417,12 @@ struct AgentComputerInvokeArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AgentComputerVisionArgs {
+    objective: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AgentComputerClickArgs {
     x: i32,
     y: i32,
@@ -2398,6 +2404,53 @@ async fn propose_project_tool_with_pool(
             }
             (true, format!("Run approved PowerShell command: {}", command.chars().take(400).collect::<String>()))
         }
+        "terminal.create_session" => {
+            if !cfg!(windows) || !permissions.write_access
+                || !arguments.as_object().is_some_and(|object| object.is_empty())
+            {
+                return Err("Agent PowerShell session creation requires Windows, project write access and an empty argument object.".to_string());
+            }
+            (true, "Start or reuse a task-scoped interactive PowerShell session in the selected project directory.".to_string())
+        }
+        "terminal.write_input" => {
+            let parsed: TerminalWriteInputArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid terminal input arguments: {error}"))?;
+            if !cfg!(windows) || !permissions.write_access {
+                return Err("Agent terminal input requires Windows and project write access.".to_string());
+            }
+            validate_text(&parsed.session_id, "Terminal session ID", 80)?;
+            if parsed.data.is_empty() || parsed.data.len() > 32_768 || parsed.data.contains('\0') {
+                return Err("Terminal input must contain 1 to 32,768 valid bytes.".to_string());
+            }
+            (true, format!("Send the following exact input to Agent PTY {}: {}", parsed.session_id, parsed.data.chars().take(700).collect::<String>()))
+        }
+        "terminal.read_output" => {
+            let parsed: TerminalReadOutputArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid terminal output arguments: {error}"))?;
+            if !cfg!(windows) || !permissions.read_access {
+                return Err("Reading Agent terminal output requires Windows and project read access.".to_string());
+            }
+            validate_text(&parsed.session_id, "Terminal session ID", 80)?;
+            (false, format!("Read bounded output from Agent PTY {}.", parsed.session_id))
+        }
+        "terminal.resize_session" => {
+            let parsed: TerminalResizeArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid terminal resize arguments: {error}"))?;
+            if !cfg!(windows) || !permissions.write_access || !(20..=500).contains(&parsed.cols) || !(5..=200).contains(&parsed.rows) {
+                return Err("Terminal resize is outside the supported bounds or project permissions.".to_string());
+            }
+            validate_text(&parsed.session_id, "Terminal session ID", 80)?;
+            (false, format!("Resize Agent PTY {} to {}×{}.", parsed.session_id, parsed.cols, parsed.rows))
+        }
+        "terminal.stop_session" => {
+            let parsed: TerminalStopArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid terminal stop arguments: {error}"))?;
+            if !cfg!(windows) || !permissions.write_access {
+                return Err("Stopping Agent terminal sessions requires Windows and project write access.".to_string());
+            }
+            validate_text(&parsed.session_id, "Terminal session ID", 80)?;
+            (false, format!("Stop Agent PTY {}.", parsed.session_id))
+        }
         "workspace.list_directory" => {
             let parsed: ListDirectoryArgs = serde_json::from_value(arguments.clone())
                 .map_err(|error| format!("Invalid directory-list arguments: {error}"))?;
@@ -2562,6 +2615,30 @@ async fn propose_project_tool_with_pool(
                 true,
                 "Observe the Windows desktop and add bounded visible UI labels, control types, coordinates and monitor geometry to Agent history. Screenshot pixels and password/hidden-field values are excluded; visible labels and coordinates may be sent to the selected model on a later Agent turn.".to_string(),
             )
+        }
+        "computer.invoke_control" => {
+            let parsed: AgentComputerInvokeArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid independent UI Automation arguments: {error}"))?;
+            let state = computer_state.ok_or_else(|| "Computer Control tools require the live desktop capability.".to_string())?;
+            let generation = computer_generation.ok_or_else(|| "Computer Control generation is missing from the live capability.".to_string())?;
+            crate::computer::validate_agent_invoke_control(
+                state, generation, task_id, &parsed.observation_id, parsed.observation_captured_at, &parsed.target
+            )?;
+            (true, format!(
+                "Invoke the observed {} control '{}' through Windows UI Automation. This does not move the physical pointer or inject mouse/keyboard input; the exact control is revalidated immediately before invocation.",
+                parsed.target.control_type, parsed.target.name
+            ))
+        }
+        "computer.analyze_screen" => {
+            let parsed: AgentComputerVisionArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid desktop vision arguments: {error}"))?;
+            validate_text(&parsed.objective, "Desktop vision objective", 2_000)?;
+            let state = computer_state.ok_or_else(|| "Desktop vision requires the live Computer Control capability.".to_string())?;
+            let _generation = computer_generation.ok_or_else(|| "Computer Control generation is missing from the live capability.".to_string())?;
+            (true, format!(
+                "PRIVACY: Capture the current desktop screenshot and send its pixels plus redacted UI metadata to the selected AI provider for vision analysis. Visible content may include private information. Objective: {}",
+                parsed.objective.chars().take(500).collect::<String>()
+            ))
         }
         "computer.click" => {
             let parsed: AgentComputerClickArgs = serde_json::from_value(arguments.clone())
