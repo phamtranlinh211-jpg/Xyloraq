@@ -3899,6 +3899,6 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Add cancellation support for in-flight vision requests and ensure Stop invalidates/aborts network work, not only stale UI publication.
 - [x] Extended structured vision output with bounded click-only action proposals; backend requires exact name/bounds match to an enabled, visible, non-password UI Automation element from the supplied snapshot. No model-generated coordinates are trusted independently.
 - [x] Added a proposal review UI that only copies a validated target's center coordinates into the existing manual action form. It does not prepare or execute automatically; the user must still review, prepare, and explicitly approve through the existing one-time action gate.
-- [ ] Add cancellation support for in-flight vision requests and ensure Stop invalidates/aborts network work, not only stale UI publication.
+
 - [x] Confirmed Windows capture produces BMP; added bounded BMP-to-PNG conversion with a 1920px long-edge preview for provider vision requests.
 - [ ] Windows manual acceptance, tests, build and CI remain deferred to the final comprehensive verification pass; none were run in this increment.
