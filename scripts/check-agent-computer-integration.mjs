@@ -152,6 +152,8 @@ function validate(source) {
   );
   requireCheck(
     source.frontend.includes("formatApprovalArguments(approval)")
+      && source.frontend.includes("function isComputerApprovalEnvelopeValid(approval)")
+      && source.frontend.includes("!isComputerApprovalEnvelopeValid(approval)")
       && source.frontend.includes("parsed.controlGeneration")
       && source.frontend.includes("getComputerApprovalDisclosure(approval)")
       && source.frontend.includes("Screenshot pixels and password/hidden-field values are excluded")
@@ -247,6 +249,13 @@ if (process.argv.includes("--self-test")) {
       agent: source.agent.replace(
         "to_string(&envelope.arguments)",
         "to_string(&serde_json::json!({\"controlGeneration\": envelope.control_generation, \"arguments\": envelope.arguments}))",
+      ),
+    }],
+    ["allow approval of a malformed Computer Control envelope", {
+      ...source,
+      frontend: source.frontend.replace(
+        "!isComputerApprovalEnvelopeValid(approval)",
+        "false",
       ),
     }],
     ["hide the data-transfer disclosure from observation approval", {
