@@ -923,20 +923,29 @@ pub async fn computer_observe_desktop(
 
 /// Returns whether the Agent may currently see the restricted Computer Control tools.
 /// The native command rechecks this state again when each approved tool executes.
+pub(crate) fn agent_control_generation(state: &ComputerState) -> Option<u64> {
+    if !cfg!(windows)
+        || !state.enabled.load(Ordering::SeqCst)
+        || state.stopped.load(Ordering::SeqCst)
+        || state.shutting_down.load(Ordering::SeqCst)
+    {
+        return None;
+    }
+    Some(state.generation.load(Ordering::SeqCst))
+}
+
 pub(crate) fn agent_control_is_enabled(state: &ComputerState) -> bool {
-    cfg!(windows)
-        && state.enabled.load(Ordering::SeqCst)
-        && !state.stopped.load(Ordering::SeqCst)
-        && !state.shutting_down.load(Ordering::SeqCst)
+    agent_control_generation(state).is_some()
 }
 
 pub(crate) fn validate_agent_click(
     state: &ComputerState,
+    expected_generation: u64,
     x: i32,
     y: i32,
     button: &str,
 ) -> Result<(), String> {
-    ensure_enabled(state)?;
+    validate_control_generation(state, expected_generation)?;
     if !matches!(button, "left" | "right") {
         return Err("Agent Computer Control supports only left or right click.".to_string());
     }
@@ -964,11 +973,10 @@ pub(crate) fn validate_agent_click(
 pub(crate) async fn agent_observe_desktop(
     state: &ComputerState,
     diagnostics: &DiagnosticsLogState,
+    expected_generation: u64,
 ) -> Result<serde_json::Value, String> {
     diagnostics
         .track_async("computer", "agent_observe", async {
-            ensure_enabled(state)?;
-            let expected_generation = state.generation.load(Ordering::SeqCst);
             validate_control_generation(state, expected_generation)?;
             let enabled = state.enabled.clone();
             let stopped = state.stopped.clone();
@@ -1082,14 +1090,14 @@ pub(crate) async fn agent_observe_desktop(
 pub(crate) async fn agent_click(
     state: &ComputerState,
     diagnostics: &DiagnosticsLogState,
+    expected_generation: u64,
     x: i32,
     y: i32,
     button: &str,
 ) -> Result<serde_json::Value, String> {
     diagnostics
         .track_async("computer", "agent_approved_click", async {
-            validate_agent_click(state, x, y, button)?;
-            let expected_generation = state.generation.load(Ordering::SeqCst);
+            validate_agent_click(state, expected_generation, x, y, button)?;
             let action = ComputerAction {
                 kind: "click".to_string(),
                 x: Some(x),
