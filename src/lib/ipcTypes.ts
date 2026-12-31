@@ -20,6 +20,16 @@ export interface MouseRuntimeSnapshot {
   lastSubmittedJobId: number | null;
 }
 
+export interface DisplayMonitor {
+  id: string;
+  name: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  primary: boolean;
+}
+
 export interface ScreenCapture {
   dataUrl: string;
   width: number;
@@ -28,6 +38,7 @@ export interface ScreenCapture {
   originY: number;
   capturedAt: number;
   format: string;
+  monitors: DisplayMonitor[];
 }
 
 export interface UiElementSummary {
