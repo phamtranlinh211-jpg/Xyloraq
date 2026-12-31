@@ -60,6 +60,14 @@ function validate(source) {
     "The typed Tauri command map must mirror every registered isolated VM command.",
   );
   requireCheck(
+    source.qemu.includes("pub(crate) async fn capture_for_vision")
+      && source.qemu.includes("DesktopObservation")
+      && source.agent.includes("qemu_state.is_running()")
+      && source.agent.includes("qemu_state.capture_for_vision().await?")
+      && source.agent.includes("active isolated QEMU guest display"),
+    "Approved Agent vision must analyze the isolated guest framebuffer whenever the VM is active.",
+  );
+  requireCheck(
     source.chat.includes("computer_vm_start")
       && source.chat.includes("computer_vm_capture")
       && source.chat.includes("computer_vm_stop")
@@ -76,6 +84,7 @@ const source = {
   lib: read("src-tauri/src/lib.rs"),
   commands: read("src/lib/tauriCommands.ts"),
   chat: read("src/components/AgentChatPanel.tsx"),
+  agent: read("src-tauri/src/agent.rs"),
 };
 
 if (process.argv.includes("--self-test")) {
