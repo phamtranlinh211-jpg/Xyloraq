@@ -1266,7 +1266,6 @@ fn invoke_ui_automation_control_impl(target: &AgentClickTarget) -> Result<(), St
             .map_err(|error| format!("The control does not expose a usable SelectionItem pattern: {error}"))?,
         _ => return Err("This UI Automation control type is not supported for independent invocation.".to_string()),
     }
-    ensure_interactive_input_desktop()?;
     Ok(())
 }
 
@@ -1375,7 +1374,6 @@ fn set_ui_automation_value_impl(target: &AgentClickTarget, value: &str) -> Resul
     }
     pattern.set_value(value)
         .map_err(|error| format!("Windows UI Automation could not set the approved value: {error}"))?;
-    ensure_interactive_input_desktop()?;
     Ok(())
 }
 
