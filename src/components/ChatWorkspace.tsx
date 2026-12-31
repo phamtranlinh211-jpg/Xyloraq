@@ -116,6 +116,9 @@ export default function ChatWorkspace({
     const byMessage = new Map<string, string[]>();
     for (const task of [...agentTasks].sort((left, right) => left.createdAt - right.createdAt)) {
       const goal = task.goal.trim();
+      const directMatch = unmatched.find(({ message, matched }) =>
+        !matched && message.id === `agent-task-${task.id}`
+      );
       const candidates = unmatched
         .filter(({ message, matched }) => !matched && message.content.trim() === goal)
         .sort((left, right) => {
@@ -123,7 +126,7 @@ export default function ChatWorkspace({
           const rightDelta = Math.abs(right.message.createdAt - task.createdAt);
           return leftDelta - rightDelta;
         });
-      const match = candidates[0];
+      const match = directMatch ?? candidates[0];
       if (!match) continue;
       match.matched = true;
       byMessage.set(match.message.id, [...(byMessage.get(match.message.id) ?? []), task.id]);
