@@ -4284,7 +4284,7 @@ mod tests {
         assert!(!state.enabled.load(Ordering::SeqCst));
         assert!(!state.stopped.load(Ordering::SeqCst));
         assert!(!state.shutting_down.load(Ordering::SeqCst));
-        assert!(!state.isolated_input_ready.load(Ordering::SeqCst));
+        assert!(ensure_isolated_input_ready(&state).is_err());
         assert!(state.pending.lock().unwrap().is_empty());
         assert_eq!(state.generation.load(Ordering::SeqCst), 0);
     }
