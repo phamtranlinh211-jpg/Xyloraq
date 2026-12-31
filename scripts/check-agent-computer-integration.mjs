@@ -118,13 +118,14 @@ function validate(source) {
     "The Agent may expose only approval-gated observation, vision and pointer-free UI Automation tools; raw mouse/keyboard input remains unavailable.",
   );
   requireCheck(
-    source.computer.includes("isolated_input_ready: AtomicBool")
-      && source.computer.includes("fn ensure_isolated_input_ready(")
+    source.computer.includes("fn ensure_isolated_input_ready(_state: &ComputerState)")
+      && source.computer.includes("Deliberately unconditional for this milestone")
+      && source.computer.includes("no isolated desktop provider currently owns both screen capture and input dispatch")
       && clickBroker.includes("ensure_isolated_input_ready(state)?;")
       && clickBroker.indexOf("ensure_isolated_input_ready(state)?;") < clickBroker.indexOf("runtime.execute(")
       && manualApproval.includes("ensure_isolated_input_ready(&state)?;")
       && manualApproval.indexOf("ensure_isolated_input_ready(&state)?;") < manualApproval.indexOf("take_pending_action"),
-    "Agent clicks and legacy manual approvals must be blocked before consuming approval or dispatching host input unless an isolated backend is registered.",
+    "Agent clicks and legacy manual approvals must remain blocked before consuming approval or dispatching input until a real isolated provider owns both capture and dispatch.",
   );
   requireCheck(
     proposal.includes("let computer_catalog_generation =")
