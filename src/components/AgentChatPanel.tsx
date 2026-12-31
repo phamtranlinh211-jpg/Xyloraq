@@ -296,20 +296,24 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     setVmBusy(true);
     try {
       await invokeTyped(invoke, "computer_vm_stop", {});
-      if (vmEnabledAgentControl) {
-        const status = await invokeTyped(invoke, "computer_get_status", {});
-        if (status.enabled && !status.stopped) {
-          await invokeTyped(invoke, "computer_set_enabled", {
-            enabled: false,
-            expectedGeneration: status.generation,
-          });
-        }
-      }
       setVmRunning(false);
       setVmAgentReady(false);
-      setVmEnabledAgentControl(false);
       setVmPreview(null);
       setVmDimensions(null);
+      if (vmEnabledAgentControl) {
+        try {
+          const status = await invokeTyped(invoke, "computer_get_status", {});
+          if (status.enabled && !status.stopped) {
+            await invokeTyped(invoke, "computer_set_enabled", {
+              enabled: false,
+              expectedGeneration: status.generation,
+            });
+          }
+        } catch (error) {
+          onToast("The VM stopped, but Agent Computer Control could not be disabled: " + errorText(error));
+        }
+      }
+      setVmEnabledAgentControl(false);
     } catch (error) {
       onToast("Could not stop isolated QEMU desktop: " + errorText(error));
     } finally { setVmBusy(false); }
