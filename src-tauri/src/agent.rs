@@ -2212,7 +2212,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
     vec![
         json!({
             "name": "computer.observe",
-            "description": "Request one Windows desktop observation. This always pauses for explicit user approval. The approved result contains only bounded visible UI labels, control types, bounds and display geometry; screenshot pixels and password/hidden-field values are excluded. It includes a task-scoped observationId for a single click, valid for 60 seconds. The labels and coordinates enter Agent history and may be sent to the selected model on a later Agent turn. No pointer or keyboard action is offered until an isolated input backend is ready.",
+            "description": "Request one Windows desktop observation. This always pauses for explicit user approval. The approved result contains only bounded visible UI labels, control types, bounds and display geometry; screenshot pixels and password/hidden-field values are excluded. The result contains bounded task-scoped observation metadata. Labels and coordinates may be sent to the selected model on a later Agent turn. No pointer, keyboard, typing or scroll action is offered until an isolated input backend is ready.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
         }),
