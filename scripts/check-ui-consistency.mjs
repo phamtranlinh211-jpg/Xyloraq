@@ -1723,6 +1723,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
   requireCheck(chatWorkspace.indexOf('className="agent-chat-timeline"') > chatWorkspace.indexOf('className="chat-scroll"')
     && chatWorkspace.indexOf('className="agent-chat-timeline"') < chatWorkspace.indexOf('className="composer-zone"'),
     'Agent activity must be rendered inside the scrollable Chat message timeline, before the composer.');
+  requireCheck(chatWorkspace.includes('setAgentTaskIds')
+    && chatWorkspace.includes('tasks.filter((task) => task.conversationId === agent.conversationId)')
+    && chatWorkspace.includes('agentTaskIds.map((taskId)'),
+    'Chat must restore and retain every Agent task associated with the current conversation instead of replacing older task activity.');
   requireCheck(chatWorkspace.includes('aria-label="Add to chat"')
     && chatWorkspace.includes('popover-heading" role="presentation">Add to chat</div>')
     && !chatWorkspace.includes('<strong>Terminal</strong>')
@@ -1984,7 +1988,7 @@ if (!active) return null;
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button id="titlebar-search-button" className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
     sidebar: '<aside id="main-sidebar" aria-label="Application sidebar"><button aria-label="New chat" /><nav><button aria-label={label}>Accounts</button></nav><section aria-label="Projects"><button aria-label="Open project" aria-pressed={activeProjectId === project.id} /></section><section aria-label="Recent conversations"><button aria-label="Open conversation" aria-pressed={activeConversationId === conversation.id} /></section><button aria-label="Local profile and settings" /></aside><div role="separator" aria-label="Resize sidebar" aria-controls="main-sidebar" aria-valuemin={MIN_SIDEBAR_WIDTH} aria-valuemax={MAX_SIDEBAR_WIDTH} dataset.resizeStartWidth = String(expandedWidth); dataset.resizeStartX = String(event.clientX); startWidth + event.clientX - startX; onPointerMove={handleResizePointerMove} onKeyDown={handleResizeKeyDown}>event.key === "ArrowLeft"</div>',
     workModeMenu: 'export const workModeMenuOptions = [{ name: "Ask", available: true }, { name: "Plan", description: "Planning is being moved into the Chat execution flow.", available: false }, { name: "Agent", description: "Run project tasks from the chat composer with inline plans, tool activity and approvals.", available: true }, { name: "Goal", available: false }];',
-    chatWorkspace: `aria-label="Add to chat" popover-heading" role="presentation">Add to chat</div> onAgentSend(value) className="chat-scroll" className="agent-chat-timeline" <AgentChatPanel className="composer-zone" project-context-button Project context: Connect an account in Accounts.
+    chatWorkspace: `aria-label="Add to chat" popover-heading" role="presentation">Add to chat</div> onAgentSend(value) setAgentTaskIds tasks.filter((task) => task.conversationId === agent.conversationId) agentTaskIds.map((taskId) className="chat-scroll" className="agent-chat-timeline" <AgentChatPanel className="composer-zone" project-context-button Project context: Connect an account in Accounts.
       motionPreference: MotionPreference;
       const motionPreference = "system" as MotionPreference;
       const reduceMotion = motionPreference === "reduced" || (motionPreference !== "full" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
