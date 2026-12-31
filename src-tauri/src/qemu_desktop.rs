@@ -373,7 +373,9 @@ pub(crate) async fn computer_vm_click(
     y: u32,
     button: String,
 ) -> Result<(), String> {
-    let desktop = state.desktop.lock()
+    let desktop = state
+        .desktop
+        .lock()
         .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
         .as_ref()
         .filter(|desktop| desktop.is_running())
