@@ -969,18 +969,24 @@ fn encode_bmp_capture_as_png(bytes: &[u8], expected_width: u32, expected_height:
     if pixel_offset.checked_add(pixel_bytes).filter(|end| *end <= bytes.len()).is_none() {
         return Err("The Windows BMP capture pixel data is truncated.".to_string());
     }
-    let output_len = (expected_width as usize).checked_mul(expected_height as usize)
+    // Keep provider payloads bounded: vision gets a 1920px-long-edge preview.
+    let scale = (expected_width.max(expected_height) as f64 / 1920.0).max(1.0);
+    let output_width = ((expected_width as f64 / scale).round() as u32).max(1);
+    let output_height = ((expected_height as f64 / scale).round() as u32).max(1);
+    let output_len = (output_width as usize).checked_mul(output_height as usize)
         .and_then(|pixels| pixels.checked_mul(3))
-        .filter(|length| *length <= 30 * 1024 * 1024)
-        .ok_or_else(|| "The desktop capture exceeds the PNG conversion memory limit.".to_string())?;
+        .filter(|length| *length <= 12 * 1024 * 1024)
+        .ok_or_else(|| "The resized desktop capture exceeds the PNG conversion memory limit.".to_string())?;
     let mut rgb = vec![0_u8; output_len];
     let top_down = signed_height < 0;
-    for y in 0..expected_height as usize {
-        let source_y = if top_down { y } else { expected_height as usize - 1 - y };
+    for y in 0..output_height as usize {
+        let source_y = ((y as u64 * expected_height as u64) / output_height as u64) as usize;
+        let source_y = if top_down { source_y } else { expected_height as usize - 1 - source_y };
         let source_start = pixel_offset + source_y * row_stride;
-        let target_start = y * expected_width as usize * 3;
-        for x in 0..expected_width as usize {
-            let source = source_start + x * bytes_per_pixel;
+        let target_start = y * output_width as usize * 3;
+        for x in 0..output_width as usize {
+            let source_x = ((x as u64 * expected_width as u64) / output_width as u64) as usize;
+            let source = source_start + source_x * bytes_per_pixel;
             let target = target_start + x * 3;
             rgb[target] = bytes[source + 2];
             rgb[target + 1] = bytes[source + 1];
@@ -989,7 +995,7 @@ fn encode_bmp_capture_as_png(bytes: &[u8], expected_width: u32, expected_height:
     }
     let mut png_bytes = Vec::new();
     {
-        let mut encoder = png::Encoder::new(&mut png_bytes, expected_width, expected_height);
+        let mut encoder = png::Encoder::new(&mut png_bytes, output_width, output_height);
         encoder.set_color(png::ColorType::Rgb);
         encoder.set_depth(png::BitDepth::Eight);
         let mut writer = encoder.write_header()
