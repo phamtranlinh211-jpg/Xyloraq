@@ -1534,6 +1534,11 @@ describe("Xyloraq desktop shell", () => {
       let status = await invokeNativeCommand("computer_get_status", {});
       assert.equal(status.supported, true, "The manual native E2E is expected to run on Windows.");
       assert.equal(status.enabled, false, "Computer Control must start disabled.");
+      const initialMouseRuntime = await invokeNativeCommand("computer_get_mouse_runtime_status", {});
+      assert.equal(initialMouseRuntime.running, false, "Mouse Runtime must remain stopped while Computer Control is disabled.");
+      assert.equal(initialMouseRuntime.queued, 0);
+      assert.equal(initialMouseRuntime.active, 0);
+      assert.deepEqual(initialMouseRuntime.queuedJobIds, []);
       await $("button=Enable control").click();
       await browser.waitUntil(async () => (
         (await $(".computer-control-state strong").getText()) === "Control enabled"
@@ -1605,6 +1610,19 @@ describe("Xyloraq desktop shell", () => {
       const resultCard = await $(".computer-result");
       await resultCard.waitForDisplayed();
       assert.match(await resultCard.getText(), /Input dispatched/);
+      let mouseRuntime = await invokeNativeCommand("computer_get_mouse_runtime_status", {});
+      assert.equal(mouseRuntime.running, true, "An explicitly approved native input should start the independent Mouse Runtime worker.");
+      assert.equal(mouseRuntime.active, 0, "The runtime should report no active job after the approved action resolves.");
+      assert.equal(mouseRuntime.queued, 0);
+      assert.ok(mouseRuntime.completed >= 1, "The runtime should record the completed, approved input job.");
+      assert.ok(mouseRuntime.lastCompletedJobId, "The runtime should expose the completed job identifier.");
+      await browser.waitUntil(async () => {
+        const worker = await $(".computer-runtime-live");
+        return worker.isExisting() && worker.isDisplayed();
+      }, {
+        timeout: 5_000,
+        timeoutMsg: "The Computer Control page did not reflect the live Mouse Runtime worker.",
+      });
       await assert.rejects(
         () => invokeNativeCommand("computer_approve_action", { actionId }),
         /no longer pending|not pending|not available/i,
@@ -1633,6 +1651,11 @@ describe("Xyloraq desktop shell", () => {
       assert.equal(stoppedStatus.stopped, true);
       assert.equal(stoppedStatus.enabled, false);
       assert.equal(stoppedStatus.pendingActions, 0);
+      mouseRuntime = await invokeNativeCommand("computer_get_mouse_runtime_status", {});
+      assert.equal(mouseRuntime.running, false, "Emergency Stop must stop the Mouse Runtime worker.");
+      assert.equal(mouseRuntime.queued, 0);
+      assert.equal(mouseRuntime.active, 0);
+      assert.deepEqual(mouseRuntime.queuedJobIds, []);
       await assert.rejects(
         () => invokeNativeCommand("computer_approve_action", { actionId: pendingAction.id }),
         /no longer pending|not pending|emergency-stopped/i,
