@@ -3929,3 +3929,13 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Không cố ngắt native input đang active giữa một OS call. Job active được phép kết thúc operation hiện tại; generation/dispatch gate vẫn ngăn batch tiếp theo và trạng thái runtime vẫn fail closed.
 - [x] Bổ sung metric `cancelled` vào runtime snapshot và TypeScript IPC type.
 - [ ] Tiếp tục source review và hoàn thiện coordination; không chạy test/build/CI, để Đợt 6.
+
+
+### Phase 3.2 — runtime supervision and live lifecycle telemetry (31/12/2026)
+
+- [x] Bọc worker thread bằng supervisor panic boundary; nếu panic bất ngờ thoát khỏi per-job boundary, runtime chuyển sang stopped, đánh dấu worker không còn sống và reset active/queued counters để không báo trạng thái chạy giả.
+- [x] Computer Control UI đọc `computer_get_mouse_runtime_status` định kỳ và hiển thị worker online/stopped, queue usage, active job ID, last completed job ID, số job cancelled và rejected.
+- [x] Runtime telemetry là advisory-only; lỗi polling không ảnh hưởng các nút Disable/Emergency Stop hoặc quyết định an toàn của backend.
+- [x] Thêm CSS responsive cho runtime status strip, giữ giao diện gọn và có thể wrap ở cửa sổ hẹp.
+- [x] Phase 3.2 source implementation scope: dedicated worker, bounded queue, serialized approved input, submit/stop synchronization, worker health supervision, job IDs, cooperative queued cancellation, lifecycle IPC và UI telemetry.
+- [ ] Acceptance gate còn lại: Windows runtime/manual acceptance, kiểm tra queue pressure, Stop/Disable trong lúc job queued/active, worker failure recovery và kiểm tra trạng thái UI. Không chạy test/build/CI trước Đợt 6.
