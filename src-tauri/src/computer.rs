@@ -1075,7 +1075,7 @@ fn ensure_interactive_input_desktop() -> Result<(), String> {
     use std::mem::{size_of, zeroed};
     use windows_sys::Win32::System::StationsAndDesktops::{
         GetProcessWindowStation, GetThreadDesktop, GetUserObjectInformationW, OpenInputDesktop,
-        DESKTOP_READOBJECTS, UOI_FLAGS, USEROBJECTFLAGS, WSF_VISIBLE,
+        DESKTOP_READOBJECTS, UOI_FLAGS, USEROBJECTFLAGS,
     };
     use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 
@@ -1101,7 +1101,6 @@ fn ensure_interactive_input_desktop() -> Result<(), String> {
     if station_read == 0
         || station_bytes < size_of::<USEROBJECTFLAGS>() as u32
         || !window_station_is_interactive(station_flags.dwFlags)
-        || station_flags.dwFlags & WSF_VISIBLE == 0
     {
         return Err("Computer Control is not attached to a visible interactive Windows window station. Capture and input are blocked.".to_string());
     }
