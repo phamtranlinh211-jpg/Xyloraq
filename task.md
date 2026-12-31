@@ -68,6 +68,14 @@ This section supersedes older status statements below when they conflict. Histor
 - [!] No reproducible Agent source defect confirmed in these paths. Remaining validation is concurrency/runtime stress on Windows (cancel vs proposal commit, cancel vs tool claim, app exit during native action), plus actual provider/MCP/Computer Control journeys.
 - [ ] Include the Agent runtime race scenarios in the final consolidated Windows acceptance run; do not infer them from static review alone.
 
+### Agent pause/cancel state reconciliation — 31/12/2026
+
+- [x] Hardened pause transition in `src-tauri/src/agent.rs`: it now rejects tasks with proposed, awaiting-approval, approved, running or unknown tool executions, and also checks pending approval rows inside the same SQLite transaction. This prevents changing the parent task out of the state required by approval resolution.
+- [x] Pause now transitions any active Agent run to `paused` in the same transaction as the task state change.
+- [x] Cancel now transitions active/awaiting-approval Agent run rows to `cancelled` in the same transaction that cancels unclaimed executions and pending approvals. This prevents a worker returning from proposal generation from leaving an orphaned `awaiting_approval` run after the task was cancelled.
+- [x] Added a Rust regression test that verifies a pending approval blocks pause without mutating task/run/approval state, then verifies pause succeeds after the action is resolved and updates the run state.
+- [ ] Run the targeted Rust test and consolidated Windows validation after implementation work is complete. These latest changes have not yet been executed or tested.
+
 ### Audit execution order
 1. [x] Reconcile the current status with actual CI evidence and identify stale/contradictory historical checklist entries.
 2. [ ] Continue source audit of security-sensitive native commands, Agent execution/approval state transitions, filesystem boundaries and recovery behavior.
