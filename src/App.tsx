@@ -404,6 +404,45 @@ export default function App() {
       showToast(`Could not delete conversation: ${errorText(error)}`);
     }
   };
+  const handleAgentSend = async (goal: string): Promise<string | null> => {
+    if (runtimeInfo?.nativeRuntime !== true || storageStatus?.ready !== true) {
+      showToast("Agent execution requires the native desktop runtime and ready local storage.");
+      return null;
+    }
+    if (!activeProjectId) {
+      showToast("Create or select a project before using Agent. Agent tools are scoped to a project.");
+      return null;
+    }
+    if (!activeConversationId) {
+      showToast("Create a conversation first, then send the Agent task again.");
+      return null;
+    }
+    const model = models.find((item) => item.key === selectedModel);
+    if (!model) {
+      showToast("Select a connected model before using Agent.");
+      return null;
+    }
+    try {
+      const task = await invokeTyped(invoke, "create_agent_task", {
+        projectId: activeProjectId,
+        conversationId: activeConversationId,
+        title: goal.trim().slice(0, 160),
+        goal: goal.trim(),
+        mode: "agent",
+      });
+      await invokeTyped(invoke, "generate_agent_plan", {
+        taskId: task.id, provider: model.provider, accountId: model.accountId, model: model.id,
+      });
+      const run = await invokeTyped(invoke, "start_agent_run", {
+        taskId: task.id, provider: model.provider, accountId: model.accountId, model: model.id,
+      });
+      showToast(`Agent started · ${run.maxActions} action limit. Activity will appear in this conversation.`);
+      return task.id;
+    } catch (error) {
+      showToast("Could not start Agent: " + errorText(error));
+      return null;
+    }
+  };
   const handleSendMessage = (message: string, model: string) => {
     recordUiEvent("chat_submit");
     const outboundMessage = buildMessageWithPromptAttachments(message, promptAttachments);
@@ -567,6 +606,7 @@ export default function App() {
     isStreaming: activeRequestId !== null,
     onStop: handleStopMessage,
     agent: { projectId: activeProjectId, conversationId: activeConversationId, runtimeReady: runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true, disabled: conversationReadOnly },
+    onAgentSend: handleAgentSend,
   };
   const tasksPageProps: AppPageContentProps["tasks"] = {
     projects,
