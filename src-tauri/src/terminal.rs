@@ -522,8 +522,36 @@ fn apply_safe_environment(command: &mut CommandBuilder) {
     command.env("COLORTERM", "truecolor");
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AgentTerminalStreamEvent {
+    task_id: String,
+    session_id: String,
+    event_type: String,
+    data_base64: String,
+    sequence_start: u64,
+}
+
 fn emit_event(app: &AppHandle, event: TerminalEvent) {
     let _ = app.emit("terminal-event", event);
+}
+
+fn emit_agent_output_event(
+    app: &AppHandle,
+    task_id: Option<&str>,
+    session_id: &str,
+    data: &[u8],
+    sequence_start: u64,
+) {
+    if let Some(task_id) = task_id {
+        let _ = app.emit("xyloraq-agent-terminal", AgentTerminalStreamEvent {
+            task_id: task_id.to_string(),
+            session_id: session_id.to_string(),
+            event_type: "output".to_string(),
+            data_base64: BASE64.encode(data),
+            sequence_start,
+        });
+    }
 }
 
 fn update_status(session: &TerminalSession, status: &str) {
@@ -704,6 +732,13 @@ fn create_session_sync(
                             exit_code: None,
                             sequence_start: Some(sequence_start),
                         });
+                        emit_agent_output_event(
+                            &reader_app,
+                            reader_session.agent_task_id.as_deref(),
+                            &reader_session_id,
+                            &buffer[..read],
+                            sequence_start,
+                        );
                     }
                     Err(error) => {
                         emit_event(&reader_app, TerminalEvent {
@@ -961,8 +996,9 @@ pub(crate) async fn create_agent_terminal_session(
     };
     let app_handle = app.clone();
     let state = terminal_state.clone();
+    let agent_task_id = task_id.to_string();
     tauri::async_runtime::spawn_blocking(move || {
-        create_session_sync(app_handle, state, request, root, Some(task_id.to_string()))
+        create_session_sync(app_handle, state, request, root, Some(agent_task_id))
     })
     .await
     .map_err(|error| format!("Agent PTY startup worker failed: {error}"))?
@@ -1017,16 +1053,28 @@ pub(crate) fn read_agent_terminal_output(
     let session = agent_owned_session(terminal_state, task_id, session_id)?;
     let history = session.output_history.lock()
         .map_err(|_| "Terminal output replay buffer is unavailable.".to_string())?;
-    let mut snapshot = history.snapshot(session_id.to_string());
-    if let Some(from) = from_sequence {
-        if from > snapshot.through_sequence {
-            return Err("Requested terminal replay sequence is newer than the available output.".to_string());
-        }
-        // The underlying history retains a bounded tail; return its snapshot and
-        // sequence bounds so the Agent can detect truncation rather than guessing.
-        snapshot.truncated |= from < snapshot.from_sequence;
+    let requested_from = from_sequence.unwrap_or(0);
+    if requested_from > history.total_bytes {
+        return Err("Requested terminal replay sequence is newer than the available output.".to_string());
     }
-    Ok(snapshot)
+    let earliest = history.chunks.front()
+        .map(|chunk| chunk.sequence_start)
+        .unwrap_or(history.total_bytes);
+    let effective_from = requested_from.max(earliest);
+    let mut bytes = Vec::new();
+    for chunk in &history.chunks {
+        let chunk_end = chunk.sequence_start.saturating_add(chunk.bytes.len() as u64);
+        if chunk_end <= effective_from { continue; }
+        let skip = effective_from.saturating_sub(chunk.sequence_start) as usize;
+        bytes.extend_from_slice(&chunk.bytes[skip.min(chunk.bytes.len())..]);
+    }
+    Ok(TerminalOutputSnapshot {
+        session_id: session_id.to_string(),
+        from_sequence: effective_from,
+        through_sequence: history.total_bytes,
+        data_base64: BASE64.encode(bytes),
+        truncated: requested_from < earliest,
+    })
 }
 
 pub(crate) fn stop_agent_terminal_session(
