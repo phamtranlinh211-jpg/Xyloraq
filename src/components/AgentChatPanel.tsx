@@ -208,6 +208,22 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     setVmRunning(true);
   }
 
+  useEffect(() => {
+    if (!runtimeReady) return;
+    let current = true;
+    void invokeTyped(invoke, "computer_vm_status", {}).then(async (status) => {
+      if (!current) return;
+      setVmRunning(status.running);
+      if (status.running) {
+        const frame = await invokeTyped(invoke, "computer_vm_capture", {});
+        if (!current) return;
+        setVmPreview(frame.dataUrl);
+        setVmDimensions({ width: frame.width, height: frame.height });
+      }
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, [runtimeReady]);
+
   async function startIsolatedVm() {
     if (!vmExecutablePath.trim() || !vmDiskImagePath.trim()) {
       onToast("Enter the QEMU executable path and a prepared QCOW2 guest disk path.");
@@ -436,7 +452,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
             <strong>Isolated VM desktop</strong>
             <span data-running={vmRunning}>{vmRunning ? "Guest running" : "Not started"}</span>
           </div>
-          <p>Separate QEMU guest display and input channel. No virtual network is attached; disk writes use a temporary snapshot and are discarded when the VM stops. Agent input integration is the next step.</p>
+          <p>Separate QEMU guest display and input channel. Requires QEMU built with WHPX and a prepared QCOW2 guest disk. No virtual network is attached; disk writes use a temporary snapshot and are discarded when the VM stops. Agent input integration is the next step.</p>
           <label>QEMU executable path<input value={vmExecutablePath} onChange={(event) => setVmExecutablePath(event.target.value)} placeholder="C:\\Program Files\\qemu\\qemu-system-x86_64.exe" disabled={vmRunning || vmBusy} /></label>
           <label>Prepared QCOW2 guest disk<input value={vmDiskImagePath} onChange={(event) => setVmDiskImagePath(event.target.value)} placeholder="D:\\VMs\\Windows-guest.qcow2" disabled={vmRunning || vmBusy} /></label>
           <div className="agent-chat-isolated-vm-actions">
