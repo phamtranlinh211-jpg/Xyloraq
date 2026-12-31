@@ -3,7 +3,7 @@ use std::{
     sync::{
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError},
-        Arc,
+        Arc, Mutex,
     },
     thread,
     time::Duration,
@@ -44,6 +44,7 @@ struct RuntimeMetrics {
     active: AtomicUsize,
     completed: AtomicU64,
     rejected: AtomicU64,
+    worker_alive: AtomicBool,
 }
 
 /// Dedicated, bounded, single-consumer Windows mouse/keyboard execution lane.
@@ -54,6 +55,7 @@ pub struct MouseRuntime {
     sender: SyncSender<RuntimeJob>,
     metrics: Arc<RuntimeMetrics>,
     shutdown_latch: Arc<AtomicBool>,
+    submission_gate: Mutex<()>,
 }
 
 impl MouseRuntime {
@@ -65,14 +67,23 @@ impl MouseRuntime {
             active: AtomicUsize::new(0),
             completed: AtomicU64::new(0),
             rejected: AtomicU64::new(0),
+            worker_alive: AtomicBool::new(true),
         });
         let worker_metrics = Arc::clone(&metrics);
         let worker_shutdown_latch = Arc::clone(&shutdown_latch);
-        thread::Builder::new()
+        let spawn_result = thread::Builder::new()
             .name("xyloraq-mouse-runtime".to_string())
-            .spawn(move || worker_loop(receiver, worker_metrics, worker_shutdown_latch))
-            .map_err(|error| format!("Could not start the dedicated mouse runtime: {error}"))?;
-        Ok(Self { sender, metrics, shutdown_latch })
+            .spawn(move || worker_loop(receiver, worker_metrics, worker_shutdown_latch));
+        if let Err(error) = spawn_result {
+            metrics.worker_alive.store(false, Ordering::SeqCst);
+            return Err(format!("Could not start the dedicated mouse runtime: {error}"));
+        }
+        Ok(Self {
+            sender,
+            metrics,
+            shutdown_latch,
+            submission_gate: Mutex::new(()),
+        })
     }
 
     /// Submit work and wait for its typed result. Call from a blocking worker,
@@ -82,10 +93,15 @@ impl MouseRuntime {
         T: Send + 'static,
         F: FnOnce() -> T + Send + 'static,
     {
+        let submission_guard = self
+            .submission_gate
+            .lock()
+            .map_err(|_| "The mouse runtime submission gate is unavailable.".to_string())?;
         if self.metrics.stopping.load(Ordering::SeqCst)
             || self.shutdown_latch.load(Ordering::SeqCst)
+            || !self.metrics.worker_alive.load(Ordering::SeqCst)
         {
-            return Err("The mouse runtime is stopping.".to_string());
+            return Err("The mouse runtime is stopping or its worker is unavailable.".to_string());
         }
 
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
@@ -113,6 +129,7 @@ impl MouseRuntime {
                 return Err("The mouse runtime worker is unavailable.".to_string());
             }
         }
+        drop(submission_guard);
 
         reply_rx
             .recv()
@@ -133,6 +150,12 @@ impl MouseRuntime {
     }
 
     pub fn shutdown(&self) {
+        // Serialize the stop transition with try_send so no new job can be
+        // accepted after shutdown has closed the submission gate.
+        let _submission = self
+            .submission_gate
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         self.metrics.stopping.store(true, Ordering::SeqCst);
     }
 }
@@ -171,5 +194,6 @@ fn worker_loop(
         }
     }
     metrics.queued.store(0, Ordering::SeqCst);
+    metrics.worker_alive.store(false, Ordering::SeqCst);
     metrics.stopping.store(true, Ordering::SeqCst);
 }
