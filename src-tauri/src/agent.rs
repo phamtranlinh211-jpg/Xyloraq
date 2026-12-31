@@ -1039,9 +1039,16 @@ async fn generate_agent_tool_proposal_inner(
             }
         };
     let computer_generation = if tool_name.starts_with("computer.") {
-        let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed through the live Agent capability catalog.".to_string())?;
-        Some(crate::computer::agent_control_generation(state)
-            .ok_or_else(|| "Computer Control is disabled, stopped or unavailable. Request a fresh Agent proposal after enabling it.".to_string())?)
+        match computer_state.and_then(crate::computer::agent_control_generation) {
+            Some(generation) => Some(generation),
+            None => {
+                let error = "Computer Control is disabled, stopped or unavailable. Request a fresh Agent proposal after enabling it.".to_string();
+                return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                    Ok(()) => Err(error),
+                    Err(reset_error) => Err(format!("{error} {reset_error}")),
+                };
+            }
+        }
     } else {
         None
     };
