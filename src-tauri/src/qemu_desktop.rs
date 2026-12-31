@@ -557,7 +557,7 @@ impl QemuDesktopState {
             desktop.type_text(&value)
         })
         .await
-            .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
+        .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
     }
 
     pub(crate) async fn press_key_for_task(
