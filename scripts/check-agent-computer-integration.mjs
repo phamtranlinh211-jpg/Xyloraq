@@ -180,6 +180,8 @@ function validate(source) {
       && execution.includes("qemu_state.scroll_for_task")
       && execution.includes("qemu_state.type_text_for_task")
       && execution.includes("qemu_state.press_key_for_task")
+      && execution.includes("The isolated guest input outcome could not be confirmed")
+      && execution.includes('if uncertain { "unknown".to_string() }')
       && projectPermissionGuard.includes("if !is_mcp_call")
       && projectPermissionGuard.includes("&& !is_computer_call")
       && execution.includes("execution.task_id")
