@@ -3957,3 +3957,15 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Queue-drain khi Stop giải quyết job bị hủy mà không báo nhầm chúng là native input đang active.
 - [x] Nếu panic thoát khỏi worker loop, supervisor đánh dấu mọi token còn lại đã hủy, xóa registry và chuyển worker sang stopped; caller đang đợi nhận disconnect thay vì treo.
 - [x] Phase 3.2 đã hoàn tất phần source implementation và IPC/UI coordination. Chỉ còn acceptance/manual verification trên Windows cùng test/build/CI ở Đợt 6.
+
+
+## Phase 3.3 — AI Mouse Viewer (source implementation)
+
+- [x] Nâng cấp desktop preview thành viewer có zoom từ 50% đến 250%, reset zoom và vùng viewport cuộn độc lập.
+- [x] Vẽ UI Automation bounds trực tiếp trên screenshot của cùng một paired desktop observation; không ghép tree và screenshot từ hai lần capture khác nhau.
+- [x] Overlay hỗ trợ chọn element bằng chuột và bàn phím, hiển thị trạng thái selected và tên/control type.
+- [x] Chọn element sẽ đưa tâm bounds đã cắt theo virtual desktop origin vào form click để người dùng xem lại trước khi Prepare/Approve; không tự thực thi input.
+- [x] UI tree rows liên kết ngược với overlay; phần tử offscreen, ngoài screenshot, password hoặc hidden-value bị disable/ẩn khỏi overlay.
+- [x] Reset selected element khi bắt đầu capture/inspect/observe mới và khi Stop/Disable; zoom reset theo observation mới.
+- [x] CSS viewer responsive, viewport, zoom controls, selected bounds và reduced-motion behavior.
+- [ ] Windows acceptance: xác minh DPI/scaling, multi-monitor virtual origin, bounds alignment, zoom/scroll, keyboard navigation và UI Automation tree lớn ở Đợt 6. Không chạy test/build/CI ở giai đoạn này.
