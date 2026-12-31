@@ -68,6 +68,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setCapture(null);
     setTree(null);
     setLastResult(null);
+    setAnalysisResult("");
   }, []);
 
   const invoke = useCallback(async <K extends TauriCommandName>(command: K, args: TauriCommandMap[K]["args"]): Promise<TauriCommandMap[K]["result"]> => {
