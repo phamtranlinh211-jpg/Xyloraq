@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowUp,
   ArrowDown,
@@ -28,6 +28,7 @@ import { isAwayFromLatest } from "../lib/chatScroll";
 import { getComposerTextareaLayout } from "../lib/composerSizing";
 import { getNextMenuFocusIndex, workModeMenuOptions } from "../lib/workModeMenu";
 import type { AiModel, AttachmentPreview, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
+import type { AgentTaskSummary } from "../lib/agentTypes";
 import { stripPromptAttachmentMarkup } from "../lib/promptAttachments";
 
 interface ChatWorkspaceProps {
@@ -93,23 +94,46 @@ export default function ChatWorkspace({
   onAgentSend,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
-  const [agentTaskIds, setAgentTaskIds] = useState<string[]>([]);
+  const [agentTasks, setAgentTasks] = useState<AgentTaskSummary[]>([]);
   useEffect(() => {
-    setAgentTaskIds([]);
+    setAgentTasks([]);
     if (!agent.conversationId || !agent.runtimeReady) return;
     let cancelled = false;
     void invokeTyped(invoke, "list_agent_tasks", {}).then((tasks) => {
       if (cancelled) return;
-      const taskIds = tasks
+      setAgentTasks(tasks
         .filter((task) => task.conversationId === agent.conversationId)
-        .sort((left, right) => left.createdAt - right.createdAt)
-        .map((task) => task.id);
-      setAgentTaskIds(taskIds);
+        .sort((left, right) => left.createdAt - right.createdAt));
     }).catch((error) => {
       if (!cancelled) onToast("Could not restore Agent activity for this conversation: " + String(error));
     });
     return () => { cancelled = true; };
   }, [agent.conversationId, agent.runtimeReady, onToast]);
+  const agentTaskIdsByMessage = useMemo(() => {
+    const unmatched = messages
+      .filter((message) => message.role === "user")
+      .map((message) => ({ message, matched: false }));
+    const byMessage = new Map<string, string[]>();
+    for (const task of [...agentTasks].sort((left, right) => left.createdAt - right.createdAt)) {
+      const goal = task.goal.trim();
+      const candidates = unmatched
+        .filter(({ message, matched }) => !matched && message.content.trim() === goal)
+        .sort((left, right) => {
+          const leftDelta = Math.abs(left.message.createdAt - task.createdAt);
+          const rightDelta = Math.abs(right.message.createdAt - task.createdAt);
+          return leftDelta - rightDelta;
+        });
+      const match = candidates[0];
+      if (!match) continue;
+      match.matched = true;
+      byMessage.set(match.message.id, [...(byMessage.get(match.message.id) ?? []), task.id]);
+    }
+    return byMessage;
+  }, [agentTasks, messages]);
+  const attachedAgentTaskIds = useMemo(
+    () => new Set([...agentTaskIdsByMessage.values()].flat()),
+    [agentTaskIdsByMessage],
+  );
   const [showScrollToLatest, setShowScrollToLatest] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -262,8 +286,14 @@ export default function ChatWorkspace({
     try {
       if (mode === "Agent") {
         const taskId = await onAgentSend(value);
-        if (taskId) setAgentTaskIds((current) => current.includes(taskId) ? current : [...current, taskId]);
-        else setDraft((current) => current || value);
+        if (taskId && agent.conversationId) {
+          const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+          setAgentTasks(tasks
+            .filter((task) => task.conversationId === agent.conversationId)
+            .sort((left, right) => left.createdAt - right.createdAt));
+        } else if (!taskId) {
+          setDraft((current) => current || value);
+        }
       } else {
         const accepted = await onSend(value, selectedModel);
         if (!accepted) setDraft((current) => current || value);
@@ -397,16 +427,28 @@ export default function ChatWorkspace({
                   )}
                 </div>
               </article>
+              {agentTaskIdsByMessage.get(message.id)?.map((taskId) => (
+                <div className="agent-chat-message-activity" key={taskId} role="region" aria-label="Agent activity for this message">
+                  <AgentChatPanel
+                    taskId={taskId}
+                    runtimeReady={agent.runtimeReady}
+                    models={models}
+                    selectedModel={selectedModel}
+                    disabled={agent.disabled || isStreaming || isSubmitting}
+                    onToast={onToast}
+                  />
+                </div>
+              ))}
               );
             })}
           </div>
         )}
         </div>
-        {agentTaskIds.length > 0 && <div className="agent-chat-timeline" role="region" aria-label="Agent activity timeline">
-          {agentTaskIds.map((taskId) => (
+        {agentTasks.some((task) => !attachedAgentTaskIds.has(task.id)) && <div className="agent-chat-timeline" role="region" aria-label="Earlier Agent activity">
+          {agentTasks.filter((task) => !attachedAgentTaskIds.has(task.id)).map((task) => (
             <AgentChatPanel
-              key={taskId}
-              taskId={taskId}
+              key={task.id}
+              taskId={task.id}
               runtimeReady={agent.runtimeReady}
               models={models}
               selectedModel={selectedModel}
