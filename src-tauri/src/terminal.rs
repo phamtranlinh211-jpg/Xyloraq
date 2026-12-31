@@ -1070,6 +1070,30 @@ mod tests {
     }
 
     #[test]
+    fn terminal_output_history_replays_a_bounded_tail_with_byte_sequences() {
+        let mut history = TerminalOutputHistory::default();
+        assert_eq!(history.append(b"first"), 0);
+        assert_eq!(history.append(b"-second"), 5);
+
+        let initial = history.snapshot("session".to_string());
+        assert_eq!(initial.from_sequence, 0);
+        assert_eq!(initial.through_sequence, 12);
+        assert!(!initial.truncated);
+        assert_eq!(BASE64.decode(initial.data_base64).unwrap(), b"first-second");
+
+        let overflow = vec![b'x'; MAX_REPLAY_OUTPUT_BYTES + 9];
+        assert_eq!(history.append(&overflow), 12);
+        let bounded = history.snapshot("session".to_string());
+        assert_eq!(bounded.through_sequence, 12 + (MAX_REPLAY_OUTPUT_BYTES + 9) as u64);
+        assert_eq!(bounded.from_sequence, bounded.through_sequence - MAX_REPLAY_OUTPUT_BYTES as u64);
+        assert!(bounded.truncated);
+        assert_eq!(
+            BASE64.decode(bounded.data_base64).unwrap(),
+            overflow[9..].to_vec()
+        );
+    }
+
+    #[test]
     fn resolves_a_valid_existing_project_subfolder() {
         let root = std::env::temp_dir().join(format!("xyloraq-terminal-test-{}", Uuid::new_v4()));
         let nested = root.join("nested");
