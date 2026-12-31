@@ -102,7 +102,7 @@ function validate(source) {
   const observeDisclosure = section(
     source.frontend,
     'if (approval.toolName === "computer.observe") {',
-    'if (approval.toolName === "computer.click") {',
+    'if (approval.toolName === "computer.analyze_screen") {',
   );
 
   requireCheck(
