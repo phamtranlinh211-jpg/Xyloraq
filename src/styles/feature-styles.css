@@ -852,6 +852,14 @@
 .computer-viewer-toolbar strong { color: var(--text-strong); font-size: var(--type-metadata); }
 .computer-viewer-toolbar span { color: var(--text-faint); font-size: var(--type-caption); font-variant-numeric: tabular-nums; }
 .computer-viewer-tools { display: inline-flex; align-items: center; gap: 5px; }
+.computer-monitor-picker { min-width: 0; display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-soft); color: var(--text-muted); }
+.computer-monitor-picker > svg { flex: 0 0 auto; color: var(--accent); }
+.computer-monitor-picker select { min-width: 0; max-width: min(380px, 54vw); min-height: 27px; border: 0; outline: 0; background: transparent; color: var(--text); font: 650 var(--type-caption) var(--font-family-sans); cursor: pointer; }
+.computer-monitor-picker select:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 2px; border-radius: 3px; }
+@media (max-width: 560px) {
+  .computer-monitor-picker { width: 100%; }
+  .computer-monitor-picker select { max-width: none; flex: 1; }
+}
 .computer-viewer-tools button, .computer-viewer-selection button { min-height: 27px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-soft); color: var(--text-muted); font: 650 var(--type-caption) var(--font-family-sans); cursor: pointer; }
 .computer-viewer-tools button.active { border-color: var(--focus-border); background: var(--accent-soft); color: var(--accent-strong); }
 .computer-viewer-tools button:disabled { opacity: .45; cursor: not-allowed; }
