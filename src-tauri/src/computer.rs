@@ -1258,13 +1258,13 @@ fn invoke_ui_automation_control_impl(target: &AgentClickTarget) -> Result<(), St
     }
     let element = &matches[0];
     match target.control_type.trim().to_ascii_lowercase().as_str() {
-        "button" | "menu item" | "hyperlink" => element.get_pattern::<UIInvokePattern>()
+        "button" | "menuitem" | "menu item" | "hyperlink" => element.get_pattern::<UIInvokePattern>()
             .and_then(|pattern| pattern.invoke())
             .map_err(|error| format!("The control does not expose a usable Invoke pattern: {error}"))?,
-        "check box" => element.get_pattern::<UITogglePattern>()
+        "checkbox" | "check box" => element.get_pattern::<UITogglePattern>()
             .and_then(|pattern| pattern.toggle())
             .map_err(|error| format!("The checkbox does not expose a usable Toggle pattern: {error}"))?,
-        "radio button" | "tab item" => element.get_pattern::<UISelectionItemPattern>()
+        "radiobutton" | "radio button" | "tabitem" | "tab item" => element.get_pattern::<UISelectionItemPattern>()
             .and_then(|pattern| pattern.select())
             .map_err(|error| format!("The control does not expose a usable SelectionItem pattern: {error}"))?,
         _ => return Err("This UI Automation control type is not supported for independent invocation.".to_string()),
