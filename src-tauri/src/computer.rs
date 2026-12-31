@@ -34,10 +34,9 @@ pub struct ComputerState {
     shutting_down: Arc<AtomicBool>,
     pending: Arc<Mutex<HashMap<String, PendingAction>>>,
     // Agent observations are in-memory, task-scoped capabilities. They are
-    // invalidated on control transitions. Input dispatch remains disabled until
-    // a genuinely isolated backend is registered; host SendInput is not allowed.
+    // invalidated on control transitions. Host input dispatch stays fail-closed
+    // until a real isolated provider owns both capture and input execution.
     agent_observations: Arc<Mutex<HashMap<String, AgentObservationSnapshot>>>,
-    isolated_input_ready: AtomicBool,
     mouse_runtime: Mutex<Option<Arc<crate::mouse_runtime::MouseRuntime>>>,
     // A read guard protects every native computer operation (input dispatch,
     // screenshot capture and UI inspection). Stop takes the write guard, so it
@@ -78,12 +77,11 @@ fn computer_control_is_inactive(enabled: bool, stopped: bool, shutting_down: boo
     !enabled || stopped || shutting_down
 }
 
-fn ensure_isolated_input_ready(state: &ComputerState) -> Result<(), String> {
-    if state.isolated_input_ready.load(Ordering::Acquire) {
-        Ok(())
-    } else {
-        Err("AI mouse and keyboard dispatch is disabled until an isolated input backend is ready. The user's interactive desktop will not receive synthetic input.".to_string())
-    }
+fn ensure_isolated_input_ready(_state: &ComputerState) -> Result<(), String> {
+    // Deliberately unconditional for this milestone. A boolean flag is not proof
+    // of isolation, and enabling it would route execute_action_impl through
+    // Windows SendInput on the user's interactive desktop.
+    Err("AI mouse and keyboard dispatch is disabled: no isolated desktop provider currently owns both screen capture and input dispatch. The user's interactive desktop will not receive synthetic input.".to_string())
 }
 
 fn stop_mouse_runtime(state: &ComputerState) {
@@ -4272,11 +4270,12 @@ mod tests {
         assert!(state.pending.lock().unwrap().is_empty());
     }
     #[test]
-    fn host_input_is_blocked_until_an_isolated_backend_is_registered() {
+    fn host_input_cannot_be_enabled_by_a_readiness_flag() {
         let state = ComputerState::default();
-        assert!(ensure_isolated_input_ready(&state).is_err());
-        state.isolated_input_ready.store(true, Ordering::Release);
-        assert!(ensure_isolated_input_ready(&state).is_ok());
+        let error = ensure_isolated_input_ready(&state)
+            .expect_err("host input must remain blocked without a real isolated dispatcher");
+        assert!(error.contains("no isolated desktop provider"));
+        assert!(error.contains("interactive desktop"));
     }
 
     #[test]
