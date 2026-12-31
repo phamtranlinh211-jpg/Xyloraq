@@ -184,6 +184,15 @@ export interface TerminalEvent {
   dataBase64: string | null;
   message: string | null;
   exitCode: number | null;
+  sequenceStart: number | null;
+}
+
+export interface TerminalOutputSnapshot {
+  sessionId: string;
+  fromSequence: number;
+  throughSequence: number;
+  dataBase64: string;
+  truncated: boolean;
 }
 
 export interface CreateTerminalRequest {
