@@ -106,6 +106,8 @@ function validate(source) {
       && desktopGuard.includes("read_windows_user_object_name(thread_desktop)")
       && desktopGuard.includes("is_default_input_desktop_name(&thread_desktop_name)")
       && desktopGuard.includes("is_default_input_desktop_name(&desktop_name)")
+      && desktopGuard.includes("ensure_desktop_receives_user_input(thread_desktop)?")
+      && desktopGuard.includes("ensure_desktop_receives_user_input(desktop)?")
       && !desktopGuard.includes("DF_ALLOWOTHERACCOUNTHOOK"),
     "Input-desktop inspection must use read-only access, read UOI_NAME and accept only the Default desktop.",
   );
@@ -117,7 +119,9 @@ function validate(source) {
   requireCheck(
     source.computer.includes("fn is_default_input_desktop_name(name: &str)")
       && source.computer.includes('name.eq_ignore_ascii_case("Default")')
-      && source.computer.includes("fn non_default_input_desktops_are_never_accepted"),
+      && source.computer.includes("fn non_default_input_desktops_are_never_accepted")
+      && source.computer.includes("fn ensure_desktop_receives_user_input(")
+      && source.computer.includes("UOI_IO"),
     "The exact Default-desktop policy must have regression-test source.",
   );
   requireCheck(
@@ -275,6 +279,13 @@ if (process.argv.includes("--self-test")) {
       computer: source.computer.replace(
         "!window_station_is_interactive(station_flags.dwFlags)",
         "false",
+      ),
+    }],
+    ["skip the active-input desktop identity query", {
+      ...source,
+      computer: source.computer.replace(
+        "ensure_desktop_receives_user_input(desktop)?;",
+        "Ok(())?;",
       ),
     }],
     ["leak the desktop handle", {
