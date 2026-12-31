@@ -123,6 +123,8 @@ function validate(source) {
       && catalog.includes('"name": "computer.guest_type_text"')
       && catalog.includes('"name": "computer.guest_press_key"')
       && catalog.includes("single-use and expires after 60 seconds")
+      && catalog.includes("Copy guestObservationId from the latest approved computer.analyze_screen result into observationId")
+      && catalog.includes("guestObservationCapturedAt into observationCapturedAt")
       && guestToolsAreApprovalGated
       && catalog.includes('"additionalProperties":false')
       && catalog.includes('does not move the user\'s pointer')
@@ -329,6 +331,10 @@ if (process.argv.includes("--self-test")) {
         "computer_state.and_then(crate::computer::agent_control_generation)",
         "Some(0)",
       ),
+    }],
+    ["remove the vision-to-input observation field mapping", {
+      ...source,
+      agent: source.agent.replaceAll("guestObservationId from the latest approved computer.analyze_screen result into observationId", "guestObservationId is not mapped"),
     }],
     ["remove explicit approval from guest input tools", {
       ...source,
