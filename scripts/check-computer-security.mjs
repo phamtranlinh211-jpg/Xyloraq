@@ -378,7 +378,7 @@ if (process.argv.includes("--self-test")) {
     }],
     ["remove process-token integrity inspection", {
       ...source,
-      computer: source.computer.replace("GetTokenInformation(", "GetTokenStatistics("),
+      computer: source.computer.replaceAll("GetTokenInformation(", "GetTokenStatistics("),
     }],
     ["accept a target with higher integrity", {
       ...source,
