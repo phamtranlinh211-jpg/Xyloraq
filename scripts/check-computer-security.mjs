@@ -210,6 +210,7 @@ function validate(source) {
     pointerTarget.includes("target_process_id == 0 || target_process_id == current_process_id")
       && pointerTarget.includes("ensure_target_integrity_not_higher(target_process_id)?")
       && pointerTarget.includes("Ok(VerifiedWindowTarget")
+      && pointerTarget.includes("if !window_target_identity_matches(")
       && pointerTarget.includes("window_target_identity_matches(")
       && pointerTarget.includes("expected_target.window")
       && pointerTarget.includes("current_target.window")
@@ -411,8 +412,8 @@ if (process.argv.includes("--self-test")) {
     ["allow a different window from the same process to receive an approved click", {
       ...source,
       computer: source.computer.replace(
-        "window_target_identity_matches(\n        expected_target.window,",
-        "true && window_target_identity_matches(\n        expected_target.window,",
+        "if !window_target_identity_matches(\n        expected_target.window,",
+        "if false && !window_target_identity_matches(\n        expected_target.window,",
       ),
     }],
     ["remove the wheel pointer-target recheck", {
