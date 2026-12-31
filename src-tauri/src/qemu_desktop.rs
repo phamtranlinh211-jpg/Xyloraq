@@ -10,7 +10,7 @@ use std::{
     path::PathBuf,
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use serde_json::{json, Value};
@@ -274,6 +274,56 @@ pub(crate) struct QemuDesktopState {
 }
 
 impl QemuDesktopState {
+    pub(crate) fn is_running(&self) -> bool {
+        self.desktop
+            .lock()
+            .ok()
+            .and_then(|desktop| desktop.as_ref().map(|active| active.is_running()))
+            .unwrap_or(false)
+    }
+
+    pub(crate) async fn capture_for_vision(
+        &self,
+    ) -> Result<crate::computer::DesktopObservation, String> {
+        let desktop = self
+            .desktop
+            .lock()
+            .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+            .as_ref()
+            .filter(|desktop| desktop.is_running())
+            .cloned()
+            .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+        let frame = tauri::async_runtime::spawn_blocking(move || desktop.capture())
+            .await
+            .map_err(|error| format!("Isolated frame capture worker failed: {error}"))??;
+        let captured_at = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            .min(i64::MAX as u128) as i64;
+        use base64::Engine as _;
+        let encoded = base64::engine::general_purpose::STANDARD.encode(frame.png);
+        Ok(crate::computer::DesktopObservation {
+            captured_at,
+            screen: crate::computer::ScreenCapture {
+                data_url: format!("data:image/png;base64,{encoded}"),
+                width: frame.width,
+                height: frame.height,
+                origin_x: 0,
+                origin_y: 0,
+                captured_at,
+                format: "png",
+                monitors: Vec::new(),
+            },
+            ui_tree: crate::computer::UiTreeSnapshot {
+                captured_at,
+                item_count: 0,
+                truncated: false,
+                items: Vec::new(),
+            },
+        })
+    }
+
     pub(crate) fn shutdown_for_exit(&self) {
         let active = self
             .desktop
