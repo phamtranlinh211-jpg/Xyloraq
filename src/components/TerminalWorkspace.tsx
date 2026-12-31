@@ -599,7 +599,12 @@ export default function TerminalWorkspace({
       const requested = await invokeTyped(invoke, "stop_terminal_session", { sessionId: current.sessionId });
       if (!requested) {
         const latest = await invokeTyped(invoke, "list_terminal_sessions", {});
-        setTerminalSessions(latest.filter((item) => item.projectId === selectedProjectIdRef.current));
+        const projectSessions = latest.filter((item) => item.projectId === selectedProjectIdRef.current);
+        const latestCurrent = projectSessions.find((item) => item.sessionId === current.sessionId) ?? null;
+        setTerminalSessions(projectSessions);
+        sessionRef.current = latestCurrent;
+        sessionIdRef.current = latestCurrent?.sessionId ?? null;
+        setSession(latestCurrent);
         onToast("Terminal session was already stopping or had exited.");
         return;
       }
@@ -616,7 +621,7 @@ export default function TerminalWorkspace({
 
   async function closeSession() {
     const current = sessionRef.current;
-    if (!current || current.status === "running") return;
+    if (!current || current.status === "running" || sessionBusy || sessionRestoreBusy) return;
     try {
       await invokeTyped(invoke, "close_terminal_session", { sessionId: current.sessionId });
       setTerminalSessions((items) => items.filter((item) => item.sessionId !== current.sessionId));
