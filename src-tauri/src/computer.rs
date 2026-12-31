@@ -3275,6 +3275,43 @@ mod tests {
     }
 
     #[test]
+    fn independent_uia_value_entry_requires_a_fresh_unique_edit_target() {
+        let target = AgentClickTarget {
+            name: "Search".to_string(),
+            control_type: "Edit".to_string(),
+            left: 10,
+            top: 20,
+            right: 210,
+            bottom: 52,
+        };
+        let snapshot = AgentObservationSnapshot {
+            observation_id: "01234567-89ab-cdef-0123-456789abcdef".to_string(),
+            captured_at: now_ms(),
+            generation: 4,
+            controls: vec![AgentObservedControl {
+                target: target.clone(),
+                click_x: 0,
+                click_y: 0,
+            }],
+        };
+        assert!(validate_observed_agent_value(
+            &snapshot, 4, &snapshot.observation_id, snapshot.captured_at, &target
+        ).is_ok());
+        let mut unsupported = target.clone();
+        unsupported.control_type = "Button".to_string();
+        assert!(validate_observed_agent_value(
+            &snapshot, 4, &snapshot.observation_id, snapshot.captured_at, &unsupported
+        ).is_err());
+        let duplicate = AgentObservationSnapshot {
+            controls: vec![snapshot.controls[0].clone(), snapshot.controls[0].clone()],
+            ..snapshot.clone()
+        };
+        assert!(validate_observed_agent_value(
+            &duplicate, 4, &duplicate.observation_id, duplicate.captured_at, &target
+        ).is_err());
+    }
+
+    #[test]
     fn agent_click_center_matches_floor_rounding_for_negative_virtual_coordinates() {
         assert_eq!(
             clipped_click_center([-150, 0, -90, 20], (-100, 0, 100, 80)),
