@@ -181,9 +181,10 @@ export default function ChatWorkspace({
 
   async function openContextPicker(tab: "apps" | "skills" = "apps") {
     setContextPickerTab(tab);
-    setContextPickerOpen((open) => !open);
+    const nextOpen = !contextPickerOpen;
+    setContextPickerOpen(nextOpen);
     setLibraryPickerOpen(false);
-    if (contextApps.length || contextSkills.length) return;
+    if (!nextOpen) return;
     setContextLoading(true);
     try {
       const [apps, skills] = await Promise.all([
