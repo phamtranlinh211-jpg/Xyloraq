@@ -46,6 +46,9 @@ fn get_mouse_runtime(state: &ComputerState) -> Result<Arc<crate::mouse_runtime::
         .mouse_runtime
         .lock()
         .map_err(|_| "The mouse runtime registry is unavailable.".to_string())?;
+    // Recheck while holding the runtime registry lock. This prevents a queued
+    // approval racing Stop from starting a fresh worker after Stop has closed it.
+    ensure_enabled(state)?;
     if let Some(runtime) = runtime.as_ref() {
         if runtime.snapshot().running {
             return Ok(Arc::clone(runtime));
