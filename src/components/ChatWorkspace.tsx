@@ -9,6 +9,8 @@ import {
   ChevronDown,
   Code2,
   Layers,
+  FolderOpen,
+  Puzzle,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -29,6 +31,7 @@ import { getComposerTextareaLayout } from "../lib/composerSizing";
 import { getNextMenuFocusIndex, workModeMenuOptions } from "../lib/workModeMenu";
 import type { AiModel, AttachmentPreview, AttachmentRecord, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
 import type { AgentTaskSummary } from "../lib/agentTypes";
+import type { McpServerRecord, SkillRecord } from "../lib/ipcTypes";
 import { stripPromptAttachmentMarkup } from "../lib/promptAttachments";
 
 interface ChatWorkspaceProps {
@@ -148,6 +151,13 @@ export default function ChatWorkspace({
   const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
   const [librarySearch, setLibrarySearch] = useState("");
   const [addingLibraryAttachmentId, setAddingLibraryAttachmentId] = useState<string | null>(null);
+  const [contextPickerTab, setContextPickerTab] = useState<"apps" | "skills">("apps");
+  const [contextPickerOpen, setContextPickerOpen] = useState(false);
+  const [contextApps, setContextApps] = useState<McpServerRecord[]>([]);
+  const [contextSkills, setContextSkills] = useState<SkillRecord[]>([]);
+  const [contextLoading, setContextLoading] = useState(false);
+  const [selectedFolderContext, setSelectedFolderContext] = useState<{ path: string; folderName: string } | null>(null);
+  const [contextMutationId, setContextMutationId] = useState<string | null>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
@@ -168,6 +178,72 @@ export default function ChatWorkspace({
       || (attachment.extension ?? "").toLowerCase().includes(librarySearch.trim().toLowerCase()))
     .sort((left, right) => right.addedAt - left.addedAt)
     .slice(0, 40);
+
+  async function openContextPicker(tab: "apps" | "skills" = "apps") {
+    setContextPickerTab(tab);
+    setContextPickerOpen((open) => !open);
+    setLibraryPickerOpen(false);
+    if (contextApps.length || contextSkills.length) return;
+    setContextLoading(true);
+    try {
+      const [apps, skills] = await Promise.all([
+        invokeTyped(invoke, "list_mcp_servers", {}),
+        invokeTyped(invoke, "list_skills", { projectId: agent.projectId }),
+      ]);
+      setContextApps(apps);
+      setContextSkills(skills);
+    } catch (error) {
+      onToast("Could not load apps and skills: " + String(error));
+    } finally {
+      setContextLoading(false);
+    }
+  }
+
+  async function chooseFolderContext() {
+    try {
+      const folder = await invokeTyped(invoke, "choose_project_folder", {});
+      if (folder) setSelectedFolderContext(folder);
+      setActionMenuOpen(false);
+    } catch (error) {
+      onToast("Could not choose a folder: " + String(error));
+    }
+  }
+
+  async function toggleContextApp(server: McpServerRecord) {
+    if (!server.trusted && !server.enabled) {
+      onToast("This app is not trusted yet. Review and trust it in Apps & Skills before enabling it.");
+      onNavigate("plugins");
+      setActionMenuOpen(false);
+      return;
+    }
+    setContextMutationId(server.id);
+    try {
+      await invokeTyped(invoke, "set_mcp_server_enabled", { serverId: server.id, enabled: !server.enabled });
+      setContextApps((current) => current.map((item) => item.id === server.id ? { ...item, enabled: !server.enabled } : item));
+    } catch (error) {
+      onToast("Could not update app availability: " + String(error));
+    } finally {
+      setContextMutationId(null);
+    }
+  }
+
+  async function toggleContextSkill(skill: SkillRecord) {
+    if (!skill.trusted) {
+      onToast("This skill is not trusted yet. Review and trust it in Apps & Skills before enabling it.");
+      onNavigate("plugins");
+      setActionMenuOpen(false);
+      return;
+    }
+    setContextMutationId(skill.id);
+    try {
+      const updated = await invokeTyped(invoke, "set_skill_state", { skillId: skill.id, trusted: skill.trusted, enabled: !skill.enabled });
+      setContextSkills((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (error) {
+      onToast("Could not update skill availability: " + String(error));
+    } finally {
+      setContextMutationId(null);
+    }
+  }
 
   async function addLibraryAttachment(attachmentId: string) {
     setAddingLibraryAttachmentId(attachmentId);
@@ -311,11 +387,14 @@ export default function ChatWorkspace({
       onToast("Choose an available model first. Connect a provider account or refresh its catalog in Accounts.");
       return;
     }
+    const message = selectedFolderContext
+      ? `${value}\n\n[Additional folder context: ${selectedFolderContext.path}. This is a path hint only; project file access remains limited to the selected project workspace.]`
+      : value;
     setIsSubmitting(true);
     setDraft("");
     try {
       if (mode === "Agent") {
-        const taskId = await onAgentSend(value);
+        const taskId = await onAgentSend(message);
         if (taskId && agent.conversationId) {
           const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
           setAgentTasks(tasks
@@ -325,7 +404,7 @@ export default function ChatWorkspace({
           setDraft((current) => current || value);
         }
       } else {
-        const accepted = await onSend(value, selectedModel);
+        const accepted = await onSend(message, selectedModel);
         if (!accepted) setDraft((current) => current || value);
       }
     } catch {
