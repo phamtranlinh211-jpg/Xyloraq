@@ -75,6 +75,7 @@ function validate(source) {
       && source.agent.includes('"name": "computer.guest_scroll"')
       && source.qemu.includes("fn press_key(&mut self, key: &str)")
       && source.qemu.includes("fn dispatch_input_events")
+      && source.qemu.includes("let _ = session.child.kill();")
       && source.qemu.includes("Guest input may be uncertain after QMP dispatch")
       && source.qemu.includes("fn ascii_qcode")
       && source.agent.includes("qemu_state.is_running()")
