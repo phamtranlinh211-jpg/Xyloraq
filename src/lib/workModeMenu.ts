@@ -15,7 +15,7 @@ export const workModeMenuOptions: readonly WorkModeMenuOption[] = [
   },
   {
     name: "Agent",
-    description: "Run project tasks from the chat composer with inline plans, tool activity and approvals.",
+    description: "Start a new task in this conversation. Continue an existing task from its activity card.",
     available: true,
   },
   {
