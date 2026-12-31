@@ -392,11 +392,14 @@ export default function TerminalWorkspace({
 
         sessionRef.current = existing;
         setSession(existing);
-        const pending = pendingEventsRef.current.get(existing.sessionId) ?? [];
+        while (pendingEventsRef.current.has(existing.sessionId)) {
+          const pending = pendingEventsRef.current.get(existing.sessionId) ?? [];
+          pendingEventsRef.current.delete(existing.sessionId);
+          pending.forEach(handleTerminalEvent);
+        }
         pendingEventsRef.current.clear();
-        pending.forEach(handleTerminalEvent);
-        // Start routing new events only after the snapshot and queued events are
-        // merged, otherwise output can appear before older replayed bytes.
+        // Start routing new events only after the snapshot and all queued events
+        // are merged, so live output cannot overtake the replayed byte range.
         sessionIdRef.current = existing.sessionId;
         terminalRef.current?.focus();
         onToast(existing.status === "running"
