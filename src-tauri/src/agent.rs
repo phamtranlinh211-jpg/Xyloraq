@@ -2136,7 +2136,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
             "inputSchema": {
                 "type":"object",
                 "properties":{
-                    "x":{"type":"integer","minimum":-32768,"maximum":32767},
+                    "x":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
                     "y":{"type":"integer","minimum":-32768,"maximum":32767},
                     "button":{"type":"string","enum":["left","right"]}
                 },
@@ -2740,7 +2740,7 @@ async fn claim_project_tool_execution(
     started_at: i64,
 ) -> Result<bool, String> {
     let update = sqlx::query(
-        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call') AND pp.read_access = 1)))",
+        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR tool_executions.tool_name IN ('computer.observe', 'computer.click') OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call', 'computer.observe', 'computer.click') AND pp.read_access = 1)))",
     )
     .bind(started_at)
     .bind(started_at)
@@ -2905,6 +2905,7 @@ pub(crate) async fn execute_project_tool_for_database(
     let is_computer_call = matches!(execution.tool_name.as_str(), "computer.observe" | "computer.click");
     let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.create_directory" | "workspace.update_file" | "workspace.move_entry" | "workspace.delete_entry" | "workspace.restore_entry");
     if !is_mcp_call
+        && !is_computer_call
         && ((needs_write && !permissions.write_access)
             || (!needs_write && !permissions.read_access))
     {
