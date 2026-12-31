@@ -82,8 +82,8 @@ export default function DesktopViewer({
 
     const updateFitScale = () => {
       const bounds = canvas.getBoundingClientRect();
-      const availableWidth = Math.max(0, bounds.width - 28);
-      const availableHeight = Math.max(0, bounds.height - 28);
+      const availableWidth = Math.max(0, bounds.width - 30);
+      const availableHeight = Math.max(0, bounds.height - 30);
       if (availableWidth <= 0 || availableHeight <= 0) return;
       const nextScale = Math.min(1, availableWidth / capture.width, availableHeight / capture.height);
       setFitScale(nextScale);
@@ -105,8 +105,8 @@ export default function DesktopViewer({
 
   const stageStyle: CSSProperties = {
     width: fitToView
-      ? String(Math.round(capture.width * fitScale)) + "px"
-      : String(Math.round(capture.width * zoomPercent / 100)) + "px",
+      ? String(capture.width * fitScale) + "px"
+      : String(capture.width * zoomPercent / 100) + "px",
     aspectRatio: String(capture.width) + " / " + String(capture.height),
   };
   const lastCursorStyle = markerStyle(lastCursor, capture);
