@@ -858,6 +858,8 @@
 .computer-viewer-viewport { max-height: min(68vh, 680px); overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: #0b0d12; }
 .computer-viewer-viewport .computer-image-wrap { max-width: none; margin: 0 auto; border: 0; border-radius: 0; }
 .computer-viewer-viewport .computer-image-wrap img { width: 100%; height: 100%; max-height: none; object-fit: fill; }
+.computer-viewer-viewport .computer-image-wrap { cursor: crosshair; }
+.computer-viewer-pointer { position: absolute; z-index: 4; width: 13px; height: 13px; transform: translate(-50%, -50%); border: 1px solid #fff; border-radius: 50%; background: rgba(35, 130, 245, .45); box-shadow: 0 0 0 1px rgba(0,0,0,.7); pointer-events: none; }
 .computer-ui-bound { position: absolute; z-index: 2; min-width: 2px; min-height: 2px; padding: 0; border: 1px solid rgba(65, 165, 255, .82); border-radius: 2px; background: rgba(40, 130, 235, .09); cursor: crosshair; }
 .computer-ui-bound:hover, .computer-ui-bound.selected { border: 2px solid var(--status-warning-foreground); background: rgba(255, 185, 55, .2); box-shadow: 0 0 0 1px rgba(0,0,0,.3); }
 .computer-ui-bound:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
