@@ -2579,7 +2579,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['MCP echo fixture can spawn an extra process', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture + ' spawn("cmd.exe");' }],
     ['MCP echo fixture loses its bounded input', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture.replaceAll('value.length > 256', 'false') }],
     ['Terminal native E2E skips the real PTY stop path', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('invokeNativeCommand("stop_terminal_session")', '') }],
-    ['Terminal replay cache is no longer bounded', { ...fixture, nativeTerminal: fixture.nativeTerminal.replace('MAX_REPLAY_OUTPUT_BYTES: usize = 512 * 1024', 'MAX_REPLAY_OUTPUT_BYTES: usize = 512 * 1024 * 4') }],
+    ['Terminal replay cache is no longer bounded', { ...fixture, nativeTerminal: fixture.nativeTerminal.replace('MAX_REPLAY_OUTPUT_BYTES: usize = 512 * 1024', 'MAX_REPLAY_OUTPUT_BYTES: usize = 2 * 1024 * 1024') }],
     ['Terminal replay may truncate a PTY read chunk', { ...fixture, nativeTerminal: fixture.nativeTerminal.replace('while self.retained_bytes > MAX_REPLAY_OUTPUT_BYTES', 'while false') }],
     ['Terminal live output can be written twice after replay', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (endOffset <= currentOffset) return;', 'if (false) return;') }],
     ['Terminal output sequence deduplication helper is removed', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('const appendSequencedOutput = useCallback(', 'const removedAppendSequencedOutput = useCallback(') }],
