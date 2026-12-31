@@ -3970,4 +3970,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] UI tree rows liên kết ngược với overlay; phần tử offscreen, ngoài screenshot, password hoặc hidden-value bị disable/ẩn khỏi overlay.
 - [x] Reset selected element khi bắt đầu capture/inspect/observe mới và khi Stop/Disable; zoom reset theo observation mới.
 - [x] CSS viewer responsive, viewport, zoom controls, selected bounds và reduced-motion behavior.
+- [x] Chuẩn hóa phép đổi tọa độ từ viewer pixel sang virtual-desktop coordinates bằng một helper dùng chung cho hover và click nền; xử lý kích thước vùng hiển thị không hợp lệ và giới hạn pixel vào ảnh.
+- [x] Dùng chung phép tính tâm bounds đã clip cho thao tác chọn UI element; tọa độ được bảo đảm nằm trong vùng screenshot thay vì tính từ bounds gốc có thể vượt mép.
+- [x] Phân biệt trực quan bounds theo nhóm control role (action/text/structure), đồng thời hiển thị kích thước ảnh và virtual-desktop origin ngay trên viewer để hỗ trợ rà soát DPI/đa màn hình.
+- [ ] Multi-monitor selector chưa thể triển khai an toàn ở UI: backend hiện chỉ trả một screenshot toàn virtual desktop cùng origin/width/height, không trả danh sách monitor, từng monitor rectangle hay định danh màn hình. Không giả lập danh sách màn hình từ dữ liệu không tồn tại; cần bổ sung Windows monitor enumeration ở một increment riêng trước khi có thể chọn màn hình chính xác.
 - [ ] Windows acceptance: xác minh DPI/scaling, multi-monitor virtual origin, bounds alignment, zoom/scroll, keyboard navigation và UI Automation tree lớn ở Đợt 6. Không chạy test/build/CI ở giai đoạn này.
