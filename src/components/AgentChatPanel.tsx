@@ -37,7 +37,7 @@ function formatExecutionResult(toolName: string, resultJson: string): string {
       const controls = items.slice(0, 80).map((item) => {
         const bounds = item.bounds as Record<string, unknown> | undefined;
         const rect = bounds ? ` [${bounds.left}, ${bounds.top}, ${bounds.right}, ${bounds.bottom}]` : "";
-        const action = item.invokeTarget ? " · UIA action available" : "";
+        const action = item.invokeTarget ? " · UIA action available" : item.valueTarget ? " · UIA text entry available" : "";
         return `• ${String(item.controlType ?? "Control")}: ${String(item.name ?? "(unnamed)")}${rect}${action}`;
       });
       return `Observation ${String(result.observationId ?? "")} · ${items.length} visible controls\n`
@@ -45,6 +45,10 @@ function formatExecutionResult(toolName: string, resultJson: string): string {
         + (result.truncated === true ? "\n[Observation truncated]" : "");
     }
     if (toolName === "computer.invoke_control") {
+      return [result.message, result.verification, result.pointerMoved === false ? "Physical pointer unchanged." : ""]
+        .filter((value) => typeof value === "string" && value.length > 0).join("\n");
+    }
+    if (toolName === "computer.set_value") {
       return [result.message, result.verification, result.pointerMoved === false ? "Physical pointer unchanged." : ""]
         .filter((value) => typeof value === "string" && value.length > 0).join("\n");
     }
