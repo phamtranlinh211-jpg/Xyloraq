@@ -1095,7 +1095,7 @@ pub(crate) fn validate_agent_click(
     target: &AgentClickTarget,
 ) -> Result<(), String> {
     validate_control_generation(state, expected_generation)?;
-    if !matches!(button, "left" | "right") {
+    if !agent_click_button_is_supported(button) {
         return Err("Agent Computer Control supports only left or right click.".to_string());
     }
     if task_id.trim().is_empty() || task_id.len() > 80
@@ -1220,15 +1220,10 @@ pub(crate) async fn agent_observe_desktop(
                     );
                     let mut visible_items = Vec::new();
                     let mut observed_controls = Vec::new();
-                    for item in ui_tree.items.iter().filter(|item| {
-                        !item.offscreen
-                            && !item.password
-                            && !item.value_hidden
-                            && item.right > screen.origin_x
-                            && item.bottom > screen.origin_y
-                            && item.left < screen.origin_x.saturating_add(screen.width as i32)
-                            && item.top < screen.origin_y.saturating_add(screen.height as i32)
-                    }).take(MAX_AGENT_OBSERVED_CONTROLS) {
+                    for item in ui_tree.items.iter()
+                        .filter(|item| agent_observation_item_is_exposable(item, &screen))
+                        .take(MAX_AGENT_OBSERVED_CONTROLS)
+                    {
                         let name = item.name.chars().take(160).collect::<String>();
                         let control_type = item.control_type.chars().take(120).collect::<String>();
                         let bounds = [item.left, item.top, item.right, item.bottom];
