@@ -2639,6 +2639,17 @@ async fn propose_project_tool_with_pool(
             let parsed: AgentComputerVisionArgs = serde_json::from_value(arguments.clone())
                 .map_err(|error| format!("Invalid desktop vision arguments: {error}"))?;
             validate_text(&parsed.objective, "Desktop vision objective", 2_000)?;
+            let _state = computer_state.ok_or_else(|| "Desktop vision requires the live Computer Control capability.".to_string())?;
+            let _generation = computer_generation.ok_or_else(|| "Computer Control generation is missing from the live capability.".to_string())?;
+            (true, format!(
+                "PRIVACY: Capture the current desktop screenshot and send its pixels plus redacted UI metadata to the selected AI provider for vision analysis. Visible content may include private information. Objective: {}",
+                parsed.objective.chars().take(500).collect::<String>()
+            ))
+        }
+        "computer.analyze_screen" => {
+            let parsed: AgentComputerVisionArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid desktop vision arguments: {error}"))?;
+            validate_text(&parsed.objective, "Desktop vision objective", 2_000)?;
             let state = computer_state.ok_or_else(|| "Desktop vision requires the live Computer Control capability.".to_string())?;
             let _generation = computer_generation.ok_or_else(|| "Computer Control generation is missing from the live capability.".to_string())?;
             (true, format!(
