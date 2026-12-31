@@ -29,20 +29,25 @@ export default function AppPageContent({
         className="main-page-layer"
         style={{ display: activePage === "terminal" ? "none" : "flex" }}
       >
-        {activePage === "chat" ? (
-          <ChatWorkspace {...chat} />
-        ) : activePage === "computer" ? (
-          <ComputerControlPanel {...computer} />
-        ) : activePage === "tasks" ? (
-          <AgentTasksPage {...tasks} />
-        ) : activePage !== "terminal" ? (
-          <SecondaryPage page={activePage} {...secondary} />
+        {activePage !== "terminal" ? (
+          <div key={activePage} className="app-page-motion">
+            {activePage === "chat" ? (
+              <ChatWorkspace {...chat} />
+            ) : activePage === "computer" ? (
+              <ComputerControlPanel {...computer} />
+            ) : activePage === "tasks" ? (
+              <AgentTasksPage {...tasks} />
+            ) : (
+              <SecondaryPage page={activePage} {...secondary} />
+            )}
+          </div>
         ) : null}
       </div>
       <div
-        className="terminal-page-layer"
+        className={`terminal-page-layer${activePage === "terminal" ? " app-page-motion" : ""}`}
         style={{ display: activePage === "terminal" ? "flex" : "none" }}
       >
+        {/* Keep TerminalWorkspace mounted so switching pages preserves PTYs and scrollback. */}
         <TerminalWorkspace {...terminal} />
       </div>
     </main>
