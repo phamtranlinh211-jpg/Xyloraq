@@ -140,8 +140,16 @@ struct AgentObservationSnapshot {
 fn agent_click_role_is_allowlisted(control_type: &str) -> bool {
     matches!(
         control_type.trim().to_ascii_lowercase().as_str(),
-        "button" | "checkbox" | "check box" | "radiobutton" | "radio button"
-            | "menuitem" | "menu item" | "tabitem" | "tab item" | "hyperlink"
+        "button"
+            | "checkbox"
+            | "check box"
+            | "radiobutton"
+            | "radio button"
+            | "menuitem"
+            | "menu item"
+            | "tabitem"
+            | "tab item"
+            | "hyperlink"
     )
 }
 
@@ -208,7 +216,12 @@ fn agent_target_matches_current_item(
         || !item.enabled
         || !agent_click_role_is_allowlisted(&item.automation_control_type)
         || item.name.chars().take(160).collect::<String>() != target.name
-        || item.automation_control_type.chars().take(120).collect::<String>() != target.control_type
+        || item
+            .automation_control_type
+            .chars()
+            .take(120)
+            .collect::<String>()
+            != target.control_type
         || [item.left, item.top, item.right, item.bottom]
             != [target.left, target.top, target.right, target.bottom]
     {
@@ -1193,16 +1206,26 @@ fn validate_observed_agent_invoke(
     {
         return Err("The Agent UI observation is stale or no longer valid. Observe the desktop again before invoking a control.".to_string());
     }
-    let matches = snapshot.controls.iter().filter(|control| control.target == *target).count();
+    let matches = snapshot
+        .controls
+        .iter()
+        .filter(|control| control.target == *target)
+        .count();
     if matches != 1 {
-        return Err("The requested UI Automation target is not unique in the latest Agent observation.".to_string());
+        return Err(
+            "The requested UI Automation target is not unique in the latest Agent observation."
+                .to_string(),
+        );
     }
     if !agent_click_role_is_allowlisted(&target.control_type)
         || target.name.trim().is_empty()
         || target.right <= target.left
         || target.bottom <= target.top
     {
-        return Err("The requested UI Automation target is empty, unsupported or has invalid bounds.".to_string());
+        return Err(
+            "The requested UI Automation target is empty, unsupported or has invalid bounds."
+                .to_string(),
+        );
     }
     Ok(())
 }
@@ -1216,9 +1239,11 @@ fn invoke_ui_automation_control_impl(target: &AgentClickTarget) -> Result<(), St
     ensure_interactive_input_desktop()?;
     let automation = UIAutomation::new()
         .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
-    let root = automation.get_root_element()
-        .map_err(|error| format!("Could not inspect the desktop for the approved control: {error}"))?;
-    let walker = automation.get_control_view_walker()
+    let root = automation.get_root_element().map_err(|error| {
+        format!("Could not inspect the desktop for the approved control: {error}")
+    })?;
+    let walker = automation
+        .get_control_view_walker()
         .map_err(|error| format!("Could not create the UI Automation walker: {error}"))?;
     let mut matches = Vec::new();
     fn collect_matches(
@@ -1228,27 +1253,47 @@ fn invoke_ui_automation_control_impl(target: &AgentClickTarget) -> Result<(), St
         depth: usize,
         matches: &mut Vec<uiautomation::UIElement>,
     ) -> Result<(), String> {
-        if depth > MAX_TREE_DEPTH || matches.len() > 1 { return Ok(()); }
+        if depth > MAX_TREE_DEPTH || matches.len() > 1 {
+            return Ok(());
+        }
         let password = element.is_password().unwrap_or(true);
         let offscreen = element.is_offscreen().unwrap_or(true);
         let enabled = element.is_enabled().unwrap_or(false);
-        let name = element.get_name().unwrap_or_default().chars().take(160).collect::<String>();
-        let control_type = element.get_control_type()
+        let name = element
+            .get_name()
+            .unwrap_or_default()
+            .chars()
+            .take(160)
+            .collect::<String>();
+        let control_type = element
+            .get_control_type()
             .map(|value| format!("{value:?}"))
             .unwrap_or_default();
-        let bounds = element.get_bounding_rectangle().ok()
-            .map(|rect| [rect.get_left(), rect.get_top(), rect.get_right(), rect.get_bottom()]);
-        if !password && !offscreen && enabled
+        let bounds = element.get_bounding_rectangle().ok().map(|rect| {
+            [
+                rect.get_left(),
+                rect.get_top(),
+                rect.get_right(),
+                rect.get_bottom(),
+            ]
+        });
+        if !password
+            && !offscreen
+            && enabled
             && name == target.name
             && control_type.eq_ignore_ascii_case(&target.control_type)
             && bounds == Some([target.left, target.top, target.right, target.bottom])
         {
             matches.push(element.clone());
-            if matches.len() > 1 { return Ok(()); }
+            if matches.len() > 1 {
+                return Ok(());
+            }
         }
         for child in walker.get_children(element).unwrap_or_default() {
             collect_matches(walker, &child, target, depth + 1, matches)?;
-            if matches.len() > 1 { break; }
+            if matches.len() > 1 {
+                break;
+            }
         }
         Ok(())
     }
@@ -1258,23 +1303,40 @@ fn invoke_ui_automation_control_impl(target: &AgentClickTarget) -> Result<(), St
     }
     let element = &matches[0];
     match target.control_type.trim().to_ascii_lowercase().as_str() {
-        "button" | "menuitem" | "menu item" | "hyperlink" => element.get_pattern::<UIInvokePattern>()
+        "button" | "menuitem" | "menu item" | "hyperlink" => element
+            .get_pattern::<UIInvokePattern>()
             .and_then(|pattern| pattern.invoke())
-            .map_err(|error| format!("The control does not expose a usable Invoke pattern: {error}"))?,
-        "checkbox" | "check box" => element.get_pattern::<UITogglePattern>()
+            .map_err(|error| {
+                format!("The control does not expose a usable Invoke pattern: {error}")
+            })?,
+        "checkbox" | "check box" => element
+            .get_pattern::<UITogglePattern>()
             .and_then(|pattern| pattern.toggle())
-            .map_err(|error| format!("The checkbox does not expose a usable Toggle pattern: {error}"))?,
-        "radiobutton" | "radio button" | "tabitem" | "tab item" => element.get_pattern::<UISelectionItemPattern>()
+            .map_err(|error| {
+                format!("The checkbox does not expose a usable Toggle pattern: {error}")
+            })?,
+        "radiobutton" | "radio button" | "tabitem" | "tab item" => element
+            .get_pattern::<UISelectionItemPattern>()
             .and_then(|pattern| pattern.select())
-            .map_err(|error| format!("The control does not expose a usable SelectionItem pattern: {error}"))?,
-        _ => return Err("This UI Automation control type is not supported for independent invocation.".to_string()),
+            .map_err(|error| {
+                format!("The control does not expose a usable SelectionItem pattern: {error}")
+            })?,
+        _ => {
+            return Err(
+                "This UI Automation control type is not supported for independent invocation."
+                    .to_string(),
+            )
+        }
     }
     Ok(())
 }
 
 #[cfg(not(windows))]
 fn invoke_ui_automation_control_impl(_target: &AgentClickTarget) -> Result<(), String> {
-    Err("Independent UI Automation actions are available only in the Windows desktop build.".to_string())
+    Err(
+        "Independent UI Automation actions are available only in the Windows desktop build."
+            .to_string(),
+    )
 }
 
 /// Invokes an observed UI Automation control without moving the user's pointer
@@ -1288,16 +1350,28 @@ pub(crate) fn validate_agent_invoke_control(
     target: &AgentClickTarget,
 ) -> Result<(), String> {
     validate_control_generation(state, expected_generation)?;
-    if task_id.trim().is_empty() || task_id.len() > 80
-        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
     {
         return Err("Invalid Agent task ID for independent UI Automation.".to_string());
     }
-    let observations = state.agent_observations.lock()
+    let observations = state
+        .agent_observations
+        .lock()
         .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
-    let snapshot = observations.get(task_id)
-        .ok_or_else(|| "No fresh Agent observation is available. Request computer.observe first.".to_string())?;
-    validate_observed_agent_invoke(snapshot, expected_generation, observation_id, observation_captured_at, target)
+    let snapshot = observations.get(task_id).ok_or_else(|| {
+        "No fresh Agent observation is available. Request computer.observe first.".to_string()
+    })?;
+    validate_observed_agent_invoke(
+        snapshot,
+        expected_generation,
+        observation_id,
+        observation_captured_at,
+        target,
+    )
 }
 
 fn validate_observed_agent_value(
@@ -1321,7 +1395,12 @@ fn validate_observed_agent_value(
         || target.name.trim().is_empty()
         || target.right <= target.left
         || target.bottom <= target.top
-        || snapshot.controls.iter().filter(|control| control.target == *target).count() != 1
+        || snapshot
+            .controls
+            .iter()
+            .filter(|control| control.target == *target)
+            .count()
+            != 1
     {
         return Err("The requested edit control is not a unique, supported target in the latest observation.".to_string());
     }
@@ -1334,9 +1413,11 @@ fn set_ui_automation_value_impl(target: &AgentClickTarget, value: &str) -> Resul
     ensure_interactive_input_desktop()?;
     let automation = UIAutomation::new()
         .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
-    let root = automation.get_root_element()
-        .map_err(|error| format!("Could not inspect the desktop for the approved edit control: {error}"))?;
-    let walker = automation.get_control_view_walker()
+    let root = automation.get_root_element().map_err(|error| {
+        format!("Could not inspect the desktop for the approved edit control: {error}")
+    })?;
+    let walker = automation
+        .get_control_view_walker()
         .map_err(|error| format!("Could not create the UI Automation walker: {error}"))?;
     fn find_matches(
         walker: &uiautomation::UITreeWalker,
@@ -1345,23 +1426,42 @@ fn set_ui_automation_value_impl(target: &AgentClickTarget, value: &str) -> Resul
         depth: usize,
         matches: &mut Vec<uiautomation::UIElement>,
     ) -> Result<(), String> {
-        if depth > MAX_TREE_DEPTH || matches.len() > 1 { return Ok(()); }
-        let name = element.get_name().unwrap_or_default().chars().take(160).collect::<String>();
-        let bounds = element.get_bounding_rectangle().ok()
-            .map(|rect| [rect.get_left(), rect.get_top(), rect.get_right(), rect.get_bottom()]);
+        if depth > MAX_TREE_DEPTH || matches.len() > 1 {
+            return Ok(());
+        }
+        let name = element
+            .get_name()
+            .unwrap_or_default()
+            .chars()
+            .take(160)
+            .collect::<String>();
+        let bounds = element.get_bounding_rectangle().ok().map(|rect| {
+            [
+                rect.get_left(),
+                rect.get_top(),
+                rect.get_right(),
+                rect.get_bottom(),
+            ]
+        });
         if !element.is_password().unwrap_or(true)
             && !element.is_offscreen().unwrap_or(true)
             && element.is_enabled().unwrap_or(false)
             && name == target.name
-            && element.get_control_type().is_ok_and(|value| value == ControlType::Edit)
+            && element
+                .get_control_type()
+                .is_ok_and(|value| value == ControlType::Edit)
             && bounds == Some([target.left, target.top, target.right, target.bottom])
         {
             matches.push(element.clone());
-            if matches.len() > 1 { return Ok(()); }
+            if matches.len() > 1 {
+                return Ok(());
+            }
         }
         for child in walker.get_children(element).unwrap_or_default() {
             find_matches(walker, &child, target, depth + 1, matches)?;
-            if matches.len() > 1 { break; }
+            if matches.len() > 1 {
+                break;
+            }
         }
         Ok(())
     }
@@ -1370,19 +1470,24 @@ fn set_ui_automation_value_impl(target: &AgentClickTarget, value: &str) -> Resul
     if matches.len() != 1 {
         return Err("The approved edit control changed, disappeared or is ambiguous. Observe the desktop again.".to_string());
     }
-    let pattern = matches[0].get_pattern::<UIValuePattern>()
+    let pattern = matches[0]
+        .get_pattern::<UIValuePattern>()
         .map_err(|error| format!("The edit control does not expose a Value pattern: {error}"))?;
     if pattern.is_readonly().unwrap_or(true) {
         return Err("The selected edit control is read-only; no value was changed.".to_string());
     }
-    pattern.set_value(value)
-        .map_err(|error| format!("Windows UI Automation could not set the approved value: {error}"))?;
+    pattern.set_value(value).map_err(|error| {
+        format!("Windows UI Automation could not set the approved value: {error}")
+    })?;
     Ok(())
 }
 
 #[cfg(not(windows))]
 fn set_ui_automation_value_impl(_target: &AgentClickTarget, _value: &str) -> Result<(), String> {
-    Err("Independent UI Automation value entry is available only in the Windows desktop build.".to_string())
+    Err(
+        "Independent UI Automation value entry is available only in the Windows desktop build."
+            .to_string(),
+    )
 }
 
 pub(crate) fn validate_agent_set_value(
@@ -1395,19 +1500,31 @@ pub(crate) fn validate_agent_set_value(
     value: &str,
 ) -> Result<(), String> {
     validate_control_generation(state, expected_generation)?;
-    if task_id.trim().is_empty() || task_id.len() > 80
-        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
     {
         return Err("Invalid Agent task ID for UI Automation value entry.".to_string());
     }
     if value.len() > 8_192 || value.contains('\0') {
         return Err("The approved UI Automation value exceeds the 8 KiB limit or contains invalid characters.".to_string());
     }
-    let observations = state.agent_observations.lock()
+    let observations = state
+        .agent_observations
+        .lock()
         .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
-    let snapshot = observations.get(task_id)
-        .ok_or_else(|| "No fresh Agent observation is available. Request computer.observe first.".to_string())?;
-    validate_observed_agent_value(snapshot, expected_generation, observation_id, observation_captured_at, target)
+    let snapshot = observations.get(task_id).ok_or_else(|| {
+        "No fresh Agent observation is available. Request computer.observe first.".to_string()
+    })?;
+    validate_observed_agent_value(
+        snapshot,
+        expected_generation,
+        observation_id,
+        observation_captured_at,
+        target,
+    )
 }
 
 pub(crate) async fn agent_set_value(
@@ -1421,13 +1538,29 @@ pub(crate) async fn agent_set_value(
     value: String,
 ) -> Result<serde_json::Value, String> {
     validate_agent_set_value(
-        state, expected_generation, task_id, observation_id, observation_captured_at, &target, &value
+        state,
+        expected_generation,
+        task_id,
+        observation_id,
+        observation_captured_at,
+        &target,
+        &value,
     )?;
-    let mut observations = state.agent_observations.lock()
+    let mut observations = state
+        .agent_observations
+        .lock()
         .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
-    let snapshot = observations.get(task_id)
-        .ok_or_else(|| "The approved Agent observation is no longer available. Observe the desktop again.".to_string())?;
-    validate_observed_agent_value(snapshot, expected_generation, observation_id, observation_captured_at, &target)?;
+    let snapshot = observations.get(task_id).ok_or_else(|| {
+        "The approved Agent observation is no longer available. Observe the desktop again."
+            .to_string()
+    })?;
+    validate_observed_agent_value(
+        snapshot,
+        expected_generation,
+        observation_id,
+        observation_captured_at,
+        &target,
+    )?;
     observations.remove(task_id);
     drop(observations);
     diagnostics.track_async("computer", "agent_uia_set_value", async {
@@ -1466,18 +1599,30 @@ pub(crate) async fn agent_invoke_control(
     observation_captured_at: i64,
     target: AgentClickTarget,
 ) -> Result<serde_json::Value, String> {
-    if task_id.trim().is_empty() || task_id.len() > 80
-        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
     {
         return Err("Invalid Agent task ID for independent UI Automation.".to_string());
     }
     validate_control_generation(state, expected_generation)?;
     {
-        let mut observations = state.agent_observations.lock()
+        let mut observations = state
+            .agent_observations
+            .lock()
             .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
-        let snapshot = observations.get(task_id)
-            .ok_or_else(|| "No fresh Agent observation is available. Request computer.observe first.".to_string())?;
-        validate_observed_agent_invoke(snapshot, expected_generation, observation_id, observation_captured_at, &target)?;
+        let snapshot = observations.get(task_id).ok_or_else(|| {
+            "No fresh Agent observation is available. Request computer.observe first.".to_string()
+        })?;
+        validate_observed_agent_invoke(
+            snapshot,
+            expected_generation,
+            observation_id,
+            observation_captured_at,
+            &target,
+        )?;
         observations.remove(task_id);
     }
     diagnostics.track_async("computer", "agent_uia_invoke", async {
@@ -1545,39 +1690,77 @@ pub(crate) async fn agent_capture_desktop_for_vision(
     task_id: &str,
     expected_generation: u64,
 ) -> Result<DesktopObservation, String> {
-    if task_id.trim().is_empty() || task_id.len() > 80
-        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
     {
         return Err("Invalid Agent task ID for desktop vision capture.".to_string());
     }
     validate_control_generation(state, expected_generation)?;
-    diagnostics.track_async("computer", "agent_vision_capture", async {
-        let enabled = state.enabled.clone();
-        let stopped = state.stopped.clone();
-        let shutting_down = state.shutting_down.clone();
-        let generation = state.generation.clone();
-        let dispatch_gate = state.dispatch_gate.clone();
-        #[cfg(windows)]
-        {
-            let observation = tauri::async_runtime::spawn_blocking(move || {
-                let _operation_guard = acquire_dispatch_guard(
-                    &dispatch_gate, &enabled, &stopped, &shutting_down, &generation, expected_generation,
-                )?;
-                let screen = capture_screen_impl()?;
-                ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
-                let ui_tree = inspect_ui_tree_impl()?;
-                ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
-                ensure_capture_topology_current(&screen)?;
-                Ok::<DesktopObservation, String>(DesktopObservation { captured_at: now_ms(), screen, ui_tree })
-            }).await.map_err(|error| format!("Agent vision capture worker failed: {error}"))??;
-            Ok(observation)
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = (enabled, stopped, shutting_down, generation, dispatch_gate, expected_generation);
-            Err("Agent desktop vision capture is available only in the Windows desktop build.".to_string())
-        }
-    }).await
+    diagnostics
+        .track_async("computer", "agent_vision_capture", async {
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            let dispatch_gate = state.dispatch_gate.clone();
+            #[cfg(windows)]
+            {
+                let observation = tauri::async_runtime::spawn_blocking(move || {
+                    let _operation_guard = acquire_dispatch_guard(
+                        &dispatch_gate,
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let screen = capture_screen_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let ui_tree = inspect_ui_tree_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    ensure_capture_topology_current(&screen)?;
+                    Ok::<DesktopObservation, String>(DesktopObservation {
+                        captured_at: now_ms(),
+                        screen,
+                        ui_tree,
+                    })
+                })
+                .await
+                .map_err(|error| format!("Agent vision capture worker failed: {error}"))??;
+                Ok(observation)
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    dispatch_gate,
+                    expected_generation,
+                );
+                Err(
+                    "Agent desktop vision capture is available only in the Windows desktop build."
+                        .to_string(),
+                )
+            }
+        })
+        .await
 }
 
 /// Captures one paired Windows observation for the Agent, but deliberately
@@ -3267,21 +3450,33 @@ mod tests {
             }],
         };
         assert!(validate_observed_agent_invoke(
-            &snapshot, 7, &snapshot.observation_id, snapshot.captured_at, &target
-        ).is_ok());
+            &snapshot,
+            7,
+            &snapshot.observation_id,
+            snapshot.captured_at,
+            &target
+        )
+        .is_ok());
         assert!(validate_observed_agent_invoke(
-            &snapshot, 8, &snapshot.observation_id, snapshot.captured_at, &target
-        ).is_err());
+            &snapshot,
+            8,
+            &snapshot.observation_id,
+            snapshot.captured_at,
+            &target
+        )
+        .is_err());
         let duplicate = AgentObservationSnapshot {
-            controls: vec![
-                snapshot.controls[0].clone(),
-                snapshot.controls[0].clone(),
-            ],
+            controls: vec![snapshot.controls[0].clone(), snapshot.controls[0].clone()],
             ..snapshot.clone()
         };
         assert!(validate_observed_agent_invoke(
-            &duplicate, 7, &duplicate.observation_id, duplicate.captured_at, &target
-        ).is_err());
+            &duplicate,
+            7,
+            &duplicate.observation_id,
+            duplicate.captured_at,
+            &target
+        )
+        .is_err());
     }
 
     #[test]
@@ -3305,20 +3500,35 @@ mod tests {
             }],
         };
         assert!(validate_observed_agent_value(
-            &snapshot, 4, &snapshot.observation_id, snapshot.captured_at, &target
-        ).is_ok());
+            &snapshot,
+            4,
+            &snapshot.observation_id,
+            snapshot.captured_at,
+            &target
+        )
+        .is_ok());
         let mut unsupported = target.clone();
         unsupported.control_type = "Button".to_string();
         assert!(validate_observed_agent_value(
-            &snapshot, 4, &snapshot.observation_id, snapshot.captured_at, &unsupported
-        ).is_err());
+            &snapshot,
+            4,
+            &snapshot.observation_id,
+            snapshot.captured_at,
+            &unsupported
+        )
+        .is_err());
         let duplicate = AgentObservationSnapshot {
             controls: vec![snapshot.controls[0].clone(), snapshot.controls[0].clone()],
             ..snapshot.clone()
         };
         assert!(validate_observed_agent_value(
-            &duplicate, 4, &duplicate.observation_id, duplicate.captured_at, &target
-        ).is_err());
+            &duplicate,
+            4,
+            &duplicate.observation_id,
+            duplicate.captured_at,
+            &target
+        )
+        .is_err());
     }
 
     #[test]
