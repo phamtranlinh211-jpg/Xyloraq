@@ -502,7 +502,7 @@ export default function TerminalWorkspace({
   async function startSession() {
     if (!selectedProjectId || sessionBusy || sessionRestoreBusy || !runtimeReady) return;
     const previous = sessionRef.current;
-    const preservePrevious = previous?.status === "running";
+    const preservePrevious = previous !== null;
     setSessionBusy(true);
     setResult(null);
     setProposal(null);
@@ -520,13 +520,6 @@ export default function TerminalWorkspace({
 
     let created: TerminalSessionInfo | null = null;
     try {
-      if (previous && !preservePrevious) {
-        await invokeTyped(invoke, "close_terminal_session", { sessionId: previous.sessionId });
-        sessionRef.current = null;
-        sessionIdRef.current = null;
-        setSession(null);
-        setTerminalSessions((current) => current.filter((item) => item.sessionId !== previous.sessionId));
-      }
       const info = await invokeTyped(invoke, "create_terminal_session", {
         request: {
           projectId: selectedProjectId,
@@ -572,7 +565,7 @@ export default function TerminalWorkspace({
       sessionIdRef.current = info.sessionId;
       terminalRef.current?.focus();
     } catch (error) {
-      if (!created && previous && preservePrevious) {
+      if (!created && previous) {
         // The prior terminal was not cleared. Restore routing and replay any
         // output that arrived while the new session was being created.
         sessionRef.current = previous;
@@ -791,7 +784,7 @@ export default function TerminalWorkspace({
           <span>Subfolder</span>
           <input value={workingDirectory} onChange={(event: ChangeEvent<HTMLInputElement>) => setWorkingDirectory(event.target.value)} placeholder="Project root (optional)" disabled={sessionBusy || sessionRestoreBusy} />
         </label>
-        <button className="primary-button terminal-start-button" type="button" onClick={() => void startSession()} disabled={!runtimeReady || !selectedProjectId || sessionBusy || sessionRestoreBusy || terminalSessions.filter((item) => item.status === "running").length >= 3}>
+        <button className="primary-button terminal-start-button" type="button" onClick={() => void startSession()} disabled={!runtimeReady || !selectedProjectId || sessionBusy || sessionRestoreBusy || terminalSessions.filter((item) => item.status === "running" || item.status === "stopping").length >= 3}>
           {sessionBusy || sessionRestoreBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />}
           {sessionRestoreBusy ? "Reconnecting..." : sessionRunning ? "New terminal" : terminalSessions.some((item) => item.status === "running") ? "Start another" : "Start terminal"}
         </button>
