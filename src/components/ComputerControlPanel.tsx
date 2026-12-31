@@ -91,6 +91,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   const [analysisModel, setAnalysisModel] = useState("");
   const [analysisObjective, setAnalysisObjective] = useState("");
   const [analysisResult, setAnalysisResult] = useState("");
+  const activeVisionRequestRef = useRef<string | null>(null);
 
   const clearObservationData = useCallback(() => {
     // Ignore any capture/tree response that was still in flight when Stop or
@@ -184,12 +185,20 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     return { left: `${(px / capture.width) * 100}%`, top: `${(py / capture.height) * 100}%` };
   }, [capture, lastResult]);
 
+  async function cancelVisionRequest() {
+    const requestId = activeVisionRequestRef.current;
+    if (!requestId) return;
+    try { await invoke("cancel_provider_request", { requestId }); }
+    catch (error) { onToast("Could not signal vision request cancellation: " + errorMessage(error)); }
+  }
+
   async function toggleControl() {
     const controlEpoch = ++controlEpochRef.current;
     const statusEpoch = ++statusRequestRef.current;
     setBusy("toggle");
     try {
       if (!status) throw new Error("Computer Control status is not ready. Refresh and try again.");
+      if (status.enabled && !status.stopped) await cancelVisionRequest();
       const next = await invoke("computer_set_enabled", {
         enabled: !status.enabled || status.stopped,
         expectedGeneration: status.generation,
@@ -216,6 +225,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     preparedRef.current = null;
     setPrepared(null);
     try {
+      await cancelVisionRequest();
       const next = await invoke("computer_emergency_stop", {});
       if (controlEpoch === controlEpochRef.current && statusEpoch === statusRequestRef.current) setStatus(next);
       preparedRef.current = null;
@@ -435,12 +445,14 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
                 if (!account || !tree || !capture) return;
                 const epoch = observationEpochRef.current;
                 const controlEpoch = controlEpochRef.current;
+                const requestId = "desktop-vision-" + crypto.randomUUID();
+                activeVisionRequestRef.current = requestId;
                 setBusy("analyze");
                 setAnalysisResult("");
-                void invoke("computer_analyze_desktop_vision", { objective: analysisObjective.trim(), provider: account.provider, accountId: account.id, model: analysisModel, uiTree: tree, screenshotDataUrl: capture?.dataUrl ?? "" })
+                void invoke("computer_analyze_desktop_vision", { objective: analysisObjective.trim(), provider: account.provider, accountId: account.id, model: analysisModel, uiTree: tree, screenshotDataUrl: capture?.dataUrl ?? "", requestId })
                   .then((result) => { if (epoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) setAnalysisResult(result); })
-                  .catch((error) => { if (epoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) onToast(`Desktop analysis failed: ${errorMessage(error)}`); })
-                  .finally(() => setBusy(""));
+                  .catch((error) => { if (epoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) onToast("Desktop analysis failed: " + errorMessage(error)); })
+                  .finally(() => { if (activeVisionRequestRef.current === requestId) activeVisionRequestRef.current = null; setBusy(""); });
               }}>{busy === "analyze" ? "Analyzing…" : "Analyze desktop"}</button>
               {analysisResult && <div className="computer-analysis-result" role="region" aria-label="AI desktop analysis"><pre>{formatDesktopVisionAnalysis(analysisResult)}</pre>{(() => { try { const parsed = JSON.parse(analysisResult) as DesktopVisionAnalysisView; return parsed.proposed_actions?.length ? <div className="computer-proposal-list"><strong>Review proposed click targets</strong>{parsed.proposed_actions.map((action, index) => { const centerX = Math.round((action.bounds[0] + action.bounds[2]) / 2); const centerY = Math.round((action.bounds[1] + action.bounds[3]) / 2); return <div className="computer-proposal-item" key={action.target_name + "-" + index}><span><b>{action.target_name}</b><small>{action.reason} · {Math.round(action.confidence * 100)}% confidence · ({centerX}, {centerY})</small></span><button type="button" className="secondary-button" disabled={!canControl || busy !== "" || stopping || prepared !== null} onClick={() => { setKind("click"); setX(String(centerX)); setY(String(centerY)); onToast("Proposal copied into the manual action form. Review coordinates, then select Prepare for approval."); }}>Review in action form</button></div>; })}<small>Nothing is executed by selecting a proposal. Review the target and coordinates, prepare it, then explicitly approve the one-time action.</small></div> : null; } catch { return null; } })()}<small>AI analysis is advisory. No desktop action was executed.</small></div>}
               <small>The UI tree is sent to the selected provider for this request. Password/hidden-value labels are redacted. The screenshot and redacted UI tree are sent to the selected vision-capable provider for this request.</small>
