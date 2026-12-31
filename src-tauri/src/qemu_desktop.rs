@@ -238,7 +238,7 @@ impl QmpSession {
         Ok(())
     }
 
-    fn type_text(&self, value: &str) -> Result<(), String> {
+    fn type_text(&mut self, value: &str) -> Result<(), String> {
         let mut events = Vec::with_capacity(value.len() * 4);
         for character in value.chars() {
             let (qcode, shifted) = ascii_qcode(character)
@@ -252,12 +252,10 @@ impl QmpSession {
                 events.push(key_event("shift", false));
             }
         }
-        self.session.lock()
-            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
-            .send_key_events(events)
+        self.send_key_events(events)
     }
 
-    fn press_key(&self, key: &str) -> Result<(), String> {
+    fn press_key(&mut self, key: &str) -> Result<(), String> {
         let qcode = match key {
             "enter" => "ret",
             "tab" => "tab",
@@ -275,9 +273,7 @@ impl QmpSession {
             "space" => "spc",
             _ => return Err("Unsupported guest key. Allowed keys: enter, tab, escape, backspace, delete, arrows, home, end, pageup, pagedown and space.".into()),
         };
-        self.session.lock()
-            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
-            .send_key_events(vec![key_event(qcode, true), key_event(qcode, false)])
+        self.send_key_events(vec![key_event(qcode, true), key_event(qcode, false)])
     }
 
     fn send_key_events(&mut self, events: Vec<Value>) -> Result<(), String> {
