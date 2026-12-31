@@ -406,11 +406,7 @@ impl QemuDesktopState {
         width: u32,
         height: u32,
     ) -> Result<String, String> {
-        if task_id.trim().is_empty()
-            || task_id.len() > 128
-            || width == 0
-            || height == 0
-        {
+        if task_id.trim().is_empty() || task_id.len() > 128 || width == 0 || height == 0 {
             return Err("The isolated guest observation metadata is invalid.".into());
         }
         let current_desktop_id = self
