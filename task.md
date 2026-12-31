@@ -75,7 +75,7 @@
 - [x] Đợt 3.1 — Real Desktop AI implementation complete; Windows manual acceptance and final verification remain in Đợt 6.
 - [ ] Đợt 3.2 — AI Mouse Runtime độc lập.
 - [ ] Đợt 3.3 — AI Mouse Viewer.
-- [~] Đợt 3.4 — Security & Isolation (đang triển khai source).
+- [x] Đợt 3.4 — Security & Isolation (source implementation hoàn tất; Windows acceptance để ở Đợt 6).
 - [ ] Đợt 3.5 — Agent Integration.
 - [ ] Đợt 4 — Integrated Terminal + Git Workspace.
 - [ ] Đợt 5 — Animation System toàn ứng dụng.
@@ -3982,7 +3982,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Rà soát source-only liên kết backend → IPC → viewer → CSS và task tracker: 24/24 invariant checks đạt; đây là kiểm tra cấu trúc source, không thay thế compile hoặc Windows runtime acceptance.
 - [!] Không chạy frontend typecheck, Cargo fmt/compile, test, build hoặc CI; các việc xác minh thực thi vẫn được giữ ở Đợt 6.
 
-## Phase 3.4 — Security & Isolation (source implementation đang triển khai)
+## Phase 3.4 — Security & Isolation (source implementation complete)
 
 - [x] Thêm Windows input-desktop guard: chỉ cho capture, UI Automation và input khi active input desktop đọc được tên `Default`; lỗi truy vấn hoặc desktop khác đều fail closed. Handle desktop được đóng tự động; không bật cross-account hook và không chuyển desktop.
 - [x] Kiểm tra lại input desktop trước/sau capture, trước/sau UIA inspection, cuối paired observation và ngay trước từng native input dispatch/text batch.
@@ -3998,6 +3998,6 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Tách helper exit latch idempotent; `shutdown_for_exit` phải bật latch, tăng generation và disable/stopped trước khi thử dọn pending/runtime registry bằng `try_lock`.
 - [x] Thêm Rust unit-test source cho tên desktop, visible window station, integrity RID, exact foreground PID, exact pointer HWND+PID, stale Stop/re-enable runtime, queued-job shutdown latch và tính idempotent của exit latch. Chỉ viết source; không thực thi test.
 - [x] Thêm `scripts/check-computer-security.mjs` với source contracts cho desktop/token/target/dispatch boundaries và 19 unsafe mutation fixtures; đăng ký lệnh package để chạy thủ công, chưa thực thi checker hay fixtures.
-- [ ] Tiếp tục source review các race về process/window identity, session/window-station và luồng shutdown/Stop; bổ sung source-contract guard cùng unsafe fixtures trước khi đóng Phase 3.4.
+- [x] Source review cuối cho process/window identity, session/window-station, shutdown/Stop và queued jobs: 21/21 invariant checks đạt; đã có 19 unsafe mutation fixtures trong checker. Chỉ rà soát nội dung source, không thực thi checker hoặc fixtures.
 - [ ] Windows acceptance cho secure desktop, UAC/elevated target, standard/elevated Xyloraq, quyền truy cập process token, focus changes, Emergency Stop và forced shutdown được giữ ở Đợt 6. Không chạy test/build/CI ở giai đoạn này.
 
