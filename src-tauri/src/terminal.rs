@@ -113,8 +113,9 @@ impl TerminalOutputHistory {
             return sequence_start;
         }
 
-        // Keep complete PTY read chunks wherever possible so replay never starts
-        // in the middle of a UTF-8 sequence or ANSI escape code.
+        // Retain complete PTY read chunks rather than cutting arbitrary bytes
+        // from their front. A native read boundary can still split UTF-8 or ANSI
+        // sequences, but replay does not introduce additional mid-chunk cuts.
         let excess = chunk.len().saturating_sub(MAX_REPLAY_OUTPUT_BYTES);
         let retained = &chunk[excess..];
         self.chunks.push_back(TerminalOutputChunk {
@@ -669,7 +670,6 @@ fn create_session_sync(
                                 data_base64: None,
                                 message: Some("Terminal output reached the 32 MiB safety limit. The session will be stopped.".to_string()),
                                 exit_code: None,
-
                                 sequence_start: None,
                             });
                             break;
@@ -684,7 +684,6 @@ fn create_session_sync(
                                     data_base64: None,
                                     message: Some("Terminal replay buffer became unavailable; the session will be stopped.".to_string()),
                                     exit_code: None,
-
                                     sequence_start: None,
                                 });
                                 break;
@@ -706,7 +705,6 @@ fn create_session_sync(
                             data_base64: None,
                             message: Some(format!("Terminal output stream ended: {error}")),
                             exit_code: None,
-
                             sequence_start: None,
                         });
                         break;
@@ -761,7 +759,6 @@ fn create_session_sync(
                             data_base64: None,
                             message: Some("Terminal session reached its maximum lifetime and is being stopped.".to_string()),
                             exit_code: None,
-
                             sequence_start: None,
                         });
                     }
@@ -781,7 +778,6 @@ fn create_session_sync(
                                     data_base64: None,
                                     message: Some(format!("Could not stop terminal process tree; cleanup will be retried: {error}")),
                                     exit_code: None,
-
                                     sequence_start: None,
                                 });
                             }
@@ -803,7 +799,6 @@ fn create_session_sync(
                                 data_base64: None,
                                 message: Some("Terminal process status became unavailable; cleanup will be attempted.".to_string()),
                                 exit_code: None,
-
                                 sequence_start: None,
                             });
                         }
@@ -834,7 +829,6 @@ fn create_session_sync(
                                         data_base64: None,
                                         message: Some(format!("Shell exited but descendant cleanup failed: {error}")),
                                         exit_code: None,
-
                                         sequence_start: None,
                                     });
                                 }
@@ -857,7 +851,6 @@ fn create_session_sync(
                                 data_base64: None,
                                 message: Some(format!("Could not read terminal process status; cleanup will be attempted: {error}")),
                                 exit_code: None,
-
                                 sequence_start: None,
                             });
                         }
