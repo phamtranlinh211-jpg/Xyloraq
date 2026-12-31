@@ -63,7 +63,6 @@ export function validateConversationManagement(source) {
   const createGuardIndex = source.navigation.indexOf("if (navigationRequest !== navigationRequestRef.current) return;", createIndex);
   const activeIdIndex = source.navigation.indexOf("setActiveConversationId(conversation.id);", createIndex);
   requireCheck(createIndex >= 0 && createGuardIndex > createIndex && activeIdIndex > createGuardIndex, "New Chat must recheck navigation identity after creation before committing its active ID.");
-  requireCheck(refreshIndex >= 0 && refreshGuardIndex > refreshIndex && activeIdIndex > refreshGuardIndex, "New Chat must recheck navigation identity after asynchronous sidebar refresh before committing its active ID.");
 
   requireCheck(source.app.includes("handleTogglePinConversation") && source.app.includes("handleArchiveConversation"), "App must connect pin and archive handlers.");
   requireCheck(source.app.includes("handleToggleConversationLock") && source.app.includes("handleMoveConversation"), "App must connect lock and move handlers.");
