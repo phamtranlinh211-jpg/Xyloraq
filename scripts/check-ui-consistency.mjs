@@ -1778,12 +1778,12 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && nativeAgent.includes('"name": "terminal.read_output"')
     && nativeAgent.includes('"requiresApproval": true'),
     'Agent must expose task-scoped interactive PTY creation and approval-gated shell input.');
-  requireCheck(source.nativeTerminal.includes('agent_task_id')
-    && source.nativeTerminal.includes('create_agent_terminal_session')
-    && source.nativeTerminal.includes('write_agent_terminal_input')
-    && source.nativeTerminal.includes('snapshot_from')
-    && source.nativeTerminal.includes('xyloraq-agent-terminal')
-    && source.nativeTerminal.includes('stop_agent_task_sessions'),
+  requireCheck(nativeTerminal.includes('agent_task_id')
+    && nativeTerminal.includes('create_agent_terminal_session')
+    && nativeTerminal.includes('write_agent_terminal_input')
+    && nativeTerminal.includes('snapshot_from')
+    && nativeTerminal.includes('xyloraq-agent-terminal')
+    && nativeTerminal.includes('stop_agent_task_sessions'),
     'Agent PTY sessions must be task-owned, replayable, streamed and stopped with their task.');
   requireCheck(agentChatPanel.includes('formatApprovalDetails')
     && agentChatPanel.includes('terminal.write_input')
