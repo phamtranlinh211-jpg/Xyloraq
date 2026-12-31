@@ -209,20 +209,22 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     return () => { disposed = true; unlistenHandlers.forEach((handler) => handler()); };
   }, [taskId, runtimeReady, onToast]);
 
-  async function captureIsolatedVm(): Promise<boolean> {
+  async function captureIsolatedVm(): Promise<{ captured: boolean; agentReady: boolean }> {
     try {
       const frame = await invokeTyped(invoke, "computer_vm_capture", {});
       setVmPreview(frame.dataUrl);
       setVmDimensions({ width: frame.width, height: frame.height });
       setVmRunning(true);
-      return true;
+      const agentReady = await enableAgentComputerTools().catch(() => false);
+      return { captured: true, agentReady };
     } catch (error) {
       setVmPreview(null);
       setVmDimensions(null);
       const status = await invokeTyped(invoke, "computer_vm_status", {}).catch(() => null);
       setVmRunning(status?.running ?? false);
+      setVmAgentReady(false);
       onToast("Could not capture the isolated guest screen: " + errorText(error));
-      return false;
+      return { captured: false, agentReady: false };
     }
   }
 
@@ -233,12 +235,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       if (!current) return;
       setVmRunning(status.running);
       if (status.running) {
-        const computerStatus = await invokeTyped(invoke, "computer_get_status", {}).catch(() => null);
-        setVmAgentReady(Boolean(computerStatus?.enabled && !computerStatus.stopped));
-        const frame = await invokeTyped(invoke, "computer_vm_capture", {});
+        await captureIsolatedVm();
         if (!current) return;
-        setVmPreview(frame.dataUrl);
-        setVmDimensions({ width: frame.width, height: frame.height });
       }
     }).catch(() => undefined);
     return () => { current = false; };
@@ -279,9 +277,9 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         cpuCount: 4,
       });
       setVmRunning(true);
-      if (await captureIsolatedVm()) {
-        const agentReady = await enableAgentComputerTools().catch(() => false);
-        onToast(agentReady
+      const capture = await captureIsolatedVm();
+      if (capture.captured) {
+        onToast(capture.agentReady
           ? "The isolated QEMU desktop started. Agent guest tools are ready; each action still requires approval."
           : "The isolated QEMU desktop started, but Agent tools could not be enabled. Check Computer Control status and restart Xyloraq if it was emergency-stopped.");
       }
