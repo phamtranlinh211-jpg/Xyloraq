@@ -3963,7 +3963,8 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Nâng cấp desktop preview thành viewer có zoom từ 50% đến 250%, reset zoom và vùng viewport cuộn độc lập.
 - [x] Vẽ UI Automation bounds trực tiếp trên screenshot của cùng một paired desktop observation; không ghép tree và screenshot từ hai lần capture khác nhau.
-- [x] Overlay hỗ trợ chọn element bằng chuột và bàn phím, hiển thị trạng thái selected và tên/control type.
+- [x] Overlay hỗ trợ chọn element bằng chuột và bàn phím, hiển thị trạng thái selected và nhãn trực tiếp trên bounds đang chọn.
+- [x] Inspector của element đang chọn hiển thị control type, name, class, Automation ID, enabled state và bounds gốc; tâm bounds được đưa vào form click để review.
 - [x] Chọn element sẽ đưa tâm bounds đã cắt theo virtual desktop origin vào form click để người dùng xem lại trước khi Prepare/Approve; không tự thực thi input.
 - [x] UI tree rows liên kết ngược với overlay; phần tử offscreen, ngoài screenshot, password hoặc hidden-value bị disable/ẩn khỏi overlay.
 - [x] Reset selected element khi bắt đầu capture/inspect/observe mới và khi Stop/Disable; zoom reset theo observation mới.
