@@ -2212,39 +2212,9 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
     vec![
         json!({
             "name": "computer.observe",
-            "description": "Request one Windows desktop observation. This always pauses for explicit user approval. The approved result contains only bounded visible UI labels, control types, bounds and display geometry; screenshot pixels and password/hidden-field values are excluded. It includes a task-scoped observationId for a single click, valid for 60 seconds. The labels and coordinates enter Agent history and may be sent to the selected model on a later Agent turn.",
+            "description": "Request one Windows desktop observation. This always pauses for explicit user approval. The approved result contains only bounded visible UI labels, control types, bounds and display geometry; screenshot pixels and password/hidden-field values are excluded. It includes a task-scoped observationId for a single click, valid for 60 seconds. The labels and coordinates enter Agent history and may be sent to the selected model on a later Agent turn. No pointer or keyboard action is offered until an isolated input backend is ready.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
-        }),
-        json!({
-            "name": "computer.click",
-            "description": "Request one left or right click on an exact clickTarget returned by the latest approved computer.observe for this task. Include its observationId (single-use, valid for 60 seconds) and capturedAt, exact name/controlType/bounds and approved center x/y. This pauses for explicit approval; Windows rechecks the exact enabled visible control immediately before input. No typing, keypress, scroll, drag or repeated action is available.",
-            "requiresApproval": true,
-            "inputSchema": {
-                "type":"object",
-                "properties":{
-                    "x":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
-                    "y":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
-                    "button":{"type":"string","enum":["left","right"]},
-                    "observationId":{"type":"string","minLength":36,"maxLength":36},
-                    "observationCapturedAt":{"type":"integer","minimum":0},
-                    "target":{
-                        "type":"object",
-                        "properties":{
-                            "name":{"type":"string","minLength":1,"maxLength":160},
-                            "controlType":{"type":"string","minLength":1,"maxLength":120},
-                            "left":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
-                            "top":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
-                            "right":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
-                            "bottom":{"type":"integer","minimum":-2147483648,"maximum":2147483647}
-                        },
-                        "required":["name","controlType","left","top","right","bottom"],
-                        "additionalProperties":false
-                    }
-                },
-                "required":["x","y","button","observationId","observationCapturedAt","target"],
-                "additionalProperties":false
-            }
         }),
     ]
 }
