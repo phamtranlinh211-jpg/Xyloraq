@@ -3405,7 +3405,7 @@ pub(crate) async fn execute_project_tool_for_database(
     let tool_name = execution.tool_name.clone();
     let arguments_json = execution.arguments_json.clone();
     let worker_result = tauri::async_runtime::spawn_blocking(move || {
-        execute_tool_sync(&root_path, &project_id, &tool_name, &arguments_json)
+        execute_tool_sync_with_project(&root_path, &project_id, &tool_name, &arguments_json)
     })
     .await;
     let result = match worker_result {
@@ -5430,6 +5430,14 @@ where
 }
 
 fn execute_tool_sync(
+    root_path: &str,
+    tool_name: &str,
+    arguments_json: &str,
+) -> Result<Value, String> {
+    execute_tool_sync_with_project(root_path, "", tool_name, arguments_json)
+}
+
+fn execute_tool_sync_with_project(
     root_path: &str,
     project_id: &str,
     tool_name: &str,
