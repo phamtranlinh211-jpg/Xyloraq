@@ -23,6 +23,7 @@ const MAX_TREE_DEPTH: usize = 4;
 const MAX_SCREEN_PIXELS: u64 = 10_000_000;
 const MAX_AGENT_OBSERVATIONS: usize = 16;
 const MAX_AGENT_OBSERVED_CONTROLS: usize = 80;
+const AGENT_OBSERVATION_TTL: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 pub struct ComputerState {
@@ -116,6 +117,7 @@ struct AgentObservedControl {
 
 #[derive(Debug, Clone)]
 struct AgentObservationSnapshot {
+    observation_id: String,
     captured_at: i64,
     generation: u64,
     controls: Vec<AgentObservedControl>,
@@ -149,13 +151,20 @@ fn clipped_click_center(
 fn validate_observed_agent_click(
     snapshot: &AgentObservationSnapshot,
     expected_generation: u64,
+    observation_id: &str,
     observation_captured_at: i64,
     target: &AgentClickTarget,
     x: i32,
     y: i32,
 ) -> Result<(), String> {
-    if snapshot.generation != expected_generation || snapshot.captured_at != observation_captured_at {
-        return Err("The Agent desktop observation is stale. Request a fresh approved observation before proposing a click.".to_string());
+    if snapshot.generation != expected_generation
+        || snapshot.observation_id != observation_id
+        || snapshot.captured_at != observation_captured_at
+        || observation_id.len() != 36
+        || now_ms().saturating_sub(snapshot.captured_at) < 0
+        || now_ms().saturating_sub(snapshot.captured_at) > AGENT_OBSERVATION_TTL.as_millis() as i64
+    {
+        return Err("The Agent desktop observation is stale or no longer valid. Request a fresh approved observation before proposing a click.".to_string());
     }
     let observed = snapshot.controls.iter().find(|control| control.target == *target)
         .ok_or_else(|| "The click target was not one of the enabled interactive controls in the approved Agent observation.".to_string())?;
@@ -1072,6 +1081,7 @@ pub(crate) fn validate_agent_click(
     state: &ComputerState,
     expected_generation: u64,
     task_id: &str,
+    observation_id: &str,
     observation_captured_at: i64,
     x: i32,
     y: i32,
@@ -1099,7 +1109,7 @@ pub(crate) fn validate_agent_click(
             .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
         let snapshot = observations.get(task_id)
             .ok_or_else(|| "No approved desktop observation is available for this Agent task. Request computer.observe first.".to_string())?;
-        validate_observed_agent_click(snapshot, expected_generation, observation_captured_at, target, x, y)?;
+        validate_observed_agent_click(snapshot, expected_generation, observation_id, observation_captured_at, target, x, y)?;
     }
     let action = ComputerAction {
         kind: "click".to_string(),
@@ -1123,6 +1133,7 @@ fn consume_agent_observation_for_click(
     state: &ComputerState,
     expected_generation: u64,
     task_id: &str,
+    observation_id: &str,
     observation_captured_at: i64,
     target: &AgentClickTarget,
     x: i32,
@@ -1132,7 +1143,7 @@ fn consume_agent_observation_for_click(
         .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
     let snapshot = observations.get(task_id)
         .ok_or_else(|| "The approved Agent observation is no longer available. Observe the desktop again.".to_string())?;
-    validate_observed_agent_click(snapshot, expected_generation, observation_captured_at, target, x, y)?;
+    validate_observed_agent_click(snapshot, expected_generation, observation_id, observation_captured_at, target, x, y)?;
     observations.remove(task_id);
     Ok(())
 }
@@ -1263,7 +1274,9 @@ pub(crate) async fn agent_observe_desktop(
                     }
 
                     let captured_at = ui_tree.captured_at;
+                    let observation_id = Uuid::new_v4().to_string();
                     let snapshot = AgentObservationSnapshot {
+                        observation_id: observation_id.clone(),
                         captured_at,
                         generation: expected_generation,
                         controls: observed_controls,
@@ -1282,6 +1295,7 @@ pub(crate) async fn agent_observe_desktop(
                         observations.insert(task_id.clone(), snapshot);
                     }
                     Ok::<serde_json::Value, String>(serde_json::json!({
+                        "observationId": observation_id,
                         "capturedAt": captured_at,
                         "desktop": {
                             "width": screen.width,
@@ -1337,6 +1351,7 @@ pub(crate) async fn agent_click(
     diagnostics: &DiagnosticsLogState,
     expected_generation: u64,
     task_id: &str,
+    observation_id: &str,
     observation_captured_at: i64,
     x: i32,
     y: i32,
@@ -1349,6 +1364,7 @@ pub(crate) async fn agent_click(
                 state,
                 expected_generation,
                 task_id,
+                observation_id,
                 observation_captured_at,
                 x,
                 y,
@@ -1359,6 +1375,7 @@ pub(crate) async fn agent_click(
                 state,
                 expected_generation,
                 task_id,
+                observation_id,
                 observation_captured_at,
                 &target,
                 x,
