@@ -118,6 +118,30 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     } finally { setScanning(false); setScreenScanConsent(false); }
   }
 
+  async function generatePlanAndStart() {
+    if (!detail || busy) return;
+    const model = models.find((item) => item.key === selectedModel);
+    if (!model) { onToast("Select a connected model before generating the Agent plan."); return; }
+    setBusy(true);
+    try {
+      await invokeTyped(invoke, "generate_agent_plan", {
+        taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
+      });
+      const started = await invokeTyped(invoke, "start_agent_run", {
+        taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
+      });
+      setRun({
+        id: started.runId, taskId: detail.task.id, status: started.status,
+        currentTurn: 0, actionsCompleted: 0, maxActions: started.maxActions,
+        message: "Agent run started.", updatedAt: Date.now(),
+      });
+      await refresh(detail.task.id);
+    } catch (error) {
+      onToast("Could not generate or start the Agent plan: " + errorText(error));
+      await refresh(detail.task.id).catch(() => undefined);
+    } finally { setBusy(false); }
+  }
+
   async function continueAgent() {
     if (!detail || busy) return;
     const model = models.find((item) => item.key === selectedModel);
@@ -207,6 +231,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         <div className="agent-chat-controls">
           <button type="button" disabled={busy || scanning || disabled} onClick={() => void scanDesktop()}>{scanning ? <LoaderCircle size={14} className="spin" /> : <ScanEye size={14} />} Scan screen</button>
           {detail.task.status === "paused" && <button type="button" disabled={busy || disabled} onClick={() => void resumeTask()}>Resume task</button>}
+          {!active && detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) && <button type="button" disabled={busy || disabled} onClick={() => void generatePlanAndStart()}><Play size={14} /> Generate plan &amp; run</button>}
           {!active && ["ready", "running"].includes(detail.task.status)
             && detail.steps.some((step) => ["pending", "running"].includes(step.status))
             && !detail.approvals.some((approval) => approval.status === "pending")
