@@ -1234,3 +1234,11 @@ The existing auto-growing composer, real attachment chips and grouped workspace 
 
 
 **P7.3 source-guard follow-up (30/12/2026):** the UI/source checker now protects the compact 27 px message-action toolbar and requires its role-specific group labels in the rendered Chat source. The self-test fixture mirrors the new toolbar, with a negative case for a missing group name.
+
+
+### AI Mouse Viewer — 3.3 source boundary (31/12/2026)
+
+The Computer Control page now exposes a separate desktop-viewer dialog over the same user-requested, in-memory ScreenCapture result. The viewer provides fit/actual-size zoom, a bounded 50–200% scale range, virtual-desktop coordinate readout, and an explicit point-picking mode. Coordinate picking only updates the existing X/Y fields; it cannot prepare or approve an action. Last-dispatched and selected points are visual annotations only.
+
+This remains a one-time local snapshot, not a live desktop stream. Capture is still initiated by the user from Computer Control, and observation is cleared when the control session is disabled or emergency-stopped. Do not add periodic/background capture or provider transmission without a separate reviewed consent and privacy design. Native WebView2 focus, scaling, keyboard and multi-monitor acceptance remains deferred to the consolidated final validation pass.
+
