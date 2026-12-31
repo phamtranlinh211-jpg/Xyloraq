@@ -1488,7 +1488,7 @@
 .computer-viewer-zoom-value { min-width: 44px; color: var(--text-faint); font-size: var(--type-metadata); text-align: center; font-variant-numeric: tabular-nums; }
 .computer-viewer-canvas { display: flex; min-height: 0; flex: 1 1 auto; background: #0b0d12; }
 .computer-viewer-image-scroll { width: 100%; min-height: 0; overflow: auto; padding: 14px; }
-.computer-viewer-stage { position: relative; max-width: none; margin: 0 auto; overflow: hidden; border: 1px solid rgba(255,255,255,.15); border-radius: 4px; background: #111; line-height: 0; user-select: none; }
+.computer-viewer-stage { box-sizing: content-box; position: relative; max-width: none; margin: 0 auto; overflow: hidden; border: 1px solid rgba(255,255,255,.15); border-radius: 4px; background: #111; line-height: 0; user-select: none; }
 .computer-viewer-stage.is-picking { cursor: crosshair; }
 .computer-viewer-stage img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 .computer-viewer-marker { position: absolute; z-index: 2; display: block; width: 23px; height: 23px; transform: translate(-50%,-50%); border: 2px solid #fff; border-radius: 50%; pointer-events: none; }
