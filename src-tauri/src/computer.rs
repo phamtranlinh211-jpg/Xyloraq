@@ -206,9 +206,9 @@ fn agent_target_matches_current_item(
         || item.password
         || item.value_hidden
         || !item.enabled
-        || !agent_click_role_is_allowlisted(&item.control_type)
+        || !agent_click_role_is_allowlisted(&item.automation_control_type)
         || item.name.chars().take(160).collect::<String>() != target.name
-        || item.control_type.chars().take(120).collect::<String>() != target.control_type
+        || item.automation_control_type.chars().take(120).collect::<String>() != target.control_type
         || [item.left, item.top, item.right, item.bottom]
             != [target.left, target.top, target.right, target.bottom]
     {
