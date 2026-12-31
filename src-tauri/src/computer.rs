@@ -292,6 +292,7 @@ pub struct UiElementSummary {
     pub depth: usize,
     pub name: String,
     pub control_type: String,
+    pub automation_control_type: String,
     pub class_name: String,
     pub automation_id: String,
     pub left: i32,
