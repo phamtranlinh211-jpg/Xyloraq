@@ -1032,6 +1032,61 @@ pub fn desktop_bounds_contain(_rect: [i32; 4]) -> bool {
 }
 
 #[cfg(windows)]
+struct InputDesktopGuard(windows_sys::Win32::System::StationsAndDesktops::HDESK);
+
+#[cfg(windows)]
+impl Drop for InputDesktopGuard {
+    fn drop(&mut self) {
+        use windows_sys::Win32::System::StationsAndDesktops::CloseDesktop;
+        // SAFETY: OpenInputDesktop returned this uniquely-owned handle and this
+        // guard closes it exactly once after the input desktop name was read.
+        unsafe { CloseDesktop(self.0) };
+    }
+}
+
+#[cfg(windows)]
+fn ensure_interactive_input_desktop() -> Result<(), String> {
+    use windows_sys::Win32::System::StationsAndDesktops::{
+        GetUserObjectInformationW, OpenInputDesktop, DESKTOP_READOBJECTS, UOI_NAME,
+    };
+
+    // OpenInputDesktop without DF_ALLOWOTHERACCOUNTHOOK keeps this probe
+    // read-only and does not opt the process into cross-account hooks.
+    // SAFETY: no pointer arguments are supplied; the returned handle is owned
+    // by InputDesktopGuard and closed on every return path.
+    let desktop = unsafe { OpenInputDesktop(0, 0, DESKTOP_READOBJECTS) };
+    if desktop.is_null() {
+        return Err("Computer Control cannot verify the active input desktop. Capture and input are blocked until the normal interactive desktop is available.".to_string());
+    }
+    let _desktop_guard = InputDesktopGuard(desktop);
+    let mut name = [0u16; 128];
+    let mut required = 0u32;
+    // SAFETY: name is a writable, fixed-size UTF-16 buffer; its byte capacity
+    // is supplied exactly and required receives the optional output length.
+    let read = unsafe {
+        GetUserObjectInformationW(
+            desktop,
+            UOI_NAME,
+            name.as_mut_ptr().cast(),
+            (name.len() * std::mem::size_of::<u16>()) as u32,
+            &mut required,
+        )
+    };
+    if read == 0 || required == 0 || required as usize > name.len() * 2 {
+        return Err("Computer Control could not read the active input desktop identity. Capture and input are blocked.".to_string());
+    }
+    let end = name.iter().position(|unit| *unit == 0).unwrap_or(name.len());
+    let desktop_name = String::from_utf16_lossy(&name[..end]);
+    if !desktop_name.eq_ignore_ascii_case("Default") {
+        return Err(format!(
+            "Computer Control is isolated from the '{}' desktop. UAC, lock-screen and other non-default desktops cannot be captured or controlled.",
+            desktop_name
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
 fn virtual_screen_bounds() -> Result<(i32, i32, i32, i32), String> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
@@ -1235,6 +1290,7 @@ fn enumerate_display_monitors(
 
 #[cfg(windows)]
 fn ensure_capture_topology_current(capture: &ScreenCapture) -> Result<(), String> {
+    ensure_interactive_input_desktop()?;
     let width = i32::try_from(capture.width)
         .map_err(|_| "The captured virtual desktop width is outside the supported coordinate range.".to_string())?;
     let height = i32::try_from(capture.height)
@@ -1254,6 +1310,7 @@ fn ensure_capture_topology_current(capture: &ScreenCapture) -> Result<(), String
 #[cfg(windows)]
 fn capture_screen_impl() -> Result<ScreenCapture, String> {
     use uiautomation::screenshots::Screenshot;
+    ensure_interactive_input_desktop()?;
     // Record the monitor topology before capture. If Windows changes display
     // geometry while the image is being taken, reject the snapshot instead of
     // attaching monitor coordinates that may not describe its pixels.
@@ -1269,6 +1326,7 @@ fn capture_screen_impl() -> Result<ScreenCapture, String> {
     }
     let screenshot = Screenshot::capture_desktop()
         .map_err(|error| format!("Could not capture the desktop: {error}"))?;
+    ensure_interactive_input_desktop()?;
     let width = screenshot.width();
     let height = screenshot.height();
     let pixels = (width as u64).saturating_mul(height as u64);
@@ -1306,6 +1364,7 @@ fn capture_screen_impl() -> Result<ScreenCapture, String> {
 #[cfg(windows)]
 fn inspect_ui_tree_impl() -> Result<UiTreeSnapshot, String> {
     use uiautomation::UIAutomation;
+    ensure_interactive_input_desktop()?;
     let automation = UIAutomation::new()
         .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
     let root = automation
@@ -1316,6 +1375,7 @@ fn inspect_ui_tree_impl() -> Result<UiTreeSnapshot, String> {
         .map_err(|error| format!("Could not create the UI tree walker: {error}"))?;
     let mut items = Vec::new();
     collect_ui_items(&walker, &root, 0, &mut items)?;
+    ensure_interactive_input_desktop()?;
     let truncated = items.len() >= MAX_TREE_ITEMS;
     Ok(UiTreeSnapshot {
         captured_at: now_ms(),
