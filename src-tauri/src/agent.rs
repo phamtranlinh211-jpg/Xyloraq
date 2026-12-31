@@ -2238,13 +2238,6 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
                 "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80},"data":{"type":"string","minLength":1,"maxLength":32768}},"required":["sessionId","data"],"additionalProperties":false}
             }));
         }
-        #[cfg(windows)]
-        tools.push(json!({
-            "name": "terminal.run_command",
-            "description": "Run one PowerShell command in the project directory. Always requires explicit user approval. Output is bounded, execution is time-limited, and the process tree is contained in a Windows Job Object.",
-            "requiresApproval": true,
-            "inputSchema": {"type":"object","properties":{"command":{"type":"string","minLength":1,"maxLength":8192},"timeoutSeconds":{"type":"integer","minimum":1,"maximum":120}},"required":["command"],"additionalProperties":false}
-        }));
         tools.push(json!({
             "name": "workspace.create_directory",
             "description": "Create a new directory inside the project. Never merges with or replaces an existing entry and always requires user approval.",
