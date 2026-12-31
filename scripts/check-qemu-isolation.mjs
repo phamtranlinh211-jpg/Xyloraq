@@ -68,6 +68,34 @@ function validate(source) {
     "Approved Agent vision must analyze the isolated guest framebuffer whenever the VM is active.",
   );
   requireCheck(
+    ["computer.guest_click", "computer.guest_type_text", "computer.guest_press_key"]
+      .every((name) => source.agent.includes('"name": "' + name + '"') && source.agent.includes('"' + name + '" =>')),
+    "The Agent must expose explicit guest click, text and key actions through its approved tool execution path.",
+  );
+  requireCheck(
+    source.agent.includes("guestObservationId")
+      && source.agent.includes("guestObservationCapturedAt")
+      && source.agent.includes("qemu_state.issue_observation")
+      && source.agent.includes("qemu_state.click_for_task")
+      && source.agent.includes("qemu_state.type_text_for_task")
+      && source.agent.includes("qemu_state.press_key_for_task"),
+    "Guest actions must be bound to fresh task-scoped observations and routed only through QMP.",
+  );
+  requireCheck(
+    source.qemu.includes("struct GuestObservation")
+      && source.qemu.includes("item.task_id != task_id")
+      && source.qemu.includes("item.desktop_id != desktop.id")
+      && source.qemu.includes("Duration::from_secs(60)")
+      && source.qemu.includes("observations.remove(observation_id)"),
+    "Guest observation tokens must be task-bound, VM-instance-bound, expiring and single-use.",
+  );
+  requireCheck(
+    source.agent.includes('"requiresApproval": true')
+      && source.agent.includes('"hostInputFallback":false')
+      && source.qemu.includes('self.execute("input-send-event"'),
+    "Guest input must be approval-gated, report no host fallback, and dispatch through QMP.",
+  );
+  requireCheck(
     source.chat.includes("computer_vm_start")
       && source.chat.includes("computer_vm_capture")
       && source.chat.includes("computer_vm_stop")
@@ -92,6 +120,8 @@ if (process.argv.includes("--self-test")) {
     ["enable QEMU user networking", { ...source, qemu: source.qemu.replace('.arg("none")', '.arg("user")') }],
     ["persist guest disk writes", { ...source, qemu: source.qemu.replace('.arg("-snapshot")', '') }],
     ["route guest input through host SendInput", { ...source, qemu: source.qemu.replace('"input-send-event"', 'SendInput()') }],
+    ["remove VM instance binding", { ...source, qemu: source.qemu.replace("item.desktop_id != desktop.id", "false") }],
+    ["remove task-scoped guest observation", { ...source, qemu: source.qemu.replace("item.task_id != task_id", "false") }],
     ["remove guest coordinate bounds", { ...source, qemu: source.qemu.replace("if x >= frame.width || y >= frame.height", "if false") }],
     ["remove screenshot pixel limits", { ...source, qemu: source.qemu.replaceAll("MAX_FRAME_PIXELS", "UNBOUNDED_PIXELS") }],
     ["remove the typed VM start command", { ...source, commands: source.commands.replace("computer_vm_start:", "computer_vm_boot:") }],
