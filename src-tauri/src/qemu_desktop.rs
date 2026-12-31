@@ -236,6 +236,36 @@ impl QmpSession {
         ])
     }
 
+    fn scroll(&mut self, x: u32, y: u32, delta_x: i32, delta_y: i32) -> Result<(), String> {
+        if !(-10..=10).contains(&delta_x) || !(-10..=10).contains(&delta_y)
+            || (delta_x == 0 && delta_y == 0)
+        {
+            return Err("Guest scroll must be between 1 and 10 wheel steps on either axis.".into());
+        }
+        let frame = self.capture_frame()?;
+        if x >= frame.width || y >= frame.height {
+            return Err("The requested scroll point is outside the isolated guest display.".into());
+        }
+        let abs_x =
+            ((u64::from(x) * 32767) / u64::from(frame.width.saturating_sub(1).max(1))) as i32;
+        let abs_y =
+            ((u64::from(y) * 32767) / u64::from(frame.height.saturating_sub(1).max(1))) as i32;
+        let mut events = vec![
+            json!({ "type": "abs", "data": { "axis": "x", "value": abs_x } }),
+            json!({ "type": "abs", "data": { "axis": "y", "value": abs_y } }),
+        ];
+        for (button, steps) in [
+            (if delta_y < 0 { "wheel-up" } else { "wheel-down" }, delta_y.unsigned_abs()),
+            (if delta_x < 0 { "wheel-left" } else { "wheel-right" }, delta_x.unsigned_abs()),
+        ] {
+            for _ in 0..steps {
+                events.push(json!({ "type": "btn", "data": { "down": true, "button": button } }));
+                events.push(json!({ "type": "btn", "data": { "down": false, "button": button } }));
+            }
+        }
+        self.dispatch_input_events(events)
+    }
+
     fn type_text(&mut self, value: &str) -> Result<(), String> {
         let mut events = Vec::with_capacity(value.len() * 4);
         for character in value.chars() {
@@ -424,6 +454,27 @@ impl QemuDesktopState {
         tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, button))
             .await
             .map_err(|error| format!("Isolated guest input worker failed: {error}"))?
+    }
+
+    pub(crate) async fn scroll_for_task(
+        &self,
+        task_id: &str,
+        observation_id: &str,
+        captured_at: i64,
+        x: u32,
+        y: u32,
+        delta_x: i32,
+        delta_y: i32,
+    ) -> Result<(), String> {
+        if !(-10..=10).contains(&delta_x) || !(-10..=10).contains(&delta_y)
+            || (delta_x == 0 && delta_y == 0)
+        {
+            return Err("Guest scroll must be between 1 and 10 wheel steps on either axis.".into());
+        }
+        let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || desktop.scroll(x, y, delta_x, delta_y))
+            .await
+            .map_err(|error| format!("Isolated guest scroll worker failed: {error}"))?
     }
 
     pub(crate) async fn type_text_for_task(
@@ -694,6 +745,13 @@ impl QemuDesktop {
             .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
             .click(x, y, button)
+    }
+
+    pub(crate) fn scroll(&self, x: u32, y: u32, delta_x: i32, delta_y: i32) -> Result<(), String> {
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .scroll(x, y, delta_x, delta_y)
     }
 
     pub(crate) fn type_text(&self, value: &str) -> Result<(), String> {
