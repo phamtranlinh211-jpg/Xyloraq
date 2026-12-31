@@ -52,6 +52,10 @@ impl MouseRuntimeSnapshot {
     }
 }
 
+fn runtime_job_may_start(cancelled: bool, shutting_down: bool) -> bool {
+    !cancelled && !shutting_down
+}
+
 struct RuntimeMetrics {
     stopping: AtomicBool,
     queued: AtomicUsize,
@@ -165,14 +169,21 @@ impl MouseRuntime {
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
         let cancellation_token = Arc::clone(&cancelled);
+        let shutdown_latch = Arc::clone(&self.shutdown_latch);
         let metrics = Arc::clone(&self.metrics);
         let job = RuntimeJob {
             id: job_id,
             operation: Box::new(move || {
                 metrics.queued.fetch_sub(1, Ordering::SeqCst);
-                let result = if cancellation_token.load(Ordering::SeqCst) {
+                let is_cancelled = cancellation_token.load(Ordering::SeqCst);
+                let is_shutting_down = shutdown_latch.load(Ordering::SeqCst);
+                let result = if !runtime_job_may_start(is_cancelled, is_shutting_down) {
                     metrics.cancelled.fetch_add(1, Ordering::SeqCst);
-                    Err("The mouse runtime job was cancelled before dispatch.".to_string())
+                    Err(if is_shutting_down {
+                        "The application shutdown latch cancelled this mouse runtime job before its operation started.".to_string()
+                    } else {
+                        "The mouse runtime job was cancelled before dispatch.".to_string()
+                    })
                 } else {
                     catch_unwind(AssertUnwindSafe(operation))
                         .map_err(|_| "The mouse runtime isolated an unexpected worker panic.".to_string())
@@ -368,4 +379,18 @@ fn worker_loop(
     metrics.queued.store(0, Ordering::SeqCst);
     metrics.worker_alive.store(false, Ordering::SeqCst);
     metrics.stopping.store(true, Ordering::SeqCst);
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::runtime_job_may_start;
+
+    #[test]
+    fn queued_job_never_starts_after_shutdown_latch() {
+        assert!(runtime_job_may_start(false, false));
+        assert!(!runtime_job_may_start(true, false));
+        assert!(!runtime_job_may_start(false, true));
+        assert!(!runtime_job_may_start(true, true));
+    }
 }
