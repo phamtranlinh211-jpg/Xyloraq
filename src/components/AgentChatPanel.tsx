@@ -109,6 +109,12 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [aiFocus, setAiFocus] = useState<{ name: string; controlType: string; left: number; top: number; right: number; bottom: number } | null>(null);
   const [screenScanConsent, setScreenScanConsent] = useState(false);
   const [terminalOutput, setTerminalOutput] = useState("");
+  const [vmExecutablePath, setVmExecutablePath] = useState("");
+  const [vmDiskImagePath, setVmDiskImagePath] = useState("");
+  const [vmRunning, setVmRunning] = useState(false);
+  const [vmPreview, setVmPreview] = useState<string | null>(null);
+  const [vmDimensions, setVmDimensions] = useState<{ width: number; height: number } | null>(null);
+  const [vmBusy, setVmBusy] = useState(false);
   const terminalStreamsRef = useRef(new Map<string, { sequence: number; decoder: TextDecoder }>());
 
   async function refresh(id: string) {
@@ -194,6 +200,48 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       .catch((error) => onToast("Could not subscribe to AI focus marker events: " + errorText(error)));
     return () => { disposed = true; unlistenHandlers.forEach((handler) => handler()); };
   }, [taskId, runtimeReady, onToast]);
+
+  async function captureIsolatedVm() {
+    const frame = await invokeTyped(invoke, "computer_vm_capture", {});
+    setVmPreview(frame.dataUrl);
+    setVmDimensions({ width: frame.width, height: frame.height });
+    setVmRunning(true);
+  }
+
+  async function startIsolatedVm() {
+    if (!vmExecutablePath.trim() || !vmDiskImagePath.trim()) {
+      onToast("Enter the QEMU executable path and a prepared QCOW2 guest disk path.");
+      return;
+    }
+    setVmBusy(true);
+    try {
+      await invokeTyped(invoke, "computer_vm_start", {
+        executablePath: vmExecutablePath.trim(),
+        diskImagePath: vmDiskImagePath.trim(),
+        memoryMib: 4096,
+        cpuCount: 4,
+      });
+      setVmRunning(true);
+      await captureIsolatedVm();
+      onToast("The isolated QEMU desktop started. Its guest input and display are separate from your Windows desktop.");
+    } catch (error) {
+      onToast("Could not start isolated QEMU desktop: " + errorText(error));
+      const status = await invokeTyped(invoke, "computer_vm_status", {}).catch(() => null);
+      setVmRunning(status?.running ?? false);
+    } finally { setVmBusy(false); }
+  }
+
+  async function stopIsolatedVm() {
+    setVmBusy(true);
+    try {
+      await invokeTyped(invoke, "computer_vm_stop", {});
+      setVmRunning(false);
+      setVmPreview(null);
+      setVmDimensions(null);
+    } catch (error) {
+      onToast("Could not stop isolated QEMU desktop: " + errorText(error));
+    } finally { setVmBusy(false); }
+  }
 
   async function scanDesktop() {
     const model = models.find((item) => item.key === selectedModel);
@@ -383,6 +431,23 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
           <div><button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, true, approval.toolExecutionId)}>Approve</button>
             <button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, false, approval.toolExecutionId)}>Reject</button></div>
         </div>)}
+        <div className="agent-chat-isolated-vm">
+          <div className="agent-chat-isolated-vm-heading">
+            <strong>Isolated VM desktop</strong>
+            <span data-running={vmRunning}>{vmRunning ? "Guest running" : "Not started"}</span>
+          </div>
+          <p>Separate QEMU guest display and input channel. No virtual network is attached; disk writes use a temporary snapshot and are discarded when the VM stops. Agent input integration is the next step.</p>
+          <label>QEMU executable path<input value={vmExecutablePath} onChange={(event) => setVmExecutablePath(event.target.value)} placeholder="C:\\Program Files\\qemu\\qemu-system-x86_64.exe" disabled={vmRunning || vmBusy} /></label>
+          <label>Prepared QCOW2 guest disk<input value={vmDiskImagePath} onChange={(event) => setVmDiskImagePath(event.target.value)} placeholder="D:\\VMs\\Windows-guest.qcow2" disabled={vmRunning || vmBusy} /></label>
+          <div className="agent-chat-isolated-vm-actions">
+            {!vmRunning
+              ? <button type="button" disabled={vmBusy || disabled} onClick={() => void startIsolatedVm()}>{vmBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />} Start isolated VM</button>
+              : <><button type="button" disabled={vmBusy || disabled} onClick={() => void captureIsolatedVm()}><ScanEye size={14} /> Refresh guest screen</button><button type="button" disabled={vmBusy} onClick={() => void stopIsolatedVm()}><CircleStop size={14} /> Stop VM</button></>}
+          </div>
+          {vmPreview && <div className="agent-chat-isolated-vm-preview" style={vmDimensions ? { aspectRatio: `${vmDimensions.width} / ${vmDimensions.height}` } : undefined}>
+            <img src={vmPreview} alt="Isolated QEMU guest screen preview" />
+          </div>}
+        </div>
         {screenPreview && <div className="agent-chat-screen-preview" style={screenDimensions ? { aspectRatio: `${screenDimensions.width} / ${screenDimensions.height}`, width: `${Math.round(280 * screenDimensions.width / screenDimensions.height)}px`, maxWidth: "100%" } : undefined}>
           <img src={screenPreview} alt="Captured desktop preview for Agent observation" />
           {aiFocus && screenDimensions && <svg className="agent-chat-focus-overlay" viewBox={`${screenDimensions.originX} ${screenDimensions.originY} ${screenDimensions.width} ${screenDimensions.height}`} preserveAspectRatio="none" aria-label={`AI focus marker on ${aiFocus.name}`}>
