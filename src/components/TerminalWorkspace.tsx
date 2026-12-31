@@ -276,7 +276,11 @@ export default function TerminalWorkspace({
       const sessionId = sessionIdRef.current;
       if (!sessionId || sessionRef.current?.status !== "running") return;
       inputQueueRef.current = inputQueueRef.current
-        .then(() => invokeTyped(invoke, "write_terminal_input", { sessionId, data }))
+        .then(async () => {
+          const listenerReady = await terminalEventListenerReadyRef.current;
+          if (!listenerReady) throw new Error("The native terminal event stream is unavailable; input was not sent.");
+          await invokeTyped(invoke, "write_terminal_input", { sessionId, data });
+        })
         .catch((error: unknown) => onToast(`Terminal input failed: ${errorText(error)}`));
     });
 
