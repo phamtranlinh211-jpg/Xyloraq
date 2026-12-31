@@ -34,8 +34,10 @@ pub struct ComputerState {
     shutting_down: Arc<AtomicBool>,
     pending: Arc<Mutex<HashMap<String, PendingAction>>>,
     // Agent observations are in-memory, task-scoped capabilities. They are
-    // invalidated on control transitions and consumed by one approved click.
+    // invalidated on control transitions. Input dispatch remains disabled until
+    // a genuinely isolated backend is registered; host SendInput is not allowed.
     agent_observations: Arc<Mutex<HashMap<String, AgentObservationSnapshot>>>,
+    isolated_input_ready: AtomicBool,
     mouse_runtime: Mutex<Option<Arc<crate::mouse_runtime::MouseRuntime>>>,
     // A read guard protects every native computer operation (input dispatch,
     // screenshot capture and UI inspection). Stop takes the write guard, so it
@@ -74,6 +76,14 @@ fn get_mouse_runtime(
 
 fn computer_control_is_inactive(enabled: bool, stopped: bool, shutting_down: bool) -> bool {
     !enabled || stopped || shutting_down
+}
+
+fn ensure_isolated_input_ready(state: &ComputerState) -> Result<(), String> {
+    if state.isolated_input_ready.load(Ordering::Acquire) {
+        Ok(())
+    } else {
+        Err("AI mouse and keyboard dispatch is disabled until an isolated input backend is ready. The user's interactive desktop will not receive synthetic input.".to_string())
+    }
 }
 
 fn stop_mouse_runtime(state: &ComputerState) {
@@ -1408,6 +1418,7 @@ pub(crate) async fn agent_click(
 ) -> Result<serde_json::Value, String> {
     diagnostics
         .track_async("computer", "agent_approved_click", async {
+            ensure_isolated_input_ready(state)?;
             validate_agent_click(
                 state,
                 expected_generation,
@@ -1528,6 +1539,7 @@ pub async fn computer_approve_action(
 ) -> Result<ComputerActionResult, String> {
     diagnostics
         .track_async("computer", "approved_input", async {
+            ensure_isolated_input_ready(&state)?;
             ensure_enabled(&state)?;
             if action_id.is_empty() || action_id.len() > 64 {
                 return Err("Invalid prepared action ID.".to_string());
@@ -3549,6 +3561,7 @@ mod tests {
         assert!(!state.enabled.load(Ordering::SeqCst));
         assert!(!state.stopped.load(Ordering::SeqCst));
         assert!(!state.shutting_down.load(Ordering::SeqCst));
+        assert!(!state.isolated_input_ready.load(Ordering::SeqCst));
         assert!(state.pending.lock().unwrap().is_empty());
         assert_eq!(state.generation.load(Ordering::SeqCst), 0);
     }
