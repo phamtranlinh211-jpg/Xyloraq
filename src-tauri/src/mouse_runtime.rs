@@ -93,10 +93,24 @@ impl MouseRuntime {
             last_submitted_job_id: AtomicU64::new(0),
         });
         let worker_metrics = Arc::clone(&metrics);
+        let supervisor_metrics = Arc::clone(&metrics);
         let worker_shutdown_latch = Arc::clone(&shutdown_latch);
         let spawn_result = thread::Builder::new()
             .name("xyloraq-mouse-runtime".to_string())
-            .spawn(move || worker_loop(receiver, worker_metrics, worker_shutdown_latch));
+            .spawn(move || {
+                // Keep the worker-health contract truthful even if an
+                // unexpected panic escapes the per-job isolation boundary.
+                let result = catch_unwind(AssertUnwindSafe(|| {
+                    worker_loop(receiver, worker_metrics, worker_shutdown_latch)
+                }));
+                if result.is_err() {
+                    supervisor_metrics.queued.store(0, Ordering::SeqCst);
+                    supervisor_metrics.active.store(0, Ordering::SeqCst);
+                    supervisor_metrics.active_job_id.store(0, Ordering::SeqCst);
+                    supervisor_metrics.stopping.store(true, Ordering::SeqCst);
+                    supervisor_metrics.worker_alive.store(false, Ordering::SeqCst);
+                }
+            });
         if let Err(error) = spawn_result {
             metrics.worker_alive.store(false, Ordering::SeqCst);
             return Err(format!("Could not start the dedicated mouse runtime: {error}"));
