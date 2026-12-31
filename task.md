@@ -72,7 +72,7 @@
 
 - [ ] Đợt 1 — Conversation Management.
 - [ ] Đợt 2 — Agent + File Operations.
-- [ ] Đợt 3.1 — Real Desktop AI.
+- [x] Đợt 3.1 — Real Desktop AI implementation complete; Windows manual acceptance and final verification remain in Đợt 6.
 - [ ] Đợt 3.2 — AI Mouse Runtime độc lập.
 - [ ] Đợt 3.3 — AI Mouse Viewer.
 - [ ] Đợt 3.4 — Security & Isolation.
@@ -3869,7 +3869,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 ### Chưa hoàn tất / acceptance gate
 - [x] Kết nối observation với mô hình AI bằng vision request đa provider; phân tích ảnh desktop + UI tree và đề xuất click có kiểm chứng để người dùng duyệt thủ công.
-- [ ] Xác minh UI tree và ảnh có thể lệch nhẹ về thời điểm vì Windows không cung cấp một transaction snapshot chung cho hai API; timestamp chung biểu thị cùng lượt lease, không khẳng định cùng một frame vật lý.
+- [x] Ghi nhận giới hạn nền tảng: Windows UI Automation và desktop capture không cung cấp transaction snapshot chung; ảnh và UI tree được ghép trong cùng operation lease nhưng có thể lệch nhẹ về thời điểm. Không tuyên bố đây là cùng một physical frame; tiếp tục hiển thị timestamp và uncertainty để người dùng nhận biết.
 - [ ] Kiểm tra tương tác thực tế trên Windows, DPI/đa màn hình, quyền UI Automation và Emergency Stop.
 - [ ] Không chạy test/build/CI trong giai đoạn triển khai; dồn vào đợt kiểm tra tổng thể 6 theo yêu cầu.
 
@@ -3899,6 +3899,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Validate the structured JSON response at the backend, enforce output bounds/confidence ranges, and render typed analysis fields in the UI. Backend validation also caps `visible_app`, every uncertainty/safety note, and rejects empty or invalid-bounds relevant controls.
 - [x] Vision response parsing now rejects provider output above 64 KiB, applies `deny_unknown_fields` to the complete analysis/control/action schema, and enforces a 64 KiB normalized result ceiling.
 - [x] Capture, Inspect UI, and Observe desktop invalidate prior snapshot data at operation start; failed refreshes cannot leave stale screenshot/tree data visible as the latest observation.
+- [x] Vision schema is strict (`deny_unknown_fields`), provider output is capped before parsing at 64 KiB, normalized output is capped at 64 KiB, and action proposals are rechecked against current virtual-desktop bounds.
 - [x] Register each in-flight desktop vision request in the shared provider cancellation registry; `cancel_provider_request` cancels the token and drops the provider future, aborting its in-flight HTTP work. Early Stop signals are retained as bounded request-ID tombstones so cancellation is not lost before command registration.
 - [x] Computer Control sends a unique request ID and signals cancellation before disabling the runtime or invoking Emergency Stop; the global emergency-stop event path and component unmount also cancel in-flight vision work. Stale observation/control epochs still prevent late results from publishing.
 - [ ] Windows manual acceptance, tests, build and CI remain deferred to the final comprehensive verification pass; none were run for this increment.
