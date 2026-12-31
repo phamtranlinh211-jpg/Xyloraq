@@ -426,11 +426,11 @@ export default function ChatWorkspace({
                   ref={actionMenuButtonRef}
                   type="button"
                   className={`composer-icon-button ${actionMenuOpen ? "selector-open" : ""}`}
-                  aria-label="Open workspace actions"
+                  aria-label="Add to chat"
                   aria-haspopup="menu"
                   aria-expanded={actionMenuOpen}
-                  aria-controls="xyloraq-workspace-action-menu"
-                  title={isImportingAttachments ? "Adding files to prompt…" : "Import local files or open a workspace tool"}
+                  aria-controls="xyloraq-add-to-chat-menu"
+                  title={isImportingAttachments ? "Adding files to prompt…" : "Add files, Library context or connected apps"}
                   disabled={isImportingAttachments || conversationReadOnly}
                   onClick={() => {
                     setActionMenuOpen((open) => !open);
@@ -443,10 +443,10 @@ export default function ChatWorkspace({
                 {actionMenuOpen && (
                   <div
                     ref={actionMenuRef}
-                    id="xyloraq-workspace-action-menu"
+                    id="xyloraq-add-to-chat-menu"
                     className="popover-menu composer-action-menu"
                     role="menu"
-                    aria-label="Workspace actions"
+                    aria-label="Add to chat"
                     onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
                       if (event.key === "Escape") {
                         event.preventDefault();
