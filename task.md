@@ -3895,7 +3895,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Prompt asks the model to cross-check screenshot pixels with accessibility metadata, distinguish direct visual observations from UI-tree labels, and return a JSON-shaped analysis with uncertainty and safety notes.
 - [x] Computer Control now filters to models explicitly advertising vision capability and submits the paired screenshot + UI tree to the selected model.
 - [!] Provider/model catalogs can advertise vision even where a particular deployment or compatible endpoint rejects image input; provider errors are surfaced without fallback to text-only analysis.
-- [ ] Validate structured JSON response at the backend and render typed fields rather than raw provider text.
+- [x] Validate the structured JSON response at the backend, enforce output bounds/confidence ranges, and render typed analysis fields in the UI.
 - [ ] Add cancellation support for in-flight vision requests and ensure Stop invalidates/aborts network work, not only stale UI publication.
-- [ ] Review screenshot size/encoding against actual Windows capture formats and add bounded downscaling when necessary.
+- [x] Confirmed Windows capture produces BMP; added bounded BMP-to-PNG conversion with a 1920px long-edge preview for provider vision requests.
 - [ ] Windows manual acceptance, tests, build and CI remain deferred to the final comprehensive verification pass; none were run in this increment.
