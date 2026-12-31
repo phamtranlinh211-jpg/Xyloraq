@@ -510,7 +510,7 @@ async fn computer_analyze_ui_tree(
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 struct DesktopVisionControl {
     name: String,
     bounds: Option<[i32; 4]>,
@@ -518,7 +518,7 @@ struct DesktopVisionControl {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 struct DesktopVisionActionProposal {
     kind: String,
     target_name: String,
@@ -528,7 +528,7 @@ struct DesktopVisionActionProposal {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 struct DesktopVisionAnalysis {
     situation: String,
     visible_app: Option<String>,
@@ -541,6 +541,10 @@ struct DesktopVisionAnalysis {
 }
 
 fn parse_desktop_vision_analysis(raw: &str) -> Result<String, String> {
+    // Reject oversized provider output before parsing or allocating nested values.
+    if raw.len() > 64 * 1024 {
+        return Err("The vision model response exceeds the 64 KiB output limit. Try a shorter objective.".to_string());
+    }
     let trimmed = raw.trim();
     let candidate = if let Some(inner) = trimmed.strip_prefix("```json") {
         inner.trim().strip_suffix("```").unwrap_or(inner.trim()).trim()
@@ -584,7 +588,12 @@ fn parse_desktop_vision_analysis(raw: &str) -> Result<String, String> {
     {
         return Err("The vision model returned analysis outside Xyloraq's output safety limits.".to_string());
     }
-    serde_json::to_string(&parsed).map_err(|_| "Could not serialize the desktop vision analysis.".to_string())
+    let normalized = serde_json::to_string(&parsed)
+        .map_err(|_| "Could not serialize the desktop vision analysis.".to_string())?;
+    if normalized.len() > 64 * 1024 {
+        return Err("The structured desktop analysis exceeds the 64 KiB output limit.".to_string());
+    }
+    Ok(normalized)
 }
 
 #[tauri::command]
