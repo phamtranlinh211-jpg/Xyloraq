@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::{FromRow, Row};
-use tauri::{Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -3092,20 +3092,25 @@ async fn cancel_unstarted_approved_tool(
 
 #[tauri::command]
 pub async fn execute_project_tool(
+    app: AppHandle,
     db: State<'_, DatabaseState>,
     mcp_state: State<'_, crate::mcp::McpState>,
     computer_state: State<'_, crate::computer::ComputerState>,
+    terminal_state: State<'_, crate::terminal::TerminalState>,
     diagnostics: State<'_, DiagnosticsLogState>,
     execution_id: String,
 ) -> Result<ToolExecutionResult, String> {
-    execute_project_tool_for_database(&db, &mcp_state, &computer_state, &diagnostics, execution_id)
-        .await
+    execute_project_tool_for_database(
+        &app, &db, &mcp_state, &computer_state, &terminal_state, &diagnostics, execution_id
+    ).await
 }
 
 pub(crate) async fn execute_project_tool_for_database(
+    app: &AppHandle,
     db: &DatabaseState,
     mcp_state: &crate::mcp::McpState,
     computer_state: &crate::computer::ComputerState,
+    terminal_state: &crate::terminal::TerminalState,
     diagnostics: &DiagnosticsLogState,
     execution_id: String,
 ) -> Result<ToolExecutionResult, String> {
@@ -3149,6 +3154,8 @@ pub(crate) async fn execute_project_tool_for_database(
             | "workspace.delete_entry"
             | "workspace.restore_entry"
             | "terminal.run_command"
+            | "terminal.create_session"
+            | "terminal.write_input"
     );
     if !is_mcp_call
         && !is_computer_call
@@ -3454,6 +3461,81 @@ pub(crate) async fn execute_project_tool_for_database(
                 status: "unknown".to_string(),
                 result: None,
                 error_message: Some("Computer Control returned, but the Agent execution journal was no longer running when the result was committed. Verify the desktop before proposing another action.".to_string()),
+            });
+        }
+        return Ok(ToolExecutionResult {
+            execution_id,
+            status,
+            result: result_json.and_then(|raw| serde_json::from_str(&raw).ok()),
+            error_message,
+        });
+    }
+
+    if execution.tool_name.starts_with("terminal.") && execution.tool_name != "terminal.run_command" {
+        let result: Result<Value, String> = match execution.tool_name.as_str() {
+            "terminal.create_session" => {
+                if serde_json::from_str::<Value>(&execution.arguments_json).ok().is_some_and(|value| value.as_object().is_some_and(|object| object.is_empty())) {
+                    crate::terminal::create_agent_terminal_session(
+                        app.clone(), db, terminal_state, &execution.project_id, &execution.task_id
+                    ).await.and_then(|info| serde_json::to_value(info).map_err(|error| format!("Could not encode Agent PTY session: {error}")))
+                } else {
+                    Err("Agent terminal session creation does not accept arguments.".to_string())
+                }
+            }
+            "terminal.write_input" => {
+                let args: TerminalWriteInputArgs = serde_json::from_str(&execution.arguments_json)
+                    .map_err(|error| format!("Invalid Agent terminal input: {error}"))?;
+                crate::terminal::write_agent_terminal_input(
+                    terminal_state, &execution.task_id, &args.session_id, &args.data
+                ).map(|()| json!({"sessionId":args.session_id,"accepted":true}))
+            }
+            "terminal.read_output" => {
+                let args: TerminalReadOutputArgs = serde_json::from_str(&execution.arguments_json)
+                    .map_err(|error| format!("Invalid Agent terminal output request: {error}"))?;
+                crate::terminal::read_agent_terminal_output(
+                    terminal_state, &execution.task_id, &args.session_id, args.from_sequence
+                ).and_then(|snapshot| serde_json::to_value(snapshot).map_err(|error| format!("Could not encode Agent terminal output: {error}")))
+            }
+            "terminal.resize_session" => {
+                let args: TerminalResizeArgs = serde_json::from_str(&execution.arguments_json)
+                    .map_err(|error| format!("Invalid Agent terminal resize request: {error}"))?;
+                crate::terminal::resize_agent_terminal_session(
+                    terminal_state, &execution.task_id, &args.session_id, args.cols, args.rows
+                ).map(|()| json!({"sessionId":args.session_id,"resized":true}))
+            }
+            "terminal.stop_session" => {
+                let args: TerminalStopArgs = serde_json::from_str(&execution.arguments_json)
+                    .map_err(|error| format!("Invalid Agent terminal stop request: {error}"))?;
+                crate::terminal::stop_agent_terminal_session(
+                    terminal_state, &execution.task_id, &args.session_id
+                ).map(|stopped| json!({"sessionId":args.session_id,"stopped":stopped}))
+            }
+            _ => Err("Unsupported Agent terminal operation.".to_string()),
+        };
+        let (status, result_json, error_message, step_status, summary) = match result {
+            Ok(value) => {
+                let raw = serde_json::to_string(&value).map_err(|error| format!("Could not serialize Agent terminal result: {error}"))?;
+                let summary = match execution.tool_name.as_str() {
+                    "terminal.create_session" => "Agent interactive PowerShell PTY session is ready.".to_string(),
+                    "terminal.write_input" => "Approved input was written to the Agent PTY; output is streamed separately.".to_string(),
+                    "terminal.read_output" => "Agent PTY output history was read.".to_string(),
+                    "terminal.resize_session" => "Agent PTY dimensions were updated.".to_string(),
+                    "terminal.stop_session" => "Agent PTY session stop was requested.".to_string(),
+                    _ => "Agent terminal operation completed.".to_string(),
+                };
+                ("succeeded".to_string(), Some(raw), None, "running".to_string(), summary)
+            }
+            Err(error) => ("failed".to_string(), None, Some(error.clone()), "running".to_string(), error),
+        };
+        let saved = finalize_tool_execution(
+            pool, &execution_id, &status, result_json.as_deref(), error_message.as_deref(), &step_status, &summary
+        ).await?;
+        if !saved {
+            return Ok(ToolExecutionResult {
+                execution_id,
+                status: "unknown".to_string(),
+                result: None,
+                error_message: Some("The Agent terminal operation completed, but its journal could not be finalized. Inspect the PTY state before retrying.".to_string()),
             });
         }
         return Ok(ToolExecutionResult {
