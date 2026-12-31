@@ -2658,6 +2658,7 @@ const errors = validateUiConsistency({
   nativeDevtools: read('src-tauri/src/devtools.rs'),
   providerE2eFixture: read('tests/fixtures/provider-http-server.mjs'),
   nativeComputer: read('src-tauri/src/computer.rs'),
+  nativeLib: read('src-tauri/src/lib.rs'),
   nativeWorkspace: read('src-tauri/src/workspace.rs'),
   nativeStorage: read('src-tauri/src/storage/mod.rs'),
   computerTargetFixture: read('tests/fixtures/computer-control-target.ps1'),
