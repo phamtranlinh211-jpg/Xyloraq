@@ -361,7 +361,7 @@ function getComputerApprovalDisclosure(approval: ToolApprovalRecord): string | n
     return "This captures one paired Windows observation. Only bounded visible UI labels, control types, bounds and monitor geometry enter Agent history. Mouse coordinates, screenshot pixels and password/hidden-field values are excluded. Visible UI metadata may be sent to the selected model on a later Agent turn.";
   }
   if (approval.toolName === "computer.analyze_screen") {
-    return "This captures the active isolated QEMU guest when one is running; otherwise it captures the Windows desktop. Screenshot pixels are sent to the selected AI provider for vision analysis. Private visible content may be exposed. Nothing is captured or transferred until you approve.";
+    return "This captures the active isolated QEMU guest when one is running; otherwise it captures the Windows desktop. Screenshot pixels are sent to the selected AI provider for vision analysis. Private content visible on screen may be exposed. Nothing is captured or transferred until you approve.";
   }
   if (approval.toolName === "computer.guest_click") {
     return "This clicks only inside the isolated QEMU guest at the exact coordinates shown. The screenshot token is single-use and expires after 60 seconds. Your Windows mouse is not moved.";
