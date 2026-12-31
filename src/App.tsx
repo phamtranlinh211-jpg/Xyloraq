@@ -44,8 +44,6 @@ const pageLabels: Record<Page, string> = {
   accounts: "Accounts",
   settings: "Settings",
   tasks: "Tasks",
-  computer: "Computer Control",
-  terminal: "Terminal",
 };
 
 
@@ -182,7 +180,7 @@ export default function App() {
 
 
 
-  const { chooseProjectFolder, createProject, openProject, openProjectInTerminal } = useProjectActions({
+  const { chooseProjectFolder, createProject, openProject } = useProjectActions({
     activeRequestId,
     openConversation,
     refreshConversations,
@@ -570,10 +568,6 @@ export default function App() {
     isStreaming: activeRequestId !== null,
     onStop: handleStopMessage,
   };
-  const computerPageProps: AppPageContentProps["computer"] = {
-    runtimeReady: runtimeInfo?.nativeRuntime === true,
-    onToast: showToast,
-  };
   const tasksPageProps: AppPageContentProps["tasks"] = {
     projects,
     models,
@@ -648,15 +642,6 @@ export default function App() {
       onStageDatabaseRestore: stageDatabaseRestore,
       onCancelDatabaseRestore: cancelDatabaseRestore,
     },
-  };
-  const terminalPageProps: AppPageContentProps["terminal"] = {
-    projects,
-    activeProjectId,
-    onSelectProject: openProjectInTerminal,
-    dark,
-    visible: activePage === "terminal",
-    runtimeReady: runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true,
-    onToast: showToast,
   };
 
   return (
