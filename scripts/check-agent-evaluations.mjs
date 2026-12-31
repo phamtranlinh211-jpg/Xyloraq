@@ -65,7 +65,7 @@ export function validateAgentEvaluations({ manifest, agent, skills, mcp, workspa
   const referenceParser = section(agent, 'fn parse_generated_skill_reference_selection(', '\nfn build_agent_skill_reference_selection_prompt(');
   const history = section(agent, 'fn bound_agent_history_json(', '\nfn truncate_context_bytes(');
   const mcpCatalog = section(mcp, 'pub(crate) async fn agent_tool_catalog(', 'pub(crate) async fn validate_agent_tool_call(');
-  const workspaceCatalog = section(agent, 'fn workspace_tool_catalog_for_permissions(', '\nasync fn propose_project_tool_with_pool(');
+  const workspaceCatalog = section(agent, 'fn workspace_tool_catalog_for_permissions(', '\nfn computer_agent_tool_catalog(');
   const resume = section(agent, 'pub(crate) async fn prepare_agent_run_resume(', '\nasync fn update_agent_run_progress(');
   const skillPath = section(skills, 'fn validate_skill_reference_name(', 'fn skill_references_directory(');
 
