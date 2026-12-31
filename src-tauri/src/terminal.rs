@@ -93,27 +93,52 @@ pub struct TerminalOutputSnapshot {
     pub truncated: bool,
 }
 
+struct TerminalOutputChunk {
+    sequence_start: u64,
+    bytes: Vec<u8>,
+}
+
 #[derive(Default)]
 struct TerminalOutputHistory {
     total_bytes: u64,
-    bytes: VecDeque<u8>,
+    retained_bytes: usize,
+    chunks: VecDeque<TerminalOutputChunk>,
 }
 
 impl TerminalOutputHistory {
     fn append(&mut self, chunk: &[u8]) -> u64 {
-        let start = self.total_bytes;
+        let sequence_start = self.total_bytes;
         self.total_bytes = self.total_bytes.saturating_add(chunk.len() as u64);
-        self.bytes.extend(chunk.iter().copied());
-        while self.bytes.len() > MAX_REPLAY_OUTPUT_BYTES {
-            self.bytes.pop_front();
+        if chunk.is_empty() {
+            return sequence_start;
         }
-        start
+
+        // Keep complete PTY read chunks wherever possible so replay never starts
+        // in the middle of a UTF-8 sequence or ANSI escape code.
+        let excess = chunk.len().saturating_sub(MAX_REPLAY_OUTPUT_BYTES);
+        let retained = &chunk[excess..];
+        self.chunks.push_back(TerminalOutputChunk {
+            sequence_start: sequence_start.saturating_add(excess as u64),
+            bytes: retained.to_vec(),
+        });
+        self.retained_bytes = self.retained_bytes.saturating_add(retained.len());
+
+        while self.retained_bytes > MAX_REPLAY_OUTPUT_BYTES {
+            let Some(oldest) = self.chunks.pop_front() else { break };
+            self.retained_bytes = self.retained_bytes.saturating_sub(oldest.bytes.len());
+        }
+        sequence_start
     }
 
     fn snapshot(&self, session_id: String) -> TerminalOutputSnapshot {
-        let bytes = self.bytes.iter().copied().collect::<Vec<_>>();
+        let mut bytes = Vec::with_capacity(self.retained_bytes);
+        for chunk in &self.chunks {
+            bytes.extend_from_slice(&chunk.bytes);
+        }
         let through_sequence = self.total_bytes;
-        let from_sequence = through_sequence.saturating_sub(bytes.len() as u64);
+        let from_sequence = self.chunks.front()
+            .map(|chunk| chunk.sequence_start)
+            .unwrap_or(through_sequence);
         TerminalOutputSnapshot {
             session_id,
             from_sequence,
@@ -1081,16 +1106,22 @@ mod tests {
         assert!(!initial.truncated);
         assert_eq!(BASE64.decode(initial.data_base64).unwrap(), b"first-second");
 
-        let overflow = vec![b'x'; MAX_REPLAY_OUTPUT_BYTES + 9];
-        assert_eq!(history.append(&overflow), 12);
+        let chunk_size = 16 * 1024;
+        let chunk_count = MAX_REPLAY_OUTPUT_BYTES / chunk_size + 2;
+        for index in 0..chunk_count {
+            let chunk = vec![b'x' + (index % 2) as u8; chunk_size];
+            history.append(&chunk);
+        }
         let bounded = history.snapshot("session".to_string());
-        assert_eq!(bounded.through_sequence, 12 + (MAX_REPLAY_OUTPUT_BYTES + 9) as u64);
-        assert_eq!(bounded.from_sequence, bounded.through_sequence - MAX_REPLAY_OUTPUT_BYTES as u64);
+        assert_eq!(bounded.through_sequence, 12 + (chunk_count * chunk_size) as u64);
+        assert_eq!(bounded.from_sequence, 12 + (chunk_size * 2) as u64);
+        assert_eq!(bounded.data_base64.len(), MAX_REPLAY_OUTPUT_BYTES * 4 / 3);
         assert!(bounded.truncated);
-        assert_eq!(
-            BASE64.decode(bounded.data_base64).unwrap(),
-            overflow[9..].to_vec()
-        );
+        let replay = BASE64.decode(bounded.data_base64).unwrap();
+        assert_eq!(replay.len(), MAX_REPLAY_OUTPUT_BYTES);
+        assert!(replay.chunks(chunk_size).enumerate().all(|(index, chunk)| {
+            chunk.iter().all(|byte| *byte == b'x' + ((index + 2) % 2) as u8)
+        }));
     }
 
     #[test]
