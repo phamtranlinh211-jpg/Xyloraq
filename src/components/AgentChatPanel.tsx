@@ -10,13 +10,6 @@ import type { AiModel } from "../lib/types";
 function formatApprovalDetails(toolName: string, argumentsJson: string): string {
   try {
     const args = JSON.parse(argumentsJson) as Record<string, unknown>;
-    if (toolName === "terminal.read_output") {
-      const encoded = typeof result.dataBase64 === "string" ? result.dataBase64 : "";
-      const binary = encoded ? atob(encoded) : "";
-      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-      const output = new TextDecoder().decode(bytes);
-      return output + (result.truncated === true ? "\\n[Earlier output was truncated]" : "");
-    }
     if (toolName === "terminal.run_command") {
       return JSON.stringify({ command: args.command, timeoutSeconds: args.timeoutSeconds ?? 60 }, null, 2);
     }
@@ -32,6 +25,13 @@ function formatApprovalDetails(toolName: string, argumentsJson: string): string 
 function formatExecutionResult(toolName: string, resultJson: string): string {
   try {
     const result = JSON.parse(resultJson) as Record<string, unknown>;
+    if (toolName === "terminal.read_output") {
+      const encoded = typeof result.dataBase64 === "string" ? result.dataBase64 : "";
+      const binary = encoded ? atob(encoded) : "";
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      const output = new TextDecoder().decode(bytes);
+      return output + (result.truncated === true ? "\\n[Earlier output was truncated]" : "");
+    }
     if (toolName === "terminal.run_command") {
       const stdout = typeof result.stdout === "string" ? result.stdout : "";
       const stderr = typeof result.stderr === "string" ? result.stderr : "";
