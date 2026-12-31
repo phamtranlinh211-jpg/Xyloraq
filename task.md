@@ -73,6 +73,7 @@ This section supersedes older status statements below when they conflict. Histor
 - [x] Hardened pause transition in `src-tauri/src/agent.rs`: it now rejects tasks with proposed, awaiting-approval, approved, running or unknown tool executions, and also checks pending approval rows inside the same SQLite transaction. This prevents changing the parent task out of the state required by approval resolution.
 - [x] Pause now transitions any active Agent run to `paused` in the same transaction as the task state change.
 - [x] Cancel now transitions active/awaiting-approval Agent run rows to `cancelled` in the same transaction that cancels unclaimed executions and pending approvals. This prevents a worker returning from proposal generation from leaving an orphaned `awaiting_approval` run after the task was cancelled.
+- [x] Agent run completion now reads back the persisted run state before emitting its terminal event, so a concurrent pause/cancel cannot be displayed as a stale local `awaiting_approval` result.
 - [x] Added a Rust regression test that verifies a pending approval blocks pause without mutating task/run/approval state, then verifies pause succeeds after the action is resolved and updates the run state.
 - [ ] Run the targeted Rust test and consolidated Windows validation after implementation work is complete. These latest changes have not yet been executed or tested.
 
