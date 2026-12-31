@@ -49,6 +49,7 @@ export default function DesktopViewer({
 }: DesktopViewerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const pickButtonRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [fitToView, setFitToView] = useState(true);
   const [zoomPercent, setZoomPercent] = useState(100);
@@ -117,6 +118,7 @@ export default function DesktopViewer({
     const point = pointFromEvent(event, capture);
     if (!point) return;
     onPickCoordinate(point.x, point.y);
+    pickButtonRef.current?.focus();
     setPickingCoordinate(false);
   }
 
@@ -134,6 +136,7 @@ export default function DesktopViewer({
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       onPickCoordinate(keyboardPoint.x, keyboardPoint.y);
+      pickButtonRef.current?.focus();
       setPickingCoordinate(false);
     }
   }
@@ -185,6 +188,7 @@ export default function DesktopViewer({
             <button type="button" className="computer-viewer-icon-tool" onClick={() => changeZoom(1)} disabled={!fitToView && zoomPercent >= 200} aria-label="Zoom in"><Plus size={15} /></button>
           </div>
           <button
+            ref={pickButtonRef}
             type="button"
             className={"computer-viewer-pick-tool" + (pickingCoordinate ? " active" : "")}
             aria-pressed={pickingCoordinate}
