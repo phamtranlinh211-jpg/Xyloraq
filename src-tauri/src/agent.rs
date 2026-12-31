@@ -1322,6 +1322,34 @@ async fn load_agent_task_by_pool(
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TerminalWriteInputArgs {
+    session_id: String,
+    data: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TerminalReadOutputArgs {
+    session_id: String,
+    from_sequence: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TerminalResizeArgs {
+    session_id: String,
+    cols: u16,
+    rows: u16,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TerminalStopArgs {
+    session_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct TerminalRunCommandArgs {
     command: String,
     timeout_seconds: Option<u64>,
@@ -2146,6 +2174,27 @@ pub async fn set_project_permissions(
 fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> Vec<Value> {
     let mut tools = Vec::new();
     if permissions.read_access {
+        #[cfg(windows)]
+        if permissions.write_access {
+            tools.push(json!({
+                "name": "terminal.read_output",
+                "description": "Read bounded output history from the interactive PowerShell PTY owned by this Agent task. This is read-only and returns sequence bounds so truncated history is detectable.",
+                "requiresApproval": false,
+                "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80},"fromSequence":{"type":"integer","minimum":0}},"required":["sessionId"],"additionalProperties":false}
+            }));
+            tools.push(json!({
+                "name": "terminal.resize_session",
+                "description": "Resize the interactive PTY owned by this Agent task.",
+                "requiresApproval": false,
+                "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80},"cols":{"type":"integer","minimum":20,"maximum":500},"rows":{"type":"integer","minimum":5,"maximum":200}},"required":["sessionId","cols","rows"],"additionalProperties":false}
+            }));
+            tools.push(json!({
+                "name": "terminal.stop_session",
+                "description": "Stop the interactive PTY owned by this Agent task and terminate its contained process tree.",
+                "requiresApproval": false,
+                "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80}},"required":["sessionId"],"additionalProperties":false}
+            }));
+        }
         tools.push(json!({
             "name": "workspace.list_directory",
             "description": "List entries in a project directory. Paths must be relative to the project root.",
@@ -2172,6 +2221,21 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
         }));
     }
     if permissions.write_access {
+        #[cfg(windows)]
+        {
+            tools.push(json!({
+                "name": "terminal.create_session",
+                "description": "Start or reuse a task-scoped interactive PowerShell PTY rooted in the project directory. Always requires explicit user approval.",
+                "requiresApproval": true,
+                "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
+            }));
+            tools.push(json!({
+                "name": "terminal.write_input",
+                "description": "Send command text or interactive input to this Agent task's PTY. Always requires explicit user approval; do not send commands that were not shown in the approval card.",
+                "requiresApproval": true,
+                "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80},"data":{"type":"string","minLength":1,"maxLength":32768}},"required":["sessionId","data"],"additionalProperties":false}
+            }));
+        }
         #[cfg(windows)]
         tools.push(json!({
             "name": "terminal.run_command",
