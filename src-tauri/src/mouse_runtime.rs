@@ -1,4 +1,5 @@
 use std::{
+    panic::{catch_unwind, AssertUnwindSafe},
     sync::{
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError},
@@ -75,10 +76,10 @@ impl MouseRuntime {
         let job: RuntimeJob = Box::new(move || {
             metrics.queued.fetch_sub(1, Ordering::SeqCst);
             metrics.active.fetch_add(1, Ordering::SeqCst);
-            let result = operation();
+            let result = catch_unwind(AssertUnwindSafe(operation));
             metrics.active.fetch_sub(1, Ordering::SeqCst);
             metrics.completed.fetch_add(1, Ordering::SeqCst);
-            let _ = reply_tx.send(result);
+            let _ = reply_tx.send(result.ok());
         });
 
         self.metrics.queued.fetch_add(1, Ordering::SeqCst);
@@ -96,9 +97,10 @@ impl MouseRuntime {
             }
         }
 
-        reply_rx.recv().map_err(|_| {
-            "The mouse runtime stopped before returning the action result.".to_string()
-        })
+        reply_rx
+            .recv()
+            .map_err(|_| "The mouse runtime stopped before returning the action result.".to_string())?
+            .ok_or_else(|| "The mouse runtime isolated an unexpected worker panic.".to_string())
     }
 
     pub fn snapshot(&self) -> MouseRuntimeSnapshot {
@@ -142,5 +144,6 @@ fn worker_loop(receiver: Receiver<RuntimeJob>, metrics: Arc<RuntimeMetrics>) {
             Err(RecvTimeoutError::Disconnected) => break,
         }
     }
+    metrics.queued.store(0, Ordering::SeqCst);
     metrics.stopping.store(true, Ordering::SeqCst);
 }
