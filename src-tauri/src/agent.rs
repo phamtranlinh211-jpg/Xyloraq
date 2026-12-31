@@ -2186,13 +2186,13 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
     vec![
         json!({
             "name": "computer.observe",
-            "description": "Request one Windows desktop observation. This always pauses for explicit user approval. The approved result contains only bounded visible UI labels, control types, bounds and display geometry; screenshot pixels and password/hidden-field values are excluded. The labels and coordinates enter Agent history and may be sent to the selected model on a later Agent turn.",
+            "description": "Request one Windows desktop observation. This always pauses for explicit user approval. The approved result contains only bounded visible UI labels, control types, bounds and display geometry; screenshot pixels and password/hidden-field values are excluded. It includes a task-scoped observationId for a single click, valid for 60 seconds. The labels and coordinates enter Agent history and may be sent to the selected model on a later Agent turn.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
         }),
         json!({
             "name": "computer.click",
-            "description": "Request one left or right click on an exact clickTarget returned by a previous approved computer.observe for this task. Include its observationId and capturedAt, exact name/controlType/bounds and approved center x/y. This pauses for explicit approval; Windows rechecks the exact enabled visible control immediately before input. No typing, keypress, scroll, drag or repeated action is available.",
+            "description": "Request one left or right click on an exact clickTarget returned by the latest approved computer.observe for this task. Include its observationId (single-use, valid for 60 seconds) and capturedAt, exact name/controlType/bounds and approved center x/y. This pauses for explicit approval; Windows rechecks the exact enabled visible control immediately before input. No typing, keypress, scroll, drag or repeated action is available.",
             "requiresApproval": true,
             "inputSchema": {
                 "type":"object",
