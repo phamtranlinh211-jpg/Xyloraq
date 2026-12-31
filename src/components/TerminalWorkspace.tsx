@@ -592,10 +592,17 @@ export default function TerminalWorkspace({
 
   async function stopSession() {
     const current = sessionRef.current;
-    if (!current || current.status !== "running" || sessionBusy) return;
+    const selectedStatus = terminalSessions.find((item) => item.sessionId === current?.sessionId)?.status;
+    if (!current || current.status !== "running" || selectedStatus === "stopping" || sessionBusy || sessionRestoreBusy) return;
     setSessionBusy(true);
     try {
-      await invokeTyped(invoke, "stop_terminal_session", { sessionId: current.sessionId });
+      const requested = await invokeTyped(invoke, "stop_terminal_session", { sessionId: current.sessionId });
+      if (!requested) {
+        const latest = await invokeTyped(invoke, "list_terminal_sessions", {});
+        setTerminalSessions(latest.filter((item) => item.projectId === selectedProjectIdRef.current));
+        onToast("Terminal session was already stopping or had exited.");
+        return;
+      }
       setTerminalSessions((items) => items.map((item) => item.sessionId === current.sessionId
         ? { ...item, status: "stopping" }
         : item));
@@ -792,12 +799,12 @@ export default function TerminalWorkspace({
           {sessionRestoreBusy ? "Reconnecting..." : sessionRunning ? "New terminal" : terminalSessions.some((item) => item.status === "running") ? "Start another" : "Start terminal"}
         </button>
         {sessionRunning && (
-          <button className="danger-button terminal-start-button" type="button" onClick={() => void stopSession()} disabled={sessionBusy || sessionRestoreBusy}>
+          <button className="danger-button terminal-start-button" type="button" onClick={() => void stopSession()} disabled={sessionBusy || sessionRestoreBusy || terminalSessions.some((item) => item.sessionId === session?.sessionId && item.status === "stopping")}>
             {sessionBusy ? <LoaderCircle size={14} className="spin" /> : <CircleStop size={14} />} Stop current
           </button>
         )}
         {session && !sessionRunning && (
-          <button className="secondary-button" type="button" onClick={() => void closeSession()} disabled={sessionRestoreBusy}><X size={13} /> Close current</button>
+          <button className="secondary-button" type="button" onClick={() => void closeSession()} disabled={sessionBusy || sessionRestoreBusy}><X size={13} /> Close current</button>
         )}
       </div>
       {terminalSessions.length > 0 && (
