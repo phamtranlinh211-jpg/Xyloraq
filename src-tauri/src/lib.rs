@@ -1,5 +1,6 @@
 mod agent;
 mod computer;
+mod mouse_runtime;
 mod credentials;
 mod devtools;
 mod diagnostics;
