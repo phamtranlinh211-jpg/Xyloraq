@@ -1775,8 +1775,10 @@ fn ensure_scroll_target_matches_foreground(
         window: target as isize,
         process_id: target_process_id,
     };
-    if expected_pointer_target.is_some_and(|expected| expected != current_target) {
-        return Err("The window under the scroll pointer changed after approval. No wheel input was sent.".to_string());
+    if let Some(expected) = expected_pointer_target {
+        if expected != current_target {
+            return Err("The window under the scroll pointer changed after approval. No wheel input was sent.".to_string());
+        }
     }
     Ok(current_target)
 }
