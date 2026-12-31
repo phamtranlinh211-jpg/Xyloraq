@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { Check, CircleStop, LoaderCircle, Play, ScanEye, ShieldCheck } from "lucide-react";
 import { invokeTyped } from "../lib/tauriCommands";
 import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/agentTypes";
@@ -9,11 +10,18 @@ import type { AiModel } from "../lib/types";
 function formatApprovalDetails(toolName: string, argumentsJson: string): string {
   try {
     const args = JSON.parse(argumentsJson) as Record<string, unknown>;
+    if (toolName === "terminal.read_output") {
+      const encoded = typeof result.dataBase64 === "string" ? result.dataBase64 : "";
+      const binary = encoded ? atob(encoded) : "";
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      const output = new TextDecoder().decode(bytes);
+      return output + (result.truncated === true ? "\\n[Earlier output was truncated]" : "");
+    }
     if (toolName === "terminal.run_command") {
-      return JSON.stringify({
-        command: typeof args.command === "string" ? args.command : "[invalid command]",
-        timeoutSeconds: args.timeoutSeconds ?? 60,
-      }, null, 2);
+      return JSON.stringify({ command: args.command, timeoutSeconds: args.timeoutSeconds ?? 60 }, null, 2);
+    }
+    if (toolName === "terminal.write_input") {
+      return JSON.stringify({ sessionId: args.sessionId, input: args.data }, null, 2);
     }
     return JSON.stringify(args, null, 2);
   } catch {
@@ -54,6 +62,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [visionResult, setVisionResult] = useState<string | null>(null);
   const [screenPreview, setScreenPreview] = useState<string | null>(null);
   const [screenScanConsent, setScreenScanConsent] = useState(false);
+  const [terminalOutput, setTerminalOutput] = useState("");
 
   async function refresh(id: string) {
     const [nextDetail, nextRun] = await Promise.all([
@@ -70,10 +79,11 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     setScreenScanConsent(false);
     setScreenPreview(null);
     setVisionResult(null);
+    setTerminalOutput("");
     if (!taskId || !runtimeReady) return;
     let disposed = false;
     void refresh(taskId).catch((error) => onToast("Could not load Agent timeline: " + errorText(error)));
-    let unlisten: (() => void) | undefined;
+    const unlistenHandlers: Array<() => void> = [];
     void import("@tauri-apps/api/event").then(({ listen }) =>
       listen<AgentRunEvent>("xyloraq-agent-run", ({ payload }) => {
         if (payload.taskId !== taskId) return;
@@ -84,9 +94,19 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         });
         void refresh(taskId).catch((error) => onToast("Could not refresh Agent timeline: " + errorText(error)));
       }),
-    ).then((handler) => { if (disposed) handler(); else unlisten = handler; })
+    ).then((handler) => { if (disposed) handler(); else unlistenHandlers.push(handler); })
       .catch((error) => onToast("Could not subscribe to Agent activity: " + errorText(error)));
-    return () => { disposed = true; unlisten?.(); };
+    void listen<{
+      taskId: string; sessionId: string; eventType: string; dataBase64: string; sequenceStart: number;
+    }>("xyloraq-agent-terminal", ({ payload }) => {
+      if (payload.taskId !== taskId || payload.eventType !== "output") return;
+      const binary = atob(payload.dataBase64);
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      const decoded = new TextDecoder().decode(bytes);
+      setTerminalOutput((previous) => (previous + decoded).slice(-120_000));
+    }).then((handler) => { if (disposed) handler(); else unlistenHandlers.push(handler); })
+      .catch((error) => onToast("Could not subscribe to Agent terminal output: " + errorText(error)));
+    return () => { disposed = true; unlistenHandlers.forEach((handler) => handler()); };
   }, [taskId, runtimeReady, onToast]);
 
   async function scanDesktop() {
@@ -216,6 +236,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
             <span><strong>{step.title}</strong>{step.description && <small>{step.description}</small>}</span>
           </li>)}
         </ol>
+        {terminalOutput && <div className="agent-chat-terminal-stream"><div><strong>Terminal · live output</strong><button type="button" onClick={() => setTerminalOutput("")}>Clear</button></div><pre>{terminalOutput}</pre></div>}
         {detail.toolExecutions.length > 0 && <div className="agent-chat-tools">
           {detail.toolExecutions.slice(-8).map((execution) => <div key={execution.id}>
             <code>{execution.toolName}</code><span>{execution.status}</span>
