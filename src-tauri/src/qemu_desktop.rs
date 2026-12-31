@@ -5,11 +5,11 @@
 //! module deliberately has no Win32 SendInput, host-window, clipboard, shared
 //! folder, or host-desktop fallback path.
 use std::{
+    collections::HashMap,
     fs,
     io::{BufRead, BufReader, Read, Write},
     path::PathBuf,
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
-    collections::HashMap,
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -241,7 +241,8 @@ impl QmpSession {
     }
 
     fn scroll(&mut self, x: u32, y: u32, delta_x: i32, delta_y: i32) -> Result<(), String> {
-        if !(-10..=10).contains(&delta_x) || !(-10..=10).contains(&delta_y)
+        if !(-10..=10).contains(&delta_x)
+            || !(-10..=10).contains(&delta_y)
             || (delta_x == 0 && delta_y == 0)
         {
             return Err("Guest scroll must be between 1 and 10 wheel steps on either axis.".into());
@@ -259,8 +260,22 @@ impl QmpSession {
             json!({ "type": "abs", "data": { "axis": "y", "value": abs_y } }),
         ];
         for (button, steps) in [
-            (if delta_y < 0 { "wheel-up" } else { "wheel-down" }, delta_y.unsigned_abs()),
-            (if delta_x < 0 { "wheel-left" } else { "wheel-right" }, delta_x.unsigned_abs()),
+            (
+                if delta_y < 0 {
+                    "wheel-up"
+                } else {
+                    "wheel-down"
+                },
+                delta_y.unsigned_abs(),
+            ),
+            (
+                if delta_x < 0 {
+                    "wheel-left"
+                } else {
+                    "wheel-right"
+                },
+                delta_x.unsigned_abs(),
+            ),
         ] {
             for _ in 0..steps {
                 events.push(json!({ "type": "btn", "data": { "down": true, "button": button } }));
@@ -273,8 +288,12 @@ impl QmpSession {
     fn type_text(&mut self, value: &str) -> Result<(), String> {
         let mut events = Vec::with_capacity(value.len() * 4);
         for character in value.chars() {
-            let (qcode, shifted) = ascii_qcode(character)
-                .ok_or_else(|| format!("Guest keyboard does not support character U+{:04X}.", character as u32))?;
+            let (qcode, shifted) = ascii_qcode(character).ok_or_else(|| {
+                format!(
+                    "Guest keyboard does not support character U+{:04X}.",
+                    character as u32
+                )
+            })?;
             if shifted {
                 events.push(key_event("shift", true));
             }
@@ -379,30 +398,39 @@ impl QemuDesktopState {
         if task_id.trim().is_empty() || task_id.len() > 128 || width == 0 || height == 0 {
             return Err("The isolated guest observation metadata is invalid.".into());
         }
-        let current_desktop_id = self.desktop.lock()
+        let current_desktop_id = self
+            .desktop
+            .lock()
             .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
             .as_ref()
             .filter(|desktop| desktop.is_running())
             .map(|desktop| desktop.id.clone())
-            .ok_or_else(|| "The isolated guest stopped before its observation could be authorized.".to_string())?;
+            .ok_or_else(|| {
+                "The isolated guest stopped before its observation could be authorized.".to_string()
+            })?;
         if current_desktop_id != desktop_id {
             return Err("The isolated VM changed while the guest frame was being analyzed. Capture it again.".into());
         }
         let id = uuid::Uuid::new_v4().to_string();
-        let mut observations = self.observations.lock()
+        let mut observations = self
+            .observations
+            .lock()
             .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?;
         observations.retain(|_, item| item.expires_at > Instant::now());
         if observations.len() >= 64 {
             return Err("Too many unexpired guest observations are pending; capture a fresh frame after previous actions finish.".into());
         }
-        observations.insert(id.clone(), GuestObservation {
-            task_id: task_id.to_string(),
-            desktop_id: desktop_id.to_string(),
-            captured_at,
-            width,
-            height,
-            expires_at: Instant::now() + Duration::from_secs(60),
-        });
+        observations.insert(
+            id.clone(),
+            GuestObservation {
+                task_id: task_id.to_string(),
+                desktop_id: desktop_id.to_string(),
+                captured_at,
+                width,
+                height,
+                expires_at: Instant::now() + Duration::from_secs(60),
+            },
+        );
         Ok(id)
     }
 
@@ -416,13 +444,17 @@ impl QemuDesktopState {
     ) -> Result<Arc<QemuDesktop>, String> {
         // Always acquire the desktop lock before the observation lock. VM start,
         // stop and observation issuance follow the same lock order.
-        let desktop = self.desktop.lock()
+        let desktop = self
+            .desktop
+            .lock()
             .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
             .as_ref()
             .filter(|desktop| desktop.is_running())
             .cloned()
             .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
-        let mut observations = self.observations.lock()
+        let mut observations = self
+            .observations
+            .lock()
             .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?;
         let item = observations.get(observation_id)
             .ok_or_else(|| "The guest observation is missing, expired or already used. Capture the guest screen again.".to_string())?;
@@ -435,9 +467,12 @@ impl QemuDesktopState {
             return Err("The guest observation does not belong to this task or VM, or is stale. Capture the guest screen again.".into());
         }
         if x >= item.width || y >= item.height {
-            return Err("The requested point is outside the observed isolated guest display.".into());
+            return Err(
+                "The requested point is outside the observed isolated guest display.".into(),
+            );
         }
-        observations.remove(observation_id)
+        observations
+            .remove(observation_id)
             .ok_or_else(|| "The guest observation was already consumed.".to_string())?;
         Ok(desktop)
     }
@@ -470,7 +505,8 @@ impl QemuDesktopState {
         delta_x: i32,
         delta_y: i32,
     ) -> Result<(), String> {
-        if !(-10..=10).contains(&delta_x) || !(-10..=10).contains(&delta_y)
+        if !(-10..=10).contains(&delta_x)
+            || !(-10..=10).contains(&delta_y)
             || (delta_x == 0 && delta_y == 0)
         {
             return Err("Guest scroll must be between 1 and 10 wheel steps on either axis.".into());
@@ -490,7 +526,12 @@ impl QemuDesktopState {
         y: u32,
         value: String,
     ) -> Result<(), String> {
-        if value.is_empty() || value.len() > 2000 || !value.chars().all(|character| ascii_qcode(character).is_some()) {
+        if value.is_empty()
+            || value.len() > 2000
+            || !value
+                .chars()
+                .all(|character| ascii_qcode(character).is_some())
+        {
             return Err("Guest text input must contain 1–2000 supported ASCII characters. Unsupported characters were not sent.".into());
         }
         let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
@@ -498,7 +539,7 @@ impl QemuDesktopState {
             desktop.click(x, y, "left")?;
             desktop.type_text(&value)
         })
-            .await
+        .await
             .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
     }
 
@@ -553,25 +594,28 @@ impl QemuDesktopState {
             .min(i64::MAX as u128) as i64;
         use base64::Engine as _;
         let encoded = base64::engine::general_purpose::STANDARD.encode(frame.png);
-        Ok((crate::computer::DesktopObservation {
-            captured_at,
-            screen: crate::computer::ScreenCapture {
-                data_url: format!("data:image/png;base64,{encoded}"),
-                width: frame.width,
-                height: frame.height,
-                origin_x: 0,
-                origin_y: 0,
+        Ok((
+            crate::computer::DesktopObservation {
                 captured_at,
-                format: "png",
-                monitors: Vec::new(),
+                screen: crate::computer::ScreenCapture {
+                    data_url: format!("data:image/png;base64,{encoded}"),
+                    width: frame.width,
+                    height: frame.height,
+                    origin_x: 0,
+                    origin_y: 0,
+                    captured_at,
+                    format: "png",
+                    monitors: Vec::new(),
+                },
+                ui_tree: crate::computer::UiTreeSnapshot {
+                    captured_at,
+                    item_count: 0,
+                    truncated: false,
+                    items: Vec::new(),
+                },
             },
-            ui_tree: crate::computer::UiTreeSnapshot {
-                captured_at,
-                item_count: 0,
-                truncated: false,
-                items: Vec::new(),
-            },
-        }, desktop_id))
+            desktop_id,
+        ))
     }
 
     pub(crate) fn shutdown_for_exit(&self) {
