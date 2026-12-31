@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { starterPrompts } from "../lib/data";
 import MarkdownContent from "./MarkdownContent";
+import AgentChatPanel from "./AgentChatPanel";
 import { isAwayFromLatest } from "../lib/chatScroll";
 import { getComposerTextareaLayout } from "../lib/composerSizing";
 import { getNextMenuFocusIndex, workModeMenuOptions } from "../lib/workModeMenu";
@@ -50,6 +51,7 @@ interface ChatWorkspaceProps {
   promptAttachments: AttachmentPreview[];
   onRemovePromptAttachment: (attachmentId: string) => void;
   onStop: () => void;
+  agent: { projectId: string | null; conversationId: string | null; runtimeReady: boolean; disabled: boolean };
 }
 
 const promptIcons: Record<string, LucideIcon> = {
@@ -84,6 +86,7 @@ export default function ChatWorkspace({
   promptAttachments,
   onRemovePromptAttachment,
   onStop,
+  agent,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
   const [showScrollToLatest, setShowScrollToLatest] = useState(false);
@@ -386,6 +389,17 @@ export default function ChatWorkspace({
         )}
       </div>
 
+      <div className="agent-chat-timeline">
+        <AgentChatPanel
+          projectId={agent.projectId}
+          conversationId={agent.conversationId}
+          models={models}
+          selectedModel={selectedModel}
+          runtimeReady={agent.runtimeReady}
+          disabled={agent.disabled || isStreaming || isSubmitting}
+          onToast={onToast}
+        />
+      </div>
       <div className="composer-zone">
         <form className="composer" onSubmit={(event) => void submit(event)}>
           {promptAttachments.length > 0 && (
