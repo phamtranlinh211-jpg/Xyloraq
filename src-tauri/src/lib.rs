@@ -964,6 +964,7 @@ pub fn run() {
             get_runtime_info,
             install_signed_update,
             computer::computer_get_status,
+            computer::computer_get_mouse_runtime_status,
             computer::computer_set_enabled,
             computer::computer_capture_screen,
             computer::computer_inspect_ui_tree,
