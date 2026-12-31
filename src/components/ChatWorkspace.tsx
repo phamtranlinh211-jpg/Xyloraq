@@ -467,6 +467,11 @@ export default function ChatWorkspace({
                     selectedModel={selectedModel}
                     disabled={agent.disabled || isStreaming || isSubmitting}
                     onToast={onToast}
+                    onFollowUp={() => {
+                        setDraft((current) => current.trim() || "Continue the work from the previous Agent task. Review its recorded steps and results, then proceed with the next unfinished work without repeating completed actions.");
+                        onModeChange("Agent");
+                        requestAnimationFrame(() => textareaRef.current?.focus());
+                      }}
                   />
                 </div>
               ))}
@@ -486,6 +491,11 @@ export default function ChatWorkspace({
               selectedModel={selectedModel}
               disabled={agent.disabled || isStreaming || isSubmitting}
               onToast={onToast}
+              onFollowUp={() => {
+                setDraft((current) => current.trim() || "Continue the work from the previous Agent task. Review its recorded steps and results, then proceed with the next unfinished work without repeating completed actions.");
+                onModeChange("Agent");
+                requestAnimationFrame(() => textareaRef.current?.focus());
+              }}
             />
           ))}
         </div>}
