@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowUp,
   ArrowDown,
@@ -402,7 +402,7 @@ export default function ChatWorkspace({
                 && !isStreaming;
 
               return (
-              <>
+              <Fragment key={message.id}>
               <article key={message.id} className={`message-row ${message.role}`}>
                 <div className={`message-avatar ${message.role}`}>
                   {message.role === "user" ? "B" : <Sparkles size={15} />}
@@ -440,7 +440,7 @@ export default function ChatWorkspace({
                   />
                 </div>
               ))}
-              </>
+              </Fragment>
               );
             })}
           </div>
