@@ -2310,6 +2310,12 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"target":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":160},"controlType":{"type":"string","minLength":1,"maxLength":120},"left":{"type":"integer"},"top":{"type":"integer"},"right":{"type":"integer"},"bottom":{"type":"integer"}},"required":["name","controlType","left","top","right","bottom"],"additionalProperties":false}},"required":["observationId","observationCapturedAt","target"],"additionalProperties":false}
         }),
+        json!({
+            "name": "computer.analyze_screen",
+            "description": "Capture the current Windows desktop and send the screenshot plus redacted accessibility UI metadata to the selected AI provider for vision analysis. This may expose private content visible on screen. Always requires explicit user approval before capture or transfer.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"objective":{"type":"string","minLength":1,"maxLength":2000}},"required":["objective"],"additionalProperties":false}
+        }),
     ]
 }
 
@@ -3215,7 +3221,7 @@ pub(crate) async fn execute_project_tool_for_database(
     let is_mcp_call = execution.tool_name == "mcp.call";
     let is_computer_call = matches!(
         execution.tool_name.as_str(),
-        "computer.observe" | "computer.click" | "computer.invoke_control"
+        "computer.observe" | "computer.click" | "computer.invoke_control" | "computer.analyze_screen"
     );
     let computer_envelope = if is_computer_call {
         match serde_json::from_str::<AgentComputerToolEnvelope>(&execution.arguments_json) {
@@ -3503,6 +3509,30 @@ pub(crate) async fn execute_project_tool_for_database(
                     args.target,
                 ).await
             }
+            "computer.analyze_screen" => {
+                let args: AgentComputerVisionArgs = serde_json::from_value(envelope.arguments)
+                    .map_err(|error| format!("Approved desktop vision arguments are invalid: {error}"))?;
+                let observation = crate::computer::agent_capture_desktop_for_vision(
+                    computer_state, diagnostics, &execution.task_id, envelope.control_generation
+                ).await?;
+                let _ = app.emit("xyloraq-agent-screen-preview", json!({
+                    "taskId": execution.task_id,
+                    "dataUrl": observation.screen.data_url,
+                    "capturedAt": observation.captured_at,
+                    "privacyNotice": "This screenshot was captured after approval and sent to the selected AI provider."
+                }));
+                let provider_context = sqlx::query_as::<_, (String, String, String)>(
+                    "SELECT provider, account_id, model FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1"
+                ).bind(&execution.task_id).fetch_optional(pool).await.map_err(db_error)?
+                    .ok_or_else(|| "The Agent provider context is unavailable for desktop vision analysis.".to_string())?;
+                let provider_state = app.state::<crate::ProviderState>();
+                let analysis = crate::analyze_agent_desktop_vision(
+                    db, &provider_state, &provider_context.0, &provider_context.1, &provider_context.2,
+                    &args.objective, &observation, CancellationToken::new()
+                ).await?;
+                serde_json::from_str::<Value>(&analysis)
+                    .map_err(|error| format!("Could not decode the Agent vision result: {error}"))
+            }
             _ => Err("Unsupported Computer Control Agent tool.".to_string()),
         };
 
@@ -3515,6 +3545,8 @@ pub(crate) async fn execute_project_tool_for_database(
                     "Approved Windows observation completed. Only bounded UI metadata was added to Agent history; no screenshot pixels or field values were included.".to_string()
                 } else if execution.tool_name == "computer.invoke_control" {
                     "Approved control was invoked through Windows UI Automation without moving the user's pointer or injecting mouse/keyboard input.".to_string()
+                } else if execution.tool_name == "computer.analyze_screen" {
+                    "After explicit approval, the desktop screenshot and redacted UI metadata were sent to the selected provider for vision analysis.".to_string()
                 } else {
                     "Approved one-time Computer Control click completed.".to_string()
                 };
