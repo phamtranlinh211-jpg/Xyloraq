@@ -89,6 +89,11 @@ function validate(source) {
     "fn agent_history_arguments(",
     "fn compact_agent_history_json(",
   );
+  const observeDisclosure = section(
+    source.frontend,
+    'if (approval.toolName === "computer.observe") {',
+    'if (approval.toolName === "computer.click") {',
+  );
 
   requireCheck(
     catalog.includes('"name": "computer.observe"')
@@ -221,6 +226,7 @@ function validate(source) {
       && source.frontend.includes("target.bottom > target.top")
       && source.frontend.includes("getComputerApprovalDisclosure(approval)")
       && source.frontend.includes("Screenshot pixels and password/hidden-field values are excluded")
+      && observeDisclosure.includes("Visible labels and coordinates may be sent to the selected model on a later Agent turn.")
       && source.frontend.includes("single-use and expires after 60 seconds")
       && source.frontend.includes("An uncertain click is never retried automatically")
       && source.frontend.includes("approval envelope is invalid"),
@@ -328,7 +334,10 @@ if (process.argv.includes("--self-test")) {
     }],
     ["hide the data-transfer disclosure from observation approval", {
       ...source,
-      frontend: source.frontend.replace(
+      frontend: replaceInSection(
+        source.frontend,
+        'if (approval.toolName === "computer.observe") {',
+        'if (approval.toolName === "computer.click") {',
         "Visible labels and coordinates may be sent to the selected model on a later Agent turn.",
         "",
       ),
