@@ -33,7 +33,7 @@ function validate(source) {
     "async fn propose_project_tool_with_pool(",
   );
   const observeTool = catalog.slice(catalog.indexOf('"name": "computer.observe"'));
-  const guestToolsAreApprovalGated = ["computer.guest_click", "computer.guest_type_text", "computer.guest_press_key"].every((name) => {
+  const guestToolsAreApprovalGated = ["computer.guest_click", "computer.guest_scroll", "computer.guest_type_text", "computer.guest_press_key"].every((name) => {
     const start = catalog.indexOf('"name": "' + name + '"');
     if (start < 0) return false;
     const next = catalog.indexOf('"name":', start + 1);
@@ -119,6 +119,7 @@ function validate(source) {
       && !catalog.includes('"name": "computer.click"')
       && (catalog.match(/"requiresApproval": true/g) || []).length === 7
       && catalog.includes('"name": "computer.guest_click"')
+      && catalog.includes('"name": "computer.guest_scroll"')
       && catalog.includes('"name": "computer.guest_type_text"')
       && catalog.includes('"name": "computer.guest_press_key"')
       && catalog.includes("single-use and expires after 60 seconds")
@@ -172,9 +173,11 @@ function validate(source) {
       && execution.includes("computer.observe")
       && execution.includes("computer.click")
       && execution.includes("computer.guest_click")
+      && execution.includes("computer.guest_scroll")
       && execution.includes("computer.guest_type_text")
       && execution.includes("computer.guest_press_key")
       && execution.includes("qemu_state.click_for_task")
+      && execution.includes("qemu_state.scroll_for_task")
       && execution.includes("qemu_state.type_text_for_task")
       && execution.includes("qemu_state.press_key_for_task")
       && projectPermissionGuard.includes("if !is_mcp_call")
@@ -186,7 +189,7 @@ function validate(source) {
     "Execution must recheck the generation, whitelist only observe/click and mark uncertain clicks without automatic retry.",
   );
   requireCheck(
-    claimProjectTool.includes("tool_executions.tool_name IN ('computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_type_text', 'computer.guest_press_key')")
+    claimProjectTool.includes("tool_executions.tool_name IN ('computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_scroll', 'computer.guest_type_text', 'computer.guest_press_key')")
       && claimProjectTool.includes("tool_executions.tool_name NOT IN ('workspace.create_file'"),
     "The atomic claim may bypass project read permission only for the globally enabled Computer Control and guest input tools.",
   );
@@ -279,6 +282,7 @@ function validate(source) {
       && source.frontend.includes("computer.set_value")
       && source.frontend.includes("computer.analyze_screen")
       && source.frontend.includes("computer.guest_click")
+      && source.frontend.includes("computer.guest_scroll")
       && source.frontend.includes("computer.guest_type_text")
       && source.frontend.includes("computer.guest_press_key")
       && source.frontend.includes("This clicks only inside the isolated QEMU guest")
