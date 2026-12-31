@@ -46,8 +46,10 @@
     "check:diagnostics-logging": "node scripts/check-diagnostics-logging.mjs",
     "test:diagnostics-logging": "node scripts/check-diagnostics-logging.mjs --self-test",
     "check:computer-security": "node scripts/check-computer-security.mjs",
+    "check:agent-computer-integration": "node scripts/check-agent-computer-integration.mjs",
     "check:conversation-management": "node scripts/check-conversation-management.mjs",
     "test:computer-security": "node scripts/check-computer-security.mjs --self-test",
+    "test:agent-computer-integration": "node scripts/check-agent-computer-integration.mjs --self-test",
     "test:conversation-management": "node scripts/check-conversation-management.mjs --self-test",
     "check:e2e-syntax": "node --check tests/e2e/desktop-shell.e2e.mjs"
   },
