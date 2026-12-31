@@ -23,6 +23,7 @@ const QMP_LINE_LIMIT: usize = 1024 * 1024;
 pub(crate) struct QemuDesktopConfig {
     pub executable: PathBuf,
     pub disk_image: PathBuf,
+    pub firmware: Option<PathBuf>,
     pub memory_mib: u32,
     pub cpu_count: u8,
 }
@@ -34,6 +35,9 @@ impl QemuDesktopConfig {
         }
         if !self.disk_image.is_file() {
             return Err("The configured isolated VM disk image does not exist.".into());
+        }
+        if self.firmware.as_ref().is_some_and(|path| !path.is_file()) {
+            return Err("The configured UEFI firmware image does not exist.".into());
         }
         if self.memory_mib < 2048 || self.memory_mib > 16384 {
             return Err("Isolated VM memory must be between 2048 and 16384 MiB.".into());
@@ -76,9 +80,10 @@ impl QmpSession {
             "file={},format=qcow2,if=ide",
             config.disk_image.to_string_lossy()
         );
-        let mut child = Command::new(&config.executable)
+        let mut command = Command::new(&config.executable);
+        command
             .arg("-machine")
-            .arg("pc,accel=whpx")
+            .arg("q35,accel=whpx")
             .arg("-cpu")
             .arg("max")
             .arg("-smp")
@@ -98,7 +103,11 @@ impl QmpSession {
             .arg("-name")
             .arg("Xyloraq-Isolated-Desktop")
             .arg("-qmp")
-            .arg("stdio")
+            .arg("stdio");
+        if let Some(firmware) = &config.firmware {
+            command.arg("-bios").arg(firmware);
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -269,12 +278,14 @@ pub(crate) async fn computer_vm_start(
     state: tauri::State<'_, QemuDesktopState>,
     executable_path: String,
     disk_image_path: String,
+    firmware_path: Option<String>,
     memory_mib: u32,
     cpu_count: u8,
 ) -> Result<serde_json::Value, String> {
     let config = QemuDesktopConfig {
         executable: PathBuf::from(executable_path),
         disk_image: PathBuf::from(disk_image_path),
+        firmware: firmware_path.filter(|path| !path.trim().is_empty()).map(PathBuf::from),
         memory_mib,
         cpu_count,
     };
