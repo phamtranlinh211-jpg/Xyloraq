@@ -27,7 +27,7 @@ import { invokeTyped } from "../lib/tauriCommands";
 import { isAwayFromLatest } from "../lib/chatScroll";
 import { getComposerTextareaLayout } from "../lib/composerSizing";
 import { getNextMenuFocusIndex, workModeMenuOptions } from "../lib/workModeMenu";
-import type { AiModel, AttachmentPreview, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
+import type { AiModel, AttachmentPreview, AttachmentRecord, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
 import type { AgentTaskSummary } from "../lib/agentTypes";
 import { stripPromptAttachmentMarkup } from "../lib/promptAttachments";
 
@@ -44,6 +44,8 @@ interface ChatWorkspaceProps {
   onRetry: (message: string, assistantMessageId: string) => Promise<boolean>;
   onAttach: () => Promise<void>;
   isImportingAttachments: boolean;
+  libraryAttachments: AttachmentRecord[];
+  onAddLibraryFileToPrompt: (attachmentId: string) => Promise<void>;
   onNavigate: (page: Page) => void;
   onToast: (message: string) => void;
   runtimeReady: boolean;
@@ -80,6 +82,8 @@ export default function ChatWorkspace({
   onRetry,
   onAttach,
   isImportingAttachments,
+  libraryAttachments,
+  onAddLibraryFileToPrompt,
   onNavigate,
   onToast,
   runtimeReady,
@@ -141,6 +145,9 @@ export default function ChatWorkspace({
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
+  const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [addingLibraryAttachmentId, setAddingLibraryAttachmentId] = useState<string | null>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
@@ -155,6 +162,26 @@ export default function ChatWorkspace({
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const modelSearchRef = useRef<HTMLInputElement>(null);
   const hasMessages = messages.length > 0;
+  const filteredLibraryAttachments = libraryAttachments
+    .filter((attachment) => !librarySearch.trim()
+      || attachment.displayName.toLowerCase().includes(librarySearch.trim().toLowerCase())
+      || (attachment.extension ?? "").toLowerCase().includes(librarySearch.trim().toLowerCase()))
+    .sort((left, right) => right.addedAt - left.addedAt)
+    .slice(0, 40);
+
+  async function addLibraryAttachment(attachmentId: string) {
+    setAddingLibraryAttachmentId(attachmentId);
+    try {
+      await onAddLibraryFileToPrompt(attachmentId);
+      setActionMenuOpen(false);
+      setLibraryPickerOpen(false);
+      setLibrarySearch("");
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : String(error));
+    } finally {
+      setAddingLibraryAttachmentId(null);
+    }
+  }
   const filteredModels = models.filter((model) =>
     [model.id, model.name, model.providerName, model.accountLabel].some((value) => value.toLowerCase().includes(modelSearch.toLowerCase())),
   );
@@ -562,10 +589,30 @@ export default function ChatWorkspace({
                         <span className="option-icon">{isImportingAttachments ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}</span>
                         <span><strong>{isImportingAttachments ? "Adding selected files…" : "Add files to prompt"}</strong><small>Choose text or source files; supported files are saved to Library and added as removable chips</small></span>
                       </button>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("library"); }}>
+                      <button type="button" role="menuitem" tabIndex={-1} className={`popover-option composer-action-option ${libraryPickerOpen ? "selected" : ""}`} aria-expanded={libraryPickerOpen} onClick={() => { setLibraryPickerOpen((open) => !open); setLibrarySearch(""); }}>
                         <span className="option-icon"><Layers size={15} /></span>
-                        <span><strong>Browse Library</strong><small>Review saved local file references</small></span>
+                        <span><strong>Browse Library</strong><small>Add an existing local file to this message</small></span>
+                        <ChevronDown size={13} />
                       </button>
+                      {libraryPickerOpen && (
+                        <div className="composer-library-picker" role="group" aria-label="Choose a Library file">
+                          <input className="model-search-input" value={librarySearch} onChange={(event) => setLibrarySearch(event.target.value)} placeholder="Search saved files..." aria-label="Search Library files" />
+                          <div className="composer-library-picker-list">
+                            {filteredLibraryAttachments.length > 0 ? filteredLibraryAttachments.map((attachment) => (
+                              <button type="button" className="composer-library-file" key={attachment.id} disabled={addingLibraryAttachmentId !== null} onClick={() => void addLibraryAttachment(attachment.id)}>
+                                <span className="option-icon"><Layers size={14} /></span>
+                                <span><strong>{attachment.displayName}</strong><small>{(attachment.sizeBytes / 1024).toFixed(1)} KB · {attachment.extension || "file"}</small></span>
+                                {addingLibraryAttachmentId === attachment.id ? <LoaderCircle size={14} className="spin" /> : <Plus size={14} />}
+                              </button>
+                            )) : (
+                              <div className="composer-library-empty">
+                                <span>{libraryAttachments.length ? "No matching files." : "Your Library is empty."}</span>
+                                {!libraryAttachments.length && <button type="button" onClick={() => { setActionMenuOpen(false); void onAttach(); }}>Import files</button>}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                     <div className="composer-action-group" role="group" aria-label="Connected apps and skills">
                       <div className="model-list-heading" role="presentation">CONNECTED APPS</div>
