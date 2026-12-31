@@ -490,12 +490,13 @@ mod tests {
         let queued_result = queued_thread
             .join()
             .expect("queued execution thread should not panic");
-        assert!(
-            queued_result
-                .expect_err("cancelled queued work must not run")
-                .contains("cancelled before dispatch")
-        );
-        assert!(matches!(queued_started_rx.try_recv(), Err(TryRecvError::Empty)));
+        assert!(queued_result
+            .expect_err("cancelled queued work must not run")
+            .contains("cancelled before dispatch"));
+        assert!(matches!(
+            queued_started_rx.try_recv(),
+            Err(TryRecvError::Empty)
+        ));
         assert_eq!(runtime.snapshot().cancelled, 1);
         runtime.shutdown();
     }
@@ -553,11 +554,9 @@ mod tests {
         let panic_result = runtime.execute(|| -> usize {
             panic!("intentional mouse runtime isolation test");
         });
-        assert!(
-            panic_result
-                .expect_err("panicking job should return an isolated error")
-                .contains("isolated an unexpected worker panic")
-        );
+        assert!(panic_result
+            .expect_err("panicking job should return an isolated error")
+            .contains("isolated an unexpected worker panic"));
 
         assert_eq!(
             runtime
