@@ -1590,7 +1590,14 @@ fn ensure_target_integrity_not_higher(target_process_id: u32) -> Result<(), Stri
 }
 
 #[cfg(windows)]
-fn ensure_external_foreground_window() -> Result<isize, String> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ForegroundTarget {
+    window: isize,
+    process_id: u32,
+}
+
+#[cfg(windows)]
+fn ensure_external_foreground_window() -> Result<ForegroundTarget, String> {
     use windows_sys::Win32::{
         System::Threading::GetCurrentProcessId,
         UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
@@ -1605,27 +1612,33 @@ fn ensure_external_foreground_window() -> Result<isize, String> {
     let mut foreground_process_id = 0u32;
     unsafe { GetWindowThreadProcessId(foreground, &mut foreground_process_id) };
     let current_process_id = unsafe { GetCurrentProcessId() };
-    if foreground_process_id == current_process_id {
-        return Err("No input was sent: focus is still on Xyloraq. Switch to the target application during the short handoff period, then prepare and approve again.".to_string());
+    if foreground_process_id == 0 || foreground_process_id == current_process_id {
+        return Err("No input was sent: focus is still on Xyloraq or Windows could not identify the target process. Switch to the target application during the short handoff period, then prepare and approve again.".to_string());
     }
     ensure_target_integrity_not_higher(foreground_process_id)?;
-    Ok(foreground as isize)
+    Ok(ForegroundTarget {
+        window: foreground as isize,
+        process_id: foreground_process_id,
+    })
 }
 
 #[cfg(windows)]
-fn ensure_same_foreground_window(expected_window: isize) -> Result<(), String> {
+fn ensure_same_foreground_window(expected: ForegroundTarget) -> Result<(), String> {
     use windows_sys::Win32::{
         System::Threading::GetCurrentProcessId,
         UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
     };
     let current = unsafe { GetForegroundWindow() };
-    if current.is_null() || current as isize != expected_window {
+    if current.is_null() || current as isize != expected.window {
         return Err("The target window changed during input dispatch. Remaining input was stopped; inspect the target before retrying.".to_string());
     }
     let mut process_id = 0u32;
     unsafe { GetWindowThreadProcessId(current, &mut process_id) };
-    if process_id == 0 || process_id == unsafe { GetCurrentProcessId() } {
-        return Err("The foreground target is no longer an external application. No further input was sent.".to_string());
+    if process_id == 0
+        || process_id != expected.process_id
+        || process_id == unsafe { GetCurrentProcessId() }
+    {
+        return Err("The foreground window no longer belongs to the approved target process. No further input was sent.".to_string());
     }
     // Re-read the foreground process token for each focus check, including
     // every text batch, so a stale pre-handoff integrity result is not reused.
@@ -1659,7 +1672,7 @@ fn ensure_external_target_at(x: i32, y: i32) -> Result<(), String> {
 fn ensure_scroll_target_matches_foreground(
     x: i32,
     y: i32,
-    expected_foreground: isize,
+    expected_foreground: ForegroundTarget,
 ) -> Result<(), String> {
     use windows_sys::Win32::{
         Foundation::POINT,
@@ -1667,7 +1680,7 @@ fn ensure_scroll_target_matches_foreground(
         UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, WindowFromPoint},
     };
     let foreground = unsafe { GetForegroundWindow() };
-    if foreground.is_null() || foreground as isize != expected_foreground {
+    if foreground.is_null() || foreground as isize != expected_foreground.window {
         return Err(
             "The active target window changed before scrolling. No wheel input was sent."
                 .to_string(),
@@ -1682,7 +1695,10 @@ fn ensure_scroll_target_matches_foreground(
     unsafe { GetWindowThreadProcessId(foreground, &mut foreground_process_id) };
     unsafe { GetWindowThreadProcessId(target, &mut target_process_id) };
     let current_process_id = unsafe { GetCurrentProcessId() };
-    if foreground_process_id == current_process_id || target_process_id != foreground_process_id {
+    if foreground_process_id == current_process_id
+        || foreground_process_id != expected_foreground.process_id
+        || target_process_id != expected_foreground.process_id
+    {
         return Err("Scroll was blocked because the pointer target is not in the active external application.".to_string());
     }
     ensure_target_integrity_not_higher(foreground_process_id)?;
