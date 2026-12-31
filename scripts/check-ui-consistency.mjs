@@ -2233,7 +2233,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
   fixture.app += ' const messageId = `agent-task-${task.id}`; libraryAttachments: attachments; onAddLibraryFileToPrompt: handleAddLibraryFileToPrompt; invokeTyped(invoke, "computer_get_status", {}) invokeTyped(invoke, "computer_set_enabled", { Agent will continue without desktop tools';
   fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
-  fixture.agentChatPanel += ' Start follow-up in Agent';
+  fixture.agentChatPanel += ' Start follow-up in Agent detail.approvals.some((approval) => approval.status === "pending") ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
   const unsafe = [
     ['Stylesheet entrypoint adds an unapproved import', { ...fixture, stylesEntry: fixture.stylesEntry + '\n@import "./unreviewed-feature.css";' }],
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replaceAll('test("Agent Tasks renders an accessible empty state")', '') }],
