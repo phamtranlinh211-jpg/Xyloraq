@@ -3989,7 +3989,10 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Thêm process-token integrity inspection bằng quyền truy vấn chỉ đọc; so sánh integrity RID của tiến trình đích với Xyloraq, từ chối target có integrity cao hơn hoặc mọi trường hợp không thể xác minh token/SID.
 - [x] Đóng process/token handles qua RAII; giới hạn kích thước token-information buffer, xác thực SID và kiểm tra số sub-authority trước khi đọc integrity RID.
 - [x] Revalidate foreground window/process/integrity ở từng lần kiểm tra focus; kiểm tra lại pointer target sau khi di chuyển chuột và trước khi click/scroll.
-- [x] Bổ sung Rust unit-test source cho policy tên desktop và policy integrity RID. Chỉ viết source; không thực thi test.
+- [x] Xác nhận visible interactive window station, desktop gắn với native worker thread và active input desktop đều thuộc ngữ cảnh `Default`; không nhận diện được hoặc khác desktop đều fail closed.
+- [x] Bind handoff theo cặp HWND + PID; mọi lần recheck focus và scroll phải giữ đúng PID ban đầu, đồng thời đọc lại integrity level.
+- [x] Thêm Rust unit-test source cho tên desktop, visible window station, integrity RID và exact foreground PID. Chỉ viết source; không thực thi test.
+- [x] Thêm `scripts/check-computer-security.mjs` với source contracts cho desktop/token/target/dispatch boundaries và 10 unsafe mutation fixtures; đăng ký lệnh package để chạy thủ công, chưa thực thi checker hay fixtures.
 - [x] Thêm `scripts/check-computer-security.mjs` với source contracts cho desktop/token/target/dispatch boundaries và 8 unsafe mutation fixtures; đăng ký lệnh package để chạy thủ công, chưa thực thi checker hay fixtures.
 - [ ] Tiếp tục source review các race về process/window identity, session/window-station và luồng shutdown/Stop; bổ sung source-contract guard cùng unsafe fixtures trước khi đóng Phase 3.4.
 - [ ] Windows acceptance cho secure desktop, UAC/elevated target, standard/elevated Xyloraq, quyền truy cập process token, focus changes, Emergency Stop và forced shutdown được giữ ở Đợt 6. Không chạy test/build/CI ở giai đoạn này.
