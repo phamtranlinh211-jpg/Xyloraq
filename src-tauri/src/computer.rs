@@ -59,6 +59,14 @@ fn get_mouse_runtime(state: &ComputerState) -> Result<Arc<crate::mouse_runtime::
     Ok(started)
 }
 
+fn stop_mouse_runtime(state: &ComputerState) {
+    if let Ok(runtime) = state.mouse_runtime.lock() {
+        if let Some(runtime) = runtime.as_ref() {
+            runtime.shutdown();
+        }
+    }
+}
+
 struct PendingAction {
     action: ComputerAction,
     expires_at: Instant,
@@ -626,6 +634,15 @@ pub fn computer_set_enabled(
 ) -> Result<ComputerStatus, String> {
     diagnostics.track_sync("computer", "control_toggle", || {
         set_enabled(&state, enabled, expected_generation)?;
+        #[cfg(windows)]
+        if enabled {
+            if let Err(error) = get_mouse_runtime(&state) {
+                let _ = disable_and_clear(&state, false);
+                return Err(error);
+            }
+        } else {
+            stop_mouse_runtime(&state);
+        }
         computer_get_status(state)
     })
 }
@@ -637,6 +654,7 @@ pub fn computer_emergency_stop(
 ) -> Result<ComputerStatus, String> {
     diagnostics.track_sync("computer", "emergency_stop", || {
         disable_and_clear(&state, true)?;
+        stop_mouse_runtime(&state);
         computer_get_status(state)
     })
 }
