@@ -1755,7 +1755,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'Agent follow-up must be a separate Chat turn and remain unavailable while the previous task has unresolved approvals or tool executions.');
   requireCheck(nativeAgent.includes('"name": "computer.invoke_control"')
     && nativeAgent.includes('"name": "computer.set_value"')
-    && nativeAgent.includes('"controlType":{"type":"string","minLength":1,"maxLength":120}')
+    && nativeAgent.includes('"controlType":{"type":"string","const":"Edit"}')
     && nativeAgent.includes('does not inject mouse or keyboard input')
     && !nativeAgent.includes('"name": "computer.click"'),
     'Agent Computer Control must expose approval-gated UI Automation invoke/value actions for supported control types, not synthetic clicks.');
@@ -2609,7 +2609,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   fixture.nativeComputer += ' agent_capture_desktop_for_vision xyloraq-agent-screen-preview UIValuePattern set_ui_automation_value_impl';
   fixture.nativeProviders += ' complete_vision_text_for_account';
   fixture.nativeLib = 'cancel_agent_vision_requests';
-  fixture.agentChatPanel = 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder() terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent Start follow-up in Agent';
+  fixture.agentChatPanel = 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder() terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent Start follow-up in Agent detail.approvals.some((approval) => approval.status === "pending") ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
   fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
   fixture.agentChatPanel += ' detail.approvals.some((approval) => approval.status === "pending") ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
   const validFixtureErrors = validateUiConsistency(fixture);
