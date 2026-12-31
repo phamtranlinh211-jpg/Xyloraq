@@ -629,6 +629,7 @@ export default function TerminalWorkspace({
   async function closeSession() {
     const current = sessionRef.current;
     if (!current || current.status === "running" || sessionBusy || sessionRestoreBusy) return;
+    setSessionBusy(true);
     try {
       await invokeTyped(invoke, "close_terminal_session", { sessionId: current.sessionId });
       setTerminalSessions((items) => items.filter((item) => item.sessionId !== current.sessionId));
@@ -640,6 +641,8 @@ export default function TerminalWorkspace({
       terminalRef.current?.writeln("Terminal session closed. Start a new session when ready.");
     } catch (error) {
       onToast(`Could not close terminal session: ${errorText(error)}`);
+    } finally {
+      setSessionBusy(false);
     }
   }
 
