@@ -3,7 +3,7 @@ import type { ChangeEvent, CSSProperties, KeyboardEvent as ReactKeyboardEvent, P
 import { invoke } from "@tauri-apps/api/core";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
-import type { AvailableProjectCheck, DeveloperCommandResult, ProjectCheckProposal, TerminalEvent, TerminalSessionInfo } from "../lib/ipcTypes";
+import type { AvailableProjectCheck, DeveloperCommandResult, ProjectCheckProposal, TerminalEvent, TerminalOutputSnapshot, TerminalSessionInfo } from "../lib/ipcTypes";
 import { listen } from "@tauri-apps/api/event";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -539,7 +539,7 @@ export default function TerminalWorkspace({
       });
       created = info;
 
-      let snapshot = null;
+      let snapshot: TerminalOutputSnapshot | null = null;
       try {
         snapshot = await invokeTyped(invoke, "get_terminal_output_snapshot", { sessionId: info.sessionId });
       } catch (snapshotError) {
