@@ -593,8 +593,8 @@ export default function ChatWorkspace({
                         type="button"
                         role="menuitem"
                         tabIndex={-1}
-                        disabled={!item.available && !item.actionPage}
-                        className={`popover-option ${mode === item.name ? "selected" : ""} ${!item.available && !item.actionPage ? "disabled-option" : ""} ${item.actionPage ? "navigation-option" : ""}`}
+                        disabled={!item.available}
+                        className={`popover-option ${mode === item.name ? "selected" : ""} ${!item.available ? "disabled-option" : ""}`}
                         onClick={() => {
                           if (item.available) onModeChange(item.name);
                           setModeMenuOpen(false);
