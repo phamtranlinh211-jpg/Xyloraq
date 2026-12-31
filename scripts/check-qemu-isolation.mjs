@@ -35,6 +35,8 @@ function validate(source) {
   requireCheck(
     source.qemu.includes("if x >= frame.width || y >= frame.height")
       && source.qemu.includes("if x >= item.width || y >= item.height")
+      && source.qemu.includes("ensure_observed_geometry(&frame, expected_width, expected_height)?")
+      && source.qemu.includes("guest_input_rejects_resolution_changes_since_approved_observation")
       && source.qemu.includes("MAX_FRAME_PIXELS")
       && source.qemu.includes("MAX_FRAME_BYTES")
       && source.qemu.includes("parse_ppm("),
@@ -140,6 +142,7 @@ if (process.argv.includes("--self-test")) {
     ["remove VM instance binding", { ...source, qemu: source.qemu.replace("item.desktop_id != desktop.id", "false") }],
     ["remove task-scoped guest observation", { ...source, qemu: source.qemu.replace("item.task_id != task_id", "false") }],
     ["remove guest coordinate bounds", { ...source, qemu: source.qemu.replaceAll("if x >= frame.width || y >= frame.height", "if false") }],
+    ["allow guest input after the observed display resolution changes", { ...source, qemu: source.qemu.replaceAll("ensure_observed_geometry(&frame, expected_width, expected_height)?;", "") }],
     ["remove screenshot pixel limits", { ...source, qemu: source.qemu.replaceAll("MAX_FRAME_PIXELS", "UNBOUNDED_PIXELS") }],
     ["remove the typed VM start command", { ...source, commands: source.commands.replace("computer_vm_start:", "computer_vm_boot:") }],
     ["move VM controls out of Chat", { ...source, chat: source.chat.replace("Isolated VM desktop", "Standalone Computer Control") }],
