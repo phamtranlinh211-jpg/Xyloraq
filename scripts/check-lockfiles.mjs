@@ -97,4 +97,25 @@ try {
 const rootCrate = metadata.packages?.find((item) => item.name === "xyloraq" && item.version === pkg.version);
 if (!rootCrate) fail(`Cargo metadata does not contain xyloraq ${pkg.version}.`);
 
-console.log(`Lockfile check passed: ${packages.length} npm package entries; Cargo resolves xyloraq ${pkg.version} in --locked mode.`);
+const platformIndependentRustDependencies = [
+  "tauri",
+  "reqwest",
+  "tokio",
+  "sqlx",
+  "rmcp",
+  "portable-pty",
+  "tauri-plugin-wdio",
+];
+for (const name of platformIndependentRustDependencies) {
+  const dependency = rootCrate.dependencies?.find((item) => item.name === name);
+  if (!dependency || dependency.target !== null) {
+    fail(`src-tauri dependency ${name} must remain available to all desktop targets; found target ${dependency?.target ?? "missing"}.`);
+  }
+}
+
+const linuxOnlyRustix = rootCrate.dependencies?.find((item) => item.name === "rustix");
+if (!linuxOnlyRustix || linuxOnlyRustix.target !== 'cfg(target_os = "linux")') {
+  fail(`rustix must be scoped only to cfg(target_os = "linux"); found target ${linuxOnlyRustix?.target ?? "missing"}.`);
+}
+
+console.log(`Lockfile check passed: ${packages.length} npm package entries; Cargo resolves xyloraq ${pkg.version} in --locked mode with shared Tauri/runtime crates available to all desktop targets.`);
