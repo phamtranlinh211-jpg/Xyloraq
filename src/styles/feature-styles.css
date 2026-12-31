@@ -1465,3 +1465,55 @@
 @media (forced-colors: active) {
   .ui-tooltip-content { border: 1px solid CanvasText; background: Canvas; color: CanvasText; box-shadow: none; }
 }
+
+
+/* AI Mouse Viewer — local snapshot inspection and coordinate picking */
+.computer-screen-toolbar { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
+.computer-viewer-dialog { width: min(1320px, calc(100vw - 32px)); height: min(920px, calc(100dvh - 32px)); max-width: none; max-height: none; margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-xl); background: var(--surface); color: var(--text); box-shadow: 0 28px 90px rgba(0,0,0,.46); }
+.computer-viewer-dialog::backdrop { background: rgba(7,10,16,.78); backdrop-filter: blur(7px); }
+.computer-viewer-shell { display: flex; width: 100%; height: 100%; min-height: 0; flex-direction: column; }
+.computer-viewer-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.computer-viewer-heading { display: flex; min-width: 0; align-items: center; gap: 11px; }
+.computer-viewer-icon { display: inline-flex; width: 35px; height: 35px; flex: 0 0 auto; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 10px; background: var(--accent-soft); color: var(--accent-strong); }
+.computer-viewer-heading h2 { margin: 0; color: var(--text-strong); font-size: var(--type-heading); font-weight: 800; letter-spacing: -.02em; }
+.computer-viewer-heading p { margin: 3px 0 0; color: var(--text-muted); font-size: var(--type-metadata); font-variant-numeric: tabular-nums; }
+.computer-viewer-close, .computer-viewer-icon-tool { display: inline-flex; width: 32px; height: 32px; flex: 0 0 auto; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: var(--radius-compact); background: var(--surface-soft); color: var(--text-muted); cursor: pointer; transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
+.computer-viewer-close:hover, .computer-viewer-icon-tool:hover:not(:disabled) { border-color: var(--border-strong); background: var(--surface-hover); color: var(--text-strong); }
+.computer-viewer-toolbar { display: flex; min-height: 48px; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 14px; border-bottom: 1px solid var(--border); background: var(--surface-soft); }
+.computer-viewer-zoom-tools { display: flex; align-items: center; gap: 6px; }
+.computer-viewer-tool, .computer-viewer-pick-tool { display: inline-flex; min-height: 31px; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-compact); background: var(--surface); color: var(--text-muted); font: 700 var(--type-metadata) var(--font-family-sans); cursor: pointer; transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
+.computer-viewer-tool[aria-pressed="true"], .computer-viewer-pick-tool.active { border-color: var(--focus-border); background: var(--accent-soft); color: var(--accent-strong); }
+.computer-viewer-tool:hover, .computer-viewer-pick-tool:hover { border-color: var(--border-strong); color: var(--text-strong); }
+.computer-viewer-icon-tool:disabled { opacity: .38; cursor: not-allowed; }
+.computer-viewer-zoom-value { min-width: 44px; color: var(--text-faint); font-size: var(--type-metadata); text-align: center; font-variant-numeric: tabular-nums; }
+.computer-viewer-canvas { display: flex; min-height: 0; flex: 1 1 auto; background: #0b0d12; }
+.computer-viewer-image-scroll { width: 100%; min-height: 0; overflow: auto; padding: 14px; }
+.computer-viewer-stage { position: relative; max-width: none; margin: 0 auto; overflow: hidden; border: 1px solid rgba(255,255,255,.15); border-radius: 4px; background: #111; line-height: 0; user-select: none; }
+.computer-viewer-stage.is-picking { cursor: crosshair; }
+.computer-viewer-stage img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.computer-viewer-marker { position: absolute; z-index: 2; display: block; width: 23px; height: 23px; transform: translate(-50%,-50%); border: 2px solid #fff; border-radius: 50%; pointer-events: none; }
+.computer-viewer-marker i { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; transform: translate(-50%,-50%); border-radius: 50%; background: currentColor; }
+.computer-viewer-marker.last-cursor { color: #286fe1; box-shadow: 0 0 0 2px rgba(40,110,225,.8), 0 2px 9px rgba(0,0,0,.45); }
+.computer-viewer-marker.selected-point { width: 19px; height: 19px; color: #f59e0b; border-style: dashed; box-shadow: 0 0 0 2px rgba(245,158,11,.85), 0 2px 9px rgba(0,0,0,.45); }
+.computer-viewer-footer { display: flex; min-height: 62px; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 15px 10px; border-top: 1px solid var(--border); background: var(--surface); }
+.computer-viewer-coordinate { color: var(--text-strong); font-size: var(--type-label); font-weight: 750; font-variant-numeric: tabular-nums; }
+.computer-viewer-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--text-muted); font-size: var(--type-metadata); }
+.computer-viewer-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.computer-viewer-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.last-cursor-dot { background: #286fe1; }
+.selected-point-dot { background: #f59e0b; }
+.computer-viewer-privacy { width: 100%; margin: 0; color: var(--text-faint); font-size: var(--type-metadata); line-height: 1.45; }
+.computer-viewer-dialog button:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 2px; }
+@media (max-width: 680px) {
+  .computer-screen-toolbar { flex-wrap: wrap; justify-content: flex-end; }
+  .computer-viewer-dialog { width: calc(100vw - 16px); height: calc(100dvh - 16px); border-radius: var(--radius-lg); }
+  .computer-viewer-header { align-items: flex-start; padding: 11px; }
+  .computer-viewer-toolbar { align-items: flex-start; flex-direction: column; }
+  .computer-viewer-toolbar > button { width: 100%; }
+  .computer-viewer-image-scroll { padding: 8px; }
+  .computer-viewer-footer { align-items: flex-start; flex-direction: column; }
+}
+@media (forced-colors: active) {
+  .computer-viewer-dialog, .computer-viewer-tool, .computer-viewer-pick-tool, .computer-viewer-close, .computer-viewer-icon-tool { border: 1px solid ButtonText; }
+  .computer-viewer-marker { outline: 1px solid CanvasText; }
+}
