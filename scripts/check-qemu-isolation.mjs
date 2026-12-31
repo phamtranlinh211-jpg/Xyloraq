@@ -50,7 +50,8 @@ function validate(source) {
     source.lib.includes("mod qemu_desktop;")
       && source.lib.includes("QemuDesktopState::default()")
       && source.lib.includes("state.shutdown_for_exit()")
-      && ["computer_vm_start", "computer_vm_capture", "computer_vm_click", "computer_vm_stop", "computer_vm_status"]
+      && !source.lib.includes("qemu_desktop::computer_vm_click")
+      && ["computer_vm_start", "computer_vm_capture", "computer_vm_stop", "computer_vm_status"]
         .every((name) => source.lib.includes("qemu_desktop::" + name)),
     "QEMU lifecycle, screen capture and guest input commands must be registered and shut down with the app.",
   );
@@ -60,7 +61,8 @@ function validate(source) {
     "The typed Tauri command map must mirror every registered isolated VM command.",
   );
   requireCheck(
-    source.qemu.includes("pub(crate) async fn capture_for_vision")
+    !source.qemu.includes("pub(crate) async fn computer_vm_click")
+      && source.qemu.includes("pub(crate) async fn capture_for_vision")
       && source.qemu.includes("DesktopObservation")
       && source.qemu.includes("fn type_text(&mut self, value: &str)")
       && source.qemu.includes("pub(crate) async fn scroll_for_task")
@@ -87,6 +89,7 @@ function validate(source) {
       && source.agent.includes("guestObservationCapturedAt")
       && source.agent.includes("qemu_state.issue_observation")
       && source.agent.includes("qemu_state.click_for_task")
+      && !source.commands.includes("computer_vm_click:")
       && source.agent.includes("qemu_state.type_text_for_task")
       && source.agent.includes("qemu_state.press_key_for_task"),
     "Guest actions must be bound to fresh task-scoped observations and routed only through QMP.",
