@@ -13,6 +13,9 @@ export interface MouseRuntimeSnapshot {
   active: number;
   completed: number;
   rejected: number;
+  activeJobId: number | null;
+  lastCompletedJobId: number | null;
+  lastSubmittedJobId: number | null;
 }
 
 export interface ScreenCapture {
