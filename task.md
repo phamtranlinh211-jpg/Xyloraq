@@ -17,6 +17,11 @@
 ### Implementation status
 - [x] First UI consolidation slice: removed `computer` and `terminal` from the Page route type, sidebar navigation, App page labels and AppPageContent routing.
 - [x] Removed standalone Terminal and Computer Control destinations from the Chat composer `+` menu; the menu is now headed **Add to chat** and focuses on file attachment, Library context and connected apps/Skills. Project selection and model selection remain in their dedicated Chat/workspace controls.
+- [x] Removed Terminal and Computer Control commands from the Search Palette and removed the project-to-Terminal navigation action.
+- [x] Changed the Work mode menu so Plan and Agent no longer navigate to Tasks; they remain visibly unavailable until their inline Chat execution flows are implemented.
+- [x] Migrated the Terminal PTY and developer-check E2E journeys to call internal native services directly, without opening a Terminal page.
+- [x] Changed the Computer observation E2E to capture/scan the disposable target and cancel a pending action without dispatching mouse/keyboard input.
+- [x] Added a Windows E2E contract for the Codex-style Add to chat menu and absence of standalone Terminal/Computer Control navigation.
 - [ ] Integrate Agent task creation/planning/run lifecycle directly into Chat message submission and render run events/approvals inline. The existing Agent Tasks page is a transitional management surface, not the target execution UX.
 - [ ] Migrate Terminal sessions/output/input into Agent tool execution surfaced inline in Chat; remove the standalone Terminal page implementation after migration. Terminal remains an internal capability, not a separate user-facing mode/page.
 - [ ] Migrate Computer Control observation/actions into the Chat Agent tool lifecycle; replace interactive-desktop `SendInput` dependency with the non-interfering/isolated execution architecture above. The AI pointer must be a separate visual/runtime pointer; never fake independence by merely drawing an overlay while still dispatching input to the user's physical desktop.
