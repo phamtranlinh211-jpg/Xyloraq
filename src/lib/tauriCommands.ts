@@ -164,6 +164,7 @@ export interface TauriCommandMap {
   computer_inspect_ui_tree: { args: { expectedGeneration: number }; result: UiTreeSnapshot };
   computer_observe_desktop: { args: { expectedGeneration: number }; result: DesktopObservation };
   computer_analyze_ui_tree: { args: { objective: string; provider: string; accountId: string; model: string; uiTree: UiTreeSnapshot }; result: string };
+  computer_analyze_desktop_vision: { args: { objective: string; provider: string; accountId: string; model: string; uiTree: UiTreeSnapshot; screenshotDataUrl: string }; result: string };
   computer_prepare_action: { args: { action: ComputerActionInput; expectedGeneration: number }; result: ComputerPreparedAction };
   computer_approve_action: { args: { actionId: string }; result: ComputerActionResult };
 
