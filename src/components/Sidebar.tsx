@@ -19,11 +19,9 @@ import {
   Pencil,
   Share2,
   Trash2,
-  Monitor,
   Plug,
   Power,
   Settings,
-  TerminalSquare,
   SquarePen,
   X,
   Users,
@@ -76,8 +74,6 @@ interface NavEntry {
 
 const mainNavigation: NavEntry[] = [
   { label: "Tasks", page: "tasks", icon: ListTodo },
-  { label: "Computer Control", page: "computer", icon: Monitor },
-  { label: "Terminal", page: "terminal", icon: TerminalSquare },
   { label: "Library", page: "library", icon: BookOpen },
   { label: "Plugins", page: "plugins", icon: Plug },
   { label: "Accounts", page: "accounts", icon: Users },
