@@ -285,6 +285,26 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     } finally { setBusy(false); }
   }
 
+  async function resumeInterruptedRun() {
+    if (!detail || !run || busy || run.status !== "interrupted" || detail.task.status !== "interrupted") return;
+    setBusy(true);
+    try {
+      const resumed = await invokeTyped(invoke, "resume_agent_run", { runId: run.id });
+      setRun({
+        id: resumed.runId, taskId: resumed.taskId, status: resumed.status,
+        currentTurn: run.currentTurn, actionsCompleted: run.actionsCompleted,
+        maxActions: resumed.maxActions, message: resumed.status === "limit_reached"
+          ? "The previous run reached its turn limit. Start a new run after reviewing the task."
+          : "Interrupted Agent run resumed after its execution journal passed recovery checks.",
+        updatedAt: Date.now(),
+      });
+      await refresh(detail.task.id);
+    } catch (error) {
+      onToast("Could not safely resume interrupted Agent run: " + errorText(error));
+      await refresh(detail.task.id).catch(() => undefined);
+    } finally { setBusy(false); }
+  }
+
   async function emergencyStopDesktop() {
     if (!taskId || emergencyStopping || !runtimeReady) return;
     setEmergencyStopping(true);
@@ -374,6 +394,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         <div className="agent-chat-controls">
           <button type="button" disabled={busy || scanning || disabled} onClick={() => void scanDesktop()}>{scanning ? <LoaderCircle size={14} className="spin" /> : <ScanEye size={14} />} Scan screen</button>
           {detail.task.status === "paused" && <button type="button" disabled={busy || disabled} onClick={() => void resumeTask()}>Resume task</button>}
+          {detail.task.status === "interrupted" && run?.status === "interrupted" && <button type="button" disabled={busy || disabled} onClick={() => void resumeInterruptedRun()}><Play size={14} /> Review &amp; resume Agent run</button>}
           {!active
             && !(detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status))
             && !detail.approvals.some((approval) => approval.status === "pending")
