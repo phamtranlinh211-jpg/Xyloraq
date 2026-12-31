@@ -258,6 +258,7 @@ async fn generate_agent_tool_proposal(
     database: State<'_, storage::DatabaseState>,
     provider_state: State<'_, ProviderState>,
     mcp_state: State<'_, mcp::McpState>,
+    computer_state: State<'_, computer::ComputerState>,
     task_id: String,
     provider: String,
     account_id: String,
@@ -266,6 +267,7 @@ async fn generate_agent_tool_proposal(
     agent::generate_agent_tool_proposal(
         &database,
         &mcp_state,
+        &computer_state,
         &provider_state.http,
         &task_id,
         &provider,
