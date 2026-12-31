@@ -6,7 +6,7 @@
 
 ### Required end state
 - [ ] Chat is the single workspace for asking, planning and executing work. Agent can use project files, terminal/process execution, desktop observation, UI Automation and computer interaction as internal tools without navigating to separate Terminal or Computer Control pages.
-- [ ] Remove Terminal and Computer Control from sidebar navigation, page routing and the Chat composer plus menu. Keep native terminal/computer modules only as internal runtime services until their capabilities are migrated into the unified Agent tool layer.
+- [x] Remove Terminal and Computer Control from sidebar navigation, page routing, Search Palette and the Chat composer plus menu. Keep native terminal/computer modules only as internal runtime services until their capabilities are migrated into the unified Agent tool layer.
 - [ ] Redesign the Chat composer `+` menu around Codex-style context/actions: add files, add from Library, project/workspace context, integrations/Skills and other supported chat capabilities. Each item must perform a real action; no decorative or inert options.
 - [ ] Show Agent execution in the conversation: plan/steps, terminal output, screen observations/previews, tool activity, approvals, errors and completion. The user should be able to stop execution from Chat.
 - [ ] Computer vision must support screen capture/scan and grounded UI Automation actions. Prefer background/window-scoped UI Automation and app APIs so ordinary user input remains available.
