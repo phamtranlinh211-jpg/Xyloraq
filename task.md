@@ -3966,6 +3966,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Overlay hỗ trợ chọn element bằng chuột và bàn phím, hiển thị trạng thái selected và nhãn trực tiếp trên bounds đang chọn.
 - [x] Inspector của element đang chọn hiển thị control type, name, class, Automation ID, enabled state và bounds gốc; tâm bounds được đưa vào form click để review.
 - [x] Chọn element sẽ đưa tâm bounds đã cắt theo virtual desktop origin vào form click để người dùng xem lại trước khi Prepare/Approve; không tự thực thi input.
+- [x] Hover trên viewer hiển thị tọa độ con trỏ theo virtual desktop origin; click vùng trống sẽ chọn tọa độ click thủ công, còn click bounds sẽ chọn element tương ứng. Cả hai chỉ điền form, không dispatch input.
 - [x] UI tree rows liên kết ngược với overlay; phần tử offscreen, ngoài screenshot, password hoặc hidden-value bị disable/ẩn khỏi overlay.
 - [x] Reset selected element khi bắt đầu capture/inspect/observe mới và khi Stop/Disable; zoom reset theo observation mới.
 - [x] CSS viewer responsive, viewport, zoom controls, selected bounds và reduced-motion behavior.
