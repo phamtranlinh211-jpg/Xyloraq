@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Crosshair, Maximize2, Minus, Plus, X } from "lucide-react";
 import type { ScreenCapture } from "../lib/ipcTypes";
 
@@ -49,10 +49,15 @@ export default function DesktopViewer({
 }: DesktopViewerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [fitToView, setFitToView] = useState(true);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [pickingCoordinate, setPickingCoordinate] = useState(false);
   const [hoverPoint, setHoverPoint] = useState<DesktopPoint | null>(null);
+  const [keyboardPoint, setKeyboardPoint] = useState<DesktopPoint>(() => selectedPoint ?? {
+    x: capture.originX + Math.floor(capture.width / 2),
+    y: capture.originY + Math.floor(capture.height / 2),
+  });
   const [fitScale, setFitScale] = useState(1);
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -89,6 +94,10 @@ export default function DesktopViewer({
     };
   }, [capture.height, capture.width]);
 
+  useEffect(() => {
+    if (pickingCoordinate) stageRef.current?.focus();
+  }, [pickingCoordinate]);
+
   const aspectRatio = capture.width / capture.height;
   const stageStyle: CSSProperties = {
     width: fitToView
@@ -98,6 +107,7 @@ export default function DesktopViewer({
   };
   const lastCursorStyle = markerStyle(lastCursor, capture);
   const selectedPointStyle = markerStyle(selectedPoint, capture);
+  const keyboardPointStyle = pickingCoordinate ? markerStyle(hoverPoint ?? keyboardPoint, capture) : null;
 
   function updateHoverPoint(event: ReactPointerEvent<HTMLDivElement>) {
     setHoverPoint(pointFromEvent(event, capture));
@@ -109,6 +119,24 @@ export default function DesktopViewer({
     if (!point) return;
     onPickCoordinate(point.x, point.y);
     setPickingCoordinate(false);
+  }
+
+  function handleStageKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (!pickingCoordinate) return;
+    const step = event.shiftKey ? 10 : 1;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      setKeyboardPoint((current) => ({
+        x: Math.max(capture.originX, Math.min(capture.originX + capture.width - 1, current.x + (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0))),
+        y: Math.max(capture.originY, Math.min(capture.originY + capture.height - 1, current.y + (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0))),
+      }));
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onPickCoordinate(keyboardPoint.x, keyboardPoint.y);
+      setPickingCoordinate(false);
+    }
   }
 
   function changeZoom(direction: -1 | 1) {
@@ -161,7 +189,13 @@ export default function DesktopViewer({
             type="button"
             className={"computer-viewer-pick-tool" + (pickingCoordinate ? " active" : "")}
             aria-pressed={pickingCoordinate}
-            onClick={() => setPickingCoordinate((current) => !current)}
+            onClick={() => {
+              if (!pickingCoordinate) setKeyboardPoint(selectedPoint ?? {
+                x: capture.originX + Math.floor(capture.width / 2),
+                y: capture.originY + Math.floor(capture.height / 2),
+              });
+              setPickingCoordinate((current) => !current);
+            }}
           >
             <Crosshair size={15} /> {pickingCoordinate ? "Click a screen point…" : "Pick coordinate"}
           </button>
@@ -170,17 +204,21 @@ export default function DesktopViewer({
         <div ref={canvasRef} className="computer-viewer-canvas">
           <div className="computer-viewer-image-scroll">
             <div
+              ref={stageRef}
               className={"computer-viewer-stage" + (pickingCoordinate ? " is-picking" : "")}
               style={stageStyle}
+              tabIndex={pickingCoordinate ? 0 : -1}
+              role={pickingCoordinate ? "application" : "img"}
+              onKeyDown={handleStageKeyDown}
               onPointerMove={updateHoverPoint}
               onPointerLeave={() => setHoverPoint(null)}
               onClick={handleImageClick}
-              role="img"
-              aria-label={pickingCoordinate ? "Desktop snapshot. Click to select a virtual desktop coordinate." : "Desktop snapshot. Use Pick coordinate to choose an input coordinate."}
+              aria-label={pickingCoordinate ? "Desktop snapshot coordinate picker. Use arrow keys to move, Shift plus arrow for ten-pixel steps, and Enter or Space to select. You can also click a point." : "Desktop snapshot. Use Pick coordinate to choose an input coordinate."}
             >
               <img src={capture.dataUrl} alt="" draggable={false} />
               {lastCursorStyle && <span className="computer-viewer-marker last-cursor" style={lastCursorStyle} aria-hidden="true"><i /></span>}
               {selectedPointStyle && <span className="computer-viewer-marker selected-point" style={selectedPointStyle} aria-hidden="true"><i /></span>}
+              {keyboardPointStyle && <span className="computer-viewer-marker keyboard-point" style={keyboardPointStyle} aria-hidden="true"><i /></span>}
             </div>
           </div>
         </div>
@@ -195,6 +233,7 @@ export default function DesktopViewer({
           <div className="computer-viewer-legend">
             {lastCursorStyle && <span><i className="last-cursor-dot" /> Last dispatched point</span>}
             {selectedPointStyle && <span><i className="selected-point-dot" /> Selected point</span>}
+            {keyboardPointStyle && <span><i className="keyboard-point-dot" /> Keyboard picker</span>}
           </div>
           <p className="computer-viewer-privacy">This is not a live feed. Selecting a point only fills X/Y; it does not send input. Actions still require a separate one-time approval.</p>
         </footer>
