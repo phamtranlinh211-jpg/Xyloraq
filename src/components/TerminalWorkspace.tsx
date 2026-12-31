@@ -345,7 +345,21 @@ export default function TerminalWorkspace({
   }, [runtimeReady, handleTerminalEvent, onToast]);
 
   useEffect(() => {
-    if (!runtimeReady || !selectedProjectId || sessionRef.current?.status === "running") {
+    if (!runtimeReady) {
+      setSessionRestoreBusy(false);
+      return;
+    }
+    if (!selectedProjectId) {
+      sessionIdRef.current = null;
+      sessionRef.current = null;
+      setSession(null);
+      setTerminalSessions([]);
+      renderedOutputOffsetRef.current = 0;
+      pendingEventsRef.current.clear();
+      setSessionRestoreBusy(false);
+      return;
+    }
+    if (sessionRef.current?.status === "running") {
       setSessionRestoreBusy(false);
       return;
     }
@@ -354,6 +368,7 @@ export default function TerminalWorkspace({
     sessionIdRef.current = null;
     sessionRef.current = null;
     setSession(null);
+    setTerminalSessions([]);
     renderedOutputOffsetRef.current = 0;
     pendingStartRef.current = true;
     pendingEventsRef.current.clear();
@@ -412,6 +427,7 @@ export default function TerminalWorkspace({
           : "Restored the most recent terminal session output.");
       } catch (error) {
         if (!cancelled) {
+          setTerminalSessions([]);
           terminalRef.current?.clear();
           terminalRef.current?.writeln(`\x1b[31mCould not restore terminal session: ${errorText(error)}\x1b[0m`);
           onToast(`Could not restore the existing terminal session: ${errorText(error)}`);
