@@ -23,6 +23,8 @@ function validate(source) {
     "fn computer_agent_tool_catalog()",
     "async fn propose_project_tool_with_pool(",
   );
+  const observeTool = section(catalog, '"name": "computer.observe"', '"name": "computer.click"');
+  const clickTool = catalog.slice(catalog.indexOf('"name": "computer.click"'));
   const observeBroker = section(
     source.computer,
     "pub(crate) async fn agent_observe_desktop(",
@@ -72,6 +74,8 @@ function validate(source) {
   requireCheck(
     catalog.includes('"name": "computer.observe"')
       && catalog.includes('"name": "computer.click"')
+      && observeTool.includes('"requiresApproval": true')
+      && clickTool.includes('"requiresApproval": true')
       && (catalog.match(/"requiresApproval": true/g) || []).length === 2
       && catalog.includes('"additionalProperties":false')
       && catalog.includes('"button":{"type":"string","enum":["left","right"]}')
@@ -232,8 +236,8 @@ if (process.argv.includes("--self-test")) {
     ["remove approval from the observation tool", {
       ...source,
       agent: source.agent.replace(
-        '"requiresApproval": true',
-        '"requiresApproval": false',
+        /("name": "computer\\.observe",[\\s\\S]*?"requiresApproval": )true/,
+        "$1false",
       ),
     }],
     ["include screenshot pixels in an Agent observation", {
