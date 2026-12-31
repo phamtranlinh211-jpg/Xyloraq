@@ -2399,13 +2399,13 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
     vec![
         json!({
             "name": "computer.observe",
-            "description": "Request one Windows desktop observation. This always pauses for explicit user approval. The approved result contains only bounded visible UI labels, control types, bounds and display geometry; screenshot pixels and password/hidden-field values are excluded. The result contains bounded task-scoped observation metadata and pointer-free invokeTarget and valueTarget descriptors for supported controls. Labels and bounds may be sent to the selected model on a later Agent turn. Use computer.invoke_control for supported UI Automation patterns; no pointer movement or synthetic mouse/keyboard input is performed.",
+            "description": "Request one Windows desktop observation. This observes the Windows host desktop only and always pauses for explicit user approval. When an isolated QEMU VM is active, use computer.analyze_screen for the guest display. The approved result contains only bounded visible UI labels, control types, bounds and display geometry; screenshot pixels and password/hidden-field values are excluded. The result contains bounded task-scoped observation metadata and pointer-free invokeTarget and valueTarget descriptors for supported controls. Labels and bounds may be sent to the selected model on a later Agent turn. Use computer.invoke_control for supported UI Automation patterns; no pointer movement or synthetic mouse/keyboard input is performed.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
         }),
         json!({
             "name": "computer.invoke_control",
-            "description": "Invoke exactly one visible control from the latest approved desktop observation using its Windows UI Automation pattern. This does not move the user's pointer and does not inject mouse or keyboard input. Requires explicit user approval and fails closed if the target changed or the application does not expose a supported pattern.",
+            "description": "Invoke exactly one visible control from the latest approved desktop observation using its Windows host UI Automation pattern; it does not control the isolated QEMU guest. This does not move the user's pointer and does not inject mouse or keyboard input. Requires explicit user approval and fails closed if the target changed or the application does not expose a supported pattern.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"target":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":160},"controlType":{"type":"string","minLength":1,"maxLength":120},"left":{"type":"integer"},"top":{"type":"integer"},"right":{"type":"integer"},"bottom":{"type":"integer"}},"required":["name","controlType","left","top","right","bottom"],"additionalProperties":false}},"required":["observationId","observationCapturedAt","target"],"additionalProperties":false}
         }),
@@ -2441,7 +2441,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
         }),
         json!({
             "name": "computer.set_value",
-            "description": "Set the value of an observed non-password Edit control through Windows UI Automation ValuePattern. The exact text is shown for explicit user approval. This does not move the user's pointer or inject keyboard input; fails closed for hidden, password, read-only or stale controls.",
+            "description": "Set the value of an observed non-password Edit control through Windows host UI Automation ValuePattern; it does not set values inside the isolated QEMU guest. The exact text is shown for explicit user approval. This does not move the user's pointer or inject keyboard input; fails closed for hidden, password, read-only or stale controls.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"target":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":160},"controlType":{"type":"string","minLength":1,"maxLength":120},"left":{"type":"integer"},"top":{"type":"integer"},"right":{"type":"integer"},"bottom":{"type":"integer"}},"required":["name","controlType","left","top","right","bottom"],"additionalProperties":false},"value":{"type":"string","maxLength":8192}},"required":["observationId","observationCapturedAt","target","value"],"additionalProperties":false}
         }),
