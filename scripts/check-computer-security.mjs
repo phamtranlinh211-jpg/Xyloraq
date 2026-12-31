@@ -40,6 +40,12 @@ function validate(source) {
     "struct PendingAction",
   );
 
+  const shutdownEntry = section(
+    source.computer,
+    "pub fn shutdown_for_exit(",
+    "fn set_enabled(",
+  );
+
   const queuedRuntimeJob = section(
     source.mouseRuntime,
     "pub fn execute<T, F>",
@@ -227,6 +233,18 @@ function validate(source) {
   );
 
   requireCheck(
+    shutdownEntry.includes("state.shutting_down.swap(true, Ordering::SeqCst)")
+      && shutdownEntry.includes("state.generation.fetch_add(1, Ordering::SeqCst)")
+      && shutdownEntry.includes("state.stopped.store(true, Ordering::SeqCst)")
+      && shutdownEntry.includes("state.enabled.store(false, Ordering::SeqCst)")
+      && shutdownEntry.includes("state.pending.try_lock()")
+      && shutdownEntry.includes("state.mouse_runtime.try_lock()")
+      && shutdownEntry.indexOf("state.shutting_down.swap(true, Ordering::SeqCst)") < shutdownEntry.indexOf("state.pending.try_lock()")
+      && shutdownEntry.indexOf("state.shutting_down.swap(true, Ordering::SeqCst)") < shutdownEntry.indexOf("state.mouse_runtime.try_lock()")
+      && shutdownEntry.includes("fn shutdown_for_exit_latches_before_nonblocking_cleanup"),
+    "Graceful exit must latch shutdown and invalidate state before attempting non-blocking registry cleanup.",
+  );
+  requireCheck(
     runtimeStop.includes("state.mouse_runtime.lock()")
       && runtimeStop.includes("if !computer_control_is_inactive(")
       && runtimeStop.includes("state.enabled.load(Ordering::SeqCst)")
@@ -239,18 +257,6 @@ function validate(source) {
     "A delayed Stop must re-check that control remains inactive under the runtime registry lock before retiring the worker.",
   );
 
-  requireCheck(
-    runtimeStop.includes("state.mouse_runtime.lock()")
-      && runtimeStop.includes("if !computer_control_is_inactive(")
-      && runtimeStop.includes("state.enabled.load(Ordering::SeqCst)")
-      && runtimeStop.includes("state.stopped.load(Ordering::SeqCst)")
-      && runtimeStop.includes("state.shutting_down.load(Ordering::SeqCst)")
-      && runtimeStop.includes("runtime.shutdown()")
-      && runtimeStop.indexOf("state.mouse_runtime.lock()") < runtimeStop.indexOf("if !computer_control_is_inactive(")
-      && runtimeStop.indexOf("if !computer_control_is_inactive(") < runtimeStop.indexOf("runtime.shutdown()")
-      && source.computer.includes("fn old_stop_only_retires_the_runtime_while_control_is_inactive"),
-    "A delayed Stop must re-check the inactive state under the runtime registry lock before retiring the worker.",
-  );
   requireCheck(
     click.includes("let pointer_target = ensure_external_target_at(x, y)?;")
       && click.includes("ensure_same_external_target_at(x, y, pointer_target)?;")
@@ -392,6 +398,13 @@ if (process.argv.includes("--self-test")) {
       computer: source.computer.replace(
         "                ensure_interactive_input_desktop()?;\n                ensure_same_foreground_window(target_window)?;\n                let chunk = chunk.iter().collect::<String>();",
         "                ensure_same_foreground_window(target_window)?;\n                let chunk = chunk.iter().collect::<String>();",
+      ),
+    }],
+    ["allow registry cleanup before latching application shutdown", {
+      ...source,
+      computer: source.computer.replace(
+        "state.shutting_down.swap(true, Ordering::SeqCst)",
+        "state.shutting_down.load(Ordering::SeqCst)",
       ),
     }],
     ["allow a stale Stop to retire a newly enabled mouse runtime", {
