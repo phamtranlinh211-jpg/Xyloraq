@@ -1,0 +1,146 @@
+use std::{
+    sync::{
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+        mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError},
+        Arc,
+    },
+    thread,
+    time::Duration,
+};
+
+const RUNTIME_QUEUE_CAPACITY: usize = 16;
+const RUNTIME_POLL_INTERVAL: Duration = Duration::from_millis(100);
+
+type RuntimeJob = Box<dyn FnOnce() + Send + 'static>;
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MouseRuntimeSnapshot {
+    pub running: bool,
+    pub queue_capacity: usize,
+    pub queued: usize,
+    pub active: usize,
+    pub completed: u64,
+    pub rejected: u64,
+}
+
+struct RuntimeMetrics {
+    stopping: AtomicBool,
+    queued: AtomicUsize,
+    active: AtomicUsize,
+    completed: AtomicU64,
+    rejected: AtomicU64,
+}
+
+/// Dedicated, bounded, single-consumer Windows mouse/keyboard execution lane.
+///
+/// The runtime owns scheduling only. Every job must still perform its own
+/// authorization, generation, foreground-window and dispatch-gate checks.
+pub struct MouseRuntime {
+    sender: SyncSender<RuntimeJob>,
+    metrics: Arc<RuntimeMetrics>,
+}
+
+impl MouseRuntime {
+    pub fn start() -> Result<Self, String> {
+        let (sender, receiver) = mpsc::sync_channel::<RuntimeJob>(RUNTIME_QUEUE_CAPACITY);
+        let metrics = Arc::new(RuntimeMetrics {
+            stopping: AtomicBool::new(false),
+            queued: AtomicUsize::new(0),
+            active: AtomicUsize::new(0),
+            completed: AtomicU64::new(0),
+            rejected: AtomicU64::new(0),
+        });
+        let worker_metrics = Arc::clone(&metrics);
+        thread::Builder::new()
+            .name("xyloraq-mouse-runtime".to_string())
+            .spawn(move || worker_loop(receiver, worker_metrics))
+            .map_err(|error| format!("Could not start the dedicated mouse runtime: {error}"))?;
+        Ok(Self { sender, metrics })
+    }
+
+    /// Submit work and wait for its typed result. Call from a blocking worker,
+    /// never directly from an async executor thread.
+    pub fn execute<T, F>(&self, operation: F) -> Result<T, String>
+    where
+        T: Send + 'static,
+        F: FnOnce() -> T + Send + 'static,
+    {
+        if self.metrics.stopping.load(Ordering::SeqCst) {
+            return Err("The mouse runtime is stopping.".to_string());
+        }
+
+        let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+        let metrics = Arc::clone(&self.metrics);
+        let job: RuntimeJob = Box::new(move || {
+            metrics.queued.fetch_sub(1, Ordering::SeqCst);
+            metrics.active.fetch_add(1, Ordering::SeqCst);
+            let result = operation();
+            metrics.active.fetch_sub(1, Ordering::SeqCst);
+            metrics.completed.fetch_add(1, Ordering::SeqCst);
+            let _ = reply_tx.send(result);
+        });
+
+        self.metrics.queued.fetch_add(1, Ordering::SeqCst);
+        match self.sender.try_send(job) {
+            Ok(()) => {}
+            Err(TrySendError::Full(_)) => {
+                self.metrics.queued.fetch_sub(1, Ordering::SeqCst);
+                self.metrics.rejected.fetch_add(1, Ordering::SeqCst);
+                return Err("The mouse runtime queue is full. Wait for the current action to finish.".to_string());
+            }
+            Err(TrySendError::Disconnected(_)) => {
+                self.metrics.queued.fetch_sub(1, Ordering::SeqCst);
+                self.metrics.rejected.fetch_add(1, Ordering::SeqCst);
+                return Err("The mouse runtime worker is unavailable.".to_string());
+            }
+        }
+
+        reply_rx.recv().map_err(|_| {
+            "The mouse runtime stopped before returning the action result.".to_string()
+        })
+    }
+
+    pub fn snapshot(&self) -> MouseRuntimeSnapshot {
+        MouseRuntimeSnapshot {
+            running: !self.metrics.stopping.load(Ordering::SeqCst),
+            queue_capacity: RUNTIME_QUEUE_CAPACITY,
+            queued: self.metrics.queued.load(Ordering::SeqCst),
+            active: self.metrics.active.load(Ordering::SeqCst),
+            completed: self.metrics.completed.load(Ordering::SeqCst),
+            rejected: self.metrics.rejected.load(Ordering::SeqCst),
+        }
+    }
+
+    pub fn shutdown(&self) {
+        self.metrics.stopping.store(true, Ordering::SeqCst);
+    }
+}
+
+impl Drop for MouseRuntime {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+fn worker_loop(receiver: Receiver<RuntimeJob>, metrics: Arc<RuntimeMetrics>) {
+    loop {
+        if metrics.stopping.load(Ordering::SeqCst) {
+            break;
+        }
+        match receiver.recv_timeout(RUNTIME_POLL_INTERVAL) {
+            Ok(job) => {
+                if metrics.stopping.load(Ordering::SeqCst) {
+                    // Dropping the queued closure also drops its reply sender;
+                    // the awaiting caller receives a deterministic disconnect.
+                    metrics.queued.fetch_sub(1, Ordering::SeqCst);
+                    break;
+                }
+                job();
+            }
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    metrics.stopping.store(true, Ordering::SeqCst);
+}
