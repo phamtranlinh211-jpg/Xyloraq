@@ -240,16 +240,19 @@ function validate(source) {
       && source.frontend.includes("function isComputerApprovalEnvelopeValid(")
       && (source.frontend.match(/\|\| !isComputerApprovalEnvelopeValid\(approval\)/g) || []).length === 2
       && source.frontend.includes("function isWin32Coordinate(")
-      && source.frontend.includes("function isAgentComputerClickTarget(")
-      && source.frontend.includes("args.observationId")
-      && source.frontend.includes("isAgentComputerClickTarget(args.target)")
+      && source.frontend.includes("function isAgentComputerUiaTarget(")
+      && source.frontend.includes("function isComputerApprovalEnvelopeValid(")
+      && source.frontend.includes("computer.invoke_control")
+      && source.frontend.includes("computer.set_value")
+      && source.frontend.includes("computer.analyze_screen")
+      && source.frontend.includes("isAgentComputerUiaTarget(args.target, false)")
+      && source.frontend.includes("isAgentComputerUiaTarget(args.target, true)")
       && source.frontend.includes("target.right > target.left")
       && source.frontend.includes("target.bottom > target.top")
       && source.frontend.includes("getComputerApprovalDisclosure(approval)")
-      && source.frontend.includes("Screenshot pixels and password/hidden-field values are excluded")
-      && observeDisclosure.includes("Visible labels and coordinates may be sent to the selected model on a later Agent turn.")
-      && source.frontend.includes("single-use and expires after 60 seconds")
-      && source.frontend.includes("An uncertain click is never retried automatically")
+      && observeDisclosure.includes("Mouse coordinates, screenshot pixels and password/hidden-field values are excluded.")
+      && source.frontend.includes("does not move the physical pointer or inject mouse/keyboard input")
+      && source.frontend.includes("Private content visible on screen may be exposed.")
       && source.frontend.includes("approval envelope is invalid"),
     "The approval UI must show original arguments, hide generation and disclose observation/click effects.",
   );
