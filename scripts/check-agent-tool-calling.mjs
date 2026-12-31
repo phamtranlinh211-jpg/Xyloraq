@@ -369,7 +369,7 @@ if (has(process.argv, '--self-test')) {
     ['allow update-file to traverse a symlink parent directory', { ...fixture, agent: replaceWithinSection(fixture.agent, 'fn open_relative_directory(', '\nfn is_sensitive_path(', 'open_dir_nofollow(name)', 'open_dir(name)') }],
     ['skip the final concurrent-writer hash check', { ...fixture, agent: fixture.agent.replace('before_final_hash_check();', 'let _ = before_final_hash_check;') }],
     ['allow revoking write permission during update', { ...fixture, agent: replaceWithinSection(fixture.agent, 'async fn save_project_permissions_for_pool(', '\n#[tauri::command]\npub async fn set_project_permissions(', "'workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry'", "'workspace.create_file'") }],
-    ['remove write permission check', { ...fixture, agent: fixture.agent.replace('if !permissions.write_access {', 'if false {') }],
+    ['remove write permission check', { ...fixture, agent: replaceWithinSection(fixture.agent, '"workspace.update_file" => {', '\n        _ if mcp_tool_call.is_some() => {', 'if !permissions.write_access {', 'if false {') }],
     ['claim execution without approval', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
     ['remove cancellation around model call', { ...fixture, agent: fixture.agent.replace('tokio::select! {\n            _ = token.cancelled()', 'if true {\n            _ = token.cancelled()') }],
     ['do not cancel worker when task pauses', { ...fixture, agent: fixture.agent.replace('run_manager.cancel_task(&task_id)', 'Ok(false)') }],
