@@ -4052,5 +4052,5 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Giữ Follow system / Reduced / Full ở global CSS gate; Reduced và OS preference vô hiệu hóa non-essential animation, Full chỉ là opt-out khi người dùng chủ động chọn.
 - [x] Giữ Emergency Stop, Stop response và native safety transitions tức thời; không animate token streaming, toàn transcript, mọi row dài, layout geometry, box-shadow, backdrop blur hoặc decorative loops.
 - [x] Mở rộng source-consistency checker để khóa page-entry motion, tab feedback và yêu cầu Terminal tiếp tục mounted; checker chỉ được cập nhật, chưa thực thi.
-- [x] Source review liên kết AppPageContent → shared motion CSS → System/Reduced/Full gate → source checker → task/plan; không chạy test/build/CI.
+- [x] Source-only review liên kết AppPageContent → shared motion CSS → System/Reduced/Full gate → source checker → task/plan: 15/15 invariant checks đạt. Đây là rà soát cấu trúc source bằng đối chiếu nội dung, không chạy checker hoặc test/build/CI.
 - [ ] Windows WebView2 visual review, hover/focus/touch, Reduced/System/Full behavior, frame-time/CPU/GPU profiling và 100/125/150% DPI acceptance được giữ ở Đợt 6.
