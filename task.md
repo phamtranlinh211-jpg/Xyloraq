@@ -3872,3 +3872,16 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Xác minh UI tree và ảnh có thể lệch nhẹ về thời điểm vì Windows không cung cấp một transaction snapshot chung cho hai API; timestamp chung biểu thị cùng lượt lease, không khẳng định cùng một frame vật lý.
 - [ ] Kiểm tra tương tác thực tế trên Windows, DPI/đa màn hình, quyền UI Automation và Emergency Stop.
 - [ ] Không chạy test/build/CI trong giai đoạn triển khai; dồn vào đợt kiểm tra tổng thể 6 theo yêu cầu.
+
+
+## Phase 3.1 — Real Desktop AI implementation update (31/12/2026)
+
+- [x] Added a provider-backed, read-only AI analysis command for the Windows desktop UI Automation tree. It reuses the user's configured provider account and model through the existing provider adapters; it does not create a parallel credential store.
+- [x] Added backend input validation for objective length and UI-tree item count. Password and hidden-value element names are redacted before constructing the provider prompt.
+- [x] Treats UI text as untrusted data and explicitly constrains the model to describe only the accessibility tree; it must not claim visual access or execute actions.
+- [x] Added IPC typing and a Computer Control UI flow to select a configured provider account/model, enter an inspection objective, and display the advisory analysis.
+- [x] Added stale-observation/control-epoch checks so an analysis response from an older observation or stopped control session is not published.
+- [!] Current analysis is intentionally UI-tree-only. The screenshot is not sent to the model; pixel/vision analysis and model-specific image request support remain unimplemented.
+- [ ] Add stricter prompt-size bounds/truncation for unusually verbose UI Automation labels and improve privacy review of non-password UI text before external provider transmission.
+- [ ] Add structured machine-readable analysis schema and explicit action proposal/review workflow. No AI-generated action is executed by this increment.
+- [ ] Windows manual acceptance, source-wide validation, tests and build remain deferred to the final comprehensive verification pass; none were run in this increment.
