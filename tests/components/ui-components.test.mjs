@@ -462,7 +462,8 @@ test("Sidebar keeps collapsed navigation names and selection state accessible an
   };
 
   const collapsedMarkup = renderToStaticMarkup(React.createElement(Sidebar, props));
-  assert.ok((collapsedMarkup.match(/ui-tooltip-content/g) || []).length >= 12);
+  assert.ok((collapsedMarkup.match(/ui-tooltip-content/g) || []).length >= 11);
+  assert.doesNotMatch(collapsedMarkup, /Computer Control|Terminal/);
   assert.match(collapsedMarkup, /aria-label="Open project Xyloraq"/);
   assert.match(collapsedMarkup, /aria-label="Open conversation Release review"/);
   assert.match(collapsedMarkup, /aria-current="page"/);
@@ -648,13 +649,13 @@ test("Chat scroll-to-latest threshold avoids flicker and rejects invalid metrics
   assert.equal(isAwayFromLatest(1200, Number.POSITIVE_INFINITY, 300), false);
 });
 
-test("Work mode menu keeps Ask distinct from Plan/Agent Tasks navigation", () => {
+test("Work mode menu enables Agent in Chat without navigating to a separate Tasks page", () => {
   assert.deepEqual(
     workModeMenuOptions.map(({ name, available, actionPage }) => ({ name, available, actionPage })),
     [
       { name: "Ask", available: true, actionPage: undefined },
-      { name: "Plan", available: false, actionPage: "tasks" },
-      { name: "Agent", available: false, actionPage: "tasks" },
+      { name: "Plan", available: false, actionPage: undefined },
+      { name: "Agent", available: true, actionPage: undefined },
       { name: "Goal", available: false, actionPage: undefined },
     ],
   );
@@ -948,7 +949,11 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
       { id: "assistant-2", role: "assistant", content: "Partial response", createdAt: 4, status: "error", errorMessage: "Provider unavailable" },
     ],
     conversationTitle: "Chat review",
+    conversationReadOnly: false,
+    readOnlyReason: null,
     projectName: null,
+    agent: { projectId: null, conversationId: null, runtimeReady: true, disabled: false },
+    onAgentSend: async () => null,
     mode: "Ask",
     motionPreference: "reduced",
     onModeChange: () => {},
@@ -994,7 +999,11 @@ test("Chat disables the file picker action while prompt files are being imported
   const markup = renderToStaticMarkup(React.createElement(ChatWorkspace, {
     messages: [],
     conversationTitle: "New conversation",
+    conversationReadOnly: false,
+    readOnlyReason: null,
     projectName: null,
+    agent: { projectId: null, conversationId: null, runtimeReady: true, disabled: false },
+    onAgentSend: async () => null,
     mode: "Ask",
     motionPreference: "reduced",
     onModeChange: () => {},
