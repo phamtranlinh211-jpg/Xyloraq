@@ -1470,6 +1470,36 @@ struct AgentComputerClickArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AgentGuestClickArgs {
+    observation_id: String,
+    observation_captured_at: i64,
+    x: u32,
+    y: u32,
+    button: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AgentGuestTypeTextArgs {
+    observation_id: String,
+    observation_captured_at: i64,
+    x: u32,
+    y: u32,
+    text: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AgentGuestPressKeyArgs {
+    observation_id: String,
+    observation_captured_at: i64,
+    x: u32,
+    y: u32,
+    key: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AgentComputerToolEnvelope {
     control_generation: u64,
     arguments: Value,
@@ -2355,6 +2385,24 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
             "inputSchema": {"type":"object","properties":{"objective":{"type":"string","minLength":1,"maxLength":2000}},"required":["objective"],"additionalProperties":false}
         }),
         json!({
+            "name": "computer.guest_click",
+            "description": "Click a point in the active isolated QEMU guest desktop, never the Windows host. Use only guestObservationId and guestObservationCapturedAt returned by the latest approved computer.analyze_screen result. Coordinates are relative to that guest screenshot. The token is task-bound, VM-instance-bound, single-use and expires after 60 seconds. Always requires explicit user approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"button":{"type":"string","enum":["left","right","middle"]}},"required":["observationId","observationCapturedAt","x","y","button"],"additionalProperties":false}
+        }),
+        json!({
+            "name": "computer.guest_type_text",
+            "description": "Click a point in the active isolated QEMU guest and type the exact supplied ASCII text. This never types into the Windows host. Requires a fresh single-use guest observation token from computer.analyze_screen and explicit user approval; the exact text is shown in the approval request. 1–2000 ASCII characters only.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"text":{"type":"string","minLength":1,"maxLength":2000}},"required":["observationId","observationCapturedAt","x","y","text"],"additionalProperties":false}
+        }),
+        json!({
+            "name": "computer.guest_press_key",
+            "description": "Click a point in the active isolated QEMU guest and press one supported key. This never sends keyboard input to the Windows host. Requires a fresh single-use guest observation token and explicit user approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"key":{"type":"string","enum":["enter","tab","escape","backspace","delete","up","down","left","right","home","end","pageup","pagedown","space"]}},"required":["observationId","observationCapturedAt","x","y","key"],"additionalProperties":false}
+        }),
+        json!({
             "name": "computer.set_value",
             "description": "Set the value of an observed non-password Edit control through Windows UI Automation ValuePattern. The exact text is shown for explicit user approval. This does not move the user's pointer or inject keyboard input; fails closed for hidden, password, read-only or stale controls.",
             "requiresApproval": true,
@@ -2749,6 +2797,44 @@ async fn propose_project_tool_with_pool(
             (true, format!(
                 "PRIVACY: Capture the current desktop screenshot and send its pixels plus redacted UI metadata to the selected AI provider for vision analysis. Visible content may include private information. Objective: {}",
                 parsed.objective.chars().take(500).collect::<String>()
+            ))
+        }
+        "computer.guest_click" => {
+            let parsed: AgentGuestClickArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid isolated guest click arguments: {error}"))?;
+            if !matches!(parsed.button.as_str(), "left" | "right" | "middle") {
+                return Err("Only left, right and middle guest clicks are supported.".to_string());
+            }
+            if parsed.observation_id.len() != 36 {
+                return Err("A fresh isolated guest observation token is required.".to_string());
+            }
+            (true, format!(
+                "Approve one {} click inside the isolated QEMU guest at guest coordinates ({}, {}). The screenshot token is single-use, tied to this Agent task and VM instance, and expires after 60 seconds. The Windows host pointer will not move.",
+                parsed.button, parsed.x, parsed.y
+            ))
+        }
+        "computer.guest_type_text" => {
+            let parsed: AgentGuestTypeTextArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid isolated guest text arguments: {error}"))?;
+            validate_text(&parsed.text, "Guest text", 2000)?;
+            if !parsed.text.is_ascii() || parsed.observation_id.len() != 36 {
+                return Err("Guest text input requires a fresh observation token and ASCII text.".to_string());
+            }
+            (true, format!(
+                "Approve clicking inside the isolated QEMU guest at ({}, {}) and typing this exact text ({} characters): {}. The one-use observation expires after 60 seconds; no Windows host input is sent.",
+                parsed.x, parsed.y, parsed.text.len(), parsed.text
+            ))
+        }
+        "computer.guest_press_key" => {
+            let parsed: AgentGuestPressKeyArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid isolated guest key arguments: {error}"))?;
+            let allowed = ["enter", "tab", "escape", "backspace", "delete", "up", "down", "left", "right", "home", "end", "pageup", "pagedown", "space"];
+            if !allowed.contains(&parsed.key.as_str()) || parsed.observation_id.len() != 36 {
+                return Err("Guest key input requires a supported key and a fresh observation token.".to_string());
+            }
+            (true, format!(
+                "Approve clicking inside the isolated QEMU guest at ({}, {}) and pressing '{}'. The one-use observation expires after 60 seconds; no Windows host input is sent.",
+                parsed.x, parsed.y, parsed.key
             ))
         }
         "computer.set_value" => {
@@ -3179,7 +3265,7 @@ async fn claim_project_tool_execution(
     started_at: i64,
 ) -> Result<bool, String> {
     let update = sqlx::query(
-        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR tool_executions.tool_name IN ('computer.observe', 'computer.click') OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call', 'computer.observe', 'computer.click') AND pp.read_access = 1)))",
+        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR tool_executions.tool_name IN ('computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_type_text', 'computer.guest_press_key') OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call', 'computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_type_text', 'computer.guest_press_key') AND pp.read_access = 1)))",
     )
     .bind(started_at)
     .bind(started_at)
@@ -3361,6 +3447,9 @@ pub(crate) async fn execute_project_tool_for_database(
             | "computer.invoke_control"
             | "computer.analyze_screen"
             | "computer.set_value"
+            | "computer.guest_click"
+            | "computer.guest_type_text"
+            | "computer.guest_press_key"
     );
     let computer_envelope = if is_computer_call {
         match serde_json::from_str::<AgentComputerToolEnvelope>(&execution.arguments_json) {
@@ -3638,6 +3727,36 @@ pub(crate) async fn execute_project_tool_for_database(
                 )
                 .await
             }
+            "computer.guest_click" => {
+                let args: AgentGuestClickArgs = serde_json::from_value(envelope.arguments)
+                    .map_err(|error| format!("Approved isolated guest click arguments are invalid: {error}"))?;
+                let qemu_state = app.state::<crate::qemu_desktop::QemuDesktopState>();
+                qemu_state.click_for_task(
+                    &execution.task_id, &args.observation_id, args.observation_captured_at,
+                    args.x, args.y, &args.button
+                ).await?;
+                Ok(json!({"provider":"isolated-qemu","action":"click","x":args.x,"y":args.y,"button":args.button,"hostInputFallback":false}))
+            }
+            "computer.guest_type_text" => {
+                let args: AgentGuestTypeTextArgs = serde_json::from_value(envelope.arguments)
+                    .map_err(|error| format!("Approved isolated guest text arguments are invalid: {error}"))?;
+                let qemu_state = app.state::<crate::qemu_desktop::QemuDesktopState>();
+                qemu_state.type_text_for_task(
+                    &execution.task_id, &args.observation_id, args.observation_captured_at,
+                    args.x, args.y, args.text.clone()
+                ).await?;
+                Ok(json!({"provider":"isolated-qemu","action":"type_text","characters":args.text.len(),"hostInputFallback":false}))
+            }
+            "computer.guest_press_key" => {
+                let args: AgentGuestPressKeyArgs = serde_json::from_value(envelope.arguments)
+                    .map_err(|error| format!("Approved isolated guest key arguments are invalid: {error}"))?;
+                let qemu_state = app.state::<crate::qemu_desktop::QemuDesktopState>();
+                qemu_state.press_key_for_task(
+                    &execution.task_id, &args.observation_id, args.observation_captured_at,
+                    args.x, args.y, args.key.clone()
+                ).await?;
+                Ok(json!({"provider":"isolated-qemu","action":"press_key","key":args.key,"hostInputFallback":false}))
+            }
             "computer.invoke_control" => {
                 let args: AgentComputerInvokeArgs = serde_json::from_value(envelope.arguments)
                     .map_err(|error| format!("Approved UI Automation target arguments are invalid: {error}"))?;
@@ -3686,12 +3805,26 @@ pub(crate) async fn execute_project_tool_for_database(
                         return Err("The Agent task was stopped before desktop vision capture; no screenshot was sent.".to_string());
                     }
                     let qemu_state = app.state::<crate::qemu_desktop::QemuDesktopState>();
-                    let observation = if qemu_state.is_running() {
-                        qemu_state.capture_for_vision().await?
+                    let (observation, guest_control) = if qemu_state.is_running() {
+                        let (observation, desktop_id) = qemu_state.capture_for_vision().await?;
+                        let observation_id = qemu_state.issue_observation(
+                            &execution.task_id,
+                            observation.captured_at,
+                            &desktop_id,
+                            observation.screen.width,
+                            observation.screen.height,
+                        )?;
+                        (observation, Some(json!({
+                            "guestObservationId": observation_id,
+                            "guestObservationCapturedAt": observation.captured_at,
+                            "guestWidth": observation.screen.width,
+                            "guestHeight": observation.screen.height,
+                            "guestInputProvider": "isolated-qemu"
+                        })))
                     } else {
-                        crate::computer::agent_capture_desktop_for_vision(
+                        (crate::computer::agent_capture_desktop_for_vision(
                             computer_state, diagnostics, &execution.task_id, envelope.control_generation
-                        ).await?
+                        ).await?, None)
                     };
                     let provider_context = sqlx::query_as::<_, (String, String, String)>(
                         "SELECT provider, account_id, model FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1"
@@ -3703,6 +3836,13 @@ pub(crate) async fn execute_project_tool_for_database(
                     ).await?;
                     let parsed = serde_json::from_str::<Value>(&analysis)
                         .map_err(|error| format!("Could not decode the Agent vision result: {error}"))?;
+                    let mut parsed = parsed;
+                    if let Some(guest_control) = guest_control {
+                        let object = parsed.as_object_mut().ok_or_else(|| "The vision provider returned a non-object result; guest control token was not exposed.".to_string())?;
+                        for (key, value) in guest_control.as_object().into_iter().flatten() {
+                            object.insert(key.clone(), value.clone());
+                        }
+                    }
                     let _ = app.emit("xyloraq-agent-screen-preview", json!({
                         "taskId": execution.task_id.clone(),
                         "dataUrl": observation.screen.data_url.clone(),
