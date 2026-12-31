@@ -187,6 +187,7 @@
 .task-approval-section { margin: 16px 0 19px; }
 .task-approval-card { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; align-items: start; gap: 10px; padding: 13px; margin-bottom: 8px; }
 .task-approval-icon { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--status-warning-foreground); background: var(--status-warning-background); }
+.computer-agent-approval-note { margin: 5px 0 2px; color: var(--status-warning-foreground); font-size: var(--type-metadata); line-height: 1.55; overflow-wrap: anywhere; }
 .approval-details { margin-top: 4px; }
 .approval-details summary { width: fit-content; color: var(--accent); font-size: var(--type-metadata); cursor: pointer; }
 .approval-details pre { max-height: 180px; overflow: auto; margin: 7px 0 0; padding: 9px; border: 1px solid var(--border); border-radius: var(--radius-compact); background: var(--surface-soft); color: var(--text); font: 9px/1.5 'Cascadia Code', 'Consolas', monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
