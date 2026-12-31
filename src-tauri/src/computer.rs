@@ -57,7 +57,7 @@ fn get_mouse_runtime(state: &ComputerState) -> Result<Arc<crate::mouse_runtime::
     if state.shutting_down.load(Ordering::SeqCst) {
         return Err("The desktop is shutting down; the mouse runtime cannot start.".to_string());
     }
-    let started = Arc::new(crate::mouse_runtime::MouseRuntime::start()?);
+    let started = Arc::new(crate::mouse_runtime::MouseRuntime::start(Arc::clone(&state.shutting_down))?);
     *runtime = Some(Arc::clone(&started));
     Ok(started)
 }
