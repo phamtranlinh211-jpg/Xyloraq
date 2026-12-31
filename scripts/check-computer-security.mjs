@@ -306,6 +306,7 @@ function validate(source) {
   requireCheck(
     queuedRuntimeJob.includes("Arc::clone(&self.shutdown_latch)")
       && queuedRuntimeJob.includes("shutdown_latch.load(Ordering::SeqCst)")
+      && queuedRuntimeJob.includes("if !runtime_job_may_start(is_cancelled, is_shutting_down)")
       && queuedRuntimeJob.includes("runtime_job_may_start(is_cancelled, is_shutting_down)")
       && queuedRuntimeJob.indexOf("runtime_job_may_start(is_cancelled, is_shutting_down)") < queuedRuntimeJob.indexOf("catch_unwind(AssertUnwindSafe(operation))")
       && source.mouseRuntime.includes("fn queued_job_never_starts_after_shutdown_latch")
