@@ -38,6 +38,11 @@ function validate(source) {
     "async fn generate_agent_tool_proposal_inner(",
     "pub(crate) async fn generate_agent_tool_proposal_cancellable(",
   );
+  const catalogCapture = section(
+    proposal,
+    "let computer_catalog_generation =",
+    "if computer_catalog_generation.is_some()",
+  );
   const proposalPersistence = section(
     source.agent,
     "async fn propose_project_tool_with_pool(",
@@ -82,7 +87,7 @@ function validate(source) {
   );
   requireCheck(
     proposal.includes("let computer_catalog_generation =")
-      && proposal.includes("computer_state.and_then(crate::computer::agent_control_generation)")
+      && catalogCapture.includes("computer_state.and_then(crate::computer::agent_control_generation)")
       && proposal.includes("if computer_catalog_generation.is_some()")
       && proposal.includes("tools.extend(computer_agent_tool_catalog())"),
     "The Agent may only advertise Computer Control tools when the live native control state is enabled.",
