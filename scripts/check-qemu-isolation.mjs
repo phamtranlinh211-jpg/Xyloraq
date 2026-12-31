@@ -80,6 +80,8 @@ function validate(source) {
       && source.agent.includes("qemu_state.is_running()")
       && source.agent.includes("qemu_state.capture_for_vision().await?")
       && source.agent.includes("qemu_state.issue_observation")
+      && source.agent.includes('"provider": "isolated-qemu"')
+      && source.chat.includes('payload.provider === "isolated-qemu"')
       && source.agent.includes("guestObservationId")
       && source.agent.includes("active isolated QEMU guest display"),
     "Approved Agent vision must analyze the isolated guest framebuffer whenever the VM is active.",
