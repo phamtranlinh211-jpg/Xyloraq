@@ -395,7 +395,11 @@ impl QemuDesktopState {
         width: u32,
         height: u32,
     ) -> Result<String, String> {
-        if task_id.trim().is_empty() || task_id.len() > 128 || width == 0 || height == 0 {
+        if task_id.trim().is_empty()
+            || task_id.len() > 128
+            || width == 0
+            || height == 0
+        {
             return Err("The isolated guest observation metadata is invalid.".into());
         }
         let current_desktop_id = self
@@ -409,7 +413,10 @@ impl QemuDesktopState {
                 "The isolated guest stopped before its observation could be authorized.".to_string()
             })?;
         if current_desktop_id != desktop_id {
-            return Err("The isolated VM changed while the guest frame was being analyzed. Capture it again.".into());
+            return Err(
+                "The isolated VM changed while the guest frame was being analyzed. Capture it again."
+                    .into(),
+            );
         }
         let id = uuid::Uuid::new_v4().to_string();
         let mut observations = self
@@ -418,7 +425,10 @@ impl QemuDesktopState {
             .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?;
         observations.retain(|_, item| item.expires_at > Instant::now());
         if observations.len() >= 64 {
-            return Err("Too many unexpired guest observations are pending; capture a fresh frame after previous actions finish.".into());
+            return Err(
+                "Too many unexpired guest observations are pending; capture a fresh frame after previous actions finish."
+                    .into(),
+            );
         }
         observations.insert(
             id.clone(),
@@ -456,15 +466,22 @@ impl QemuDesktopState {
             .observations
             .lock()
             .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?;
-        let item = observations.get(observation_id)
-            .ok_or_else(|| "The guest observation is missing, expired or already used. Capture the guest screen again.".to_string())?;
+        let item = observations
+            .get(observation_id)
+            .ok_or_else(|| {
+                "The guest observation is missing, expired or already used. Capture the guest screen again."
+                    .to_string()
+            })?;
         if item.task_id != task_id
             || item.desktop_id != desktop.id
             || item.captured_at != captured_at
             || item.expires_at <= Instant::now()
         {
             observations.remove(observation_id);
-            return Err("The guest observation does not belong to this task or VM, or is stale. Capture the guest screen again.".into());
+            return Err(
+                "The guest observation does not belong to this task or VM, or is stale. Capture the guest screen again."
+                    .into(),
+            );
         }
         if x >= item.width || y >= item.height {
             return Err(
@@ -560,8 +577,8 @@ impl QemuDesktopState {
             desktop.click(x, y, "left")?;
             desktop.press_key(&key)
         })
-            .await
-            .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
+        .await
+        .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
     }
 
     pub(crate) fn is_running(&self) -> bool {
@@ -827,35 +844,83 @@ fn key_event(qcode: &str, down: bool) -> Value {
 fn ascii_qcode(character: char) -> Option<(&'static str, bool)> {
     let lower = character.to_ascii_lowercase();
     let letter = match lower {
-        'a' => Some("a"), 'b' => Some("b"), 'c' => Some("c"), 'd' => Some("d"),
-        'e' => Some("e"), 'f' => Some("f"), 'g' => Some("g"), 'h' => Some("h"),
-        'i' => Some("i"), 'j' => Some("j"), 'k' => Some("k"), 'l' => Some("l"),
-        'm' => Some("m"), 'n' => Some("n"), 'o' => Some("o"), 'p' => Some("p"),
-        'q' => Some("q"), 'r' => Some("r"), 's' => Some("s"), 't' => Some("t"),
-        'u' => Some("u"), 'v' => Some("v"), 'w' => Some("w"), 'x' => Some("x"),
-        'y' => Some("y"), 'z' => Some("z"), _ => None,
+        'a' => Some("a"),
+        'b' => Some("b"),
+        'c' => Some("c"),
+        'd' => Some("d"),
+        'e' => Some("e"),
+        'f' => Some("f"),
+        'g' => Some("g"),
+        'h' => Some("h"),
+        'i' => Some("i"),
+        'j' => Some("j"),
+        'k' => Some("k"),
+        'l' => Some("l"),
+        'm' => Some("m"),
+        'n' => Some("n"),
+        'o' => Some("o"),
+        'p' => Some("p"),
+        'q' => Some("q"),
+        'r' => Some("r"),
+        's' => Some("s"),
+        't' => Some("t"),
+        'u' => Some("u"),
+        'v' => Some("v"),
+        'w' => Some("w"),
+        'x' => Some("x"),
+        'y' => Some("y"),
+        'z' => Some("z"),
+        _ => None,
     };
     if let Some(qcode) = letter {
         return Some((qcode, character.is_ascii_uppercase()));
     }
     let value = match character {
-        '0' => ("0", false), '1' => ("1", false), '2' => ("2", false),
-        '3' => ("3", false), '4' => ("4", false), '5' => ("5", false),
-        '6' => ("6", false), '7' => ("7", false), '8' => ("8", false),
-        '9' => ("9", false), ' ' => ("spc", false), '\n' | '\r' => ("ret", false),
-        '\t' => ("tab", false), '!' => ("1", true), '@' => ("2", true),
-        '#' => ("3", true), '$' => ("4", true), '%' => ("5", true),
-        '^' => ("6", true), '&' => ("7", true), '*' => ("8", true),
-        '(' => ("9", true), ')' => ("0", true), '-' => ("minus", false),
-        '_' => ("minus", true), '=' => ("equal", false), '+' => ("equal", true),
-        '[' => ("bracket_left", false), '{' => ("bracket_left", true),
-        ']' => ("bracket_right", false), '}' => ("bracket_right", true),
-        '\\' => ("backslash", false), '|' => ("backslash", true),
-        ';' => ("semicolon", false), ':' => ("semicolon", true),
-        '\'' => ("apostrophe", false), '"' => ("apostrophe", true),
-        '\x60' => ("grave_accent", false), '~' => ("grave_accent", true),
-        ',' => ("comma", false), '<' => ("comma", true), '.' => ("dot", false),
-        '>' => ("dot", true), '/' => ("slash", false), '?' => ("slash", true),
+        '0' => ("0", false),
+        '1' => ("1", false),
+        '2' => ("2", false),
+        '3' => ("3", false),
+        '4' => ("4", false),
+        '5' => ("5", false),
+        '6' => ("6", false),
+        '7' => ("7", false),
+        '8' => ("8", false),
+        '9' => ("9", false),
+        ' ' => ("spc", false),
+        '\n' | '\r' => ("ret", false),
+        '\t' => ("tab", false),
+        '!' => ("1", true),
+        '@' => ("2", true),
+        '#' => ("3", true),
+        '$' => ("4", true),
+        '%' => ("5", true),
+        '^' => ("6", true),
+        '&' => ("7", true),
+        '*' => ("8", true),
+        '(' => ("9", true),
+        ')' => ("0", true),
+        '-' => ("minus", false),
+        '_' => ("minus", true),
+        '=' => ("equal", false),
+        '+' => ("equal", true),
+        '[' => ("bracket_left", false),
+        '{' => ("bracket_left", true),
+        ']' => ("bracket_right", false),
+        '}' => ("bracket_right", true),
+        '\\' => ("backslash", false),
+        '|' => ("backslash", true),
+        ';' => ("semicolon", false),
+        ':' => ("semicolon", true),
+        '\'' => ("apostrophe", false),
+        '"' => ("apostrophe", true),
+        '\x60' => ("grave_accent", false),
+        '~' => ("grave_accent", true),
+        ',' => ("comma", false),
+        '<' => ("comma", true),
+        '.' => ("dot", false),
+        '>' => ("dot", true),
+        '/' => ("slash", false),
+        '?' => ("slash", true),
         _ => return None,
     };
     Some(value)
