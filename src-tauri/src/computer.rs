@@ -30,7 +30,7 @@ pub struct ComputerState {
     // queued command or worker may reactivate Computer Control.
     shutting_down: Arc<AtomicBool>,
     pending: Arc<Mutex<HashMap<String, PendingAction>>>,
-    execution: Arc<Mutex<()>>,
+    mouse_runtime: Mutex<Option<Arc<crate::mouse_runtime::MouseRuntime>>>,
     // A read guard protects every native computer operation (input dispatch,
     // screenshot capture and UI inspection). Stop takes the write guard, so it
     // waits for an already-running operation and prevents later ones from starting.
@@ -39,6 +39,24 @@ pub struct ComputerState {
     // by the UI prevents an older queued Enable from undoing a newer Stop.
     control_transition: Mutex<()>,
     generation: Arc<AtomicU64>,
+}
+
+fn get_mouse_runtime(state: &ComputerState) -> Result<Arc<crate::mouse_runtime::MouseRuntime>, String> {
+    let mut runtime = state
+        .mouse_runtime
+        .lock()
+        .map_err(|_| "The mouse runtime registry is unavailable.".to_string())?;
+    if let Some(runtime) = runtime.as_ref() {
+        if runtime.snapshot().running {
+            return Ok(Arc::clone(runtime));
+        }
+    }
+    if state.shutting_down.load(Ordering::SeqCst) {
+        return Err("The desktop is shutting down; the mouse runtime cannot start.".to_string());
+    }
+    let started = Arc::new(crate::mouse_runtime::MouseRuntime::start()?);
+    *runtime = Some(Arc::clone(&started));
+    Ok(started)
 }
 
 struct PendingAction {
@@ -196,6 +214,11 @@ pub fn shutdown_for_exit(state: &ComputerState) {
     state.enabled.store(false, Ordering::SeqCst);
     if let Ok(mut pending) = state.pending.try_lock() {
         pending.clear();
+    }
+    if let Ok(runtime) = state.mouse_runtime.try_lock() {
+        if let Some(runtime) = runtime.as_ref() {
+            runtime.shutdown();
+        }
     }
 }
 
@@ -863,42 +886,41 @@ pub async fn computer_approve_action(
             let stopped = state.stopped.clone();
             let shutting_down = state.shutting_down.clone();
             let generation = state.generation.clone();
-            let execution = state.execution.clone();
             let dispatch_gate = state.dispatch_gate.clone();
+            let runtime = get_mouse_runtime(&state)?;
             tauri::async_runtime::spawn_blocking(move || {
-                let _execution_guard = execution
-                    .lock()
-                    .map_err(|_| "Computer action executor is unavailable.".to_string())?;
-                ensure_active(
-                    &enabled,
-                    &stopped,
-                    &shutting_down,
-                    &generation,
-                    expected_generation,
-                )?;
-                #[cfg(windows)]
-                {
-                    execute_action_impl(
-                        prepared,
+                runtime.execute(move || {
+                    ensure_active(
                         &enabled,
                         &stopped,
                         &shutting_down,
                         &generation,
                         expected_generation,
-                        &dispatch_gate,
-                    )
-                }
-                #[cfg(not(windows))]
-                {
-                    let _ = prepared;
-                    Err(
-                        "Computer control is supported only in the Windows desktop build."
-                            .to_string(),
-                    )
-                }
+                    )?;
+                    #[cfg(windows)]
+                    {
+                        execute_action_impl(
+                            prepared,
+                            &enabled,
+                            &stopped,
+                            &shutting_down,
+                            &generation,
+                            expected_generation,
+                            &dispatch_gate,
+                        )
+                    }
+                    #[cfg(not(windows))]
+                    {
+                        let _ = prepared;
+                        Err(
+                            "Computer control is supported only in the Windows desktop build."
+                                .to_string(),
+                        )
+                    }
+                })
             })
             .await
-            .map_err(|error| format!("Computer action worker failed: {error}"))?
+            .map_err(|error| format!("Mouse runtime submission worker failed: {error}"))??
         })
         .await
 }
