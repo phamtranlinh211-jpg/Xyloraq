@@ -1,10 +1,9 @@
-import type { Page, WorkMode } from "./types";
+import type { WorkMode } from "./types";
 
 export interface WorkModeMenuOption {
   name: WorkMode;
   description: string;
   available: boolean;
-  actionPage?: Page;
 }
 
 export const workModeMenuOptions: readonly WorkModeMenuOption[] = [
