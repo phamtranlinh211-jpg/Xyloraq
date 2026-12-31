@@ -1045,27 +1045,18 @@ impl Drop for InputDesktopGuard {
 }
 
 #[cfg(windows)]
-fn ensure_interactive_input_desktop() -> Result<(), String> {
-    use windows_sys::Win32::System::StationsAndDesktops::{
-        GetUserObjectInformationW, OpenInputDesktop, DESKTOP_READOBJECTS, UOI_NAME,
-    };
+fn read_windows_user_object_name(
+    handle: windows_sys::Win32::Foundation::HANDLE,
+) -> Result<String, String> {
+    use windows_sys::Win32::System::StationsAndDesktops::{GetUserObjectInformationW, UOI_NAME};
 
-    // OpenInputDesktop without DF_ALLOWOTHERACCOUNTHOOK keeps this probe
-    // read-only and does not opt the process into cross-account hooks.
-    // SAFETY: no pointer arguments are supplied; the returned handle is owned
-    // by InputDesktopGuard and closed on every return path.
-    let desktop = unsafe { OpenInputDesktop(0, 0, DESKTOP_READOBJECTS) };
-    if desktop.is_null() {
-        return Err("Computer Control cannot verify the active input desktop. Capture and input are blocked until the normal interactive desktop is available.".to_string());
-    }
-    let _desktop_guard = InputDesktopGuard(desktop);
     let mut name = [0u16; 128];
     let mut required = 0u32;
-    // SAFETY: name is a writable, fixed-size UTF-16 buffer; its byte capacity
-    // is supplied exactly and required receives the optional output length.
+    // SAFETY: name is a writable fixed-size UTF-16 buffer and its byte
+    // capacity is passed exactly to GetUserObjectInformationW.
     let read = unsafe {
         GetUserObjectInformationW(
-            desktop,
+            handle,
             UOI_NAME,
             name.as_mut_ptr().cast(),
             (name.len() * std::mem::size_of::<u16>()) as u32,
@@ -1073,13 +1064,76 @@ fn ensure_interactive_input_desktop() -> Result<(), String> {
         )
     };
     if read == 0 || required == 0 || required as usize > name.len() * 2 {
-        return Err("Computer Control could not read the active input desktop identity. Capture and input are blocked.".to_string());
+        return Err("Computer Control could not read a Windows desktop name. Capture and input are blocked.".to_string());
     }
     let end = name.iter().position(|unit| *unit == 0).unwrap_or(name.len());
-    let desktop_name = String::from_utf16_lossy(&name[..end]);
+    Ok(String::from_utf16_lossy(&name[..end]))
+}
+
+#[cfg(windows)]
+fn ensure_interactive_input_desktop() -> Result<(), String> {
+    use std::mem::{size_of, zeroed};
+    use windows_sys::Win32::System::StationsAndDesktops::{
+        GetProcessWindowStation, GetThreadDesktop, GetUserObjectInformationW, OpenInputDesktop,
+        DESKTOP_READOBJECTS, UOI_FLAGS, USEROBJECTFLAGS, WSF_VISIBLE,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+
+    // A visible process window station is required for an interactive user
+    // desktop. GetProcessWindowStation returns a borrowed process-owned handle.
+    let station = unsafe { GetProcessWindowStation() };
+    if station.is_null() {
+        return Err("Computer Control cannot identify the process window station. Capture and input are blocked.".to_string());
+    }
+    // SAFETY: USEROBJECTFLAGS is an output structure and cb size is its exact
+    // size; the station handle is borrowed from GetProcessWindowStation.
+    let mut station_flags: USEROBJECTFLAGS = unsafe { zeroed() };
+    let mut station_bytes = 0u32;
+    let station_read = unsafe {
+        GetUserObjectInformationW(
+            station,
+            UOI_FLAGS,
+            (&mut station_flags as *mut USEROBJECTFLAGS).cast(),
+            size_of::<USEROBJECTFLAGS>() as u32,
+            &mut station_bytes,
+        )
+    };
+    if station_read == 0
+        || station_bytes < size_of::<USEROBJECTFLAGS>() as u32
+        || !window_station_is_interactive(station_flags.dwFlags)
+        || station_flags.dwFlags & WSF_VISIBLE == 0
+    {
+        return Err("Computer Control is not attached to a visible interactive Windows window station. Capture and input are blocked.".to_string());
+    }
+
+    // GetThreadDesktop returns a borrowed handle; Windows says this handle does
+    // not need CloseDesktop. Confirm the native worker thread is on Default too.
+    let thread_id = unsafe { GetCurrentThreadId() };
+    let thread_desktop = unsafe { GetThreadDesktop(thread_id) };
+    if thread_desktop.is_null() {
+        return Err("Computer Control cannot identify the native worker thread desktop. Capture and input are blocked.".to_string());
+    }
+    let thread_desktop_name = read_windows_user_object_name(thread_desktop)?;
+    if !is_default_input_desktop_name(&thread_desktop_name) {
+        return Err(format!(
+            "Computer Control worker thread is attached to the '{}' desktop, not Default. Capture and input are blocked.",
+            thread_desktop_name
+        ));
+    }
+
+    // Open the active input desktop read-only. No cross-account hooks are
+    // enabled, and the unique handle is closed by InputDesktopGuard.
+    // SAFETY: the returned handle is owned by InputDesktopGuard and closed on
+    // every return path, including failed name checks.
+    let desktop = unsafe { OpenInputDesktop(0, 0, DESKTOP_READOBJECTS) };
+    if desktop.is_null() {
+        return Err("Computer Control cannot verify the active input desktop. Capture and input are blocked until the normal interactive desktop is available.".to_string());
+    }
+    let _desktop_guard = InputDesktopGuard(desktop);
+    let desktop_name = read_windows_user_object_name(desktop)?;
     if !is_default_input_desktop_name(&desktop_name) {
         return Err(format!(
-            "Computer Control is isolated from the '{}' desktop. UAC, lock-screen and other non-default desktops cannot be captured or controlled.",
+            "Computer Control is isolated from the '{}' input desktop. UAC, lock-screen and other non-default desktops cannot be captured or controlled.",
             desktop_name
         ));
     }
@@ -1708,6 +1762,10 @@ fn is_default_input_desktop_name(name: &str) -> bool {
     name.eq_ignore_ascii_case("Default")
 }
 
+fn window_station_is_interactive(flags: u32) -> bool {
+    flags & 0x0001 != 0
+}
+
 fn input_integrity_level_allows(current_integrity: u32, target_integrity: u32) -> bool {
     target_integrity <= current_integrity
 }
@@ -2155,6 +2213,14 @@ mod tests {
         assert!(!is_default_input_desktop_name("Winlogon"));
         assert!(!is_default_input_desktop_name("ScreenSaver"));
         assert!(!is_default_input_desktop_name(""));
+    }
+
+    #[test]
+    fn hidden_window_stations_are_not_treated_as_interactive() {
+        assert!(window_station_is_interactive(0x0001));
+        assert!(window_station_is_interactive(0x0005));
+        assert!(!window_station_is_interactive(0));
+        assert!(!window_station_is_interactive(0x0002));
     }
 
     #[test]
