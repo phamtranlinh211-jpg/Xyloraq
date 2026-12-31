@@ -476,26 +476,11 @@ export default function ChatWorkspace({
                         <span><strong>Browse Library</strong><small>Review saved local file references</small></span>
                       </button>
                     </div>
-                    <div className="composer-action-group" role="group" aria-label="Workspace">
-                      <div className="model-list-heading" role="presentation">WORKSPACE</div>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("projects"); }}>
-                        <span className="option-icon"><Layers size={15} /></span>
-                        <span><strong>Projects</strong><small>Open registered project workspaces</small></span>
-                      </button>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("tasks"); }}>
-                        <span className="option-icon"><Workflow size={15} /></span>
-                        <span><strong>Tasks</strong><small>Review plans and approval-gated agent tasks</small></span>
-                      </button>
-                    </div>
-                    <div className="composer-action-group" role="group" aria-label="Tools and providers">
-                      <div className="model-list-heading" role="presentation">TOOLS &amp; PROVIDERS</div>
+                    <div className="composer-action-group" role="group" aria-label="Connected apps and skills">
+                      <div className="model-list-heading" role="presentation">CONNECTED APPS</div>
                       <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("plugins"); }}>
                         <span className="option-icon"><ShieldCheck size={15} /></span>
-                        <span><strong>Integrations &amp; Skills</strong><small>Manage configured MCP servers and local Skills</small></span>
-                      </button>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("accounts"); }}>
-                        <span className="option-icon"><Bot size={15} /></span>
-                        <span><strong>AI providers</strong><small>Manage connected provider accounts and models</small></span>
+                        <span><strong>Connect apps &amp; Skills</strong><small>Add trusted integrations and enable local Agent Skills</small></span>
                       </button>
                     </div>
                   </div>
