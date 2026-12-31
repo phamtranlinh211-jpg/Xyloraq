@@ -77,7 +77,7 @@
 - [x] Đợt 3.3 — AI Mouse Viewer (source implementation hoàn tất; Windows acceptance để ở Đợt 6).
 - [x] Đợt 3.4 — Security & Isolation (source implementation hoàn tất; Windows acceptance để ở Đợt 6).
 - [x] Đợt 3.5 — Agent Integration (source implementation hoàn tất; Windows acceptance và final tests để ở Đợt 6).
-- [ ] Đợt 4 — Integrated Terminal + Git Workspace.
+- [x] Đợt 4 — Integrated Terminal + Git Workspace (source implementation hoàn tất; Windows acceptance và final tests để ở Đợt 6).
 - [ ] Đợt 5 — Animation System toàn ứng dụng.
 - [ ] Đợt 6 — Kiểm thử và nghiệm thu tổng thể sau khi hoàn tất các đợt 1–5.
 
@@ -4023,7 +4023,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Windows acceptance: bật/tắt Computer Control khi Agent đang chờ model; stale approval sau Stop/re-enable; observation metadata privacy; standard/elevated target; click đúng HWND/PID; uncertain outcome handling; UI approval và task resume. Để toàn bộ test/build/CI và acceptance thực tế ở Đợt 6.
 
 
-## Phase 4 — Integrated Terminal + Git Workspace (source implementation in progress)
+## Phase 4 — Integrated Terminal + Git Workspace (source implementation complete)
 
 - [x] Giữ TerminalWorkspace được mount khi ẩn để chuyển trang không làm mất listener, PTY hiện tại hoặc xterm scrollback.
 - [x] Thêm output replay buffer process-local theo từng PTY, giới hạn 512 KiB/session; giữ các chunk đọc hoàn chỉnh, byte sequence offsets và cờ truncated; không ghi transcript vào SQLite.
@@ -4033,7 +4033,11 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Giữ các session độc lập khi tạo terminal mới trong lúc shell cũ còn chạy; tách event stream trong giai đoạn tạo/replay và phục hồi routing cũ nếu create thất bại.
 - [x] Ràng buộc Git diagnostics và project checks theo project generation; loại bỏ response cũ khi selected project đổi và khóa selector trong khi thao tác project-bound đang chạy.
 - [x] Bổ sung source-contract cho replay snapshot, sequence de-duplication, in-process reattach, nhiều session và project-generation guards; cập nhật baseline + unsafe mutation fixtures trong `scripts/check-ui-consistency.mjs`.
-- [ ] Hoàn tất lượt source review tích hợp cuối cho Terminal lifecycle, multi-session routing, output replay, Git diagnostics, approved project checks và cleanup; chưa chạy checker.
+- [x] Fail-closed nếu native terminal event listener subscribe thất bại: không restore/attach session, không start/switch shell và không gửi input khi không có stream output tương ứng.
+- [x] Xóa session tabs cũ khi bỏ chọn project hoặc project mới không restore được; không để tab từ project trước có thể nhận thao tác.
+- [x] Stop idempotent ở UI: khóa request lặp khi session stopping; nếu native báo Stop không còn hiệu lực thì refresh danh sách và selected session từ backend.
+- [x] Close dùng cùng transition lock với Start/Stop/Switch và luôn giải phóng lock trong `finally`, tránh xóa nhầm session sau một thao tác chồng lấn.
+- [x] Hoàn tất source-only review xuyên suốt native reader/history/snapshot → Tauri handler → IPC types/map → TerminalWorkspace → CSS → checker fixture → plan/tracker. Đây là kiểm tra source, không phải compile/runtime verification; checker không được thực thi.
 - [ ] Windows acceptance: xác minh ConPTY/PowerShell/CMD, 2–3 session đồng thời, chuyển tab, resize, output >512 KiB, reattach sau WebView remount, project switching, Git status/diff/log và Job Object cleanup.
 - [!] Không chạy test/build/CI, TypeScript typecheck, Cargo fmt/compile hoặc checker trong giai đoạn triển khai; tất cả kiểm tra thực thi để lại Đợt 6.
 - [!] Reattach chỉ hỗ trợ component/WebView được tạo lại trong cùng native process. Không phục hồi shell sau khi Xyloraq đóng/khởi động lại; Windows Job Object tiếp tục dọn process tree khi app thoát.
