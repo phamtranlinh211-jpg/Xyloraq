@@ -43,6 +43,11 @@ function validate(source) {
     "fn ensure_target_integrity_not_higher(",
     "#[cfg(windows)]\nfn ensure_external_foreground_window",
   );
+  const foregroundIdentity = section(
+    source.computer,
+    "struct ForegroundTarget {",
+    "#[cfg(windows)]\nfn ensure_external_foreground_window",
+  );
   const foregroundCheck = section(
     source.computer,
     "fn ensure_same_foreground_window(",
@@ -150,15 +155,21 @@ function validate(source) {
   );
   requireCheck(
     pointerTarget.includes("ensure_target_integrity_not_higher(target_process_id)?")
-      && scrollTarget.includes("target_process_id != foreground_process_id")
+      && scrollTarget.includes("expected_foreground.window")
+      && scrollTarget.includes("foreground_process_matches(expected_foreground.process_id, target_process_id)")
       && scrollTarget.includes("ensure_target_integrity_not_higher(foreground_process_id)?"),
     "Pointer and wheel targets must be external and pass the process-integrity policy.",
   );
   requireCheck(
-    foregroundCheck.includes("GetWindowThreadProcessId(current, &mut process_id)")
+    foregroundIdentity.includes("window: isize")
+      && foregroundIdentity.includes("process_id: u32")
+      && foregroundCheck.includes("GetWindowThreadProcessId(current, &mut process_id)")
+      && foregroundCheck.includes("expected.window")
+      && foregroundCheck.includes("foreground_process_matches(expected.process_id, process_id)")
       && foregroundCheck.includes("ensure_target_integrity_not_higher(process_id)")
-      && foregroundCheck.includes("GetCurrentProcessId"),
-    "Every foreground-window recheck must re-read the process identity and its integrity level.",
+      && foregroundCheck.includes("GetCurrentProcessId")
+      && source.computer.includes("fn foreground_handoff_requires_the_exact_nonzero_process_id"),
+    "Foreground handoff must bind the approved HWND to its exact nonzero PID and recheck that process integrity on each focus check.",
   );
   requireCheck(
     source.computer.includes("fn input_integrity_level_allows(current_integrity: u32, target_integrity: u32)")
@@ -258,6 +269,13 @@ if (process.argv.includes("--self-test")) {
       computer: source.computer.replace(
         "ensure_target_integrity_not_higher(process_id)",
         "Ok(())",
+      ),
+    }],
+    ["allow a different process to reuse the approved foreground window", {
+      ...source,
+      computer: source.computer.replace(
+        "foreground_process_matches(expected.process_id, process_id)",
+        "true",
       ),
     }],
     ["send a text batch without checking its input desktop", {
