@@ -1467,8 +1467,8 @@ pub(crate) async fn agent_observe_desktop(
                             })
                         });
                         let invoke_target = click_target.as_ref().map(|_| serde_json::json!({
-                            "name": name,
-                            "controlType": control_type,
+                            "name": name.clone(),
+                            "controlType": control_type.clone(),
                             "left": item.left,
                             "top": item.top,
                             "right": item.right,
