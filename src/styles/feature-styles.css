@@ -832,6 +832,8 @@
 .computer-runtime-strip strong { color: var(--text-strong); font-weight: 650; }
 .computer-runtime-live { color: var(--status-success); }
 .computer-runtime-idle { color: var(--text-faint); }
+.computer-runtime-cancel { padding: 3px 7px; border: 1px solid color-mix(in srgb, var(--status-warning-foreground) 28%, var(--border)); border-radius: 6px; background: var(--surface); color: var(--status-warning-foreground); font: inherit; cursor: pointer; }
+.computer-runtime-cancel:disabled { opacity: .5; cursor: not-allowed; }
 .computer-work-grid { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(310px, .82fr); gap: 13px; align-items: start; }
 .computer-card { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-soft); }
 .computer-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 13px; }
