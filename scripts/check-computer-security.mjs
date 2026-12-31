@@ -26,7 +26,7 @@ function validate(source) {
   const desktopNameReader = section(
     source.computer,
     "fn read_windows_user_object_name(",
-    "#[cfg(windows)]\\nfn ensure_desktop_receives_user_input",
+    "#[cfg(windows)]\nfn ensure_desktop_receives_user_input",
   );
   const desktopHandle = section(
     source.computer,
@@ -122,7 +122,7 @@ function validate(source) {
   const typeText = section(action, '"typeText" => {', '"pressKey" => {');
   const pressKey = section(action, '"pressKey" => {', '"scroll" => {');
   const scroll = section(action, '"scroll" => {', '_ => return Err');
-  const normalizedScroll = scroll.replace(/\\s+/g, " ");
+  const normalizedScroll = scroll.replace(/\s+/g, " ");
 
   requireCheck(
     source.cargo.includes('"Win32_System_StationsAndDesktops"')
