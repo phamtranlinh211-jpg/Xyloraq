@@ -1517,6 +1517,7 @@ async fn emit_isolated_guest_preview(
     if let Ok((observation, _)) = qemu_state.capture_for_vision().await {
         let _ = app.emit("xyloraq-agent-screen-preview", json!({
             "taskId": task_id,
+            "provider": "isolated-qemu",
             "dataUrl": observation.screen.data_url.clone(),
             "capturedAt": observation.captured_at,
             "width": observation.screen.width,
@@ -3925,6 +3926,7 @@ pub(crate) async fn execute_project_tool_for_database(
                         db, &provider_state, &provider_context.0, &provider_context.1, &provider_context.2,
                         &args.objective, &observation, cancellation.clone()
                     ).await?;
+                    let guest_observation_active = guest_control.is_some();
                     let parsed = serde_json::from_str::<Value>(&analysis)
                         .map_err(|error| format!("Could not decode the Agent vision result: {error}"))?;
                     let mut parsed = parsed;
@@ -3942,6 +3944,7 @@ pub(crate) async fn execute_project_tool_for_database(
                         "height": observation.screen.height,
                         "originX": observation.screen.origin_x,
                         "originY": observation.screen.origin_y,
+                        "provider": if guest_observation_active { "isolated-qemu" } else { "windows-host" },
                         "privacyNotice": "This screenshot was captured after approval and sent to the selected AI provider."
                     }));
                     Ok(parsed)
