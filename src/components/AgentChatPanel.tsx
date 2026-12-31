@@ -40,13 +40,13 @@ function formatExecutionResult(toolName: string, resultJson: string): string {
         const action = item.invokeTarget ? " · UIA action available" : "";
         return `• ${String(item.controlType ?? "Control")}: ${String(item.name ?? "(unnamed)")}${rect}${action}`;
       });
-      return `Observation ${String(result.observationId ?? "")} · ${items.length} visible controls\\n`
-        + (controls.join("\\n") || "No supported visible controls were found.")
-        + (result.truncated === true ? "\\n[Observation truncated]" : "");
+      return `Observation ${String(result.observationId ?? "")} · ${items.length} visible controls\n`
+        + (controls.join("\n") || "No supported visible controls were found.")
+        + (result.truncated === true ? "\n[Observation truncated]" : "");
     }
     if (toolName === "computer.invoke_control") {
       return [result.message, result.verification, result.pointerMoved === false ? "Physical pointer unchanged." : ""]
-        .filter((value) => typeof value === "string" && value.length > 0).join("\\n");
+        .filter((value) => typeof value === "string" && value.length > 0).join("\n");
     }
     if (toolName === "terminal.run_command") {
       const stdout = typeof result.stdout === "string" ? result.stdout : "";
