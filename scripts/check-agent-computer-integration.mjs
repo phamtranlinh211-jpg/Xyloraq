@@ -362,7 +362,7 @@ if (process.argv.includes("--self-test")) {
         source.frontend,
         'if (approval.toolName === "computer.observe") {',
         'if (approval.toolName === "computer.click") {',
-        "Visible labels and coordinates may be sent to the selected model on a later Agent turn.",
+        "Visible UI metadata may be sent to the selected model on a later Agent turn.",
         "",
       ),
     }],
