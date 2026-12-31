@@ -1720,7 +1720,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && app.includes('invokeTyped(invoke, "computer_set_enabled", {')
     && app.includes('Agent will continue without desktop tools'),
     'Starting an Agent task must activate the approval-gated desktop tool capability on supported Windows systems without bypassing an emergency stop.');
-  requireCheck(chatWorkspace.includes('onAgentSend(value)')
+  requireCheck(chatWorkspace.includes('onAgentSend(message)')
+    && chatWorkspace.includes('const message = selectedFolderContext')
     && chatWorkspace.includes('<AgentChatPanel'),
     'Agent prompts must enter the native Agent lifecycle and render activity inside Chat.');
   requireCheck(chatWorkspace.indexOf('className="agent-chat-timeline"') > chatWorkspace.indexOf('chat-scroll')
