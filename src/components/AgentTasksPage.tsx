@@ -254,6 +254,35 @@ function formatApprovalArguments(approval: ToolApprovalRecord): string {
   }
 }
 
+function isComputerApprovalEnvelopeValid(approval: ToolApprovalRecord): boolean {
+  if (approval.toolName !== "computer.observe" && approval.toolName !== "computer.click") return true;
+  try {
+    const parsed = JSON.parse(approval.argumentsJson) as Record<string, unknown>;
+    if (
+      !Number.isSafeInteger(parsed.controlGeneration)
+      || typeof parsed.controlGeneration !== "number"
+      || parsed.controlGeneration < 0
+      || typeof parsed.arguments !== "object"
+      || parsed.arguments === null
+      || Array.isArray(parsed.arguments)
+    ) return false;
+    const args = parsed.arguments as Record<string, unknown>;
+    if (approval.toolName === "computer.observe") return Object.keys(args).length === 0;
+    return Number.isInteger(args.x)
+      && Number.isInteger(args.y)
+      && typeof args.x === "number"
+      && typeof args.y === "number"
+      && args.x >= -2147483648
+      && args.x <= 2147483647
+      && args.y >= -2147483648
+      && args.y <= 2147483647
+      && (args.button === "left" || args.button === "right")
+      && Object.keys(args).length === 3;
+  } catch {
+    return false;
+  }
+}
+
 function getComputerApprovalDisclosure(approval: ToolApprovalRecord): string | null {
   if (approval.toolName === "computer.observe") {
     return "This captures one paired Windows observation. Only bounded visible UI labels, control types, coordinates and monitor geometry enter Agent history. Screenshot pixels and password/hidden-field values are excluded. Visible labels and coordinates may be sent to the selected model on a later Agent turn.";
@@ -871,7 +900,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                       })()}
                     </div>
                     <button className="secondary-button" type="button" disabled={!!busyAction || toolTurnInFlight} onClick={() => void resolveApproval(approval, false)}><X size={13} /> Deny</button>
-                    <button className="primary-button" type="button" disabled={!!busyAction || toolTurnInFlight} onClick={() => void resolveApproval(approval, true)}><Check size={13} /> Approve & run</button>
+                    <button className="primary-button" type="button" disabled={!!busyAction || toolTurnInFlight || !isComputerApprovalEnvelopeValid(approval)} onClick={() => void resolveApproval(approval, true)}><Check size={13} /> Approve & run</button>
                   </article>
                 ))}
               </section>
