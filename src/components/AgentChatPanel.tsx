@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Check, CircleStop, LoaderCircle, Play, ScanEye, ShieldCheck } from "lucide-react";
+import { Check, CircleStop, LoaderCircle, Play, ScanEye, ShieldAlert, ShieldCheck } from "lucide-react";
 import { invokeTyped } from "../lib/tauriCommands";
 import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/agentTypes";
 import { errorText } from "../lib/errorText";
@@ -274,6 +274,20 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     } finally { setBusy(false); }
   }
 
+  async function emergencyStopDesktop() {
+    if (busy || !runtimeReady) return;
+    setBusy(true);
+    try {
+      await invokeTyped(invoke, "computer_emergency_stop", {});
+      setAiFocus(null);
+      setScreenPreview(null);
+      onToast("Desktop control was emergency-stopped. Agent cannot use desktop tools until the app is restarted.");
+      await refresh(taskId);
+    } catch (error) {
+      onToast("Could not emergency-stop desktop control: " + errorText(error));
+    } finally { setBusy(false); }
+  }
+
   async function stopAgent() {
     if (!taskId || busy) return;
     setBusy(true);
@@ -299,6 +313,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
 
   if (!taskId) return null;
   const active = run?.status === "running" || run?.status === "awaiting_approval";
+  const hasComputerActivity = detail.toolExecutions.some((execution) => execution.toolName.startsWith("computer."))
+    || detail.approvals.some((approval) => approval.toolName.startsWith("computer."));
   return (
     <section className="agent-chat-panel" aria-label="Agent activity" aria-live="polite">
       <div className="agent-chat-panel-heading">
@@ -346,6 +362,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
             && !detail.approvals.some((approval) => approval.status === "pending")
             && !detail.toolExecutions.some((execution) => ["proposed", "awaiting_approval", "approved", "running", "unknown"].includes(execution.status))
             && <button type="button" disabled={busy || disabled} onClick={() => void continueAgent()}><Play size={14} /> Continue Agent</button>}
+          {hasComputerActivity && <button type="button" className="agent-chat-emergency-stop" disabled={busy || !runtimeReady} onClick={() => void emergencyStopDesktop()}><ShieldAlert size={14} /> Emergency stop desktop</button>}
           <button type="button" disabled={busy || disabled || !active} onClick={() => void stopAgent()}><CircleStop size={14} /> Stop Agent</button>
         </div>
       </>}
