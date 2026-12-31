@@ -1224,9 +1224,10 @@ fn invoke_ui_automation_control_impl(target: &AgentClickTarget) -> Result<(), St
         walker: &uiautomation::UITreeWalker,
         element: &uiautomation::UIElement,
         target: &AgentClickTarget,
+        depth: usize,
         matches: &mut Vec<uiautomation::UIElement>,
     ) -> Result<(), String> {
-        if matches.len() > 1 { return Ok(()); }
+        if depth > MAX_TREE_DEPTH || matches.len() > 1 { return Ok(()); }
         let password = element.is_password().unwrap_or(true);
         let offscreen = element.is_offscreen().unwrap_or(true);
         let enabled = element.is_enabled().unwrap_or(false);
@@ -1243,12 +1244,12 @@ fn invoke_ui_automation_control_impl(target: &AgentClickTarget) -> Result<(), St
             if matches.len() > 1 { return Ok(()); }
         }
         for child in walker.get_children(element).unwrap_or_default() {
-            collect_matches(walker, &child, target, matches)?;
+            collect_matches(walker, &child, target, depth + 1, matches)?;
             if matches.len() > 1 { break; }
         }
         Ok(())
     }
-    collect_matches(&walker, &root, target, &mut matches)?;
+    collect_matches(&walker, &root, target, 0, &mut matches)?;
     if matches.len() != 1 {
         return Err("The approved UI Automation control changed, disappeared or is ambiguous. Observe the desktop again.".to_string());
     }
