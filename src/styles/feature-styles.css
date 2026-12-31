@@ -861,9 +861,12 @@
 .computer-ui-bound { position: absolute; z-index: 2; min-width: 2px; min-height: 2px; padding: 0; border: 1px solid rgba(65, 165, 255, .82); border-radius: 2px; background: rgba(40, 130, 235, .09); cursor: crosshair; }
 .computer-ui-bound:hover, .computer-ui-bound.selected { border: 2px solid var(--status-warning-foreground); background: rgba(255, 185, 55, .2); box-shadow: 0 0 0 1px rgba(0,0,0,.3); }
 .computer-ui-bound:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.computer-ui-bound-label { position: absolute; left: -1px; bottom: calc(100% + 3px); max-width: min(260px, 40vw); overflow: hidden; padding: 4px 6px; border: 1px solid var(--status-warning-foreground); border-radius: 5px; background: var(--surface); color: var(--text-strong); font: 700 10px/1.35 var(--font-family-sans); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; box-shadow: var(--elevation-overlay); }
+.computer-viewer-selection > div { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.computer-viewer-selection > div > span { color: var(--text); overflow-wrap: anywhere; }
+.computer-viewer-selection > div > small { color: var(--text-faint); font-size: var(--type-caption); line-height: 1.45; overflow-wrap: anywhere; }
 .computer-viewer-selection { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-top: 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-soft); color: var(--text-muted); font-size: var(--type-metadata); }
 .computer-viewer-selection > svg { flex: 0 0 auto; color: var(--accent); }
-.computer-viewer-selection > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .computer-viewer-selection strong { color: var(--text-strong); }
 .computer-tree-row { width: 100%; text-align: left; background: transparent; color: inherit; cursor: pointer; }
 .computer-tree-row:disabled { opacity: .48; cursor: not-allowed; }
