@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Crosshair, Maximize2, Minus, Plus, X } from "lucide-react";
 import type { ScreenCapture } from "../lib/ipcTypes";
 
@@ -26,7 +26,7 @@ function markerStyle(point: DesktopPoint | null, capture: ScreenCapture): CSSPro
   };
 }
 
-function pointFromEvent(event: ReactPointerEvent<HTMLDivElement>, capture: ScreenCapture): DesktopPoint | null {
+function pointFromEvent(event: { clientX: number; clientY: number }, capture: ScreenCapture): DesktopPoint | null {
   const bounds = event.currentTarget.getBoundingClientRect();
   const contentLeft = bounds.left + 1;
   const contentTop = bounds.top + 1;
@@ -103,6 +103,14 @@ export default function DesktopViewer({
     if (pickingCoordinate) stageRef.current?.focus();
   }, [pickingCoordinate]);
 
+  useEffect(() => {
+    if (pickingCoordinate) return;
+    setKeyboardPoint(selectedPoint ?? {
+      x: capture.originX + Math.floor(capture.width / 2),
+      y: capture.originY + Math.floor(capture.height / 2),
+    });
+  }, [capture.height, capture.originX, capture.originY, capture.width, pickingCoordinate, selectedPoint]);
+
   const stageStyle: CSSProperties = {
     width: fitToView
       ? String(capture.width * fitScale) + "px"
@@ -117,7 +125,7 @@ export default function DesktopViewer({
     setHoverPoint(pointFromEvent(event, capture));
   }
 
-  function handleImageClick(event: ReactPointerEvent<HTMLDivElement>) {
+  function handleImageClick(event: ReactMouseEvent<HTMLDivElement>) {
     if (!pickingCoordinate) return;
     const point = pointFromEvent(event, capture);
     if (!point) return;
@@ -188,7 +196,7 @@ export default function DesktopViewer({
             <button type="button" className="computer-viewer-tool" onClick={() => setFitToView(true)} aria-pressed={fitToView}>Fit</button>
             <button type="button" className="computer-viewer-tool" onClick={() => { setFitToView(false); setZoomPercent(100); }} aria-pressed={!fitToView && zoomPercent === 100}>100%</button>
             <button type="button" className="computer-viewer-icon-tool" onClick={() => changeZoom(-1)} disabled={!fitToView && zoomPercent <= 50} aria-label="Zoom out"><Minus size={15} /></button>
-            <span className="computer-viewer-zoom-value">{fitToView ? "Fit" : String(zoomPercent) + "%"}</span>
+            <span className="computer-viewer-zoom-value">{fitToView ? "Fit · " + String(Math.round(fitScale * 100)) + "%" : String(zoomPercent) + "%"}</span>
             <button type="button" className="computer-viewer-icon-tool" onClick={() => changeZoom(1)} disabled={!fitToView && zoomPercent >= 200} aria-label="Zoom in"><Plus size={15} /></button>
           </div>
           <button
@@ -232,10 +240,10 @@ export default function DesktopViewer({
 
         <footer className="computer-viewer-footer">
           <div className="computer-viewer-coordinate" role="status" aria-live="polite" aria-atomic="true">
-            {hoverPoint
-              ? "Virtual desktop: X " + hoverPoint.x + ", Y " + hoverPoint.y
+            {(hoverPoint ?? (pickingCoordinate ? keyboardPoint : selectedPoint))
+              ? "Virtual desktop: X " + (hoverPoint ?? (pickingCoordinate ? keyboardPoint : selectedPoint))!.x + ", Y " + (hoverPoint ?? (pickingCoordinate ? keyboardPoint : selectedPoint))!.y
               : "Move over the snapshot to inspect desktop coordinates."}
-            {pickingCoordinate ? " Click to copy the point into the action form." : ""}
+            {pickingCoordinate ? " Use arrow keys to move, Shift + arrow for 10 px, then Enter to select." : ""}
           </div>
           <div className="computer-viewer-legend">
             {lastCursorStyle && <span><i className="last-cursor-dot" /> Last dispatched point</span>}
