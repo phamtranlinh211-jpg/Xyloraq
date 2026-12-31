@@ -635,6 +635,7 @@ pub(crate) fn run_agent_terminal_command(
     root: PathBuf,
     command: String,
     timeout_seconds: u64,
+    project_id: String,
 ) -> Result<DeveloperCommandResult, String> {
     if command.trim().is_empty() || command.len() > 8_192 || command.contains('\0') {
         return Err("Terminal command must contain 1 to 8,192 valid characters.".to_string());
@@ -661,7 +662,7 @@ pub(crate) fn run_agent_terminal_command(
                 command,
             ],
             timeout_seconds,
-            "agent-terminal".to_string(),
+            project_id,
             "terminal.run_command".to_string(),
             "Agent-approved PowerShell command".to_string(),
             true,
