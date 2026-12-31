@@ -3470,7 +3470,8 @@ pub(crate) async fn execute_project_tool_for_database(
         let envelope = computer_envelope.ok_or_else(|| {
             "The approved Computer Control capability envelope is missing.".to_string()
         })?;
-        let result = match execution.tool_name.as_str() {
+        let result: Result<Value, String> = async {
+            match execution.tool_name.as_str() {
             "computer.observe" => {
                 if !envelope
                     .arguments
@@ -3527,7 +3528,7 @@ pub(crate) async fn execute_project_tool_for_database(
                     computer_state, diagnostics, &execution.task_id, envelope.control_generation
                 ).await?;
                 let _ = app.emit("xyloraq-agent-screen-preview", json!({
-                    "taskId": execution.task_id,
+                    "taskId": execution.task_id.clone(),
                     "dataUrl": observation.screen.data_url,
                     "capturedAt": observation.captured_at,
                     "privacyNotice": "This screenshot was captured after approval and sent to the selected AI provider."
@@ -3545,7 +3546,8 @@ pub(crate) async fn execute_project_tool_for_database(
                     .map_err(|error| format!("Could not decode the Agent vision result: {error}"))
             }
             _ => Err("Unsupported Computer Control Agent tool.".to_string()),
-        };
+            }
+        }.await;
 
         let (status, result_json, error_message, step_status, summary) = match result {
             Ok(value) => {
