@@ -66,6 +66,11 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const syncExecutor = section(agent, 'fn execute_tool_sync(', '\n#[cfg(test)]');
   const updateExecutor = section(agent, 'fn execute_update_file(', '\nfn execute_tool_sync(');
   const updateTargetReader = section(agent, 'fn read_update_target(', '\nfn execute_update_file(');
+  const windowsRename = section(
+    agent,
+    '#[cfg(windows)]\nmod windows_noreplace {',
+    '\n#[cfg(windows)]\nfn rename_entry_noreplace(',
+  );
   const projectDirectoryOpener = section(agent, 'fn open_relative_directory(', '\nfn is_sensitive_path(');
   const finalize = section(agent, 'async fn finalize_tool_execution(', '\nasync fn mark_tool_execution_unknown(');
   const cancel = section(agent, 'async fn cancel_unstarted_approved_tool(', '\n#[tauri::command]\npub async fn execute_project_tool(');
@@ -171,6 +176,8 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(updateExecutor, 'latest_sha256 != expected_sha256')
     && has(updateExecutor, 'before_final_hash_check();')
     && has(agent, 'update_file_rejects_concurrent_writer_after_staging')
+    && has(updateTargetReader, 'symlink_metadata(file_name)')
+    && has(updateTargetReader, 'entry_metadata.file_type().is_file()')
     && has(updateTargetReader, 'follow(FollowSymlinks::No)')
     && has(updateTargetReader, 'open_with(file_name, &options)')
     && has(updateTargetReader, 'file.metadata()')
@@ -178,6 +185,11 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(updateTargetReader, 'std::str::from_utf8')
     && has(updateTargetReader, 'metadata.permissions()')
     && has(updateExecutor, 'staged_file.set_permissions(current_permissions)')
+    && has(windowsRename, 'fn NtSetInformationFile(')
+    && has(windowsRename, 'FILE_RENAME_INFORMATION_CLASS: i32 = 10')
+    && has(windowsRename, 'root_directory: destination_parent_handle')
+    && has(windowsRename, 'replace_if_exists: 0')
+    && !has(windowsRename, 'SetFileInformationByHandle')
     && has(agent, 'mode() & 0o777')
     && has(agent, '0o600')
     && has(projectDirectoryOpener, 'open_dir_nofollow(name)')
@@ -364,6 +376,8 @@ if (has(process.argv, '--self-test')) {
     ['remove update-file from the writable catalog', { ...fixture, agent: fixture.agent.replace('"name": "workspace.update_file"', '"name": "workspace.read_file"') }],
     ['remove approval from existing-file updates', { ...fixture, agent: fixture.agent.replace(/("name": "workspace\.update_file"[\s\S]*?"requiresApproval": )true/, '$1false') }],
     ['allow update-file to follow target symlinks', { ...fixture, agent: replaceWithinSection(fixture.agent, 'fn read_update_target(', '\nfn execute_update_file(', 'options.read(true).follow(FollowSymlinks::No);', 'options.read(true);') }],
+    ['accept a directory as an update target before opening it', { ...fixture, agent: replaceWithinSection(fixture.agent, 'fn read_update_target(', '\nfn execute_update_file(', 'if !entry_metadata.file_type().is_file() {', 'if false {') }],
+    ['use the Win32 rename wrapper for a rooted destination handle', { ...fixture, agent: replaceWithinSection(fixture.agent, '#[cfg(windows)]\nmod windows_noreplace {', '\n#[cfg(windows)]\nfn rename_entry_noreplace(', 'NtSetInformationFile(', 'SetFileInformationByHandle(') }],
     ['drop the existing target permission bits on replacement', { ...fixture, agent: fixture.agent.replace('.and_then(|_| staged_file.set_permissions(current_permissions))', '/* permission preservation missing */') }],
     ['stop copying restrictive Unix target mode into the staged file', { ...fixture, agent: fixture.agent.replace('let target_permissions = metadata.permissions();', 'let target_permissions = staged_file.metadata()?.permissions();') }],
     ['allow update-file to traverse a symlink parent directory', { ...fixture, agent: replaceWithinSection(fixture.agent, 'fn open_relative_directory(', '\nfn is_sensitive_path(', 'open_dir_nofollow(name)', 'open_dir(name)') }],
