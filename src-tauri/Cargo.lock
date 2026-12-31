@@ -6228,6 +6228,7 @@ dependencies = [
  "futures-util",
  "keyring",
  "portable-pty",
+ "png 0.18.1",
  "reqwest",
  "rfd",
  "rustix",
