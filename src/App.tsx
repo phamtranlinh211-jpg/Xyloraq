@@ -434,7 +434,7 @@ export default function App() {
         mode: "agent",
       });
       taskId = task.id;
-      const messageId = `user-agent-${globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)}`;
+      const messageId = `agent-task-${task.id}`;
       const createdAt = Date.now();
       await invokeTyped(invoke, "save_message", {
         input: {
