@@ -33,7 +33,7 @@ function validate(source) {
     "async fn propose_project_tool_with_pool(",
   );
   const observeTool = catalog.slice(catalog.indexOf('"name": "computer.observe"'));
-  const manualApproval = source.computer.slice(source.computer.indexOf("pub async fn computer_approve_action("));
+  const manualApproval = section(source.computer, "pub async fn computer_approve_action(", "#[cfg(windows)]\nfn validate_action_coordinates");
   const observeBroker = section(
     source.computer,
     "pub(crate) async fn agent_observe_desktop(",
@@ -393,7 +393,7 @@ if (process.argv.includes("--self-test")) {
       computer: replaceInSection(
         source.computer,
         "pub async fn computer_approve_action(",
-        "#[tauri::command]\npub fn computer_discard_action",
+        "#[cfg(windows)]\nfn validate_action_coordinates",
         "ensure_isolated_input_ready(&state)?;",
         "",
       ),
