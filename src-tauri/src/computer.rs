@@ -1917,8 +1917,8 @@ fn enumerate_display_monitors(
 ) -> Result<Vec<DisplayMonitor>, String> {
     use std::mem::{size_of, zeroed};
     use std::ptr::{null, null_mut};
-    use windows_sys::Win32::Foundation::{LPARAM, RECT};
     use windows_sys::core::BOOL;
+    use windows_sys::Win32::Foundation::{LPARAM, RECT};
     use windows_sys::Win32::Graphics::Gdi::{
         EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
     };
