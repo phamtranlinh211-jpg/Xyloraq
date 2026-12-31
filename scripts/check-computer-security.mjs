@@ -233,16 +233,17 @@ function validate(source) {
   );
 
   requireCheck(
-    shutdownEntry.includes("state.shutting_down.swap(true, Ordering::SeqCst)")
+    source.computer.includes("fn latch_application_shutdown(shutting_down: &AtomicBool) -> bool")
+      && shutdownEntry.includes("latch_application_shutdown(&state.shutting_down)")
       && shutdownEntry.includes("state.generation.fetch_add(1, Ordering::SeqCst)")
       && shutdownEntry.includes("state.stopped.store(true, Ordering::SeqCst)")
       && shutdownEntry.includes("state.enabled.store(false, Ordering::SeqCst)")
       && shutdownEntry.includes("state.pending.try_lock()")
       && shutdownEntry.includes("state.mouse_runtime.try_lock()")
-      && shutdownEntry.indexOf("state.shutting_down.swap(true, Ordering::SeqCst)") < shutdownEntry.indexOf("state.pending.try_lock()")
-      && shutdownEntry.indexOf("state.shutting_down.swap(true, Ordering::SeqCst)") < shutdownEntry.indexOf("state.mouse_runtime.try_lock()")
-      && shutdownEntry.includes("fn shutdown_for_exit_latches_before_nonblocking_cleanup"),
-    "Graceful exit must latch shutdown and invalidate state before attempting non-blocking registry cleanup.",
+      && shutdownEntry.indexOf("latch_application_shutdown(&state.shutting_down)") < shutdownEntry.indexOf("state.pending.try_lock()")
+      && shutdownEntry.indexOf("latch_application_shutdown(&state.shutting_down)") < shutdownEntry.indexOf("state.mouse_runtime.try_lock()")
+      && source.computer.includes("fn shutdown_for_exit_latches_before_nonblocking_cleanup"),
+    "Graceful exit must use the monotonic latch and invalidate state before attempting non-blocking registry cleanup.",
   );
   requireCheck(
     runtimeStop.includes("state.mouse_runtime.lock()")
@@ -398,6 +399,13 @@ if (process.argv.includes("--self-test")) {
       computer: source.computer.replace(
         "                ensure_interactive_input_desktop()?;\n                ensure_same_foreground_window(target_window)?;\n                let chunk = chunk.iter().collect::<String>();",
         "                ensure_same_foreground_window(target_window)?;\n                let chunk = chunk.iter().collect::<String>();",
+      ),
+    }],
+    ["remove the idempotent shutdown latch before nonblocking cleanup", {
+      ...source,
+      computer: source.computer.replace(
+        "latch_application_shutdown(&state.shutting_down)",
+        "true",
       ),
     }],
     ["allow registry cleanup before latching application shutdown", {
