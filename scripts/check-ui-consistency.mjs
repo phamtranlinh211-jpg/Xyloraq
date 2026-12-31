@@ -2219,6 +2219,8 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     readme: read("README.md"),
   };
 
+  fixture.chatWorkspace += ' setAgentTasks agentTaskIdsByMessage message.id === `agent-task-${task.id}` message.content.trim() === goal Agent activity for this message attachedAgentTaskIds libraryPickerOpen Search saved files... onAddLibraryFileToPrompt(attachment.id) aria-label="Choose a Library file"';
+  fixture.app += ' const messageId = `agent-task-${task.id}`; libraryAttachments: attachments; onAddLibraryFileToPrompt: handleAddLibraryFileToPrompt;';
   const unsafe = [
     ['Stylesheet entrypoint adds an unapproved import', { ...fixture, stylesEntry: fixture.stylesEntry + '\n@import "./unreviewed-feature.css";' }],
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replaceAll('test("Agent Tasks renders an accessible empty state")', '') }],
