@@ -256,7 +256,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     const observationEpoch = observationEpochRef.current;
     try {
       const next = await invoke("computer_capture_screen", { expectedGeneration: status.generation });
-      if (observationEpoch === observationEpochRef.current) { setCapture(next); setAnalysisResult(""); }
+      if (observationEpoch === observationEpochRef.current) { setCapture(next); setTree(null); setAnalysisResult(""); }
     } catch (error) {
       if (observationEpoch === observationEpochRef.current) onToast(`Screen capture failed: ${errorMessage(error)}`);
     } finally {
@@ -270,7 +270,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     const observationEpoch = observationEpochRef.current;
     try {
       const next = await invoke("computer_inspect_ui_tree", { expectedGeneration: status.generation });
-      if (observationEpoch === observationEpochRef.current) { setTree(next); setAnalysisResult(""); }
+      if (observationEpoch === observationEpochRef.current) { setTree(next); setCapture(null); setAnalysisResult(""); }
     } catch (error) {
       if (observationEpoch === observationEpochRef.current) onToast(`UI inspection failed: ${errorMessage(error)}`);
     } finally {
@@ -467,7 +467,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
                   .finally(() => { if (activeVisionRequestRef.current === requestId) activeVisionRequestRef.current = null; setBusy(""); });
               }}>{busy === "analyze" ? "Analyzing…" : "Analyze desktop"}</button>
               {analysisResult && <div className="computer-analysis-result" role="region" aria-label="AI desktop analysis"><pre>{formatDesktopVisionAnalysis(analysisResult)}</pre>{(() => { try { const parsed = JSON.parse(analysisResult) as DesktopVisionAnalysisView; return parsed.proposed_actions?.length ? <div className="computer-proposal-list"><strong>Review proposed click targets</strong>{parsed.proposed_actions.map((action, index) => { const centerX = Math.round((action.bounds[0] + action.bounds[2]) / 2); const centerY = Math.round((action.bounds[1] + action.bounds[3]) / 2); return <div className="computer-proposal-item" key={action.target_name + "-" + index}><span><b>{action.target_name}</b><small>{action.reason} · {Math.round(action.confidence * 100)}% confidence · ({centerX}, {centerY})</small></span><button type="button" className="secondary-button" disabled={!canControl || busy !== "" || stopping || prepared !== null} onClick={() => { setKind("click"); setX(String(centerX)); setY(String(centerY)); onToast("Proposal copied into the manual action form. Review coordinates, then select Prepare for approval."); }}>Review in action form</button></div>; })}<small>Nothing is executed by selecting a proposal. Review the target and coordinates, prepare it, then explicitly approve the one-time action.</small></div> : null; } catch { return null; } })()}<small>AI analysis is advisory. No desktop action was executed.</small></div>}
-              <small>The screenshot and redacted UI tree are sent to the selected vision-capable provider for this request. Password/hidden-value labels are redacted, but other visible control labels may contain personal information; review the desktop before sending.</small>
+              <small>AI analysis requires a paired screenshot and UI tree from the same Observe desktop operation. Capture and Inspect UI run independently and clear the other half to prevent mismatched observations.</small><small>The screenshot and redacted UI tree are sent to the selected vision-capable provider for this request. Password/hidden-value labels are redacted, but other visible control labels may contain personal information; review the desktop before sending.</small>
             </div>}
           </section>
 
