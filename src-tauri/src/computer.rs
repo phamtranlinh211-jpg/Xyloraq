@@ -900,8 +900,14 @@ pub async fn computer_approve_action(
             let generation = state.generation.clone();
             let dispatch_gate = state.dispatch_gate.clone();
             let runtime = get_mouse_runtime(&state)?;
+            // A queued approval must not execute much later just because the
+            // single-consumer runtime was busy with earlier native input.
+            let runtime_deadline = Instant::now() + Duration::from_secs(10);
             tauri::async_runtime::spawn_blocking(move || {
                 runtime.execute(move || {
+                    if Instant::now() > runtime_deadline {
+                        return Err("The approved action expired while waiting in the mouse runtime queue. Prepare and approve it again.".to_string());
+                    }
                     ensure_active(
                         &enabled,
                         &stopped,
