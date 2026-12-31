@@ -591,7 +591,10 @@ impl QemuDesktopState {
                 .chars()
                 .all(|character| ascii_qcode(character).is_some())
         {
-            return Err("Guest text input must contain 1–2000 supported ASCII characters. Unsupported characters were not sent.".into());
+            return Err(
+                "Guest text input must contain 1–2000 supported ASCII characters. Unsupported characters were not sent."
+                    .into(),
+            );
         }
         let (desktop, width, height) =
             self.consume_observation(task_id, observation_id, captured_at, x, y)?;
