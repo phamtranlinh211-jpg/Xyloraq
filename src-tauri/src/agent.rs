@@ -2205,6 +2205,11 @@ async fn propose_project_tool_with_pool(
     } else {
         None
     };
+    if tool_name.starts_with("computer.")
+        && !computer_state.is_some_and(crate::computer::agent_control_is_enabled)
+    {
+        return Err("Computer Control is disabled, stopped or unavailable. Re-enable it and request a fresh Agent proposal.".to_string());
+    }
 
     let (requires_approval, mut summary) = match tool_name {
         "workspace.list_directory" => {
@@ -2337,6 +2342,30 @@ async fn propose_project_tool_with_pool(
                     "Create new project file: {} ({} bytes)",
                     parsed.path,
                     parsed.content.len()
+                ),
+            )
+        }
+        "computer.observe" => {
+            if !arguments.as_object().is_some_and(|object| object.is_empty()) {
+                return Err("Computer observation does not accept arguments.".to_string());
+            }
+            (
+                true,
+                "Observe the Windows desktop and add bounded visible UI labels, control types, coordinates and monitor geometry to Agent history. Screenshot pixels and password/hidden-field values are excluded; visible labels and coordinates may be sent to the selected model on a later Agent turn.".to_string(),
+            )
+        }
+        "computer.click" => {
+            let parsed: AgentComputerClickArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid Computer Control click arguments: {error}"))?;
+            let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed from the live Agent capability catalog.".to_string())?;
+            crate::computer::validate_agent_click(state, parsed.x, parsed.y, &parsed.button)?;
+            (
+                true,
+                format!(
+                    "Approve one {} click at virtual-desktop coordinates ({}, {}). Windows foreground, desktop and integrity checks will run again immediately before input.",
+                    if parsed.button == "right" { "right" } else { "left" },
+                    parsed.x,
+                    parsed.y
                 ),
             )
         }
@@ -2530,6 +2559,12 @@ pub async fn propose_project_tool(
     if tool_name.starts_with("mcp.") {
         return Err(
             "MCP tools can only be proposed by the Agent Runtime from its live trusted catalog."
+                .to_string(),
+        );
+    }
+    if tool_name.starts_with("computer.") {
+        return Err(
+            "Computer Control tools can only be proposed by the Agent Runtime from its live enabled capability catalog."
                 .to_string(),
         );
     }
