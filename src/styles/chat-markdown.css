@@ -235,6 +235,13 @@
   background: color-mix(in srgb, var(--surface-elevated) 92%, transparent);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color, #000) 5%, transparent);
 }
+.agent-chat-emergency-stop {
+  border-color: color-mix(in srgb, var(--status-danger) 42%, var(--border-subtle)) !important;
+  color: var(--status-danger) !important;
+}
+.agent-chat-emergency-stop:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-danger) 10%, transparent) !important;
+}
 .agent-chat-panel-heading, .agent-chat-controls {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 13px; border-bottom: 1px solid var(--border-subtle);
