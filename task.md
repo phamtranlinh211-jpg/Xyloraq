@@ -4013,6 +4013,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Nếu click outcome không xác minh được, journal trạng thái `unknown` và không tự retry; các approval cũ không được chuyển sang session generation mới.
 - [x] Loại control-generation envelope khỏi model history và approval UI; approval UI hiển thị original arguments cùng disclosure về labels/coordinates có thể được gửi ở Agent turn sau.
 - [x] Thêm Rust unit-test source cho live capability, generation equality, strict click button và metadata visibility; chưa thực thi.
-- [x] Thêm `scripts/check-agent-computer-integration.mjs` với 14 unsafe mutation fixtures; đăng ký lệnh source-check/self-test trong package.json nhưng chưa chạy.
+- [x] Thêm `scripts/check-agent-computer-integration.mjs` với 15 unsafe mutation fixtures; đăng ký lệnh source-check/self-test trong package.json nhưng chưa chạy.
+- [x] Khóa cả hai bề mặt approval (global pending approvals và task detail): envelope Computer Control lỗi schema sẽ không cho bấm Approve & run; generation nội bộ không hiển thị trong arguments.
 - [ ] Hoàn tất source-contract review cuối cho Agent catalog → proposal → approval journal → atomic claim → native broker → execution history; kiểm tra lại toàn bộ call sites khi nối UI.
 - [ ] Windows acceptance: bật/tắt Computer Control khi Agent đang chờ model; stale approval sau Stop/re-enable; observation metadata privacy; standard/elevated target; click đúng HWND/PID; uncertain outcome handling; UI approval và task resume. Để toàn bộ test/build/CI và acceptance thực tế ở Đợt 6.
