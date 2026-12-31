@@ -128,13 +128,7 @@ impl MouseRuntime {
             id: job_id,
             operation: Box::new(move || {
                 metrics.queued.fetch_sub(1, Ordering::SeqCst);
-                metrics.active.fetch_add(1, Ordering::SeqCst);
-                metrics.active_job_id.store(job_id, Ordering::SeqCst);
                 let result = catch_unwind(AssertUnwindSafe(operation));
-                metrics.active_job_id.store(0, Ordering::SeqCst);
-                metrics.active.fetch_sub(1, Ordering::SeqCst);
-                metrics.completed.fetch_add(1, Ordering::SeqCst);
-                metrics.last_completed_job_id.store(job_id, Ordering::SeqCst);
                 let _ = reply_tx.send(result.ok());
             }),
         };
@@ -225,7 +219,13 @@ fn worker_loop(
                     metrics.queued.fetch_sub(1, Ordering::SeqCst);
                     break;
                 }
+                metrics.active.fetch_add(1, Ordering::SeqCst);
+                metrics.active_job_id.store(job.id, Ordering::SeqCst);
                 (job.operation)();
+                metrics.active_job_id.store(0, Ordering::SeqCst);
+                metrics.active.fetch_sub(1, Ordering::SeqCst);
+                metrics.completed.fetch_add(1, Ordering::SeqCst);
+                metrics.last_completed_job_id.store(job.id, Ordering::SeqCst);
             }
             Err(RecvTimeoutError::Timeout) => continue,
             Err(RecvTimeoutError::Disconnected) => break,
