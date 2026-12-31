@@ -64,7 +64,10 @@ function validate(source) {
       && catalog.includes('"name": "computer.click"')
       && (catalog.match(/"requiresApproval": true/g) || []).length === 2
       && catalog.includes('"additionalProperties":false')
-      && catalog.includes('"button":{"type":"string","enum":["left","right"]}'),
+      && catalog.includes('"button":{"type":"string","enum":["left","right"]}')
+      && catalog.includes('"observationId":{"type":"string","minLength":36,"maxLength":36}')
+      && catalog.includes('"observationCapturedAt":{"type":"integer","minimum":0}')
+      && catalog.includes('"required":["x","y","button","observationId","observationCapturedAt","target"]'),
     "The restricted Computer Control catalog must contain exactly observe/click schemas and require approval.",
   );
   requireCheck(
@@ -90,7 +93,9 @@ function validate(source) {
     proposalPersistence.includes("AgentComputerToolEnvelope")
       && proposalPersistence.includes("envelope.arguments")
       && proposalPersistence.includes("if !computer_control_generation_matches(")
-      && proposalPersistence.includes("validate_agent_click(state, generation"),
+      && proposalPersistence.includes("validate_agent_click(")
+      && proposalPersistence.includes("parsed.observation_id")
+      && proposalPersistence.includes("&parsed.target"),
     "Proposal persistence must unwrap and validate the original strict arguments against the approved generation.",
   );
   requireCheck(
@@ -117,26 +122,35 @@ function validate(source) {
       && observeBroker.includes("capture_screen_impl()?")
       && observeBroker.includes("inspect_ui_tree_impl()?")
       && observeBroker.includes("ensure_capture_topology_current(&screen)?")
-      && observeBroker.includes(".take(80)")
-      && observeBroker.includes("agent_observation_item_is_exposable(item, &screen)")
-      && source.computer.includes("fn agent_observation_item_is_exposable(")
-      && source.computer.includes("!item.password")
-      && source.computer.includes("!item.value_hidden")
-      && source.computer.includes("fn agent_observation_excludes_sensitive_offscreen_and_outside_bounds")
+      && observeBroker.includes(".take(MAX_AGENT_OBSERVED_CONTROLS)")
+      && observeBroker.includes("!item.password")
+      && observeBroker.includes("!item.value_hidden")
+      && observeBroker.includes("agent_click_role_is_allowlisted(&control_type)")
+      && observeBroker.includes("let observation_id = Uuid::new_v4().to_string()")
+      && observeBroker.includes("observation_id: observation_id.clone()")
+      && observeBroker.includes('"observationId": observation_id')
       && observeBroker.includes('"screenshotIncluded": false')
+      && observeBroker.includes("MAX_AGENT_OBSERVATIONS")
       && !observeBroker.includes("screen.data_url"),
-    "Observe must capture one paired snapshot but return only bounded UI metadata with sensitive elements and screenshot pixels excluded.",
+    "Observe must return bounded metadata only and store a task-scoped unique observation token without screenshot pixels or sensitive fields.",
   );
   requireCheck(
-    clickBroker.includes("validate_agent_click(state, expected_generation, x, y, button)?")
-      && source.computer.includes('fn agent_click_button_is_supported(button: &str) -> bool')
-      && source.computer.includes('matches!(button, "left" | "right")')
-      && source.computer.includes("fn agent_click_accepts_only_one_left_or_right_click")
+    clickBroker.includes("validate_agent_click(")
+      && clickBroker.includes("observation_id")
+      && clickBroker.includes("consume_agent_observation_for_click(")
       && clickBroker.includes("get_mouse_runtime(state)?")
       && clickBroker.includes("runtime.execute(")
       && clickBroker.includes("execute_action_impl(")
-      && clickBroker.includes("expected_generation"),
-    "Click must use the shared MouseRuntime, generation gate and native Computer Control safety checks.",
+      && clickBroker.includes("Some(&target)")
+      && source.computer.includes("fn agent_click_role_is_allowlisted(")
+      && source.computer.includes("fn validate_observed_agent_click(")
+      && source.computer.includes("snapshot.observation_id != observation_id")
+      && source.computer.includes("AGENT_OBSERVATION_TTL")
+      && source.computer.includes("fn agent_target_matches_current_item(")
+      && source.computer.includes("let current_tree = inspect_ui_tree_impl()?;")
+      && source.computer.includes("agent_target_matches_current_item(item, target, x, y, desktop)")
+      && source.computer.includes("observations.remove(task_id);"),
+    "Click must consume one fresh task observation and revalidate the exact allowlisted UI control inside the native dispatch gate.",
   );
   requireCheck(
     source.computer.includes("fn agent_control_state_is_active(")
@@ -154,9 +168,15 @@ function validate(source) {
     source.frontend.includes("formatApprovalArguments(approval)")
       && source.frontend.includes("function isComputerApprovalEnvelopeValid(approval)")
       && (source.frontend.match(/\\|\\| !isComputerApprovalEnvelopeValid\\(approval\\)/g) || []).length === 2
-      && source.frontend.includes("parsed.controlGeneration")
+      && source.frontend.includes("function isWin32Coordinate(value)")
+      && source.frontend.includes("function isAgentComputerClickTarget(value)")
+      && source.frontend.includes("args.observationId")
+      && source.frontend.includes("isAgentComputerClickTarget(args.target)")
+      && source.frontend.includes("target.right > target.left")
+      && source.frontend.includes("target.bottom > target.top")
       && source.frontend.includes("getComputerApprovalDisclosure(approval)")
       && source.frontend.includes("Screenshot pixels and password/hidden-field values are excluded")
+      && source.frontend.includes("single-use and expires after 60 seconds")
       && source.frontend.includes("An uncertain click is never retried automatically")
       && source.frontend.includes("approval envelope is invalid"),
     "The approval UI must show original arguments, hide generation and disclose observation/click effects.",
@@ -284,6 +304,51 @@ if (process.argv.includes("--self-test")) {
       agent: source.agent.replace(
         "!computer_control_generation_matches(",
         "computer_control_generation_matches(",
+      ),
+    }],
+    ["accept a click proposal without a unique observation token", {
+      ...source,
+      agent: source.agent.replace(
+        '"observationId":{"type":"string","minLength":36,"maxLength":36}',
+        '"observationId":{"type":"string"}',
+      ),
+    }],
+    ["reuse a click after consuming its observation", {
+      ...source,
+      computer: source.computer.replace(
+        "observations.remove(task_id);",
+        "observations.get(task_id);",
+      ),
+    }],
+    ["accept a replayed observation ID", {
+      ...source,
+      computer: source.computer.replace(
+        "snapshot.observation_id != observation_id",
+        "false",
+      ),
+    }],
+    ["accept a click on a control that no longer matches current UI Automation", {
+      ...source,
+      computer: source.computer.replace(
+        "agent_target_matches_current_item(item, target, x, y, desktop)",
+        "true",
+      ),
+    }],
+    ["approve a click on a non-interactive control role", {
+      ...source,
+      computer: source.computer.replace(
+        '"button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink"',
+        '"button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink" | "text"',
+      ),
+    }],
+    ["approve click arguments without target and token checks in the UI", {
+      ...source,
+      frontend: source.frontend.replace(
+        "isAgentComputerClickTarget(args.target)",
+        "true",
+      ).replace(
+        "args.observationId",
+        "typeof args.observationId === "string"",
       ),
     }],
   ];
