@@ -29,6 +29,35 @@ type ActionKind = "click" | "typeText" | "pressKey" | "scroll";
 
 const keyOptions = ["ENTER", "ESCAPE", "TAB", "BACKSPACE", "DELETE", "HOME", "END", "PAGE_UP", "PAGE_DOWN", "LEFT", "RIGHT", "UP", "DOWN", "SPACE", "INSERT", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11"];
 
+interface DesktopVisionAnalysisView {
+  situation: string;
+  visible_app: string | null;
+  relevant_controls: Array<{ name: string; bounds: number[] | null; confidence: number }>;
+  suggested_next_step: string;
+  uncertainty: string[];
+  safety_notes: string[];
+}
+
+function formatDesktopVisionAnalysis(raw: string): string {
+  try {
+    const result = JSON.parse(raw) as DesktopVisionAnalysisView;
+    const controls = result.relevant_controls.map((control) => {
+      const bounds = control.bounds ? ` · bounds ${control.bounds.join(", ")}` : "";
+      return `- ${control.name}${bounds} · confidence ${Math.round(control.confidence * 100)}%`;
+    });
+    return [
+      `Situation\n${result.situation}`,
+      result.visible_app ? `Visible application\n${result.visible_app}` : "",
+      controls.length ? `Relevant controls\n${controls.join("\n")}` : "",
+      `Suggested next step\n${result.suggested_next_step}`,
+      result.uncertainty.length ? `Uncertainty\n${result.uncertainty.map((item) => `- ${item}`).join("\n")}` : "",
+      result.safety_notes.length ? `Safety notes\n${result.safety_notes.map((item) => `- ${item}`).join("\n")}` : "",
+    ].filter(Boolean).join("\n\n");
+  } catch {
+    return raw;
+  }
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -410,7 +439,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
                   .catch((error) => { if (epoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) onToast(`Desktop analysis failed: ${errorMessage(error)}`); })
                   .finally(() => setBusy(""));
               }}>{busy === "analyze" ? "Analyzing…" : "Analyze desktop"}</button>
-              {analysisResult && <div className="computer-analysis-result" role="region" aria-label="AI desktop analysis"><pre>{analysisResult}</pre><small>Advisory only. No desktop action was executed.</small></div>}
+              {analysisResult && <div className="computer-analysis-result" role="region" aria-label="AI desktop analysis"><pre>{formatDesktopVisionAnalysis(analysisResult)}</pre><small>Advisory only. No desktop action was executed.</small></div>}
               <small>The UI tree is sent to the selected provider for this request. Password/hidden-value labels are redacted. The screenshot and redacted UI tree are sent to the selected vision-capable provider for this request.</small>
             </div>}
           </section>
