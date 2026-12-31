@@ -3896,7 +3896,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Computer Control now filters to models explicitly advertising vision capability and submits the paired screenshot + UI tree to the selected model.
 - [!] Provider/model catalogs can advertise vision even where a particular deployment or compatible endpoint rejects image input; provider errors are surfaced without fallback to text-only analysis.
 - [x] Validate the structured JSON response at the backend, enforce output bounds/confidence ranges, and render typed analysis fields in the UI.
-- [x] Register each in-flight desktop vision request in the shared provider cancellation registry; `cancel_provider_request` now cancels the token and drops the provider future, aborting its in-flight HTTP work.
+- [x] Register each in-flight desktop vision request in the shared provider cancellation registry; `cancel_provider_request` cancels the token and drops the provider future, aborting its in-flight HTTP work. Early Stop signals are retained as bounded request-ID tombstones so cancellation is not lost before command registration.
 - [x] Computer Control sends a unique request ID and signals cancellation before disabling the runtime or invoking Emergency Stop; stale observation/control epochs still prevent late results from publishing.
 - [ ] Windows manual acceptance, tests, build and CI remain deferred to the final comprehensive verification pass; none were run for this increment.
 - [x] Extended structured vision output with bounded click-only action proposals; backend requires exact name/bounds match to an enabled, visible, non-password UI Automation element from the supplied snapshot. No model-generated coordinates are trusted independently.
