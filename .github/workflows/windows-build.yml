@@ -66,6 +66,8 @@ jobs:
       # Rust and npm commands below consume those reviewed locks in locked mode.
       - name: Verify v1.0.0 source configuration and dependency locks before bootstrap
         run: node scripts/verify-v1-source.mjs --configuration-only
+      - name: Run aggregate v1.0.0 source verification before dependency bootstrap
+        run: npm run verify:v1-source
       - name: Test v1.0.0 source verifier
         run: npm run test:v1-source
 
