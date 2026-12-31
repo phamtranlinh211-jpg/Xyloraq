@@ -1716,6 +1716,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !agentMode.includes('actionPage')
     && agentMode.includes('Run project tasks from the chat composer'),
     'Agent mode must submit tasks from the Chat composer and must not navigate to a separate Tasks page.');
+  requireCheck(app.includes('invokeTyped(invoke, "computer_get_status", {})')
+    && app.includes('invokeTyped(invoke, "computer_set_enabled", {')
+    && app.includes('Agent will continue without desktop tools'),
+    'Starting an Agent task must activate the approval-gated desktop tool capability on supported Windows systems without bypassing an emergency stop.');
   requireCheck(chatWorkspace.includes('onAgentSend(value)')
     && chatWorkspace.includes('<AgentChatPanel'),
     'Agent prompts must enter the native Agent lifecycle and render activity inside Chat.');
@@ -2220,7 +2224,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   };
 
   fixture.chatWorkspace += ' setAgentTasks agentTaskIdsByMessage message.id === `agent-task-${task.id}` message.content.trim() === goal Agent activity for this message attachedAgentTaskIds libraryPickerOpen Search saved files... onAddLibraryFileToPrompt(attachment.id) aria-label="Choose a Library file"';
-  fixture.app += ' const messageId = `agent-task-${task.id}`; libraryAttachments: attachments; onAddLibraryFileToPrompt: handleAddLibraryFileToPrompt;';
+  fixture.app += ' const messageId = `agent-task-${task.id}`; libraryAttachments: attachments; onAddLibraryFileToPrompt: handleAddLibraryFileToPrompt; computer_get_status computer_set_enabled Agent will continue without desktop tools';
   const unsafe = [
     ['Stylesheet entrypoint adds an unapproved import', { ...fixture, stylesEntry: fixture.stylesEntry + '\n@import "./unreviewed-feature.css";' }],
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replaceAll('test("Agent Tasks renders an accessible empty state")', '') }],
