@@ -15,7 +15,6 @@ const RUNTIME_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 struct RuntimeJob {
     id: u64,
-    cancelled: Arc<AtomicBool>,
     operation: Box<dyn FnOnce() + Send + 'static>,
 }
 
@@ -167,7 +166,6 @@ impl MouseRuntime {
         let metrics = Arc::clone(&self.metrics);
         let job = RuntimeJob {
             id: job_id,
-            cancelled: Arc::clone(&cancellation_token),
             operation: Box::new(move || {
                 metrics.queued.fetch_sub(1, Ordering::SeqCst);
                 let result = if cancellation_token.load(Ordering::SeqCst) {
@@ -313,11 +311,9 @@ fn run_cancelled_job(
     // Remove the token before publishing the active ID. This is the exact
     // queue-to-worker boundary observed by cancel_job() and the UI snapshot.
     remove_job_cancellation(cancellations, job.id);
-    metrics.active.fetch_add(1, Ordering::SeqCst);
-    metrics.active_job_id.store(job.id, Ordering::SeqCst);
+    // The closure observes the cancellation token and resolves the waiting
+    // caller without entering the native-operation active section.
     (job.operation)();
-    metrics.active_job_id.store(0, Ordering::SeqCst);
-    metrics.active.fetch_sub(1, Ordering::SeqCst);
     metrics.completed.fetch_add(1, Ordering::SeqCst);
     metrics.last_completed_job_id.store(job.id, Ordering::SeqCst);
 }
