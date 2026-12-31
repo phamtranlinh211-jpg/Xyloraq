@@ -3542,15 +3542,28 @@ pub(crate) async fn execute_project_tool_for_database(
             "computer.invoke_control" => {
                 let args: AgentComputerInvokeArgs = serde_json::from_value(envelope.arguments)
                     .map_err(|error| format!("Approved UI Automation target arguments are invalid: {error}"))?;
-                crate::computer::agent_invoke_control(
+                let target = args.target;
+                let result = crate::computer::agent_invoke_control(
                     computer_state,
                     diagnostics,
                     envelope.control_generation,
                     &execution.task_id,
                     &args.observation_id,
                     args.observation_captured_at,
-                    args.target,
-                ).await
+                    target.clone(),
+                ).await;
+                if result.is_ok() {
+                    let _ = app.emit("xyloraq-agent-control-focus", json!({
+                        "taskId": execution.task_id,
+                        "name": target.name,
+                        "controlType": target.control_type,
+                        "left": target.left,
+                        "top": target.top,
+                        "right": target.right,
+                        "bottom": target.bottom
+                    }));
+                }
+                result
             }
             "computer.analyze_screen" => {
                 let args: AgentComputerVisionArgs = serde_json::from_value(envelope.arguments)
@@ -3583,10 +3596,23 @@ pub(crate) async fn execute_project_tool_for_database(
             "computer.set_value" => {
                 let args: AgentComputerSetValueArgs = serde_json::from_value(envelope.arguments)
                     .map_err(|error| format!("Approved UI Automation value arguments are invalid: {error}"))?;
-                crate::computer::agent_set_value(
+                let target = args.target;
+                let result = crate::computer::agent_set_value(
                     computer_state, diagnostics, envelope.control_generation, &execution.task_id,
-                    &args.observation_id, args.observation_captured_at, args.target, args.value
-                ).await
+                    &args.observation_id, args.observation_captured_at, target.clone(), args.value
+                ).await;
+                if result.is_ok() {
+                    let _ = app.emit("xyloraq-agent-control-focus", json!({
+                        "taskId": execution.task_id,
+                        "name": target.name,
+                        "controlType": target.control_type,
+                        "left": target.left,
+                        "top": target.top,
+                        "right": target.right,
+                        "bottom": target.bottom
+                    }));
+                }
+                result
             }
             _ => Err("Unsupported Computer Control Agent tool.".to_string()),
             }
