@@ -515,13 +515,6 @@ export default function ChatWorkspace({
                         <span><strong>Browse Library</strong><small>Review saved local file references</small></span>
                       </button>
                     </div>
-                    <div className="composer-action-group" role="group" aria-label="Project context">
-                      <div className="model-list-heading" role="presentation">WORKSPACE</div>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("projects"); }}>
-                        <span className="option-icon"><Layers size={15} /></span>
-                        <span><strong>Change project context</strong><small>Choose the project that scopes Agent file and terminal access</small></span>
-                      </button>
-                    </div>
                     <div className="composer-action-group" role="group" aria-label="Connected apps and skills">
                       <div className="model-list-heading" role="presentation">CONNECTED APPS</div>
                       <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("plugins"); }}>
@@ -533,6 +526,18 @@ export default function ChatWorkspace({
                 )}
               </div>
               <span className="toolbar-divider" />
+
+              <button
+                type="button"
+                className="selector-button project-context-button"
+                aria-label={`Project context: ${projectName ?? "No project selected"}`}
+                title={projectName ? `Project context · ${projectName}` : "Choose a project to enable Agent workspace tools"}
+                onClick={() => onNavigate("projects")}
+              >
+                <Layers size={13} />
+                <span>{projectName ?? "Select project"}</span>
+                <ChevronDown size={12} />
+              </button>
 
               <div className="popover-anchor">
                 <button
