@@ -551,12 +551,37 @@ fn parse_desktop_vision_analysis(raw: &str) -> Result<String, String> {
     };
     let parsed: DesktopVisionAnalysis = serde_json::from_str(candidate)
         .map_err(|_| "The vision model did not return the required structured desktop analysis. Try again or choose another vision model.".to_string())?;
-    if parsed.situation.trim().is_empty() || parsed.situation.len() > 8_000
+    if parsed.situation.trim().is_empty()
+        || parsed.situation.len() > 8_000
+        || parsed.visible_app.as_ref().map_or(false, |value| value.len() > 500)
         || parsed.suggested_next_step.len() > 4_000
-        || parsed.relevant_controls.len() > 100 || parsed.proposed_actions.len() > 10
-        || parsed.uncertainty.len() > 50 || parsed.safety_notes.len() > 50
-        || parsed.relevant_controls.iter().any(|control| control.name.len() > 500 || !control.confidence.is_finite() || !(0.0..=1.0).contains(&control.confidence))
-        || parsed.proposed_actions.iter().any(|action| action.kind != "click" || action.target_name.trim().is_empty() || action.target_name.len() > 500 || action.reason.trim().is_empty() || action.reason.len() > 2_000 || !action.confidence.is_finite() || !(0.0..=1.0).contains(&action.confidence) || action.bounds[2] <= action.bounds[0] || action.bounds[3] <= action.bounds[1]) {
+        || parsed.relevant_controls.len() > 100
+        || parsed.proposed_actions.len() > 10
+        || parsed.uncertainty.len() > 50
+        || parsed.safety_notes.len() > 50
+        || parsed.uncertainty.iter().any(|note| note.len() > 2_000)
+        || parsed.safety_notes.iter().any(|note| note.len() > 2_000)
+        || parsed.relevant_controls.iter().any(|control| {
+            control.name.trim().is_empty()
+                || control.name.len() > 500
+                || !control.confidence.is_finite()
+                || !(0.0..=1.0).contains(&control.confidence)
+                || control.bounds.map_or(false, |bounds| {
+                    bounds[2] <= bounds[0] || bounds[3] <= bounds[1]
+                })
+        })
+        || parsed.proposed_actions.iter().any(|action| {
+            action.kind != "click"
+                || action.target_name.trim().is_empty()
+                || action.target_name.len() > 500
+                || action.reason.trim().is_empty()
+                || action.reason.len() > 2_000
+                || !action.confidence.is_finite()
+                || !(0.0..=1.0).contains(&action.confidence)
+                || action.bounds[2] <= action.bounds[0]
+                || action.bounds[3] <= action.bounds[1]
+        })
+    {
         return Err("The vision model returned analysis outside Xyloraq's output safety limits.".to_string());
     }
     serde_json::to_string(&parsed).map_err(|_| "Could not serialize the desktop vision analysis.".to_string())
