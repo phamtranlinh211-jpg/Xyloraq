@@ -140,7 +140,8 @@ struct AgentObservationSnapshot {
 fn agent_click_role_is_allowlisted(control_type: &str) -> bool {
     matches!(
         control_type.trim().to_ascii_lowercase().as_str(),
-        "button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink"
+        "button" | "checkbox" | "check box" | "radiobutton" | "radio button"
+            | "menuitem" | "menu item" | "tabitem" | "tab item" | "hyperlink"
     )
 }
 
@@ -1232,7 +1233,9 @@ fn invoke_ui_automation_control_impl(target: &AgentClickTarget) -> Result<(), St
         let offscreen = element.is_offscreen().unwrap_or(true);
         let enabled = element.is_enabled().unwrap_or(false);
         let name = element.get_name().unwrap_or_default().chars().take(160).collect::<String>();
-        let control_type = element.get_localized_control_type().unwrap_or_default();
+        let control_type = element.get_control_type()
+            .map(|value| format!("{value:?}"))
+            .unwrap_or_default();
         let bounds = element.get_bounding_rectangle().ok()
             .map(|rect| [rect.get_left(), rect.get_top(), rect.get_right(), rect.get_bottom()]);
         if !password && !offscreen && enabled
@@ -1327,7 +1330,7 @@ fn validate_observed_agent_value(
 
 #[cfg(windows)]
 fn set_ui_automation_value_impl(target: &AgentClickTarget, value: &str) -> Result<(), String> {
-    use uiautomation::{patterns::UIValuePattern, UIAutomation};
+    use uiautomation::{patterns::UIValuePattern, types::ControlType, UIAutomation};
     ensure_interactive_input_desktop()?;
     let automation = UIAutomation::new()
         .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
@@ -1350,7 +1353,7 @@ fn set_ui_automation_value_impl(target: &AgentClickTarget, value: &str) -> Resul
             && !element.is_offscreen().unwrap_or(true)
             && element.is_enabled().unwrap_or(false)
             && name == target.name
-            && element.get_localized_control_type().unwrap_or_default().eq_ignore_ascii_case("edit")
+            && element.get_control_type().is_ok_and(|value| value == ControlType::Edit)
             && bounds == Some([target.left, target.top, target.right, target.bottom])
         {
             matches.push(element.clone());
@@ -1665,7 +1668,8 @@ pub(crate) async fn agent_observe_desktop(
                         .take(MAX_AGENT_OBSERVED_CONTROLS)
                     {
                         let name = item.name.chars().take(160).collect::<String>();
-                        let control_type = item.control_type.chars().take(120).collect::<String>();
+                        let control_type = item.automation_control_type.chars().take(120).collect::<String>();
+                        let localized_control_type = item.control_type.chars().take(120).collect::<String>();
                         let bounds = [item.left, item.top, item.right, item.bottom];
                         let click_point = if item.enabled && !name.trim().is_empty()
                             && agent_click_role_is_allowlisted(&control_type)
@@ -1731,6 +1735,7 @@ pub(crate) async fn agent_observe_desktop(
                             "depth": item.depth,
                             "name": name,
                             "controlType": control_type,
+                            "localizedControlType": localized_control_type,
                             "bounds": {
                                 "left": item.left,
                                 "top": item.top,
@@ -2558,6 +2563,10 @@ fn collect_ui_items(
     let control_type = element
         .get_localized_control_type()
         .unwrap_or_else(|_| "Unknown".to_string());
+    let automation_control_type = element
+        .get_control_type()
+        .map(|value| format!("{value:?}"))
+        .unwrap_or_else(|_| "Unknown".to_string());
     let class_name: String = element
         .get_classname()
         .unwrap_or_default()
@@ -2585,6 +2594,7 @@ fn collect_ui_items(
                 .collect()
         },
         control_type,
+        automation_control_type,
         class_name,
         automation_id: element
             .get_automation_id()
@@ -3429,6 +3439,7 @@ mod tests {
             depth: 1,
             name: "Save".to_string(),
             control_type: "Button".to_string(),
+            automation_control_type: "Button".to_string(),
             class_name: "Button".to_string(),
             automation_id: "save".to_string(),
             left: -150,
@@ -3492,6 +3503,7 @@ mod tests {
             depth: 0,
             name: "Save".to_string(),
             control_type: "Button".to_string(),
+            automation_control_type: "Button".to_string(),
             class_name: String::new(),
             automation_id: String::new(),
             left,
