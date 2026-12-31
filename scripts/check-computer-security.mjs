@@ -46,6 +46,12 @@ function validate(source) {
     "fn set_enabled(",
   );
 
+  const shutdownLatch = section(
+    source.computer,
+    "fn latch_application_shutdown(",
+    "/// Invalidates Computer Control as soon as Tauri accepts an application exit.",
+  );
+
   const queuedRuntimeJob = section(
     source.mouseRuntime,
     "pub fn execute<T, F>",
@@ -233,19 +239,21 @@ function validate(source) {
   );
 
   requireCheck(
-    source.computer.includes("fn latch_application_shutdown(shutting_down: &AtomicBool) -> bool")
+    shutdownLatch.includes("!shutting_down.swap(true, Ordering::SeqCst)")
       && shutdownEntry.includes("latch_application_shutdown(&state.shutting_down)")
       && shutdownEntry.includes("state.generation.fetch_add(1, Ordering::SeqCst)")
       && shutdownEntry.includes("state.stopped.store(true, Ordering::SeqCst)")
       && shutdownEntry.includes("state.enabled.store(false, Ordering::SeqCst)")
       && shutdownEntry.includes("state.pending.try_lock()")
       && shutdownEntry.includes("state.mouse_runtime.try_lock()")
-      && shutdownEntry.indexOf("latch_application_shutdown(&state.shutting_down)") < shutdownEntry.indexOf("state.pending.try_lock()")
-      && shutdownEntry.indexOf("latch_application_shutdown(&state.shutting_down)") < shutdownEntry.indexOf("state.mouse_runtime.try_lock()")
+      && shutdownEntry.indexOf("latch_application_shutdown(&state.shutting_down)") < shutdownEntry.indexOf("state.generation.fetch_add(1, Ordering::SeqCst)")
+      && shutdownEntry.indexOf("state.generation.fetch_add(1, Ordering::SeqCst)") < shutdownEntry.indexOf("state.stopped.store(true, Ordering::SeqCst)")
+      && shutdownEntry.indexOf("state.stopped.store(true, Ordering::SeqCst)") < shutdownEntry.indexOf("state.enabled.store(false, Ordering::SeqCst)")
+      && shutdownEntry.indexOf("state.enabled.store(false, Ordering::SeqCst)") < shutdownEntry.indexOf("state.pending.try_lock()")
+      && shutdownEntry.indexOf("state.pending.try_lock()") < shutdownEntry.indexOf("state.mouse_runtime.try_lock()")
       && source.computer.includes("fn shutdown_for_exit_latches_before_nonblocking_cleanup"),
-    "Graceful exit must use the monotonic latch and invalidate state before attempting non-blocking registry cleanup.",
-  );
-  requireCheck(
+    "Graceful exit must atomically latch, invalidate and disable Computer Control before non-blocking registry cleanup.",
+  );  requireCheck(
     runtimeStop.includes("state.mouse_runtime.lock()")
       && runtimeStop.includes("if !computer_control_is_inactive(")
       && runtimeStop.includes("state.enabled.load(Ordering::SeqCst)")
@@ -408,11 +416,18 @@ if (process.argv.includes("--self-test")) {
         "true",
       ),
     }],
-    ["allow registry cleanup before latching application shutdown", {
+    ["replace the atomic shutdown latch with a non-latching read", {
       ...source,
       computer: source.computer.replace(
-        "state.shutting_down.swap(true, Ordering::SeqCst)",
-        "state.shutting_down.load(Ordering::SeqCst)",
+        "!shutting_down.swap(true, Ordering::SeqCst)",
+        "!shutting_down.load(Ordering::SeqCst)",
+      ),
+    }],
+    ["allow pending registry cleanup before shutdown latch and generation invalidation", {
+      ...source,
+      computer: source.computer.replace(
+        "if !latch_application_shutdown(&state.shutting_down) {\n        return;\n    }\n    state.generation.fetch_add(1, Ordering::SeqCst);",
+        "state.generation.fetch_add(1, Ordering::SeqCst);\n    if let Ok(mut pending) = state.pending.try_lock() { pending.clear(); }\n    if !latch_application_shutdown(&state.shutting_down) { return; }",
       ),
     }],
     ["allow a stale Stop to retire a newly enabled mouse runtime", {
