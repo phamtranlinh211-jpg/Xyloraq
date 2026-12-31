@@ -604,6 +604,24 @@ pub fn computer_get_mouse_runtime_status(
 }
 
 #[tauri::command]
+pub fn computer_cancel_mouse_job(
+    state: State<'_, ComputerState>,
+    job_id: u64,
+) -> Result<bool, String> {
+    if job_id == 0 {
+        return Err("Invalid mouse runtime job ID.".to_string());
+    }
+    let runtime = state
+        .mouse_runtime
+        .lock()
+        .map_err(|_| "The mouse runtime registry is unavailable.".to_string())?;
+    Ok(runtime
+        .as_ref()
+        .map(|runtime| runtime.cancel_job(job_id))
+        .unwrap_or(false))
+}
+
+#[tauri::command]
 pub fn computer_get_status(state: State<'_, ComputerState>) -> Result<ComputerStatus, String> {
     // Read a consistent state/generation tuple. An Enable command uses this
     // generation as a compare-and-set token, so mixed snapshots would create
