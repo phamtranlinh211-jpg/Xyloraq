@@ -37,6 +37,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [visionResult, setVisionResult] = useState<string | null>(null);
+  const [screenScanConsent, setScreenScanConsent] = useState(false);
 
   async function refresh(id: string) {
     const [nextDetail, nextRun] = await Promise.all([
@@ -74,6 +75,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     if (!model) { onToast("Select a connected model before scanning the desktop."); return; }
     if (model.capabilities.vision !== true) { onToast("The selected model does not advertise image input. Choose a vision-capable model."); return; }
     if (scanning || busy || disabled) return;
+    if (!screenScanConsent) { onToast("Confirm that the current screen image and visible UI context may be sent to the selected provider."); return; }
     setScanning(true);
     setVisionResult(null);
     try {
@@ -151,6 +153,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
             <button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, false, approval.toolExecutionId)}>Reject</button></div>
         </div>)}
         {visionResult && <div className="agent-chat-vision-result"><strong>Desktop scan</strong><pre>{visionResult}</pre></div>}
+        <label className="agent-chat-screen-consent"><input type="checkbox" checked={screenScanConsent} onChange={(event) => setScreenScanConsent(event.target.checked)} disabled={scanning || disabled} /> I understand that the captured screen image and visible UI context will be sent to the selected AI provider for analysis.</label>
         <div className="agent-chat-controls">
           <button type="button" disabled={busy || scanning || disabled} onClick={() => void scanDesktop()}>{scanning ? <LoaderCircle size={14} className="spin" /> : <ScanEye size={14} />} Scan screen</button>
           <button type="button" disabled={busy || disabled || !active} onClick={() => void stopAgent()}><CircleStop size={14} /> Stop Agent</button>
