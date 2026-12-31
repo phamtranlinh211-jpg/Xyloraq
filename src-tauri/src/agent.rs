@@ -7341,8 +7341,10 @@ mod tests {
 
         sqlx::query("INSERT INTO projects (id, name, root_path, instructions, created_at, updated_at) VALUES ('pause-project', 'Pause test', '.', '', ?, ?)")
             .bind(now).bind(now).execute(pool).await.expect("project should insert");
-        sqlx::query("INSERT INTO agent_tasks (id, project_id, title, goal, mode, status, created_at, updated_at) VALUES ('pause-task', 'pause-project', 'Pause test', 'Keep approval actionable', 'agent', 'awaiting_approval', ?, ?)")
+        sqlx::query("INSERT INTO agent_tasks (id, project_id, title, goal, mode, status, created_at, updated_at) VALUES ('pause-task', 'pause-project', 'Pause test', 'Keep approval actionable', 'agent', 'running', ?, ?)")
             .bind(now).bind(now).execute(pool).await.expect("task should insert");
+        sqlx::query("INSERT INTO agent_runs (id, task_id, provider, account_id, model, status, max_actions, current_turn, actions_completed, message, created_at, updated_at, started_at) VALUES ('pause-run', 'pause-task', 'openai', 'pause-account', 'test-model', 'running', 5, 1, 0, 'Pause test', ?, ?, ?)")
+            .bind(now).bind(now).bind(now).execute(pool).await.expect("run should insert");
         sqlx::query("INSERT INTO tool_executions (id, task_id, tool_name, arguments_json, idempotency_key, status, created_at, updated_at) VALUES ('pause-execution', 'pause-task', 'workspace.create_file', '{}', 'pause-key', 'awaiting_approval', ?, ?)")
             .bind(now).bind(now).execute(pool).await.expect("execution should insert");
         sqlx::query("INSERT INTO tool_approvals (id, task_id, tool_execution_id, summary, status, created_at) VALUES ('pause-approval', 'pause-task', 'pause-execution', 'Create file', 'pending', ?)")
@@ -7353,8 +7355,11 @@ mod tests {
             .fetch_one(pool).await.expect("task status should load");
         let unchanged_approval: String = sqlx::query_scalar("SELECT status FROM tool_approvals WHERE id = 'pause-approval'")
             .fetch_one(pool).await.expect("approval status should load");
-        assert_eq!(unchanged_task, "awaiting_approval");
+        assert_eq!(unchanged_task, "running");
         assert_eq!(unchanged_approval, "pending");
+        let unchanged_run: String = sqlx::query_scalar("SELECT status FROM agent_runs WHERE id = 'pause-run'")
+            .fetch_one(pool).await.expect("run status should load");
+        assert_eq!(unchanged_run, "running");
 
         sqlx::query("UPDATE tool_approvals SET status = 'denied' WHERE id = 'pause-approval'")
             .execute(pool).await.expect("approval should be resolved");
@@ -7366,6 +7371,9 @@ mod tests {
         let paused_task: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = 'pause-task'")
             .fetch_one(pool).await.expect("paused task status should load");
         assert_eq!(paused_task, "paused");
+        let paused_run: String = sqlx::query_scalar("SELECT status FROM agent_runs WHERE id = 'pause-run'")
+            .fetch_one(pool).await.expect("paused run status should load");
+        assert_eq!(paused_run, "paused");
 
         pool.close().await;
         drop(state);
