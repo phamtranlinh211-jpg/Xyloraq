@@ -86,7 +86,7 @@ function validate(source) {
   requireCheck(
     proposalPersistence.includes("AgentComputerToolEnvelope")
       && proposalPersistence.includes("envelope.arguments")
-      && proposalPersistence.includes("computer_control_generation_matches(")
+      && proposalPersistence.includes("if !computer_control_generation_matches(")
       && proposalPersistence.includes("validate_agent_click(state, generation"),
     "Proposal persistence must unwrap and validate the original strict arguments against the approved generation.",
   );
@@ -97,7 +97,7 @@ function validate(source) {
   );
   requireCheck(
     execution.includes("AgentComputerToolEnvelope")
-      && execution.includes("computer_control_generation_matches(")
+      && execution.includes("if !computer_control_generation_matches(")
       && execution.includes("computer.observe")
       && execution.includes("computer.click")
       && execution.includes("!is_computer_call")
@@ -147,7 +147,7 @@ function validate(source) {
       && source.frontend.includes("getComputerApprovalDisclosure(approval)")
       && source.frontend.includes("Screenshot pixels and password/hidden-field values are excluded")
       && source.frontend.includes("An uncertain click is never retried automatically")
-      && source.frontend.includes("invalid Computer Control approval envelope"),
+      && source.frontend.includes("approval envelope is invalid"),
     "The approval UI must show original arguments, hide generation and disclose observation/click effects.",
   );
   requireCheck(
@@ -180,8 +180,8 @@ if (process.argv.includes("--self-test")) {
     ["remove approval from the observation tool", {
       ...source,
       agent: source.agent.replace(
-        '"name": "computer.observe",\n            "description":',
-        '"name": "computer.observe",\n            "requiresApproval": false,\n            "description":',
+        '"requiresApproval": true',
+        '"requiresApproval": false',
       ),
     }],
     ["include screenshot pixels in an Agent observation", {
@@ -209,14 +209,14 @@ if (process.argv.includes("--self-test")) {
       ...source,
       agent: source.agent.replace(
         "!computer_control_generation_matches(",
-        "false && !computer_control_generation_matches(",
+        "computer_control_generation_matches(",
       ),
     }],
     ["allow Computer Control tools through the direct project proposal endpoint", {
       ...source,
       agent: source.agent.replace(
-        'if tool_name.starts_with("computer.") {\n        return Err(',
-        'if false {\n        return Err(',
+        'if tool_name.starts_with("computer.") {\n        return Err(\n            "Computer Control tools can only be proposed by the Agent Runtime',
+        'if false {\n        return Err(\n            "Computer Control tools can only be proposed by the Agent Runtime',
       ),
     }],
     ["reapply project read permissions to global Computer Control", {
@@ -249,9 +249,16 @@ if (process.argv.includes("--self-test")) {
     }],
     ["omit the explicit generation check from native observe", {
       ...source,
-      computer: source.computer.replace(
+      computer: source.computer.replaceAll(
         "validate_control_generation(state, expected_generation)?;",
         "ensure_enabled(state)?;",
+      ),
+    }],
+    ["accept a stale generation while creating an approved proposal", {
+      ...source,
+      agent: source.agent.replace(
+        "!computer_control_generation_matches(",
+        "computer_control_generation_matches(",
       ),
     }],
   ];
