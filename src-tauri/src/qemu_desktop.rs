@@ -339,18 +339,22 @@ impl QemuDesktopState {
         &self,
         task_id: &str,
         captured_at: i64,
+        desktop_id: &str,
         width: u32,
         height: u32,
     ) -> Result<String, String> {
         if task_id.trim().is_empty() || task_id.len() > 128 || width == 0 || height == 0 {
             return Err("The isolated guest observation metadata is invalid.".into());
         }
-        let desktop_id = self.desktop.lock()
+        let current_desktop_id = self.desktop.lock()
             .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
             .as_ref()
             .filter(|desktop| desktop.is_running())
             .map(|desktop| desktop.id.clone())
             .ok_or_else(|| "The isolated guest stopped before its observation could be authorized.".to_string())?;
+        if current_desktop_id != desktop_id {
+            return Err("The isolated VM changed while the guest frame was being analyzed. Capture it again.".into());
+        }
         let id = uuid::Uuid::new_v4().to_string();
         let mut observations = self.observations.lock()
             .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?;
@@ -360,7 +364,7 @@ impl QemuDesktopState {
         }
         observations.insert(id.clone(), GuestObservation {
             task_id: task_id.to_string(),
-            desktop_id,
+            desktop_id: desktop_id.to_string(),
             captured_at,
             width,
             height,
@@ -436,7 +440,10 @@ impl QemuDesktopState {
             return Err("Guest text input must contain 1–2000 ASCII characters. Unsupported Unicode was not sent.".into());
         }
         let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || desktop.type_text(&value))
+        tauri::async_runtime::spawn_blocking(move || {
+            desktop.click(x, y, "left")?;
+            desktop.type_text(&value)
+        })
             .await
             .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
     }
@@ -451,7 +458,10 @@ impl QemuDesktopState {
         key: String,
     ) -> Result<(), String> {
         let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || desktop.press_key(&key))
+        tauri::async_runtime::spawn_blocking(move || {
+            desktop.click(x, y, "left")?;
+            desktop.press_key(&key)
+        })
             .await
             .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
     }
@@ -475,6 +485,7 @@ impl QemuDesktopState {
             .filter(|desktop| desktop.is_running())
             .cloned()
             .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+        let desktop_id = desktop.id.clone();
         let frame = tauri::async_runtime::spawn_blocking(move || desktop.capture())
             .await
             .map_err(|error| format!("Isolated frame capture worker failed: {error}"))??;
@@ -485,7 +496,7 @@ impl QemuDesktopState {
             .min(i64::MAX as u128) as i64;
         use base64::Engine as _;
         let encoded = base64::engine::general_purpose::STANDARD.encode(frame.png);
-        Ok(crate::computer::DesktopObservation {
+        Ok((crate::computer::DesktopObservation {
             captured_at,
             screen: crate::computer::ScreenCapture {
                 data_url: format!("data:image/png;base64,{encoded}"),
@@ -503,7 +514,7 @@ impl QemuDesktopState {
                 truncated: false,
                 items: Vec::new(),
             },
-        })
+        }, desktop_id))
     }
 
     pub(crate) fn shutdown_for_exit(&self) {
