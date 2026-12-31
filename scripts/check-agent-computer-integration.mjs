@@ -193,7 +193,7 @@ function validate(source) {
       && observeBroker.includes('"screenshotIncluded": false')
       && observeBroker.includes("MAX_AGENT_OBSERVATIONS")
       && observeBroker.includes('"dataUrl": screen.data_url.clone()')
-      && observeBroker.includes('"transferNotice": "Visible UI labels, bounds and supported pointer-free UI Automation targets are included.');
+      && observeBroker.includes('"transferNotice": "Visible UI labels, bounds and supported pointer-free UI Automation targets are included.'),
     "Observe must return bounded metadata only and store a task-scoped unique observation token without screenshot pixels or sensitive fields.",
   );
   requireCheck(
