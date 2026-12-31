@@ -3401,10 +3401,11 @@ pub(crate) async fn execute_project_tool_for_database(
     }
 
     let root_path = execution.root_path.clone();
+    let project_id = execution.project_id.clone();
     let tool_name = execution.tool_name.clone();
     let arguments_json = execution.arguments_json.clone();
     let worker_result = tauri::async_runtime::spawn_blocking(move || {
-        execute_tool_sync(&root_path, &tool_name, &arguments_json)
+        execute_tool_sync(&root_path, &project_id, &tool_name, &arguments_json)
     })
     .await;
     let result = match worker_result {
@@ -5430,6 +5431,7 @@ where
 
 fn execute_tool_sync(
     root_path: &str,
+    project_id: &str,
     tool_name: &str,
     arguments_json: &str,
 ) -> Result<Value, String> {
@@ -5441,6 +5443,7 @@ fn execute_tool_sync(
             PathBuf::from(root_path),
             args.command,
             timeout,
+            project_id.to_string(),
         )?;
         return serde_json::to_value(result)
             .map_err(|error| format!("Could not serialize terminal command output: {error}"));
