@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invokeTyped, type TauriCommandMap, type TauriCommandName } from "../lib/tauriCommands";
-import type { ComputerActionInput, ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, MouseRuntimeSnapshot, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
+import type { ComputerActionInput, ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, DisplayMonitor, MouseRuntimeSnapshot, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
 import PageHeading from "./PageHeading";
 import Tooltip from "./Tooltip";
 import type { FormEvent, MouseEvent } from "react";
@@ -74,30 +74,69 @@ interface ViewerRect {
   height: number;
 }
 
-function mapViewerPoint(capture: ScreenCapture, clientX: number, clientY: number, rect: ViewerRect) {
-  if (rect.width <= 0 || rect.height <= 0 || capture.width <= 0 || capture.height <= 0) return null;
+interface ViewerRegion {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+function getViewerRegion(capture: ScreenCapture, monitorId: string): ViewerRegion {
+  const monitor = capture.monitors.find((item) => item.id === monitorId);
+  if (!monitor) {
+    return { left: capture.originX, top: capture.originY, width: capture.width, height: capture.height };
+  }
+  const left = Math.max(capture.originX, monitor.left);
+  const top = Math.max(capture.originY, monitor.top);
+  const right = Math.min(capture.originX + capture.width, monitor.left + monitor.width);
+  const bottom = Math.min(capture.originY + capture.height, monitor.top + monitor.height);
+  if (right <= left || bottom <= top) {
+    return { left: capture.originX, top: capture.originY, width: capture.width, height: capture.height };
+  }
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+function mapViewerPoint(region: ViewerRegion, clientX: number, clientY: number, rect: ViewerRect) {
+  if (rect.width <= 0 || rect.height <= 0 || region.width <= 0 || region.height <= 0) return null;
   const relativeX = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
   const relativeY = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
-  const pixelX = Math.min(capture.width - 1, Math.floor(relativeX * capture.width));
-  const pixelY = Math.min(capture.height - 1, Math.floor(relativeY * capture.height));
+  const pixelX = Math.min(region.width - 1, Math.floor(relativeX * region.width));
+  const pixelY = Math.min(region.height - 1, Math.floor(relativeY * region.height));
   return {
-    x: capture.originX + pixelX,
-    y: capture.originY + pixelY,
+    x: region.left + pixelX,
+    y: region.top + pixelY,
     left: `${relativeX * 100}%`,
     top: `${relativeY * 100}%`,
   };
 }
 
-function visibleElementCenter(capture: ScreenCapture, item: UiTreeSnapshot["items"][number]) {
-  const left = Math.max(item.left, capture.originX);
-  const top = Math.max(item.top, capture.originY);
-  const right = Math.min(item.right, capture.originX + capture.width);
-  const bottom = Math.min(item.bottom, capture.originY + capture.height);
+function visibleElementCenter(item: UiTreeSnapshot["items"][number], region: ViewerRegion) {
+  const left = Math.max(item.left, region.left);
+  const top = Math.max(item.top, region.top);
+  const right = Math.min(item.right, region.left + region.width);
+  const bottom = Math.min(item.bottom, region.top + region.height);
   if (right <= left || bottom <= top) return null;
   return {
     x: Math.floor((left + right - 1) / 2),
     y: Math.floor((top + bottom - 1) / 2),
   };
+}
+
+function monitorForElement(capture: ScreenCapture, item: UiTreeSnapshot["items"][number]): DisplayMonitor | null {
+  let best: DisplayMonitor | null = null;
+  let bestArea = 0;
+  for (const monitor of capture.monitors) {
+    const left = Math.max(item.left, monitor.left, capture.originX);
+    const top = Math.max(item.top, monitor.top, capture.originY);
+    const right = Math.min(item.right, monitor.left + monitor.width, capture.originX + capture.width);
+    const bottom = Math.min(item.bottom, monitor.top + monitor.height, capture.originY + capture.height);
+    const area = Math.max(0, right - left) * Math.max(0, bottom - top);
+    if (area > bestArea) {
+      best = monitor;
+      bestArea = area;
+    }
+  }
+  return best;
 }
 
 function uiElementVisualKind(controlType: string): "action" | "text" | "structure" {
@@ -111,6 +150,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   const [status, setStatus] = useState<ComputerStatus | null>(null);
   const [mouseRuntime, setMouseRuntime] = useState<MouseRuntimeSnapshot | null>(null);
   const [viewerZoom, setViewerZoom] = useState(1);
+  const [selectedMonitorId, setSelectedMonitorId] = useState("");
   const [showUiOverlay, setShowUiOverlay] = useState(true);
   const [selectedUiIndex, setSelectedUiIndex] = useState<number | null>(null);
   const [viewerPointer, setViewerPointer] = useState<{ x: number; y: number; left: string; top: string } | null>(null);
@@ -141,6 +181,12 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   const [analysisResult, setAnalysisResult] = useState("");
   const activeVisionRequestRef = useRef<string | null>(null);
 
+  const selectedMonitor = capture?.monitors.find((monitor) => monitor.id === selectedMonitorId) ?? null;
+  const viewerRegion = useMemo(
+    () => capture ? getViewerRegion(capture, selectedMonitorId) : null,
+    [capture, selectedMonitorId],
+  );
+
   const clearObservationData = useCallback(() => {
     // Ignore any capture/tree response that was still in flight when Stop or
     // Disable was requested, and release the in-memory preview immediately.
@@ -150,6 +196,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setLastResult(null);
     setAnalysisResult("");
     setSelectedUiIndex(null);
+    setSelectedMonitorId("");
+    setViewerPointer(null);
   }, []);
 
   const invoke = useCallback(async <K extends TauriCommandName>(command: K, args: TauriCommandMap[K]["args"]): Promise<TauriCommandMap[K]["result"]> => {
@@ -259,33 +307,33 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
 
   const canControl = runtimeReady && status?.supported === true && status.enabled && !status.stopped;
   const cursorPosition = useMemo(() => {
-    if (!capture || !lastResult) return null;
-    const px = lastResult.cursorX - capture.originX;
-    const py = lastResult.cursorY - capture.originY;
-    if (px < 0 || py < 0 || px >= capture.width || py >= capture.height) return null;
-    return { left: `${(px / capture.width) * 100}%`, top: `${(py / capture.height) * 100}%` };
-  }, [capture, lastResult]);
+    if (!capture || !lastResult || !viewerRegion) return null;
+    const px = lastResult.cursorX - viewerRegion.left;
+    const py = lastResult.cursorY - viewerRegion.top;
+    if (px < 0 || py < 0 || px >= viewerRegion.width || py >= viewerRegion.height) return null;
+    return { left: `${(px / viewerRegion.width) * 100}%`, top: `${(py / viewerRegion.height) * 100}%` };
+  }, [capture, lastResult, viewerRegion]);
 
   const viewerElements = useMemo(() => {
-    if (!capture || !tree) return [];
+    if (!capture || !tree || !viewerRegion) return [];
     return tree.items.flatMap((item, index) => {
-      const left = Math.max(item.left, capture.originX);
-      const top = Math.max(item.top, capture.originY);
-      const right = Math.min(item.right, capture.originX + capture.width);
-      const bottom = Math.min(item.bottom, capture.originY + capture.height);
+      const left = Math.max(item.left, viewerRegion.left);
+      const top = Math.max(item.top, viewerRegion.top);
+      const right = Math.min(item.right, viewerRegion.left + viewerRegion.width);
+      const bottom = Math.min(item.bottom, viewerRegion.top + viewerRegion.height);
       if (item.offscreen || item.password || item.valueHidden || right <= left || bottom <= top) return [];
       return [{
         index,
         item,
         style: {
-          left: `${((left - capture.originX) / capture.width) * 100}%`,
-          top: `${((top - capture.originY) / capture.height) * 100}%`,
-          width: `${((right - left) / capture.width) * 100}%`,
-          height: `${((bottom - top) / capture.height) * 100}%`,
+          left: `${((left - viewerRegion.left) / viewerRegion.width) * 100}%`,
+          top: `${((top - viewerRegion.top) / viewerRegion.height) * 100}%`,
+          width: `${((right - left) / viewerRegion.width) * 100}%`,
+          height: `${((bottom - top) / viewerRegion.height) * 100}%`,
         },
       }];
     });
-  }, [capture, tree]);
+  }, [capture, tree, viewerRegion]);
 
   const selectedUiElement = selectedUiIndex === null ? null : tree?.items[selectedUiIndex] ?? null;
 
@@ -293,8 +341,11 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     if (!capture || !tree) return;
     const item = tree.items[index];
     if (!item || item.offscreen || item.password || item.valueHidden) return;
-    const center = visibleElementCenter(capture, item);
+    const monitor = monitorForElement(capture, item);
+    const targetRegion = monitor ? getViewerRegion(capture, monitor.id) : getViewerRegion(capture, "");
+    const center = visibleElementCenter(item, targetRegion);
     if (!center) return;
+    if (monitor && monitor.id !== selectedMonitorId) setSelectedMonitorId(monitor.id);
     setSelectedUiIndex(index);
     setKind("click");
     setX(String(center.x));
@@ -302,15 +353,15 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   }
 
   function updateViewerPointer(event: MouseEvent<HTMLDivElement>) {
-    if (!capture) return;
-    const point = mapViewerPoint(capture, event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+    if (!capture || !viewerRegion) return;
+    const point = mapViewerPoint(viewerRegion, event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
     if (point) setViewerPointer(point);
   }
 
   function chooseViewerPoint(event: React.MouseEvent<HTMLDivElement>) {
-    if (!capture) return;
+    if (!capture || !viewerRegion) return;
     updateViewerPointer(event);
-    const point = mapViewerPoint(capture, event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+    const point = mapViewerPoint(viewerRegion, event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
     if (!point) return;
     setSelectedUiIndex(null);
     setKind("click");
@@ -393,6 +444,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setCapture(null);
     setTree(null);
     setSelectedUiIndex(null);
+    setSelectedMonitorId("");
+    setViewerPointer(null);
     setAnalysisResult("");
     setLastResult(null);
     try {
@@ -436,6 +489,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setCapture(null);
     setTree(null);
     setSelectedUiIndex(null);
+    setSelectedMonitorId("");
+    setViewerPointer(null);
     setViewerZoom(1);
     setAnalysisResult("");
     setLastResult(null);
