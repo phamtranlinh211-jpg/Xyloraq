@@ -54,6 +54,11 @@ function validate(source) {
     "fn agent_click_role_is_allowlisted(",
     "fn clipped_click_center(",
   );
+  const clickCenter = section(
+    source.computer,
+    "fn clipped_click_center(",
+    "fn validate_observed_agent_click(",
+  );
   const proposal = section(
     source.agent,
     "async fn generate_agent_tool_proposal_inner(",
@@ -203,7 +208,8 @@ function validate(source) {
       && source.computer.includes("let current_tree = inspect_ui_tree_impl()?;")
       && source.computer.includes("agent_target_matches_current_item(item, target, x, y, desktop)")
       && source.computer.includes("observations.remove(task_id);")
-      && source.computer.includes(".div_euclid(2)")
+      && clickCenter.includes("((left + right - 1).div_euclid(2))")
+      && clickCenter.includes("((top + bottom - 1).div_euclid(2))")
       && source.computer.includes("fn agent_click_center_matches_floor_rounding_for_negative_virtual_coordinates")
       && source.computer.includes("fn agent_click_must_match_the_current_task_observation_and_center")
       && source.computer.includes("fn current_ui_automation_must_still_match_the_approved_control"),
@@ -417,7 +423,13 @@ if (process.argv.includes("--self-test")) {
     }],
     ["round a negative virtual-desktop center toward zero", {
       ...source,
-      computer: source.computer.replace(".div_euclid(2)", "/ 2"),
+      computer: replaceInSection(
+        source.computer,
+        "fn clipped_click_center(",
+        "fn validate_observed_agent_click(",
+        "((left + right - 1).div_euclid(2))",
+        "((left + right - 1) / 2)",
+      ),
     }],
   ];
 
