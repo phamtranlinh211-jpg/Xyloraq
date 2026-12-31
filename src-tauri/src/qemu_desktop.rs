@@ -847,20 +847,6 @@ impl QemuDesktop {
             .click_and_press_key(x, y, key, expected_width, expected_height)
     }
 
-    pub(crate) fn type_text(&self, value: &str) -> Result<(), String> {
-        self.session
-            .lock()
-            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
-            .type_text(value)
-    }
-
-    pub(crate) fn press_key(&self, key: &str) -> Result<(), String> {
-        self.session
-            .lock()
-            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
-            .press_key(key)
-    }
-
     pub(crate) fn is_running(&self) -> bool {
         self.session
             .lock()
@@ -1059,7 +1045,7 @@ fn encode_png(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ascii_qcode, parse_ppm, QemuDesktopConfig};
+    use super::{ascii_qcode, ensure_observed_geometry, parse_ppm, GuestFrame, QemuDesktopConfig};
     use std::path::PathBuf;
 
     #[test]
@@ -1089,6 +1075,18 @@ mod tests {
         assert_eq!(ascii_qcode(' '), Some(("spc", false)));
         assert_eq!(ascii_qcode('\n'), Some(("ret", false)));
         assert_eq!(ascii_qcode('é'), None);
+    }
+
+    #[test]
+    fn guest_input_rejects_resolution_changes_since_approved_observation() {
+        let frame = GuestFrame {
+            width: 1280,
+            height: 720,
+            png: Vec::new(),
+        };
+        assert!(ensure_observed_geometry(&frame, 1280, 720).is_ok());
+        assert!(ensure_observed_geometry(&frame, 1920, 1080).is_err());
+        assert!(ensure_observed_geometry(&frame, 1280, 800).is_err());
     }
 
     #[test]
