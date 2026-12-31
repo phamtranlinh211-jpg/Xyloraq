@@ -623,6 +623,8 @@ export default function App() {
     onRemovePromptAttachment: handleRemovePromptAttachment,
     onRetry: handleRetryMessage,
     onAttach: handleImportFilesToPrompt,
+    libraryAttachments: attachments,
+    onAddLibraryFileToPrompt: handleAddLibraryFileToPrompt,
     onNavigate: handleNavigate,
     onToast: showToast,
     runtimeReady: runtimeInfo?.nativeRuntime === true,
