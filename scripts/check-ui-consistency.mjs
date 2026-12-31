@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, projectActions, searchPaletteActionsHook, workModeMenu, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture, nativeComputer, nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, workModeMenu, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture, nativeComputer, nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
   const errors = [];
   const mcpCancelTitle = 'cancels the MCP process consent dialog without starting a server';
   const mcpCancelStart = wdioE2eSpec.indexOf(`it("${mcpCancelTitle}"`);
@@ -1829,14 +1829,19 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'Editable disabled form controls must use shared disabled-state styling without replacing native checkbox/radio rendering.');
   const planMode = workModeMenu.match(/\{[^{}]*name:\s*"Plan"[^{}]*\}/)?.[0] ?? "";
   const agentMode = workModeMenu.match(/\{[^{}]*name:\s*"Agent"[^{}]*\}/)?.[0] ?? "";
-  requireCheck(planMode.includes('actionPage: "tasks"'),
-    'The Plan Work mode must navigate to the implemented Tasks planner.');
-  requireCheck(agentMode.includes('actionPage: "tasks"'),
-    'The Agent Work mode must navigate to the bounded Agent Tasks runtime.');
-  requireCheck(chatWorkspace.includes('onNavigate(item.actionPage)'),
-    'Plan and Agent Work mode actions must invoke the Tasks page through the actual ChatWorkspace navigation handler.');
-  requireCheck(!/Task planning runtime is not implemented yet|Agent execution is not implemented yet/i.test(chatWorkspace + "\n" + workModeMenu),
-    'Chat Work mode copy must not describe the implemented Tasks features as unavailable.');
+  requireCheck(planMode.includes('available: false')
+    && !planMode.includes('actionPage')
+    && planMode.includes('Planning is being moved into the Chat execution flow.'),
+    'Plan mode must no longer route to the standalone Tasks page while its Chat execution flow is being built.');
+  requireCheck(agentMode.includes('available: false')
+    && !agentMode.includes('actionPage')
+    && agentMode.includes('Agent execution is being moved into Chat with inline tool activity.'),
+    'Agent mode must be reserved for inline Chat execution rather than navigating to a separate Tasks page.');
+  requireCheck(chatWorkspace.includes('aria-label="Add to chat"')
+    && chatWorkspace.includes('popover-heading" role="presentation">Add to chat</div>')
+    && !chatWorkspace.includes('<strong>Terminal</strong>')
+    && !chatWorkspace.includes('<strong>Computer Control</strong>'),
+    'The composer plus menu must be a Codex-style Add to chat menu without standalone Terminal or Computer Control actions.');
   return errors;
 }
 
@@ -2035,7 +2040,7 @@ if (!active) return null;
     projectPermissionPanel: `import { invokeTyped } from "../lib/tauriCommands"; void invokeTyped(invoke, "get_project_permissions", { projectId }); void invokeTyped(invoke, "set_project_permissions", { projectId, readAccess, writeAccess });<span>{!runtimeReady ? "Native runtime required" : permissions ? "Explicit permission" : "Loading permissions"}</span><input type="checkbox" checked={permissions?.readAccess ?? false} disabled={!runtimeReady || !permissions || busy} /><input type="checkbox" checked={permissions?.writeAccess ?? false} disabled={!runtimeReady || !permissions || busy} />`,
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button id="titlebar-search-button" className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
     sidebar: '<aside id="main-sidebar" aria-label="Application sidebar"><button aria-label="New chat" /><nav><button aria-label={label}>Accounts</button></nav><section aria-label="Projects"><button aria-label="Open project" aria-pressed={activeProjectId === project.id} /></section><section aria-label="Recent conversations"><button aria-label="Open conversation" aria-pressed={activeConversationId === conversation.id} /></section><button aria-label="Local profile and settings" /></aside><div role="separator" aria-label="Resize sidebar" aria-controls="main-sidebar" aria-valuemin={MIN_SIDEBAR_WIDTH} aria-valuemax={MAX_SIDEBAR_WIDTH} dataset.resizeStartWidth = String(expandedWidth); dataset.resizeStartX = String(event.clientX); startWidth + event.clientX - startX; onPointerMove={handleResizePointerMove} onKeyDown={handleResizeKeyDown}>event.key === "ArrowLeft"</div>',
-    workModeMenu: 'export const workModeMenuOptions = [{ name: "Ask", available: true }, { name: "Plan", available: false, actionPage: "tasks" }, { name: "Agent", description: "Run a bounded task", available: false, actionPage: "tasks" }, { name: "Goal", available: false }];',
+    workModeMenu: 'export const workModeMenuOptions = [{ name: "Ask", available: true }, { name: "Plan", description: "Planning is being moved into the Chat execution flow.", available: false }, { name: "Agent", description: "Agent execution is being moved into Chat with inline tool activity.", available: false }, { name: "Goal", available: false }];',
     chatWorkspace: `Connect an account in Accounts.
       motionPreference: MotionPreference;
       const motionPreference = "system" as MotionPreference;
@@ -2488,7 +2493,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['hard-coded extension status color', { ...fixture, styles: fixture.styles.replaceAll('.extension-state-dot.enabled { background: var(--status-success); }', '.extension-state-dot.enabled { background: #3fa77b; }') }],
     ['extension tabs lack keyboard navigation', { ...fixture, pluginsPanel: fixture.pluginsPanel.replaceAll('ArrowLeft', 'ArrowDown') }],
     ['Plan mode not routed to Tasks', { ...fixture, workModeMenu: fixture.workModeMenu.replace('name: "Plan"', 'name: "Unavailable"') }],
-    ['Agent mode stale unavailable copy', { ...fixture, workModeMenu: fixture.workModeMenu.replace('Run a bounded task', 'Agent execution is not implemented yet') }],
+    ['Agent mode copy no longer promises Chat integration', { ...fixture, workModeMenu: fixture.workModeMenu.replace('Agent execution is being moved into Chat with inline tool activity.', 'Run a bounded task') }],
     ['Plan and Agent menu lose their Tasks navigation handler', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('onNavigate(item.actionPage)', 'setMode(item.name)') }],
     ['component test loader allows source paths outside its allowlist', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.includes("..")', 'false') }],
     ['component test helper copy allows arbitrary repository files', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.startsWith("src/lib/")', 'true') }],
