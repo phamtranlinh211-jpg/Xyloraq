@@ -345,7 +345,10 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     const targetRegion = monitor ? getViewerRegion(capture, monitor.id) : getViewerRegion(capture, "");
     const center = visibleElementCenter(item, targetRegion);
     if (!center) return;
-    if (monitor && monitor.id !== selectedMonitorId) setSelectedMonitorId(monitor.id);
+    if (monitor && monitor.id !== selectedMonitorId) {
+      setSelectedMonitorId(monitor.id);
+      setViewerPointer(null);
+    }
     setSelectedUiIndex(index);
     setKind("click");
     setX(String(center.x));
@@ -467,6 +470,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setCapture(null);
     setTree(null);
     setSelectedUiIndex(null);
+    setSelectedMonitorId("");
+    setViewerPointer(null);
     setAnalysisResult("");
     setLastResult(null);
     try {
