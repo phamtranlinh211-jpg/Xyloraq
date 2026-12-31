@@ -432,8 +432,8 @@ impl QemuDesktopState {
         y: u32,
         value: String,
     ) -> Result<(), String> {
-        if value.is_empty() || value.len() > 2000 || !value.is_ascii() {
-            return Err("Guest text input must contain 1–2000 ASCII characters. Unsupported Unicode was not sent.".into());
+        if value.is_empty() || value.len() > 2000 || !value.chars().all(|character| ascii_qcode(character).is_some()) {
+            return Err("Guest text input must contain 1–2000 supported ASCII characters. Unsupported characters were not sent.".into());
         }
         let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
         tauri::async_runtime::spawn_blocking(move || {
@@ -849,7 +849,7 @@ fn encode_png(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_ppm, QemuDesktopConfig};
+    use super::{ascii_qcode, parse_ppm, QemuDesktopConfig};
     use std::path::PathBuf;
 
     #[test]
@@ -869,6 +869,16 @@ mod tests {
     #[test]
     fn rejects_oversized_guest_frame_dimensions() {
         assert!(parse_ppm(b"P6\n5000 5000\n255\n").is_err());
+    }
+
+    #[test]
+    fn maps_guest_ascii_text_to_qcodes_without_unicode_guessing() {
+        assert_eq!(ascii_qcode('a'), Some(("a", false)));
+        assert_eq!(ascii_qcode('Z'), Some(("z", true)));
+        assert_eq!(ascii_qcode('!'), Some(("1", true)));
+        assert_eq!(ascii_qcode(' '), Some(("spc", false)));
+        assert_eq!(ascii_qcode('\n'), Some(("ret", false)));
+        assert_eq!(ascii_qcode('é'), None);
     }
 
     #[test]
