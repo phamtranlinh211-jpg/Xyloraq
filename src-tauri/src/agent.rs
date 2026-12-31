@@ -1423,6 +1423,15 @@ struct AgentComputerVisionArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AgentComputerSetValueArgs {
+    observation_id: String,
+    observation_captured_at: i64,
+    target: crate::computer::AgentClickTarget,
+    value: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AgentComputerClickArgs {
     x: i32,
     y: i32,
@@ -2316,6 +2325,12 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"objective":{"type":"string","minLength":1,"maxLength":2000}},"required":["objective"],"additionalProperties":false}
         }),
+        json!({
+            "name": "computer.set_value",
+            "description": "Set the value of an observed non-password Edit control through Windows UI Automation ValuePattern. The exact text is shown for explicit user approval. This does not move the user's pointer or inject keyboard input; fails closed for hidden, password, read-only or stale controls.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"target":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":160},"controlType":{"type":"string","const":"Edit"},"left":{"type":"integer"},"top":{"type":"integer"},"right":{"type":"integer"},"bottom":{"type":"integer"}},"required":["name","controlType","left","top","right","bottom"],"additionalProperties":false},"value":{"type":"string","maxLength":8192}},"required":["observationId","observationCapturedAt","target","value"],"additionalProperties":false}
+        }),
     ]
 }
 
@@ -2644,6 +2659,20 @@ async fn propose_project_tool_with_pool(
             (true, format!(
                 "PRIVACY: Capture the current desktop screenshot and send its pixels plus redacted UI metadata to the selected AI provider for vision analysis. Visible content may include private information. Objective: {}",
                 parsed.objective.chars().take(500).collect::<String>()
+            ))
+        }
+        "computer.set_value" => {
+            let parsed: AgentComputerSetValueArgs = serde_json::from_value(arguments.clone())
+                .map_err(|error| format!("Invalid UI Automation value arguments: {error}"))?;
+            let state = computer_state.ok_or_else(|| "Computer Control tools require the live desktop capability.".to_string())?;
+            let generation = computer_generation.ok_or_else(|| "Computer Control generation is missing from the live capability.".to_string())?;
+            crate::computer::validate_agent_set_value(
+                state, generation, task_id, &parsed.observation_id, parsed.observation_captured_at,
+                &parsed.target, &parsed.value
+            )?;
+            (true, format!(
+                "Set the value of the observed Edit control '{}' to the following exact text through UI Automation (no keyboard input): {}",
+                parsed.target.name, parsed.value.chars().take(700).collect::<String>()
             ))
         }
         "computer.analyze_screen" => {
@@ -3232,7 +3261,7 @@ pub(crate) async fn execute_project_tool_for_database(
     let is_mcp_call = execution.tool_name == "mcp.call";
     let is_computer_call = matches!(
         execution.tool_name.as_str(),
-        "computer.observe" | "computer.click" | "computer.invoke_control" | "computer.analyze_screen"
+        "computer.observe" | "computer.click" | "computer.invoke_control" | "computer.analyze_screen" | "computer.set_value"
     );
     let computer_envelope = if is_computer_call {
         match serde_json::from_str::<AgentComputerToolEnvelope>(&execution.arguments_json) {
@@ -3547,6 +3576,14 @@ pub(crate) async fn execute_project_tool_for_database(
                 serde_json::from_str::<Value>(&analysis)
                     .map_err(|error| format!("Could not decode the Agent vision result: {error}"))
             }
+            "computer.set_value" => {
+                let args: AgentComputerSetValueArgs = serde_json::from_value(envelope.arguments)
+                    .map_err(|error| format!("Approved UI Automation value arguments are invalid: {error}"))?;
+                crate::computer::agent_set_value(
+                    computer_state, diagnostics, envelope.control_generation, &execution.task_id,
+                    &args.observation_id, args.observation_captured_at, args.target, args.value
+                ).await
+            }
             _ => Err("Unsupported Computer Control Agent tool.".to_string()),
             }
         }.await;
@@ -3562,6 +3599,8 @@ pub(crate) async fn execute_project_tool_for_database(
                     "Approved control was invoked through Windows UI Automation without moving the user's pointer or injecting mouse/keyboard input.".to_string()
                 } else if execution.tool_name == "computer.analyze_screen" {
                     "After explicit approval, the desktop screenshot and redacted UI metadata were sent to the selected provider for vision analysis.".to_string()
+                } else if execution.tool_name == "computer.set_value" {
+                    "The approved edit-control value was set through Windows UI Automation without moving the user's pointer or injecting keyboard input.".to_string()
                 } else {
                     "Approved one-time Computer Control click completed.".to_string()
                 };
