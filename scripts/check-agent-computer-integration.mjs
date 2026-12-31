@@ -32,8 +32,8 @@ function validate(source) {
     "fn computer_agent_tool_catalog()",
     "async fn propose_project_tool_with_pool(",
   );
-  const observeTool = section(catalog, '"name": "computer.observe"', '"name": "computer.click"');
-  const clickTool = catalog.slice(catalog.indexOf('"name": "computer.click"'));
+  const observeTool = catalog.slice(catalog.indexOf('"name": "computer.observe"'));
+  const manualApproval = source.computer.slice(source.computer.indexOf("pub async fn computer_approve_action("));
   const observeBroker = section(
     source.computer,
     "pub(crate) async fn agent_observe_desktop(",
@@ -107,21 +107,22 @@ function validate(source) {
 
   requireCheck(
     catalog.includes('"name": "computer.observe"')
-      && catalog.includes('"name": "computer.click"')
+      && !catalog.includes('"name": "computer.click"')
       && observeTool.includes('"requiresApproval": true')
-      && clickTool.includes('"requiresApproval": true')
-      && (catalog.match(/"requiresApproval": true/g) || []).length === 2
+      && (catalog.match(/"requiresApproval": true/g) || []).length === 1
       && catalog.includes('"additionalProperties":false')
-      && catalog.includes('"button":{"type":"string","enum":["left","right"]}')
-      && catalog.includes('"observationId":{"type":"string","minLength":36,"maxLength":36}')
-      && catalog.includes('"observationCapturedAt":{"type":"integer","minimum":0}')
-      && catalog.includes('"required":["x","y","button","observationId","observationCapturedAt","target"]'),
-    "The restricted Computer Control catalog must contain exactly observe/click schemas and require approval.",
+      && !catalog.includes('"button":')
+      && !catalog.includes('"observationId":'),
+    "The Agent may observe the desktop with approval, but must not advertise host pointer/keyboard actions before input isolation exists.",
   );
   requireCheck(
-    catalog.includes('"x":{"type":"integer","minimum":-2147483648,"maximum":2147483647}')
-      && catalog.includes('"y":{"type":"integer","minimum":-2147483648,"maximum":2147483647}'),
-    "Click coordinates must support the full signed Windows virtual-desktop coordinate range.",
+    source.computer.includes("isolated_input_ready: AtomicBool")
+      && source.computer.includes("fn ensure_isolated_input_ready(")
+      && clickBroker.includes("ensure_isolated_input_ready(state)?;")
+      && clickBroker.indexOf("ensure_isolated_input_ready(state)?;") < clickBroker.indexOf("runtime.execute(")
+      && manualApproval.includes("ensure_isolated_input_ready(&state)?;")
+      && manualApproval.indexOf("ensure_isolated_input_ready(&state)?;") < manualApproval.indexOf("take_pending_action"),
+    "Agent clicks and legacy manual approvals must be blocked before consuming approval or dispatching host input unless an isolated backend is registered.",
   );
   requireCheck(
     proposal.includes("let computer_catalog_generation =")
@@ -376,11 +377,25 @@ if (process.argv.includes("--self-test")) {
         "computer_control_generation_matches(",
       ),
     }],
-    ["accept a click proposal without a unique observation token", {
+    ["re-expose host click before an isolated backend is registered", {
       ...source,
       agent: source.agent.replace(
-        '"observationId":{"type":"string","minLength":36,"maxLength":36}',
-        '"observationId":{"type":"string"}',
+        '"name": "computer.observe",',
+        '"name": "computer.observe", "name": "computer.click",',
+      ),
+    }],
+    ["allow Agent click without isolated input readiness", {
+      ...source,
+      computer: source.computer.replace("ensure_isolated_input_ready(state)?;", ""),
+    }],
+    ["allow legacy manual approval without isolated input readiness", {
+      ...source,
+      computer: replaceInSection(
+        source.computer,
+        "pub async fn computer_approve_action(",
+        "#[tauri::command]\npub fn computer_discard_action",
+        "ensure_isolated_input_ready(&state)?;",
+        "",
       ),
     }],
     ["reuse a click after consuming its observation", {
