@@ -919,6 +919,26 @@ fn validate_action_coordinates(action: &ComputerAction) -> Result<(), String> {
 }
 
 #[cfg(windows)]
+pub fn desktop_bounds_contain(rect: [i32; 4]) -> bool {
+    let Ok((left, top, width, height)) = virtual_screen_bounds() else {
+        return false;
+    };
+    let right = left.saturating_add(width);
+    let bottom = top.saturating_add(height);
+    rect[0] >= left
+        && rect[1] >= top
+        && rect[2] <= right
+        && rect[3] <= bottom
+        && rect[2] > rect[0]
+        && rect[3] > rect[1]
+}
+
+#[cfg(not(windows))]
+pub fn desktop_bounds_contain(_rect: [i32; 4]) -> bool {
+    false
+}
+
+#[cfg(windows)]
 fn virtual_screen_bounds() -> Result<(i32, i32, i32, i32), String> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
