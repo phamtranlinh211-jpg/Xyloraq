@@ -25,6 +25,19 @@ pub struct MouseRuntimeSnapshot {
     pub rejected: u64,
 }
 
+impl MouseRuntimeSnapshot {
+    pub fn idle() -> Self {
+        Self {
+            running: false,
+            queue_capacity: RUNTIME_QUEUE_CAPACITY,
+            queued: 0,
+            active: 0,
+            completed: 0,
+            rejected: 0,
+        }
+    }
+}
+
 struct RuntimeMetrics {
     stopping: AtomicBool,
     queued: AtomicUsize,
