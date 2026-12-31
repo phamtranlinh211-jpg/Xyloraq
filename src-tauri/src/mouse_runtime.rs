@@ -121,7 +121,13 @@ impl MouseRuntime {
             return Err("The mouse runtime is stopping or its worker is unavailable.".to_string());
         }
 
-        let job_id = self.metrics.next_job_id.fetch_add(1, Ordering::SeqCst);
+        let job_id = self
+            .metrics
+            .next_job_id
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |current| {
+                current.checked_add(1)
+            })
+            .map_err(|_| "The mouse runtime exhausted its job identifier space.".to_string())?;
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         let metrics = Arc::clone(&self.metrics);
         let job = RuntimeJob {
@@ -134,9 +140,10 @@ impl MouseRuntime {
         };
 
         self.metrics.queued.fetch_add(1, Ordering::SeqCst);
-        self.metrics.last_submitted_job_id.store(job_id, Ordering::SeqCst);
         match self.sender.try_send(job) {
-            Ok(()) => {}
+            Ok(()) => {
+                self.metrics.last_submitted_job_id.store(job_id, Ordering::SeqCst);
+            }
             Err(TrySendError::Full(_)) => {
                 self.metrics.queued.fetch_sub(1, Ordering::SeqCst);
                 self.metrics.rejected.fetch_add(1, Ordering::SeqCst);
