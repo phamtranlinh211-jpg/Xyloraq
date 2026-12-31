@@ -78,6 +78,9 @@ jobs:
           targets: x86_64-pc-windows-msvc
           components: clippy, rustfmt
 
+      - name: Verify dependency lockfiles in locked mode
+        run: npm run check:lockfiles
+
       - name: Check Tauri security configuration
         run: npm run check:security-config
       - name: Check diagnostics and release source contracts
