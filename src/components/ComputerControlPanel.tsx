@@ -18,6 +18,9 @@ import {
   ShieldOff,
   SquareTerminal,
   XCircle,
+  ZoomIn,
+  ZoomOut,
+  Crosshair,
 } from "lucide-react";
 
 interface ComputerControlPanelProps {
@@ -67,6 +70,9 @@ function errorMessage(error: unknown): string {
 export default function ComputerControlPanel({ runtimeReady, onToast }: ComputerControlPanelProps) {
   const [status, setStatus] = useState<ComputerStatus | null>(null);
   const [mouseRuntime, setMouseRuntime] = useState<MouseRuntimeSnapshot | null>(null);
+  const [viewerZoom, setViewerZoom] = useState(1);
+  const [showUiOverlay, setShowUiOverlay] = useState(true);
+  const [selectedUiIndex, setSelectedUiIndex] = useState<number | null>(null);
   const [capture, setCapture] = useState<ScreenCapture | null>(null);
   const [tree, setTree] = useState<UiTreeSnapshot | null>(null);
   const [busy, setBusy] = useState("");
@@ -102,6 +108,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setTree(null);
     setLastResult(null);
     setAnalysisResult("");
+    setSelectedUiIndex(null);
   }, []);
 
   const invoke = useCallback(async <K extends TauriCommandName>(command: K, args: TauriCommandMap[K]["args"]): Promise<TauriCommandMap[K]["result"]> => {
@@ -218,6 +225,41 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     return { left: `${(px / capture.width) * 100}%`, top: `${(py / capture.height) * 100}%` };
   }, [capture, lastResult]);
 
+  const viewerElements = useMemo(() => {
+    if (!capture || !tree) return [];
+    return tree.items.map((item, index) => {
+      const left = Math.max(item.left, capture.originX);
+      const top = Math.max(item.top, capture.originY);
+      const right = Math.min(item.right, capture.originX + capture.width);
+      const bottom = Math.min(item.bottom, capture.originY + capture.height);
+      if (item.offscreen || item.password || item.valueHidden || right <= left || bottom <= top) return null;
+      return {
+        index,
+        item,
+        style: {
+          left: `${((left - capture.originX) / capture.width) * 100}%`,
+          top: `${((top - capture.originY) / capture.height) * 100}%`,
+          width: `${((right - left) / capture.width) * 100}%`,
+          height: `${((bottom - top) / capture.height) * 100}%`,
+        },
+      };
+    }).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+  }, [capture, tree]);
+
+  const selectedUiElement = selectedUiIndex === null ? null : tree?.items[selectedUiIndex] ?? null;
+
+  function selectUiElement(index: number) {
+    if (!capture || !tree) return;
+    const item = tree.items[index];
+    if (!item || item.offscreen || item.password || item.valueHidden) return;
+    const centerX = Math.round((Math.max(item.left, capture.originX) + Math.min(item.right, capture.originX + capture.width)) / 2);
+    const centerY = Math.round((Math.max(item.top, capture.originY) + Math.min(item.bottom, capture.originY + capture.height)) / 2);
+    setSelectedUiIndex(index);
+    setKind("click");
+    setX(String(centerX));
+    setY(String(centerY));
+  }
+
   async function cancelVisionRequest() {
     const requestId = activeVisionRequestRef.current;
     if (!requestId) return;
@@ -292,6 +334,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     // refresh must not leave an older image visible as if it were current.
     setCapture(null);
     setTree(null);
+    setSelectedUiIndex(null);
     setAnalysisResult("");
     setLastResult(null);
     try {
@@ -505,10 +548,37 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
             <div className="computer-card-heading"><div><span className="computer-card-icon"><Camera size={16} /></span><div><strong>Desktop preview</strong><small>Manual capture · memory only</small></div></div><button className="secondary-button" type="button" onClick={() => void observeDesktop()} disabled={!canControl || busy !== "" || stopping}><Eye size={13} className={busy === "observe" ? "spin" : ""} /> Observe desktop</button>
               <button className="secondary-button" type="button" onClick={() => void takeCapture()} disabled={!canControl || busy !== "" || stopping}><RefreshCw size={13} className={busy === "capture" ? "spin" : ""} /> Capture</button></div>
             {capture ? (
-              <div className="computer-image-wrap">
-                <img src={capture.dataUrl} alt="Manually captured Windows desktop preview" />
-                {cursorPosition && <span className="computer-cursor-marker" style={cursorPosition}><i /></span>}
-              </div>
+              <>
+                <div className="computer-viewer-toolbar">
+                  <div><strong>Desktop viewer</strong><span>{viewerElements.length} visible UI bounds</span></div>
+                  <div className="computer-viewer-tools">
+                    <button type="button" className={showUiOverlay ? "active" : ""} onClick={() => setShowUiOverlay((value) => !value)} disabled={!tree} aria-pressed={showUiOverlay}>UI overlay</button>
+                    <button type="button" onClick={() => setViewerZoom((value) => Math.max(0.5, Math.round((value - 0.25) * 100) / 100))} disabled={viewerZoom <= 0.5} aria-label="Zoom out"><ZoomOut size={14} /></button>
+                    <span>{Math.round(viewerZoom * 100)}%</span>
+                    <button type="button" onClick={() => setViewerZoom((value) => Math.min(2.5, Math.round((value + 0.25) * 100) / 100))} disabled={viewerZoom >= 2.5} aria-label="Zoom in"><ZoomIn size={14} /></button>
+                    <button type="button" onClick={() => setViewerZoom(1)}>Reset</button>
+                  </div>
+                </div>
+                <div className="computer-viewer-viewport">
+                  <div className="computer-image-wrap" style={{ width: `${viewerZoom * 100}%`, aspectRatio: `${capture.width} / ${capture.height}` }}>
+                    <img src={capture.dataUrl} alt="Manually captured Windows desktop preview" />
+                    {showUiOverlay && viewerElements.map(({ index, item, style }) => (
+                      <button
+                        key={index}
+                        type="button"
+                        className={`computer-ui-bound ${selectedUiIndex === index ? "selected" : ""}`}
+                        style={style}
+                        title={`${item.controlType}: ${item.name || item.className || "Unnamed element"}`}
+                        aria-label={`Select ${item.controlType} ${item.name || item.className || "unnamed element"}`}
+                        aria-pressed={selectedUiIndex === index}
+                        onClick={() => selectUiElement(index)}
+                      />
+                    ))}
+                    {cursorPosition && <span className="computer-cursor-marker" style={cursorPosition}><i /></span>}
+                  </div>
+                </div>
+                {selectedUiElement && <div className="computer-viewer-selection"><Crosshair size={14} /><span><strong>{selectedUiElement.controlType}</strong> · {selectedUiElement.name || selectedUiElement.className || "Unnamed element"} · ({x}, {y})</span><button type="button" onClick={() => setSelectedUiIndex(null)}>Clear</button></div>}
+              </>
             ) : (
               <div className="computer-empty-preview"><Monitor size={34} /><strong>No desktop capture yet</strong><span>Enable control, then press Capture to request a one-time preview.</span></div>
             )}
@@ -557,7 +627,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
           <div className="computer-card-heading"><div><span className="computer-card-icon"><Eye size={16} /></span><div><strong>Windows UI Automation tree</strong><small>Read-only element metadata · no field values</small></div></div><button className="secondary-button" type="button" onClick={() => void inspectUi()} disabled={!canControl || busy !== "" || stopping}><RefreshCw size={13} className={busy === "inspect" ? "spin" : ""} /> Inspect UI</button></div>
           {tree ? <>
             <div className="computer-tree-meta">{tree.itemCount} elements · captured {new Date(tree.capturedAt).toLocaleTimeString()}{tree.truncated ? " · output capped" : ""}</div>
-            <div className="computer-tree-list">{tree.items.map((item, index) => <div className="computer-tree-row" key={`${item.depth}-${item.automationId}-${index}`} style={{ paddingLeft: `${10 + item.depth * 18}px` }}><span className="computer-tree-type">{item.controlType}</span><span className="computer-tree-name">{item.password ? "[password field — value hidden]" : item.valueHidden ? "[input value hidden]" : item.name || item.className || "Unnamed element"}</span><span className="computer-tree-bounds">{item.left},{item.top} · {item.right - item.left}×{item.bottom - item.top}</span></div>)}</div>
+            <div className="computer-tree-list">{tree.items.map((item, index) => <button type="button" className={`computer-tree-row ${selectedUiIndex === index ? "selected" : ""}`} key={`${item.depth}-${item.automationId}-${index}`} style={{ paddingLeft: `${10 + item.depth * 18}px` }} disabled={!capture || item.offscreen || item.password || item.valueHidden || item.right <= capture.originX || item.left >= capture.originX + capture.width || item.bottom <= capture.originY || item.top >= capture.originY + capture.height} onClick={() => selectUiElement(index)}><span className="computer-tree-type">{item.controlType}</span><span className="computer-tree-name">{item.password ? "[password field — value hidden]" : item.valueHidden ? "[input value hidden]" : item.name || item.className || "Unnamed element"}</span><span className="computer-tree-bounds">{item.left},{item.top} · {item.right - item.left}×{item.bottom - item.top}</span></button>)}</div>
           </> : <div className="computer-tree-empty"><SquareTerminal size={20} /><span>Inspect UI to list visible accessibility elements. Password field values are never requested.</span></div>}
         </section>
 
