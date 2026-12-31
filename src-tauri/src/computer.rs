@@ -1546,23 +1546,24 @@ pub(crate) async fn agent_set_value(
         &target,
         &value,
     )?;
-    let mut observations = state
-        .agent_observations
-        .lock()
-        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
-    let snapshot = observations.get(task_id).ok_or_else(|| {
-        "The approved Agent observation is no longer available. Observe the desktop again."
-            .to_string()
-    })?;
-    validate_observed_agent_value(
-        snapshot,
-        expected_generation,
-        observation_id,
-        observation_captured_at,
-        &target,
-    )?;
-    observations.remove(task_id);
-    drop(observations);
+    {
+        let mut observations = state
+            .agent_observations
+            .lock()
+            .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+        let snapshot = observations.get(task_id).ok_or_else(|| {
+            "The approved Agent observation is no longer available. Observe the desktop again."
+                .to_string()
+        })?;
+        validate_observed_agent_value(
+            snapshot,
+            expected_generation,
+            observation_id,
+            observation_captured_at,
+            &target,
+        )?;
+        observations.remove(task_id);
+    }
     diagnostics.track_async("computer", "agent_uia_set_value", async {
         let enabled = state.enabled.clone();
         let stopped = state.stopped.clone();
