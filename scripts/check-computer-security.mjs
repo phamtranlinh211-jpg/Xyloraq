@@ -255,6 +255,8 @@ function validate(source) {
     "Graceful exit must atomically latch, invalidate and disable Computer Control before non-blocking registry cleanup.",
   );  requireCheck(
     runtimeStop.includes("state.mouse_runtime.lock()")
+      && runtimeStop.includes("fn computer_control_is_inactive(enabled: bool, stopped: bool, shutting_down: bool) -> bool")
+      && runtimeStop.includes("!enabled || stopped || shutting_down")
       && runtimeStop.includes("if !computer_control_is_inactive(")
       && runtimeStop.includes("state.enabled.load(Ordering::SeqCst)")
       && runtimeStop.includes("state.stopped.load(Ordering::SeqCst)")
@@ -437,11 +439,11 @@ if (process.argv.includes("--self-test")) {
         "if true || !computer_control_is_inactive(",
       ),
     }],
-    ["allow a stale Stop to retire a newly enabled mouse runtime", {
+    ["treat active Computer Control as inactive during Stop", {
       ...source,
       computer: source.computer.replace(
-        "if !computer_control_is_inactive(",
-        "if true || !computer_control_is_inactive(",
+        "!enabled || stopped || shutting_down",
+        "true",
       ),
     }],
     ["allow queued mouse runtime work after application shutdown", {
