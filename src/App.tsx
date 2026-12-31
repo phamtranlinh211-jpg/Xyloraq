@@ -692,10 +692,8 @@ export default function App() {
         <AppPageContent
           activePage={activePage}
           chat={chatPageProps}
-          computer={computerPageProps}
           tasks={tasksPageProps}
           secondary={secondaryPageProps}
-          terminal={terminalPageProps}
         />
       </div>
 
