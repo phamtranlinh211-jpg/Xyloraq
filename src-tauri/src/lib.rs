@@ -531,6 +531,7 @@ struct DesktopVisionAnalysis {
     situation: String,
     visible_app: Option<String>,
     relevant_controls: Vec<DesktopVisionControl>,
+    #[serde(default)]
     proposed_actions: Vec<DesktopVisionActionProposal>,
     suggested_next_step: String,
     uncertainty: Vec<String>,
@@ -627,7 +628,7 @@ async fn computer_analyze_desktop_vision(
             let bounds = [item.get("left").and_then(serde_json::Value::as_i64), item.get("top").and_then(serde_json::Value::as_i64), item.get("right").and_then(serde_json::Value::as_i64), item.get("bottom").and_then(serde_json::Value::as_i64)];
             !hidden && enabled && !offscreen && name == proposal.target_name
                 && bounds.iter().all(Option::is_some)
-                && bounds.iter().map(|value| value.unwrap_or_default() as i32).eq(proposal.bounds)
+                && bounds.iter().enumerate().all(|(index, value)| i32::try_from(value.unwrap_or_default()).ok() == Some(proposal.bounds[index]))
         });
         if !matched {
             return Err("The model proposed a click target that does not exactly match an enabled, visible, non-sensitive UI Automation element. Refresh the desktop observation and analyze again.".to_string());
