@@ -39,6 +39,12 @@ function validate(source) {
     "fn computer_control_is_inactive(",
     "struct PendingAction",
   );
+
+  const runtimeStop = section(
+    source.computer,
+    "fn computer_control_is_inactive(",
+    "struct PendingAction",
+  );
   const tokenReader = section(
     source.computer,
     "fn token_integrity_level(",
@@ -224,6 +230,19 @@ function validate(source) {
       && runtimeStop.indexOf("state.mouse_runtime.lock()") < runtimeStop.indexOf("if !computer_control_is_inactive(")
       && runtimeStop.indexOf("if !computer_control_is_inactive(") < runtimeStop.indexOf("runtime.shutdown()")
       && source.computer.includes("fn old_stop_only_retires_the_runtime_while_control_is_inactive"),
+    "A delayed Stop must re-check that control remains inactive under the runtime registry lock before retiring the worker.",
+  );
+
+  requireCheck(
+    runtimeStop.includes("state.mouse_runtime.lock()")
+      && runtimeStop.includes("if !computer_control_is_inactive(")
+      && runtimeStop.includes("state.enabled.load(Ordering::SeqCst)")
+      && runtimeStop.includes("state.stopped.load(Ordering::SeqCst)")
+      && runtimeStop.includes("state.shutting_down.load(Ordering::SeqCst)")
+      && runtimeStop.includes("runtime.shutdown()")
+      && runtimeStop.indexOf("state.mouse_runtime.lock()") < runtimeStop.indexOf("if !computer_control_is_inactive(")
+      && runtimeStop.indexOf("if !computer_control_is_inactive(") < runtimeStop.indexOf("runtime.shutdown()")
+      && source.computer.includes("fn old_stop_only_retires_the_runtime_while_control_is_inactive"),
     "A delayed Stop must re-check the inactive state under the runtime registry lock before retiring the worker.",
   );
   requireCheck(
@@ -355,6 +374,13 @@ if (process.argv.includes("--self-test")) {
       computer: source.computer.replace(
         "                ensure_interactive_input_desktop()?;\n                ensure_same_foreground_window(target_window)?;\n                let chunk = chunk.iter().collect::<String>();",
         "                ensure_same_foreground_window(target_window)?;\n                let chunk = chunk.iter().collect::<String>();",
+      ),
+    }],
+    ["allow a stale Stop to retire a newly enabled mouse runtime", {
+      ...source,
+      computer: source.computer.replace(
+        "if !computer_control_is_inactive(",
+        "if true || !computer_control_is_inactive(",
       ),
     }],
     ["allow a stale Stop to retire a newly enabled mouse runtime", {
