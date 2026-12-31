@@ -1037,6 +1037,13 @@ async fn generate_agent_tool_proposal_inner(
                 };
             }
         };
+    let computer_generation = if tool_name.starts_with("computer.") {
+        let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed through the live Agent capability catalog.".to_string())?;
+        Some(crate::computer::agent_control_generation(state)
+            .ok_or_else(|| "Computer Control is disabled, stopped or unavailable. Request a fresh Agent proposal after enabling it.".to_string())?)
+    } else {
+        None
+    };
     let journal_arguments = if let Some(control_generation) = computer_generation {
         json!({
             "controlGeneration": control_generation,
@@ -2184,8 +2191,22 @@ async fn propose_project_tool_with_pool(
     if arguments_json.len() > MAX_TOOL_ARGUMENTS {
         return Err("Tool arguments exceed the 1 MB limit.".to_string());
     }
-    let arguments: Value = serde_json::from_str(arguments_json)
+    let stored_arguments: Value = serde_json::from_str(arguments_json)
         .map_err(|error| format!("Tool arguments must be valid JSON: {error}"))?;
+    if !stored_arguments.is_object() {
+        return Err("Tool arguments must be a JSON object.".to_string());
+    }
+    let (arguments, computer_generation) = if tool_name.starts_with("computer.") {
+        let envelope: AgentComputerToolEnvelope = serde_json::from_value(stored_arguments.clone())
+            .map_err(|error| format!("Computer Control generation envelope is invalid: {error}"))?;
+        let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed by the live Agent runtime.".to_string())?;
+        if crate::computer::agent_control_generation(state) != Some(envelope.control_generation) {
+            return Err("Computer Control changed while the Agent was preparing this proposal. Request and approve a fresh action.".to_string());
+        }
+        (envelope.arguments, Some(envelope.control_generation))
+    } else {
+        (stored_arguments, None)
+    };
     if !arguments.is_object() {
         return Err("Tool arguments must be a JSON object.".to_string());
     }
@@ -2217,13 +2238,6 @@ async fn propose_project_tool_with_pool(
     let mcp_tool_call = if let Some(tool_id) = tool_name.strip_prefix("mcp.") {
         let state = mcp_state.ok_or_else(|| "MCP tools can only be proposed through the live, permission-filtered Agent catalog.".to_string())?;
         Some(crate::mcp::validate_agent_tool_call(pool, state, tool_id, &arguments).await?)
-    } else {
-        None
-    };
-    let computer_generation = if tool_name.starts_with("computer.") {
-        let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed from the live Agent capability catalog.".to_string())?;
-        Some(crate::computer::agent_control_generation(state)
-            .ok_or_else(|| "Computer Control is disabled, stopped or unavailable. Re-enable it and request a fresh Agent proposal.".to_string())?)
     } else {
         None
     };
