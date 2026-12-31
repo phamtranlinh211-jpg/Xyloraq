@@ -961,6 +961,8 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
     onRetry: async () => {},
     onAttach: async () => {},
     isImportingAttachments: false,
+    libraryAttachments: [],
+    onAddLibraryFileToPrompt: async () => {},
     onNavigate: () => {},
     onToast: () => {},
     runtimeReady: true,
