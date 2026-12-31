@@ -307,19 +307,16 @@ function isComputerApprovalEnvelopeValid(approval: ToolApprovalRecord): boolean 
       && typeof args.x === "number" && args.x >= 0
       && Number.isSafeInteger(args.y)
       && typeof args.y === "number" && args.y >= 0;
+    if (approval.toolName === "computer.guest_click") {
+      return validGuestToken && ["left", "right", "middle"].includes(String(args.button))
+        && Object.keys(args).length === 5;
+    }
     if (approval.toolName === "computer.guest_scroll") {
       return validGuestToken
         && Number.isSafeInteger(args.deltaX) && typeof args.deltaX === "number" && args.deltaX >= -10 && args.deltaX <= 10
         && Number.isSafeInteger(args.deltaY) && typeof args.deltaY === "number" && args.deltaY >= -10 && args.deltaY <= 10
         && (args.deltaX !== 0 || args.deltaY !== 0)
         && Object.keys(args).length === 6;
-    }
-    if (approval.toolName === "computer.guest_scroll") {
-    return "This scrolls only inside the isolated QEMU guest by the exact wheel steps shown. It does not move or scroll your Windows desktop.";
-  }
-  if (approval.toolName === "computer.guest_click") {
-      return validGuestToken && ["left", "right", "middle"].includes(String(args.button))
-        && Object.keys(args).length === 5;
     }
     if (approval.toolName === "computer.guest_type_text") {
       return validGuestToken && typeof args.text === "string"
@@ -364,10 +361,13 @@ function getComputerApprovalDisclosure(approval: ToolApprovalRecord): string | n
     return "This captures one paired Windows observation. Only bounded visible UI labels, control types, bounds and monitor geometry enter Agent history. Mouse coordinates, screenshot pixels and password/hidden-field values are excluded. Visible UI metadata may be sent to the selected model on a later Agent turn.";
   }
   if (approval.toolName === "computer.analyze_screen") {
-    return "This captures the current desktop and sends screenshot pixels plus redacted accessibility metadata to the selected AI provider for vision analysis. Private content visible on screen may be exposed. Nothing is captured or transferred until you approve.";
+    return "This captures the active isolated QEMU guest when one is running; otherwise it captures the Windows desktop. Screenshot pixels are sent to the selected AI provider for vision analysis. Private visible content may be exposed. Nothing is captured or transferred until you approve.";
   }
   if (approval.toolName === "computer.guest_click") {
     return "This clicks only inside the isolated QEMU guest at the exact coordinates shown. The screenshot token is single-use and expires after 60 seconds. Your Windows mouse is not moved.";
+  }
+  if (approval.toolName === "computer.guest_scroll") {
+    return "This scrolls only inside the isolated QEMU guest by the exact wheel steps shown. It does not move or scroll your Windows desktop.";
   }
   if (approval.toolName === "computer.guest_type_text") {
     return "This clicks inside the isolated QEMU guest and types the exact ASCII text shown in the approval. It does not type into Windows or use the host keyboard.";
