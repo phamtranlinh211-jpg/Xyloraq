@@ -693,6 +693,13 @@ pub(crate) async fn computer_vm_start(
         return Err("Another isolated QEMU desktop started concurrently.".into());
     }
     *current = Some(desktop);
+    // A fresh VM has a distinct instance ID; retire every observation from
+    // any prior guest before exposing the new desktop as active.
+    state
+        .observations
+        .lock()
+        .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?
+        .clear();
     Ok(json!({
         "running": true,
         "provider": "qemu",
