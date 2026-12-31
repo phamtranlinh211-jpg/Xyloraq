@@ -2350,7 +2350,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
         }),
         json!({
             "name": "computer.analyze_screen",
-            "description": "Capture the current Windows desktop and send the screenshot plus redacted accessibility UI metadata to the selected AI provider for vision analysis. This may expose private content visible on screen. Always requires explicit user approval before capture or transfer.",
+            "description": "Capture the active isolated QEMU guest display when an isolated VM is running; otherwise capture the current Windows desktop. Send screenshot pixels plus available accessibility metadata to the selected AI provider for vision analysis. This may expose private content visible on screen. Always requires explicit user approval before capture or transfer.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"objective":{"type":"string","minLength":1,"maxLength":2000}},"required":["objective"],"additionalProperties":false}
         }),
@@ -3685,9 +3685,14 @@ pub(crate) async fn execute_project_tool_for_database(
                     if task_status.as_deref() != Some("running") {
                         return Err("The Agent task was stopped before desktop vision capture; no screenshot was sent.".to_string());
                     }
-                    let observation = crate::computer::agent_capture_desktop_for_vision(
-                        computer_state, diagnostics, &execution.task_id, envelope.control_generation
-                    ).await?;
+                    let qemu_state = app.state::<crate::qemu_desktop::QemuDesktopState>();
+                    let observation = if qemu_state.is_running() {
+                        qemu_state.capture_for_vision().await?
+                    } else {
+                        crate::computer::agent_capture_desktop_for_vision(
+                            computer_state, diagnostics, &execution.task_id, envelope.control_generation
+                        ).await?
+                    };
                     let provider_context = sqlx::query_as::<_, (String, String, String)>(
                         "SELECT provider, account_id, model FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1"
                     ).bind(&execution.task_id).fetch_optional(pool).await.map_err(db_error)?
