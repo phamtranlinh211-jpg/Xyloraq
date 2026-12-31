@@ -1,5 +1,31 @@
 # Xyloraq — Task Tracker
 
+## Product direction update — Unified Chat Agent (31/12/2026)
+
+**User decision:** Terminal and Computer Control must no longer exist as separate user-facing pages or standalone destinations. Both capabilities are to be integrated into the Chat/Agent experience, following the interaction model of Codex.
+
+### Required end state
+- [ ] Chat is the single workspace for asking, planning and executing work. Agent can use project files, terminal/process execution, desktop observation, UI Automation and computer interaction as internal tools without navigating to separate Terminal or Computer Control pages.
+- [ ] Remove Terminal and Computer Control from sidebar navigation, page routing and the Chat composer plus menu. Keep native terminal/computer modules only as internal runtime services until their capabilities are migrated into the unified Agent tool layer.
+- [ ] Redesign the Chat composer `+` menu around Codex-style context/actions: add files, add from Library, project/workspace context, integrations/Skills and other supported chat capabilities. Each item must perform a real action; no decorative or inert options.
+- [ ] Show Agent execution in the conversation: plan/steps, terminal output, screen observations/previews, tool activity, approvals, errors and completion. The user should be able to stop execution from Chat.
+- [ ] Computer vision must support screen capture/scan and grounded UI Automation actions. Prefer background/window-scoped UI Automation and app APIs so ordinary user input remains available.
+- [ ] **Independent pointer/input is a hard requirement:** AI interaction must not move or capture the user's physical pointer or keyboard. Windows `SendInput` on the interactive desktop does not satisfy this requirement. Do not silently fall back to it. Use non-interfering UI Automation/window-scoped APIs where supported; for applications requiring raw desktop input, provide an isolated interactive session/VM backend and make its isolation state explicit. A normal Windows virtual desktop alone is not proof of independent input.
+- [ ] Keep approval gates, project permissions, fresh-observation validation, cancellation, bounded process lifetimes and audit diagnostics when the tools are exposed through Chat.
+- [ ] Remove or migrate old Terminal/Computer Control page-specific UI tests and update source guards to assert the unified Chat surface instead.
+
+### Implementation status
+- [x] First UI consolidation slice: removed `computer` and `terminal` from the Page route type, sidebar navigation, App page labels and AppPageContent routing.
+- [x] Removed standalone Terminal and Computer Control destinations from the Chat composer `+` menu; the menu is now headed **Add to chat** and retains working file, Library, project, task, integration and provider actions.
+- [ ] Integrate Agent task creation/planning/run lifecycle directly into Chat message submission and render run events/approvals inline.
+- [ ] Migrate Terminal sessions/output/input into Agent tool execution surfaced inline in Chat; remove the standalone Terminal page implementation after migration.
+- [ ] Migrate Computer Control observation/actions into the Chat Agent tool lifecycle; replace interactive-desktop `SendInput` dependency with the non-interfering/isolated execution architecture above.
+- [ ] Rebuild the plus menu to the final Codex-style interaction and accessibility contract.
+- [ ] Update source guards/component tests and run consolidated Windows CI after implementation is complete.
+- [ ] Complete real Windows acceptance for simultaneous user mouse/keyboard use while Agent operates, including multi-monitor, DPI and isolated-session lifecycle.
+
+---
+
 ## Current authoritative status — full-project audit started (31/12/2026)
 
 This section supersedes older status statements below when they conflict. Historical entries are retained as history, not as the current state.
