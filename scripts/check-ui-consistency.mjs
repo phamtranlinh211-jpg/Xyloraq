@@ -1722,10 +1722,13 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
   requireCheck(chatWorkspace.indexOf('className="agent-chat-timeline"') > chatWorkspace.indexOf('chat-scroll')
     && chatWorkspace.indexOf('className="agent-chat-timeline"') < chatWorkspace.indexOf('className="composer-zone"'),
     'Agent activity must be rendered inside the scrollable Chat message timeline, before the composer.');
-  requireCheck(chatWorkspace.includes('setAgentTaskIds')
+  requireCheck(chatWorkspace.includes('setAgentTasks')
     && chatWorkspace.includes('.filter((task) => task.conversationId === agent.conversationId)')
-    && chatWorkspace.includes('agentTaskIds.map((taskId)'),
-    'Chat must restore and retain every Agent task associated with the current conversation instead of replacing older task activity.');
+    && chatWorkspace.includes('agentTaskIdsByMessage')
+    && chatWorkspace.includes('message.content.trim() === goal')
+    && chatWorkspace.includes('Agent activity for this message')
+    && chatWorkspace.includes('attachedAgentTaskIds'),
+    'Chat must restore all conversation tasks and attach each Agent activity panel to its matching originating user message.');
   requireCheck(nativeAgent.includes('Conversation continuity context from previous Agent tasks')
     && nativeAgent.includes('GROUP_CONCAT(s.title'),
     'Follow-up Agent plans must receive bounded outcomes from earlier tasks in the same conversation.');
