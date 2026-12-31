@@ -236,7 +236,7 @@ if (process.argv.includes("--self-test")) {
     ["remove approval from the observation tool", {
       ...source,
       agent: source.agent.replace(
-        /("name": "computer\\.observe",[\\s\\S]*?"requiresApproval": )true/,
+        /("name": "computer\.observe",[\s\S]*?"requiresApproval": )true/,
         "$1false",
       ),
     }],
