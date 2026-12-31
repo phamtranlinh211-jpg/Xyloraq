@@ -328,6 +328,11 @@ export default function TerminalWorkspace({
       return;
     }
     let cancelled = false;
+    // A restored page must not keep routing events to an older, now detached tab.
+    sessionIdRef.current = null;
+    sessionRef.current = null;
+    setSession(null);
+    renderedOutputOffsetRef.current = 0;
     pendingStartRef.current = true;
     pendingEventsRef.current.clear();
     setSessionRestoreBusy(true);
@@ -340,10 +345,10 @@ export default function TerminalWorkspace({
         if (cancelled) return;
         const sessions = await invokeTyped(invoke, "list_terminal_sessions", {});
         if (cancelled) return;
-        const active = sessions
-          .filter((item) => item.projectId === selectedProjectId && item.status === "running")
+        const candidates = sessions
+          .filter((item) => item.projectId === selectedProjectId)
           .sort((left, right) => right.startedAt - left.startedAt);
-        const existing = active[0];
+        const existing = candidates[0];
         if (!existing) return;
 
         const snapshot = await invokeTyped(invoke, "get_terminal_output_snapshot", {
@@ -351,12 +356,9 @@ export default function TerminalWorkspace({
         });
         if (cancelled) return;
 
-        sessionIdRef.current = existing.sessionId;
-        sessionRef.current = existing;
-        setSession(existing);
         terminalRef.current?.clear();
-        terminalRef.current?.writeln(`\x1b[1;34mReconnected to ${existing.shell === "cmd" ? "Command Prompt" : "PowerShell"}\x1b[0m`);
-        terminalRef.current?.writeln(`\x1b[90mWorking directory: ${existing.workingDirectory}\x1b[0m`);
+        terminalRef.current?.writeln(`\x1b[1;34mRestored ${existing.shell === "cmd" ? "Command Prompt" : "PowerShell"} session · ${existing.status}[0m`);
+        terminalRef.current?.writeln(`\x1b[90mWorking directory: ${existing.workingDirectory}[0m`);
         if (snapshot.truncated) {
           terminalRef.current?.writeln("\x1b[33m[Earlier output omitted; only the latest 512 KiB is retained in memory.]\x1b[0m");
         }
@@ -364,10 +366,18 @@ export default function TerminalWorkspace({
         if (snapshot.dataBase64) terminalRef.current?.write(decodeBase64(snapshot.dataBase64));
         renderedOutputOffsetRef.current = snapshot.throughSequence;
 
+        sessionRef.current = existing;
+        setSession(existing);
         const pending = pendingEventsRef.current.get(existing.sessionId) ?? [];
         pendingEventsRef.current.clear();
         pending.forEach(handleTerminalEvent);
-        onToast(`Reconnected to the running terminal for ${projects.find((project) => project.id === existing.projectId)?.name ?? "this project"}.`);
+        // Start routing new events only after the snapshot and queued events are
+        // merged, otherwise output can appear before older replayed bytes.
+        sessionIdRef.current = existing.sessionId;
+        terminalRef.current?.focus();
+        onToast(existing.status === "running"
+          ? "Reconnected to the running terminal session."
+          : "Restored the most recent terminal session output.");
       } catch (error) {
         if (!cancelled) onToast(`Could not restore the existing terminal session: ${errorText(error)}`);
       } finally {
@@ -384,7 +394,7 @@ export default function TerminalWorkspace({
       pendingStartRef.current = false;
       pendingEventsRef.current.clear();
     };
-  }, [runtimeReady, selectedProjectId, invoke, handleTerminalEvent, onToast, projects]);
+  }, [runtimeReady, selectedProjectId, invoke, handleTerminalEvent, onToast]);
 
   useEffect(() => {
     if (terminalRef.current) {
