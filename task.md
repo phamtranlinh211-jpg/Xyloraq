@@ -3908,3 +3908,14 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 
 - [x] Confirmed Windows capture produces BMP; added bounded BMP-to-PNG conversion with a 1920px long-edge preview. Conversion validates DIB-header extent, pixel offset, declared file size when present, dimensions, stride and pixel-buffer bounds before reading pixels.
 - [ ] Windows manual acceptance, tests, build and CI remain deferred to the final comprehensive verification pass; none were run in this increment.
+
+## Đợt 3.2 — AI Mouse Runtime độc lập (đang triển khai)
+
+- [x] Tách worker xử lý input chuột/bàn phím thành module native độc lập mouse_runtime.rs, dùng dedicated thread và bounded queue (16 jobs), không chạy native input trên UI thread hoặc Tauri async executor.
+- [x] Chuyển thao tác đã được người dùng phê duyệt qua single-consumer runtime; giữ nguyên authorization, generation, foreground-window, password-focus và dispatch-gate checks tại thời điểm thực thi.
+- [x] Giới hạn thời gian chờ trong runtime queue: approval không còn hiệu lực nếu chờ quá 10 giây; hàng đợi đầy hoặc worker mất kết nối sẽ fail closed.
+- [x] Cô lập panic của từng runtime job để không làm chết worker; trạng thái runtime ghi nhận queued/active/completed/rejected.
+- [x] Thêm Tauri IPC computer_get_mouse_runtime_status và kiểu TypeScript MouseRuntimeSnapshot.
+- [x] Runtime tự khởi động khi Computer Control được bật, dừng nhận/loại bỏ job đang chờ khi Disable hoặc Emergency Stop; khởi động lại khi người dùng bật lại.
+- [x] Ngăn race giữa approval và Emergency Stop bằng cách kiểm tra trạng thái control khi giữ runtime registry lock; shutdown ứng dụng đóng runtime theo hướng non-blocking.
+- [ ] Tiếp tục hoàn thiện runtime protocol/lifecycle và source review trên Windows; chưa chạy test/build/CI theo yêu cầu, dành nghiệm thu tổng thể cho Đợt 6.
