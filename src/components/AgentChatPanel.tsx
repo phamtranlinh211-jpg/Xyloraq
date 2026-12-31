@@ -32,6 +32,22 @@ function formatExecutionResult(toolName: string, resultJson: string): string {
       const output = new TextDecoder().decode(bytes);
       return output + (result.truncated === true ? "\n[Earlier output was truncated]" : "");
     }
+    if (toolName === "computer.observe") {
+      const items = Array.isArray(result.visibleItems) ? result.visibleItems as Array<Record<string, unknown>> : [];
+      const controls = items.slice(0, 80).map((item) => {
+        const bounds = item.bounds as Record<string, unknown> | undefined;
+        const rect = bounds ? ` [${bounds.left}, ${bounds.top}, ${bounds.right}, ${bounds.bottom}]` : "";
+        const action = item.invokeTarget ? " · UIA action available" : "";
+        return `• ${String(item.controlType ?? "Control")}: ${String(item.name ?? "(unnamed)")}${rect}${action}`;
+      });
+      return `Observation ${String(result.observationId ?? "")} · ${items.length} visible controls\\n`
+        + (controls.join("\\n") || "No supported visible controls were found.")
+        + (result.truncated === true ? "\\n[Observation truncated]" : "");
+    }
+    if (toolName === "computer.invoke_control") {
+      return [result.message, result.verification, result.pointerMoved === false ? "Physical pointer unchanged." : ""]
+        .filter((value) => typeof value === "string" && value.length > 0).join("\\n");
+    }
     if (toolName === "terminal.run_command") {
       const stdout = typeof result.stdout === "string" ? result.stdout : "";
       const stderr = typeof result.stderr === "string" ? result.stderr : "";
