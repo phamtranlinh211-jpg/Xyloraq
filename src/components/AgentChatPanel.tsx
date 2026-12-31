@@ -16,6 +16,9 @@ function formatApprovalDetails(toolName: string, argumentsJson: string): string 
     if (toolName === "terminal.write_input") {
       return JSON.stringify({ sessionId: args.sessionId, input: args.data }, null, 2);
     }
+    if (toolName.startsWith("computer.") && typeof args.arguments === "object" && args.arguments !== null) {
+      return JSON.stringify(args.arguments, null, 2);
+    }
     return JSON.stringify(args, null, 2);
   } catch {
     return "The stored approval arguments could not be parsed. Do not approve this action.";
