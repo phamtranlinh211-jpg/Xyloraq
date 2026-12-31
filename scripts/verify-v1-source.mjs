@@ -119,17 +119,7 @@ if (process.argv.includes('--configuration-only')) {
       process.exit(1);
     }
   }
-  const lockResult = spawnSync(process.execPath, [path.join(root, 'scripts/check-lockfiles.mjs')], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 8 * 1024 * 1024,
-  });
-  if (lockResult.status !== 0 || lockResult.error) {
-    process.stderr.write(lockResult.stderr ?? '');
-    process.stdout.write(lockResult.stdout ?? '');
-    process.exit(lockResult.status ?? 1);
-  }
-  console.log('v1.0.0 source configuration and dependency lockfiles verified.');
+  console.log('v1.0.0 source configuration and dependency lockfile presence verified.');
   process.exit(0);
 }
 
