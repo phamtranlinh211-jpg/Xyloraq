@@ -45,7 +45,7 @@ function validate(source) {
   );
   const foregroundIdentity = section(
     source.computer,
-    "struct ForegroundTarget {",
+    "struct VerifiedWindowTarget {",
     "#[cfg(windows)]\nfn ensure_external_foreground_window",
   );
   const foregroundCheck = section(
@@ -166,11 +166,17 @@ function validate(source) {
     "The target process must be opened query-only and rejected when its integrity exceeds Xyloraq's.",
   );
   requireCheck(
-    pointerTarget.includes("ensure_target_integrity_not_higher(target_process_id)?")
+    pointerTarget.includes("target_process_id == 0 || target_process_id == current_process_id")
+      && pointerTarget.includes("ensure_target_integrity_not_higher(target_process_id)?")
+      && pointerTarget.includes("Ok(VerifiedWindowTarget")
+      && pointerTarget.includes("current_target != expected_target")
+      && pointerTarget.includes("window under the pointer changed")
       && scrollTarget.includes("expected_foreground.window")
       && scrollTarget.includes("foreground_process_matches(expected_foreground.process_id, target_process_id)")
-      && scrollTarget.includes("ensure_target_integrity_not_higher(foreground_process_id)?"),
-    "Pointer and wheel targets must be external and pass the process-integrity policy.",
+      && scrollTarget.includes("ensure_target_integrity_not_higher(foreground_process_id)?")
+      && scrollTarget.includes("expected_pointer_target")
+      && scrollTarget.includes("expected != current_target"),
+    "Click and wheel targets must bind and revalidate the exact approved HWND+PID as well as process integrity.",
   );
   requireCheck(
     foregroundIdentity.includes("window: isize")
@@ -189,10 +195,10 @@ function validate(source) {
     "The integrity comparison policy must have regression-test source.",
   );
   requireCheck(
-    click.includes("ensure_interactive_input_desktop()?;")
-      && click.includes("ensure_external_target_at(x, y)?;")
-      && click.indexOf("ensure_external_target_at(x, y)?;", click.lastIndexOf("ensure_interactive_input_desktop()?;")) >= 0,
-    "Click dispatch must recheck the desktop and window under the pointer immediately before clicking.",
+    click.includes("let pointer_target = ensure_external_target_at(x, y)?;")
+      && click.includes("ensure_same_external_target_at(x, y, pointer_target)?;")
+      && click.lastIndexOf("ensure_same_external_target_at(x, y, pointer_target)?;") > click.lastIndexOf("ensure_interactive_input_desktop()?;"),
+    "Click dispatch must preserve the exact approved HWND+PID under the pointer after cursor movement and immediately before clicking.",
   );
   requireCheck(
     typeText.includes("for chunk in characters.chunks(32)")
@@ -210,7 +216,8 @@ function validate(source) {
   requireCheck(
     scroll.includes("ensure_interactive_input_desktop()?;")
       && scroll.includes("ensure_same_foreground_window(target_window)?;")
-      && scroll.includes("ensure_scroll_target_matches_foreground(x, y, target_window)?;")
+      && scroll.includes("let pointer_target = ensure_scroll_target_matches_foreground(x, y, target_window, None)?;")
+      && scroll.includes("ensure_scroll_target_matches_foreground(x, y, target_window, Some(pointer_target))?;")
       && scroll.includes("SendInput(1, &input"),
     "Wheel input must recheck the input desktop, foreground process and pointer target before SendInput.",
   );
@@ -295,6 +302,13 @@ if (process.argv.includes("--self-test")) {
       computer: source.computer.replace(
         "foreground_process_matches(expected.process_id, process_id)",
         "true",
+      ),
+    }],
+    ["allow a different window from the same process to receive an approved click", {
+      ...source,
+      computer: source.computer.replace(
+        "if current_target != expected_target",
+        "if false",
       ),
     }],
     ["send a text batch without checking its input desktop", {
