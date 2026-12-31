@@ -59,6 +59,11 @@ export function validateConversationManagement(source) {
 
   requireCheck(source.navigation.includes("navigationRequestRef = useRef(0)") && source.navigation.includes("const navigationRequest = ++navigationRequestRef.current"), "Conversation navigation must allocate a monotonically increasing request identity.");
   requireCheck(source.navigation.includes("if (navigationRequest !== navigationRequestRef.current) return;"), "Stale conversation navigation responses must not commit state.");
+  const loadIndex = source.navigation.indexOf('invokeTyped(invoke, "load_conversation"');
+  const loadGuardIndex = source.navigation.indexOf("if (navigationRequest !== navigationRequestRef.current) return;", loadIndex);
+  const mapMessagesIndex = source.navigation.indexOf("mapPersistedMessages(data);", loadIndex);
+  const loadedConversationCommitIndex = source.navigation.indexOf("setActiveConversationId(data.conversation.id);", loadIndex);
+  requireCheck(loadIndex >= 0 && loadGuardIndex > loadIndex && mapMessagesIndex > loadGuardIndex && loadedConversationCommitIndex > mapMessagesIndex, "Conversation loads must reject stale responses before mapping or committing messages.");
   const createIndex = source.navigation.indexOf('invokeTyped(invoke, "create_conversation"');
   const createGuardIndex = source.navigation.indexOf("if (navigationRequest !== navigationRequestRef.current) return;", createIndex);
   const activeIdIndex = source.navigation.indexOf("setActiveConversationId(conversation.id);", createIndex);
@@ -160,7 +165,7 @@ if (process.argv.includes("--self-test")) {
       "Pinned conversations", "Archived conversations",
       'disabled title="Local conversations do not have a working shareable deep link yet."',
     ].join("\n"),
-    navigation: 'navigationRequestRef = useRef(0); const navigationRequest = ++navigationRequestRef.current; invokeTyped(invoke, "create_conversation"); if (navigationRequest !== navigationRequestRef.current) return; setActiveConversationId(conversation.id);',
+    navigation: 'navigationRequestRef = useRef(0); const navigationRequest = ++navigationRequestRef.current; invokeTyped(invoke, "load_conversation"); if (navigationRequest !== navigationRequestRef.current) return; mapPersistedMessages(data); setActiveConversationId(data.conversation.id); invokeTyped(invoke, "create_conversation"); if (navigationRequest !== navigationRequestRef.current) return; setActiveConversationId(conversation.id);',
     app: "handleTogglePinConversation handleArchiveConversation handleToggleConversationLock handleMoveConversation handleShareConversation handleDeleteConversation",
     chat: "conversationReadOnly disabled={conversationReadOnly}",
     e2e: [
