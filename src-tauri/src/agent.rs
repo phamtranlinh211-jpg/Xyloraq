@@ -4150,14 +4150,30 @@ pub(crate) async fn run_agent_batch(
         &final_message,
     )
     .await;
+    // Pause/cancel may have committed the terminal run state while this worker
+    // was returning from model inference. Emit the durable state, not the stale
+    // local branch selected before that concurrent transition.
+    let persisted_run: Option<(String, String, i64, i64)> = sqlx::query_as(
+        "SELECT status, message, current_turn, actions_completed FROM agent_runs WHERE id = ? AND task_id = ?",
+    )
+    .bind(&run_id)
+    .bind(&task_id)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten();
+    let (event_status, event_message, event_turn, event_actions) = persisted_run
+        .as_ref()
+        .map(|(status, message, turn, actions)| (status.as_str(), message.as_str(), *turn, *actions))
+        .unwrap_or((&final_status, &final_message, current_turn, actions_completed));
     emit_agent_run_event(
         &app,
         &run_id,
         &task_id,
-        &final_status,
-        current_turn,
-        actions_completed,
-        &final_message,
+        event_status,
+        event_turn,
+        event_actions,
+        event_message,
     );
     manager.remove(&task_id, &run_id);
 }
