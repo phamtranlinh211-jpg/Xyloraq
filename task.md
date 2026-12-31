@@ -3917,5 +3917,5 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Cô lập panic của từng runtime job để không làm chết worker; trạng thái runtime ghi nhận queued/active/completed/rejected.
 - [x] Thêm Tauri IPC computer_get_mouse_runtime_status và kiểu TypeScript MouseRuntimeSnapshot.
 - [x] Runtime tự khởi động khi Computer Control được bật, dừng nhận/loại bỏ job đang chờ khi Disable hoặc Emergency Stop; khởi động lại khi người dùng bật lại.
-- [x] Ngăn race giữa approval và Emergency Stop bằng cách kiểm tra trạng thái control khi giữ runtime registry lock; shutdown ứng dụng đóng runtime theo hướng non-blocking.
+- [x] Ngăn race giữa approval và Emergency Stop bằng cách kiểm tra trạng thái control khi giữ runtime registry lock; shutdown ứng dụng đóng runtime theo hướng non-blocking. Worker còn quan sát trực tiếp process-shutdown latch, nên app exit không phụ thuộc vào việc shutdown callback lấy được runtime registry mutex.
 - [ ] Tiếp tục hoàn thiện runtime protocol/lifecycle và source review trên Windows; chưa chạy test/build/CI theo yêu cầu, dành nghiệm thu tổng thể cho Đợt 6.
