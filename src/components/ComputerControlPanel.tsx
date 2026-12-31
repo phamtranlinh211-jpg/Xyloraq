@@ -666,8 +666,9 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
             {capture ? (
               <>
                 <div className="computer-viewer-toolbar">
-                  <div><strong>Desktop viewer</strong><span>{capture.width}×{capture.height}px · origin ({capture.originX}, {capture.originY}) · {viewerElements.length} visible UI bounds · {viewerPointer ? `Pointer ${viewerPointer.x}, ${viewerPointer.y}` : "Move over image for coordinates"}</span></div>
+                  <div><strong>Desktop viewer</strong><span>{selectedMonitor ? `${selectedMonitor.name}${selectedMonitor.primary ? " · Primary" : ""} · ${selectedMonitor.width}×${selectedMonitor.height}px · origin (${selectedMonitor.left}, ${selectedMonitor.top})` : `All displays · ${capture.width}×${capture.height}px · virtual origin (${capture.originX}, ${capture.originY})`} · {viewerElements.length} visible UI bounds · {viewerPointer ? `Pointer ${viewerPointer.x}, ${viewerPointer.y}` : "Move over image for coordinates"}</span></div>
                   <div className="computer-viewer-tools">
+                    <label className="computer-monitor-picker"><Monitor size={13} /><select aria-label="Display to view" value={selectedMonitorId} onChange={(event) => { setSelectedMonitorId(event.target.value); setSelectedUiIndex(null); setViewerPointer(null); }}><option value="">All displays ({capture.monitors.length})</option>{capture.monitors.map((monitor) => <option key={monitor.id} value={monitor.id}>{monitor.name}{monitor.primary ? " · Primary" : ""} — {monitor.width}×{monitor.height} @ ({monitor.left}, {monitor.top})</option>)}</select></label>
                     <button type="button" className={showUiOverlay ? "active" : ""} onClick={() => setShowUiOverlay((value) => !value)} disabled={!tree} aria-pressed={showUiOverlay}>UI overlay</button>
                     <button type="button" onClick={() => setViewerZoom((value) => Math.max(0.5, Math.round((value - 0.25) * 100) / 100))} disabled={viewerZoom <= 0.5} aria-label="Zoom out"><ZoomOut size={14} /></button>
                     <span>{Math.round(viewerZoom * 100)}%</span>
@@ -676,8 +677,21 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
                   </div>
                 </div>
                 <div className="computer-viewer-viewport">
-                  <div className="computer-image-wrap" style={{ width: `${viewerZoom * 100}%`, aspectRatio: `${capture.width} / ${capture.height}` }} onMouseMove={updateViewerPointer} onMouseLeave={() => setViewerPointer(null)} onClick={chooseViewerPoint}>
-                    <img src={capture.dataUrl} alt="Manually captured Windows desktop preview" />
+                  <div className="computer-image-wrap" style={{ width: `${viewerZoom * 100}%`, aspectRatio: `${viewerRegion?.width ?? capture.width} / ${viewerRegion?.height ?? capture.height}` }} onMouseMove={updateViewerPointer} onMouseLeave={() => setViewerPointer(null)} onClick={chooseViewerPoint}>
+                    <img
+                      src={capture.dataUrl}
+                      alt={selectedMonitor ? `Captured Windows desktop: ${selectedMonitor.name}` : "Captured Windows virtual desktop"}
+                      style={selectedMonitor && viewerRegion ? {
+                        position: "absolute",
+                        left: `${((capture.originX - viewerRegion.left) / viewerRegion.width) * 100}%`,
+                        top: `${((capture.originY - viewerRegion.top) / viewerRegion.height) * 100}%`,
+                        width: `${(capture.width / viewerRegion.width) * 100}%`,
+                        height: `${(capture.height / viewerRegion.height) * 100}%`,
+                        maxHeight: "none",
+                        objectFit: "fill",
+                        pointerEvents: "none",
+                      } : undefined}
+                    />
                     {showUiOverlay && viewerElements.map(({ index, item, style }) => (
                       <button
                         key={index}
@@ -701,7 +715,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
             ) : (
               <div className="computer-empty-preview"><Monitor size={34} /><strong>No desktop capture yet</strong><span>Enable control, then press Capture to request a one-time preview.</span></div>
             )}
-            {capture && <div className="computer-image-meta"><span>{capture.width} × {capture.height}px</span><span>Virtual origin ({capture.originX}, {capture.originY})</span><span>{new Date(capture.capturedAt).toLocaleTimeString()}</span></div>}
+            {capture && <div className="computer-image-meta"><span>{capture.width} × {capture.height}px</span><span>Virtual origin ({capture.originX}, {capture.originY})</span><span>{capture.monitors.length} monitor(s) detected</span><span>{new Date(capture.capturedAt).toLocaleTimeString()}</span></div>}
             {tree && <div className="computer-analysis-panel">
               <div className="computer-card-heading"><div><span className="computer-card-icon"><Eye size={15} /></span><div><strong>AI desktop analysis</strong><small>Vision analysis of screenshot + accessibility UI tree</small></div></div></div>
               <label>What should the AI inspect?<textarea value={analysisObjective} maxLength={2000} rows={2} onChange={(event) => setAnalysisObjective(event.target.value)} placeholder="e.g. Identify the active application and locate the Save button." disabled={busy !== "" || stopping} /></label>
@@ -722,7 +736,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
                   .finally(() => { if (activeVisionRequestRef.current === requestId) activeVisionRequestRef.current = null; setBusy(""); });
               }}>{busy === "analyze" ? "Analyzing…" : "Analyze desktop"}</button>
               {analysisResult && <div className="computer-analysis-result" role="region" aria-label="AI desktop analysis"><pre>{formatDesktopVisionAnalysis(analysisResult)}</pre>{(() => { try { const parsed = JSON.parse(analysisResult) as DesktopVisionAnalysisView; return parsed.proposed_actions?.length ? <div className="computer-proposal-list"><strong>Review proposed click targets</strong>{parsed.proposed_actions.map((action, index) => { const centerX = Math.round((action.bounds[0] + action.bounds[2]) / 2); const centerY = Math.round((action.bounds[1] + action.bounds[3]) / 2); return <div className="computer-proposal-item" key={action.target_name + "-" + index}><span><b>{action.target_name}</b><small>{action.reason} · {Math.round(action.confidence * 100)}% confidence · ({centerX}, {centerY})</small></span><button type="button" className="secondary-button" disabled={!canControl || busy !== "" || stopping || prepared !== null} onClick={() => { setKind("click"); setX(String(centerX)); setY(String(centerY)); onToast("Proposal copied into the manual action form. Review coordinates, then select Prepare for approval."); }}>Review in action form</button></div>; })}<small>Nothing is executed by selecting a proposal. Review the target and coordinates, prepare it, then explicitly approve the one-time action.</small></div> : null; } catch { return null; } })()}<small>AI analysis is advisory. No desktop action was executed.</small></div>}
-              <small>AI analysis requires a paired screenshot and UI tree from the same Observe desktop operation. Capture and Inspect UI run independently and clear the other half to prevent mismatched observations.</small><small>The screenshot and redacted UI tree are sent to the selected vision-capable provider for this request. Password/hidden-value labels are redacted, but other visible control labels may contain personal information; review the desktop before sending.</small>
+              <small>AI analysis requires a paired screenshot and UI tree from the same Observe desktop operation. Capture and Inspect UI run independently and clear the other half to prevent mismatched observations. Monitor selection changes the viewer only; AI analysis receives the complete virtual-desktop screenshot and paired UI tree.</small><small>The screenshot and redacted UI tree are sent to the selected vision-capable provider for this request. Password/hidden-value labels are redacted, but other visible control labels may contain personal information; review the desktop before sending.</small>
             </div>}
           </section>
 
