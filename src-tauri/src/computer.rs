@@ -1175,6 +1175,156 @@ pub(crate) fn validate_agent_click(
     Ok(())
 }
 
+fn validate_observed_agent_invoke(
+    snapshot: &AgentObservationSnapshot,
+    expected_generation: u64,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+) -> Result<(), String> {
+    let age_ms = now_ms().saturating_sub(snapshot.captured_at);
+    if snapshot.generation != expected_generation
+        || snapshot.observation_id != observation_id
+        || snapshot.captured_at != observation_captured_at
+        || observation_id.len() != 36
+        || age_ms < 0
+        || age_ms > AGENT_OBSERVATION_TTL.as_millis() as i64
+    {
+        return Err("The Agent UI observation is stale or no longer valid. Observe the desktop again before invoking a control.".to_string());
+    }
+    let matches = snapshot.controls.iter().filter(|control| control.target == *target).count();
+    if matches != 1 {
+        return Err("The requested UI Automation target is not unique in the latest Agent observation.".to_string());
+    }
+    if !agent_click_role_is_allowlisted(&target.control_type)
+        || target.name.trim().is_empty()
+        || target.right <= target.left
+        || target.bottom <= target.top
+    {
+        return Err("The requested UI Automation target is empty, unsupported or has invalid bounds.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn invoke_ui_automation_control_impl(target: &AgentClickTarget) -> Result<(), String> {
+    use uiautomation::{
+        patterns::{UIInvokePattern, UISelectionItemPattern, UITogglePattern},
+        UIAutomation,
+    };
+    ensure_interactive_input_desktop()?;
+    let automation = UIAutomation::new()
+        .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
+    let root = automation.get_root_element()
+        .map_err(|error| format!("Could not inspect the desktop for the approved control: {error}"))?;
+    let walker = automation.get_control_view_walker()
+        .map_err(|error| format!("Could not create the UI Automation walker: {error}"))?;
+    let mut matches = Vec::new();
+    fn collect_matches(
+        walker: &uiautomation::UITreeWalker,
+        element: &uiautomation::UIElement,
+        target: &AgentClickTarget,
+        matches: &mut Vec<uiautomation::UIElement>,
+    ) -> Result<(), String> {
+        if matches.len() > 1 { return Ok(()); }
+        let password = element.is_password().unwrap_or(true);
+        let offscreen = element.is_offscreen().unwrap_or(true);
+        let enabled = element.is_enabled().unwrap_or(false);
+        let name = element.get_name().unwrap_or_default().chars().take(160).collect::<String>();
+        let control_type = element.get_localized_control_type().unwrap_or_default();
+        let bounds = element.get_bounding_rectangle().ok()
+            .map(|rect| [rect.get_left(), rect.get_top(), rect.get_right(), rect.get_bottom()]);
+        if !password && !offscreen && enabled
+            && name == target.name
+            && control_type.eq_ignore_ascii_case(&target.control_type)
+            && bounds == Some([target.left, target.top, target.right, target.bottom])
+        {
+            matches.push(element.clone());
+            if matches.len() > 1 { return Ok(()); }
+        }
+        for child in walker.get_children(element).unwrap_or_default() {
+            collect_matches(walker, &child, target, matches)?;
+            if matches.len() > 1 { break; }
+        }
+        Ok(())
+    }
+    collect_matches(&walker, &root, target, &mut matches)?;
+    if matches.len() != 1 {
+        return Err("The approved UI Automation control changed, disappeared or is ambiguous. Observe the desktop again.".to_string());
+    }
+    let element = &matches[0];
+    match target.control_type.trim().to_ascii_lowercase().as_str() {
+        "button" | "menu item" | "hyperlink" => element.get_pattern::<UIInvokePattern>()
+            .and_then(|pattern| pattern.invoke())
+            .map_err(|error| format!("The control does not expose a usable Invoke pattern: {error}"))?,
+        "check box" => element.get_pattern::<UITogglePattern>()
+            .and_then(|pattern| pattern.toggle())
+            .map_err(|error| format!("The checkbox does not expose a usable Toggle pattern: {error}"))?,
+        "radio button" | "tab item" => element.get_pattern::<UISelectionItemPattern>()
+            .and_then(|pattern| pattern.select())
+            .map_err(|error| format!("The control does not expose a usable SelectionItem pattern: {error}"))?,
+        _ => return Err("This UI Automation control type is not supported for independent invocation.".to_string()),
+    }
+    ensure_interactive_input_desktop()?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn invoke_ui_automation_control_impl(_target: &AgentClickTarget) -> Result<(), String> {
+    Err("Independent UI Automation actions are available only in the Windows desktop build.".to_string())
+}
+
+/// Invokes an observed UI Automation control without moving the user's pointer
+/// or injecting mouse/keyboard input into the interactive desktop.
+pub(crate) async fn agent_invoke_control(
+    state: &ComputerState,
+    diagnostics: &DiagnosticsLogState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: AgentClickTarget,
+) -> Result<serde_json::Value, String> {
+    if task_id.trim().is_empty() || task_id.len() > 80
+        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for independent UI Automation.".to_string());
+    }
+    validate_control_generation(state, expected_generation)?;
+    {
+        let mut observations = state.agent_observations.lock()
+            .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+        let snapshot = observations.get(task_id)
+            .ok_or_else(|| "No fresh Agent observation is available. Request computer.observe first.".to_string())?;
+        validate_observed_agent_invoke(snapshot, expected_generation, observation_id, observation_captured_at, &target)?;
+        observations.remove(task_id);
+    }
+    diagnostics.track_async("computer", "agent_uia_invoke", async {
+        let enabled = state.enabled.clone();
+        let stopped = state.stopped.clone();
+        let shutting_down = state.shutting_down.clone();
+        let generation = state.generation.clone();
+        let dispatch_gate = state.dispatch_gate.clone();
+        let result_target = target.clone();
+        let result = tauri::async_runtime::spawn_blocking(move || {
+            let _operation_guard = acquire_dispatch_guard(
+                &dispatch_gate, &enabled, &stopped, &shutting_down, &generation, expected_generation,
+            )?;
+            invoke_ui_automation_control_impl(&result_target)?;
+            ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
+            Ok::<(), String>(())
+        }).await.map_err(|error| format!("Independent UI Automation worker failed: {error}"))??;
+        let _ = result;
+        Ok(serde_json::json!({
+            "message": format!("Invoked {} using Windows UI Automation.", target.name),
+            "controlType": target.control_type,
+            "pointerMoved": false,
+            "syntheticInputDispatched": false,
+            "verification": "UI Automation pattern invoked; no mouse or keyboard input was injected."
+        }))
+    }).await
+}
+
 fn consume_agent_observation_for_click(
     state: &ComputerState,
     expected_generation: u64,
@@ -1327,7 +1477,8 @@ pub(crate) async fn agent_observe_desktop(
                                 "bottom": item.bottom
                             },
                             "enabled": item.enabled,
-                            "clickTarget": click_target
+                            "clickTarget": click_target.clone(),
+                            "invokeTarget": click_target
                         }));
                     }
 
