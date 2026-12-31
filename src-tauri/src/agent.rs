@@ -5396,7 +5396,7 @@ fn execute_tool_sync(
                     continue;
                 }
                 let relative = if path == Path::new(".") {
-                    PathBuf::from(name)
+                    PathBuf::from(name.as_str())
                 } else {
                     path.join(&name)
                 };
