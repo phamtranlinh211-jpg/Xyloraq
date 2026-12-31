@@ -603,7 +603,7 @@ export default function ChatWorkspace({
                       >
                         <span className="mode-option-icon">{item.name === "Ask" ? <Bot size={15} /> : item.name === "Plan" ? <Layers size={15} /> : item.name === "Agent" ? <Zap size={15} /> : <Workflow size={15} />}</span>
                         <span><strong>{item.name}</strong><small>{item.description}</small></span>
-                        {item.available ? mode === item.name && <span className="option-check">✓</span> : item.actionPage ? <span className="planned-tag">Open Tasks</span> : <span className="planned-tag">Planned</span>}
+                        {item.available ? mode === item.name && <span className="option-check">✓</span> : <span className="planned-tag">Planned</span>}
                       </button>
                     ))}
                     <div className="mode-safety-note"><ShieldCheck size={14} /> Ask is available. Plan and Agent will run here after the Chat execution flow is integrated.</div>
