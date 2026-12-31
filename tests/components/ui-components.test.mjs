@@ -1261,7 +1261,7 @@ test("Restore approval shows the recorded original path when the recovery list i
 test("Agent delete and restore approvals explain recoverability and no-overwrite restore", () => {
   assert.match(agentTasksPageSource, /Recoverable deletion impact/);
   assert.match(agentTasksPageSource, /private recovery bin/);
-  assert.match(agentTasksPageSource, /restore to its original path/);
+  assert.match(agentTasksPageSource, /restored to its original path/);
   assert.match(agentTasksPageSource, /Recovery restore impact/);
   assert.match(agentTasksPageSource, /nothing is overwritten and the recovery item remains available/);
 });
