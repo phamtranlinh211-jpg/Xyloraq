@@ -79,6 +79,14 @@ function formatExecutionResult(toolName: string, resultJson: string): string {
   }
 }
 
+function hasLostTerminalSession(detail: AgentTaskDetail | null): boolean {
+  return detail?.toolExecutions.some((execution) =>
+    execution.toolName.startsWith("terminal.")
+    && typeof execution.errorMessage === "string"
+    && /terminal session no longer exists|terminal session was not found|session.*app may have restarted|process exited/i.test(execution.errorMessage),
+  ) ?? false;
+}
+
 interface AgentChatPanelProps {
   taskId: string | null;
   runtimeReady: boolean;
@@ -319,6 +327,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const hasComputerActivity = scanning || screenPreview !== null || aiFocus !== null
     || (detail?.toolExecutions.some((execution) => execution.toolName.startsWith("computer.")) ?? false)
     || (detail?.approvals.some((approval) => approval.toolName.startsWith("computer.")) ?? false);
+  const terminalSessionLost = hasLostTerminalSession(detail);
   return (
     <section className="agent-chat-panel" aria-label="Agent activity" aria-live="polite">
       <div className="agent-chat-panel-heading">
@@ -328,13 +337,18 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       {!detail ? <div className="agent-chat-progress"><LoaderCircle size={14} className="spin" /> Loading task activity…</div> : <>
         <div className="agent-chat-task-title">{detail.task.title}</div>
         <div className="agent-chat-progress">{run?.message ?? detail.task.status}{run ? ` · Turn ${run.currentTurn}/${run.maxActions}` : ""}</div>
+        {terminalSessionLost && <div className="agent-chat-recovery-notice" role="alert">
+          <strong>Terminal session was lost</strong>
+          <p>The PowerShell process no longer exists, usually because Xyloraq restarted or the process exited. Previous command input will not be replayed automatically.</p>
+          <p>Review the task output, then use <strong>Continue Agent</strong> to let Agent request a fresh task-scoped terminal session if it is still needed.</p>
+        </div>}
         <ol className="agent-chat-steps">
           {detail.steps.map((step) => <li key={step.id} data-status={step.status}>
             <span>{step.status === "completed" ? <Check size={13} /> : <span className="agent-step-dot" />}</span>
             <span><strong>{step.title}</strong>{step.description && <small>{step.description}</small>}</span>
           </li>)}
         </ol>
-        {terminalOutput && <div className="agent-chat-terminal-stream"><div><strong>Terminal · live output</strong><button type="button" onClick={() => setTerminalOutput("")}>Clear</button></div><pre>{terminalOutput}</pre></div>}
+        {terminalOutput && <div className="agent-chat-terminal-stream"><div><strong>Terminal · live output</strong><button type="button" aria-label="Clear terminal output" onClick={() => setTerminalOutput("")}>Clear</button></div><pre aria-label="Terminal output" tabIndex={0}>{terminalOutput}</pre></div>}
         {detail.toolExecutions.length > 0 && <div className="agent-chat-tools">
           {detail.toolExecutions.slice(-8).map((execution) => <div key={execution.id}>
             <code>{execution.toolName}</code><span>{execution.status}</span>
