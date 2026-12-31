@@ -1611,15 +1611,23 @@ describe("Xyloraq desktop shell", () => {
       await resultCard.waitForDisplayed();
       assert.match(await resultCard.getText(), /Input dispatched/);
       let mouseRuntime = await invokeNativeCommand("computer_get_mouse_runtime_status", {});
+      await browser.waitUntil(async () => {
+        mouseRuntime = await invokeNativeCommand("computer_get_mouse_runtime_status", {});
+        return mouseRuntime.running
+          && mouseRuntime.active === 0
+          && mouseRuntime.queued === 0
+          && mouseRuntime.completed >= 1
+          && mouseRuntime.lastCompletedJobId !== null;
+      }, {
+        timeout: 5_000,
+        timeoutMsg: "The approved input did not settle into a completed Mouse Runtime job.",
+      });
       assert.equal(mouseRuntime.running, true, "An explicitly approved native input should start the independent Mouse Runtime worker.");
       assert.equal(mouseRuntime.active, 0, "The runtime should report no active job after the approved action resolves.");
       assert.equal(mouseRuntime.queued, 0);
       assert.ok(mouseRuntime.completed >= 1, "The runtime should record the completed, approved input job.");
       assert.ok(mouseRuntime.lastCompletedJobId, "The runtime should expose the completed job identifier.");
-      await browser.waitUntil(async () => {
-        const worker = await $(".computer-runtime-live");
-        return worker.isExisting() && worker.isDisplayed();
-      }, {
+      await browser.waitUntil(async () => await $(".computer-runtime-live").isDisplayed(), {
         timeout: 5_000,
         timeoutMsg: "The Computer Control page did not reflect the live Mouse Runtime worker.",
       });
