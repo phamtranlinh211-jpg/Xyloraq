@@ -1644,8 +1644,8 @@ pub(crate) async fn agent_observe_desktop(
                     )?;
                     ensure_capture_topology_current(&screen)?;
                     let _ = app_handle.emit("xyloraq-agent-screen-preview", serde_json::json!({
-                        "taskId": task_id,
-                        "dataUrl": screen.data_url,
+                        "taskId": task_id.clone(),
+                        "dataUrl": screen.data_url.clone(),
                         "capturedAt": screen.captured_at,
                         "width": screen.width,
                         "height": screen.height,
@@ -1818,6 +1818,7 @@ pub(crate) async fn agent_observe_desktop(
                     dispatch_gate,
                     agent_observations,
                     task_id,
+                    app_handle,
                     expected_generation,
                 );
                 Err("Agent Computer Control is available only in the Windows desktop build.".to_string())
