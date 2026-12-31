@@ -1720,7 +1720,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
   requireCheck(chatWorkspace.includes('onAgentSend(value)')
     && chatWorkspace.includes('<AgentChatPanel'),
     'Agent prompts must enter the native Agent lifecycle and render activity inside Chat.');
-  requireCheck(chatWorkspace.indexOf('className="agent-chat-timeline"') > chatWorkspace.indexOf('className="chat-scroll"')
+  requireCheck(chatWorkspace.indexOf('className="agent-chat-timeline"') > chatWorkspace.indexOf('chat-scroll')
     && chatWorkspace.indexOf('className="agent-chat-timeline"') < chatWorkspace.indexOf('className="composer-zone"'),
     'Agent activity must be rendered inside the scrollable Chat message timeline, before the composer.');
   requireCheck(chatWorkspace.includes('setAgentTaskIds')
