@@ -59,9 +59,10 @@ export function validateConversationManagement(source) {
 
   requireCheck(source.navigation.includes("navigationRequestRef = useRef(0)") && source.navigation.includes("const navigationRequest = ++navigationRequestRef.current"), "Conversation navigation must allocate a monotonically increasing request identity.");
   requireCheck(source.navigation.includes("if (navigationRequest !== navigationRequestRef.current) return;"), "Stale conversation navigation responses must not commit state.");
-  const refreshIndex = source.navigation.indexOf("await refreshConversations();");
-  const refreshGuardIndex = source.navigation.indexOf("if (navigationRequest !== navigationRequestRef.current) return;", refreshIndex);
-  const activeIdIndex = source.navigation.indexOf("setActiveConversationId(conversation.id);", refreshIndex);
+  const createIndex = source.navigation.indexOf('invokeTyped(invoke, "create_conversation"');
+  const createGuardIndex = source.navigation.indexOf("if (navigationRequest !== navigationRequestRef.current) return;", createIndex);
+  const activeIdIndex = source.navigation.indexOf("setActiveConversationId(conversation.id);", createIndex);
+  requireCheck(createIndex >= 0 && createGuardIndex > createIndex && activeIdIndex > createGuardIndex, "New Chat must recheck navigation identity after creation before committing its active ID.");
   requireCheck(refreshIndex >= 0 && refreshGuardIndex > refreshIndex && activeIdIndex > refreshGuardIndex, "New Chat must recheck navigation identity after asynchronous sidebar refresh before committing its active ID.");
 
   requireCheck(source.app.includes("handleTogglePinConversation") && source.app.includes("handleArchiveConversation"), "App must connect pin and archive handlers.");
@@ -160,7 +161,7 @@ if (process.argv.includes("--self-test")) {
       "Pinned conversations", "Archived conversations",
       'disabled title="Local conversations do not have a working shareable deep link yet."',
     ].join("\n"),
-    navigation: "navigationRequestRef = useRef(0); const navigationRequest = ++navigationRequestRef.current; if (navigationRequest !== navigationRequestRef.current) return; await refreshConversations(); if (navigationRequest !== navigationRequestRef.current) return; setActiveConversationId(conversation.id);",
+    navigation: 'navigationRequestRef = useRef(0); const navigationRequest = ++navigationRequestRef.current; invokeTyped(invoke, "create_conversation"); if (navigationRequest !== navigationRequestRef.current) return; setActiveConversationId(conversation.id);',
     app: "handleTogglePinConversation handleArchiveConversation handleToggleConversationLock handleMoveConversation handleShareConversation handleDeleteConversation",
     chat: "conversationReadOnly disabled={conversationReadOnly}",
     e2e: [
