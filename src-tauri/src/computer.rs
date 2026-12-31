@@ -1531,6 +1531,36 @@ pub(crate) async fn agent_observe_desktop(
                                 "y": click_y
                             })
                         });
+                        let value_target = if item.enabled
+                            && !name.trim().is_empty()
+                            && control_type.eq_ignore_ascii_case("edit")
+                            && item.right > item.left
+                            && item.bottom > item.top
+                        {
+                            let target = AgentClickTarget {
+                                name: name.clone(),
+                                control_type: control_type.clone(),
+                                left: item.left,
+                                top: item.top,
+                                right: item.right,
+                                bottom: item.bottom,
+                            };
+                            observed_controls.push(AgentObservedControl {
+                                target: target.clone(),
+                                click_x: 0,
+                                click_y: 0,
+                            });
+                            Some(serde_json::json!({
+                                "name": target.name,
+                                "controlType": target.control_type,
+                                "left": target.left,
+                                "top": target.top,
+                                "right": target.right,
+                                "bottom": target.bottom
+                            }))
+                        } else {
+                            None
+                        };
                         let invoke_target = click_target.as_ref().map(|_| serde_json::json!({
                             "name": name.clone(),
                             "controlType": control_type.clone(),
@@ -1551,7 +1581,8 @@ pub(crate) async fn agent_observe_desktop(
                             },
                             "enabled": item.enabled,
                             "clickTarget": click_target,
-                            "invokeTarget": invoke_target
+                            "invokeTarget": invoke_target,
+                            "valueTarget": value_target
                         }));
                     }
 
