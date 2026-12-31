@@ -413,34 +413,60 @@ export default function App() {
       showToast("Create or select a project before using Agent. Agent tools are scoped to a project.");
       return null;
     }
-    if (!activeConversationId) {
-      showToast("Create a conversation first, then send the Agent task again.");
-      return null;
-    }
     const model = models.find((item) => item.key === selectedModel);
     if (!model) {
       showToast("Select a connected model before using Agent.");
       return null;
     }
+    let taskId: string | null = null;
     try {
+      let conversationId = activeConversationId;
+      if (!conversationId) {
+        const conversation = await invokeTyped(invoke, "create_conversation", { projectId: activeProjectId });
+        conversationId = conversation.id;
+        setActiveConversationId(conversationId);
+      }
       const task = await invokeTyped(invoke, "create_agent_task", {
         projectId: activeProjectId,
-        conversationId: activeConversationId,
+        conversationId,
         title: goal.trim().slice(0, 160),
         goal: goal.trim(),
         mode: "agent",
       });
-      await invokeTyped(invoke, "generate_agent_plan", {
-        taskId: task.id, provider: model.provider, accountId: model.accountId, model: model.id,
+      taskId = task.id;
+      const messageId = `user-agent-${globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)}`;
+      const createdAt = Date.now();
+      await invokeTyped(invoke, "save_message", {
+        input: {
+          id: messageId,
+          conversationId,
+          role: "user",
+          content: goal.trim(),
+          status: "complete",
+          model: selectedModel,
+          createdAt,
+        },
       });
-      const run = await invokeTyped(invoke, "start_agent_run", {
-        taskId: task.id, provider: model.provider, accountId: model.accountId, model: model.id,
-      });
-      showToast(`Agent started · ${run.maxActions} action limit. Activity will appear in this conversation.`);
-      return task.id;
+      setMessages((current) => [...current, {
+        id: messageId, role: "user", content: goal.trim(), createdAt, status: "complete",
+      }]);
+      const conversationList = await refreshConversations();
+      setConversations(conversationList);
+      try {
+        await invokeTyped(invoke, "generate_agent_plan", {
+          taskId, provider: model.provider, accountId: model.accountId, model: model.id,
+        });
+        const run = await invokeTyped(invoke, "start_agent_run", {
+          taskId, provider: model.provider, accountId: model.accountId, model: model.id,
+        });
+        showToast(`Agent started · ${run.maxActions} action limit. Activity will appear in this conversation.`);
+      } catch (error) {
+        showToast("The task was saved, but Agent could not start its plan/run: " + errorText(error));
+      }
+      return taskId;
     } catch (error) {
-      showToast("Could not start Agent: " + errorText(error));
-      return null;
+      showToast((taskId ? "The Agent task was created, but " : "Could not create Agent task: ") + errorText(error));
+      return taskId;
     }
   };
   const handleSendMessage = (message: string, model: string) => {
