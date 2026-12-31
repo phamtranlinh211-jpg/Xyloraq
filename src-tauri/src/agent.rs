@@ -3901,13 +3901,17 @@ pub(crate) async fn execute_project_tool_for_database(
                             observation.screen.width,
                             observation.screen.height,
                         )?;
-                        (observation, Some(json!({
+                        let guest_captured_at = observation.captured_at;
+                        let guest_width = observation.screen.width;
+                        let guest_height = observation.screen.height;
+                        let guest_control = json!({
                             "guestObservationId": observation_id,
-                            "guestObservationCapturedAt": observation.captured_at,
-                            "guestWidth": observation.screen.width,
-                            "guestHeight": observation.screen.height,
+                            "guestObservationCapturedAt": guest_captured_at,
+                            "guestWidth": guest_width,
+                            "guestHeight": guest_height,
                             "guestInputProvider": "isolated-qemu"
-                        })))
+                        });
+                        (observation, Some(guest_control))
                     } else {
                         (crate::computer::agent_capture_desktop_for_vision(
                             computer_state, diagnostics, &execution.task_id, envelope.control_generation
