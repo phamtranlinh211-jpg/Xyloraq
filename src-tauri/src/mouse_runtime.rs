@@ -15,7 +15,6 @@ const RUNTIME_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 struct RuntimeJob {
     id: u64,
-    cancelled: Arc<AtomicBool>,
     operation: Box<dyn FnOnce() + Send + 'static>,
 }
 
@@ -143,7 +142,6 @@ impl MouseRuntime {
         let metrics = Arc::clone(&self.metrics);
         let job = RuntimeJob {
             id: job_id,
-            cancelled,
             operation: Box::new(move || {
                 metrics.queued.fetch_sub(1, Ordering::SeqCst);
                 let result = if cancellation_token.load(Ordering::SeqCst) {
@@ -239,6 +237,7 @@ impl MouseRuntime {
             .submission_gate
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
+        self.cancel_pending();
         self.metrics.stopping.store(true, Ordering::SeqCst);
     }
 }
@@ -246,6 +245,22 @@ impl MouseRuntime {
 impl Drop for MouseRuntime {
     fn drop(&mut self) {
         self.shutdown();
+    }
+}
+
+fn run_cancelled_job(job: RuntimeJob, metrics: &RuntimeMetrics) {
+    metrics.active.fetch_add(1, Ordering::SeqCst);
+    metrics.active_job_id.store(job.id, Ordering::SeqCst);
+    (job.operation)();
+    metrics.active_job_id.store(0, Ordering::SeqCst);
+    metrics.active.fetch_sub(1, Ordering::SeqCst);
+    metrics.completed.fetch_add(1, Ordering::SeqCst);
+    metrics.last_completed_job_id.store(job.id, Ordering::SeqCst);
+}
+
+fn drain_cancelled_jobs(receiver: &Receiver<RuntimeJob>, metrics: &RuntimeMetrics) {
+    while let Ok(job) = receiver.try_recv() {
+        run_cancelled_job(job, metrics);
     }
 }
 
@@ -258,6 +273,7 @@ fn worker_loop(
         if metrics.stopping.load(Ordering::SeqCst)
             || shutdown_latch.load(Ordering::SeqCst)
         {
+            drain_cancelled_jobs(&receiver, &metrics);
             break;
         }
         match receiver.recv_timeout(RUNTIME_POLL_INTERVAL) {
@@ -265,9 +281,8 @@ fn worker_loop(
                 if metrics.stopping.load(Ordering::SeqCst)
                     || shutdown_latch.load(Ordering::SeqCst)
                 {
-                    // Dropping the queued closure also drops its reply sender;
-                    // the awaiting caller receives a deterministic disconnect.
-                    metrics.queued.fetch_sub(1, Ordering::SeqCst);
+                    run_cancelled_job(job, &metrics);
+                    drain_cancelled_jobs(&receiver, &metrics);
                     break;
                 }
                 metrics.active.fetch_add(1, Ordering::SeqCst);
