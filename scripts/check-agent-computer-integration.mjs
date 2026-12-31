@@ -440,10 +440,17 @@ if (process.argv.includes("--self-test")) {
         '"button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink" | "text"',
       ),
     }],
-    ["approve click arguments without target and token checks in the UI", {
+    ["approve UIA invoke arguments without target and observation-token checks in the UI", {
       ...source,
       frontend: source.frontend.replace(
-        "isAgentComputerClickTarget(args.target)",
+        "isAgentComputerUiaTarget(args.target, false)",
+        "true",
+      ),
+    }],
+    ["approve UIA value entry without an observed Edit target in the UI", {
+      ...source,
+      frontend: source.frontend.replace(
+        "isAgentComputerUiaTarget(args.target, true)",
         "true",
       ),
     }],
