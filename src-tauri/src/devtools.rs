@@ -1,8 +1,9 @@
-//! Fixed, non-shell Git diagnostics and user-approved project checks.
+//! Fixed Git diagnostics and user-approved project checks, plus bounded Agent terminal execution.
 //!
-//! This module intentionally does not expose an arbitrary command/arguments API.
-//! Package scripts and build scripts execute project-controlled code, so they
-//! require a short-lived proposal that the UI must explicitly approve.
+//! The ordinary developer-check API remains an allowlist. The Agent-only terminal
+//! runner accepts a command string only after the Agent broker has persisted a
+//! per-command approval; it runs in the selected project root with bounded output,
+//! a hard timeout and Windows Job Object process-tree containment.
 
 use std::{
     collections::HashMap,
