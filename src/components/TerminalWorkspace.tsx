@@ -145,6 +145,7 @@ export default function TerminalWorkspace({
   const [checkBusy, setCheckBusy] = useState(false);
   const [result, setResult] = useState<DeveloperCommandResult | null>(null);
   const [resultBusy, setResultBusy] = useState<string | null>(null);
+  const [sessionRestoreBusy, setSessionRestoreBusy] = useState(false);
   const terminalHostRef = useRef<HTMLDivElement | null>(null);
   const approvalDialogRef = useRef<HTMLDivElement | null>(null);
   const approvalCancelRef = useRef<HTMLButtonElement | null>(null);
@@ -153,6 +154,8 @@ export default function TerminalWorkspace({
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
   const sessionIdRef = useRef<string | null>(null);
+  const renderedOutputOffsetRef = useRef(0);
+  const terminalEventListenerReadyRef = useRef<Promise<void>>(Promise.resolve());
   const pendingStartRef = useRef(false);
   const pendingEventsRef = useRef<Map<string, TerminalEvent[]>>(new Map());
   const inputQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -196,10 +199,30 @@ export default function TerminalWorkspace({
     sessionIdRef.current = session?.sessionId ?? null;
   }, [session]);
 
+  const appendSequencedOutput = useCallback((dataBase64: string, sequenceStart: number | null) => {
+    const terminal = terminalRef.current;
+    if (!terminal) return;
+    const bytes = decodeBase64(dataBase64);
+    if (sequenceStart === null) {
+      terminal.write(bytes);
+      renderedOutputOffsetRef.current += bytes.length;
+      return;
+    }
+    const currentOffset = renderedOutputOffsetRef.current;
+    const endOffset = sequenceStart + bytes.length;
+    if (endOffset <= currentOffset) return;
+    if (sequenceStart > currentOffset) {
+      terminal.writeln(`\r\n\x1b[33m[Terminal output gap: ${sequenceStart - currentOffset} bytes were not received.]\x1b[0m`);
+    }
+    const skipBytes = Math.max(0, currentOffset - sequenceStart);
+    if (skipBytes < bytes.length) terminal.write(bytes.subarray(skipBytes));
+    renderedOutputOffsetRef.current = Math.max(currentOffset, endOffset);
+  }, []);
+
   const handleTerminalEvent = useCallback((event: TerminalEvent) => {
     const terminal = terminalRef.current;
     if (event.eventType === "output" && event.dataBase64) {
-      terminal?.write(decodeBase64(event.dataBase64));
+      appendSequencedOutput(event.dataBase64, event.sequenceStart);
       return;
     }
     if (event.eventType === "warning" || event.eventType === "readError") {
@@ -212,7 +235,7 @@ export default function TerminalWorkspace({
         ? { ...current, status: event.message ?? "exited" }
         : current);
     }
-  }, []);
+  }, [appendSequencedOutput]);
 
   useEffect(() => {
     let disposed = false;
@@ -247,6 +270,10 @@ export default function TerminalWorkspace({
 
     let unlisten: (() => void) | undefined;
     let observer: ResizeObserver | undefined;
+    let resolveListenerReady: (() => void) | null = null;
+    terminalEventListenerReadyRef.current = new Promise<void>((resolve) => {
+      resolveListenerReady = resolve;
+    });
     void listen<TerminalEvent>("terminal-event", ({ payload }) => {
       const currentId = sessionIdRef.current;
       if (currentId === payload.sessionId) {
@@ -259,7 +286,11 @@ export default function TerminalWorkspace({
     }).then((stop) => {
       if (disposed) stop();
       else unlisten = stop;
-    }).catch((error: unknown) => onToast(`Terminal event listener failed: ${errorText(error)}`));
+      resolveListenerReady?.();
+    }).catch((error: unknown) => {
+      onToast(`Terminal event listener failed: ${errorText(error)}`);
+      resolveListenerReady?.();
+    });
 
     observer = new ResizeObserver(() => {
       if (disposed || !visibleRef.current) return;
@@ -289,6 +320,68 @@ export default function TerminalWorkspace({
       fitAddonRef.current = null;
     };
   }, [runtimeReady, handleTerminalEvent, onToast]);
+
+  useEffect(() => {
+    if (!runtimeReady || !selectedProjectId || sessionRunning) return;
+    let cancelled = false;
+    pendingStartRef.current = true;
+    pendingEventsRef.current.clear();
+    setSessionRestoreBusy(true);
+
+    const restoreSession = async () => {
+      try {
+        // Subscribe before listing/replaying so output produced during the
+        // snapshot request is queued and merged by byte sequence afterwards.
+        await terminalEventListenerReadyRef.current;
+        if (cancelled) return;
+        const sessions = await invokeTyped(invoke, "list_terminal_sessions", {});
+        if (cancelled) return;
+        const active = sessions
+          .filter((item) => item.projectId === selectedProjectId && item.status === "running")
+          .sort((left, right) => right.startedAt - left.startedAt);
+        const existing = active[0];
+        if (!existing) return;
+
+        const snapshot = await invokeTyped(invoke, "get_terminal_output_snapshot", {
+          sessionId: existing.sessionId,
+        });
+        if (cancelled) return;
+
+        sessionIdRef.current = existing.sessionId;
+        sessionRef.current = existing;
+        setSession(existing);
+        terminalRef.current?.clear();
+        terminalRef.current?.writeln(`\x1b[1;34mReconnected to ${existing.shell === "cmd" ? "Command Prompt" : "PowerShell"}\x1b[0m`);
+        terminalRef.current?.writeln(`\x1b[90mWorking directory: ${existing.workingDirectory}\x1b[0m`);
+        if (snapshot.truncated) {
+          terminalRef.current?.writeln("\x1b[33m[Earlier output omitted; only the latest 512 KiB is retained in memory.]\x1b[0m");
+        }
+        renderedOutputOffsetRef.current = snapshot.fromSequence;
+        if (snapshot.dataBase64) terminalRef.current?.write(decodeBase64(snapshot.dataBase64));
+        renderedOutputOffsetRef.current = snapshot.throughSequence;
+
+        const pending = pendingEventsRef.current.get(existing.sessionId) ?? [];
+        pendingEventsRef.current.clear();
+        pending.forEach(handleTerminalEvent);
+        onToast(`Reconnected to the running terminal for ${projects.find((project) => project.id === existing.projectId)?.name ?? "this project"}.`);
+      } catch (error) {
+        if (!cancelled) onToast(`Could not restore the existing terminal session: ${errorText(error)}`);
+      } finally {
+        if (!cancelled) {
+          pendingStartRef.current = false;
+          setSessionRestoreBusy(false);
+        }
+      }
+    };
+
+    void restoreSession();
+    return () => {
+      cancelled = true;
+      pendingStartRef.current = false;
+      pendingEventsRef.current.clear();
+      setSessionRestoreBusy(false);
+    };
+  }, [runtimeReady, selectedProjectId, sessionRunning, invoke, handleTerminalEvent, onToast, projects]);
 
   useEffect(() => {
     if (terminalRef.current) {
@@ -343,22 +436,27 @@ export default function TerminalWorkspace({
   }, [selectedProjectId, refreshChecks]);
 
   async function changeProject(projectId: string) {
-    setSelectedProjectId(projectId);
-    if (projectId) {
-      try {
-        await onSelectProject(projectId);
-      } catch (error) {
-        onToast(`Could not switch project: ${errorText(error)}`);
-      }
+    const previousProjectId = selectedProjectId;
+    if (!projectId) {
+      setSelectedProjectId("");
+      return;
+    }
+    try {
+      await onSelectProject(projectId);
+      setSelectedProjectId(projectId);
+    } catch (error) {
+      setSelectedProjectId(previousProjectId);
+      onToast(`Could not switch project: ${errorText(error)}`);
     }
   }
 
   async function startSession() {
-    if (!selectedProjectId || sessionBusy || sessionRunning || !runtimeReady) return;
+    if (!selectedProjectId || sessionBusy || sessionRestoreBusy || sessionRunning || !runtimeReady) return;
     setSessionBusy(true);
     setResult(null);
     setProposal(null);
     pendingStartRef.current = true;
+    renderedOutputOffsetRef.current = 0;
     terminalRef.current?.clear();
     terminalRef.current?.writeln(`\x1b[90mStarting ${shell === "powershell" ? "PowerShell" : "Command Prompt"}...\x1b[0m`);
     try {
@@ -419,6 +517,7 @@ export default function TerminalWorkspace({
       await invokeTyped(invoke, "close_terminal_session", { sessionId: current.sessionId });
       sessionIdRef.current = null;
       sessionRef.current = null;
+      renderedOutputOffsetRef.current = 0;
       setSession(null);
       terminalRef.current?.clear();
       terminalRef.current?.writeln("Terminal session closed. Start a new session when ready.");
@@ -524,7 +623,7 @@ export default function TerminalWorkspace({
           <input value={workingDirectory} onChange={(event: ChangeEvent<HTMLInputElement>) => setWorkingDirectory(event.target.value)} placeholder="Project root (optional)" disabled={sessionRunning} />
         </label>
         {!sessionRunning ? (
-          <button className="primary-button terminal-start-button" type="button" onClick={() => void startSession()} disabled={!runtimeReady || !selectedProjectId || sessionBusy}>
+          <button className="primary-button terminal-start-button" type="button" onClick={() => void startSession()} disabled={!runtimeReady || !selectedProjectId || sessionBusy || sessionRestoreBusy}>
             {sessionBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />} Start terminal
           </button>
         ) : (
