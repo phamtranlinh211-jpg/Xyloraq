@@ -54,10 +54,10 @@ function formatExecutionResult(toolName: string, resultJson: string): string {
       return [
         typeof result.situation === "string" ? result.situation : "Desktop vision analysis completed.",
         typeof result.visible_app === "string" ? "Visible app: " + result.visible_app : "",
-        controls.length ? "Relevant controls:\\n" + controls.slice(0, 20).map((item) => "• " + String(item.name ?? "Control")).join("\\n") : "",
+        controls.length ? "Relevant controls:\n" + controls.slice(0, 20).map((item) => "• " + String(item.name ?? "Control")).join("\n") : "",
         typeof result.suggested_next_step === "string" ? "Suggested next step: " + result.suggested_next_step : "",
-        uncertainties.length ? "Uncertainty:\\n" + uncertainties.slice(0, 8).join("\\n") : "",
-      ].filter(Boolean).join("\\n\\n");
+        uncertainties.length ? "Uncertainty:\n" + uncertainties.slice(0, 8).join("\n") : "",
+      ].filter(Boolean).join("\n\n");
     }
     if (toolName === "terminal.run_command") {
       const stdout = typeof result.stdout === "string" ? result.stdout : "";
