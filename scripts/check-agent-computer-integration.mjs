@@ -405,11 +405,11 @@ if (process.argv.includes("--self-test")) {
         "",
       ),
     }],
-    ["reuse a click after consuming its observation", {
+    ["leak raw mouse coordinates in an Agent observation", {
       ...source,
       computer: source.computer.replace(
-        "observations.remove(task_id);",
-        "observations.get(task_id);",
+        '"invokeTarget": invoke_target',
+        '"clickTarget": { "x": click_x, "y": click_y }, "invokeTarget": invoke_target',
       ),
     }],
     ["accept a replayed observation ID", {
