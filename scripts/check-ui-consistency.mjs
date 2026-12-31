@@ -2611,7 +2611,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   fixture.nativeLib = 'cancel_agent_vision_requests';
   fixture.agentChatPanel = 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder() terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent Start follow-up in Agent';
   fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
-  fixture.agentChatPanel += ' Start follow-up in Agent';
+  fixture.agentChatPanel += ' detail.approvals.some((approval) => approval.status === "pending") ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
   const validFixtureErrors = validateUiConsistency(fixture);
   if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);
   let rejectedFixtures = 0;
