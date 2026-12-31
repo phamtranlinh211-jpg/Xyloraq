@@ -217,13 +217,14 @@ impl QmpSession {
         Ok(GuestFrame { width, height, png })
     }
 
-    fn click(&mut self, x: u32, y: u32, button: &str) -> Result<(), String> {
+    fn click(&mut self, x: u32, y: u32, button: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
         if !matches!(button, "left" | "right" | "middle") {
             return Err("Only left, right and middle guest mouse buttons are supported.".into());
         }
         // Refresh guest geometry immediately before dispatch; coordinates are
         // never interpreted in host screen space.
         let frame = self.capture_frame()?;
+        ensure_observed_geometry(&frame, expected_width, expected_height)?;
         if x >= frame.width || y >= frame.height {
             return Err("The requested point is outside the isolated guest display.".into());
         }
@@ -239,7 +240,7 @@ impl QmpSession {
         ])
     }
 
-    fn scroll(&mut self, x: u32, y: u32, delta_x: i32, delta_y: i32) -> Result<(), String> {
+    fn scroll(&mut self, x: u32, y: u32, delta_x: i32, delta_y: i32, expected_width: u32, expected_height: u32) -> Result<(), String> {
         if !(-10..=10).contains(&delta_x)
             || !(-10..=10).contains(&delta_y)
             || (delta_x == 0 && delta_y == 0)
@@ -247,6 +248,7 @@ impl QmpSession {
             return Err("Guest scroll must be between 1 and 10 wheel steps on either axis.".into());
         }
         let frame = self.capture_frame()?;
+        ensure_observed_geometry(&frame, expected_width, expected_height)?;
         if x >= frame.width || y >= frame.height {
             return Err("The requested scroll point is outside the isolated guest display.".into());
         }
@@ -303,6 +305,16 @@ impl QmpSession {
             }
         }
         self.send_key_events(events)
+    }
+
+    fn click_and_type(&mut self, x: u32, y: u32, value: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
+        self.click(x, y, "left", expected_width, expected_height)?;
+        self.type_text(value)
+    }
+
+    fn click_and_press_key(&mut self, x: u32, y: u32, key: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
+        self.click(x, y, "left", expected_width, expected_height)?;
+        self.press_key(key)
     }
 
     fn press_key(&mut self, key: &str) -> Result<(), String> {
@@ -450,7 +462,7 @@ impl QemuDesktopState {
         captured_at: i64,
         x: u32,
         y: u32,
-    ) -> Result<Arc<QemuDesktop>, String> {
+    ) -> Result<(Arc<QemuDesktop>, u32, u32), String> {
         // Always acquire the desktop lock before the observation lock. VM start,
         // stop and observation issuance follow the same lock order.
         let desktop = self
@@ -487,10 +499,10 @@ impl QemuDesktopState {
                 "The requested point is outside the observed isolated guest display.".into(),
             );
         }
-        observations
+        let item = observations
             .remove(observation_id)
             .ok_or_else(|| "The guest observation was already consumed.".to_string())?;
-        Ok(desktop)
+        Ok((desktop, item.width, item.height))
     }
 
     pub(crate) async fn click_for_task(
@@ -505,8 +517,8 @@ impl QemuDesktopState {
         if !matches!(button.as_str(), "left" | "right" | "middle") {
             return Err("Only left, right and middle guest mouse buttons are supported.".into());
         }
-        let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, &button))
+        let (desktop, width, height) = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, &button, width, height))
             .await
             .map_err(|error| format!("Isolated guest input worker failed: {error}"))?
     }
@@ -527,8 +539,8 @@ impl QemuDesktopState {
         {
             return Err("Guest scroll must be between 1 and 10 wheel steps on either axis.".into());
         }
-        let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || desktop.scroll(x, y, delta_x, delta_y))
+        let (desktop, width, height) = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || desktop.scroll(x, y, delta_x, delta_y, width, height))
             .await
             .map_err(|error| format!("Isolated guest scroll worker failed: {error}"))?
     }
@@ -550,11 +562,8 @@ impl QemuDesktopState {
         {
             return Err("Guest text input must contain 1–2000 supported ASCII characters. Unsupported characters were not sent.".into());
         }
-        let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || {
-            desktop.click(x, y, "left")?;
-            desktop.type_text(&value)
-        })
+        let (desktop, width, height) = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || desktop.click_and_type(x, y, &value, width, height))
         .await
         .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
     }
@@ -590,11 +599,8 @@ impl QemuDesktopState {
                     .into(),
             );
         }
-        let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
-        tauri::async_runtime::spawn_blocking(move || {
-            desktop.click(x, y, "left")?;
-            desktop.press_key(&key)
-        })
+        let (desktop, width, height) = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || desktop.click_and_press_key(x, y, &key, width, height))
         .await
         .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
     }
@@ -813,18 +819,32 @@ impl QemuDesktop {
             .capture_frame()
     }
 
-    pub(crate) fn click(&self, x: u32, y: u32, button: &str) -> Result<(), String> {
+    pub(crate) fn click(&self, x: u32, y: u32, button: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
         self.session
             .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
-            .click(x, y, button)
+            .click(x, y, button, expected_width, expected_height)
     }
 
-    pub(crate) fn scroll(&self, x: u32, y: u32, delta_x: i32, delta_y: i32) -> Result<(), String> {
+    pub(crate) fn scroll(&self, x: u32, y: u32, delta_x: i32, delta_y: i32, expected_width: u32, expected_height: u32) -> Result<(), String> {
         self.session
             .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
-            .scroll(x, y, delta_x, delta_y)
+            .scroll(x, y, delta_x, delta_y, expected_width, expected_height)
+    }
+
+    pub(crate) fn click_and_type(&self, x: u32, y: u32, value: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .click_and_type(x, y, value, expected_width, expected_height)
+    }
+
+    pub(crate) fn click_and_press_key(&self, x: u32, y: u32, key: &str, expected_width: u32, expected_height: u32) -> Result<(), String> {
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .click_and_press_key(x, y, key, expected_width, expected_height)
     }
 
     pub(crate) fn type_text(&self, value: &str) -> Result<(), String> {
@@ -854,6 +874,13 @@ impl QemuDesktop {
             session.shutdown();
         }
     }
+}
+
+fn ensure_observed_geometry(frame: &GuestFrame, expected_width: u32, expected_height: u32) -> Result<(), String> {
+    if frame.width != expected_width || frame.height != expected_height {
+        return Err("The isolated guest display resolution changed after observation. Capture a fresh guest screen before acting.".into());
+    }
+    Ok(())
 }
 
 fn key_event(qcode: &str, down: bool) -> Value {
