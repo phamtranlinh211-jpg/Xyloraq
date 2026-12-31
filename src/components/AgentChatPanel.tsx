@@ -360,7 +360,10 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         <div className="agent-chat-controls">
           <button type="button" disabled={busy || scanning || disabled} onClick={() => void scanDesktop()}>{scanning ? <LoaderCircle size={14} className="spin" /> : <ScanEye size={14} />} Scan screen</button>
           {detail.task.status === "paused" && <button type="button" disabled={busy || disabled} onClick={() => void resumeTask()}>Resume task</button>}
-          {!active && <button type="button" disabled={disabled} onClick={onFollowUp}><Play size={14} /> Start follow-up in Agent</button>}
+          {!active
+            && !detail.approvals.some((approval) => approval.status === "pending")
+            && !detail.toolExecutions.some((execution) => ["proposed", "awaiting_approval", "approved", "running", "unknown"].includes(execution.status))
+            && <button type="button" disabled={disabled} onClick={onFollowUp}><Play size={14} /> Start follow-up in Agent</button>}
           {!active && detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) && <button type="button" disabled={busy || disabled} onClick={() => void generatePlanAndStart()}><Play size={14} /> Generate plan &amp; run</button>}
           {!active && ["ready", "running"].includes(detail.task.status)
             && detail.steps.some((step) => ["pending", "running"].includes(step.status))
