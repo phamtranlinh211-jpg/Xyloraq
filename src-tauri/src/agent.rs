@@ -4506,7 +4506,7 @@ mod windows_noreplace {
     const FILE_ATTRIBUTE_TAG_INFO_CLASS: i32 = 9;
     const FILE_STANDARD_INFO_CLASS: i32 = 1;
     const FILE_ID_INFO_CLASS: i32 = 18;
-    const FILE_RENAME_INFO_CLASS: i32 = 3;
+    const FILE_RENAME_INFORMATION_CLASS: i32 = 10;
 
     const _: () = assert!(offset_of!(FileStandardInfo, directory) == 21);
     const _: () = assert!(size_of::<FileStandardInfo>() == 24);
@@ -4527,6 +4527,13 @@ mod windows_noreplace {
             ea_buffer: *const c_void,
             ea_length: u32,
         ) -> i32;
+        fn NtSetInformationFile(
+            file_handle: Handle,
+            io_status_block: *mut IoStatusBlock,
+            file_information: *const c_void,
+            length: u32,
+            file_information_class: i32,
+        ) -> i32;
         fn NtClose(handle: Handle) -> i32;
         fn RtlNtStatusToDosError(status: i32) -> u32;
     }
@@ -4537,12 +4544,6 @@ mod windows_noreplace {
             file: Handle,
             class: i32,
             information: *mut c_void,
-            size: u32,
-        ) -> i32;
-        fn SetFileInformationByHandle(
-            file: Handle,
-            class: i32,
-            information: *const c_void,
             size: u32,
         ) -> i32;
         fn GetLastError() -> u32;
@@ -4841,16 +4842,25 @@ mod windows_noreplace {
             file_name: wide_name,
         };
         let information_size = offset_of!(FileRenameInfo, file_name) + destination_wide.len() * 2;
-        let ok = unsafe {
-            SetFileInformationByHandle(
+        // Keep the destination relative to the already-validated parent handle.
+        // The Win32 wrapper rejects this rooted FILE_RENAME_INFORMATION form with
+        // ERROR_INVALID_PARAMETER on the Windows runner; the native API accepts
+        // the same documented structure and preserves the directory capability.
+        let mut io_status = IoStatusBlock {
+            status_or_pointer: 0,
+            information: 0,
+        };
+        let status = unsafe {
+            NtSetInformationFile(
                 source_handle.raw(),
-                FILE_RENAME_INFO_CLASS,
+                &mut io_status,
                 (&rename_info as *const FileRenameInfo).cast(),
                 information_size as u32,
+                FILE_RENAME_INFORMATION_CLASS,
             )
         };
-        if ok == 0 {
-            let code = unsafe { GetLastError() } as i32;
+        if status < 0 {
+            let code = unsafe { RtlNtStatusToDosError(status) } as i32;
             let error = io::Error::from_raw_os_error(code);
             if code == 80 || code == 183 {
                 return Err(
@@ -5204,6 +5214,19 @@ fn read_update_target(
     parent_dir: &Dir,
     file_name: &std::ffi::OsStr,
 ) -> Result<(Vec<u8>, Permissions), String> {
+    // Inspect the directory entry without following it so directories and
+    // reparse/symlink entries fail with a stable policy error on every target.
+    // Keep the no-follow open and handle metadata check below to close the race.
+    let entry_metadata = parent_dir.symlink_metadata(file_name).map_err(|error| {
+        format!("Could not inspect the existing project file without following symlinks: {error}")
+    })?;
+    if !entry_metadata.file_type().is_file() {
+        return Err(
+            "Only an existing regular file can be updated; symlinks and other filesystem entries are blocked."
+                .to_string(),
+        );
+    }
+
     let mut options = OpenOptions::new();
     options.read(true).follow(FollowSymlinks::No);
     let file = parent_dir.open_with(file_name, &options).map_err(|error| {
@@ -6227,6 +6250,8 @@ mod tests {
             "external writer",
             "the staged Agent replacement must not overwrite a concurrent external write"
         );
+        // The open root directory handle prevents workspace deletion on Windows.
+        drop(root_dir);
         assert!(
             fs::read_dir(&directory)
                 .unwrap()
@@ -6364,6 +6389,7 @@ mod tests {
                     .starts_with(".xyloraq-update-")),
             "rejected updates must not leave a staging file"
         );
+        drop(root_dir);
         fs::remove_dir_all(&directory).expect("temporary workspace should be removed");
     }
 
