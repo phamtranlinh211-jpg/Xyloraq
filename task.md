@@ -21,6 +21,8 @@
 - [x] Changed the Work mode menu so Plan and Agent no longer navigate to Tasks; they remain visibly unavailable until their inline Chat execution flows are implemented.
 - [x] Migrated the Terminal PTY and developer-check E2E journeys to call internal native services directly, without opening a Terminal page.
 - [x] Changed the Computer observation E2E to capture/scan the disposable target and cancel a pending action without dispatching mouse/keyboard input.
+- [x] Removed `computer.click` from the Agent capability catalog and added a native guard to both Agent clicks and legacy manual approvals: no synthetic mouse/keyboard input can reach the user's interactive desktop until an isolated input backend is registered. Screen capture/UI Automation observation remains available.
+- [x] Added native E2E coverage that confirms computer input approval is rejected while the isolated backend is unavailable, and that Emergency Stop clears the pending action.
 - [x] Added a Windows E2E contract for the Codex-style Add to chat menu and absence of standalone Terminal/Computer Control navigation.
 - [ ] Integrate Agent task creation/planning/run lifecycle directly into Chat message submission and render run events/approvals inline. The existing Agent Tasks page is a transitional management surface, not the target execution UX.
 - [ ] Migrate Terminal sessions/output/input into Agent tool execution surfaced inline in Chat; remove the standalone Terminal page implementation after migration. Terminal remains an internal capability, not a separate user-facing mode/page.
