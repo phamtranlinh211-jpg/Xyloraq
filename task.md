@@ -3885,3 +3885,17 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [ ] Add stricter prompt-size bounds/truncation for unusually verbose UI Automation labels and improve privacy review of non-password UI text before external provider transmission.
 - [ ] Add structured machine-readable analysis schema and explicit action proposal/review workflow. No AI-generated action is executed by this increment.
 - [ ] Windows manual acceptance, source-wide validation, tests and build remain deferred to the final comprehensive verification pass; none were run in this increment.
+
+
+## Phase 3.1 — Desktop vision analysis increment (31/12/2026)
+
+- [x] Added non-streaming image+text completion adapters for OpenAI, Gemini, Anthropic and OpenAI-compatible providers.
+- [x] Added account-routed vision completion using existing provider credentials and HTTP client.
+- [x] Added computer_analyze_desktop_vision: accepts only PNG/JPEG/WebP base64 data URLs, validates image size (9 MiB decoded), validates objective and UI tree bounds, and redacts password/hidden-value element labels.
+- [x] Prompt asks the model to cross-check screenshot pixels with accessibility metadata, distinguish direct visual observations from UI-tree labels, and return a JSON-shaped analysis with uncertainty and safety notes.
+- [x] Computer Control now filters to models explicitly advertising vision capability and submits the paired screenshot + UI tree to the selected model.
+- [!] Provider/model catalogs can advertise vision even where a particular deployment or compatible endpoint rejects image input; provider errors are surfaced without fallback to text-only analysis.
+- [ ] Validate structured JSON response at the backend and render typed fields rather than raw provider text.
+- [ ] Add cancellation support for in-flight vision requests and ensure Stop invalidates/aborts network work, not only stale UI publication.
+- [ ] Review screenshot size/encoding against actual Windows capture formats and add bounded downscaling when necessary.
+- [ ] Windows manual acceptance, tests, build and CI remain deferred to the final comprehensive verification pass; none were run in this increment.
