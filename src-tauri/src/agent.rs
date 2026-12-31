@@ -1377,6 +1377,7 @@ struct AgentComputerClickArgs {
     x: i32,
     y: i32,
     button: String,
+    observation_id: String,
     observation_captured_at: i64,
     target: crate::computer::AgentClickTarget,
 }
@@ -2191,7 +2192,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
         }),
         json!({
             "name": "computer.click",
-            "description": "Request one left or right click on an exact clickTarget returned by a previous approved computer.observe for this task. Include its observation capturedAt, exact name/controlType/bounds and approved center x/y. This pauses for explicit approval; Windows rechecks the exact enabled visible control immediately before input. No typing, keypress, scroll, drag or repeated action is available.",
+            "description": "Request one left or right click on an exact clickTarget returned by a previous approved computer.observe for this task. Include its observationId and capturedAt, exact name/controlType/bounds and approved center x/y. This pauses for explicit approval; Windows rechecks the exact enabled visible control immediately before input. No typing, keypress, scroll, drag or repeated action is available.",
             "requiresApproval": true,
             "inputSchema": {
                 "type":"object",
@@ -2199,6 +2200,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
                     "x":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
                     "y":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
                     "button":{"type":"string","enum":["left","right"]},
+                    "observationId":{"type":"string","minLength":36,"maxLength":36},
                     "observationCapturedAt":{"type":"integer","minimum":0},
                     "target":{
                         "type":"object",
@@ -2214,7 +2216,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
                         "additionalProperties":false
                     }
                 },
-                "required":["x","y","button","observationCapturedAt","target"],
+                "required":["x","y","button","observationId","observationCapturedAt","target"],
                 "additionalProperties":false
             }
         })
@@ -2449,6 +2451,7 @@ async fn propose_project_tool_with_pool(
                 state,
                 generation,
                 task_id,
+                &parsed.observation_id,
                 parsed.observation_captured_at,
                 parsed.x,
                 parsed.y,
@@ -2458,7 +2461,7 @@ async fn propose_project_tool_with_pool(
             (
                 true,
                 format!(
-                    "Approve one {} click on {} '{}' at ({}, {}) within bounds ({}, {})–({}, {}). The exact control must still be enabled and visible when Windows performs the click.",
+                    "Approve one {} click on {} '{}' at ({}, {}) within bounds ({}, {})–({}, {}). The observation ID is single-use and expires after 60 seconds; Windows must still find the exact enabled and visible control immediately before input.",
                     if parsed.button == "right" { "right" } else { "left" },
                     parsed.target.control_type,
                     parsed.target.name,
@@ -3247,6 +3250,7 @@ pub(crate) async fn execute_project_tool_for_database(
                     diagnostics,
                     envelope.control_generation,
                     &execution.task_id,
+                    &args.observation_id,
                     args.observation_captured_at,
                     args.x,
                     args.y,
@@ -7352,6 +7356,7 @@ mod tests {
             "x": -120,
             "y": 300,
             "button": "right",
+            "observationId": "01234567-89ab-cdef-0123-456789abcdef",
             "observationCapturedAt": 12345,
             "target": {
                 "name": "Save",
@@ -7387,6 +7392,7 @@ mod tests {
             "x": -120,
             "y": 300,
             "button": "left",
+            "observationId": "01234567-89ab-cdef-0123-456789abcdef",
             "observationCapturedAt": 12345,
             "target": {
                 "name": "Save",
