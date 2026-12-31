@@ -109,12 +109,14 @@ impl MouseRuntime {
                     worker_loop(receiver, worker_metrics, worker_shutdown_latch, worker_cancellations)
                 }));
                 if result.is_err() {
-                    if let Ok(mut jobs) = supervisor_cancellations.lock() {
-                        for token in jobs.values() {
-                            token.store(true, Ordering::SeqCst);
-                        }
-                        jobs.clear();
+                    let mut jobs = match supervisor_cancellations.lock() {
+                        Ok(jobs) => jobs,
+                        Err(poisoned) => poisoned.into_inner(),
+                    };
+                    for token in jobs.values() {
+                        token.store(true, Ordering::SeqCst);
                     }
+                    jobs.clear();
                     supervisor_metrics.queued.store(0, Ordering::SeqCst);
                     supervisor_metrics.active.store(0, Ordering::SeqCst);
                     supervisor_metrics.active_job_id.store(0, Ordering::SeqCst);
