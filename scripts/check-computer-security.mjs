@@ -40,11 +40,6 @@ function validate(source) {
     "struct PendingAction",
   );
 
-  const runtimeStop = section(
-    source.computer,
-    "fn computer_control_is_inactive(",
-    "struct PendingAction",
-  );
   const tokenReader = section(
     source.computer,
     "fn token_integrity_level(",
