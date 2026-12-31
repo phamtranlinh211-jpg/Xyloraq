@@ -31,7 +31,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const prompt = section(agent, 'fn build_agent_tool_prompt(', '\nasync fn reset_agent_turn_claim(');
   const proposeTurn = section(agent, 'pub async fn generate_agent_tool_proposal(', '\nfn build_agent_plan_prompt(');
   const complete = section(agent, 'async fn complete_agent_prompt(', '\nfn build_agent_tool_prompt(');
-  const catalog = section(agent, 'fn workspace_tool_catalog_for_permissions(', '\nasync fn propose_project_tool_with_pool(');
+  const catalog = section(agent, 'fn workspace_tool_catalog_for_permissions(', '\nfn computer_agent_tool_catalog(');
   const updateTool = section(catalog, '"name": "workspace.update_file"', '\n        }));');
   const mcpCatalog = section(mcp, 'pub(crate) async fn agent_tool_catalog(', 'pub(crate) async fn validate_agent_tool_call(');
   const permissionUpdate = section(agent, 'async fn save_project_permissions_for_pool(', '\n#[tauri::command]\npub async fn set_project_permissions(');
@@ -55,7 +55,8 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   const approvalHandler = section(ui, 'async function resolveApproval(', '\n  if (!runtimeReady)');
   const e2eSource = read('tests/e2e/desktop-shell.e2e.mjs');
   const readmeAgentSection = section(readme, '## 6B. Run the Agent with bounded workspace tools', '\n## 7. Data, privacy and security');
-  const approvalPanel = section(ui, '{selectedTask.approvals.some((approval) => approval.status === "pending")', '\n            {selectedTask.steps.length > 0');
+  const approvalPanel = section(ui, '<section className="task-approval-section">', '\n            <section className="task-steps-section">');
+  const approvalFormatter = section(ui, 'function formatApprovalArguments(', '\nfunction isComputerApprovalEnvelopeValid(');
 
   requireCheck(parser.length > 0 && has(parser, 'MAX_TOOL_DECISION_BYTES: usize = 64 * 1024'),
     'Tool decision parsing must enforce a 64 KiB response cap.');
@@ -110,14 +111,14 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
   requireCheck(has(updateTool, '"requiresApproval": true')
     && has(updateTool, 'expectedSha256')
     && has(updateTool, 'maxLength":524288')
-    && has(catalog, 'MAX_UPDATE_FILE_BYTES'),
+    && has(agent, 'const MAX_UPDATE_FILE_BYTES: usize = 512 * 1024;'),
   'The existing-file update tool itself must be write-catalog-only, explicitly approved, hash-guarded and size-bounded.');
   requireCheck(has(updateProposal, 'if !permissions.write_access')
     && has(updateProposal, 'validate_sha256(&parsed.expected_sha256)?;')
     && has(updateProposal, 'parsed.content.len() > MAX_UPDATE_FILE_BYTES'),
   'Existing-file updates must independently require write permission, a valid expected hash and the configured content limit.');
-  requireCheck(has(permissionUpdate, "e.tool_name IN ('workspace.create_file', 'workspace.update_file')")
-    && has(permissionUpdate, "e.tool_name NOT IN ('workspace.create_file', 'workspace.update_file')")
+  requireCheck(has(permissionUpdate, "e.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry')")
+    && has(permissionUpdate, "e.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry')")
     && has(agent, 'running_existing_file_update_blocks_write_permission_revocation'),
   'A running existing-file update must hold write permission until its outcome is finalized.');
   requireCheck(has(catalog, 'if permissions.read_access') && has(catalog, 'if permissions.write_access')
@@ -269,7 +270,8 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(e2eSource, 'updateResult.previousSha256')
     && has(e2eSource, 'updateResult.sha256'),
   'The desktop E2E suite must approve, execute and verify one hash-guarded replacement of an existing file.');
-  requireCheck(has(approvalPanel, 'approval.argumentsJson')
+  requireCheck(has(approvalPanel, 'formatApprovalArguments(approval)')
+    && has(approvalFormatter, 'approval.argumentsJson')
     && has(approvalPanel, 'getWorkspaceUpdatePreview')
     && has(approvalPanel, 'buildWorkspaceTextDiff')
     && has(approvalPanel, 'MAX_FILE_APPROVAL_PREVIEW_CHARS')
