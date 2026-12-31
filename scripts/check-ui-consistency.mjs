@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, workModeMenu, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture, nativeComputer, nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, workModeMenu, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture, nativeComputer, nativeLib, agentChatPanel, nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
   const errors = [];
   const mcpCancelTitle = 'cancels the MCP process consent dialog without starting a server';
   const mcpCancelStart = wdioE2eSpec.indexOf(`it("${mcpCancelTitle}"`);
@@ -1727,8 +1727,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatWorkspace.includes('tasks.filter((task) => task.conversationId === agent.conversationId)')
     && chatWorkspace.includes('agentTaskIds.map((taskId)'),
     'Chat must restore and retain every Agent task associated with the current conversation instead of replacing older task activity.');
-  requireCheck(source.nativeAgent.includes('Conversation continuity context from previous Agent tasks')
-    && source.nativeAgent.includes('GROUP_CONCAT(s.title'),
+  requireCheck(nativeAgent.includes('Conversation continuity context from previous Agent tasks')
+    && nativeAgent.includes('GROUP_CONCAT(s.title'),
     'Follow-up Agent plans must receive bounded outcomes from earlier tasks in the same conversation.');
   requireCheck(chatWorkspace.includes('aria-label="Add to chat"')
     && chatWorkspace.includes('popover-heading" role="presentation">Add to chat</div>')
@@ -1739,44 +1739,44 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatWorkspace.includes('Project context:')
     && chatWorkspace.includes('onNavigate("projects")'),
     'The composer must expose the current project context as a separate Codex-style toolbar selector.');
-  requireCheck(source.nativeAgent.includes('"name": "computer.invoke_control"')
-    && source.nativeAgent.includes('"name": "computer.set_value"')
-    && source.nativeAgent.includes('No pointer movement or synthetic mouse/keyboard input')
-    && !source.nativeAgent.includes('"name": "computer.click"'),
+  requireCheck(nativeAgent.includes('"name": "computer.invoke_control"')
+    && nativeAgent.includes('"name": "computer.set_value"')
+    && nativeAgent.includes('No pointer movement or synthetic mouse/keyboard input')
+    && !nativeAgent.includes('"name": "computer.click"'),
     'Agent Computer Control must expose approval-gated pointer-free UI Automation invoke/value actions, not synthetic clicks.');
-  requireCheck(source.nativeAgent.includes('"name": "computer.analyze_screen"')
-    && source.nativeAgent.includes('PRIVACY: Capture the current desktop screenshot')
-    && source.nativeAgent.includes('"requiresApproval": true'),
+  requireCheck(nativeAgent.includes('"name": "computer.analyze_screen"')
+    && nativeAgent.includes('PRIVACY: Capture the current desktop screenshot')
+    && nativeAgent.includes('"requiresApproval": true'),
     'Agent screenshot analysis must require explicit approval and disclose that visible desktop content is sent to the selected provider.');
-  requireCheck(source.nativeAgent.includes("e.tool_name NOT IN ('computer.analyze_screen', 'terminal.create_session'")
-    && source.nativeLib.includes('cancel_agent_vision_requests')
-    && source.nativeAgent.includes('cancel_agent_vision_requests(&provider_state'),
+  requireCheck(nativeAgent.includes("e.tool_name NOT IN ('computer.analyze_screen', 'terminal.create_session'")
+    && nativeLib.includes('cancel_agent_vision_requests')
+    && nativeAgent.includes('cancel_agent_vision_requests(&provider_state'),
     'Stopping an Agent task must cancel in-flight desktop vision requests while preserving the guard against interrupting other running tools.');
-  requireCheck(source.nativeComputer.includes('agent_capture_desktop_for_vision')
-    && source.nativeAgent.includes('analyze_agent_desktop_vision')
-    && source.nativeProviders.includes('complete_vision_text_for_account')
-    && source.agentChatPanel.includes('xyloraq-agent-screen-preview'),
+  requireCheck(nativeComputer.includes('agent_capture_desktop_for_vision')
+    && nativeAgent.includes('analyze_agent_desktop_vision')
+    && nativeProviders.includes('complete_vision_text_for_account')
+    && agentChatPanel.includes('xyloraq-agent-screen-preview'),
     'Approved Agent vision scans must capture, analyze and preview the same task-scoped desktop image without persisting pixels in the tool journal.');
-  requireCheck(source.nativeComputer.includes('fn invoke_ui_automation_control_impl')
-    && source.nativeComputer.includes('UIInvokePattern')
-    && source.nativeComputer.includes('UITogglePattern')
-    && source.nativeComputer.includes('UISelectionItemPattern')
-    && source.nativeComputer.includes('UIValuePattern')
-    && source.nativeComputer.includes('set_ui_automation_value_impl')
-    && source.nativeComputer.includes('"syntheticInputDispatched": false')
-    && source.nativeComputer.includes('independent_uia_invoke_requires_the_exact_fresh_unique_observed_control')
-    && source.nativeComputer.includes('independent_uia_value_entry_requires_a_fresh_unique_edit_target'),
+  requireCheck(nativeComputer.includes('fn invoke_ui_automation_control_impl')
+    && nativeComputer.includes('UIInvokePattern')
+    && nativeComputer.includes('UITogglePattern')
+    && nativeComputer.includes('UISelectionItemPattern')
+    && nativeComputer.includes('UIValuePattern')
+    && nativeComputer.includes('set_ui_automation_value_impl')
+    && nativeComputer.includes('"syntheticInputDispatched": false')
+    && nativeComputer.includes('independent_uia_invoke_requires_the_exact_fresh_unique_observed_control')
+    && nativeComputer.includes('independent_uia_value_entry_requires_a_fresh_unique_edit_target'),
     'Independent Computer Control must use exact fresh UIA targets and must not inject mouse or keyboard input.');
-  requireCheck(source.nativeAgent.includes('xyloraq-agent-control-focus')
-    && source.nativeComputer.includes('xyloraq-agent-screen-preview')
-    && source.agentChatPanel.includes('xyloraq-agent-control-focus')
-    && source.agentChatPanel.includes('agent-chat-focus-overlay')
-    && source.agentChatPanel.includes('physical pointer unchanged'),
+  requireCheck(nativeAgent.includes('xyloraq-agent-control-focus')
+    && nativeComputer.includes('xyloraq-agent-screen-preview')
+    && agentChatPanel.includes('xyloraq-agent-control-focus')
+    && agentChatPanel.includes('agent-chat-focus-overlay')
+    && agentChatPanel.includes('physical pointer unchanged'),
     "The AI focus marker must be a separate visual-only overlay over the captured screen and must never be represented as the user's physical pointer.");
-  requireCheck(source.nativeAgent.includes('"name": "terminal.create_session"')
-    && source.nativeAgent.includes('"name": "terminal.write_input"')
-    && source.nativeAgent.includes('"name": "terminal.read_output"')
-    && source.nativeAgent.includes('"requiresApproval": true'),
+  requireCheck(nativeAgent.includes('"name": "terminal.create_session"')
+    && nativeAgent.includes('"name": "terminal.write_input"')
+    && nativeAgent.includes('"name": "terminal.read_output"')
+    && nativeAgent.includes('"requiresApproval": true'),
     'Agent must expose task-scoped interactive PTY creation and approval-gated shell input.');
   requireCheck(source.nativeTerminal.includes('agent_task_id')
     && source.nativeTerminal.includes('create_agent_terminal_session')
@@ -1785,15 +1785,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && source.nativeTerminal.includes('xyloraq-agent-terminal')
     && source.nativeTerminal.includes('stop_agent_task_sessions'),
     'Agent PTY sessions must be task-owned, replayable, streamed and stopped with their task.');
-  requireCheck(source.agentChatPanel.includes('formatApprovalDetails')
-    && source.agentChatPanel.includes('terminal.write_input')
-    && source.agentChatPanel.includes('xyloraq-agent-terminal')
-    && source.agentChatPanel.includes('Scan screen')
-    && source.agentChatPanel.includes('screenScanConsent'),
+  requireCheck(agentChatPanel.includes('formatApprovalDetails')
+    && agentChatPanel.includes('terminal.write_input')
+    && agentChatPanel.includes('xyloraq-agent-terminal')
+    && agentChatPanel.includes('Scan screen')
+    && agentChatPanel.includes('screenScanConsent'),
     'Chat must show approved PTY input, stream terminal output inline and require consent before desktop vision scans.');
-  requireCheck(source.agentChatPanel.includes('terminalStreamsRef')
-    && source.agentChatPanel.includes('payload.sequenceStart < stream.sequence')
-    && source.agentChatPanel.includes('new TextDecoder()'),
+  requireCheck(agentChatPanel.includes('terminalStreamsRef')
+    && agentChatPanel.includes('payload.sequenceStart < stream.sequence')
+    && agentChatPanel.includes('new TextDecoder()'),
     'Agent PTY output streaming must preserve UTF-8 boundaries and deduplicate/reconcile sequence gaps.');
   return errors;
 }
