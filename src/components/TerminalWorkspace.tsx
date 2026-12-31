@@ -138,6 +138,7 @@ export default function TerminalWorkspace({
     }
   }, [terminalPanelHeight]);
   const [session, setSession] = useState<TerminalSessionInfo | null>(null);
+  const [terminalSessions, setTerminalSessions] = useState<TerminalSessionInfo[]>([]);
   const [sessionBusy, setSessionBusy] = useState(false);
   const [checks, setChecks] = useState<AvailableProjectCheck[]>([]);
   const [checksBusy, setChecksBusy] = useState(false);
@@ -232,9 +233,13 @@ export default function TerminalWorkspace({
     }
     if (event.eventType === "exit") {
       terminal?.writeln(`\r\n\x1b[90m[Session ${event.message ?? "ended"}${event.exitCode === null ? "" : ` · exit ${event.exitCode}`} ]\x1b[0m`);
+      const nextStatus = event.message ?? "exited";
       setSession((current) => current?.sessionId === event.sessionId
-        ? { ...current, status: event.message ?? "exited" }
+        ? { ...current, status: nextStatus }
         : current);
+      setTerminalSessions((current) => current.map((item) => item.sessionId === event.sessionId
+        ? { ...item, status: nextStatus }
+        : item));
     }
   }, [appendSequencedOutput]);
 
@@ -348,7 +353,8 @@ export default function TerminalWorkspace({
         const candidates = sessions
           .filter((item) => item.projectId === selectedProjectId)
           .sort((left, right) => right.startedAt - left.startedAt);
-        const existing = candidates[0];
+        setTerminalSessions(candidates);
+        const existing = candidates.find((item) => item.status === "running") ?? candidates[0];
         if (!existing) return;
 
         const snapshot = await invokeTyped(invoke, "get_terminal_output_snapshot", {
@@ -483,6 +489,7 @@ export default function TerminalWorkspace({
         sessionRef.current = null;
         sessionIdRef.current = null;
         setSession(null);
+        setTerminalSessions((current) => current.filter((item) => item.sessionId !== previous.sessionId));
       }
       const info = await invokeTyped(invoke, "create_terminal_session", {
         request: {
@@ -497,6 +504,10 @@ export default function TerminalWorkspace({
       sessionIdRef.current = info.sessionId;
       sessionRef.current = info;
       setSession(info);
+      setTerminalSessions((current) => [
+        info,
+        ...current.filter((item) => item.sessionId !== info.sessionId),
+      ].sort((left, right) => right.startedAt - left.startedAt).slice(0, 12));
       pendingStartRef.current = false;
       const pending = pendingEventsRef.current.get(info.sessionId) ?? [];
       pendingEventsRef.current.clear();
@@ -519,6 +530,9 @@ export default function TerminalWorkspace({
     setSessionBusy(true);
     try {
       await invokeTyped(invoke, "stop_terminal_session", { sessionId: current.sessionId });
+      setTerminalSessions((items) => items.map((item) => item.sessionId === current.sessionId
+        ? { ...item, status: "stopping" }
+        : item));
       terminalRef.current?.writeln("\r\n\x1b[33mStop requested...\x1b[0m");
     } catch (error) {
       onToast(`Could not stop terminal: ${errorText(error)}`);
@@ -532,6 +546,7 @@ export default function TerminalWorkspace({
     if (!current || current.status === "running") return;
     try {
       await invokeTyped(invoke, "close_terminal_session", { sessionId: current.sessionId });
+      setTerminalSessions((items) => items.filter((item) => item.sessionId !== current.sessionId));
       sessionIdRef.current = null;
       sessionRef.current = null;
       renderedOutputOffsetRef.current = 0;
@@ -540,6 +555,53 @@ export default function TerminalWorkspace({
       terminalRef.current?.writeln("Terminal session closed. Start a new session when ready.");
     } catch (error) {
       onToast(`Could not close terminal session: ${errorText(error)}`);
+    }
+  }
+
+  async function switchSession(target: TerminalSessionInfo) {
+    if (target.sessionId === sessionRef.current?.sessionId || sessionBusy || sessionRestoreBusy) return;
+    setSessionRestoreBusy(true);
+    pendingStartRef.current = true;
+    pendingEventsRef.current.clear();
+    try {
+      await terminalEventListenerReadyRef.current;
+      const allSessions = await invokeTyped(invoke, "list_terminal_sessions", {});
+      const freshTarget = allSessions.find((item) => item.sessionId === target.sessionId);
+      if (!freshTarget) throw new Error("The selected terminal session is no longer retained.");
+      const snapshot = await invokeTyped(invoke, "get_terminal_output_snapshot", {
+        sessionId: freshTarget.sessionId,
+      });
+
+      setTerminalSessions(allSessions
+        .filter((item) => item.projectId === freshTarget.projectId)
+        .sort((left, right) => right.startedAt - left.startedAt));
+      terminalRef.current?.clear();
+      terminalRef.current?.writeln(`\x1b[1;34m${freshTarget.shell === "cmd" ? "Command Prompt" : "PowerShell"} · ${freshTarget.status}[0m`);
+      terminalRef.current?.writeln(`\x1b[90mWorking directory: ${freshTarget.workingDirectory}[0m`);
+      if (snapshot.truncated) {
+        terminalRef.current?.writeln("\x1b[33m[Earlier output omitted; only the latest 512 KiB is retained in memory.]\x1b[0m");
+      }
+      renderedOutputOffsetRef.current = snapshot.fromSequence;
+      if (snapshot.dataBase64) terminalRef.current?.write(decodeBase64(snapshot.dataBase64));
+      renderedOutputOffsetRef.current = snapshot.throughSequence;
+
+      sessionRef.current = freshTarget;
+      setSession(freshTarget);
+      // Events for this session may have arrived while its snapshot was being
+      // fetched. Drain them before routing new live output directly to xterm.
+      while (pendingEventsRef.current.has(freshTarget.sessionId)) {
+        const pending = pendingEventsRef.current.get(freshTarget.sessionId) ?? [];
+        pendingEventsRef.current.delete(freshTarget.sessionId);
+        pending.forEach(handleTerminalEvent);
+      }
+      pendingEventsRef.current.clear();
+      sessionIdRef.current = freshTarget.sessionId;
+      terminalRef.current?.focus();
+    } catch (error) {
+      onToast(`Could not switch terminal session: ${errorText(error)}`);
+    } finally {
+      pendingStartRef.current = false;
+      setSessionRestoreBusy(false);
     }
   }
 
@@ -639,19 +701,40 @@ export default function TerminalWorkspace({
           <span>Subfolder</span>
           <input value={workingDirectory} onChange={(event: ChangeEvent<HTMLInputElement>) => setWorkingDirectory(event.target.value)} placeholder="Project root (optional)" disabled={sessionRunning} />
         </label>
-        {!sessionRunning ? (
-          <button className="primary-button terminal-start-button" type="button" onClick={() => void startSession()} disabled={!runtimeReady || !selectedProjectId || sessionBusy || sessionRestoreBusy}>
-            {sessionBusy || sessionRestoreBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />} {sessionRestoreBusy ? "Reconnecting..." : "Start terminal"}
-          </button>
-        ) : (
-          <button className="danger-button terminal-start-button" type="button" onClick={() => void stopSession()} disabled={sessionBusy}>
-            {sessionBusy ? <LoaderCircle size={14} className="spin" /> : <CircleStop size={14} />} Stop
+        <button className="primary-button terminal-start-button" type="button" onClick={() => void startSession()} disabled={!runtimeReady || !selectedProjectId || sessionBusy || sessionRestoreBusy || terminalSessions.filter((item) => item.status === "running").length >= 3}>
+          {sessionBusy || sessionRestoreBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />}
+          {sessionRestoreBusy ? "Reconnecting..." : sessionRunning ? "New terminal" : terminalSessions.some((item) => item.status === "running") ? "Start another" : "Start terminal"}
+        </button>
+        {sessionRunning && (
+          <button className="danger-button terminal-start-button" type="button" onClick={() => void stopSession()} disabled={sessionBusy || sessionRestoreBusy}>
+            {sessionBusy ? <LoaderCircle size={14} className="spin" /> : <CircleStop size={14} />} Stop current
           </button>
         )}
         {session && !sessionRunning && (
-          <button className="secondary-button" type="button" onClick={() => void closeSession()}><X size={13} /> Close</button>
+          <button className="secondary-button" type="button" onClick={() => void closeSession()} disabled={sessionRestoreBusy}><X size={13} /> Close current</button>
         )}
       </div>
+      {terminalSessions.length > 0 && (
+        <div className="terminal-session-tabs" role="group" aria-label="Terminal sessions for selected project">
+          {terminalSessions.map((item) => (
+            <button
+              key={item.sessionId}
+              type="button"
+              className={`terminal-session-tab ${session?.sessionId === item.sessionId ? "active" : ""}`}
+              onClick={() => void switchSession(item)}
+              disabled={sessionBusy || sessionRestoreBusy || session?.sessionId === item.sessionId}
+              title={`${item.workingDirectory} · PID ${item.processId}`}
+              aria-pressed={session?.sessionId === item.sessionId}
+            >
+              <span className={`terminal-session-indicator ${item.status === "running" ? "running" : ""}`} aria-hidden="true" />
+              <span className="terminal-session-tab-copy">
+                <strong>{item.shell === "cmd" ? "Command Prompt" : "PowerShell"}</strong>
+                <small>PID {item.processId} · {item.status}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="terminal-warning">
         <ShieldAlert size={15} />
