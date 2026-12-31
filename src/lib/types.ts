@@ -5,9 +5,7 @@ export type Page =
   | "plugins"
   | "accounts"
   | "settings"
-  | "tasks"
-  | "computer"
-  | "terminal";
+  | "tasks";
 
 export type WorkMode = "Ask" | "Plan" | "Agent" | "Goal";
 
