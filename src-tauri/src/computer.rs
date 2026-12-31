@@ -1527,7 +1527,7 @@ pub async fn computer_approve_action(
                             expected_generation,
                             &dispatch_gate,
                             None,
-                        
+                        )
                     })
                 })
                 .await
