@@ -193,6 +193,7 @@ function validate(source) {
       && clickBroker.includes("Some(&target)")
       && clickRole.includes("control_type.trim().to_ascii_lowercase()")
       && clickRole.includes('"button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink"')
+      && !clickRole.includes('"text"')
       && source.computer.includes("fn agent_click_button_is_supported(")
       && source.computer.includes('matches!(button, "left" | "right")')
       && source.computer.includes("fn validate_observed_agent_click(")
