@@ -1517,3 +1517,7 @@
   .computer-viewer-dialog, .computer-viewer-tool, .computer-viewer-pick-tool, .computer-viewer-close, .computer-viewer-icon-tool { border: 1px solid ButtonText; }
   .computer-viewer-marker { outline: 1px solid CanvasText; }
 }
+
+.computer-viewer-marker.keyboard-point { width: 17px; height: 17px; color: #22c55e; border-style: dotted; box-shadow: 0 0 0 2px rgba(34,197,94,.82), 0 2px 9px rgba(0,0,0,.45); }
+.keyboard-point-dot { background: #22c55e; }
+.computer-viewer-stage:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 2px; }
