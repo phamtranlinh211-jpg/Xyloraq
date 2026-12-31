@@ -232,7 +232,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     const observationEpoch = observationEpochRef.current;
     try {
       const next = await invoke("computer_capture_screen", { expectedGeneration: status.generation });
-      if (observationEpoch === observationEpochRef.current) setCapture(next);
+      if (observationEpoch === observationEpochRef.current) { setCapture(next); setAnalysisResult(""); }
     } catch (error) {
       if (observationEpoch === observationEpochRef.current) onToast(`Screen capture failed: ${errorMessage(error)}`);
     } finally {
@@ -246,7 +246,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     const observationEpoch = observationEpochRef.current;
     try {
       const next = await invoke("computer_inspect_ui_tree", { expectedGeneration: status.generation });
-      if (observationEpoch === observationEpochRef.current) setTree(next);
+      if (observationEpoch === observationEpochRef.current) { setTree(next); setAnalysisResult(""); }
     } catch (error) {
       if (observationEpoch === observationEpochRef.current) onToast(`UI inspection failed: ${errorMessage(error)}`);
     } finally {
@@ -268,6 +268,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
       // under one native-operation lease and share a single observation epoch.
       setCapture(observation.screen);
       setTree(observation.uiTree);
+      setAnalysisResult("");
       setLastResult(null);
       onToast(`Desktop observed: ${observation.screen.width}×${observation.screen.height}px, ${observation.uiTree.itemCount} UI elements.`);
     } catch (error) {
