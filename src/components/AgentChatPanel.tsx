@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Check, CircleStop, LoaderCircle, ScanEye, ShieldCheck } from "lucide-react";
+import { Check, CircleStop, LoaderCircle, Play, ScanEye, ShieldCheck } from "lucide-react";
 import { invokeTyped } from "../lib/tauriCommands";
 import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/agentTypes";
 import { errorText } from "../lib/errorText";
@@ -103,6 +103,37 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     } finally { setScanning(false); setScreenScanConsent(false); }
   }
 
+  async function continueAgent() {
+    if (!detail || busy) return;
+    const model = models.find((item) => item.key === selectedModel);
+    if (!model) { onToast("Select a connected model before continuing Agent."); return; }
+    setBusy(true);
+    try {
+      const started = await invokeTyped(invoke, "start_agent_run", {
+        taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
+      });
+      setRun({
+        id: started.runId, taskId: detail.task.id, status: started.status,
+        currentTurn: 0, actionsCompleted: 0, maxActions: started.maxActions,
+        message: "Agent run continued.", updatedAt: Date.now(),
+      });
+    } catch (error) {
+      onToast("Could not continue Agent: " + errorText(error));
+      await refresh(detail.task.id).catch(() => undefined);
+    } finally { setBusy(false); }
+  }
+
+  async function resumeTask() {
+    if (!detail || busy) return;
+    setBusy(true);
+    try {
+      await invokeTyped(invoke, "update_agent_task_action", { taskId: detail.task.id, action: "resume" });
+      await refresh(detail.task.id);
+    } catch (error) {
+      onToast("Could not resume Agent task: " + errorText(error));
+    } finally { setBusy(false); }
+  }
+
   async function stopAgent() {
     if (!taskId || busy) return;
     setBusy(true);
@@ -160,6 +191,12 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         <label className="agent-chat-screen-consent"><input type="checkbox" checked={screenScanConsent} onChange={(event) => setScreenScanConsent(event.target.checked)} disabled={scanning || disabled} /> I understand that the captured screen image and visible UI context will be sent to the selected AI provider for analysis.</label>
         <div className="agent-chat-controls">
           <button type="button" disabled={busy || scanning || disabled} onClick={() => void scanDesktop()}>{scanning ? <LoaderCircle size={14} className="spin" /> : <ScanEye size={14} />} Scan screen</button>
+          {detail.task.status === "paused" && <button type="button" disabled={busy || disabled} onClick={() => void resumeTask()}>Resume task</button>}
+          {!active && ["ready", "running"].includes(detail.task.status)
+            && detail.steps.some((step) => ["pending", "running"].includes(step.status))
+            && !detail.approvals.some((approval) => approval.status === "pending")
+            && !detail.toolExecutions.some((execution) => ["proposed", "awaiting_approval", "approved", "running", "unknown"].includes(execution.status))
+            && <button type="button" disabled={busy || disabled} onClick={() => void continueAgent()}><Play size={14} /> Continue Agent</button>}
           <button type="button" disabled={busy || disabled || !active} onClick={() => void stopAgent()}><CircleStop size={14} /> Stop Agent</button>
         </div>
       </>}
