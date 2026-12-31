@@ -325,7 +325,7 @@ if (process.argv.includes("--self-test")) {
     ["remove explicit approval from guest input tools", {
       ...source,
       agent: source.agent.replace(
-        /("name": "computer\\.guest_type_text",[\\s\\S]*?"requiresApproval": )true/,
+        /("name": "computer.guest_type_text",[\s\S]*?"requiresApproval": )true/,
         "$1false",
       ),
     }],
