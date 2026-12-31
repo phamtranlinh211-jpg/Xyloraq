@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, workModeMenu, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture, nativeComputer, nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, projectActions, searchPaletteActionsHook, workModeMenu, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal, nativeAgent, nativeProviders, nativeDevtools, providerE2eFixture, nativeComputer, nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
   const errors = [];
   const mcpCancelTitle = 'cancels the MCP process consent dialog without starting a server';
   const mcpCancelStart = wdioE2eSpec.indexOf(`it("${mcpCancelTitle}"`);
@@ -331,7 +331,11 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !sidebar.includes('page: "terminal"')
     && !chatWorkspace.includes('onNavigate("computer")')
     && !chatWorkspace.includes('onNavigate("terminal")')
-    && !app.includes('openProjectInTerminal'),
+    && !app.includes('openProjectInTerminal')
+    && !projectActions.includes('openProjectInTerminal')
+    && !searchPaletteActionsHook.includes('Open Terminal')
+    && !searchPaletteActionsHook.includes('Open Computer Control')
+    && !searchPaletteActionsHook.includes('openProjectInTerminal'),
     'Terminal and Computer Control must not be separate pages or composer destinations; their runtime services are internal to Chat Agent.');
 
   requireCheck((app.match(/versionLabel=\{runtimeInfo\?\.appVersion \?\? "([^"]+)"\}/g) ?? []).length === 1
