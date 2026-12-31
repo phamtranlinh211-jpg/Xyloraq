@@ -28,6 +28,7 @@ pub struct MouseRuntimeSnapshot {
     pub completed: u64,
     pub rejected: u64,
     pub cancelled: u64,
+    pub queued_job_ids: Vec<u64>,
     pub active_job_id: Option<u64>,
     pub last_completed_job_id: Option<u64>,
     pub last_submitted_job_id: Option<u64>,
@@ -43,6 +44,7 @@ impl MouseRuntimeSnapshot {
             completed: 0,
             rejected: 0,
             cancelled: 0,
+            queued_job_ids: Vec::new(),
             active_job_id: None,
             last_completed_job_id: None,
             last_submitted_job_id: None,
@@ -214,6 +216,14 @@ impl MouseRuntime {
             completed: self.metrics.completed.load(Ordering::SeqCst),
             rejected: self.metrics.rejected.load(Ordering::SeqCst),
             cancelled: self.metrics.cancelled.load(Ordering::SeqCst),
+            queued_job_ids: {
+                let mut ids = match self.job_cancellations.lock() {
+                    Ok(jobs) => jobs.keys().copied().collect::<Vec<_>>(),
+                    Err(poisoned) => poisoned.into_inner().keys().copied().collect::<Vec<_>>(),
+                };
+                ids.sort_unstable();
+                ids
+            },
             active_job_id: match self.metrics.active_job_id.load(Ordering::SeqCst) {
                 0 => None,
                 id => Some(id),
@@ -227,6 +237,22 @@ impl MouseRuntime {
                 id => Some(id),
             },
         }
+    }
+
+    /// Cancel one job only while it is still queued. Once the worker removes
+    /// its token, the job has crossed the dispatch boundary and cannot be
+    /// interrupted through this API.
+    pub fn cancel_job(&self, job_id: u64) -> bool {
+        if job_id == 0 {
+            return false;
+        }
+        let jobs = match self.job_cancellations.lock() {
+            Ok(jobs) => jobs,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        jobs.get(&job_id)
+            .map(|token| !token.swap(true, Ordering::SeqCst))
+            .unwrap_or(false)
     }
 
     /// Mark every not-yet-dispatched job for cancellation. The worker checks
