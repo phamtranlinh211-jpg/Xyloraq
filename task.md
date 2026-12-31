@@ -27,6 +27,7 @@ This section supersedes older status statements below when they conflict. Histor
 - [x] Computer Control fails closed for unknown password-state/visibility, restricts Agent clicks to a fresh approved observation, rechecks UI control/foreground window and integrity level before dispatch, and invalidates queued work on stop/shutdown.
 - [x] Mouse Runtime has a bounded single-consumer queue and cancellation gate; Terminal uses a Windows Job Object with kill-on-close and bounded output/session lifetimes.
 - [x] MCP child processes use `env_clear`, an allowlisted system environment plus explicitly stored variables, and `kill_on_drop`; provider secrets use the OS credential store with rollback paths.
+- [x] Startup recovery is performed after database migrations and before the native database pool is exposed; backup/restore validates SQLite integrity, foreign keys and migration checksums, and retains rollback validation/quarantine paths. MCP separately reconciles interrupted approvals/tool calls and does not replay uncertain calls.
 - [!] These are source findings, not proof against Windows races, reparse-point edge cases, runtime deadlocks or process-tree behavior. No new source defect is claimed from this pass.
 
 ### Audit execution order
