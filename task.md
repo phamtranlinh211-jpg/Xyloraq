@@ -3882,7 +3882,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added IPC typing and a Computer Control UI flow to select a configured provider account/model, enter an inspection objective, and display the advisory analysis.
 - [x] Added stale-observation/control-epoch checks so an analysis response from an older observation or stopped control session is not published.
 - [!] Current analysis is intentionally UI-tree-only. The screenshot is not sent to the model; pixel/vision analysis and model-specific image request support remain unimplemented.
-- [ ] Add stricter prompt-size bounds/truncation for unusually verbose UI Automation labels and improve privacy review of non-password UI text before external provider transmission.
+- [x] Bound UI Automation label/class/automation-ID lengths before prompt construction and reject snapshots whose final vision prompt exceeds 40,000 characters. The UI explicitly warns that non-password control labels may contain personal information and should be reviewed before external transmission.
 - [x] Add structured machine-readable analysis schema and explicit click-only action proposal/review workflow. No AI-generated action is executed automatically.
 - [ ] Windows manual acceptance, source-wide validation, tests and build remain deferred to the final comprehensive verification pass; none were run in this increment.
 
