@@ -568,8 +568,27 @@ impl QemuDesktopState {
         y: u32,
         key: String,
     ) -> Result<(), String> {
-        if !matches!(key.as_str(), "enter" | "tab" | "escape" | "backspace" | "delete" | "up" | "down" | "left" | "right" | "home" | "end" | "pageup" | "pagedown" | "space") {
-            return Err("Unsupported guest key. Capture the guest screen again and choose a supported key.".into());
+        if !matches!(
+            key.as_str(),
+            "enter"
+                | "tab"
+                | "escape"
+                | "backspace"
+                | "delete"
+                | "up"
+                | "down"
+                | "left"
+                | "right"
+                | "home"
+                | "end"
+                | "pageup"
+                | "pagedown"
+                | "space"
+        ) {
+            return Err(
+                "Unsupported guest key. Capture the guest screen again and choose a supported key."
+                    .into(),
+            );
         }
         let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
         tauri::async_runtime::spawn_blocking(move || {
