@@ -1727,6 +1727,20 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'The composer plus menu must be a Codex-style Add to chat menu without standalone Terminal or Computer Control actions.');
   requireCheck(chatWorkspace.includes('Change project context'),
     'The Add to chat menu must expose the project context action used to scope Agent tools.');
+  requireCheck(source.nativeAgent.includes('"name": "terminal.run_command"')
+    && source.nativeAgent.includes('"requiresApproval": true')
+    && source.nativeAgent.includes('"timeoutSeconds"')
+    && source.nativeAgent.includes('| "terminal.run_command"'),
+    'Agent terminal commands must be catalogued as approval-gated, bounded, write-permission-scoped tools.');
+  requireCheck(source.nativeDevtools.includes('run_agent_terminal_command')
+    && source.nativeDevtools.includes('ProjectCheckJob::attach')
+    && source.nativeDevtools.includes('JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE'),
+    'Agent terminal execution must use the bounded runner and Windows Job Object containment.');
+  requireCheck(source.agentChatPanel.includes('formatApprovalDetails')
+    && source.agentChatPanel.includes('terminal.run_command')
+    && source.agentChatPanel.includes('Scan screen')
+    && source.agentChatPanel.includes('screenScanConsent'),
+    'Chat must show exact terminal commands before approval and require consent before desktop vision scans.');
   return errors;
 }
 
@@ -1740,7 +1754,8 @@ if (process.argv.includes('--self-test')) {
     nativeTerminal: 'fn shell_command(shell: &str) { "powershell"; "cmd"; "Unsupported shell. Choose PowerShell or Command Prompt." } ProcessGuard::attach(child.as_ref()); pub async fn stop_terminal_session(); pub fn close_terminal_session(); track_async("terminal", "session_start"); track_async("terminal", "session_stop"); const MAX_REPLAY_OUTPUT_BYTES: usize = 512 * 1024; struct TerminalOutputChunk; while self.retained_bytes > MAX_REPLAY_OUTPUT_BYTES; pub fn get_terminal_output_snapshot(); sequence_start: Some(sequence_start); fn terminal_output_history_replays_a_bounded_tail_with_byte_sequences();',
     nativeAgent: 'if approval.status != "pending"; This approval has already been decided.; A partial file may remain; UPDATE tool_executions SET status = \'unknown\'; status IN (\'proposed\', \'awaiting_approval\', \'approved\'); unknown_tool_outcomes; pending_approvals_cancelled; unstarted_actions_cancelled;',
     nativeProviders: 'pub async fn fetch_account_models; .timeout(common::bounded_page_limit()); pub fn bounded_page_limit() { Duration::from_secs(40) }; ProviderErrorKind::Timeout; pub async fn stream_chat; common::consume_sse; assistant-stream-delta;',
-    nativeDevtools: 'fn git_diagnostic_args(operation: &str); "status", "--short", "--branch"; "diff", "--no-ext-diff", "--no-textconv"; "log", "-8"; pub async fn prepare_project_check; pub async fn run_prepared_project_check; .remove(&proposal_id); PROPOSAL_LIFETIME_SECONDS;',
+    nativeDevtools: 'fn git_diagnostic_args(operation: &str); "status", "--short", "--branch"; "diff", "--no-ext-diff", "--no-textconv"; "log", "-8"; pub async fn prepare_project_check; pub async fn run_prepared_project_check; .remove(&proposal_id); PROPOSAL_LIFETIME_SECONDS; run_agent_terminal_command; ProjectCheckJob::attach; JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;',
+    agentChatPanel: 'formatApprovalDetails terminal.run_command Scan screen screenScanConsent',
     providerE2eFixture: 'export async function createProviderMockServer(); /v1/models; /v1/chat/completions; 45_000; text/event-stream; Bearer ${API_KEY}; modelMode = "timeout"; data: [DONE];',
     nativeComputer: 'pub async fn computer_capture_screen; pub async fn computer_inspect_ui_tree; pub fn computer_emergency_stop; fn take_pending_action; dispatch_gate; MAX_SCREEN_PIXELS;',
     nativeWorkspace: 'track_async("database", "backup"; track_async("database", "backup_verify"; track_async("database", "restore_stage"; track_async("database", "restore_cancel";',
@@ -2592,6 +2607,7 @@ const errors = validateUiConsistency({
   computerTargetFixture: read('tests/fixtures/computer-control-target.ps1'),
   windowsFileDialogFixture: read('tests/fixtures/complete-windows-file-dialog.ps1'),
   agentTasksPage: read('src/components/AgentTasksPage.tsx'),
+  agentChatPanel: read('src/components/AgentChatPanel.tsx'),
   agentJournal: read('src/lib/agentJournal.ts'),
   computerControl: read('src/components/ComputerControlPanel.tsx'),
   projectPermissionPanel: read('src/components/ProjectPermissionPanel.tsx'),
