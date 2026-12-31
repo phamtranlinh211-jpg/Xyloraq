@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invokeTyped, type TauriCommandMap, type TauriCommandName } from "../lib/tauriCommands";
-import type { ComputerActionInput, ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
+import type { ComputerActionInput, ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, MouseRuntimeSnapshot, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
 import PageHeading from "./PageHeading";
 import Tooltip from "./Tooltip";
 import type { FormEvent } from "react";
@@ -66,6 +66,7 @@ function errorMessage(error: unknown): string {
 
 export default function ComputerControlPanel({ runtimeReady, onToast }: ComputerControlPanelProps) {
   const [status, setStatus] = useState<ComputerStatus | null>(null);
+  const [mouseRuntime, setMouseRuntime] = useState<MouseRuntimeSnapshot | null>(null);
   const [capture, setCapture] = useState<ScreenCapture | null>(null);
   const [tree, setTree] = useState<UiTreeSnapshot | null>(null);
   const [busy, setBusy] = useState("");
@@ -153,6 +154,26 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
       .catch((error) => { if (active) onToast(`Could not load models: ${errorMessage(error)}`); });
     return () => { active = false; };
   }, [analysisAccountId, invoke, onToast, providerAccounts]);
+
+  useEffect(() => {
+    if (!runtimeReady) return;
+    let active = true;
+    const refreshRuntime = async () => {
+      try {
+        const snapshot = await invoke("computer_get_mouse_runtime_status", {});
+        if (active) setMouseRuntime(snapshot);
+      } catch {
+        // Runtime telemetry is advisory; a status polling failure must not
+        // interfere with the explicit Computer Control safety controls.
+      }
+    };
+    void refreshRuntime();
+    const timer = window.setInterval(() => void refreshRuntime(), 1200);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [invoke, runtimeReady]);
 
   useEffect(() => {
     void refreshStatus();
@@ -450,6 +471,15 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
         <div className="computer-safety-strip">
           <ShieldCheck size={15} />
           <span>F12 triggers emergency stop while the Xyloraq window is focused. This is an application hotkey, not a system-wide hotkey.</span>
+        </div>
+
+        <div className="computer-runtime-strip" role="status" aria-live="polite" aria-atomic="true">
+          <div><strong>Mouse runtime</strong><span className={mouseRuntime?.running ? "computer-runtime-live" : "computer-runtime-idle"}>{mouseRuntime?.running ? "Worker online" : "Worker stopped"}</span></div>
+          <span>Queue {mouseRuntime?.queued ?? 0}/{mouseRuntime?.queueCapacity ?? 16}</span>
+          <span>Active {mouseRuntime?.activeJobId ?? "—"}</span>
+          <span>Last done {mouseRuntime?.lastCompletedJobId ?? "—"}</span>
+          <span>Cancelled {mouseRuntime?.cancelled ?? 0}</span>
+          <span>Rejected {mouseRuntime?.rejected ?? 0}</span>
         </div>
 
         <div className="computer-work-grid">
