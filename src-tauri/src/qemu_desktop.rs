@@ -88,6 +88,8 @@ impl QmpSession {
             .arg("-drive")
             .arg(drive)
             .arg("-snapshot")
+            .arg("-nic")
+            .arg("none")
             .arg("-vga")
             .arg("std")
             .arg("-display")
@@ -215,6 +217,10 @@ impl QmpSession {
     }
 
     fn shutdown(&mut self) {
+        if self.child.try_wait().ok().flatten().is_some() {
+            let _ = fs::remove_file(&self.frame_path);
+            return;
+        }
         let _ = self.execute("quit", json!({}));
         let deadline = std::time::Instant::now() + Duration::from_secs(2);
         loop {
@@ -248,10 +254,12 @@ pub(crate) struct QemuDesktopState {
 
 impl QemuDesktopState {
     pub(crate) fn shutdown_for_exit(&self) {
-        if let Ok(mut desktop) = self.desktop.lock() {
-            if let Some(active) = desktop.take() {
-                active.shutdown();
-            }
+        let active = self.desktop.lock().ok().and_then(|mut desktop| desktop.take());
+        if let Some(active) = active {
+            // App shutdown must not block the Tauri exit hook on QEMU process teardown.
+            let _ = std::thread::Builder::new()
+                .name("xyloraq-qemu-shutdown".into())
+                .spawn(move || active.shutdown());
         }
     }
 }
