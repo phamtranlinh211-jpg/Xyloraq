@@ -159,7 +159,11 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     const handleEmergencyStop = () => {
       // The hotkey/event path must cancel provider work just like the button
       // path; clearing the UI alone would leave a vision request running.
-      void cancelVisionRequest();
+      const requestId = activeVisionRequestRef.current;
+      if (requestId) {
+        void invoke("cancel_provider_request", { requestId })
+          .catch((error) => onToast("Could not signal vision request cancellation: " + errorMessage(error)));
+      }
       controlEpochRef.current += 1;
       statusRequestRef.current += 1;
       preparedRef.current = null;
@@ -170,7 +174,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     };
     window.addEventListener("xyloraq-computer-stop", handleEmergencyStop);
     return () => window.removeEventListener("xyloraq-computer-stop", handleEmergencyStop);
-  }, [refreshStatus]);
+  }, [refreshStatus, invoke, onToast]);
 
   useEffect(() => () => {
     const pending = preparedRef.current;
