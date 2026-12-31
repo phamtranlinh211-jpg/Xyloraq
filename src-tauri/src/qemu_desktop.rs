@@ -95,6 +95,10 @@ impl QmpSession {
             .arg("q35,accel=whpx")
             .arg("-cpu")
             .arg("max")
+            .arg("-device")
+            .arg("qemu-xhci,id=xhci")
+            .arg("-device")
+            .arg("usb-tablet,bus=xhci.0")
             .arg("-smp")
             .arg(config.cpu_count.to_string())
             .arg("-m")
@@ -224,18 +228,12 @@ impl QmpSession {
             ((u64::from(x) * 32767) / u64::from(frame.width.saturating_sub(1).max(1))) as i32;
         let abs_y =
             ((u64::from(y) * 32767) / u64::from(frame.height.saturating_sub(1).max(1))) as i32;
-        self.execute(
-            "input-send-event",
-            json!({
-                "events": [
-                    { "type": "abs", "data": { "axis": "x", "value": abs_x } },
-                    { "type": "abs", "data": { "axis": "y", "value": abs_y } },
-                    { "type": "btn", "data": { "down": true, "button": button } },
-                    { "type": "btn", "data": { "down": false, "button": button } }
-                ]
-            }),
-        )?;
-        Ok(())
+        self.dispatch_input_events(vec![
+            json!({ "type": "abs", "data": { "axis": "x", "value": abs_x } }),
+            json!({ "type": "abs", "data": { "axis": "y", "value": abs_y } }),
+            json!({ "type": "btn", "data": { "down": true, "button": button } }),
+            json!({ "type": "btn", "data": { "down": false, "button": button } }),
+        ])
     }
 
     fn type_text(&mut self, value: &str) -> Result<(), String> {
@@ -280,8 +278,13 @@ impl QmpSession {
         if events.is_empty() || events.len() > 8000 {
             return Err("Guest keyboard event batch is empty or exceeds its safety limit.".into());
         }
-        self.execute("input-send-event", json!({ "events": events }))?;
-        Ok(())
+        self.dispatch_input_events(events)
+    }
+
+    fn dispatch_input_events(&mut self, events: Vec<Value>) -> Result<(), String> {
+        self.execute("input-send-event", json!({ "events": events }))
+            .map(|_| ())
+            .map_err(|error| format!("Guest input may be uncertain after QMP dispatch; do not retry automatically. {error}"))
     }
 
     fn shutdown(&mut self) {
