@@ -159,16 +159,25 @@ impl TerminalOutputHistory {
         requested_from: u64,
     ) -> Result<TerminalOutputSnapshot, String> {
         if requested_from > self.total_bytes {
-            return Err("Requested terminal replay sequence is newer than the available output.".to_string());
+            return Err(
+                "Requested terminal replay sequence is newer than the available output."
+                    .to_string(),
+            );
         }
-        let earliest = self.chunks.front()
+        let earliest = self
+            .chunks
+            .front()
             .map(|chunk| chunk.sequence_start)
             .unwrap_or(self.total_bytes);
         let effective_from = requested_from.max(earliest);
         let mut bytes = Vec::new();
         for chunk in &self.chunks {
-            let chunk_end = chunk.sequence_start.saturating_add(chunk.bytes.len() as u64);
-            if chunk_end <= effective_from { continue; }
+            let chunk_end = chunk
+                .sequence_start
+                .saturating_add(chunk.bytes.len() as u64);
+            if chunk_end <= effective_from {
+                continue;
+            }
             let skip = effective_from.saturating_sub(chunk.sequence_start) as usize;
             bytes.extend_from_slice(&chunk.bytes[skip.min(chunk.bytes.len())..]);
         }
@@ -572,13 +581,16 @@ fn emit_agent_output_event(
     sequence_start: u64,
 ) {
     if let Some(task_id) = task_id {
-        let _ = app.emit("xyloraq-agent-terminal", AgentTerminalStreamEvent {
-            task_id: task_id.to_string(),
-            session_id: session_id.to_string(),
-            event_type: "output".to_string(),
-            data_base64: BASE64.encode(data),
-            sequence_start,
-        });
+        let _ = app.emit(
+            "xyloraq-agent-terminal",
+            AgentTerminalStreamEvent {
+                task_id: task_id.to_string(),
+                session_id: session_id.to_string(),
+                event_type: "output".to_string(),
+                data_base64: BASE64.encode(data),
+                sequence_start,
+            },
+        );
     }
 }
 
@@ -1005,11 +1017,17 @@ pub(crate) async fn create_agent_terminal_session(
         return Err("The Agent project root is not a directory.".to_string());
     }
     {
-        let sessions = terminal_state.sessions.lock()
+        let sessions = terminal_state
+            .sessions
+            .lock()
             .map_err(|_| "Terminal session registry is unavailable.".to_string())?;
         if let Some(existing) = sessions.values().find(|session| {
             session.agent_task_id.as_deref() == Some(task_id)
-                && session.info.lock().map(|info| info.status == "running").unwrap_or(false)
+                && session
+                    .info
+                    .lock()
+                    .map(|info| info.status == "running")
+                    .unwrap_or(false)
         }) {
             return existing.info();
         }
@@ -1073,9 +1091,12 @@ pub(crate) fn write_agent_terminal_input(
     if session.info()?.status != "running" || session.stop_requested.load(Ordering::Acquire) {
         return Err("Agent terminal session is not accepting input.".to_string());
     }
-    let mut writer = session.writer.lock()
+    let mut writer = session
+        .writer
+        .lock()
         .map_err(|_| "Terminal input stream is unavailable.".to_string())?;
-    writer.write_all(data.as_bytes())
+    writer
+        .write_all(data.as_bytes())
         .and_then(|_| writer.flush())
         .map_err(|error| format!("Could not write Agent terminal input: {error}"))
 }
@@ -1087,7 +1108,9 @@ pub(crate) fn read_agent_terminal_output(
     from_sequence: Option<u64>,
 ) -> Result<TerminalOutputSnapshot, String> {
     let session = agent_owned_session(terminal_state, task_id, session_id)?;
-    let history = session.output_history.lock()
+    let history = session
+        .output_history
+        .lock()
         .map_err(|_| "Terminal output replay buffer is unavailable.".to_string())?;
     history.snapshot_from(session_id.to_string(), from_sequence.unwrap_or(0))
 }
@@ -1096,10 +1119,15 @@ pub(crate) fn stop_agent_task_sessions(
     terminal_state: &TerminalState,
     task_id: &str,
 ) -> Result<usize, String> {
-    let sessions = terminal_state.sessions.lock()
+    let sessions = terminal_state
+        .sessions
+        .lock()
         .map_err(|_| "Terminal session registry is unavailable.".to_string())?;
     let mut stopped = 0;
-    for session in sessions.values().filter(|session| session.agent_task_id.as_deref() == Some(task_id)) {
+    for session in sessions
+        .values()
+        .filter(|session| session.agent_task_id.as_deref() == Some(task_id))
+    {
         if session.info()?.status == "running" {
             terminate_session(session)?;
             stopped += 1;
@@ -1133,9 +1161,17 @@ pub(crate) fn resize_agent_terminal_session(
     if session.info()?.status != "running" {
         return Ok(());
     }
-    let master = session.master.lock()
+    let master = session
+        .master
+        .lock()
         .map_err(|_| "Terminal control handle is unavailable.".to_string())?;
-    master.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
+    master
+        .resize(PtySize {
+            rows,
+            cols,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
         .map_err(|error| format!("Could not resize Agent terminal: {error}"))
 }
 
