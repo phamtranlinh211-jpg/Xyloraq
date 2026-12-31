@@ -736,7 +736,12 @@ async fn generate_agent_tool_proposal_inner(
 
     let permissions = project_permissions_for_pool(pool, &project_id).await?;
     let mut tools = workspace_tool_catalog_for_permissions(&permissions);
-    if computer_state.is_some_and(crate::computer::agent_control_is_enabled) {
+    // Capture the exact Computer Control session generation when its tools
+    // enter the model catalog, not after the model responds. Disable/re-enable
+    // during a provider request must invalidate a proposal from the old catalog.
+    let computer_catalog_generation =
+        computer_state.and_then(crate::computer::agent_control_generation);
+    if computer_catalog_generation.is_some() {
         tools.extend(computer_agent_tool_catalog());
     }
     if let Some(mcp_state) = mcp_state {
@@ -1039,10 +1044,17 @@ async fn generate_agent_tool_proposal_inner(
             }
         };
     let computer_generation = if tool_name.starts_with("computer.") {
-        match computer_state.and_then(crate::computer::agent_control_generation) {
-            Some(generation) => Some(generation),
-            None => {
-                let error = "Computer Control is disabled, stopped or unavailable. Request a fresh Agent proposal after enabling it.".to_string();
+        match (
+            computer_catalog_generation,
+            computer_state.and_then(crate::computer::agent_control_generation),
+        ) {
+            (Some(catalog_generation), Some(current_generation))
+                if catalog_generation == current_generation =>
+            {
+                Some(catalog_generation)
+            }
+            _ => {
+                let error = "Computer Control changed while the Agent was waiting for the model response. The proposal was discarded; request a fresh turn after reviewing the current control state.".to_string();
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                     Ok(()) => Err(error),
                     Err(reset_error) => Err(format!("{error} {reset_error}")),
