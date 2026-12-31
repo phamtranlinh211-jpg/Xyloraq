@@ -894,29 +894,29 @@ pub async fn computer_approve_action(
                 let action = take_pending_action(&mut pending, &action_id, expected_generation)?;
                 (action, expected_generation)
             };
-            let enabled = state.enabled.clone();
-            let stopped = state.stopped.clone();
-            let shutting_down = state.shutting_down.clone();
-            let generation = state.generation.clone();
-            let dispatch_gate = state.dispatch_gate.clone();
-            let runtime = get_mouse_runtime(&state)?;
-            // A queued approval must not execute much later just because the
-            // single-consumer runtime was busy with earlier native input.
-            let runtime_deadline = Instant::now() + Duration::from_secs(10);
-            tauri::async_runtime::spawn_blocking(move || {
-                runtime.execute(move || {
-                    if Instant::now() > runtime_deadline {
-                        return Err("The approved action expired while waiting in the mouse runtime queue. Prepare and approve it again.".to_string());
-                    }
-                    ensure_active(
-                        &enabled,
-                        &stopped,
-                        &shutting_down,
-                        &generation,
-                        expected_generation,
-                    )?;
-                    #[cfg(windows)]
-                    {
+            #[cfg(windows)]
+            {
+                let enabled = state.enabled.clone();
+                let stopped = state.stopped.clone();
+                let shutting_down = state.shutting_down.clone();
+                let generation = state.generation.clone();
+                let dispatch_gate = state.dispatch_gate.clone();
+                let runtime = get_mouse_runtime(&state)?;
+                // A queued approval must not execute much later just because the
+                // single-consumer runtime was busy with earlier native input.
+                let runtime_deadline = Instant::now() + Duration::from_secs(10);
+                tauri::async_runtime::spawn_blocking(move || {
+                    runtime.execute(move || {
+                        if Instant::now() > runtime_deadline {
+                            return Err("The approved action expired while waiting in the mouse runtime queue. Prepare and approve it again.".to_string());
+                        }
+                        ensure_active(
+                            &enabled,
+                            &stopped,
+                            &shutting_down,
+                            &generation,
+                            expected_generation,
+                        )?;
                         execute_action_impl(
                             prepared,
                             &enabled,
@@ -926,19 +926,16 @@ pub async fn computer_approve_action(
                             expected_generation,
                             &dispatch_gate,
                         )
-                    }
-                    #[cfg(not(windows))]
-                    {
-                        let _ = prepared;
-                        Err(
-                            "Computer control is supported only in the Windows desktop build."
-                                .to_string(),
-                        )
-                    }
+                    })
                 })
-            })
-            .await
-            .map_err(|error| format!("Mouse runtime submission worker failed: {error}"))??
+                .await
+                .map_err(|error| format!("Mouse runtime submission worker failed: {error}"))??
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (prepared, expected_generation);
+                Err("Computer control is supported only in the Windows desktop build.".to_string())
+            }
         })
         .await
 }
