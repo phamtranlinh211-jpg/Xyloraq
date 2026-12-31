@@ -361,7 +361,7 @@ if (process.argv.includes("--self-test")) {
       frontend: replaceInSection(
         source.frontend,
         'if (approval.toolName === "computer.observe") {',
-        'if (approval.toolName === "computer.click") {',
+        'if (approval.toolName === "computer.analyze_screen") {',
         "Visible UI metadata may be sent to the selected model on a later Agent turn.",
         "",
       ),
