@@ -1025,11 +1025,19 @@ pub(crate) async fn create_agent_terminal_session(
     let app_handle = app.clone();
     let state = terminal_state.clone();
     let agent_task_id = task_id.to_string();
-    tauri::async_runtime::spawn_blocking(move || {
+    let info = tauri::async_runtime::spawn_blocking(move || {
         create_session_sync(app_handle, state, request, root, Some(agent_task_id))
     })
     .await
-    .map_err(|error| format!("Agent PTY startup worker failed: {error}"))?
+    .map_err(|error| format!("Agent PTY startup worker failed: {error}"))??;
+    let still_running: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM agent_tasks WHERE id = ? AND project_id = ? AND status = 'running')"
+    ).bind(task_id).bind(project_id).fetch_one(pool).await.map_err(db_error)?;
+    if !still_running {
+        let _ = stop_agent_task_sessions(terminal_state, task_id);
+        return Err("The Agent task stopped while its PTY was starting. The new process tree was terminated.".to_string());
+    }
+    Ok(info)
 }
 
 fn agent_owned_session(
