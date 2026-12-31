@@ -118,14 +118,20 @@ function validate(source) {
       && observeBroker.includes("inspect_ui_tree_impl()?")
       && observeBroker.includes("ensure_capture_topology_current(&screen)?")
       && observeBroker.includes(".take(80)")
-      && observeBroker.includes("!item.password")
-      && observeBroker.includes("!item.value_hidden")
+      && observeBroker.includes("agent_observation_item_is_exposable(item, &screen)")
+      && source.computer.includes("fn agent_observation_item_is_exposable(")
+      && source.computer.includes("!item.password")
+      && source.computer.includes("!item.value_hidden")
+      && source.computer.includes("fn agent_observation_excludes_sensitive_offscreen_and_outside_bounds")
       && observeBroker.includes('"screenshotIncluded": false')
       && !observeBroker.includes("screen.data_url"),
     "Observe must capture one paired snapshot but return only bounded UI metadata with sensitive elements and screenshot pixels excluded.",
   );
   requireCheck(
     clickBroker.includes("validate_agent_click(state, expected_generation, x, y, button)?")
+      && source.computer.includes('fn agent_click_button_is_supported(button: &str) -> bool')
+      && source.computer.includes('matches!(button, "left" | "right")')
+      && source.computer.includes("fn agent_click_accepts_only_one_left_or_right_click")
       && clickBroker.includes("get_mouse_runtime(state)?")
       && clickBroker.includes("runtime.execute(")
       && clickBroker.includes("execute_action_impl(")
@@ -197,8 +203,8 @@ if (process.argv.includes("--self-test")) {
     ["include hidden or password UI elements in Agent history", {
       ...source,
       computer: source.computer.replace(
-        "!item.password\n                                && !item.value_hidden",
-        "true\n                                && !item.value_hidden",
+        "!item.password",
+        "true",
       ),
     }],
     ["allow arbitrary mouse buttons", {
