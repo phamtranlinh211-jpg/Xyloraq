@@ -1749,6 +1749,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     'The composer must expose the current project context as a separate Codex-style toolbar selector.');
   requireCheck(String(agentChatPanel ?? '').includes('Start follow-up in Agent')
     && agentChatPanel.includes('detail.approvals.some((approval) => approval.status === "pending")')
+    && agentChatPanel.includes('detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status)')
     && agentChatPanel.includes('["proposed", "awaiting_approval", "approved", "running", "unknown"]')
     && chatWorkspace.includes('onFollowUp={() =>')
     && chatWorkspace.includes('onModeChange("Agent")'),
@@ -2231,7 +2232,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
   fixture.app += ' const messageId = `agent-task-${task.id}`; libraryAttachments: attachments; onAddLibraryFileToPrompt: handleAddLibraryFileToPrompt; invokeTyped(invoke, "computer_get_status", {}) invokeTyped(invoke, "computer_set_enabled", { Agent will continue without desktop tools';
   fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
-  fixture.agentChatPanel += ' Start follow-up in Agent detail.approvals.some((approval) => approval.status === "pending") ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
+  fixture.agentChatPanel += ' Start follow-up in Agent detail.approvals.some((approval) => approval.status === "pending") detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
   const unsafe = [
     ['Stylesheet entrypoint adds an unapproved import', { ...fixture, stylesEntry: fixture.stylesEntry + '\n@import "./unreviewed-feature.css";' }],
     ['component suite drops Agent Tasks empty-state coverage', { ...fixture, componentTests: fixture.componentTests.replaceAll('test("Agent Tasks renders an accessible empty state")', '') }],
