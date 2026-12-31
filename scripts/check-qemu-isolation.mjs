@@ -91,7 +91,10 @@ function validate(source) {
       && source.agent.includes("qemu_state.click_for_task")
       && !source.commands.includes("computer_vm_click:")
       && source.agent.includes("qemu_state.type_text_for_task")
-      && source.agent.includes("qemu_state.press_key_for_task"),
+      && source.agent.includes("qemu_state.press_key_for_task")
+      && source.agent.includes("The isolated guest input outcome could not be confirmed")
+      && source.qemu.includes("wheel-up")
+      && source.qemu.includes("wheel-down"),
     "Guest actions must be bound to fresh task-scoped observations and routed only through QMP.",
   );
   requireCheck(
