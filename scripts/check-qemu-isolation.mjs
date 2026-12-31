@@ -15,6 +15,8 @@ function validate(source) {
   requireCheck(
     source.qemu.includes('.arg("-machine")')
       && source.qemu.includes('.arg("q35,accel=whpx")')
+      && source.qemu.includes('.arg("-accel")')
+      && source.qemu.includes('accelerator_output.to_ascii_lowercase().contains("whpx")')
       && source.qemu.includes('.arg("-qmp")')
       && source.qemu.includes('.arg("stdio")'),
     "The isolated desktop must run as a WHPX-backed QEMU VM with a private QMP stdio transport.",
