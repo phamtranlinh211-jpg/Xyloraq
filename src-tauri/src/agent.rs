@@ -3259,6 +3259,8 @@ pub(crate) async fn execute_project_tool_for_database(
             | "terminal.run_command"
             | "terminal.create_session"
             | "terminal.write_input"
+            | "terminal.resize_session"
+            | "terminal.stop_session"
     );
     if !is_mcp_call
         && !is_computer_call
