@@ -23,6 +23,11 @@ function validate(source) {
     "fn ensure_interactive_input_desktop()",
     "#[cfg(windows)]\nfn virtual_screen_bounds",
   );
+  const desktopNameReader = section(
+    source.computer,
+    "fn read_windows_user_object_name(",
+    "#[cfg(windows)]\\nfn ensure_desktop_receives_user_input",
+  );
   const desktopHandle = section(
     source.computer,
     "struct InputDesktopGuard(",
@@ -117,6 +122,7 @@ function validate(source) {
   const typeText = section(action, '"typeText" => {', '"pressKey" => {');
   const pressKey = section(action, '"pressKey" => {', '"scroll" => {');
   const scroll = section(action, '"scroll" => {', '_ => return Err');
+  const normalizedScroll = scroll.replace(/\\s+/g, " ");
 
   requireCheck(
     source.cargo.includes('"Win32_System_StationsAndDesktops"')
@@ -127,7 +133,8 @@ function validate(source) {
   requireCheck(
     desktopGuard.includes("OpenInputDesktop(0, 0, DESKTOP_READOBJECTS)")
       && desktopGuard.includes("GetUserObjectInformationW")
-      && desktopGuard.includes("UOI_NAME")
+      && desktopNameReader.includes("GetUserObjectInformationW")
+      && desktopNameReader.includes("UOI_NAME")
       && desktopGuard.includes("GetProcessWindowStation")
       && desktopGuard.includes("UOI_FLAGS")
       && desktopGuard.includes("USEROBJECTFLAGS")
@@ -290,9 +297,9 @@ function validate(source) {
   requireCheck(
     scroll.includes("ensure_interactive_input_desktop()?;")
       && scroll.includes("ensure_same_foreground_window(target_window)?;")
-      && scroll.includes("let pointer_target = ensure_scroll_target_matches_foreground(x, y, target_window, None)?;")
-      && scroll.includes("ensure_scroll_target_matches_foreground(x, y, target_window, Some(pointer_target))?;")
-      && scroll.includes("SendInput(1, &input"),
+      && normalizedScroll.includes("let pointer_target = ensure_scroll_target_matches_foreground(x, y, target_window, None)?;")
+      && normalizedScroll.includes("ensure_scroll_target_matches_foreground(x, y, target_window, Some(pointer_target))?;")
+      && normalizedScroll.includes("SendInput(1, &input"),
     "Wheel input must recheck the input desktop, foreground process and pointer target before SendInput.",
   );
   requireCheck(
@@ -339,6 +346,10 @@ if (process.argv.includes("--self-test")) {
         "if !is_default_input_desktop_name(&desktop_name)",
         "if false && !is_default_input_desktop_name(&desktop_name)",
       ),
+    }],
+    ["skip reading the input desktop name", {
+      ...source,
+      computer: source.computer.replace("UOI_NAME,", "UOI_FLAGS,"),
     }],
     ["open the input desktop with cross-account hooks enabled", {
       ...source,
@@ -402,6 +413,13 @@ if (process.argv.includes("--self-test")) {
       computer: source.computer.replace(
         "window_target_identity_matches(\n        expected_target.window,",
         "true && window_target_identity_matches(\n        expected_target.window,",
+      ),
+    }],
+    ["remove the wheel pointer-target recheck", {
+      ...source,
+      computer: source.computer.replaceAll(
+        "ensure_scroll_target_matches_foreground(x, y, target_window, Some(pointer_target))?;",
+        "Ok(())?;",
       ),
     }],
     ["send a text batch without checking its input desktop", {
