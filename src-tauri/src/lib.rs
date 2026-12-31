@@ -587,11 +587,25 @@ async fn computer_analyze_desktop_vision(
     if !matches!(mime, "image/png" | "image/jpeg" | "image/webp") {
         return Err("The screenshot format is not supported for AI vision.".to_string());
     }
+    // Bound the encoded input before decoding so an oversized IPC payload
+    // cannot trigger a second, unbounded allocation.
+    if image_base64.is_empty() || image_base64.len() > 12 * 1024 * 1024 {
+        return Err("The screenshot exceeds the 9 MiB vision input limit.".to_string());
+    }
     use base64::Engine as _;
     let decoded = base64::engine::general_purpose::STANDARD.decode(image_base64)
         .map_err(|_| "The screenshot contains invalid base64 data.".to_string())?;
     if decoded.is_empty() || decoded.len() > 9 * 1024 * 1024 {
         return Err("The screenshot exceeds the 9 MiB vision input limit.".to_string());
+    }
+    let valid_signature = match mime {
+        "image/png" => decoded.starts_with(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "image/jpeg" => decoded.starts_with(&[0xff, 0xd8, 0xff]),
+        "image/webp" => decoded.len() >= 12 && &decoded[0..4] == b"RIFF" && &decoded[8..12] == b"WEBP",
+        _ => false,
+    };
+    if !valid_signature {
+        return Err("The screenshot bytes do not match the declared image format.".to_string());
     }
     let items = ui_tree.get("items").and_then(serde_json::Value::as_array)
         .ok_or_else(|| "The desktop UI snapshot is invalid.".to_string())?;
