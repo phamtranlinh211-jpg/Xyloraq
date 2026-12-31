@@ -474,17 +474,27 @@ export default function TerminalWorkspace({
   }
 
   async function startSession() {
-    if (!selectedProjectId || sessionBusy || sessionRestoreBusy || sessionRunning || !runtimeReady) return;
+    if (!selectedProjectId || sessionBusy || sessionRestoreBusy || !runtimeReady) return;
+    const previous = sessionRef.current;
+    const preservePrevious = previous?.status === "running";
     setSessionBusy(true);
     setResult(null);
     setProposal(null);
     pendingStartRef.current = true;
-    renderedOutputOffsetRef.current = 0;
-    terminalRef.current?.clear();
-    terminalRef.current?.writeln(`\x1b[90mStarting ${shell === "powershell" ? "PowerShell" : "Command Prompt"}...\x1b[0m`);
+    pendingEventsRef.current.clear();
+    if (preservePrevious) {
+      // Keep the previous shell's rendered screen while routing its incoming
+      // events into the replay queue until the newly created session is ready.
+      sessionIdRef.current = null;
+    } else {
+      renderedOutputOffsetRef.current = 0;
+      terminalRef.current?.clear();
+      terminalRef.current?.writeln(`\x1b[90mStarting ${shell === "powershell" ? "PowerShell" : "Command Prompt"}...[0m`);
+    }
+
+    let created: TerminalSessionInfo | null = null;
     try {
-      const previous = sessionRef.current;
-      if (previous && previous.status !== "running") {
+      if (previous && !preservePrevious) {
         await invokeTyped(invoke, "close_terminal_session", { sessionId: previous.sessionId });
         sessionRef.current = null;
         sessionIdRef.current = null;
@@ -501,22 +511,56 @@ export default function TerminalWorkspace({
           maxLifetimeSeconds: 7200,
         },
       });
-      sessionIdRef.current = info.sessionId;
+      created = info;
+
+      let snapshot = null;
+      try {
+        snapshot = await invokeTyped(invoke, "get_terminal_output_snapshot", { sessionId: info.sessionId });
+      } catch (snapshotError) {
+        onToast(`Terminal started, but its initial output snapshot could not be loaded: ${errorText(snapshotError)}`);
+      }
+
+      terminalRef.current?.clear();
+      terminalRef.current?.writeln(`\x1b[1;34m${info.shell === "cmd" ? "Command Prompt" : "PowerShell"} · running[0m`);
+      terminalRef.current?.writeln(`\x1b[90mWorking directory: ${info.workingDirectory}[0m`);
+      if (snapshot?.truncated) {
+        terminalRef.current?.writeln("\x1b[33m[Earlier output omitted; only the latest 512 KiB is retained in memory.]\x1b[0m");
+      }
+      renderedOutputOffsetRef.current = snapshot?.fromSequence ?? 0;
+      if (snapshot?.dataBase64) terminalRef.current?.write(decodeBase64(snapshot.dataBase64));
+      renderedOutputOffsetRef.current = snapshot?.throughSequence ?? 0;
+
       sessionRef.current = info;
       setSession(info);
       setTerminalSessions((current) => [
         info,
         ...current.filter((item) => item.sessionId !== info.sessionId),
       ].sort((left, right) => right.startedAt - left.startedAt).slice(0, 12));
-      pendingStartRef.current = false;
-      const pending = pendingEventsRef.current.get(info.sessionId) ?? [];
+
+      while (pendingEventsRef.current.has(info.sessionId)) {
+        const pending = pendingEventsRef.current.get(info.sessionId) ?? [];
+        pendingEventsRef.current.delete(info.sessionId);
+        pending.forEach(handleTerminalEvent);
+      }
       pendingEventsRef.current.clear();
-      pending.forEach(handleTerminalEvent);
-      terminalRef.current?.writeln(`\r\n\x1b[90mWorking directory: ${info.workingDirectory}\x1b[0m\r\n`);
+      sessionIdRef.current = info.sessionId;
       terminalRef.current?.focus();
     } catch (error) {
+      if (!created && previous && preservePrevious) {
+        // The prior terminal was not cleared. Restore routing and replay any
+        // output that arrived while the new session was being created.
+        sessionRef.current = previous;
+        setSession(previous);
+        while (pendingEventsRef.current.has(previous.sessionId)) {
+          const pending = pendingEventsRef.current.get(previous.sessionId) ?? [];
+          pendingEventsRef.current.delete(previous.sessionId);
+          pending.forEach(handleTerminalEvent);
+        }
+        sessionIdRef.current = previous.sessionId;
+      } else {
+        terminalRef.current?.writeln(`\r\n\x1b[31m${errorText(error)}[0m`);
+      }
       pendingEventsRef.current.clear();
-      terminalRef.current?.writeln(`\r\n\x1b[31m${errorText(error)}\x1b[0m`);
       onToast(`Could not start terminal: ${errorText(error)}`);
     } finally {
       pendingStartRef.current = false;
@@ -691,7 +735,7 @@ export default function TerminalWorkspace({
         </label>
         <label className="terminal-select-wrap terminal-shell-select">
           <span>Shell</span>
-          <select value={shell} onChange={(event: ChangeEvent<HTMLSelectElement>) => setShell(event.target.value)} disabled={sessionRunning}>
+          <select value={shell} onChange={(event: ChangeEvent<HTMLSelectElement>) => setShell(event.target.value)} disabled={sessionBusy || sessionRestoreBusy}>
             <option value="powershell">PowerShell</option>
             <option value="cmd">Command Prompt</option>
           </select>
@@ -699,7 +743,7 @@ export default function TerminalWorkspace({
         </label>
         <label className="terminal-cwd-field">
           <span>Subfolder</span>
-          <input value={workingDirectory} onChange={(event: ChangeEvent<HTMLInputElement>) => setWorkingDirectory(event.target.value)} placeholder="Project root (optional)" disabled={sessionRunning} />
+          <input value={workingDirectory} onChange={(event: ChangeEvent<HTMLInputElement>) => setWorkingDirectory(event.target.value)} placeholder="Project root (optional)" disabled={sessionBusy || sessionRestoreBusy} />
         </label>
         <button className="primary-button terminal-start-button" type="button" onClick={() => void startSession()} disabled={!runtimeReady || !selectedProjectId || sessionBusy || sessionRestoreBusy || terminalSessions.filter((item) => item.status === "running").length >= 3}>
           {sessionBusy || sessionRestoreBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />}
