@@ -86,7 +86,7 @@ impl QmpSession {
         ));
 
         let drive = format!(
-            "file={},format=qcow2,if=ide",
+            "if=none,id=guestdisk,file={},format=qcow2",
             config.disk_image.to_string_lossy()
         );
         let mut command = Command::new(&config.executable);
@@ -99,12 +99,16 @@ impl QmpSession {
             .arg("qemu-xhci,id=xhci")
             .arg("-device")
             .arg("usb-tablet,bus=xhci.0")
+            .arg("-device")
+            .arg("ich9-ahci,id=sata")
             .arg("-smp")
             .arg(config.cpu_count.to_string())
             .arg("-m")
             .arg(config.memory_mib.to_string())
             .arg("-drive")
             .arg(drive)
+            .arg("-device")
+            .arg("ide-hd,drive=guestdisk,bus=sata.0")
             .arg("-snapshot")
             .arg("-nic")
             .arg("none")
