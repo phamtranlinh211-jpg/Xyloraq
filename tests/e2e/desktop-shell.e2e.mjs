@@ -2037,7 +2037,7 @@ describe("Xyloraq desktop shell", () => {
         version: "1.0.0",
         private: true,
         scripts: {
-          test: "node -e \\"console.log('XYLORAQ_PREPARED_CHECK_E2E')\\"",
+          test: 'node -e "console.log(\'XYLORAQ_PREPARED_CHECK_E2E\')"',
         },
       }, null, 2), "utf8");
       const emptyGitTemplate = path.join(projectRoot, ".xyloraq-empty-git-template");
