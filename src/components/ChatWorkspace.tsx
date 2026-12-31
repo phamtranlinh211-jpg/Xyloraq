@@ -514,6 +514,33 @@ export default function ChatWorkspace({
       </div>
       <div className="composer-zone">
         <form className="composer" onSubmit={(event) => void submit(event)}>
+          {(selectedFolderContext || contextApps.some((app) => app.enabled) || contextSkills.some((skill) => skill.enabled && skill.trusted)) && (
+            <div className="composer-attachments composer-context-chips" role="group" aria-label="Active context">
+              <div className="composer-attachment-chip-list">
+                {selectedFolderContext && (
+                  <div className="composer-attachment-chip" key="folder-context">
+                    <span className="composer-attachment-chip-icon" aria-hidden="true"><FolderOpen size={13} /></span>
+                    <span className="composer-attachment-chip-copy"><strong title={selectedFolderContext.path}>{selectedFolderContext.folderName}</strong><small>Folder path hint</small></span>
+                    <button type="button" aria-label="Remove folder context" onClick={() => setSelectedFolderContext(null)}><X size={14} aria-hidden="true" /></button>
+                  </div>
+                )}
+                {contextApps.filter((app) => app.enabled).map((app) => (
+                  <div className="composer-attachment-chip" key={`app-${app.id}`}>
+                    <span className="composer-attachment-chip-icon" aria-hidden="true"><ShieldCheck size={13} /></span>
+                    <span className="composer-attachment-chip-copy"><strong>{app.name}</strong><small>App available to Agent</small></span>
+                    <button type="button" aria-label={`Disable ${app.name}`} onClick={() => void toggleContextApp(app)} disabled={contextMutationId !== null}><X size={14} aria-hidden="true" /></button>
+                  </div>
+                ))}
+                {contextSkills.filter((skill) => skill.enabled && skill.trusted).map((skill) => (
+                  <div className="composer-attachment-chip" key={`skill-${skill.id}`}>
+                    <span className="composer-attachment-chip-icon" aria-hidden="true"><Puzzle size={13} /></span>
+                    <span className="composer-attachment-chip-copy"><strong>{skill.name}</strong><small>Skill available to Agent</small></span>
+                    <button type="button" aria-label={`Disable ${skill.name}`} onClick={() => void toggleContextSkill(skill)} disabled={contextMutationId !== null}><X size={14} aria-hidden="true" /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {promptAttachments.length > 0 && (
             <div className="composer-attachments" role="group" aria-label="Files added to prompt">
               <div className="composer-attachment-chip-list">
@@ -599,6 +626,10 @@ export default function ChatWorkspace({
                         <span className="option-icon">{isImportingAttachments ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}</span>
                         <span><strong>{isImportingAttachments ? "Adding selected files…" : "Add files to prompt"}</strong><small>Choose text or source files; supported files are saved to Library and added as removable chips</small></span>
                       </button>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => void chooseFolderContext()}>
+                        <span className="option-icon"><FolderOpen size={15} /></span>
+                        <span><strong>Add folder context</strong><small>Choose a folder path to include with your next message</small></span>
+                      </button>
                       <button type="button" role="menuitem" tabIndex={-1} className={`popover-option composer-action-option ${libraryPickerOpen ? "selected" : ""}`} aria-expanded={libraryPickerOpen} onClick={() => { setLibraryPickerOpen((open) => !open); setLibrarySearch(""); }}>
                         <span className="option-icon"><Layers size={15} /></span>
                         <span><strong>Browse Library</strong><small>Add an existing local file to this message</small></span>
@@ -624,12 +655,42 @@ export default function ChatWorkspace({
                         </div>
                       )}
                     </div>
-                    <div className="composer-action-group" role="group" aria-label="Connected apps and skills">
-                      <div className="model-list-heading" role="presentation">CONNECTED APPS</div>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("plugins"); }}>
-                        <span className="option-icon"><ShieldCheck size={15} /></span>
-                        <span><strong>Connect apps &amp; Skills</strong><small>Add trusted integrations and enable local Agent Skills</small></span>
+                    <div className="composer-action-group" role="group" aria-label="Apps and skills">
+                      <div className="model-list-heading" role="presentation">APPS &amp; SKILLS</div>
+                      <button type="button" role="menuitem" tabIndex={-1} className={`popover-option composer-action-option ${contextPickerOpen ? "selected" : ""}`} aria-expanded={contextPickerOpen} onClick={() => void openContextPicker("apps")}>
+                        <span className="option-icon"><Puzzle size={15} /></span>
+                        <span><strong>Choose apps &amp; Skills</strong><small>Enable trusted integrations and Agent Skills in this workspace</small></span>
+                        <ChevronDown size={13} />
                       </button>
+                      {contextPickerOpen && (
+                        <div className="composer-library-picker" role="group" aria-label="Choose apps or skills">
+                          <div className="composer-action-tabs">
+                            <button type="button" className={contextPickerTab === "apps" ? "selected" : ""} onClick={() => setContextPickerTab("apps")}>Apps</button>
+                            <button type="button" className={contextPickerTab === "skills" ? "selected" : ""} onClick={() => setContextPickerTab("skills")}>Skills</button>
+                          </div>
+                          {contextLoading ? <div className="composer-library-empty"><LoaderCircle size={14} className="spin" /> Loading…</div> : contextPickerTab === "apps" ? (
+                            <div className="composer-library-picker-list">
+                              {contextApps.length ? contextApps.map((app) => (
+                                <button type="button" className="composer-library-file" key={app.id} disabled={contextMutationId !== null} onClick={() => void toggleContextApp(app)}>
+                                  <span className="option-icon"><ShieldCheck size={14} /></span>
+                                  <span><strong>{app.name}</strong><small>{app.connected ? `${app.toolCount} tools · connected` : "Not connected"} · {app.trusted ? "trusted" : "not trusted"}</small></span>
+                                  <span className={app.enabled ? "context-state-on" : "context-state-off"}>{app.enabled ? "On" : "Off"}</span>
+                                </button>
+                              )) : <div className="composer-library-empty">No apps configured. <button type="button" onClick={() => { setActionMenuOpen(false); onNavigate("plugins"); }}>Open Apps &amp; Skills</button></div>}
+                            </div>
+                          ) : (
+                            <div className="composer-library-picker-list">
+                              {contextSkills.length ? contextSkills.map((skill) => (
+                                <button type="button" className="composer-library-file" key={skill.id} disabled={contextMutationId !== null} onClick={() => void toggleContextSkill(skill)}>
+                                  <span className="option-icon"><Puzzle size={14} /></span>
+                                  <span><strong>{skill.name}</strong><small>{skill.scope} · {skill.trusted ? "trusted" : "needs review"}</small></span>
+                                  <span className={skill.enabled ? "context-state-on" : "context-state-off"}>{skill.enabled ? "On" : "Off"}</span>
+                                </button>
+                              )) : <div className="composer-library-empty">No skills found. <button type="button" onClick={() => { setActionMenuOpen(false); onNavigate("plugins"); }}>Manage skills</button></div>}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
