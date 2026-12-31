@@ -405,7 +405,16 @@ fn worker_loop(
 
 #[cfg(test)]
 mod tests {
-    use super::runtime_job_may_start;
+    use super::{runtime_job_may_start, MouseRuntime};
+    use std::{
+        sync::{
+            atomic::AtomicBool,
+            mpsc::{self, TryRecvError},
+            Arc,
+        },
+        thread,
+        time::{Duration, Instant},
+    };
 
     #[test]
     fn queued_job_never_starts_after_shutdown_latch() {
@@ -413,5 +422,150 @@ mod tests {
         assert!(!runtime_job_may_start(true, false));
         assert!(!runtime_job_may_start(false, true));
         assert!(!runtime_job_may_start(true, true));
+    }
+
+    #[test]
+    fn queued_job_can_be_cancelled_before_dispatch_and_resolves_waiter() {
+        let runtime = Arc::new(
+            MouseRuntime::start(Arc::new(AtomicBool::new(false)))
+                .expect("mouse runtime should start"),
+        );
+        let (active_started_tx, active_started_rx) = mpsc::sync_channel(1);
+        let (release_active_tx, release_active_rx) = mpsc::sync_channel(1);
+        let active_runtime = Arc::clone(&runtime);
+        let active_thread = thread::spawn(move || {
+            active_runtime.execute(move || {
+                active_started_tx
+                    .send(())
+                    .expect("active-start receiver should remain connected");
+                release_active_rx
+                    .recv_timeout(Duration::from_secs(3))
+                    .expect("test should release the active job");
+                11
+            })
+        });
+
+        active_started_rx
+            .recv_timeout(Duration::from_secs(3))
+            .expect("first job should occupy the worker");
+
+        let (queued_started_tx, queued_started_rx) = mpsc::sync_channel(1);
+        let queued_runtime = Arc::clone(&runtime);
+        let queued_thread = thread::spawn(move || {
+            queued_runtime.execute(move || {
+                queued_started_tx
+                    .send(())
+                    .expect("queued-start receiver should remain connected");
+                22
+            })
+        });
+
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let queued_job_id = loop {
+            if let Some(job_id) = runtime.snapshot().queued_job_ids.first().copied() {
+                break job_id;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "second job should enter the queue while the first job is active"
+            );
+            thread::yield_now();
+        };
+
+        assert!(
+            runtime.cancel_job(queued_job_id),
+            "a queued job must be cancellable before the worker claims it"
+        );
+        release_active_tx
+            .send(())
+            .expect("active job should be waiting for release");
+
+        assert_eq!(
+            active_thread
+                .join()
+                .expect("active execution thread should not panic")
+                .expect("active job should finish successfully"),
+            11
+        );
+        let queued_result = queued_thread
+            .join()
+            .expect("queued execution thread should not panic");
+        assert!(
+            queued_result
+                .expect_err("cancelled queued work must not run")
+                .contains("cancelled before dispatch")
+        );
+        assert!(matches!(queued_started_rx.try_recv(), Err(TryRecvError::Empty)));
+        assert_eq!(runtime.snapshot().cancelled, 1);
+        runtime.shutdown();
+    }
+
+    #[test]
+    fn active_job_is_not_reported_as_queued_or_cancellable() {
+        let runtime = Arc::new(
+            MouseRuntime::start(Arc::new(AtomicBool::new(false)))
+                .expect("mouse runtime should start"),
+        );
+        let (started_tx, started_rx) = mpsc::sync_channel(1);
+        let (release_tx, release_rx) = mpsc::sync_channel(1);
+        let job_runtime = Arc::clone(&runtime);
+        let job_thread = thread::spawn(move || {
+            job_runtime.execute(move || {
+                started_tx
+                    .send(())
+                    .expect("active-start receiver should remain connected");
+                release_rx
+                    .recv_timeout(Duration::from_secs(3))
+                    .expect("test should release the active job");
+                33
+            })
+        });
+
+        started_rx
+            .recv_timeout(Duration::from_secs(3))
+            .expect("job should enter the active section");
+        let snapshot = runtime.snapshot();
+        let active_job_id = snapshot
+            .active_job_id
+            .expect("active snapshot should publish its job ID");
+        assert!(snapshot.queued_job_ids.is_empty());
+        assert!(
+            !runtime.cancel_job(active_job_id),
+            "cancellation must not claim to interrupt an already active native operation"
+        );
+
+        release_tx.send(()).expect("active job should be waiting");
+        assert_eq!(
+            job_thread
+                .join()
+                .expect("execution thread should not panic")
+                .expect("active operation should finish"),
+            33
+        );
+        runtime.shutdown();
+    }
+
+    #[test]
+    fn worker_survives_a_panicking_job_and_accepts_the_next_job() {
+        let runtime = MouseRuntime::start(Arc::new(AtomicBool::new(false)))
+            .expect("mouse runtime should start");
+
+        let panic_result = runtime.execute(|| -> usize {
+            panic!("intentional mouse runtime isolation test");
+        });
+        assert!(
+            panic_result
+                .expect_err("panicking job should return an isolated error")
+                .contains("isolated an unexpected worker panic")
+        );
+
+        assert_eq!(
+            runtime
+                .execute(|| 44)
+                .expect("worker should remain available after isolated panic"),
+            44
+        );
+        assert!(runtime.snapshot().running);
+        runtime.shutdown();
     }
 }
