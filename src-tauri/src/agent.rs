@@ -1377,6 +1377,8 @@ struct AgentComputerClickArgs {
     x: i32,
     y: i32,
     button: String,
+    observation_captured_at: i64,
+    target: crate::computer::AgentClickTarget,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1664,6 +1666,7 @@ struct StoredToolExecution {
     tool_name: String,
     arguments_json: String,
     status: String,
+    task_id: String,
     task_status: String,
     project_id: String,
     root_path: String,
@@ -2188,16 +2191,30 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
         }),
         json!({
             "name": "computer.click",
-            "description": "Request one left or right click at absolute virtual-desktop coordinates. This always pauses for explicit user approval showing the exact button and coordinates. No typing, keypress, scroll, drag or repeated action is available.",
+            "description": "Request one left or right click on an exact clickTarget returned by a previous approved computer.observe for this task. Include its observation capturedAt, exact name/controlType/bounds and approved center x/y. This pauses for explicit approval; Windows rechecks the exact enabled visible control immediately before input. No typing, keypress, scroll, drag or repeated action is available.",
             "requiresApproval": true,
             "inputSchema": {
                 "type":"object",
                 "properties":{
                     "x":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
                     "y":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
-                    "button":{"type":"string","enum":["left","right"]}
+                    "button":{"type":"string","enum":["left","right"]},
+                    "observationCapturedAt":{"type":"integer","minimum":0},
+                    "target":{
+                        "type":"object",
+                        "properties":{
+                            "name":{"type":"string","minLength":1,"maxLength":160},
+                            "controlType":{"type":"string","minLength":1,"maxLength":120},
+                            "left":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
+                            "top":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
+                            "right":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
+                            "bottom":{"type":"integer","minimum":-2147483648,"maximum":2147483647}
+                        },
+                        "required":["name","controlType","left","top","right","bottom"],
+                        "additionalProperties":false
+                    }
                 },
-                "required":["x","y","button"],
+                "required":["x","y","button","observationCapturedAt","target"],
                 "additionalProperties":false
             }
         })
@@ -2428,14 +2445,29 @@ async fn propose_project_tool_with_pool(
                 .map_err(|error| format!("Invalid Computer Control click arguments: {error}"))?;
             let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed from the live Agent capability catalog.".to_string())?;
             let generation = computer_generation.ok_or_else(|| "Computer Control generation is missing from the live capability.".to_string())?;
-            crate::computer::validate_agent_click(state, generation, parsed.x, parsed.y, &parsed.button)?;
+            crate::computer::validate_agent_click(
+                state,
+                generation,
+                task_id,
+                parsed.observation_captured_at,
+                parsed.x,
+                parsed.y,
+                &parsed.button,
+                &parsed.target,
+            )?;
             (
                 true,
                 format!(
-                    "Approve one {} click at virtual-desktop coordinates ({}, {}). Windows foreground, desktop and integrity checks will run again immediately before input.",
+                    "Approve one {} click on {} '{}' at ({}, {}) within bounds ({}, {})–({}, {}). The exact control must still be enabled and visible when Windows performs the click.",
                     if parsed.button == "right" { "right" } else { "left" },
+                    parsed.target.control_type,
+                    parsed.target.name,
                     parsed.x,
-                    parsed.y
+                    parsed.y,
+                    parsed.target.left,
+                    parsed.target.top,
+                    parsed.target.right,
+                    parsed.target.bottom
                 ),
             )
         }
@@ -2962,7 +2994,7 @@ pub(crate) async fn execute_project_tool_for_database(
     validate_id(&execution_id, "tool execution ID")?;
     let pool = db.pool().await?;
     let execution = sqlx::query_as::<_, StoredToolExecution>(
-        "SELECT e.tool_name, e.arguments_json, e.status, t.status AS task_status, t.project_id, p.root_path FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id JOIN projects p ON p.id = t.project_id WHERE e.id = ?",
+        "SELECT e.tool_name, e.arguments_json, e.status, e.task_id, t.status AS task_status, t.project_id, p.root_path FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id JOIN projects p ON p.id = t.project_id WHERE e.id = ?",
     )
     .bind(&execution_id)
     .fetch_optional(pool)
@@ -3202,6 +3234,7 @@ pub(crate) async fn execute_project_tool_for_database(
                     crate::computer::agent_observe_desktop(
                         computer_state,
                         diagnostics,
+                        &execution.task_id,
                         envelope.control_generation,
                     ).await
                 }
@@ -3213,9 +3246,12 @@ pub(crate) async fn execute_project_tool_for_database(
                     computer_state,
                     diagnostics,
                     envelope.control_generation,
+                    &execution.task_id,
+                    args.observation_captured_at,
                     args.x,
                     args.y,
                     &args.button,
+                    args.target,
                 ).await
             }
             _ => Err("Unsupported Computer Control Agent tool.".to_string()),
@@ -7312,15 +7348,27 @@ mod tests {
 
     #[test]
     fn computer_generation_envelope_is_removed_from_model_history() {
+        let arguments = serde_json::json!({
+            "x": -120,
+            "y": 300,
+            "button": "right",
+            "observationCapturedAt": 12345,
+            "target": {
+                "name": "Save",
+                "controlType": "Button",
+                "left": -150,
+                "top": 280,
+                "right": -90,
+                "bottom": 320
+            }
+        });
         let envelope = serde_json::json!({
             "controlGeneration": 42,
-            "arguments": { "x": -120, "y": 300, "button": "right" }
+            "arguments": arguments
         });
         let raw = serde_json::to_string(&envelope).unwrap();
-        assert_eq!(
-            agent_history_arguments("computer.click", raw),
-            r#"{"x":-120,"y":300,"button":"right"}"#
-        );
+        let history = agent_history_arguments("computer.click", raw);
+        assert_eq!(serde_json::from_str::<Value>(&history).unwrap(), arguments);
 
         let workspace = r#"{"path":"notes/readme.md"}"#.to_string();
         assert_eq!(
@@ -7331,6 +7379,50 @@ mod tests {
         let invalid = agent_history_arguments("computer.click", r#"{"controlGeneration":9}"#.to_string());
         assert!(!invalid.contains("controlGeneration"));
         assert!(invalid.contains("invalidComputerEnvelope"));
+    }
+
+    #[test]
+    fn strict_computer_click_arguments_require_observation_and_exact_target() {
+        let valid = serde_json::json!({
+            "x": -120,
+            "y": 300,
+            "button": "left",
+            "observationCapturedAt": 12345,
+            "target": {
+                "name": "Save",
+                "controlType": "Button",
+                "left": -150,
+                "top": 280,
+                "right": -90,
+                "bottom": 320
+            }
+        });
+        assert!(serde_json::from_value::<AgentComputerClickArgs>(valid).is_ok());
+
+        let missing_target = serde_json::json!({
+            "x": -120,
+            "y": 300,
+            "button": "left",
+            "observationCapturedAt": 12345
+        });
+        assert!(serde_json::from_value::<AgentComputerClickArgs>(missing_target).is_err());
+
+        let unsupported_extra = serde_json::json!({
+            "x": -120,
+            "y": 300,
+            "button": "left",
+            "observationCapturedAt": 12345,
+            "target": {
+                "name": "Save",
+                "controlType": "Button",
+                "left": -150,
+                "top": 280,
+                "right": -90,
+                "bottom": 320,
+                "shell": "whoami"
+            }
+        });
+        assert!(serde_json::from_value::<AgentComputerClickArgs>(unsupported_extra).is_err());
     }
 
     #[test]
