@@ -248,3 +248,9 @@
 .agent-chat-terminal-stream > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--border-subtle); font-size: 11px; }
 .agent-chat-terminal-stream button { border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 11px; }
 .agent-chat-terminal-stream pre { max-height: 260px; overflow: auto; margin: 0; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+.project-context-button { max-width: 190px; min-width: 0; }
+.project-context-button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+  .project-context-button { max-width: 132px; }
+}
