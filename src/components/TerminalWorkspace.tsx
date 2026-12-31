@@ -85,6 +85,10 @@ export default function TerminalWorkspace({
   onToast,
 }: TerminalWorkspaceProps) {
   const [selectedProjectId, setSelectedProjectId] = useState(activeProjectId ?? "");
+  const selectedProjectIdRef = useRef(selectedProjectId);
+  selectedProjectIdRef.current = selectedProjectId;
+  const gitRequestRef = useRef(0);
+  const projectCheckRequestRef = useRef(0);
   const [shell, setShell] = useState("powershell");
   const [workingDirectory, setWorkingDirectory] = useState("");
   const [terminalPanelHeight, setTerminalPanelHeightState] = useState<number>(readTerminalPanelHeight);
@@ -193,8 +197,10 @@ export default function TerminalWorkspace({
   }, [proposal]);
 
   useEffect(() => {
-    if (!sessionRunning && activeProjectId) setSelectedProjectId(activeProjectId);
-  }, [activeProjectId, sessionRunning]);
+    if (!sessionRunning && !sessionBusy && !sessionRestoreBusy && !checkBusy && resultBusy === null && activeProjectId) {
+      setSelectedProjectId(activeProjectId);
+    }
+  }, [activeProjectId, sessionRunning, sessionBusy, sessionRestoreBusy, checkBusy, resultBusy]);
 
   useEffect(() => {
     sessionRef.current = session;
@@ -469,6 +475,10 @@ export default function TerminalWorkspace({
   }, [invoke, runtimeReady, onToast]);
 
   useEffect(() => {
+    gitRequestRef.current += 1;
+    projectCheckRequestRef.current += 1;
+    setResultBusy(null);
+    setCheckBusy(false);
     void refreshChecks(selectedProjectId);
     setProposal(null);
     setResult(null);
@@ -666,24 +676,32 @@ export default function TerminalWorkspace({
   }
 
   async function runGit(operation: "status" | "diff" | "log") {
-    if (!selectedProjectId || resultBusy) return;
+    const projectId = selectedProjectIdRef.current;
+    if (!projectId || resultBusy !== null) return;
+    const requestId = ++gitRequestRef.current;
     setResultBusy(operation);
     setResult(null);
     try {
       const value = await invokeTyped(invoke, "inspect_project_git", {
-        projectId: selectedProjectId,
+        projectId,
         operation,
       });
-      setResult(value);
+      if (requestId === gitRequestRef.current && projectId === selectedProjectIdRef.current) {
+        setResult(value);
+      }
     } catch (error) {
-      onToast(`Git ${operation} failed: ${errorText(error)}`);
+      if (requestId === gitRequestRef.current && projectId === selectedProjectIdRef.current) {
+        onToast(`Git ${operation} failed: ${errorText(error)}`);
+      }
     } finally {
-      setResultBusy(null);
+      if (requestId === gitRequestRef.current) setResultBusy(null);
     }
   }
 
   async function prepareCheck(action: string) {
-    if (!selectedProjectId || checkBusy) return;
+    const projectId = selectedProjectIdRef.current;
+    if (!projectId || checkBusy) return;
+    const requestId = ++projectCheckRequestRef.current;
     const activeElement = document.activeElement;
     approvalReturnFocusRef.current = activeElement instanceof HTMLElement && activeElement !== document.body
       ? activeElement
@@ -691,29 +709,41 @@ export default function TerminalWorkspace({
     setCheckBusy(true);
     setProposal(null);
     try {
-      const value = await invokeTyped(invoke, "prepare_project_check", { projectId: selectedProjectId, action });
-      setProposal(value);
+      const value = await invokeTyped(invoke, "prepare_project_check", { projectId, action });
+      if (requestId === projectCheckRequestRef.current && projectId === selectedProjectIdRef.current) {
+        setProposal(value);
+      }
     } catch (error) {
-      onToast(`Could not prepare project check: ${errorText(error)}`);
+      if (requestId === projectCheckRequestRef.current && projectId === selectedProjectIdRef.current) {
+        onToast(`Could not prepare project check: ${errorText(error)}`);
+      }
     } finally {
-      setCheckBusy(false);
+      if (requestId === projectCheckRequestRef.current) setCheckBusy(false);
     }
   }
 
   async function runCheck() {
     if (!proposal || checkBusy) return;
+    const requestId = ++projectCheckRequestRef.current;
+    const projectId = selectedProjectIdRef.current;
     setCheckBusy(true);
     setProposal(null);
     setResult(null);
     try {
       const value = await invokeTyped(invoke, "run_prepared_project_check", { proposalId: proposal.proposalId });
-      setResult(value);
-      onToast(value.success ? `${value.commandLabel} completed.` : `${value.commandLabel} finished with an error.`);
+      if (requestId === projectCheckRequestRef.current && projectId === selectedProjectIdRef.current) {
+        setResult(value);
+        onToast(value.success ? `${value.commandLabel} completed.` : `${value.commandLabel} finished with an error.`);
+      }
     } catch (error) {
-      onToast(`Project check failed: ${errorText(error)}`);
+      if (requestId === projectCheckRequestRef.current && projectId === selectedProjectIdRef.current) {
+        onToast(`Project check failed: ${errorText(error)}`);
+      }
     } finally {
-      setCheckBusy(false);
-      await refreshChecks(selectedProjectId);
+      if (requestId === projectCheckRequestRef.current) {
+        setCheckBusy(false);
+        await refreshChecks(selectedProjectIdRef.current);
+      }
     }
   }
 
@@ -743,7 +773,7 @@ export default function TerminalWorkspace({
       <div className="terminal-toolbar">
         <label className="terminal-select-wrap">
           <span>Project</span>
-          <select value={selectedProjectId} onChange={(event: ChangeEvent<HTMLSelectElement>) => void changeProject(event.target.value)} disabled={!projects.length || sessionRunning}>
+          <select value={selectedProjectId} onChange={(event: ChangeEvent<HTMLSelectElement>) => void changeProject(event.target.value)} disabled={!projects.length || sessionRunning || sessionBusy || sessionRestoreBusy || checkBusy || resultBusy !== null}>
             <option value="">Select project...</option>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
           </select>
