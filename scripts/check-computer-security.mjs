@@ -141,8 +141,8 @@ function validate(source) {
       && desktopGuard.includes("window_station_is_interactive(station_flags.dwFlags)")
       && desktopGuard.includes("GetThreadDesktop(thread_id)")
       && desktopGuard.includes("read_windows_user_object_name(thread_desktop)")
-      && desktopGuard.includes("is_default_input_desktop_name(&thread_desktop_name)")
-      && desktopGuard.includes("is_default_input_desktop_name(&desktop_name)")
+      && desktopGuard.includes("if !is_default_input_desktop_name(&thread_desktop_name)")
+      && desktopGuard.includes("if !is_default_input_desktop_name(&desktop_name)")
       && desktopGuard.includes("ensure_desktop_receives_user_input(thread_desktop)?")
       && desktopGuard.includes("ensure_desktop_receives_user_input(desktop)?")
       && !desktopGuard.includes("DF_ALLOWOTHERACCOUNTHOOK"),
