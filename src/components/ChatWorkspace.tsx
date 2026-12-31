@@ -13,7 +13,9 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Terminal,
   Workflow,
+  Zap,
   X,
   type LucideIcon,
 } from "lucide-react";
