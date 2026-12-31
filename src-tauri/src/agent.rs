@@ -1509,6 +1509,25 @@ struct AgentGuestPressKeyArgs {
     key: String,
 }
 
+async fn emit_isolated_guest_preview(
+    app: &AppHandle,
+    task_id: &str,
+    qemu_state: &crate::qemu_desktop::QemuDesktopState,
+) {
+    if let Ok((observation, _)) = qemu_state.capture_for_vision().await {
+        let _ = app.emit("xyloraq-agent-screen-preview", json!({
+            "taskId": task_id,
+            "dataUrl": observation.screen.data_url,
+            "capturedAt": observation.captured_at,
+            "width": observation.screen.width,
+            "height": observation.screen.height,
+            "originX": 0,
+            "originY": 0,
+            "privacyNotice": "The guest preview was refreshed locally after an approved action; this refresh was not sent to the AI provider."
+        }));
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AgentComputerToolEnvelope {
@@ -3768,6 +3787,7 @@ pub(crate) async fn execute_project_tool_for_database(
                     &execution.task_id, &args.observation_id, args.observation_captured_at,
                     args.x, args.y, &args.button
                 ).await?;
+                emit_isolated_guest_preview(app, &execution.task_id, &qemu_state).await;
                 Ok(json!({"provider":"isolated-qemu","action":"click","x":args.x,"y":args.y,"button":args.button,"hostInputFallback":false}))
             }
             "computer.guest_scroll" => {
@@ -3778,6 +3798,7 @@ pub(crate) async fn execute_project_tool_for_database(
                     &execution.task_id, &args.observation_id, args.observation_captured_at,
                     args.x, args.y, args.delta_x, args.delta_y
                 ).await?;
+                emit_isolated_guest_preview(app, &execution.task_id, &qemu_state).await;
                 Ok(json!({"provider":"isolated-qemu","action":"scroll","deltaX":args.delta_x,"deltaY":args.delta_y,"hostInputFallback":false}))
             }
             "computer.guest_type_text" => {
@@ -3788,6 +3809,7 @@ pub(crate) async fn execute_project_tool_for_database(
                     &execution.task_id, &args.observation_id, args.observation_captured_at,
                     args.x, args.y, args.text.clone()
                 ).await?;
+                emit_isolated_guest_preview(app, &execution.task_id, &qemu_state).await;
                 Ok(json!({"provider":"isolated-qemu","action":"type_text","characters":args.text.len(),"hostInputFallback":false}))
             }
             "computer.guest_press_key" => {
@@ -3798,6 +3820,7 @@ pub(crate) async fn execute_project_tool_for_database(
                     &execution.task_id, &args.observation_id, args.observation_captured_at,
                     args.x, args.y, args.key.clone()
                 ).await?;
+                emit_isolated_guest_preview(app, &execution.task_id, &qemu_state).await;
                 Ok(json!({"provider":"isolated-qemu","action":"press_key","key":args.key,"hostInputFallback":false}))
             }
             "computer.invoke_control" => {
