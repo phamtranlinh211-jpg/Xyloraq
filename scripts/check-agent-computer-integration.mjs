@@ -79,6 +79,11 @@ function validate(source) {
     "async fn claim_project_tool_execution(",
     "fn tool_error_outcome_status(",
   );
+  const projectPermissionGuard = section(
+    execution,
+    "if !is_mcp_call",
+    "if execution.status != \"approved\"",
+  );
   const historyHelper = section(
     source.agent,
     "fn agent_history_arguments(",
@@ -136,7 +141,8 @@ function validate(source) {
       && execution.includes("if !computer_control_generation_matches(")
       && execution.includes("computer.observe")
       && execution.includes("computer.click")
-      && execution.includes("!is_computer_call")
+      && projectPermissionGuard.includes("if !is_mcp_call")
+      && projectPermissionGuard.includes("&& !is_computer_call")
       && execution.includes("execution.task_id")
       && execution.includes("&args.observation_id")
       && execution.includes("args.target")
