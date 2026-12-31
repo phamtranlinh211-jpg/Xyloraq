@@ -921,6 +921,238 @@ pub async fn computer_observe_desktop(
         .await
 }
 
+/// Returns whether the Agent may currently see the restricted Computer Control tools.
+/// The native command rechecks this state again when each approved tool executes.
+pub(crate) fn agent_control_is_enabled(state: &ComputerState) -> bool {
+    cfg!(windows)
+        && state.enabled.load(Ordering::SeqCst)
+        && !state.stopped.load(Ordering::SeqCst)
+        && !state.shutting_down.load(Ordering::SeqCst)
+}
+
+pub(crate) fn validate_agent_click(
+    state: &ComputerState,
+    x: i32,
+    y: i32,
+    button: &str,
+) -> Result<(), String> {
+    ensure_enabled(state)?;
+    if !matches!(button, "left" | "right") {
+        return Err("Agent Computer Control supports only left or right click.".to_string());
+    }
+    let action = ComputerAction {
+        kind: "click".to_string(),
+        x: Some(x),
+        y: Some(y),
+        button: Some(button.to_string()),
+        text: None,
+        key: None,
+        delta: None,
+    };
+    action_summary(&action)?;
+    #[cfg(windows)]
+    validate_action_coordinates(&action)?;
+    #[cfg(not(windows))]
+    return Err("Agent Computer Control is available only in the Windows desktop build.".to_string());
+    #[cfg(windows)]
+    Ok(())
+}
+
+/// Captures one paired Windows observation for the Agent, but deliberately
+/// returns only bounded UI metadata. The screenshot data URL is never serialized
+/// into the Agent tool result or its execution journal.
+pub(crate) async fn agent_observe_desktop(
+    state: &ComputerState,
+    diagnostics: &DiagnosticsLogState,
+) -> Result<serde_json::Value, String> {
+    diagnostics
+        .track_async("computer", "agent_observe", async {
+            ensure_enabled(state)?;
+            let expected_generation = state.generation.load(Ordering::SeqCst);
+            validate_control_generation(state, expected_generation)?;
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            let dispatch_gate = state.dispatch_gate.clone();
+            #[cfg(windows)]
+            {
+                let observation = tauri::async_runtime::spawn_blocking(move || {
+                    let _operation_guard = acquire_dispatch_guard(
+                        &dispatch_gate,
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let screen = capture_screen_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let ui_tree = inspect_ui_tree_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    ensure_capture_topology_current(&screen)?;
+
+                    let eligible = ui_tree.items.iter()
+                        .filter(|item| {
+                            !item.offscreen
+                                && !item.password
+                                && !item.value_hidden
+                                && item.right > screen.origin_x
+                                && item.bottom > screen.origin_y
+                                && item.left < screen.origin_x.saturating_add(screen.width as i32)
+                                && item.top < screen.origin_y.saturating_add(screen.height as i32)
+                        })
+                        .take(80)
+                        .map(|item| {
+                            serde_json::json!({
+                                "depth": item.depth,
+                                "name": item.name.chars().take(160).collect::<String>(),
+                                "controlType": item.control_type,
+                                "bounds": {
+                                    "left": item.left,
+                                    "top": item.top,
+                                    "right": item.right,
+                                    "bottom": item.bottom
+                                },
+                                "enabled": item.enabled
+                            })
+                        })
+                        .collect::<Vec<_>>();
+                    Ok::<serde_json::Value, String>(serde_json::json!({
+                        "capturedAt": ui_tree.captured_at,
+                        "desktop": {
+                            "width": screen.width,
+                            "height": screen.height,
+                            "originX": screen.origin_x,
+                            "originY": screen.origin_y,
+                            "monitors": screen.monitors.iter().map(|monitor| serde_json::json!({
+                                "name": monitor.name,
+                                "left": monitor.left,
+                                "top": monitor.top,
+                                "width": monitor.width,
+                                "height": monitor.height,
+                                "primary": monitor.primary
+                            })).collect::<Vec<_>>()
+                        },
+                        "itemCount": ui_tree.item_count,
+                        "visibleItems": eligible,
+                        "truncated": ui_tree.truncated || ui_tree.items.iter().filter(|item| {
+                            !item.offscreen && !item.password && !item.value_hidden
+                        }).count() > 80,
+                        "sensitiveValuesIncluded": false,
+                        "screenshotIncluded": false,
+                        "transferNotice": "Visible UI labels and coordinates are included. Password/hidden-value controls and screenshot pixels are excluded. This metadata is part of the Agent result and may be sent to the selected model on a later Agent turn."
+                    }))
+                })
+                .await
+                .map_err(|error| format!("Agent desktop observation worker failed: {error}"))??;
+                Ok(observation)
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    dispatch_gate,
+                    expected_generation,
+                );
+                Err("Agent Computer Control is available only in the Windows desktop build.".to_string())
+            }
+        })
+        .await
+}
+
+/// Executes only a single approved click. It reuses the same MouseRuntime,
+/// generation gate and Windows desktop/foreground/integrity checks as the
+/// manual Computer Control approval path.
+pub(crate) async fn agent_click(
+    state: &ComputerState,
+    diagnostics: &DiagnosticsLogState,
+    x: i32,
+    y: i32,
+    button: &str,
+) -> Result<serde_json::Value, String> {
+    diagnostics
+        .track_async("computer", "agent_approved_click", async {
+            validate_agent_click(state, x, y, button)?;
+            let expected_generation = state.generation.load(Ordering::SeqCst);
+            let action = ComputerAction {
+                kind: "click".to_string(),
+                x: Some(x),
+                y: Some(y),
+                button: Some(button.to_string()),
+                text: None,
+                key: None,
+                delta: None,
+            };
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            let dispatch_gate = state.dispatch_gate.clone();
+            #[cfg(windows)]
+            {
+                let runtime = get_mouse_runtime(state)?;
+                let deadline = Instant::now() + Duration::from_secs(10);
+                let result = tauri::async_runtime::spawn_blocking(move || {
+                    runtime.execute(move || {
+                        if Instant::now() > deadline {
+                            return Err("The approved Agent click expired while waiting in MouseRuntime. Review and approve it again.".to_string());
+                        }
+                        ensure_active(
+                            &enabled,
+                            &stopped,
+                            &shutting_down,
+                            &generation,
+                            expected_generation,
+                        )?;
+                        execute_action_impl(
+                            action,
+                            &enabled,
+                            &stopped,
+                            &shutting_down,
+                            &generation,
+                            expected_generation,
+                            &dispatch_gate,
+                        )
+                    })
+                })
+                .await
+                .map_err(|error| format!("Agent click worker failed: {error}"))??;
+                serde_json::to_value(result)
+                    .map_err(|error| format!("Could not encode the Agent click result: {error}"))
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    dispatch_gate,
+                    expected_generation,
+                    action,
+                );
+                Err("Agent Computer Control is available only in the Windows desktop build.".to_string())
+            }
+        })
+        .await
+}
+
 #[tauri::command]
 pub fn computer_prepare_action(
     state: State<'_, ComputerState>,
