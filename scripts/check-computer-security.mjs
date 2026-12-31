@@ -349,7 +349,7 @@ if (process.argv.includes("--self-test")) {
     }],
     ["skip reading the input desktop name", {
       ...source,
-      computer: source.computer.replace("UOI_NAME,", "UOI_FLAGS,"),
+      computer: source.computer.replaceAll("UOI_NAME", "UOI_FLAGS"),
     }],
     ["open the input desktop with cross-account hooks enabled", {
       ...source,
