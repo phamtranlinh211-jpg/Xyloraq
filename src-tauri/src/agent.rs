@@ -2175,7 +2175,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
                 "type":"object",
                 "properties":{
                     "x":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
-                    "y":{"type":"integer","minimum":-32768,"maximum":32767},
+                    "y":{"type":"integer","minimum":-2147483648,"maximum":2147483647},
                     "button":{"type":"string","enum":["left","right"]}
                 },
                 "required":["x","y","button"],
