@@ -234,6 +234,33 @@ function isTerminal(status: string): boolean {
   return ["completed", "failed", "cancelled", "interrupted"].includes(status);
 }
 
+function formatApprovalArguments(approval: ToolApprovalRecord): string {
+  try {
+    const parsed = JSON.parse(approval.argumentsJson) as Record<string, unknown>;
+    if (
+      (approval.toolName === "computer.observe" || approval.toolName === "computer.click")
+      && typeof parsed.controlGeneration === "number"
+      && typeof parsed.arguments === "object"
+      && parsed.arguments !== null
+    ) {
+      return JSON.stringify(parsed.arguments, null, 2);
+    }
+    return JSON.stringify(parsed, null, 2);
+  } catch {
+    return "Arguments could not be formatted.";
+  }
+}
+
+function getComputerApprovalDisclosure(approval: ToolApprovalRecord): string | null {
+  if (approval.toolName === "computer.observe") {
+    return "This captures one paired Windows observation. Only bounded visible UI labels, control types, coordinates and monitor geometry enter Agent history. Screenshot pixels and password/hidden-field values are excluded. Visible labels and coordinates may be sent to the selected model on a later Agent turn.";
+  }
+  if (approval.toolName === "computer.click") {
+    return "This is one click only at the exact coordinates shown above. It cannot type text, press keys, scroll, drag or repeat. Windows desktop, foreground window, target process and integrity checks run again immediately before input. An uncertain click is never retried automatically.";
+  }
+  return null;
+}
+
 export default function AgentTasksPage({ projects, models, selectedModel, runtimeReady, onToast }: AgentTasksPageProps) {
   const [tasks, setTasks] = useState<AgentTaskSummary[]>([]);
   const [approvals, setApprovals] = useState<ToolApprovalRecord[]>([]);
@@ -601,7 +628,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
         <PageHeading
           eyebrow="AGENT RUNTIME"
           title="Tasks"
-          description="Turn a project goal into a reviewable plan. The selected model may propose one bounded workspace action at a time; read actions require project read permission, and file creation or replacement always requires explicit approval."
+          description="Turn a project goal into a reviewable plan. The selected model may propose bounded workspace actions and, while Windows Computer Control is enabled, one desktop observation or one click at a time. Computer actions always require separate approval; workspace read/write permissions remain enforced independently."
         />
 
         {!selectedTask ? (
@@ -646,7 +673,8 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                   <article className="task-approval-card" key={approval.id}>
                     <div className="task-approval-icon"><ShieldCheck size={17} /></div>
                     <div className="task-approval-copy"><strong>{approval.summary}</strong><small>{approval.toolName} · Task {approval.taskId.slice(0, 8)}</small>
-                      <details className="approval-details"><summary>Review exact action arguments</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(approval.argumentsJson), null, 2); } catch { return "Arguments could not be formatted."; } })()}</pre></details>
+                      <details className="approval-details"><summary>Review exact action arguments</summary><pre>{formatApprovalArguments(approval)}</pre></details>
+                      {getComputerApprovalDisclosure(approval) && <p className="computer-agent-approval-note">{getComputerApprovalDisclosure(approval)}</p>}
                     </div>
                     <button className="secondary-button" type="button" disabled={busyAction === `approval:${approval.id}`} onClick={() => void resolveApproval(approval, false)}><X size={13} /> Deny</button>
                     <button className="primary-button" type="button" disabled={busyAction === `approval:${approval.id}`} onClick={() => void resolveApproval(approval, true)}><Check size={13} /> Approve & run</button>
@@ -688,7 +716,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                   </button>
                 )}
                 {selectedTask.steps.some((step) => ["pending", "running"].includes(step.status)) && ["ready", "running"].includes(selectedTask.task.status) && (
-                  <button className="primary-button" type="button" disabled={!!busyAction || planInFlight || toolTurnInFlight || !plannerModel || selectedTask.approvals.some((approval) => approval.status === "pending") || selectedTask.toolExecutions.some((tool) => ["proposed", "awaiting_approval", "approved", "running", "unknown"].includes(tool.status))} onClick={() => void askNextAction()} title={plannerModel ? `Run up to ${MAX_AGENT_ACTIONS_PER_RUN} bounded workspace actions with ${plannerModel.name}` : "Select a model in the chat composer first"}>
+                  <button className="primary-button" type="button" disabled={!!busyAction || planInFlight || toolTurnInFlight || !plannerModel || selectedTask.approvals.some((approval) => approval.status === "pending") || selectedTask.toolExecutions.some((tool) => ["proposed", "awaiting_approval", "approved", "running", "unknown"].includes(tool.status))} onClick={() => void askNextAction()} title={plannerModel ? `Run up to ${MAX_AGENT_ACTIONS_PER_RUN} bounded Agent tool turns with ${plannerModel.name}; Computer Control tools require separate approval` : "Select a model in the chat composer first"}>
                     {toolTurnInFlight ? <RefreshCw size={13} className="spin" /> : <ShieldCheck size={14} />}
                     {toolTurnInFlight ? `Agent turn ${toolRunProgress}/${MAX_AGENT_ACTIONS_PER_RUN}...` : "Run Agent (up to 5 actions)"}
                   </button>
@@ -737,7 +765,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               <div className="task-recovery-warning" role="alert"><AlertTriangle size={16} /><div><strong>Uncertain action outcome</strong><p>An action was running when Xyloraq closed. Verify whether its side effect occurred before proposing or running another action. Xyloraq will not replay it automatically.</p></div></div>
             )}
 
-            {toolTurnInFlight && <div className="task-inline-warning"><RefreshCw size={14} className="spin" /> The Rust Agent runtime is running up to five model/tool turns (turn {toolRunProgress}/{MAX_AGENT_ACTIONS_PER_RUN}). It can execute permitted read tools, but pauses for explicit approval before file creation and never runs shell commands or grants itself permissions.</div>}
+            {toolTurnInFlight && <div className="task-inline-warning"><RefreshCw size={14} className="spin" /> The Rust Agent runtime is running up to five bounded model/tool turns (turn {toolRunProgress}/{MAX_AGENT_ACTIONS_PER_RUN}). Workspace read tools follow project permissions; workspace writes and each Computer Control observation/click pause for explicit approval. Computer Control is available only while enabled and never provides shell, typing, hotkey or autonomous repeated-input access.</div>}
 
             {selectedTask.approvals.some((approval) => approval.status === "pending") && (
               <section className="task-approval-section">
@@ -746,7 +774,8 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                   <article className="task-approval-card" key={approval.id}>
                     <div className="task-approval-icon"><ShieldCheck size={17} /></div>
                     <div className="task-approval-copy"><strong>{approval.summary}</strong><small>{approval.toolName}</small>
-                      <details className="approval-details"><summary>Review exact action arguments</summary><pre>{(() => { try { return JSON.stringify(JSON.parse(approval.argumentsJson), null, 2); } catch { return "Arguments could not be formatted."; } })()}</pre></details>
+                      <details className="approval-details"><summary>Review exact action arguments</summary><pre>{formatApprovalArguments(approval)}</pre></details>
+                      {getComputerApprovalDisclosure(approval) && <p className="computer-agent-approval-note">{getComputerApprovalDisclosure(approval)}</p>}
                       {(() => {
                         const preview = getWorkspaceCreateFilePreview(approval);
                         if (!preview) return null;
