@@ -476,7 +476,7 @@ impl QemuDesktopState {
 
     pub(crate) async fn capture_for_vision(
         &self,
-    ) -> Result<crate::computer::DesktopObservation, String> {
+    ) -> Result<(crate::computer::DesktopObservation, String), String> {
         let desktop = self
             .desktop
             .lock()
