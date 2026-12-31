@@ -3909,7 +3909,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Confirmed Windows capture produces BMP; added bounded BMP-to-PNG conversion with a 1920px long-edge preview. Conversion validates DIB-header extent, pixel offset, declared file size when present, dimensions, stride and pixel-buffer bounds before reading pixels.
 - [ ] Windows manual acceptance, tests, build and CI remain deferred to the final comprehensive verification pass; none were run in this increment.
 
-## Đợt 3.2 — AI Mouse Runtime độc lập (đang triển khai)
+## Đợt 3.2 — AI Mouse Runtime độc lập (source implementation hoàn tất; acceptance để Đợt 6)
 
 - [x] Tách worker xử lý input chuột/bàn phím thành module native độc lập mouse_runtime.rs, dùng dedicated thread và bounded queue (16 jobs), không chạy native input trên UI thread hoặc Tauri async executor.
 - [x] Chuyển thao tác đã được người dùng phê duyệt qua single-consumer runtime; giữ nguyên authorization, generation, foreground-window, password-focus và dispatch-gate checks tại thời điểm thực thi.
@@ -3948,3 +3948,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Đăng ký Tauri command `computer_cancel_mouse_job`, IPC typing và UI action cho từng queued job.
 - [x] Runtime status strip hiển thị ID từng job đang chờ và nút Cancel riêng; UI cập nhật snapshot sau yêu cầu hủy.
 - [ ] Kiểm tra thao tác cancel-vs-dispatch, Stop-vs-submit và trạng thái queue thực tế trên Windows tại Đợt 6.
+
+
+### Phase 3.2 — dispatch-boundary race closure (31/12/2026)
+
+- [x] Chuyển thao tác remove cancellation token sang worker ngay trước khi công bố active job ID. Đây là điểm tuyến tính hóa duy nhất giữa cancel-vs-dispatch: nếu cancel lấy token trước thì job bị hủy; nếu worker lấy token trước thì cancel trả false và job đã qua dispatch boundary.
+- [x] Snapshot queued IDs không còn giữ job đã được worker nhận vào active lane; UI không đưa active job vào danh sách Cancel.
+- [x] Queue-drain khi Stop giải quyết job bị hủy mà không báo nhầm chúng là native input đang active.
+- [x] Nếu panic thoát khỏi worker loop, supervisor đánh dấu mọi token còn lại đã hủy, xóa registry và chuyển worker sang stopped; caller đang đợi nhận disconnect thay vì treo.
+- [x] Phase 3.2 đã hoàn tất phần source implementation và IPC/UI coordination. Chỉ còn acceptance/manual verification trên Windows cùng test/build/CI ở Đợt 6.
