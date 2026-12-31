@@ -93,15 +93,18 @@ export default function ChatWorkspace({
   onAgentSend,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
-  const [activeAgentTaskId, setActiveAgentTaskId] = useState<string | null>(null);
+  const [agentTaskIds, setAgentTaskIds] = useState<string[]>([]);
   useEffect(() => {
-    setActiveAgentTaskId(null);
+    setAgentTaskIds([]);
     if (!agent.conversationId || !agent.runtimeReady) return;
     let cancelled = false;
     void invokeTyped(invoke, "list_agent_tasks", {}).then((tasks) => {
       if (cancelled) return;
-      const latest = tasks.find((task) => task.conversationId === agent.conversationId);
-      setActiveAgentTaskId(latest?.id ?? null);
+      const taskIds = tasks
+        .filter((task) => task.conversationId === agent.conversationId)
+        .sort((left, right) => left.createdAt - right.createdAt)
+        .map((task) => task.id);
+      setAgentTaskIds(taskIds);
     }).catch((error) => {
       if (!cancelled) onToast("Could not restore Agent activity for this conversation: " + String(error));
     });
@@ -259,7 +262,7 @@ export default function ChatWorkspace({
     try {
       if (mode === "Agent") {
         const taskId = await onAgentSend(value);
-        if (taskId) setActiveAgentTaskId(taskId);
+        if (taskId) setAgentTaskIds((current) => current.includes(taskId) ? current : [...current, taskId]);
         else setDraft((current) => current || value);
       } else {
         const accepted = await onSend(value, selectedModel);
@@ -399,16 +402,19 @@ export default function ChatWorkspace({
           </div>
         )}
         </div>
-        <div className="agent-chat-timeline" role="region" aria-label="Agent activity timeline">
-          <AgentChatPanel
-            taskId={activeAgentTaskId}
-            runtimeReady={agent.runtimeReady}
-            models={models}
-            selectedModel={selectedModel}
-            disabled={agent.disabled || isStreaming || isSubmitting}
-            onToast={onToast}
-          />
-        </div>
+        {agentTaskIds.length > 0 && <div className="agent-chat-timeline" role="region" aria-label="Agent activity timeline">
+          {agentTaskIds.map((taskId) => (
+            <AgentChatPanel
+              key={taskId}
+              taskId={taskId}
+              runtimeReady={agent.runtimeReady}
+              models={models}
+              selectedModel={selectedModel}
+              disabled={agent.disabled || isStreaming || isSubmitting}
+              onToast={onToast}
+            />
+          ))}
+        </div>}
         {showScrollToLatest && (
           <button
             type="button"
