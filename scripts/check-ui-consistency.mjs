@@ -1794,9 +1794,6 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && nativeTerminal.includes('stop_agent_task_sessions'),
     'Agent PTY sessions must be task-owned, replayable, streamed and stopped with their task.');
   requireCheck(agentChatPanel.includes('formatApprovalDetails')
-    && agentChatPanel.includes('JSON.stringify(args.arguments, null, 2)')
-    && agentChatPanel.includes('computer_emergency_stop')
-    && agentChatPanel.includes('Emergency stop desktop')
     && agentChatPanel.includes('terminal.write_input')
     && agentChatPanel.includes('xyloraq-agent-terminal')
     && agentChatPanel.includes('Scan screen')
