@@ -151,14 +151,22 @@ impl QmpSession {
             .spawn()
             .map_err(|error| format!("Could not start the isolated QEMU VM: {error}"))?;
 
-        let input = child
-            .stdin
-            .take()
-            .ok_or_else(|| "QEMU did not expose its QMP input stream.".to_string())?;
-        let output = child
-            .stdout
-            .take()
-            .ok_or_else(|| "QEMU did not expose its QMP output stream.".to_string())?;
+        let input = match child.stdin.take() {
+            Some(input) => input,
+            None => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("QEMU did not expose its QMP input stream.".into());
+            }
+        };
+        let output = match child.stdout.take() {
+            Some(output) => output,
+            None => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("QEMU did not expose its QMP output stream.".into());
+            }
+        };
         let mut session = Self {
             child,
             input,
@@ -167,11 +175,19 @@ impl QmpSession {
             frame_path,
         };
 
-        let greeting = session.read_qmp_message()?;
-        if greeting.get("QMP").is_none() {
-            return Err("QEMU returned an invalid QMP greeting.".into());
+        let handshake = (|| {
+            let greeting = session.read_qmp_message()?;
+            if greeting.get("QMP").is_none() {
+                return Err("QEMU returned an invalid QMP greeting.".into());
+            }
+            session.execute("qmp_capabilities", json!({}))?;
+            Ok(())
+        })();
+        if let Err(error) = handshake {
+            let _ = session.child.kill();
+            let _ = session.child.wait();
+            return Err(error);
         }
-        session.execute("qmp_capabilities", json!({}))?;
         Ok(session)
     }
 
