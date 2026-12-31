@@ -92,6 +92,7 @@ export default function ChatWorkspace({
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
   const [activeAgentTaskId, setActiveAgentTaskId] = useState<string | null>(null);
+  useEffect(() => { setActiveAgentTaskId(null); }, [agent.conversationId]);
   const [showScrollToLatest, setShowScrollToLatest] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
