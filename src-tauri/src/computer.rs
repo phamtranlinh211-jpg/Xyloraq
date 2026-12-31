@@ -1298,6 +1298,164 @@ pub(crate) fn validate_agent_invoke_control(
     validate_observed_agent_invoke(snapshot, expected_generation, observation_id, observation_captured_at, target)
 }
 
+fn validate_observed_agent_value(
+    snapshot: &AgentObservationSnapshot,
+    expected_generation: u64,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+) -> Result<(), String> {
+    let age_ms = now_ms().saturating_sub(snapshot.captured_at);
+    if snapshot.generation != expected_generation
+        || snapshot.observation_id != observation_id
+        || snapshot.captured_at != observation_captured_at
+        || observation_id.len() != 36
+        || age_ms < 0
+        || age_ms > AGENT_OBSERVATION_TTL.as_millis() as i64
+    {
+        return Err("The Agent edit-control observation is stale. Observe the desktop again before setting a value.".to_string());
+    }
+    if !target.control_type.eq_ignore_ascii_case("edit")
+        || target.name.trim().is_empty()
+        || target.right <= target.left
+        || target.bottom <= target.top
+        || snapshot.controls.iter().filter(|control| control.target == *target).count() != 1
+    {
+        return Err("The requested edit control is not a unique, supported target in the latest observation.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn set_ui_automation_value_impl(target: &AgentClickTarget, value: &str) -> Result<(), String> {
+    use uiautomation::{patterns::UIValuePattern, UIAutomation};
+    ensure_interactive_input_desktop()?;
+    let automation = UIAutomation::new()
+        .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
+    let root = automation.get_root_element()
+        .map_err(|error| format!("Could not inspect the desktop for the approved edit control: {error}"))?;
+    let walker = automation.get_control_view_walker()
+        .map_err(|error| format!("Could not create the UI Automation walker: {error}"))?;
+    fn find_matches(
+        walker: &uiautomation::UITreeWalker,
+        element: &uiautomation::UIElement,
+        target: &AgentClickTarget,
+        depth: usize,
+        matches: &mut Vec<uiautomation::UIElement>,
+    ) -> Result<(), String> {
+        if depth > MAX_TREE_DEPTH || matches.len() > 1 { return Ok(()); }
+        let name = element.get_name().unwrap_or_default().chars().take(160).collect::<String>();
+        let bounds = element.get_bounding_rectangle().ok()
+            .map(|rect| [rect.get_left(), rect.get_top(), rect.get_right(), rect.get_bottom()]);
+        if !element.is_password().unwrap_or(true)
+            && !element.is_offscreen().unwrap_or(true)
+            && element.is_enabled().unwrap_or(false)
+            && name == target.name
+            && element.get_localized_control_type().unwrap_or_default().eq_ignore_ascii_case("edit")
+            && bounds == Some([target.left, target.top, target.right, target.bottom])
+        {
+            matches.push(element.clone());
+            if matches.len() > 1 { return Ok(()); }
+        }
+        for child in walker.get_children(element).unwrap_or_default() {
+            find_matches(walker, &child, target, depth + 1, matches)?;
+            if matches.len() > 1 { break; }
+        }
+        Ok(())
+    }
+    let mut matches = Vec::new();
+    find_matches(&walker, &root, target, 0, &mut matches)?;
+    if matches.len() != 1 {
+        return Err("The approved edit control changed, disappeared or is ambiguous. Observe the desktop again.".to_string());
+    }
+    let pattern = matches[0].get_pattern::<UIValuePattern>()
+        .map_err(|error| format!("The edit control does not expose a Value pattern: {error}"))?;
+    if pattern.is_readonly().unwrap_or(true) {
+        return Err("The selected edit control is read-only; no value was changed.".to_string());
+    }
+    pattern.set_value(value)
+        .map_err(|error| format!("Windows UI Automation could not set the approved value: {error}"))?;
+    ensure_interactive_input_desktop()?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn set_ui_automation_value_impl(_target: &AgentClickTarget, _value: &str) -> Result<(), String> {
+    Err("Independent UI Automation value entry is available only in the Windows desktop build.".to_string())
+}
+
+pub(crate) fn validate_agent_set_value(
+    state: &ComputerState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+    value: &str,
+) -> Result<(), String> {
+    validate_control_generation(state, expected_generation)?;
+    if task_id.trim().is_empty() || task_id.len() > 80
+        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for UI Automation value entry.".to_string());
+    }
+    if value.len() > 8_192 || value.contains('\0') {
+        return Err("The approved UI Automation value exceeds the 8 KiB limit or contains invalid characters.".to_string());
+    }
+    let observations = state.agent_observations.lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+    let snapshot = observations.get(task_id)
+        .ok_or_else(|| "No fresh Agent observation is available. Request computer.observe first.".to_string())?;
+    validate_observed_agent_value(snapshot, expected_generation, observation_id, observation_captured_at, target)
+}
+
+pub(crate) async fn agent_set_value(
+    state: &ComputerState,
+    diagnostics: &DiagnosticsLogState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: AgentClickTarget,
+    value: String,
+) -> Result<serde_json::Value, String> {
+    validate_agent_set_value(
+        state, expected_generation, task_id, observation_id, observation_captured_at, &target, &value
+    )?;
+    let mut observations = state.agent_observations.lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+    let snapshot = observations.get(task_id)
+        .ok_or_else(|| "The approved Agent observation is no longer available. Observe the desktop again.".to_string())?;
+    validate_observed_agent_value(snapshot, expected_generation, observation_id, observation_captured_at, &target)?;
+    observations.remove(task_id);
+    drop(observations);
+    diagnostics.track_async("computer", "agent_uia_set_value", async {
+        let enabled = state.enabled.clone();
+        let stopped = state.stopped.clone();
+        let shutting_down = state.shutting_down.clone();
+        let generation = state.generation.clone();
+        let dispatch_gate = state.dispatch_gate.clone();
+        let action_target = target.clone();
+        let action_value = value.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let _operation_guard = acquire_dispatch_guard(
+                &dispatch_gate, &enabled, &stopped, &shutting_down, &generation, expected_generation,
+            )?;
+            set_ui_automation_value_impl(&action_target, &action_value)?;
+            ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
+            Ok::<(), String>(())
+        }).await.map_err(|error| format!("UI Automation value-entry worker failed: {error}"))??;
+        Ok(serde_json::json!({
+            "message": format!("Set the value of the observed edit control '{}'.", target.name),
+            "controlType": target.control_type,
+            "valueLength": value.chars().count(),
+            "pointerMoved": false,
+            "syntheticInputDispatched": false,
+            "verification": "Windows UI Automation ValuePattern set the value; no mouse or keyboard input was injected."
+        }))
+    }).await
+}
+
 pub(crate) async fn agent_invoke_control(
     state: &ComputerState,
     diagnostics: &DiagnosticsLogState,
