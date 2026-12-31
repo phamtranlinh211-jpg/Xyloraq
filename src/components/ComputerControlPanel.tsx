@@ -253,7 +253,13 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   async function takeCapture() {
     if (!canControl || stopping || busy !== "" || !status) return;
     setBusy("capture");
-    const observationEpoch = observationEpochRef.current;
+    const observationEpoch = ++observationEpochRef.current;
+    // Invalidate the previous snapshot before starting a new capture. A failed
+    // refresh must not leave an older image visible as if it were current.
+    setCapture(null);
+    setTree(null);
+    setAnalysisResult("");
+    setLastResult(null);
     try {
       const next = await invoke("computer_capture_screen", { expectedGeneration: status.generation });
       if (observationEpoch === observationEpochRef.current) { setCapture(next); setTree(null); setAnalysisResult(""); }
@@ -267,7 +273,13 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   async function inspectUi() {
     if (!canControl || stopping || busy !== "" || !status) return;
     setBusy("inspect");
-    const observationEpoch = observationEpochRef.current;
+    const observationEpoch = ++observationEpochRef.current;
+    // UI metadata alone is not a vision-ready snapshot; clear both old halves
+    // before inspection so a failure cannot expose stale paired data.
+    setCapture(null);
+    setTree(null);
+    setAnalysisResult("");
+    setLastResult(null);
     try {
       const next = await invoke("computer_inspect_ui_tree", { expectedGeneration: status.generation });
       if (observationEpoch === observationEpochRef.current) { setTree(next); setCapture(null); setAnalysisResult(""); }
@@ -281,8 +293,14 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   async function observeDesktop() {
     if (!canControl || stopping || busy !== "" || !status) return;
     setBusy("observe");
-    const observationEpoch = observationEpochRef.current;
+    const observationEpoch = ++observationEpochRef.current;
     const controlEpoch = controlEpochRef.current;
+    // A new observation attempt invalidates the previous pair immediately.
+    // If capture or UI Automation fails, the UI remains explicitly empty.
+    setCapture(null);
+    setTree(null);
+    setAnalysisResult("");
+    setLastResult(null);
     try {
       const observation = await invoke("computer_observe_desktop", {
         expectedGeneration: status.generation,
