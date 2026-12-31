@@ -33,6 +33,7 @@ import type {
   SkillContent,
   SkillRecord,
   TerminalSessionInfo,
+  TerminalOutputSnapshot,
   UiTreeSnapshot,
   AgentRunStartResult,
 } from "./ipcTypes";
@@ -197,6 +198,7 @@ export interface TauriCommandMap {
   // Terminal and bounded developer tools.
   create_terminal_session: { args: { request: CreateTerminalRequest }; result: TerminalSessionInfo };
   list_terminal_sessions: { args: NoArgs; result: TerminalSessionInfo[] };
+  get_terminal_output_snapshot: { args: { sessionId: string }; result: TerminalOutputSnapshot };
   write_terminal_input: { args: { sessionId: string; data: string }; result: void };
   resize_terminal_session: { args: { sessionId: string; cols: number; rows: number }; result: void };
   stop_terminal_session: { args: { sessionId: string }; result: boolean };
