@@ -1160,7 +1160,6 @@ pub fn run() {
             computer::computer_discard_action,
             qemu_desktop::computer_vm_start,
             qemu_desktop::computer_vm_capture,
-            qemu_desktop::computer_vm_click,
             qemu_desktop::computer_vm_stop,
             qemu_desktop::computer_vm_status,
             list_provider_accounts,
