@@ -1367,6 +1367,10 @@ struct AgentComputerToolEnvelope {
     arguments: Value,
 }
 
+fn computer_control_generation_matches(expected: u64, current: Option<u64>) -> bool {
+    current == Some(expected)
+}
+
 fn agent_history_arguments(tool_name: &str, raw_arguments: String) -> String {
     if !tool_name.starts_with("computer.") {
         return raw_arguments;
@@ -2212,7 +2216,10 @@ async fn propose_project_tool_with_pool(
         let envelope: AgentComputerToolEnvelope = serde_json::from_value(stored_arguments.clone())
             .map_err(|error| format!("Computer Control generation envelope is invalid: {error}"))?;
         let state = computer_state.ok_or_else(|| "Computer Control tools can only be proposed by the live Agent runtime.".to_string())?;
-        if crate::computer::agent_control_generation(state) != Some(envelope.control_generation) {
+        if !computer_control_generation_matches(
+            envelope.control_generation,
+            crate::computer::agent_control_generation(state),
+        ) {
             return Err("Computer Control changed while the Agent was preparing this proposal. Request and approve a fresh action.".to_string());
         }
         (envelope.arguments, Some(envelope.control_generation))
@@ -2978,7 +2985,10 @@ pub(crate) async fn execute_project_tool_for_database(
         return Err(reason.to_string());
     }
     if let Some(envelope) = computer_envelope.as_ref() {
-        if crate::computer::agent_control_generation(computer_state) != Some(envelope.control_generation) {
+        if !computer_control_generation_matches(
+            envelope.control_generation,
+            crate::computer::agent_control_generation(computer_state),
+        ) {
             let reason = "Computer Control changed after this Agent approval was created. The stale approval was cancelled without dispatch; request and review a fresh proposal.";
             let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
             return Err(reason.to_string());
@@ -7302,5 +7312,13 @@ mod tests {
         let invalid = agent_history_arguments("computer.click", r#"{"controlGeneration":9}"#.to_string());
         assert!(!invalid.contains("controlGeneration"));
         assert!(invalid.contains("invalidComputerEnvelope"));
+    }
+
+    #[test]
+    fn computer_approval_is_bound_to_the_exact_enabled_generation() {
+        assert!(computer_control_generation_matches(7, Some(7)));
+        assert!(!computer_control_generation_matches(7, Some(8)));
+        assert!(!computer_control_generation_matches(7, None));
+        assert!(!computer_control_generation_matches(0, None));
     }
 }
