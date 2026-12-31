@@ -307,7 +307,17 @@ function isComputerApprovalEnvelopeValid(approval: ToolApprovalRecord): boolean 
       && typeof args.x === "number" && args.x >= 0
       && Number.isSafeInteger(args.y)
       && typeof args.y === "number" && args.y >= 0;
-    if (approval.toolName === "computer.guest_click") {
+    if (approval.toolName === "computer.guest_scroll") {
+      return validGuestToken
+        && Number.isSafeInteger(args.deltaX) && typeof args.deltaX === "number" && args.deltaX >= -10 && args.deltaX <= 10
+        && Number.isSafeInteger(args.deltaY) && typeof args.deltaY === "number" && args.deltaY >= -10 && args.deltaY <= 10
+        && (args.deltaX !== 0 || args.deltaY !== 0)
+        && Object.keys(args).length === 6;
+    }
+    if (approval.toolName === "computer.guest_scroll") {
+    return "This scrolls only inside the isolated QEMU guest by the exact wheel steps shown. It does not move or scroll your Windows desktop.";
+  }
+  if (approval.toolName === "computer.guest_click") {
       return validGuestToken && ["left", "right", "middle"].includes(String(args.button))
         && Object.keys(args).length === 5;
     }
