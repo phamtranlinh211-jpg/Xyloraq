@@ -403,6 +403,8 @@ export default function ChatWorkspace({
         <AgentChatPanel
           taskId={activeAgentTaskId}
           runtimeReady={agent.runtimeReady}
+          models={models}
+          selectedModel={selectedModel}
           disabled={agent.disabled || isStreaming || isSubmitting}
           onToast={onToast}
         />
