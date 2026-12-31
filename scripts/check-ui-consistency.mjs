@@ -1505,6 +1505,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('transition: none;')
     && styles.includes('.send-button.stop-send-button:hover:not(:disabled) { background: var(--action-stop-hover); transform: none; }'),
     'Emergency Stop must remain immediate and must not inherit animated send-button hover movement.');
+  requireCheck(appPageContent.includes('key={activePage} className="app-page-motion"')
+    && appPageContent.includes('terminal-page-layer')
+    && appPageContent.includes('Keep TerminalWorkspace mounted so switching pages preserves PTYs and scrollback.')
+    && styles.includes('.app-page-motion {')
+    && styles.includes('animation: xyloraq-page-enter var(--motion-layout) var(--ease-enter) both;')
+    && styles.includes('@keyframes xyloraq-page-enter')
+    && styles.includes(':where([role="tab"])')
+    && styles.includes('transition-duration: var(--motion-feedback);'),
+    'Page entry and tab-state motion must use shared tokens while keeping the Terminal instance mounted.');
   const titlebarMotionRule = styles.match(/\.titlebar-icon-button,\s*\.window-control\s*\{([^}]*)\}/)?.[1] ?? "";
   const composerMotionRule = styles.match(/\.composer\s*\{([^}]*)\}/)?.[1] ?? "";
   const taskCardMotionRule = styles.match(/\.agent-task-card\s*\{([^}]*)\}/)?.[1] ?? "";
