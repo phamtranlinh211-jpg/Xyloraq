@@ -1674,7 +1674,7 @@ pub(crate) async fn agent_observe_desktop(
                         } else {
                             None
                         };
-                        let click_target = click_point.map(|(click_x, click_y)| {
+                        if let Some((click_x, click_y)) = click_point {
                             let target = AgentClickTarget {
                                 name: name.clone(),
                                 control_type: control_type.clone(),
@@ -1684,21 +1684,11 @@ pub(crate) async fn agent_observe_desktop(
                                 bottom: item.bottom,
                             };
                             observed_controls.push(AgentObservedControl {
-                                target: target.clone(),
+                                target,
                                 click_x,
                                 click_y,
                             });
-                            serde_json::json!({
-                                "name": target.name,
-                                "controlType": target.control_type,
-                                "left": target.left,
-                                "top": target.top,
-                                "right": target.right,
-                                "bottom": target.bottom,
-                                "x": click_x,
-                                "y": click_y
-                            })
-                        });
+                        }
                         let value_target = if item.enabled
                             && !name.trim().is_empty()
                             && control_type.eq_ignore_ascii_case("edit")
@@ -1729,7 +1719,7 @@ pub(crate) async fn agent_observe_desktop(
                         } else {
                             None
                         };
-                        let invoke_target = click_target.as_ref().map(|_| serde_json::json!({
+                        let invoke_target = click_point.map(|_| serde_json::json!({
                             "name": name.clone(),
                             "controlType": control_type.clone(),
                             "left": item.left,
@@ -1748,7 +1738,6 @@ pub(crate) async fn agent_observe_desktop(
                                 "bottom": item.bottom
                             },
                             "enabled": item.enabled,
-                            "clickTarget": click_target,
                             "invokeTarget": invoke_target,
                             "valueTarget": value_target
                         }));
@@ -1799,7 +1788,7 @@ pub(crate) async fn agent_observe_desktop(
                         }).count() > MAX_AGENT_OBSERVED_CONTROLS,
                         "sensitiveValuesIncluded": false,
                         "screenshotIncluded": false,
-                        "transferNotice": "Visible UI labels, bounds and approved click centers are included. Only enabled standard interactive controls receive clickTarget metadata. Password/hidden-value controls and screenshot pixels are excluded. This metadata is part of the Agent result and may be sent to the selected model on a later Agent turn."
+                        "transferNotice": "Visible UI labels, bounds and supported pointer-free UI Automation targets are included. No mouse coordinates or synthetic input instructions are returned. Password/hidden-value controls and screenshot pixels are excluded. This metadata is part of the Agent result and may be sent to the selected model on a later Agent turn."
                     }))
                 })
                 .await
