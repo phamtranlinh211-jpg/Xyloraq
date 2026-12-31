@@ -566,7 +566,7 @@ export default function ChatWorkspace({
                     id="xyloraq-mode-menu"
                     className="popover-menu mode-menu"
                     role="menu"
-                    aria-label="Work mode and Tasks navigation"
+                    aria-label="Work mode"
                     onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
                       if (event.key === "Escape") {
                         event.preventDefault();
@@ -586,7 +586,7 @@ export default function ChatWorkspace({
                       items[nextIndex]?.focus();
                     }}
                   >
-                    <div className="popover-heading" role="presentation">Work mode &amp; Tasks</div>
+                    <div className="popover-heading" role="presentation">Work mode</div>
                     {modes.map((item) => (
                       <button
                         key={item.name}
@@ -611,7 +611,7 @@ export default function ChatWorkspace({
                         {item.available ? mode === item.name && <span className="option-check">✓</span> : item.actionPage ? <span className="planned-tag">Open Tasks</span> : <span className="planned-tag">Planned</span>}
                       </button>
                     ))}
-                    <div className="mode-safety-note"><ShieldCheck size={14} /> Ask sends chat messages. Plan and Agent open Tasks.</div>
+                    <div className="mode-safety-note"><ShieldCheck size={14} /> Ask is available. Plan and Agent will run here after the Chat execution flow is integrated.</div>
                   </div>
                 )}
               </div>
