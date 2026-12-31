@@ -596,11 +596,6 @@ export default function ChatWorkspace({
                         disabled={!item.available && !item.actionPage}
                         className={`popover-option ${mode === item.name ? "selected" : ""} ${!item.available && !item.actionPage ? "disabled-option" : ""} ${item.actionPage ? "navigation-option" : ""}`}
                         onClick={() => {
-                          if (item.actionPage) {
-                            onNavigate(item.actionPage);
-                            setModeMenuOpen(false);
-                            return;
-                          }
                           if (item.available) onModeChange(item.name);
                           setModeMenuOpen(false);
                           modeSelectorRef.current?.focus();
