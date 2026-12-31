@@ -21,6 +21,8 @@ const MAX_TEXT_BYTES: usize = 4096;
 const MAX_TREE_ITEMS: usize = 180;
 const MAX_TREE_DEPTH: usize = 4;
 const MAX_SCREEN_PIXELS: u64 = 10_000_000;
+const MAX_AGENT_OBSERVATIONS: usize = 16;
+const MAX_AGENT_OBSERVED_CONTROLS: usize = 80;
 
 #[derive(Default)]
 pub struct ComputerState {
@@ -30,6 +32,9 @@ pub struct ComputerState {
     // queued command or worker may reactivate Computer Control.
     shutting_down: Arc<AtomicBool>,
     pending: Arc<Mutex<HashMap<String, PendingAction>>>,
+    // Agent observations are in-memory, task-scoped capabilities. They are
+    // invalidated on control transitions and consumed by one approved click.
+    agent_observations: Arc<Mutex<HashMap<String, AgentObservationSnapshot>>>,
     mouse_runtime: Mutex<Option<Arc<crate::mouse_runtime::MouseRuntime>>>,
     // A read guard protects every native computer operation (input dispatch,
     // screenshot capture and UI inspection). Stop takes the write guard, so it
@@ -89,6 +94,95 @@ struct PendingAction {
     action: ComputerAction,
     expires_at: Instant,
     generation: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct AgentClickTarget {
+    pub name: String,
+    pub control_type: String,
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+#[derive(Debug, Clone)]
+struct AgentObservedControl {
+    target: AgentClickTarget,
+    click_x: i32,
+    click_y: i32,
+}
+
+#[derive(Debug, Clone)]
+struct AgentObservationSnapshot {
+    captured_at: i64,
+    generation: u64,
+    controls: Vec<AgentObservedControl>,
+}
+
+fn agent_click_role_is_allowlisted(control_type: &str) -> bool {
+    matches!(
+        control_type.trim().to_ascii_lowercase().as_str(),
+        "button" | "check box" | "radio button" | "menu item" | "tab item" | "hyperlink"
+    )
+}
+
+fn clipped_click_center(
+    bounds: [i32; 4],
+    desktop: (i32, i32, i32, i32),
+) -> Option<(i32, i32)> {
+    let (origin_x, origin_y, width, height) = desktop;
+    if width <= 0 || height <= 0 || bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
+        return None;
+    }
+    let left = i64::from(bounds[0]).max(i64::from(origin_x));
+    let top = i64::from(bounds[1]).max(i64::from(origin_y));
+    let right = i64::from(bounds[2]).min(i64::from(origin_x) + i64::from(width));
+    let bottom = i64::from(bounds[3]).min(i64::from(origin_y) + i64::from(height));
+    if right <= left || bottom <= top {
+        return None;
+    }
+    Some((((left + right - 1) / 2) as i32, ((top + bottom - 1) / 2) as i32))
+}
+
+fn validate_observed_agent_click(
+    snapshot: &AgentObservationSnapshot,
+    expected_generation: u64,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+    x: i32,
+    y: i32,
+) -> Result<(), String> {
+    if snapshot.generation != expected_generation || snapshot.captured_at != observation_captured_at {
+        return Err("The Agent desktop observation is stale. Request a fresh approved observation before proposing a click.".to_string());
+    }
+    let observed = snapshot.controls.iter().find(|control| control.target == *target)
+        .ok_or_else(|| "The click target was not one of the enabled interactive controls in the approved Agent observation.".to_string())?;
+    if observed.click_x != x || observed.click_y != y {
+        return Err("The Agent click coordinates must match the observed control's approved center point.".to_string());
+    }
+    Ok(())
+}
+
+fn agent_target_matches_current_item(
+    item: &UiElementSummary,
+    target: &AgentClickTarget,
+    x: i32,
+    y: i32,
+    desktop: (i32, i32, i32, i32),
+) -> bool {
+    if item.offscreen || item.password || item.value_hidden || !item.enabled
+        || !agent_click_role_is_allowlisted(&item.control_type)
+        || item.name.chars().take(160).collect::<String>() != target.name
+        || item.control_type.chars().take(120).collect::<String>() != target.control_type
+        || [item.left, item.top, item.right, item.bottom]
+            != [target.left, target.top, target.right, target.bottom]
+    {
+        return false;
+    }
+    clipped_click_center([item.left, item.top, item.right, item.bottom], desktop)
+        == Some((x, y))
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -227,6 +321,9 @@ fn disable_and_clear_under_transition(
         .lock()
         .map_err(|_| "Computer action registry is unavailable.".to_string())?
         .clear();
+    state.agent_observations.lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?
+        .clear();
     Ok(())
 }
 
@@ -258,6 +355,9 @@ pub fn shutdown_for_exit(state: &ComputerState) {
     state.enabled.store(false, Ordering::SeqCst);
     if let Ok(mut pending) = state.pending.try_lock() {
         pending.clear();
+    }
+    if let Ok(mut observations) = state.agent_observations.try_lock() {
+        observations.clear();
     }
     if let Ok(runtime) = state.mouse_runtime.try_lock() {
         if let Some(runtime) = runtime.as_ref() {
@@ -305,6 +405,9 @@ fn set_enabled(
             .pending
             .lock()
             .map_err(|_| "Computer action registry is unavailable.".to_string())?
+            .clear();
+        state.agent_observations.lock()
+            .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?
             .clear();
         state.stopped.store(false, Ordering::SeqCst);
         state.enabled.store(true, Ordering::SeqCst);
@@ -968,13 +1071,35 @@ fn agent_observation_item_is_exposable(
 pub(crate) fn validate_agent_click(
     state: &ComputerState,
     expected_generation: u64,
+    task_id: &str,
+    observation_captured_at: i64,
     x: i32,
     y: i32,
     button: &str,
+    target: &AgentClickTarget,
 ) -> Result<(), String> {
     validate_control_generation(state, expected_generation)?;
     if !matches!(button, "left" | "right") {
         return Err("Agent Computer Control supports only left or right click.".to_string());
+    }
+    if task_id.trim().is_empty() || task_id.len() > 80
+        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for Computer Control.".to_string());
+    }
+    if target.name.trim().is_empty() || target.name.chars().count() > 160
+        || target.control_type.trim().is_empty() || target.control_type.chars().count() > 120
+        || !agent_click_role_is_allowlisted(&target.control_type)
+        || target.right <= target.left || target.bottom <= target.top
+    {
+        return Err("The Agent click target is empty, unsupported or has invalid bounds.".to_string());
+    }
+    {
+        let observations = state.agent_observations.lock()
+            .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+        let snapshot = observations.get(task_id)
+            .ok_or_else(|| "No approved desktop observation is available for this Agent task. Request computer.observe first.".to_string())?;
+        validate_observed_agent_click(snapshot, expected_generation, observation_captured_at, target, x, y)?;
     }
     let action = ComputerAction {
         kind: "click".to_string(),
@@ -994,22 +1119,53 @@ pub(crate) fn validate_agent_click(
     Ok(())
 }
 
+fn consume_agent_observation_for_click(
+    state: &ComputerState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+    x: i32,
+    y: i32,
+) -> Result<(), String> {
+    let mut observations = state.agent_observations.lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+    let snapshot = observations.get(task_id)
+        .ok_or_else(|| "The approved Agent observation is no longer available. Observe the desktop again.".to_string())?;
+    validate_observed_agent_click(snapshot, expected_generation, observation_captured_at, target, x, y)?;
+    observations.remove(task_id);
+    Ok(())
+}
+
 /// Captures one paired Windows observation for the Agent, but deliberately
 /// returns only bounded UI metadata. The screenshot data URL is never serialized
 /// into the Agent tool result or its execution journal.
 pub(crate) async fn agent_observe_desktop(
     state: &ComputerState,
     diagnostics: &DiagnosticsLogState,
+    task_id: &str,
     expected_generation: u64,
 ) -> Result<serde_json::Value, String> {
+    if task_id.trim().is_empty() || task_id.len() > 80
+        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for Computer Control.".to_string());
+    }
+    validate_control_generation(state, expected_generation)?;
+    // A failed refresh must not leave a previous task observation usable.
+    state.agent_observations.lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?
+        .remove(task_id);
+
     diagnostics
         .track_async("computer", "agent_observe", async {
-            validate_control_generation(state, expected_generation)?;
             let enabled = state.enabled.clone();
             let stopped = state.stopped.clone();
             let shutting_down = state.shutting_down.clone();
             let generation = state.generation.clone();
             let dispatch_gate = state.dispatch_gate.clone();
+            let agent_observations = Arc::clone(&state.agent_observations);
+            let task_id = task_id.to_string();
             #[cfg(windows)]
             {
                 let observation = tauri::async_runtime::spawn_blocking(move || {
@@ -1039,26 +1195,94 @@ pub(crate) async fn agent_observe_desktop(
                     )?;
                     ensure_capture_topology_current(&screen)?;
 
-                    let eligible = ui_tree.items.iter()
-                        .filter(|item| agent_observation_item_is_exposable(item, &screen))
-                        .take(80)
-                        .map(|item| {
+                    let desktop = (
+                        screen.origin_x,
+                        screen.origin_y,
+                        i32::try_from(screen.width).unwrap_or(i32::MAX),
+                        i32::try_from(screen.height).unwrap_or(i32::MAX),
+                    );
+                    let mut visible_items = Vec::new();
+                    let mut observed_controls = Vec::new();
+                    for item in ui_tree.items.iter().filter(|item| {
+                        !item.offscreen
+                            && !item.password
+                            && !item.value_hidden
+                            && item.right > screen.origin_x
+                            && item.bottom > screen.origin_y
+                            && item.left < screen.origin_x.saturating_add(screen.width as i32)
+                            && item.top < screen.origin_y.saturating_add(screen.height as i32)
+                    }).take(MAX_AGENT_OBSERVED_CONTROLS) {
+                        let name = item.name.chars().take(160).collect::<String>();
+                        let control_type = item.control_type.chars().take(120).collect::<String>();
+                        let bounds = [item.left, item.top, item.right, item.bottom];
+                        let click_point = if item.enabled && !name.trim().is_empty()
+                            && agent_click_role_is_allowlisted(&control_type)
+                        {
+                            clipped_click_center(bounds, desktop)
+                        } else {
+                            None
+                        };
+                        let click_target = click_point.map(|(click_x, click_y)| {
+                            let target = AgentClickTarget {
+                                name: name.clone(),
+                                control_type: control_type.clone(),
+                                left: item.left,
+                                top: item.top,
+                                right: item.right,
+                                bottom: item.bottom,
+                            };
+                            observed_controls.push(AgentObservedControl {
+                                target: target.clone(),
+                                click_x,
+                                click_y,
+                            });
                             serde_json::json!({
-                                "depth": item.depth,
-                                "name": item.name.chars().take(160).collect::<String>(),
-                                "controlType": item.control_type,
-                                "bounds": {
-                                    "left": item.left,
-                                    "top": item.top,
-                                    "right": item.right,
-                                    "bottom": item.bottom
-                                },
-                                "enabled": item.enabled
+                                "name": target.name,
+                                "controlType": target.control_type,
+                                "left": target.left,
+                                "top": target.top,
+                                "right": target.right,
+                                "bottom": target.bottom,
+                                "x": click_x,
+                                "y": click_y
                             })
-                        })
-                        .collect::<Vec<_>>();
+                        });
+                        visible_items.push(serde_json::json!({
+                            "depth": item.depth,
+                            "name": name,
+                            "controlType": control_type,
+                            "bounds": {
+                                "left": item.left,
+                                "top": item.top,
+                                "right": item.right,
+                                "bottom": item.bottom
+                            },
+                            "enabled": item.enabled,
+                            "clickTarget": click_target
+                        }));
+                    }
+
+                    let captured_at = ui_tree.captured_at;
+                    let snapshot = AgentObservationSnapshot {
+                        captured_at,
+                        generation: expected_generation,
+                        controls: observed_controls,
+                    };
+                    {
+                        let mut observations = agent_observations.lock()
+                            .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+                        if !observations.contains_key(&task_id) && observations.len() >= MAX_AGENT_OBSERVATIONS {
+                            if let Some(oldest_task) = observations.iter()
+                                .min_by_key(|(_, snapshot)| snapshot.captured_at)
+                                .map(|(id, _)| id.clone())
+                            {
+                                observations.remove(&oldest_task);
+                            }
+                        }
+                        observations.insert(task_id.clone(), snapshot);
+                    }
                     Ok::<serde_json::Value, String>(serde_json::json!({
-                        "capturedAt": ui_tree.captured_at,
+                        "capturedAt": captured_at,
                         "desktop": {
                             "width": screen.width,
                             "height": screen.height,
@@ -1074,13 +1298,13 @@ pub(crate) async fn agent_observe_desktop(
                             })).collect::<Vec<_>>()
                         },
                         "itemCount": ui_tree.item_count,
-                        "visibleItems": eligible,
+                        "visibleItems": visible_items,
                         "truncated": ui_tree.truncated || ui_tree.items.iter().filter(|item| {
                             !item.offscreen && !item.password && !item.value_hidden
-                        }).count() > 80,
+                        }).count() > MAX_AGENT_OBSERVED_CONTROLS,
                         "sensitiveValuesIncluded": false,
                         "screenshotIncluded": false,
-                        "transferNotice": "Visible UI labels and coordinates are included. Password/hidden-value controls and screenshot pixels are excluded. This metadata is part of the Agent result and may be sent to the selected model on a later Agent turn."
+                        "transferNotice": "Visible UI labels, bounds and approved click centers are included. Only enabled standard interactive controls receive clickTarget metadata. Password/hidden-value controls and screenshot pixels are excluded. This metadata is part of the Agent result and may be sent to the selected model on a later Agent turn."
                     }))
                 })
                 .await
@@ -1095,6 +1319,8 @@ pub(crate) async fn agent_observe_desktop(
                     shutting_down,
                     generation,
                     dispatch_gate,
+                    agent_observations,
+                    task_id,
                     expected_generation,
                 );
                 Err("Agent Computer Control is available only in the Windows desktop build.".to_string())
@@ -1103,20 +1329,41 @@ pub(crate) async fn agent_observe_desktop(
         .await
 }
 
-/// Executes only a single approved click. It reuses the same MouseRuntime,
-/// generation gate and Windows desktop/foreground/integrity checks as the
-/// manual Computer Control approval path.
+/// Executes only one approved click on a control from the task's latest Agent
+/// observation. The observation is consumed once, then UI Automation verifies
+/// the exact control again inside the native dispatch gate.
 pub(crate) async fn agent_click(
     state: &ComputerState,
     diagnostics: &DiagnosticsLogState,
     expected_generation: u64,
+    task_id: &str,
+    observation_captured_at: i64,
     x: i32,
     y: i32,
     button: &str,
+    target: AgentClickTarget,
 ) -> Result<serde_json::Value, String> {
     diagnostics
         .track_async("computer", "agent_approved_click", async {
-            validate_agent_click(state, expected_generation, x, y, button)?;
+            validate_agent_click(
+                state,
+                expected_generation,
+                task_id,
+                observation_captured_at,
+                x,
+                y,
+                button,
+                &target,
+            )?;
+            consume_agent_observation_for_click(
+                state,
+                expected_generation,
+                task_id,
+                observation_captured_at,
+                &target,
+                x,
+                y,
+            )?;
             let action = ComputerAction {
                 kind: "click".to_string(),
                 x: Some(x),
@@ -1138,7 +1385,7 @@ pub(crate) async fn agent_click(
                 let result = tauri::async_runtime::spawn_blocking(move || {
                     runtime.execute(move || {
                         if Instant::now() > deadline {
-                            return Err("The approved Agent click expired while waiting in MouseRuntime. Review and approve it again.".to_string());
+                            return Err("The approved Agent click expired while waiting in MouseRuntime. Observe the desktop again and review a fresh approval.".to_string());
                         }
                         ensure_active(
                             &enabled,
@@ -1155,6 +1402,7 @@ pub(crate) async fn agent_click(
                             &generation,
                             expected_generation,
                             &dispatch_gate,
+                            Some(&target),
                         )
                     })
                 })
@@ -1173,13 +1421,13 @@ pub(crate) async fn agent_click(
                     dispatch_gate,
                     expected_generation,
                     action,
+                    target,
                 );
                 Err("Agent Computer Control is available only in the Windows desktop build.".to_string())
             }
         })
         .await
 }
-
 #[tauri::command]
 pub fn computer_prepare_action(
     state: State<'_, ComputerState>,
@@ -1260,7 +1508,8 @@ pub async fn computer_approve_action(
                             &generation,
                             expected_generation,
                             &dispatch_gate,
-                        )
+                            None,
+                        
                     })
                 })
                 .await
@@ -2161,7 +2410,11 @@ fn execute_action_impl(
     generation: &AtomicU64,
     expected_generation: u64,
     dispatch_gate: &RwLock<()>,
+    agent_click_target: Option<&AgentClickTarget>,
 ) -> Result<ComputerActionResult, String> {
+    if agent_click_target.is_some() && action.kind != "click" {
+        return Err("An Agent UI target can only authorize a single click.".to_string());
+    }
     use uiautomation::{
         inputs::{Keyboard, Mouse, MouseButton},
         types::Point,
@@ -2190,6 +2443,19 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            if let Some(target) = agent_click_target {
+                let current_tree = inspect_ui_tree_impl()?;
+                ensure_active(enabled, stopped, shutting_down, generation, expected_generation)?;
+                let (desktop_x, desktop_y, desktop_width, desktop_height) = virtual_screen_bounds()?;
+                let desktop = (desktop_x, desktop_y, desktop_width, desktop_height);
+                let still_matches = current_tree.items.iter().any(|item| {
+                    agent_target_matches_current_item(item, target, x, y, desktop)
+                });
+                if !still_matches {
+                    return Err("The observed UI control changed or is no longer enabled and visible. Observe the desktop again before requesting another click.".to_string());
+                }
+                ensure_interactive_input_desktop()?;
+            }
             let pointer_target = ensure_external_target_at(x, y)?;
             ensure_active(
                 enabled,
