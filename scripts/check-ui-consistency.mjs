@@ -1614,6 +1614,38 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && nativeTerminal.includes('track_async("terminal", "session_stop"'),
     'Terminal native E2E must create a disposable project, exercise one harmless real PTY command, assert output/running/stopped/closed states and guarantee process/workspace cleanup.');
 
+  requireCheck(
+    nativeTerminal.includes("MAX_REPLAY_OUTPUT_BYTES: usize = 512 * 1024")
+      && nativeTerminal.includes("struct TerminalOutputChunk")
+      && nativeTerminal.includes("while self.retained_bytes > MAX_REPLAY_OUTPUT_BYTES")
+      && nativeTerminal.includes("pub fn get_terminal_output_snapshot")
+      && nativeTerminal.includes("sequence_start: Some(sequence_start)")
+      && nativeTerminal.includes("terminal_output_history_replays_a_bounded_tail_with_byte_sequences")
+      && rustLib.includes("terminal::get_terminal_output_snapshot")
+      && ipcTypes.includes("export interface TerminalOutputSnapshot")
+      && ipcTypes.includes("sequenceStart: number | null")
+      && tauriCommands.includes("get_terminal_output_snapshot: { args: { sessionId: string }; result: TerminalOutputSnapshot }"),
+    "Terminal output replay must remain process-local, chunk-aligned, bounded to 512 KiB and exposed through typed native IPC.",
+  );
+
+  requireCheck(
+    terminalWorkspace.includes("function appendSequencedOutput(")
+      && terminalWorkspace.includes("if (endOffset <= currentOffset) return;")
+      && terminalWorkspace.includes("if (sequenceStart > currentOffset)")
+      && terminalWorkspace.includes("await terminalEventListenerReadyRef.current")
+      && terminalWorkspace.includes('"list_terminal_sessions"')
+      && terminalWorkspace.includes('"get_terminal_output_snapshot"')
+      && terminalWorkspace.includes("renderedOutputOffsetRef.current = snapshot.throughSequence")
+      && terminalWorkspace.includes("sessionIdRef.current = existing.sessionId")
+      && terminalWorkspace.includes("while (pendingEventsRef.current.has(existing.sessionId))")
+      && terminalWorkspace.includes("function switchSession(target: TerminalSessionInfo)")
+      && terminalWorkspace.includes('className="terminal-session-tabs"')
+      && terminalWorkspace.includes("sessionRunning || !runtimeReady") === false
+      && terminalWorkspace.includes('setTerminalSessions((current) => current.map((item) => item.sessionId === payload.sessionId')
+      && terminalWorkspace.includes("if (requestId === checksRequestRef.current) setChecks(list)"),
+    "Terminal UI must restore the latest per-project PTY snapshot, merge sequenced live output, switch independent sessions and ignore stale project checks.",
+  );
+
   requireCheck(wdioE2eSpec.includes('denies and executes one-shot Agent file approvals without replaying completed actions')
     && wdioE2eSpec.includes('invokeNativeCommand("set_project_permissions"')
     && wdioE2eSpec.includes('invokeNativeCommand("propose_project_tool"')
@@ -2522,6 +2554,13 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['MCP echo fixture can spawn an extra process', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture + ' spawn("cmd.exe");' }],
     ['MCP echo fixture loses its bounded input', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture.replaceAll('value.length > 256', 'false') }],
     ['Terminal native E2E skips the real PTY stop path', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('invokeNativeCommand("stop_terminal_session")', '') }],
+    ['Terminal replay cache is no longer bounded', { ...fixture, nativeTerminal: fixture.nativeTerminal.replace('MAX_REPLAY_OUTPUT_BYTES: usize = 512 * 1024', 'MAX_REPLAY_OUTPUT_BYTES: usize = 512 * 1024 * 4') }],
+    ['Terminal replay may truncate a PTY read chunk', { ...fixture, nativeTerminal: fixture.nativeTerminal.replace('while self.retained_bytes > MAX_REPLAY_OUTPUT_BYTES', 'while false') }],
+    ['Terminal live output can be written twice after replay', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (endOffset <= currentOffset) return;', 'if (false) return;') }],
+    ['Terminal reconnect attaches before replay is merged', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('sessionIdRef.current = existing.sessionId;', 'sessionIdRef.current = null;') }],
+    ['Terminal start cannot create an additional live session', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (!selectedProjectId || sessionBusy || sessionRestoreBusy || !runtimeReady) return;', 'if (!selectedProjectId || sessionBusy || sessionRestoreBusy || sessionRunning || !runtimeReady) return;') }],
+    ['Terminal background session exits leave stale tab status', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (payload.eventType === "exit") {', 'if (false) {') }],
+    ['Terminal project check ignores request generation', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (requestId === checksRequestRef.current) setChecks(list);', 'setChecks(list);') }],
     ['Terminal native E2E loses temporary project cleanup', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('invokeNativeCommand("delete_project")', '') }],
     ['Terminal native shell accepts an unsupported executable', { ...fixture, nativeTerminal: fixture.nativeTerminal.replaceAll('"Unsupported shell. Choose PowerShell or Command Prompt."', '') }],
     ['MCP E2E treats server cards as one element', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('const cards = await $$("#extension-panel-mcp .mcp-server-card")', 'const cards = await $("#extension-panel-mcp .mcp-server-card")') }],
