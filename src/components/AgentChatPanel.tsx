@@ -197,7 +197,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     try {
       let status = await invokeTyped(invoke, "computer_get_status", {});
       if (!status.supported) throw new Error("Desktop observation is not supported on this platform.");
-      if (!status.enabled || status.stopped) {
+      if (status.stopped) throw new Error("Desktop control was emergency-stopped. Restart Xyloraq before enabling it again.");
+      if (!status.enabled) {
         status = await invokeTyped(invoke, "computer_set_enabled", { enabled: true, expectedGeneration: status.generation });
       }
       const observation = await invokeTyped(invoke, "computer_observe_desktop", { expectedGeneration: status.generation });
