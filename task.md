@@ -40,6 +40,15 @@ This section supersedes older status statements below when they conflict. Histor
 
 - [x] Additional review of `src-tauri/src/devtools.rs`: Windows project-check Job Object setup is fail-closed; process cleanup warnings are surfaced in the result; Git diagnostics use fixed arguments and do not accept caller-supplied shell text. No confirmed defect found.
 - [x] Repository-wide GitHub code searches for TODO/FIXME/not-implemented placeholders and broad arbitrary shell invocation returned no matches; this is only a search signal, not proof that every feature is complete.
+### Mouse Viewer and Library attachment audit — 31/12/2026
+
+- [x] Reviewed `src/components/ComputerControlPanel.tsx`: virtual-desktop and per-monitor regions are intersected against the captured image bounds; UI Automation bounds are clipped before overlay; pointer coordinates map from the displayed viewer rectangle into virtual-screen coordinates; selected UI elements are clipped to the visible region before populating the manual action form.
+- [x] Reviewed `src-tauri/src/computer.rs`: native click/scroll coordinates are checked against current virtual-screen bounds; dispatch rechecks interactive input desktop, generation, foreground target and pointer target; scroll requires the pointer target to match the active foreground target; SendInput return is checked and the result does not claim application-level success.
+- [x] Reviewed `src-tauri/src/mouse_runtime.rs`: queue capacity is bounded; queued cancellation is separated from active native dispatch; shutdown drains queued jobs as cancelled; per-job panic isolation preserves worker availability.
+- [x] Reviewed Library attachment import/preview/open flow in `src-tauri/src/workspace.rs`: import stores canonical regular-file paths; preview validates extension, file type, UTF-8/control bytes and a 128 KiB bound; opened handle metadata is checked before reading; open/reveal resolve stored references again.
+- [!] Residual TOCTOU risk: Library path validation and the later `File::open` are separate pathname operations. A concurrent same-user actor could replace a file/reparse point between resolution and open. No exploit was demonstrated and the library intentionally references user-selected external files; keep this as a Windows handle-level acceptance item rather than claiming a confirmed vulnerability.
+- [!] No confirmed defect in the reviewed Mouse Viewer coordinate mapping or native dispatch path. Multi-monitor/DPI/negative-origin behavior still needs real Windows interaction testing.
+
 ### Audit execution order
 1. [x] Reconcile the current status with actual CI evidence and identify stale/contradictory historical checklist entries.
 2. [ ] Continue source audit of security-sensitive native commands, Agent execution/approval state transitions, filesystem boundaries and recovery behavior.
