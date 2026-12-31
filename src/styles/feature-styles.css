@@ -827,6 +827,11 @@
 .computer-control-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .computer-safety-strip { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; margin: 10px 0 18px; border: 1px solid color-mix(in srgb, var(--status-warning-foreground) 24%, var(--border)); border-radius: var(--radius-sm); background: var(--status-warning-background); color: var(--status-warning-foreground); font-size: var(--type-metadata); line-height: var(--line-body); }
 .computer-safety-strip svg { flex: 0 0 auto; color: var(--status-warning-foreground); }
+.computer-runtime-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 9px 12px; margin: -8px 0 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--text-muted); font-size: var(--type-metadata); }
+.computer-runtime-strip > div { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; }
+.computer-runtime-strip strong { color: var(--text-strong); font-weight: 650; }
+.computer-runtime-live { color: var(--status-success); }
+.computer-runtime-idle { color: var(--text-faint); }
 .computer-work-grid { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(310px, .82fr); gap: 13px; align-items: start; }
 .computer-card { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-soft); }
 .computer-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 13px; }
