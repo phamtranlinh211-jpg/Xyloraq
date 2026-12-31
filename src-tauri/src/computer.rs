@@ -1071,11 +1071,41 @@ fn read_windows_user_object_name(
 }
 
 #[cfg(windows)]
+fn ensure_desktop_receives_user_input(
+    desktop: windows_sys::Win32::System::StationsAndDesktops::HDESK,
+) -> Result<(), String> {
+    use std::mem::size_of;
+    use windows_sys::Win32::System::StationsAndDesktops::{GetUserObjectInformationW, UOI_IO};
+
+    let mut receives_input = 0i32;
+    let mut required = 0u32;
+    // SAFETY: receives_input is a writable BOOL-sized output buffer and
+    // required receives the number of bytes written by GetUserObjectInformationW.
+    let read = unsafe {
+        GetUserObjectInformationW(
+            desktop,
+            UOI_IO,
+            (&mut receives_input as *mut i32).cast(),
+            size_of::<i32>() as u32,
+            &mut required,
+        )
+    };
+    if read == 0 || required < size_of::<i32>() as u32 {
+        return Err("Computer Control could not verify whether the desktop currently receives user input.".to_string());
+    }
+    if receives_input == 0 {
+        return Err("Computer Control is attached to a desktop that is not currently receiving user input. Capture and input are blocked.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+#[cfg(windows)]
 fn ensure_interactive_input_desktop() -> Result<(), String> {
     use std::mem::{size_of, zeroed};
     use windows_sys::Win32::System::StationsAndDesktops::{
         GetProcessWindowStation, GetThreadDesktop, GetUserObjectInformationW, OpenInputDesktop,
-        DESKTOP_READOBJECTS, UOI_FLAGS, USEROBJECTFLAGS,
+        DESKTOP_READOBJECTS, UOI_FLAGS, UOI_IO, USEROBJECTFLAGS,
     };
     use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 
@@ -1119,6 +1149,7 @@ fn ensure_interactive_input_desktop() -> Result<(), String> {
             thread_desktop_name
         ));
     }
+    ensure_desktop_receives_user_input(thread_desktop)?;
 
     // Open the active input desktop read-only. No cross-account hooks are
     // enabled, and the unique handle is closed by InputDesktopGuard.
@@ -1136,6 +1167,7 @@ fn ensure_interactive_input_desktop() -> Result<(), String> {
             desktop_name
         ));
     }
+    ensure_desktop_receives_user_input(desktop)?;
     Ok(())
 }
 
