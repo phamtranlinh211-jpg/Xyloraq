@@ -1481,7 +1481,7 @@ describe("Xyloraq desktop shell", () => {
       assert.equal(mouseRuntime.running, false);
       assert.equal(mouseRuntime.queued, 0);
       assert.equal(mouseRuntime.active, 0);
-      assert.equal((await readFile(outputPath, "utf8").catch(() => "")), "",
+      assert.equal(await readFile(outputPath, "utf8"), privateMarker,
         "The observation-only E2E must not type into or otherwise alter the user's target window.");
     } finally {
       try {
