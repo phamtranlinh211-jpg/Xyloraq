@@ -165,11 +165,14 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
     && has(cancelLinks, 'JOIN mcp_tool_approvals m ON m.id = e.id'),
     'MCP disconnect/revoke/refresh/recovery must cancel its linked Agent approval, execution, step, task and run in one transaction.');
   check(has(run, 'app.state::<crate::mcp::McpState>()')
+    && has(run, 'let execution = execute_project_tool_for_database(')
+    && has(run, '&app')
+    && has(run, '&database')
     && has(run, '&mcp_state')
-    && has(agentExecutionCall, '&app')
-    && has(agentExecutionCall, '&database')
-    && has(agentExecutionCall, '&mcp_state'),
-  'The Rust-owned Agent loop must pass the shared MCP state through proposal and execution.');
+    && has(run, '&computer_state')
+    && has(run, '&terminal_state')
+    && has(executor, 'mcp_state: &crate::mcp::McpState'),
+  'The Rust-owned Agent loop must pass shared MCP, Computer Control and Terminal runtime state into the common execution gateway.');
   check(has(lib, "mcp_state: State<'_, mcp::McpState>")
     && has(lib, 'generate_agent_tool_proposal,')
     && has(lib, 'agent::execute_project_tool,'),
