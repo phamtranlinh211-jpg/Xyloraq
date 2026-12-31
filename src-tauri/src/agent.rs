@@ -7330,6 +7330,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn pause_rejects_pending_approval_instead_of_stranding_it() {
+        use crate::storage::DatabaseState;
+        use std::env;
+
+        let path = env::temp_dir().join(format!("xyloraq-agent-pause-{}.sqlite3", Uuid::new_v4()));
+        let state = DatabaseState::new(path.clone());
+        let pool = state.pool().await.expect("database should migrate");
+        let now = now_ms();
+
+        sqlx::query("INSERT INTO projects (id, name, root_path, instructions, created_at, updated_at) VALUES ('pause-project', 'Pause test', '.', '', ?, ?)")
+            .bind(now).bind(now).execute(pool).await.expect("project should insert");
+        sqlx::query("INSERT INTO agent_tasks (id, project_id, title, goal, mode, status, created_at, updated_at) VALUES ('pause-task', 'pause-project', 'Pause test', 'Keep approval actionable', 'agent', 'awaiting_approval', ?, ?)")
+            .bind(now).bind(now).execute(pool).await.expect("task should insert");
+        sqlx::query("INSERT INTO tool_executions (id, task_id, tool_name, arguments_json, idempotency_key, status, created_at, updated_at) VALUES ('pause-execution', 'pause-task', 'workspace.create_file', '{}', 'pause-key', 'awaiting_approval', ?, ?)")
+            .bind(now).bind(now).execute(pool).await.expect("execution should insert");
+        sqlx::query("INSERT INTO tool_approvals (id, task_id, tool_execution_id, summary, status, created_at) VALUES ('pause-approval', 'pause-task', 'pause-execution', 'Create file', 'pending', ?)")
+            .bind(now).execute(pool).await.expect("approval should insert");
+
+        assert!(pause_agent_task_with_pool(pool, "pause-task", now).await.is_err());
+        let unchanged_task: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = 'pause-task'")
+            .fetch_one(pool).await.expect("task status should load");
+        let unchanged_approval: String = sqlx::query_scalar("SELECT status FROM tool_approvals WHERE id = 'pause-approval'")
+            .fetch_one(pool).await.expect("approval status should load");
+        assert_eq!(unchanged_task, "awaiting_approval");
+        assert_eq!(unchanged_approval, "pending");
+
+        sqlx::query("UPDATE tool_approvals SET status = 'denied' WHERE id = 'pause-approval'")
+            .execute(pool).await.expect("approval should be resolved");
+        sqlx::query("UPDATE tool_executions SET status = 'denied' WHERE id = 'pause-execution'")
+            .execute(pool).await.expect("execution should be resolved");
+        pause_agent_task_with_pool(pool, "pause-task", now + 1)
+            .await
+            .expect("resolved task should pause");
+        let paused_task: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = 'pause-task'")
+            .fetch_one(pool).await.expect("paused task status should load");
+        assert_eq!(paused_task, "paused");
+
+        pool.close().await;
+        drop(state);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
+    }
+
+    #[tokio::test]
     async fn recovery_cancels_all_unclaimed_approvals_and_interrupts_waiting_tasks() {
         use crate::storage::DatabaseState;
         use std::env;
