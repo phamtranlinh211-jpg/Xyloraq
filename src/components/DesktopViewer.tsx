@@ -28,10 +28,14 @@ function markerStyle(point: DesktopPoint | null, capture: ScreenCapture): CSSPro
 
 function pointFromEvent(event: ReactPointerEvent<HTMLDivElement>, capture: ScreenCapture): DesktopPoint | null {
   const bounds = event.currentTarget.getBoundingClientRect();
-  if (bounds.width <= 0 || bounds.height <= 0) return null;
+  const contentLeft = bounds.left + 1;
+  const contentTop = bounds.top + 1;
+  const contentWidth = bounds.width - 2;
+  const contentHeight = bounds.height - 2;
+  if (contentWidth <= 0 || contentHeight <= 0) return null;
 
-  const localX = (event.clientX - bounds.left) / bounds.width;
-  const localY = (event.clientY - bounds.top) / bounds.height;
+  const localX = (event.clientX - contentLeft) / contentWidth;
+  const localY = (event.clientY - contentTop) / contentHeight;
   if (localX < 0 || localY < 0 || localX > 1 || localY > 1) return null;
 
   return {
