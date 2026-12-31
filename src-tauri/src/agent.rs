@@ -2869,7 +2869,10 @@ async fn propose_project_tool_with_pool(
                 .map_err(|error| format!("Invalid isolated guest text arguments: {error}"))?;
             validate_text(&parsed.text, "Guest text", 2000)?;
             if !parsed.text.is_ascii() || parsed.observation_id.len() != 36 {
-                return Err("Guest text input requires a fresh observation token and ASCII text.".to_string());
+                return Err(
+                    "Guest text input requires a fresh observation token and ASCII text."
+                        .to_string(),
+                );
             }
             (true, format!(
                 "Approve clicking inside the isolated QEMU guest at ({}, {}) and typing this exact text ({} characters): {}. The one-use observation expires after 60 seconds; no Windows host input is sent.",
@@ -2879,9 +2882,27 @@ async fn propose_project_tool_with_pool(
         "computer.guest_press_key" => {
             let parsed: AgentGuestPressKeyArgs = serde_json::from_value(arguments.clone())
                 .map_err(|error| format!("Invalid isolated guest key arguments: {error}"))?;
-            let allowed = ["enter", "tab", "escape", "backspace", "delete", "up", "down", "left", "right", "home", "end", "pageup", "pagedown", "space"];
+            let allowed = [
+                "enter",
+                "tab",
+                "escape",
+                "backspace",
+                "delete",
+                "up",
+                "down",
+                "left",
+                "right",
+                "home",
+                "end",
+                "pageup",
+                "pagedown",
+                "space",
+            ];
             if !allowed.contains(&parsed.key.as_str()) || parsed.observation_id.len() != 36 {
-                return Err("Guest key input requires a supported key and a fresh observation token.".to_string());
+                return Err(
+                    "Guest key input requires a supported key and a fresh observation token."
+                        .to_string(),
+                );
             }
             (true, format!(
                 "Approve clicking inside the isolated QEMU guest at ({}, {}) and pressing '{}'. The one-use observation expires after 60 seconds; no Windows host input is sent.",
@@ -4003,10 +4024,18 @@ pub(crate) async fn execute_project_tool_for_database(
                     error.clone()
                 };
                 (
-                    if uncertain { "unknown".to_string() } else { "failed".to_string() },
+                    if uncertain {
+                        "unknown".to_string()
+                    } else {
+                        "failed".to_string()
+                    },
                     None,
                     Some(reason.clone()),
-                    if uncertain { "interrupted".to_string() } else { "running".to_string() },
+                    if uncertain {
+                        "interrupted".to_string()
+                    } else {
+                        "running".to_string()
+                    },
                     reason,
                 )
             }
