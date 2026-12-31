@@ -173,6 +173,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   async function takeCapture() {
     if (!canControl || stopping || busy !== "" || !status) return;
     setBusy("capture");
+    setPickedPoint(null);
     const observationEpoch = observationEpochRef.current;
     try {
       const next = await invoke("computer_capture_screen", { expectedGeneration: status.generation });
