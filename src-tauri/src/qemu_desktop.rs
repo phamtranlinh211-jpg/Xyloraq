@@ -238,6 +238,56 @@ impl QmpSession {
         Ok(())
     }
 
+    fn type_text(&self, value: &str) -> Result<(), String> {
+        let mut events = Vec::with_capacity(value.len() * 4);
+        for character in value.chars() {
+            let (qcode, shifted) = ascii_qcode(character)
+                .ok_or_else(|| format!("Guest keyboard does not support character U+{:04X}.", character as u32))?;
+            if shifted {
+                events.push(key_event("shift", true));
+            }
+            events.push(key_event(qcode, true));
+            events.push(key_event(qcode, false));
+            if shifted {
+                events.push(key_event("shift", false));
+            }
+        }
+        self.session.lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .send_key_events(events)
+    }
+
+    fn press_key(&self, key: &str) -> Result<(), String> {
+        let qcode = match key {
+            "enter" => "ret",
+            "tab" => "tab",
+            "escape" => "esc",
+            "backspace" => "backspace",
+            "delete" => "delete",
+            "up" => "up",
+            "down" => "down",
+            "left" => "left",
+            "right" => "right",
+            "home" => "home",
+            "end" => "end",
+            "pageup" => "page_up",
+            "pagedown" => "page_down",
+            "space" => "spc",
+            _ => return Err("Unsupported guest key. Allowed keys: enter, tab, escape, backspace, delete, arrows, home, end, pageup, pagedown and space.".into()),
+        };
+        self.session.lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .send_key_events(vec![key_event(qcode, true), key_event(qcode, false)])
+    }
+
+    fn send_key_events(&mut self, events: Vec<Value>) -> Result<(), String> {
+        if events.is_empty() || events.len() > 8000 {
+            return Err("Guest keyboard event batch is empty or exceeds its safety limit.".into());
+        }
+        self.execute("input-send-event", json!({ "events": events }))?;
+        Ok(())
+    }
+
     fn shutdown(&mut self) {
         if self.child.try_wait().ok().flatten().is_some() {
             let _ = fs::remove_file(&self.frame_path);
@@ -319,6 +369,42 @@ impl QemuDesktopState {
         Ok(id)
     }
 
+    fn consume_observation(
+        &self,
+        task_id: &str,
+        observation_id: &str,
+        captured_at: i64,
+        x: u32,
+        y: u32,
+    ) -> Result<Arc<QemuDesktop>, String> {
+        // Always acquire the desktop lock before the observation lock. VM start,
+        // stop and observation issuance follow the same lock order.
+        let desktop = self.desktop.lock()
+            .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+            .as_ref()
+            .filter(|desktop| desktop.is_running())
+            .cloned()
+            .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+        let mut observations = self.observations.lock()
+            .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?;
+        let item = observations.get(observation_id)
+            .ok_or_else(|| "The guest observation is missing, expired or already used. Capture the guest screen again.".to_string())?;
+        if item.task_id != task_id
+            || item.desktop_id != desktop.id
+            || item.captured_at != captured_at
+            || item.expires_at <= Instant::now()
+        {
+            observations.remove(observation_id);
+            return Err("The guest observation does not belong to this task or VM, or is stale. Capture the guest screen again.".into());
+        }
+        if x >= item.width || y >= item.height {
+            return Err("The requested point is outside the observed isolated guest display.".into());
+        }
+        observations.remove(observation_id)
+            .ok_or_else(|| "The guest observation was already consumed.".to_string())?;
+        Ok(desktop)
+    }
+
     pub(crate) async fn click_for_task(
         &self,
         task_id: &str,
@@ -331,30 +417,43 @@ impl QemuDesktopState {
         if !matches!(button, "left" | "right" | "middle") {
             return Err("Only left, right and middle guest mouse buttons are supported.".into());
         }
-        let observation = {
-            let mut observations = self.observations.lock()
-                .map_err(|_| "The isolated guest observation registry is unavailable.".to_string())?;
-            let item = observations.get(observation_id)
-                .ok_or_else(|| "The guest observation is missing, expired or already used. Capture the guest screen again.".to_string())?;
-            if item.task_id != task_id || item.captured_at != captured_at || item.expires_at <= Instant::now() {
-                observations.remove(observation_id);
-                return Err("The guest observation does not belong to this task or is stale. Capture the guest screen again.".into());
-            }
-            observations.remove(observation_id)
-                .ok_or_else(|| "The guest observation was already consumed.".to_string())?
-        };
-        if x >= observation.width || y >= observation.height {
-            return Err("The requested point is outside the observed isolated guest display.".into());
-        }
-        let desktop = self.desktop.lock()
-            .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
-            .as_ref()
-            .filter(|desktop| desktop.is_running() && desktop.id == observation.desktop_id)
-            .cloned()
-            .ok_or_else(|| "The isolated VM changed after this observation. Capture the guest screen again.".to_string())?;
+        let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
         tauri::async_runtime::spawn_blocking(move || desktop.click(x, y, button))
             .await
             .map_err(|error| format!("Isolated guest input worker failed: {error}"))?
+    }
+
+    pub(crate) async fn type_text_for_task(
+        &self,
+        task_id: &str,
+        observation_id: &str,
+        captured_at: i64,
+        x: u32,
+        y: u32,
+        value: String,
+    ) -> Result<(), String> {
+        if value.is_empty() || value.len() > 2000 || !value.is_ascii() {
+            return Err("Guest text input must contain 1–2000 ASCII characters. Unsupported Unicode was not sent.".into());
+        }
+        let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || desktop.type_text(&value))
+            .await
+            .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
+    }
+
+    pub(crate) async fn press_key_for_task(
+        &self,
+        task_id: &str,
+        observation_id: &str,
+        captured_at: i64,
+        x: u32,
+        y: u32,
+        key: String,
+    ) -> Result<(), String> {
+        let desktop = self.consume_observation(task_id, observation_id, captured_at, x, y)?;
+        tauri::async_runtime::spawn_blocking(move || desktop.press_key(&key))
+            .await
+            .map_err(|error| format!("Isolated guest keyboard worker failed: {error}"))?
     }
 
     pub(crate) fn is_running(&self) -> bool {
@@ -600,6 +699,153 @@ impl QemuDesktop {
             session.shutdown();
         }
     }
+}
+
+fn key_event(qcode: &str, down: bool) -> Value {
+    json!({
+        "type": "key",
+        "data": {
+            "down": down,
+            "key": { "type": "qcode", "data": qcode }
+        }
+    })
+}
+
+fn ascii_qcode(character: char) -> Option<(&'static str, bool)> {
+    let value = match character {
+        'a'..='z' => return Some((match character { 'a' => "a", 'b' => "b", 'c' => "c", 'd' => "d", 'e' => "e", 'f' => "f", 'g' => "g", 'h' => "h", 'i' => "i", 'j' => "j", 'k' => "k", 'l' => "l", 'm' => "m", 'n' => "n", 'o' => "o", 'p' => "p", 'q' => "q", 'r' => "r", 's' => "s", 't' => "t", 'u' => "u", 'v' => "v", 'w' => "w", 'x' => "x", 'y' => "y", _ => "z" }, false)),
+        'A'..='Z' => return Some((match character.to_ascii_lowercase() { 'a' => "a", 'b' => "b", 'c' => "c", 'd' => "d", 'e' => "e", 'f' => "f", 'g' => "g", 'h' => "h", 'i' => "i", 'j' => "j", 'k' => "k", 'l' => "l", 'm' => "m", 'n' => "n", 'o' => "o", 'p' => "p", 'q' => "q", 'r' => "r", 's' => "s", 't' => "t", 'u' => "u", 'v' => "v", 'w' => "w", 'x' => "x", 'y' => "y", _ => "z" }, true)),
+        '0'..='9' => return Some((match character { '0' => "0", '1' => "1", '2' => "2", '3' => "3", '4' => "4", '5' => "5", '6' => "6", '7' => "7", '8' => "8", _ => "9" }, false)),
+        ' ' => return Some(("spc", false)),
+        '\n' | '\r' => return Some(("ret", false)),
+        '\t' => return Some(("tab", false)),
+        '!' => ("1", true), '@' => ("2", true), '#' => ("3", true), '
+    let mut cursor = 0usize;
+    let magic = ppm_token(bytes, &mut cursor)?;
+    if magic != b"P6" {
+        return Err("QEMU guest frame is not a binary PPM image.".into());
+    }
+    let width = parse_ppm_number(ppm_token(bytes, &mut cursor)?)?;
+    let height = parse_ppm_number(ppm_token(bytes, &mut cursor)?)?;
+    let max_value = parse_ppm_number(ppm_token(bytes, &mut cursor)?)?;
+    if width == 0 || height == 0 || max_value != 255 {
+        return Err("QEMU guest frame has unsupported dimensions or color depth.".into());
+    }
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels > MAX_FRAME_PIXELS {
+        return Err("QEMU guest frame exceeds the pixel limit.".into());
+    }
+    // The final token is followed by one whitespace separator before pixel data.
+    if cursor >= bytes.len() || !bytes[cursor].is_ascii_whitespace() {
+        return Err("QEMU guest frame has an invalid PPM header separator.".into());
+    }
+    if bytes[cursor] == b'\r' && bytes.get(cursor + 1) == Some(&b'\n') {
+        cursor += 2;
+    } else {
+        cursor += 1;
+    }
+    let expected = pixels as usize * 3;
+    if bytes.len().saturating_sub(cursor) != expected {
+        return Err("QEMU guest frame pixel data has an unexpected length.".into());
+    }
+    Ok((width, height, &bytes[cursor..]))
+}
+
+fn ppm_token<'a>(bytes: &'a [u8], cursor: &mut usize) -> Result<&'a [u8], String> {
+    loop {
+        while *cursor < bytes.len() && bytes[*cursor].is_ascii_whitespace() {
+            *cursor += 1;
+        }
+        if *cursor < bytes.len() && bytes[*cursor] == b'#' {
+            while *cursor < bytes.len() && bytes[*cursor] != b'\n' {
+                *cursor += 1;
+            }
+            continue;
+        }
+        break;
+    }
+    let start = *cursor;
+    while *cursor < bytes.len() && !bytes[*cursor].is_ascii_whitespace() && bytes[*cursor] != b'#' {
+        *cursor += 1;
+    }
+    if start == *cursor {
+        return Err("QEMU guest frame has an incomplete PPM header.".into());
+    }
+    Ok(&bytes[start..*cursor])
+}
+
+fn parse_ppm_number(token: &[u8]) -> Result<u32, String> {
+    let value = std::str::from_utf8(token)
+        .map_err(|_| "QEMU guest frame contains an invalid PPM number.".to_string())?;
+    value
+        .parse::<u32>()
+        .map_err(|_| "QEMU guest frame contains an invalid PPM number.".to_string())
+}
+
+fn encode_png(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, String> {
+    let mut output = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut output, width, height);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|error| format!("Could not encode isolated guest frame: {error}"))?;
+        writer
+            .write_image_data(rgb)
+            .map_err(|error| format!("Could not encode isolated guest pixels: {error}"))?;
+    }
+    Ok(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_ppm, QemuDesktopConfig};
+    use std::path::PathBuf;
+
+    #[test]
+    fn parses_binary_ppm_guest_frames() {
+        let frame = b"P6\n2 1\n255\n\x01\x02\x03\x04\x05\x06";
+        let (width, height, pixels) = parse_ppm(frame).expect("valid PPM should parse");
+        assert_eq!((width, height), (2, 1));
+        assert_eq!(pixels, b"\x01\x02\x03\x04\x05\x06");
+    }
+
+    #[test]
+    fn rejects_ppm_frames_with_trailing_or_missing_pixels() {
+        assert!(parse_ppm(b"P6\n1 1\n255\n\x00\x00").is_err());
+        assert!(parse_ppm(b"P6\n1 1\n255\n\x00\x00\x00x").is_err());
+    }
+
+    #[test]
+    fn rejects_oversized_guest_frame_dimensions() {
+        assert!(parse_ppm(b"P6\n5000 5000\n255\n").is_err());
+    }
+
+    #[test]
+    fn validates_qemu_vm_resource_limits_before_launch() {
+        let config = QemuDesktopConfig {
+            executable: PathBuf::from("missing-qemu.exe"),
+            disk_image: PathBuf::from("missing-guest.qcow2"),
+            memory_mib: 1024,
+            cpu_count: 1,
+        };
+        assert!(config.validate().is_err());
+    }
+}
+ => ("4", true),
+        '%' => ("5", true), '^' => ("6", true), '&' => ("7", true), '*' => ("8", true),
+        '(' => ("9", true), ')' => ("0", true), '-' => ("minus", false), '_' => ("minus", true),
+        '=' => ("equal", false), '+' => ("equal", true), '[' => ("bracket_left", false),
+        '{' => ("bracket_left", true), ']' => ("bracket_right", false), '}' => ("bracket_right", true),
+        '\\' => ("backslash", false), '|' => ("backslash", true), ';' => ("semicolon", false),
+        ':' => ("semicolon", true), '\'' => ("apostrophe", false), '"' => ("apostrophe", true),
+        '`' => ("grave_accent", false), '~' => ("grave_accent", true), ',' => ("comma", false),
+        '<' => ("comma", true), '.' => ("dot", false), '>' => ("dot", true), '/' => ("slash", false),
+        '?' => ("slash", true),
+        _ => return None,
+    };
+    Some(value)
 }
 
 fn parse_ppm(bytes: &[u8]) -> Result<(u32, u32, &[u8]), String> {
