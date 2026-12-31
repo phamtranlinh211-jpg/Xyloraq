@@ -56,6 +56,7 @@ const { default: Tooltip } = await runtime.load("src/components/Tooltip.tsx");
 const syntaxHighlighter = await runtime.load("src/lib/syntaxHighlight.ts");
 const { highlightCode } = syntaxHighlighter;
 const { default: MarkdownContent } = await runtime.load("src/components/MarkdownContent.tsx");
+const { default: AgentChatPanel } = await runtime.load("src/components/AgentChatPanel.tsx");
 const { default: ChatWorkspace } = await runtime.load("src/components/ChatWorkspace.tsx");
 const { default: PageHeading } = await runtime.load("src/components/PageHeading.tsx");
 const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { default: ProjectsPage }, { default: LibraryPage }, { default: ProjectPermissionPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
