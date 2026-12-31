@@ -2228,6 +2228,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   };
 
   fixture.chatWorkspace += ' setAgentTasks agentTaskIdsByMessage message.id === `agent-task-${task.id}` message.content.trim() === goal Agent activity for this message attachedAgentTaskIds libraryPickerOpen Search saved files... onAddLibraryFileToPrompt(attachment.id) aria-label="Choose a Library file"';
+  fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
   fixture.app += ' const messageId = `agent-task-${task.id}`; libraryAttachments: attachments; onAddLibraryFileToPrompt: handleAddLibraryFileToPrompt; invokeTyped(invoke, "computer_get_status", {}) invokeTyped(invoke, "computer_set_enabled", { Agent will continue without desktop tools';
   fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
   fixture.agentChatPanel += ' Start follow-up in Agent';
@@ -2606,7 +2607,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   fixture.nativeComputer += ' agent_capture_desktop_for_vision xyloraq-agent-screen-preview UIValuePattern set_ui_automation_value_impl';
   fixture.nativeProviders += ' complete_vision_text_for_account';
   fixture.nativeLib = 'cancel_agent_vision_requests';
-  fixture.agentChatPanel = 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder() terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent';
+  fixture.agentChatPanel = 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder() terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent Start follow-up in Agent';
   const validFixtureErrors = validateUiConsistency(fixture);
   if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);
   let rejectedFixtures = 0;
