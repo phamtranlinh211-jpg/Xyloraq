@@ -2818,8 +2818,8 @@ mod tests {
             Some((-96, 9))
         );
         assert_eq!(
-            clipped_click_center([5, 5, 15, 15], (-100, 0, 100, 80)),
-            Some((9, 9))
+            clipped_click_center([-95, 5, -85, 15], (-100, 0, 100, 80)),
+            Some((-91, 9))
         );
         assert_eq!(
             clipped_click_center([200, 5, 220, 15], (-100, 0, 100, 80)),
