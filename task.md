@@ -49,6 +49,14 @@ This section supersedes older status statements below when they conflict. Histor
 - [!] Residual TOCTOU risk: Library path validation and the later `File::open` are separate pathname operations. A concurrent same-user actor could replace a file/reparse point between resolution and open. No exploit was demonstrated and the library intentionally references user-selected external files; keep this as a Windows handle-level acceptance item rather than claiming a confirmed vulnerability.
 - [!] No confirmed defect in the reviewed Mouse Viewer coordinate mapping or native dispatch path. Multi-monitor/DPI/negative-origin behavior still needs real Windows interaction testing.
 
+### Confirmed conversation navigation race — fixed 31/12/2026
+
+- [x] Confirmed a stale-response race in `src/lib/useConversationActions.ts`: overlapping `openConversation` calls had no navigation identity check, so a slower earlier `load_conversation` could commit after a newer selection. `startNewChat` could also finish its asynchronous setup after a newer navigation.
+- [x] Added a monotonically increasing navigation request ID. Opening a conversation checks it after module load, request cancellation, native load and interrupted-message recovery; only the current request commits the active conversation/messages.
+- [x] New Chat uses the same identity gate, checks after native creation before committing, and refreshes the sidebar asynchronously so a slow refresh cannot delay or overwrite navigation state.
+- [x] Extended `scripts/check-conversation-management.mjs` with a source contract and an unsafe fixture that removes the stale-navigation guard.
+- [ ] Run the updated source contract, component suite, TypeScript/Vite build and Windows workflow together after implementation work is complete. No test pass is claimed for these latest commits yet.
+
 ### Audit execution order
 1. [x] Reconcile the current status with actual CI evidence and identify stale/contradictory historical checklist entries.
 2. [ ] Continue source audit of security-sensitive native commands, Agent execution/approval state transitions, filesystem boundaries and recovery behavior.
