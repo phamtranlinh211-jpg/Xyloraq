@@ -56,9 +56,14 @@ impl ProviderState {
     }
 }
 
-pub(crate) fn cancel_agent_vision_requests(state: &ProviderState, task_id: &str) -> Result<usize, String> {
+pub(crate) fn cancel_agent_vision_requests(
+    state: &ProviderState,
+    task_id: &str,
+) -> Result<usize, String> {
     let prefix = format!("agent:{task_id}:");
-    let active = state.active_requests.lock()
+    let active = state
+        .active_requests
+        .lock()
         .map_err(|_| "The provider request registry is unavailable.".to_string())?;
     let mut cancelled = 0;
     for (request_id, token) in active.iter() {
@@ -655,21 +660,33 @@ pub(crate) async fn analyze_agent_desktop_vision(
     if objective.is_empty() || objective.len() > 2_000 {
         return Err("Enter a desktop vision objective between 1 and 2,000 characters.".to_string());
     }
-    let (mime_header, image_base64) = observation.screen.data_url.split_once(',')
+    let (mime_header, image_base64) = observation
+        .screen
+        .data_url
+        .split_once(',')
         .ok_or_else(|| "The captured desktop image is invalid.".to_string())?;
-    let mime = mime_header.strip_prefix("data:")
+    let mime = mime_header
+        .strip_prefix("data:")
         .and_then(|header| header.strip_suffix(";base64"))
         .ok_or_else(|| "Only base64-encoded desktop images are accepted.".to_string())?;
     if mime != "image/png" || image_base64.is_empty() || image_base64.len() > 12 * 1024 * 1024 {
-        return Err("The captured desktop image is not a supported PNG or exceeds the vision input limit.".to_string());
+        return Err(
+            "The captured desktop image is not a supported PNG or exceeds the vision input limit."
+                .to_string(),
+        );
     }
     use base64::Engine as _;
-    let decoded_image = base64::engine::general_purpose::STANDARD.decode(image_base64)
+    let decoded_image = base64::engine::general_purpose::STANDARD
+        .decode(image_base64)
         .map_err(|_| "The captured desktop image contains invalid base64 data.".to_string())?;
-    if decoded_image.is_empty() || decoded_image.len() > 9 * 1024 * 1024
+    if decoded_image.is_empty()
+        || decoded_image.len() > 9 * 1024 * 1024
         || !decoded_image.starts_with(b"\x89PNG\r\n\x1a\n")
     {
-        return Err("The captured desktop image bytes do not match the supported PNG input limits.".to_string());
+        return Err(
+            "The captured desktop image bytes do not match the supported PNG input limits."
+                .to_string(),
+        );
     }
     let items = &observation.ui_tree.items;
     if items.len() > 2_000 {
