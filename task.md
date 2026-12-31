@@ -4021,3 +4021,19 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Khóa cả hai bề mặt approval (global pending approvals và task detail): envelope lỗi schema, thiếu observation token/target hoặc target không tương tác/hỏng bounds sẽ không cho bấm Approve & run; generation nội bộ không hiển thị trong arguments.
 - [x] Hoàn tất source-contract review cho Agent catalog → proposal → approval journal → atomic claim → native broker → execution history; xác nhận task ID được load từ journal và truyền xuyên suốt observe/click; 37/37 source invariants đạt. Đây là rà soát source, không phải compile/runtime test.
 - [ ] Windows acceptance: bật/tắt Computer Control khi Agent đang chờ model; stale approval sau Stop/re-enable; observation metadata privacy; standard/elevated target; click đúng HWND/PID; uncertain outcome handling; UI approval và task resume. Để toàn bộ test/build/CI và acceptance thực tế ở Đợt 6.
+
+
+## Phase 4 — Integrated Terminal + Git Workspace (source implementation in progress)
+
+- [x] Giữ TerminalWorkspace được mount khi ẩn để chuyển trang không làm mất listener, PTY hiện tại hoặc xterm scrollback.
+- [x] Thêm output replay buffer process-local theo từng PTY, giới hạn 512 KiB/session; giữ các chunk đọc hoàn chỉnh, byte sequence offsets và cờ truncated; không ghi transcript vào SQLite.
+- [x] Bổ sung TerminalOutputSnapshot command, đăng ký Tauri handler, IPC types và TypeScript command map.
+- [x] Bổ sung reattach khi TerminalWorkspace/WebView mount lại trong cùng native process: liệt kê session của project, ưu tiên session đang chạy, replay snapshot và hợp nhất live events theo sequence để bỏ trùng/hiển thị gap.
+- [x] Thêm session switcher theo project; tạo nhiều terminal (backend giới hạn tối đa 3 session đang chạy toàn ứng dụng), chuyển session, Stop/Close riêng session đang chọn và cập nhật trạng thái background session khi có exit event.
+- [x] Giữ các session độc lập khi tạo terminal mới trong lúc shell cũ còn chạy; tách event stream trong giai đoạn tạo/replay và phục hồi routing cũ nếu create thất bại.
+- [x] Ràng buộc Git diagnostics và project checks theo project generation; loại bỏ response cũ khi selected project đổi và khóa selector trong khi thao tác project-bound đang chạy.
+- [x] Bổ sung source-contract cho replay snapshot, sequence de-duplication, in-process reattach, nhiều session và project-generation guards; cập nhật baseline + unsafe mutation fixtures trong `scripts/check-ui-consistency.mjs`.
+- [ ] Hoàn tất lượt source review tích hợp cuối cho Terminal lifecycle, multi-session routing, output replay, Git diagnostics, approved project checks và cleanup; chưa chạy checker.
+- [ ] Windows acceptance: xác minh ConPTY/PowerShell/CMD, 2–3 session đồng thời, chuyển tab, resize, output >512 KiB, reattach sau WebView remount, project switching, Git status/diff/log và Job Object cleanup.
+- [!] Không chạy test/build/CI, TypeScript typecheck, Cargo fmt/compile hoặc checker trong giai đoạn triển khai; tất cả kiểm tra thực thi để lại Đợt 6.
+- [!] Reattach chỉ hỗ trợ component/WebView được tạo lại trong cùng native process. Không phục hồi shell sau khi Xyloraq đóng/khởi động lại; Windows Job Object tiếp tục dọn process tree khi app thoát.
