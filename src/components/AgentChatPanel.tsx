@@ -202,11 +202,21 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     return () => { disposed = true; unlistenHandlers.forEach((handler) => handler()); };
   }, [taskId, runtimeReady, onToast]);
 
-  async function captureIsolatedVm() {
-    const frame = await invokeTyped(invoke, "computer_vm_capture", {});
-    setVmPreview(frame.dataUrl);
-    setVmDimensions({ width: frame.width, height: frame.height });
-    setVmRunning(true);
+  async function captureIsolatedVm(): Promise<boolean> {
+    try {
+      const frame = await invokeTyped(invoke, "computer_vm_capture", {});
+      setVmPreview(frame.dataUrl);
+      setVmDimensions({ width: frame.width, height: frame.height });
+      setVmRunning(true);
+      return true;
+    } catch (error) {
+      setVmPreview(null);
+      setVmDimensions(null);
+      const status = await invokeTyped(invoke, "computer_vm_status", {}).catch(() => null);
+      setVmRunning(status?.running ?? false);
+      onToast("Could not capture the isolated guest screen: " + errorText(error));
+      return false;
+    }
   }
 
   useEffect(() => {
@@ -240,8 +250,9 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         cpuCount: 4,
       });
       setVmRunning(true);
-      await captureIsolatedVm();
-      onToast("The isolated QEMU desktop started. Its guest input and display are separate from your Windows desktop.");
+      if (await captureIsolatedVm()) {
+        onToast("The isolated QEMU desktop started. Its guest input and display are separate from your Windows desktop.");
+      }
     } catch (error) {
       onToast("Could not start isolated QEMU desktop: " + errorText(error));
       const status = await invokeTyped(invoke, "computer_vm_status", {}).catch(() => null);
