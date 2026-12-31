@@ -872,6 +872,10 @@ pub async fn computer_observe_desktop(
                         &generation,
                         expected_generation,
                     )?;
+                    // The monitor topology must still match the captured image
+                    // after UI Automation returns, otherwise the paired bounds
+                    // could refer to a different display arrangement.
+                    ensure_capture_topology_current(&screen)?;
                     Ok::<DesktopObservation, String>(DesktopObservation {
                         captured_at: now_ms(),
                         screen,
@@ -1227,6 +1231,24 @@ fn enumerate_display_monitors(
             }
         })
         .collect())
+}
+
+#[cfg(windows)]
+fn ensure_capture_topology_current(capture: &ScreenCapture) -> Result<(), String> {
+    let width = i32::try_from(capture.width)
+        .map_err(|_| "The captured virtual desktop width is outside the supported coordinate range.".to_string())?;
+    let height = i32::try_from(capture.height)
+        .map_err(|_| "The captured virtual desktop height is outside the supported coordinate range.".to_string())?;
+    let expected_bounds = (capture.origin_x, capture.origin_y, width, height);
+    let current_bounds = virtual_screen_bounds()?;
+    if current_bounds != expected_bounds {
+        return Err("The virtual desktop geometry changed while UI Automation was being inspected. Observe the desktop again.".to_string());
+    }
+    let current_monitors = enumerate_display_monitors(current_bounds)?;
+    if current_monitors != capture.monitors {
+        return Err("The monitor layout changed while UI Automation was being inspected. Observe the desktop again.".to_string());
+    }
+    Ok(())
 }
 
 #[cfg(windows)]
