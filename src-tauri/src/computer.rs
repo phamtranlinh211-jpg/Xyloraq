@@ -145,7 +145,12 @@ fn clipped_click_center(
     if right <= left || bottom <= top {
         return None;
     }
-    Some((((left + right - 1) / 2) as i32, ((top + bottom - 1) / 2) as i32))
+    // Use Euclidean division so negative virtual-desktop coordinates round
+    // down exactly like the React viewer's Math.floor conversion.
+    Some((
+        ((left + right - 1).div_euclid(2)) as i32,
+        ((top + bottom - 1).div_euclid(2)) as i32,
+    ))
 }
 
 fn validate_observed_agent_click(
@@ -157,12 +162,13 @@ fn validate_observed_agent_click(
     x: i32,
     y: i32,
 ) -> Result<(), String> {
+    let observation_age_ms = now_ms().saturating_sub(snapshot.captured_at);
     if snapshot.generation != expected_generation
         || snapshot.observation_id != observation_id
         || snapshot.captured_at != observation_captured_at
         || observation_id.len() != 36
-        || now_ms().saturating_sub(snapshot.captured_at) < 0
-        || now_ms().saturating_sub(snapshot.captured_at) > AGENT_OBSERVATION_TTL.as_millis() as i64
+        || observation_age_ms < 0
+        || observation_age_ms > AGENT_OBSERVATION_TTL.as_millis() as i64
     {
         return Err("The Agent desktop observation is stale or no longer valid. Request a fresh approved observation before proposing a click.".to_string());
     }
@@ -2694,6 +2700,147 @@ fn execute_action_impl(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn agent_click_center_matches_floor_rounding_for_negative_virtual_coordinates() {
+        assert_eq!(
+            clipped_click_center([-150, 0, -90, 20], (-100, 0, 100, 80)),
+            Some((-96, 9))
+        );
+        assert_eq!(
+            clipped_click_center([5, 5, 15, 15], (-100, 0, 100, 80)),
+            Some((9, 9))
+        );
+        assert_eq!(
+            clipped_click_center([200, 5, 220, 15], (-100, 0, 100, 80)),
+            None
+        );
+    }
+
+    #[test]
+    fn agent_click_target_allows_only_named_interactive_controls() {
+        assert!(agent_click_role_is_allowlisted("Button"));
+        assert!(agent_click_role_is_allowlisted("Check Box"));
+        assert!(agent_click_role_is_allowlisted("Hyperlink"));
+        assert!(!agent_click_role_is_allowlisted("Text"));
+        assert!(!agent_click_role_is_allowlisted("Edit"));
+        assert!(!agent_click_role_is_allowlisted("Window"));
+    }
+
+    #[test]
+    fn agent_click_must_match_the_current_task_observation_and_center() {
+        let target = AgentClickTarget {
+            name: "Save".to_string(),
+            control_type: "Button".to_string(),
+            left: -150,
+            top: 0,
+            right: -90,
+            bottom: 20,
+        };
+        let captured_at = now_ms();
+        let snapshot = AgentObservationSnapshot {
+            observation_id: "01234567-89ab-cdef-0123-456789abcdef".to_string(),
+            captured_at,
+            generation: 7,
+            controls: vec![AgentObservedControl {
+                target: target.clone(),
+                click_x: -96,
+                click_y: 9,
+            }],
+        };
+
+        assert!(validate_observed_agent_click(
+            &snapshot,
+            7,
+            "01234567-89ab-cdef-0123-456789abcdef",
+            captured_at,
+            &target,
+            -96,
+            9,
+        ).is_ok());
+        assert!(validate_observed_agent_click(
+            &snapshot,
+            8,
+            "01234567-89ab-cdef-0123-456789abcdef",
+            captured_at,
+            &target,
+            -96,
+            9,
+        ).is_err());
+        assert!(validate_observed_agent_click(
+            &snapshot,
+            7,
+            "11234567-89ab-cdef-0123-456789abcdef",
+            captured_at,
+            &target,
+            -96,
+            9,
+        ).is_err());
+        assert!(validate_observed_agent_click(
+            &snapshot,
+            7,
+            "01234567-89ab-cdef-0123-456789abcdef",
+            captured_at,
+            &target,
+            -95,
+            9,
+        ).is_err());
+        let expired = AgentObservationSnapshot {
+            captured_at: captured_at - AGENT_OBSERVATION_TTL.as_millis() as i64 - 1,
+            ..snapshot
+        };
+        assert!(validate_observed_agent_click(
+            &expired,
+            7,
+            "01234567-89ab-cdef-0123-456789abcdef",
+            expired.captured_at,
+            &target,
+            -96,
+            9,
+        ).is_err());
+    }
+
+    #[test]
+    fn current_ui_automation_must_still_match_the_approved_control() {
+        let target = AgentClickTarget {
+            name: "Save".to_string(),
+            control_type: "Button".to_string(),
+            left: -150,
+            top: 0,
+            right: -90,
+            bottom: 20,
+        };
+        let item = UiElementSummary {
+            depth: 1,
+            name: "Save".to_string(),
+            control_type: "Button".to_string(),
+            class_name: "Button".to_string(),
+            automation_id: "save".to_string(),
+            left: -150,
+            top: 0,
+            right: -90,
+            bottom: 20,
+            enabled: true,
+            offscreen: false,
+            password: false,
+            value_hidden: false,
+        };
+        let desktop = (-100, 0, 100, 80);
+        assert!(agent_target_matches_current_item(&item, &target, -96, 9, desktop));
+        assert!(!agent_target_matches_current_item(&item, &target, -95, 9, desktop));
+
+        let mut disabled = item.clone();
+        disabled.enabled = false;
+        assert!(!agent_target_matches_current_item(&disabled, &target, -96, 9, desktop));
+
+        let mut password = item.clone();
+        password.password = true;
+        assert!(!agent_target_matches_current_item(&password, &target, -96, 9, desktop));
+
+        let mut moved = item;
+        moved.left += 1;
+        assert!(!agent_target_matches_current_item(&moved, &target, -96, 9, desktop));
+    }
 
     #[test]
     fn agent_click_accepts_only_one_left_or_right_click() {
