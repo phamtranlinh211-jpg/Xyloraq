@@ -225,6 +225,19 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     catch (error) { onToast("Could not signal vision request cancellation: " + errorMessage(error)); }
   }
 
+  async function cancelQueuedMouseJob(jobId: number) {
+    try {
+      const cancelled = await invoke("computer_cancel_mouse_job", { jobId });
+      const snapshot = await invoke("computer_get_mouse_runtime_status", {});
+      setMouseRuntime(snapshot);
+      onToast(cancelled
+        ? `Queued mouse job #${jobId} marked for cancellation.`
+        : `Mouse job #${jobId} already started or is no longer queued.`);
+    } catch (error) {
+      onToast(`Could not cancel mouse job #${jobId}: ${errorMessage(error)}`);
+    }
+  }
+
   async function toggleControl() {
     const controlEpoch = ++controlEpochRef.current;
     const statusEpoch = ++statusRequestRef.current;
@@ -480,6 +493,11 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
           <span>Last done {mouseRuntime?.lastCompletedJobId ?? "—"}</span>
           <span>Cancelled {mouseRuntime?.cancelled ?? 0}</span>
           <span>Rejected {mouseRuntime?.rejected ?? 0}</span>
+          {mouseRuntime?.queuedJobIds.map((jobId) => (
+            <button key={jobId} type="button" className="computer-runtime-cancel" onClick={() => void cancelQueuedMouseJob(jobId)} disabled={stopping || busy !== ""}>
+              Cancel #{jobId}
+            </button>
+          ))}
         </div>
 
         <div className="computer-work-grid">
