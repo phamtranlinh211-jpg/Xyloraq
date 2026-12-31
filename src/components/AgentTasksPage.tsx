@@ -237,12 +237,15 @@ function isTerminal(status: string): boolean {
 function formatApprovalArguments(approval: ToolApprovalRecord): string {
   try {
     const parsed = JSON.parse(approval.argumentsJson) as Record<string, unknown>;
-    if (
-      (approval.toolName === "computer.observe" || approval.toolName === "computer.click")
-      && typeof parsed.controlGeneration === "number"
-      && typeof parsed.arguments === "object"
-      && parsed.arguments !== null
-    ) {
+    if (approval.toolName === "computer.observe" || approval.toolName === "computer.click") {
+      if (
+        typeof parsed.controlGeneration !== "number"
+        || typeof parsed.arguments !== "object"
+        || parsed.arguments === null
+        || Array.isArray(parsed.arguments)
+      ) {
+        return "The stored Computer Control approval envelope is invalid. Do not approve this action; refresh the task.";
+      }
       return JSON.stringify(parsed.arguments, null, 2);
     }
     return JSON.stringify(parsed, null, 2);
