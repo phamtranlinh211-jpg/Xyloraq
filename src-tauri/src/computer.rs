@@ -238,17 +238,17 @@ fn disable_and_clear(state: &ComputerState, emergency_stop: bool) -> Result<(), 
     disable_and_clear_under_transition(state, emergency_stop)
 }
 
+// Returns true only for the first caller; the shutdown latch never resets.
+fn latch_application_shutdown(shutting_down: &AtomicBool) -> bool {
+    !shutting_down.swap(true, Ordering::SeqCst)
+}
+
 /// Invalidates Computer Control as soon as Tauri accepts an application exit.
 ///
 /// This callback is intentionally non-blocking: UI Automation or screen capture
 /// may be waiting on the OS, and shutdown must not hang while trying to acquire
 /// the native-operation gate. An already-entered OS input call cannot be recalled,
 /// but the monotonic latch and generation prevent subsequent batches or requests.
-fn latch_application_shutdown(shutting_down: &AtomicBool) -> bool {
-    !shutting_down.swap(true, Ordering::SeqCst)
-}
-
-/// Invalidates Computer Control as soon as Tauri accepts an application exit.
 pub fn shutdown_for_exit(state: &ComputerState) {
     if !latch_application_shutdown(&state.shutting_down) {
         return;
