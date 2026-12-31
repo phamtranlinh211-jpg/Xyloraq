@@ -1277,6 +1277,27 @@ fn invoke_ui_automation_control_impl(_target: &AgentClickTarget) -> Result<(), S
 
 /// Invokes an observed UI Automation control without moving the user's pointer
 /// or injecting mouse/keyboard input into the interactive desktop.
+pub(crate) fn validate_agent_invoke_control(
+    state: &ComputerState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+) -> Result<(), String> {
+    validate_control_generation(state, expected_generation)?;
+    if task_id.trim().is_empty() || task_id.len() > 80
+        || !task_id.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for independent UI Automation.".to_string());
+    }
+    let observations = state.agent_observations.lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+    let snapshot = observations.get(task_id)
+        .ok_or_else(|| "No fresh Agent observation is available. Request computer.observe first.".to_string())?;
+    validate_observed_agent_invoke(snapshot, expected_generation, observation_id, observation_captured_at, target)
+}
+
 pub(crate) async fn agent_invoke_control(
     state: &ComputerState,
     diagnostics: &DiagnosticsLogState,
