@@ -3939,3 +3939,12 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Thêm CSS responsive cho runtime status strip, giữ giao diện gọn và có thể wrap ở cửa sổ hẹp.
 - [x] Phase 3.2 source implementation scope: dedicated worker, bounded queue, serialized approved input, submit/stop synchronization, worker health supervision, job IDs, cooperative queued cancellation, lifecycle IPC và UI telemetry.
 - [ ] Acceptance gate còn lại: Windows runtime/manual acceptance, kiểm tra queue pressure, Stop/Disable trong lúc job queued/active, worker failure recovery và kiểm tra trạng thái UI. Không chạy test/build/CI trước Đợt 6.
+
+
+### Phase 3.2 — targeted queued-job cancellation (31/12/2026)
+
+- [x] Snapshot cung cấp danh sách ID của các job còn trong queue; không bao gồm job đã qua dispatch boundary.
+- [x] Thêm `cancel_job(job_id)` chỉ đánh dấu cancellation token nếu job vẫn queued; trả `false` nếu job đã active, đã hoàn tất hoặc không tồn tại. Không cung cấp cơ chế cưỡng ép ngắt native input active.
+- [x] Đăng ký Tauri command `computer_cancel_mouse_job`, IPC typing và UI action cho từng queued job.
+- [x] Runtime status strip hiển thị ID từng job đang chờ và nút Cancel riêng; UI cập nhật snapshot sau yêu cầu hủy.
+- [ ] Kiểm tra thao tác cancel-vs-dispatch, Stop-vs-submit và trạng thái queue thực tế trên Windows tại Đợt 6.
