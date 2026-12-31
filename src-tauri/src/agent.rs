@@ -1517,7 +1517,7 @@ async fn emit_isolated_guest_preview(
     if let Ok((observation, _)) = qemu_state.capture_for_vision().await {
         let _ = app.emit("xyloraq-agent-screen-preview", json!({
             "taskId": task_id,
-            "dataUrl": observation.screen.data_url,
+            "dataUrl": observation.screen.data_url.clone(),
             "capturedAt": observation.captured_at,
             "width": observation.screen.width,
             "height": observation.screen.height,
