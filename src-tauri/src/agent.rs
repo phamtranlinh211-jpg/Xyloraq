@@ -4059,6 +4059,7 @@ pub(crate) async fn run_agent_batch(
 
     let mcp_state = app.state::<crate::mcp::McpState>();
     let computer_state = app.state::<crate::computer::ComputerState>();
+    let terminal_state = app.state::<crate::terminal::TerminalState>();
     let diagnostics = app.state::<DiagnosticsLogState>();
     let mut actions_completed = initial_actions_completed;
     let mut current_turn = initial_turn;
@@ -4176,9 +4177,11 @@ pub(crate) async fn run_agent_batch(
         }
 
         let execution = execute_project_tool_for_database(
+            &app,
             &database,
             &mcp_state,
             &computer_state,
+            &terminal_state,
             &diagnostics,
             proposal.execution_id.clone(),
         )
