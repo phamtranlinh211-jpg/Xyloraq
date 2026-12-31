@@ -2875,15 +2875,17 @@ async fn cancel_unstarted_approved_tool(
 pub async fn execute_project_tool(
     db: State<'_, DatabaseState>,
     mcp_state: State<'_, crate::mcp::McpState>,
+    computer_state: State<'_, crate::computer::ComputerState>,
     diagnostics: State<'_, DiagnosticsLogState>,
     execution_id: String,
 ) -> Result<ToolExecutionResult, String> {
-    execute_project_tool_for_database(&db, &mcp_state, &diagnostics, execution_id).await
+    execute_project_tool_for_database(&db, &mcp_state, &computer_state, &diagnostics, execution_id).await
 }
 
 pub(crate) async fn execute_project_tool_for_database(
     db: &DatabaseState,
     mcp_state: &crate::mcp::McpState,
+    computer_state: &crate::computer::ComputerState,
     diagnostics: &DiagnosticsLogState,
     execution_id: String,
 ) -> Result<ToolExecutionResult, String> {
@@ -2900,6 +2902,7 @@ pub(crate) async fn execute_project_tool_for_database(
 
     let permissions = project_permissions_for_pool(pool, &execution.project_id).await?;
     let is_mcp_call = execution.tool_name == "mcp.call";
+    let is_computer_call = matches!(execution.tool_name.as_str(), "computer.observe" | "computer.click");
     let needs_write = matches!(execution.tool_name.as_str(), "workspace.create_file" | "workspace.create_directory" | "workspace.update_file" | "workspace.move_entry" | "workspace.delete_entry" | "workspace.restore_entry");
     if !is_mcp_call
         && ((needs_write && !permissions.write_access)
@@ -2911,6 +2914,16 @@ pub(crate) async fn execute_project_tool_for_database(
     }
     if execution.status != "approved" {
         return Err("Only an approved, not-yet-run tool execution can run.".to_string());
+    }
+    if execution.tool_name.starts_with("computer.") && !is_computer_call {
+        let reason = "This Computer Control tool is not supported by the restricted Agent broker.";
+        let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
+        return Err(reason.to_string());
+    }
+    if is_computer_call && !crate::computer::agent_control_is_enabled(computer_state) {
+        let reason = "Computer Control is disabled, stopped or shutting down. The approved Agent action was cancelled without dispatch.";
+        let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
+        return Err(reason.to_string());
     }
     if execution.task_status != "running" {
         let reason = "The parent task was not running when execution was requested. The approved action was cancelled and must be reviewed again.";
@@ -3082,6 +3095,73 @@ pub(crate) async fn execute_project_tool_for_database(
         .await?;
         if !saved {
             return Err("The MCP action finished but its Agent execution journal could not be finalized. Treat its outcome as unknown and inspect the MCP history before retrying.".to_string());
+        }
+        return Ok(ToolExecutionResult {
+            execution_id,
+            status,
+            result: result_json.and_then(|raw| serde_json::from_str(&raw).ok()),
+            error_message,
+        });
+    }
+
+    if is_computer_call {
+        let result = match execution.tool_name.as_str() {
+            "computer.observe" => crate::computer::agent_observe_desktop(computer_state, diagnostics).await,
+            "computer.click" => {
+                let args: AgentComputerClickArgs = serde_json::from_str(&execution.arguments_json)
+                    .map_err(|error| format!("Approved Computer Control click arguments are invalid: {error}"))?;
+                crate::computer::agent_click(
+                    computer_state,
+                    diagnostics,
+                    args.x,
+                    args.y,
+                    &args.button,
+                ).await
+            }
+            _ => Err("Unsupported Computer Control Agent tool.".to_string()),
+        };
+
+        let (status, result_json, error_message, step_status, summary) = match result {
+            Ok(value) => {
+                let raw = serde_json::to_string(&value)
+                    .map_err(|error| format!("Could not serialize the Computer Control result: {error}"))?;
+                let summary = if execution.tool_name == "computer.observe" {
+                    "Approved Windows observation completed. Only bounded UI metadata was added to Agent history; no screenshot pixels or field values were included.".to_string()
+                } else {
+                    "Approved one-time Computer Control click completed.".to_string()
+                };
+                ("succeeded".to_string(), Some(raw), None, "running".to_string(), summary)
+            }
+            Err(error) if execution.tool_name == "computer.click" => {
+                // Click is not safely repeatable when the native outcome cannot
+                // be confirmed. Never turn an error into an automatic retry.
+                let reason = format!("The approved click outcome could not be confirmed; Xyloraq will not retry it automatically. {error}");
+                ("unknown".to_string(), None, Some(reason.clone()), "interrupted".to_string(), reason)
+            }
+            Err(error) => (
+                "failed".to_string(),
+                None,
+                Some(error.clone()),
+                "running".to_string(),
+                error,
+            ),
+        };
+        let saved = finalize_tool_execution(
+            pool,
+            &execution_id,
+            &status,
+            result_json.as_deref(),
+            error_message.as_deref(),
+            &step_status,
+            &summary,
+        ).await?;
+        if !saved {
+            return Ok(ToolExecutionResult {
+                execution_id,
+                status: "unknown".to_string(),
+                result: None,
+                error_message: Some("Computer Control returned, but the Agent execution journal was no longer running when the result was committed. Verify the desktop before proposing another action.".to_string()),
+            });
         }
         return Ok(ToolExecutionResult {
             execution_id,
