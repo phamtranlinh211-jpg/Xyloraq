@@ -98,7 +98,6 @@ export default function DesktopViewer({
     if (pickingCoordinate) stageRef.current?.focus();
   }, [pickingCoordinate]);
 
-  const aspectRatio = capture.width / capture.height;
   const stageStyle: CSSProperties = {
     width: fitToView
       ? String(Math.round(capture.width * fitScale)) + "px"
