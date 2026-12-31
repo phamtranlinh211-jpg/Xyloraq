@@ -355,6 +355,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     // before inspection so a failure cannot expose stale paired data.
     setCapture(null);
     setTree(null);
+    setSelectedUiIndex(null);
     setAnalysisResult("");
     setLastResult(null);
     try {
@@ -376,6 +377,8 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     // If capture or UI Automation fails, the UI remains explicitly empty.
     setCapture(null);
     setTree(null);
+    setSelectedUiIndex(null);
+    setViewerZoom(1);
     setAnalysisResult("");
     setLastResult(null);
     try {
