@@ -770,9 +770,10 @@ async fn generate_agent_tool_proposal_inner(
     let history = history_rows
         .into_iter()
         .map(|row| {
+            let history_arguments = agent_history_arguments(&row.tool_name, row.arguments_json);
             json!({
                 "toolName": row.tool_name,
-                "arguments": compact_agent_history_json(Some(row.arguments_json), true),
+                "arguments": compact_agent_history_json(Some(history_arguments), true),
                 "status": row.status,
                 "result": compact_agent_history_json(row.result_json, false),
                 "error": row.error_message.map(|value| value.chars().take(500).collect::<String>()),
@@ -1364,6 +1365,17 @@ struct AgentComputerClickArgs {
 struct AgentComputerToolEnvelope {
     control_generation: u64,
     arguments: Value,
+}
+
+fn agent_history_arguments(tool_name: &str, raw_arguments: String) -> String {
+    if !tool_name.starts_with("computer.") {
+        return raw_arguments;
+    }
+    match serde_json::from_str::<AgentComputerToolEnvelope>(&raw_arguments) {
+        Ok(envelope) => serde_json::to_string(&envelope.arguments)
+            .unwrap_or_else(|_| "{\"invalidComputerArguments\":true}".to_string()),
+        Err(_) => "{\"invalidComputerEnvelope\":true}".to_string(),
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
