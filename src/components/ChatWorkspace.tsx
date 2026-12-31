@@ -52,6 +52,7 @@ interface ChatWorkspaceProps {
   onRemovePromptAttachment: (attachmentId: string) => void;
   onStop: () => void;
   agent: { projectId: string | null; conversationId: string | null; runtimeReady: boolean; disabled: boolean };
+  onAgentSend: (goal: string) => Promise<string | null>;
 }
 
 const promptIcons: Record<string, LucideIcon> = {
@@ -87,8 +88,10 @@ export default function ChatWorkspace({
   onRemovePromptAttachment,
   onStop,
   agent,
+  onAgentSend,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
+  const [activeAgentTaskId, setActiveAgentTaskId] = useState<string | null>(null);
   const [showScrollToLatest, setShowScrollToLatest] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -239,8 +242,14 @@ export default function ChatWorkspace({
     setIsSubmitting(true);
     setDraft("");
     try {
-      const accepted = await onSend(value, selectedModel);
-      if (!accepted) setDraft((current) => current || value);
+      if (mode === "Agent") {
+        const taskId = await onAgentSend(value);
+        if (taskId) setActiveAgentTaskId(taskId);
+        else setDraft((current) => current || value);
+      } else {
+        const accepted = await onSend(value, selectedModel);
+        if (!accepted) setDraft((current) => current || value);
+      }
     } catch {
       setDraft((current) => current || value);
       onToast("The message could not be sent. Your draft has been kept.");
@@ -391,10 +400,7 @@ export default function ChatWorkspace({
 
       <div className="agent-chat-timeline">
         <AgentChatPanel
-          projectId={agent.projectId}
-          conversationId={agent.conversationId}
-          models={models}
-          selectedModel={selectedModel}
+          taskId={activeAgentTaskId}
           runtimeReady={agent.runtimeReady}
           disabled={agent.disabled || isStreaming || isSubmitting}
           onToast={onToast}
