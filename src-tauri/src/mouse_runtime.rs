@@ -178,13 +178,14 @@ impl MouseRuntime {
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
         let cancellation_token = Arc::clone(&cancelled);
+        let operation_cancellation_token = Arc::clone(&cancellation_token);
         let shutdown_latch = Arc::clone(&self.shutdown_latch);
         let metrics = Arc::clone(&self.metrics);
         let job = RuntimeJob {
             id: job_id,
             operation: Box::new(move || {
                 metrics.queued.fetch_sub(1, Ordering::SeqCst);
-                let is_cancelled = cancellation_token.load(Ordering::SeqCst);
+                let is_cancelled = operation_cancellation_token.load(Ordering::SeqCst);
                 let is_shutting_down = shutdown_latch.load(Ordering::SeqCst);
                 let result = if !runtime_job_may_start(is_cancelled, is_shutting_down) {
                     metrics.cancelled.fetch_add(1, Ordering::SeqCst);
@@ -205,7 +206,7 @@ impl MouseRuntime {
         self.job_cancellations
             .lock()
             .map_err(|_| "The mouse runtime cancellation registry is unavailable.".to_string())?
-            .insert(job_id, Arc::clone(&cancellation_token));
+            .insert(job_id, cancellation_token);
         self.metrics.queued.fetch_add(1, Ordering::SeqCst);
         match self.sender.try_send(job) {
             Ok(()) => {
