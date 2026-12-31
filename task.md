@@ -3883,7 +3883,7 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Added stale-observation/control-epoch checks so an analysis response from an older observation or stopped control session is not published.
 - [!] Current analysis is intentionally UI-tree-only. The screenshot is not sent to the model; pixel/vision analysis and model-specific image request support remain unimplemented.
 - [ ] Add stricter prompt-size bounds/truncation for unusually verbose UI Automation labels and improve privacy review of non-password UI text before external provider transmission.
-- [ ] Add structured machine-readable analysis schema and explicit action proposal/review workflow. No AI-generated action is executed by this increment.
+- [x] Add structured machine-readable analysis schema and explicit click-only action proposal/review workflow. No AI-generated action is executed automatically.
 - [ ] Windows manual acceptance, source-wide validation, tests and build remain deferred to the final comprehensive verification pass; none were run in this increment.
 
 
@@ -3896,6 +3896,9 @@ GitHub documents environment secrets as scoped to referencing jobs and withheld 
 - [x] Computer Control now filters to models explicitly advertising vision capability and submits the paired screenshot + UI tree to the selected model.
 - [!] Provider/model catalogs can advertise vision even where a particular deployment or compatible endpoint rejects image input; provider errors are surfaced without fallback to text-only analysis.
 - [x] Validate the structured JSON response at the backend, enforce output bounds/confidence ranges, and render typed analysis fields in the UI.
+- [ ] Add cancellation support for in-flight vision requests and ensure Stop invalidates/aborts network work, not only stale UI publication.
+- [x] Extended structured vision output with bounded click-only action proposals; backend requires exact name/bounds match to an enabled, visible, non-password UI Automation element from the supplied snapshot. No model-generated coordinates are trusted independently.
+- [x] Added a proposal review UI that only copies a validated target's center coordinates into the existing manual action form. It does not prepare or execute automatically; the user must still review, prepare, and explicitly approve through the existing one-time action gate.
 - [ ] Add cancellation support for in-flight vision requests and ensure Stop invalidates/aborts network work, not only stale UI publication.
 - [x] Confirmed Windows capture produces BMP; added bounded BMP-to-PNG conversion with a 1920px long-edge preview for provider vision requests.
 - [ ] Windows manual acceptance, tests, build and CI remain deferred to the final comprehensive verification pass; none were run in this increment.
