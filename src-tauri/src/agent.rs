@@ -1363,7 +1363,7 @@ async fn generate_agent_tool_proposal_inner(
             };
         }
     };
-    let prompt = build_agent_tool_prompt(
+    let mut prompt = build_agent_tool_prompt(
         &title,
         &goal,
         &current_step.title,
@@ -1373,6 +1373,17 @@ async fn generate_agent_tool_proposal_inner(
         &tools_json,
         &skills_json,
     );
+    let memory_query = format!("{title} {goal} {} {}", current_step.title, current_step.description);
+    if let Ok(memory_context) =
+        crate::automation::build_project_memory_context(pool, &project_id, &memory_query).await
+    {
+        if !memory_context.is_empty()
+            && prompt.len() + memory_context.len() + 2 <= MAX_AGENT_CONTEXT_BYTES
+        {
+            prompt.push_str("\n\n");
+            prompt.push_str(&memory_context);
+        }
+    }
     if prompt.len() > MAX_AGENT_CONTEXT_BYTES {
         return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
             Ok(()) => Err("The Agent context exceeds the 48 KiB request limit after Skill activation. Shorten enabled Skill instructions or project context and try again.".to_string()),
@@ -1660,6 +1671,7 @@ pub async fn generate_agent_plan(
     .ok_or_else(|| "The task or its project no longer exists.".to_string())?;
     let title: String = task_context.try_get("title").map_err(db_error)?;
     let goal: String = task_context.try_get("goal").map_err(db_error)?;
+    let project_id: String = task_context.try_get("project_id").map_err(db_error)?;
     let project_instructions: String = task_context.try_get("instructions").map_err(db_error)?;
     let conversation_id: Option<String> =
         task_context.try_get("conversation_id").map_err(db_error)?;
@@ -1679,6 +1691,15 @@ pub async fn generate_agent_plan(
     }
 
     let mut prompt = build_agent_plan_prompt(&title, &goal, &project_instructions);
+    let memory_query = format!("{title} {goal}");
+    if let Ok(memory_context) =
+        crate::automation::build_project_memory_context(pool, &project_id, &memory_query).await
+    {
+        if !memory_context.is_empty() {
+            prompt.push_str("\n\n");
+            prompt.push_str(&memory_context);
+        }
+    }
     if let Some(conversation_id) = conversation_id.as_deref() {
         let previous_tasks = sqlx::query_as::<_, (String, String, String, String)>(
             "SELECT t.title, t.goal, t.status, COALESCE(GROUP_CONCAT(s.title || ': ' || COALESCE(s.result_summary, ''), char(10)), '') FROM agent_tasks t LEFT JOIN agent_steps s ON s.task_id = t.id WHERE t.conversation_id = ? AND t.id != ? GROUP BY t.id ORDER BY t.created_at DESC LIMIT 5"
@@ -5634,6 +5655,13 @@ pub(crate) async fn run_agent_batch(
         "Agent run started or resumed in the Rust runtime.",
         max_actions,
     );
+    let _ = crate::automation::sync_automation_run_status(
+        pool,
+        &task_id,
+        "running",
+        "Agent run started or resumed in the Rust runtime.",
+    )
+    .await;
 
     for turn in (initial_turn + 1)..=max_actions {
         if cancellation.is_cancelled() {
@@ -6018,6 +6046,13 @@ pub(crate) async fn run_agent_batch(
             false
         }
     };
+    let _ = crate::automation::sync_automation_run_status(
+        pool,
+        &task_id,
+        &final_status,
+        &final_message,
+    )
+    .await;
 
     // A model saying "done" is not sufficient evidence that the persisted task
     // is complete. Promote it only when every planned step and tool journal

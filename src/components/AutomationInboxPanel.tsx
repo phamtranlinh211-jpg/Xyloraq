@@ -3,6 +3,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { Bell, Clock, Pause, Play, RefreshCw, Square, Trash2 } from "lucide-react";
 import { errorText } from "../lib/errorText";
 import {
+  DEFAULT_AGENT_BUDGET,
+  formatAgentBudgetSummary,
+  validateAndBuildAgentBudget,
+} from "../lib/agentBudgets";
+import {
   invokeTyped,
   type AgentAutomationRecord,
   type AgentInboxSnapshot,
@@ -43,11 +48,12 @@ export default function AutomationInboxPanel({
 
   const [name, setName] = useState("");
   const [goal, setGoal] = useState("");
-  const [scheduleKind, setScheduleKind] = useState<"interval" | "once" | "conditional">("interval");
+  const [scheduleKind, setScheduleKind] = useState<"interval" | "once">("interval");
   const [intervalSeconds, setIntervalSeconds] = useState("3600");
-  const [conditionExpr, setConditionExpr] = useState("");
-  const [maxActions, setMaxActions] = useState("100");
-  const [maxTokens, setMaxTokens] = useState("50000");
+  const [maxActions, setMaxActions] = useState(String(DEFAULT_AGENT_BUDGET.maxActions));
+  const [maxDurationMinutes, setMaxDurationMinutes] = useState(String(DEFAULT_AGENT_BUDGET.timeMinutes));
+  const [maxTokens, setMaxTokens] = useState(String(DEFAULT_AGENT_BUDGET.maxTokens));
+  const [maxCostUsd, setMaxCostUsd] = useState(String(DEFAULT_AGENT_BUDGET.costUsd));
 
   const [memKey, setMemKey] = useState("");
   const [memSummary, setMemSummary] = useState("");
@@ -76,6 +82,19 @@ export default function AutomationInboxPanel({
 
   async function createAutomation() {
     if (!runtimeReady || !projectId || !plannerModel || busy || !name.trim() || !goal.trim()) return;
+    let budget;
+    try {
+      budget = validateAndBuildAgentBudget({
+        actionBudget: maxActions,
+        timeBudgetMinutes: maxDurationMinutes,
+        tokenBudget: maxTokens,
+        costBudgetUsd: maxCostUsd,
+        hasModelPricing: Boolean(plannerModel.promptPrice && plannerModel.completionPrice),
+      });
+    } catch (error) {
+      onToast("Invalid automation budget: " + errorText(error));
+      return;
+    }
     setBusy(true);
     try {
       await invokeTyped(invoke, "create_agent_automation", {
@@ -88,22 +107,21 @@ export default function AutomationInboxPanel({
           goal: goal.trim(),
           scheduleKind,
           intervalSeconds: scheduleKind === "interval" ? Math.max(60, Number(intervalSeconds) || 3600) : 0,
-          conditionExpr: scheduleKind === "conditional" ? conditionExpr.trim() || null : null,
+          conditionExpr: null,
           nextRunAt: null,
           provider: plannerModel.provider,
           accountId: plannerModel.accountId,
           model: plannerModel.id,
-          maxActions: Math.max(1, Number(maxActions) || 100),
-          maxDurationMs: 0,
-          maxTokens: Math.max(0, Number(maxTokens) || 0),
-          maxCostMicrousd: 0,
+          maxActions: budget.maxActions,
+          maxDurationMs: budget.maxDurationMs,
+          maxTokens: budget.maxTokens,
+          maxCostMicrousd: budget.maxCostMicrousd,
         },
       });
       setName("");
       setGoal("");
-      setConditionExpr("");
       await refreshAll();
-      onToast("Automation scheduled with explicit budgets and project scope.");
+      onToast("Automation scheduled. The Rust background scheduler will run it automatically when due using saved budgets and scopes.");
     } catch (error) {
       onToast("Could not create automation: " + errorText(error));
     } finally {
@@ -130,7 +148,7 @@ export default function AutomationInboxPanel({
     try {
       const report = await invokeTyped(invoke, "trigger_due_automations", { automationId });
       await refreshAll();
-      onToast(`Triggered ${report.triggered} task(s), skipped ${report.skipped}.`);
+      onToast(`Started ${report.triggered} due automation run(s), skipped ${report.skipped}.`);
     } catch (error) {
       onToast("Could not trigger automation: " + errorText(error));
     } finally {
@@ -167,7 +185,7 @@ export default function AutomationInboxPanel({
       setMemKey("");
       setMemSummary("");
       await refreshAll();
-      onToast("Saved compact task memory.");
+      onToast("Saved compact project memory. It will be included as bounded untrusted context in future Agent runs for this project.");
     } catch (error) {
       onToast("Could not save task memory: " + errorText(error));
     } finally {
@@ -181,6 +199,7 @@ export default function AutomationInboxPanel({
     try {
       await invokeTyped(invoke, "delete_task_memory", { memoryId });
       await refreshAll();
+      onToast("Memory deleted. Future Agent turns for this project will no longer receive it.");
     } catch (error) {
       onToast("Could not delete task memory: " + errorText(error));
     } finally {
@@ -206,7 +225,7 @@ export default function AutomationInboxPanel({
       <div className="extension-subsection-heading">
         <div>
           <h3><Clock size={16} /> Background Work, Review Inbox &amp; Automation</h3>
-          <small>Track elapsed time, budgets, pending approvals, schedules, and reusable project memory. Automations never expand originating scopes.</small>
+          <small>The Rust scheduler checks due interval and one-time automations every 30s without requiring manual triggers. Automations never expand originating scopes.</small>
         </div>
         <button type="button" className="secondary-button" disabled={!runtimeReady || busy} onClick={() => void refreshAll()}>
           <RefreshCw size={14} /> Refresh
@@ -254,11 +273,12 @@ export default function AutomationInboxPanel({
                 <div>
                   <strong>{item.title}</strong>
                   <small>
-                    {item.status} · {item.completedSteps}/{item.totalSteps} steps · elapsed {formatDuration(item.elapsedMs)}
+                    {item.status.replaceAll("_", " ")} · {item.completedSteps}/{item.totalSteps} steps · elapsed {formatDuration(item.elapsedMs)}
                     {item.currentStepTitle ? ` · ${item.currentStepTitle}` : ""}
                   </small>
                   <small>
-                    Budget: {item.actionsCompleted}/{item.maxActions || "—"} actions · {item.usedTokens.toLocaleString()}/{item.maxTokens ? item.maxTokens.toLocaleString() : "∞"} tokens
+                    Budget: {item.actionsCompleted}/{item.maxActions || "—"} actions · {item.usedTokens.toLocaleString()}/{item.maxTokens ? item.maxTokens.toLocaleString() : "Unlimited"} tokens
+                    {item.maxDurationMs > 0 ? ` · max ${Math.round(item.maxDurationMs / 60_000)}m` : ""}
                   </small>
                 </div>
                 <button type="button" className="secondary-button" onClick={() => onOpenTask(item.taskId)}>Open</button>
@@ -272,30 +292,30 @@ export default function AutomationInboxPanel({
 
       <div className="automation-section-card">
         <div className="extension-subsection-heading">
-          <h4>Scheduled &amp; conditional automations ({automations.length})</h4>
+          <h4>Scheduled automations ({automations.length})</h4>
           <button type="button" className="secondary-button" disabled={!runtimeReady || busy} onClick={() => void triggerNow(null)}>
             Run due now
           </button>
         </div>
+        <small>Safe defaults apply. Set time, token, or cost limit to 0 only when you explicitly want Unlimited for that cap. Event/conditional triggers are not implemented yet and remain disabled.</small>
         <div className="extension-form-grid">
           <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Daily repository health check" disabled={busy || !runtimeReady} /></label>
           <label>Schedule
-            <select value={scheduleKind} onChange={(e) => setScheduleKind(e.target.value as "interval" | "once" | "conditional")} disabled={busy || !runtimeReady}>
-              <option value="interval">Interval</option>
-              <option value="once">One-time</option>
-              <option value="conditional">Conditional (manual/event trigger)</option>
+            <select value={scheduleKind} onChange={(e) => setScheduleKind(e.target.value as "interval" | "once")} disabled={busy || !runtimeReady}>
+              <option value="interval">Interval (automatic)</option>
+              <option value="once">One-time (automatic)</option>
+              <option value="conditional" disabled>Conditional (event evaluator unavailable)</option>
             </select>
           </label>
           {scheduleKind === "interval" && (
             <label>Interval (seconds, 60–604800)<input type="number" min={60} max={604800} value={intervalSeconds} onChange={(e) => setIntervalSeconds(e.target.value)} disabled={busy || !runtimeReady} /></label>
           )}
-          {scheduleKind === "conditional" && (
-            <label>Condition<input value={conditionExpr} onChange={(e) => setConditionExpr(e.target.value)} placeholder="When main has uncommitted docs changes" disabled={busy || !runtimeReady} /></label>
-          )}
           <label>Action budget<input type="number" min={1} max={10000} value={maxActions} onChange={(e) => setMaxActions(e.target.value)} disabled={busy || !runtimeReady} /></label>
-          <label>Token budget (0 = unlimited)<input type="number" min={0} value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} disabled={busy || !runtimeReady} /></label>
+          <label>Time limit (min; 0 = Unlimited)<input type="number" min={0} max={10080} value={maxDurationMinutes} onChange={(e) => setMaxDurationMinutes(e.target.value)} disabled={busy || !runtimeReady} /></label>
+          <label>Token budget (0 = Unlimited)<input type="number" min={0} max={1000000000} value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} disabled={busy || !runtimeReady} /></label>
+          <label>Cost limit (USD; 0 = Unlimited)<input type="number" min={0} max={1000000} step={0.01} value={maxCostUsd} onChange={(e) => setMaxCostUsd(e.target.value)} disabled={busy || !runtimeReady} /></label>
         </div>
-        <label className="automation-goal-label">Goal<textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={2} placeholder="Describe the bounded goal to queue on each run..." disabled={busy || !runtimeReady} /></label>
+        <label className="automation-goal-label">Goal<textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={2} placeholder="Describe the bounded goal to execute automatically on each run..." disabled={busy || !runtimeReady} /></label>
         <div className="extension-form-actions">
           <button type="button" className="primary-button" disabled={busy || !runtimeReady || !projectId || !plannerModel || !name.trim() || !goal.trim()} onClick={() => void createAutomation()}>
             Schedule automation
@@ -307,7 +327,14 @@ export default function AutomationInboxPanel({
               <li key={auto.id}>
                 <div>
                   <strong>{auto.name}</strong>
-                  <small>{auto.status} · {auto.scheduleKind} · {auto.runCount} run(s) · {auto.maxActions} actions / {auto.maxTokens || "∞"} tokens</small>
+                  <small>
+                    {auto.status} · {auto.scheduleKind} · {auto.runCount} run(s) · {formatBudgetSummary(auto)}
+                  </small>
+                  <small>
+                    Model: {auto.provider}/{auto.model}
+                    {auto.nextRunAt ? ` · Next: ${new Date(auto.nextRunAt).toLocaleString()}` : ""}
+                    {auto.lastRunAt ? ` · Last: ${new Date(auto.lastRunAt).toLocaleString()}` : ""}
+                  </small>
                   {auto.lastError && <small className="danger-text">{auto.lastError}</small>}
                 </div>
                 <div className="extension-form-actions">
@@ -318,7 +345,7 @@ export default function AutomationInboxPanel({
                     <button type="button" className="secondary-button" disabled={busy} onClick={() => void setStatus(auto.id, "active")}><Play size={14} /> Resume</button>
                   )}
                   {auto.status === "active" && (
-                    <button type="button" className="secondary-button" disabled={busy} onClick={() => void triggerNow(auto.id)}>Queue now</button>
+                    <button type="button" className="secondary-button" disabled={busy} onClick={() => void triggerNow(auto.id)}>Run now</button>
                   )}
                   {["active", "paused"].includes(auto.status) && (
                     <button type="button" className="secondary-button danger-outline" disabled={busy} onClick={() => void setStatus(auto.id, "cancelled")}><Square size={14} /> Cancel</button>
@@ -332,8 +359,8 @@ export default function AutomationInboxPanel({
       </div>
 
       <div className="automation-section-card">
-        <h4>Compact task memory ({memory.length})</h4>
-        <small>Stored as untrusted project notes (max 8 KiB each, SHA-256 verified).</small>
+        <h4>Project task memory ({memory.length})</h4>
+        <small>Project-scoped, untrusted notes (max 8 KiB each, SHA-256 verified). Injected into Agent planning and decision prompts only for this project. Removing an entry takes effect on the next Agent turn.</small>
         <div className="extension-form-grid">
           <label>Key<input value={memKey} onChange={(e) => setMemKey(e.target.value)} placeholder="release-branch-rule" disabled={busy || !runtimeReady || !projectId} /></label>
           <label>Summary<input value={memSummary} onChange={(e) => setMemSummary(e.target.value)} placeholder="Always push to feature/agent-file-operations" disabled={busy || !runtimeReady || !projectId} /></label>

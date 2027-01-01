@@ -1501,6 +1501,7 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 resume_safe_agent_runs_on_startup(startup_resume_app).await;
             });
+            automation::spawn_background_scheduler(app.handle().clone());
             diagnostics.record(
                 &startup_operation_id,
                 "application",
