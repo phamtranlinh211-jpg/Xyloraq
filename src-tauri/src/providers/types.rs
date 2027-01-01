@@ -159,7 +159,7 @@ impl AgentToolCallResponse {
             usage_available,
             provider_cost_microusd: provider_cost_usd
                 .filter(|cost| cost.is_finite() && *cost >= 0.0)
-                .map(|cost| (cost * 1_000_000.0).round().clamp(0.0, i64::MAX as f64) as i64),
+                .map(|cost| (cost * 1_000_000.0).ceil().clamp(0.0, i64::MAX as f64) as i64),
         }
     }
 }
