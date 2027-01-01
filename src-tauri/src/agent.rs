@@ -711,7 +711,7 @@ async fn generate_agent_tool_proposal_inner(
     }
 
     let pool = database.pool().await?;
-    let task_row = sqlx::query("SELECT t.title, t.goal, t.project_id, t.status, t.workspace_scope_id, p.instructions FROM agent_tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ?")
+    let task_row = sqlx::query("SELECT t.title, t.goal, t.project_id, t.status, p.instructions FROM agent_tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ?")
         .bind(task_id)
         .fetch_optional(pool)
         .await
@@ -722,7 +722,6 @@ async fn generate_agent_tool_proposal_inner(
     let project_id: String = task_row.try_get("project_id").map_err(db_error)?;
     let previous_status: String = task_row.try_get("status").map_err(db_error)?;
     let project_instructions: String = task_row.try_get("instructions").map_err(db_error)?;
-    let workspace_scope_id: Option<String> = task_row.try_get("workspace_scope_id").map_err(db_error)?;
     if !matches!(previous_status.as_str(), "ready" | "running") {
         return Err("Resume the task and resolve every pending or uncertain tool action before asking for the next Agent action.".to_string());
     }
