@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 use uuid::Uuid;
 #[cfg(windows)]
 use std::sync::{Arc, Mutex, OnceLock};
@@ -504,6 +504,386 @@ Start-Process -FilePath (Join-Path $env:WINDIR 'System32\shutdown.exe') -Argumen
         duration_ms: started.elapsed().as_millis().min(u64::MAX as u128) as u64,
     })
 }
+
+
+#[cfg(windows)]
+pub(crate) fn start_terminal_session(
+    task_id: &str,
+    workspace: PathBuf,
+) -> Result<Value, String> {
+    if task_id.trim().is_empty() || task_id.len() > 80 {
+        return Err("Invalid Agent task ID for the persistent sandbox terminal.".into());
+    }
+    let canonical = workspace.canonicalize()
+        .map_err(|error| format!("Terminal workspace is unavailable: {error}"))?;
+    if canonical != workspace || !canonical.is_dir() {
+        return Err("Terminal workspace changed or is not a directory; sandbox startup was refused.".into());
+    }
+    reject_reparse_points(&canonical)?;
+    let sessions = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(existing) = sessions.lock()
+        .map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
+        .get(task_id).cloned()
+    {
+        let existing = existing.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
+        if existing.workspace != canonical {
+            return Err("This task already has a persistent terminal attached to a different workspace.".into());
+        }
+        let exited = existing.child.lock().map_err(|_| "Sandbox process handle is unavailable.".to_string())?
+            .try_wait().map_err(|error| format!("Could not inspect terminal sandbox: {error}"))?.is_some();
+        if !exited {
+            return Ok(json!({ "sessionId": existing.id, "workspace": existing.workspace, "status": "ready" }));
+        }
+        return Err("The existing persistent Sandbox terminal exited unexpectedly. Close it before starting a new session.".into());
+    }
+
+    let executable = sandbox_executable()?;
+    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+        .ok_or_else(|| "LOCALAPPDATA is unavailable; cannot create a persistent Sandbox terminal.".to_string())?;
+    let session_root = local.join("Xyloraq").join("sandbox-terminal").join(Uuid::new_v4().to_string());
+    let bridge = session_root.join("bridge");
+    fs::create_dir_all(&bridge)
+        .map_err(|error| format!("Could not create persistent terminal bridge: {error}"))?;
+    let config_path = session_root.join("terminal.wsb");
+    let tool_dirs = host_tool_directories();
+    let guest_paths = tool_dirs.iter().enumerate()
+        .map(|(index, _)| format!(r"C:\XyloraqTools\{index}"))
+        .collect::<Vec<_>>();
+    let guest_path = std::iter::once(r"C:\Windows\System32".to_string())
+        .chain(std::iter::once(r"C:\Windows".to_string()))
+        .chain(guest_paths.iter().cloned())
+        .collect::<Vec<_>>().join(";");
+
+    let worker = format!(r#"
+$ErrorActionPreference = 'Continue'
+$bridge = 'C:\XyloraqBridge'
+$workspace = 'C:\XyloraqWorkspace'
+$env:PATH = '{}'
+$currentDirectory = $workspace
+$readyPath = Join-Path $bridge 'ready.txt'
+[IO.File]::WriteAllText($readyPath, 'ready', [Text.UTF8Encoding]::new($false))
+while ($true) {{
+    $requestPath = Join-Path $bridge 'request.json'
+    if (Test-Path -LiteralPath $requestPath) {{
+        try {{
+            $request = Get-Content -LiteralPath $requestPath -Raw | ConvertFrom-Json
+            Remove-Item -LiteralPath $requestPath -Force -ErrorAction SilentlyContinue
+            $runId = [string]$request.runId
+            $stdout = Join-Path $bridge ($runId + '.stdout')
+            $stderr = Join-Path $bridge ($runId + '.stderr')
+            $resultPath = Join-Path $bridge ($runId + '.result.json')
+            $stopPath = Join-Path $bridge ($runId + '.stop')
+            [IO.File]::WriteAllText($stdout, '', [Text.UTF8Encoding]::new($false))
+            [IO.File]::WriteAllText($stderr, '', [Text.UTF8Encoding]::new($false))
+            $commandBytes = [Convert]::FromBase64String([string]$request.commandBase64)
+            $commandText = [Text.Encoding]::UTF8.GetString($commandBytes)
+            $exitCode = 0
+            $timedOut = $false
+            $stopped = $false
+            $outputLimitReached = $false
+            if ($commandText -match '^\s*(?:cd|Set-Location)\s+(.+?)\s*
+    _workspace: PathBuf,
+    _command: &str,
+    _timeout_seconds: u64,
+    _task_id: Option<&str>,
+) -> Result<SandboxCommandResult, String> {
+    Err("The Windows Sandbox provider is available only on Windows.".to_string())
+}
+) {{
+                $target = $matches[1].Trim().Trim('"').Trim("'")
+                if (Test-Path -LiteralPath $target -PathType Container) {{
+                    $currentDirectory = (Resolve-Path -LiteralPath $target).Path
+                    [IO.File]::WriteAllText($stdout, $currentDirectory, [Text.UTF8Encoding]::new($false))
+                }} else {{
+                    $exitCode = 1
+                    [IO.File]::WriteAllText($stderr, ('Directory not found: ' + $target), [Text.UTF8Encoding]::new($false))
+                }}
+            }} else {{
+                $encodedCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($commandText))
+                $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+                $proc = Start-Process -FilePath $powershell -ArgumentList @('-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',$encodedCommand) -WorkingDirectory $currentDirectory -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+                $deadline = (Get-Date).AddSeconds([Math]::Max(1, [Math]::Min(600, [int]$request.timeoutSeconds)))
+                while (-not $proc.HasExited) {{
+                    $proc.Refresh()
+                    if (Test-Path -LiteralPath $stopPath) {{
+                        Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue
+                        & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
+                        $stopped = $true
+                        break
+                    }}
+                    if ((Get-Date) -ge $deadline) {{
+                        & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
+                        $timedOut = $true
+                        break
+                    }}
+                    $outSize = if (Test-Path -LiteralPath $stdout) {{ (Get-Item -LiteralPath $stdout).Length }} else {{ 0 }}
+                    $errSize = if (Test-Path -LiteralPath $stderr) {{ (Get-Item -LiteralPath $stderr).Length }} else {{ 0 }}
+                    if (($outSize + $errSize) -gt 1500000) {{
+                        & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
+                        $outputLimitReached = $true
+                        break
+                    }}
+                    Start-Sleep -Milliseconds 100
+                }}
+                try {{ $proc.WaitForExit() }} catch {{}}
+                $proc.Refresh()
+                if (-not $timedOut -and -not $stopped -and -not $outputLimitReached) {{ $exitCode = $proc.ExitCode }}
+                if ($stopped) {{ $exitCode = 130 }}
+            }}
+            $payload = @{{ runId = $runId; exitCode = $exitCode; timedOut = $timedOut; stopped = $stopped; outputLimitReached = $outputLimitReached; currentDirectory = $currentDirectory }} | ConvertTo-Json -Compress
+            [IO.File]::WriteAllText($resultPath, $payload, [Text.UTF8Encoding]::new($false))
+        }} catch {{
+            try {{
+                $errorText = $_.Exception.ToString()
+                [IO.File]::WriteAllText((Join-Path $bridge 'worker-error.txt'), $errorText, [Text.UTF8Encoding]::new($false))
+            }} catch {{}}
+        }}
+    }}
+    Start-Sleep -Milliseconds 100
+}}
+"#, guest_path.replace('\'', "''"));
+    fs::write(bridge.join("terminal-worker.ps1"), worker)
+        .map_err(|error| format!("Could not prepare persistent terminal worker: {error}"))?;
+
+    let mut mapped = vec![
+        format!("<MappedFolder><HostFolder>{}</HostFolder><SandboxFolder>C:\\XyloraqWorkspace</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>", xml_escape(&canonical.to_string_lossy())),
+        format!("<MappedFolder><HostFolder>{}</HostFolder><SandboxFolder>C:\\XyloraqBridge</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>", xml_escape(&bridge.to_string_lossy())),
+    ];
+    for (index, path) in tool_dirs.iter().enumerate() {
+        mapped.push(format!(
+            "<MappedFolder><HostFolder>{}</HostFolder><SandboxFolder>C:\\XyloraqTools\\{index}</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>",
+            xml_escape(&path.to_string_lossy())
+        ));
+    }
+    let config = format!(
+        "<Configuration><vGPU>Disable</vGPU><Networking>Disable</Networking><ClipboardRedirection>Disable</ClipboardRedirection><PrinterRedirection>Disable</PrinterRedirection><AudioInput>Disable</AudioInput><VideoInput>Disable</VideoInput><ProtectedClient>Enable</ProtectedClient><MemoryInMB>4096</MemoryInMB><vCPU>2</vCPU><MappedFolders>{}</MappedFolders><LogonCommand><Command>powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File C:\\XyloraqBridge\\terminal-worker.ps1</Command></LogonCommand></Configuration>",
+        mapped.join("")
+    );
+    fs::write(&config_path, config)
+        .map_err(|error| format!("Could not write persistent terminal Sandbox configuration: {error}"))?;
+
+    begin_task_sandbox(Some(task_id))?;
+    let child = match Command::new(executable).arg(&config_path).spawn() {
+        Ok(child) => Arc::new(Mutex::new(child)),
+        Err(error) => {
+            finish_task_sandbox_start(Some(task_id));
+            let _ = fs::remove_dir_all(&session_root);
+            return Err(format!("Could not start persistent Windows Sandbox terminal: {error}"));
+        }
+    };
+    if let Err(error) = register_task_sandbox(task_id, child.clone()) {
+        stop_sandbox(&child);
+        finish_task_sandbox_start(Some(task_id));
+        let _ = fs::remove_dir_all(&session_root);
+        return Err(error);
+    }
+    let session_id = Uuid::new_v4().to_string();
+    let session = Arc::new(Mutex::new(SandboxTerminalSession {
+        id: session_id.clone(),
+        child: child.clone(),
+        session_root: session_root.clone(),
+        workspace: canonical.clone(),
+        next_sequence: 1,
+        active: None,
+    }));
+    sessions.lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
+        .insert(task_id.to_string(), session);
+
+    let ready_path = bridge.join("ready.txt");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        if ready_path.is_file() {
+            return Ok(json!({ "sessionId": session_id, "workspace": canonical, "status": "ready" }));
+        }
+        if Instant::now() >= deadline {
+            let _ = close_terminal_session(task_id);
+            return Err("Windows Sandbox started but its persistent terminal worker did not become ready within 30 seconds.".into());
+        }
+        if child.lock().map_err(|_| "Sandbox process handle is unavailable.".to_string())?
+            .try_wait().map_err(|error| format!("Could not monitor terminal Sandbox startup: {error}"))?.is_some()
+        {
+            let _ = close_terminal_session(task_id);
+            return Err("Windows Sandbox exited before the persistent terminal worker became ready.".into());
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn run_terminal_command(
+    task_id: &str,
+    command: &str,
+    timeout_seconds: u64,
+) -> Result<Value, String> {
+    if command.trim().is_empty() || command.len() > 8_192 || command.contains('\0') {
+        return Err("Sandbox terminal command must contain 1 to 8,192 valid characters.".into());
+    }
+    if !(1..=600).contains(&timeout_seconds) {
+        return Err("Sandbox terminal timeout must be between 1 and 600 seconds.".into());
+    }
+    let session = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
+        .get(task_id).cloned()
+        .ok_or_else(|| "No persistent Sandbox terminal is open for this Agent task.".to_string())?;
+    let mut session = session.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
+    if session.active.is_some() {
+        return Err("A Sandbox terminal process is already running for this task. Poll or stop it before starting another command.".into());
+    }
+    let sequence = session.next_sequence;
+    session.next_sequence = session.next_sequence.saturating_add(1);
+    let run_id = format!("{}-{sequence}", session.id);
+    let bridge = session.session_root.join("bridge");
+    let stdout_path = bridge.join(format!("{run_id}.stdout"));
+    let stderr_path = bridge.join(format!("{run_id}.stderr"));
+    let result_path = bridge.join(format!("{run_id}.result.json"));
+    let stop_path = bridge.join(format!("{run_id}.stop"));
+    let request_path = bridge.join("request.json");
+    if request_path.exists() {
+        return Err("The persistent terminal request bridge is busy; no command was submitted.".into());
+    }
+    let command_base64 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, command.as_bytes());
+    let request = json!({
+        "runId": run_id,
+        "commandBase64": command_base64,
+        "timeoutSeconds": timeout_seconds
+    });
+    fs::write(&request_path, serde_json::to_vec(&request).map_err(|error| format!("Could not encode terminal request: {error}"))?)
+        .map_err(|error| format!("Could not submit command to the isolated terminal: {error}"))?;
+    session.active = Some(ActiveTerminalRun {
+        id: run_id.clone(),
+        command: command.to_string(),
+        stdout_path,
+        stderr_path,
+        result_path,
+        stop_path,
+        started_at: Instant::now(),
+    });
+    Ok(json!({ "runId": run_id, "command": command, "status": "running" }))
+}
+
+#[cfg(windows)]
+pub(crate) fn poll_terminal_command(task_id: &str, run_id: &str) -> Result<Value, String> {
+    let session = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
+        .get(task_id).cloned()
+        .ok_or_else(|| "No persistent Sandbox terminal is open for this Agent task.".to_string())?;
+    let mut session = session.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
+    let active = session.active.as_ref()
+        .filter(|active| active.id == run_id)
+        .ok_or_else(|| "The requested Sandbox terminal run is not active.".to_string())?;
+    let limit = MAX_OUTPUT_BYTES as usize;
+    let (stdout, stdout_truncated) = read_limited(&active.stdout_path, limit)?;
+    let (stderr, stderr_truncated) = read_limited(&active.stderr_path, limit.saturating_sub(stdout.len()))?;
+    if active.result_path.is_file() {
+        let raw = fs::read_to_string(&active.result_path).unwrap_or_default();
+        let result: Value = serde_json::from_str(&raw)
+            .map_err(|error| format!("Sandbox terminal result was invalid: {error}"))?;
+        let completed = json!({
+            "runId": active.id,
+            "command": active.command,
+            "status": "completed",
+            "exitCode": result.get("exitCode").cloned().unwrap_or(Value::Null),
+            "timedOut": result.get("timedOut").and_then(Value::as_bool).unwrap_or(false),
+            "stopped": result.get("stopped").and_then(Value::as_bool).unwrap_or(false),
+            "truncated": result.get("outputLimitReached").and_then(Value::as_bool).unwrap_or(false) || stdout_truncated || stderr_truncated,
+            "stdout": stdout,
+            "stderr": stderr,
+            "durationMs": active.started_at.elapsed().as_millis().min(u64::MAX as u128) as u64,
+            "currentDirectory": result.get("currentDirectory").cloned().unwrap_or(Value::Null)
+        });
+        session.active = None;
+        return Ok(completed);
+    }
+    let child_exited = session.child.lock()
+        .map_err(|_| "Sandbox process handle is unavailable.".to_string())?
+        .try_wait().map_err(|error| format!("Could not inspect persistent Sandbox terminal: {error}"))?
+        .is_some();
+    if child_exited {
+        return Ok(json!({
+            "runId": active.id,
+            "command": active.command,
+            "status": "sandbox-exited",
+            "exitCode": null,
+            "timedOut": false,
+            "stopped": false,
+            "truncated": stdout_truncated || stderr_truncated,
+            "stdout": stdout,
+            "stderr": stderr,
+            "durationMs": active.started_at.elapsed().as_millis().min(u64::MAX as u128) as u64,
+            "currentDirectory": session.workspace
+        }));
+    }
+    Ok(json!({
+        "runId": active.id,
+        "command": active.command,
+        "status": "running",
+        "exitCode": null,
+        "timedOut": false,
+        "stopped": false,
+        "truncated": stdout_truncated || stderr_truncated,
+        "stdout": stdout,
+        "stderr": stderr,
+        "durationMs": active.started_at.elapsed().as_millis().min(u64::MAX as u128) as u64,
+        "currentDirectory": session.workspace
+    }))
+}
+
+#[cfg(windows)]
+pub(crate) fn stop_terminal_command(task_id: &str, run_id: &str) -> Result<(), String> {
+    let session = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
+        .get(task_id).cloned()
+        .ok_or_else(|| "No persistent Sandbox terminal is open for this Agent task.".to_string())?;
+    let session = session.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
+    let active = session.active.as_ref()
+        .filter(|active| active.id == run_id)
+        .ok_or_else(|| "The requested Sandbox terminal run is not active.".to_string())?;
+    fs::write(&active.stop_path, b"stop")
+        .map_err(|error| format!("Could not send Stop to the isolated terminal process: {error}"))
+}
+
+#[cfg(windows)]
+pub(crate) fn close_terminal_session(task_id: &str) -> Result<bool, String> {
+    let session = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
+        .remove(task_id);
+    let Some(session) = session else { return Ok(false) };
+    let session = session.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
+    stop_sandbox(&session.child);
+    unregister_task_sandbox(Some(task_id), &session.child);
+    let _ = fs::remove_dir_all(&session.session_root);
+    Ok(true)
+}
+
+#[cfg(windows)]
+pub(crate) fn shutdown_all_terminal_sessions() {
+    let sessions = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()));
+    let task_ids = sessions.lock().map(|sessions| sessions.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+    for task_id in task_ids {
+        let _ = close_terminal_session(&task_id);
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn start_terminal_session(_task_id: &str, _workspace: PathBuf) -> Result<Value, String> {
+    Err("Persistent Sandbox terminals are available only on Windows.".into())
+}
+#[cfg(not(windows))]
+pub(crate) fn run_terminal_command(_task_id: &str, _command: &str, _timeout_seconds: u64) -> Result<Value, String> {
+    Err("Persistent Sandbox terminals are available only on Windows.".into())
+}
+#[cfg(not(windows))]
+pub(crate) fn poll_terminal_command(_task_id: &str, _run_id: &str) -> Result<Value, String> {
+    Err("Persistent Sandbox terminals are available only on Windows.".into())
+}
+#[cfg(not(windows))]
+pub(crate) fn stop_terminal_command(_task_id: &str, _run_id: &str) -> Result<(), String> {
+    Err("Persistent Sandbox terminals are available only on Windows.".into())
+}
+#[cfg(not(windows))]
+pub(crate) fn close_terminal_session(_task_id: &str) -> Result<bool, String> { Ok(false) }
+#[cfg(not(windows))]
+pub(crate) fn shutdown_all_terminal_sessions() {}
 
 #[cfg(not(windows))]
 pub(crate) fn run_command(
