@@ -446,6 +446,23 @@ export default function App() {
         workspaceScopeId,
       });
       taskId = task.id;
+      const selectedProjectRoot = projects.find((project) => project.id === activeProjectId)?.rootPath ?? null;
+      if (selectedProjectRoot && !workspaceScopeId) {
+        const isGitRepository = await invokeTyped(invoke, "git_worktree_is_repository", {
+          repositoryPath: selectedProjectRoot,
+        });
+        if (isGitRepository) {
+          const worktree = await invokeTyped(invoke, "git_worktree_create", {
+            repositoryPath: selectedProjectRoot,
+            taskId: task.id,
+          });
+          await invokeTyped(invoke, "bind_agent_task_to_git_worktree", {
+            taskId: task.id,
+            worktreePath: worktree.path,
+          });
+          showToast(`Agent isolated in ${worktree.branch}; its file operations will use the task-owned worktree.`);
+        }
+      }
       const messageId = `agent-task-${task.id}`;
       const createdAt = Date.now();
       await invokeTyped(invoke, "save_message", {
