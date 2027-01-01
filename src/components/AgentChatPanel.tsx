@@ -240,11 +240,9 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [vmRunning, setVmRunning] = useState(false);
   const [vmPaused, setVmPaused] = useState(false);
   const [vmRunState, setVmRunState] = useState<string | null>(null);
-  const [vmAgentReady, setVmAgentReady] = useState(false);
   const [vmGuestOsReady, setVmGuestOsReady] = useState(false);
   const [vmGuestAgentStatus, setVmGuestAgentStatus] = useState("vm-stopped");
   const [vmGuestMessage, setVmGuestMessage] = useState("The isolated VM is stopped.");
-  const [vmEnabledAgentControl, setVmEnabledAgentControl] = useState(false);
   const [vmPreview, setVmPreview] = useState<string | null>(null);
   const [vmDimensions, setVmDimensions] = useState<{ width: number; height: number } | null>(null);
   const [vmBusy, setVmBusy] = useState(false);
@@ -432,7 +430,6 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           setVmRunning(false);
           setVmPaused(false);
           setVmRunState(null);
-          setVmAgentReady(false);
           setVmGuestOsReady(false);
           setVmGuestAgentStatus("vm-stopped");
           setVmGuestMessage("The isolated VM process exited.");
@@ -446,27 +443,16 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         setVmGuestOsReady(status.guestOsReady);
         setVmGuestAgentStatus(status.guestAgentStatus);
         setVmGuestMessage(status.guestMessage);
-        if (status.guestOsReady && !vmAgentReady) {
-          await enableAgentComputerTools().catch((error) => {
-            if (!disposed) onToast("Guest OS is ready, but Agent Computer Use could not be enabled: " + errorText(error));
-          });
-        } else if (!status.guestOsReady) {
-          setVmAgentReady(false);
-          if (vmEnabledAgentControl) {
-            await disableAgentComputerTools().catch((error) => {
-              if (!disposed) onToast("Guest readiness was lost, but Agent Computer Use could not be disabled: " + errorText(error));
-            });
-          }
-        }
+
       } catch (error) {
         if (!disposed) onToast("Could not refresh isolated VM health: " + errorText(error));
       }
     };
     const timer = window.setInterval(() => void poll(), 3000);
     return () => { disposed = true; window.clearInterval(timer); };
-  }, [runtimeReady, vmRunning, vmAgentReady, vmEnabledAgentControl, onToast]);
+  }, [runtimeReady, vmRunning, onToast]);
 
-  async function captureIsolatedVm(): Promise<{ captured: boolean; agentReady: boolean; guestOsReady: boolean }> {
+  async function captureIsolatedVm(): Promise<{ captured: boolean; guestOsReady: boolean }> {
     try {
       const frame = await invokeTyped(invoke, "computer_vm_capture", {});
       setVmPreview(frame.dataUrl);
@@ -476,22 +462,14 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       setVmGuestOsReady(status.guestOsReady);
       setVmGuestAgentStatus(status.guestAgentStatus);
       setVmGuestMessage(status.guestMessage);
-      const agentReady = status.guestOsReady
-        ? await enableAgentComputerTools().catch(() => false)
-        : false;
-      if (!status.guestOsReady) setVmAgentReady(false);
-      if (!status.guestOsReady && vmEnabledAgentControl) {
-        await disableAgentComputerTools().catch(() => undefined);
-      }
-      return { captured: true, agentReady, guestOsReady: status.guestOsReady };
+      return { captured: true, guestOsReady: status.guestOsReady };
     } catch (error) {
       setVmPreview(null);
       setVmDimensions(null);
       const status = await invokeTyped(invoke, "computer_vm_status", {}).catch(() => null);
       setVmRunning(status?.running ?? false);
-      setVmAgentReady(false);
       onToast("Could not capture the isolated guest screen: " + errorText(error));
-      return { captured: false, agentReady: false, guestOsReady: false };
+      return { captured: false, guestOsReady: false };
     }
   }
 
@@ -513,39 +491,6 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     }).catch(() => undefined);
     return () => { current = false; };
   }, [runtimeReady]);
-
-  async function disableAgentComputerTools(): Promise<void> {
-    setVmAgentReady(false);
-    if (!vmEnabledAgentControl) return;
-    const status = await invokeTyped(invoke, "computer_get_status", {});
-    if (status.enabled && !status.stopped) {
-      await invokeTyped(invoke, "computer_set_enabled", {
-        enabled: false,
-        expectedGeneration: status.generation,
-      });
-    }
-    setVmEnabledAgentControl(false);
-  }
-
-  async function enableAgentComputerTools(): Promise<boolean> {
-    const status = await invokeTyped(invoke, "computer_get_status", {});
-    if (!status.supported || status.stopped) {
-      setVmAgentReady(false);
-      setVmEnabledAgentControl(false);
-      return false;
-    }
-    if (!status.enabled) {
-      await invokeTyped(invoke, "computer_set_enabled", {
-        enabled: true,
-        expectedGeneration: status.generation,
-      });
-      setVmEnabledAgentControl(true);
-    } else {
-      setVmEnabledAgentControl(false);
-    }
-    setVmAgentReady(true);
-    return true;
-  }
 
   async function checkIsolatedDisk() {
     if (vmRunning || vmBusy || !vmExecutablePath.trim() || !vmDiskImagePath.trim()) return;
@@ -645,11 +590,9 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       setVmRunState("running");
       const capture = await captureIsolatedVm();
       if (capture.captured) {
-        onToast(capture.agentReady
-          ? "The isolated QEMU desktop and Windows guest are responsive. Agent Computer Use is enabled; each action still requires approval."
-          : capture.guestOsReady
-            ? "Windows guest responded to QEMU Guest Agent, but Agent Computer Use could not be enabled. Check Computer Control status."
-            : "The VM started, but Windows guest readiness is not confirmed. Install and start QEMU Guest Agent inside the guest; Computer Use stays disabled until it responds.");
+        onToast(capture.guestOsReady
+          ? "The isolated QEMU desktop and Windows guest are responsive. Agent guest tools are available; each action still requires approval."
+          : "The VM started, but Windows guest readiness is not confirmed. Install the QEMU Guest Agent and VirtIO serial driver inside the guest; guest actions remain unavailable until it responds.");
       }
     } catch (error) {
       onToast("Could not start isolated QEMU desktop: " + errorText(error));
@@ -668,8 +611,6 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         setVmGuestOsReady(false);
         setVmGuestAgentStatus("vm-paused");
         setVmGuestMessage("Resume the VM to restore the guest-agent readiness handshake.");
-        setVmAgentReady(false);
-        if (vmEnabledAgentControl) await disableAgentComputerTools().catch(() => undefined);
       }
       onToast(paused ? "Isolated VM paused. Guest input is suspended." : "Isolated VM resumed; waiting for the guest-agent handshake.");
     } catch (error) {
@@ -690,7 +631,6 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       setVmAgentReady(false);
       setVmPreview(null);
       setVmDimensions(null);
-      if (vmEnabledAgentControl) await disableAgentComputerTools().catch(() => undefined);
       onToast("Sent a reset to the isolated guest. Agent Computer Use stays disabled until Windows responds to QEMU Guest Agent.");
     } catch (error) { onToast("Could not reset isolated guest: " + errorText(error)); }
     finally { setVmBusy(false); }
@@ -709,20 +649,6 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       setVmGuestMessage("The isolated VM is stopped.");
       setVmPreview(null);
       setVmDimensions(null);
-      if (vmEnabledAgentControl) {
-        try {
-          const status = await invokeTyped(invoke, "computer_get_status", {});
-          if (status.enabled && !status.stopped) {
-            await invokeTyped(invoke, "computer_set_enabled", {
-              enabled: false,
-              expectedGeneration: status.generation,
-            });
-          }
-        } catch (error) {
-          onToast("The VM stopped, but Agent Computer Control could not be disabled: " + errorText(error));
-        }
-      }
-      setVmEnabledAgentControl(false);
     } catch (error) {
       onToast("Could not stop isolated QEMU desktop: " + errorText(error));
     } finally { setVmBusy(false); }
@@ -1258,7 +1184,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         <div className="agent-chat-isolated-vm">
           <div className="agent-chat-isolated-vm-heading">
             <strong>Isolated VM desktop</strong>
-            <span data-running={vmRunning}>{vmRunning ? `${vmPaused ? "Paused" : "VM " + (vmRunState ?? "running")} · ${vmGuestOsReady ? "Guest OS ready" : "Guest OS waiting"} · ${vmAgentReady ? "Agent ready" : "Agent unavailable"}` : "Not started"}</span>
+            <span data-running={vmRunning}>{vmRunning ? `${vmPaused ? "Paused" : "VM " + (vmRunState ?? "running")} · ${vmGuestOsReady ? "Guest OS ready" : "Guest OS waiting"}` : "Not started"}</span>
           </div>
           <p>Separate QEMU guest display and input channel. Requires a QEMU build with WHPX. Enter a new .qcow2 path and create a virtual disk, then optionally attach a Windows/Linux installer ISO (read-only) and boot from it to install the guest OS. Network is disabled and the physical Windows mouse/keyboard are never used. Snapshot mode discards guest disk changes on stop; persistent mode writes directly to the selected QCOW2 image. QEMU process health and Windows guest readiness are monitored separately. Guest readiness requires QEMU Guest Agent and its VirtIO serial driver installed and running inside Windows; Agent Computer Use remains disabled until the guest-ping handshake succeeds. Install the QEMU Guest Agent package and matching VirtIO serial driver inside the guest, then start the QEMU-GA service. The app opens a loopback-only QGA channel and sends only guest-ping; it does not enable host clipboard, file transfer, or host input. ASCII text works directly. BMP Unicode (including Vietnamese) uses Windows hexadecimal keyboard input and requires the guest registry value HKCU\\Control Panel\\Input Method\\EnableHexNumpad=1, followed by signing out/in or restarting the guest. Supplementary-plane characters such as most emoji are not supported yet. This input remains inside the guest and never uses the host clipboard or physical keyboard.</p>
           <label>QEMU executable path<input value={vmExecutablePath} onChange={(event) => setVmExecutablePath(event.target.value)} placeholder="C:\\Program Files\\qemu\\qemu-system-x86_64.exe" disabled={vmRunning || vmBusy} /></label>
