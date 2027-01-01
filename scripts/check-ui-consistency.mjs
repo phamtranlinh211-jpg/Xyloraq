@@ -1716,16 +1716,16 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && !agentMode.includes('actionPage')
     && agentMode.includes('Start a new task in this conversation') && agentMode.includes('Continue an existing task from its activity card'),
     'Agent mode must submit tasks from the Chat composer and must not navigate to a separate Tasks page.');
-  requireCheck(app.includes('invokeTyped(invoke, "computer_get_status", {})')
-    && app.includes('invokeTyped(invoke, "computer_set_enabled", {')
-    && app.includes('Agent will continue without desktop tools'),
+  requireCheck(String(agentChatPanel ?? '').includes('invokeTyped(invoke, "computer_get_status", {})')
+    && String(agentChatPanel ?? '').includes('invokeTyped(invoke, "computer_set_enabled", {')
+    && String(agentChatPanel ?? '').includes('Agent will continue without desktop tools'),
     'Starting an Agent task must activate the approval-gated desktop tool capability on supported Windows systems without bypassing an emergency stop.');
-  requireCheck(chatWorkspace.includes('onAgentSend(message)')
+  requireCheck(chatWorkspace.includes('onAgentSend(message, selectedFolderContext?.scopeId ?? null)')
     && chatWorkspace.includes('const message = selectedFolderContext')
     && chatWorkspace.includes('<AgentChatPanel'),
     'Agent prompts must enter the native Agent lifecycle and render activity inside Chat.');
-  requireCheck(chatWorkspace.includes('invokeTyped(invoke, "choose_project_folder", {})')
-    && chatWorkspace.includes('Additional folder context:')
+  requireCheck(chatWorkspace.includes('invokeTyped(invoke, "choose_and_grant_workspace_scope", {')
+    && chatWorkspace.includes('[Authorized workspace folder scope:')
     && chatWorkspace.includes('composer-context-chips'),
     'The Chat composer must attach a removable folder path context chip and pass its bounded path hint with the next message.');
   requireCheck(chatWorkspace.includes('invokeTyped(invoke, "list_mcp_servers", {})')
@@ -2026,7 +2026,7 @@ if (!active) return null;
     titleBar: '<button aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" aria-label="Expand sidebar"><PanelLeftOpen /></button><button aria-label="Notifications"><Bell /></button><button id="titlebar-search-button" className="titlebar-icon-button" aria-label="Search" title="Search (Ctrl+K / ⌘K)"><Search /></button>',
     sidebar: '<aside id="main-sidebar" aria-label="Application sidebar"><button aria-label="New chat" /><nav><button aria-label={label}>Accounts</button></nav><section aria-label="Projects"><button aria-label="Open project" aria-pressed={activeProjectId === project.id} /></section><section aria-label="Recent conversations"><button aria-label="Open conversation" aria-pressed={activeConversationId === conversation.id} /></section><button aria-label="Local profile and settings" /></aside><div role="separator" aria-label="Resize sidebar" aria-controls="main-sidebar" aria-valuemin={MIN_SIDEBAR_WIDTH} aria-valuemax={MAX_SIDEBAR_WIDTH} dataset.resizeStartWidth = String(expandedWidth); dataset.resizeStartX = String(event.clientX); startWidth + event.clientX - startX; onPointerMove={handleResizePointerMove} onKeyDown={handleResizeKeyDown}>event.key === "ArrowLeft"</div>',
     workModeMenu: 'export const workModeMenuOptions = [{ name: "Ask", available: true }, { name: "Plan", description: "Planning is being moved into the Chat execution flow.", available: false }, { name: "Agent", description: "Start a new task in this conversation. Continue an existing task from its activity card.", available: true }, { name: "Goal", available: false }];',
-    chatWorkspace: `aria-label="Add to chat" popover-heading" role="presentation">Add to chat</div> const message = selectedFolderContext onAgentSend(message) invokeTyped(invoke, "choose_project_folder", {}) Additional folder context: composer-context-chips invokeTyped(invoke, "list_mcp_servers", {}) invokeTyped(invoke, "list_skills", { projectId: agent.projectId }) set_mcp_server_enabled set_skill_state server.trusted skill.trusted Choose apps &amp; Skills aria-label="Active context" aria-label="Remove folder context" setAgentTaskIds  .filter((task) => task.conversationId === agent.conversationId) agentTaskIds.map((taskId) Conversation continuity context from previous Agent tasks GROUP_CONCAT(s.title className="chat-scroll" className="agent-chat-timeline" <AgentChatPanel className="composer-zone" project-context-button Project context: Connect an account in Accounts.
+    chatWorkspace: `aria-label="Add to chat" popover-heading" role="presentation">Add to chat</div> const message = selectedFolderContext onAgentSend(message, selectedFolderContext?.scopeId ?? null) invokeTyped(invoke, "choose_and_grant_workspace_scope", { projectId: agent.projectId, readAccess: true, writeAccess: false }) [Authorized workspace folder scope: composer-context-chips invokeTyped(invoke, "list_mcp_servers", {}) invokeTyped(invoke, "list_skills", { projectId: agent.projectId }) set_mcp_server_enabled set_skill_state server.trusted skill.trusted Choose apps &amp; Skills aria-label="Active context" aria-label="Remove folder context" setAgentTaskIds  .filter((task) => task.conversationId === agent.conversationId) agentTaskIds.map((taskId) Conversation continuity context from previous Agent tasks GROUP_CONCAT(s.title className="chat-scroll" className="agent-chat-timeline" <AgentChatPanel className="composer-zone" project-context-button Project context: Connect an account in Accounts.
       motionPreference: MotionPreference;
       const motionPreference = "system" as MotionPreference;
       const reduceMotion = motionPreference === "reduced" || (motionPreference !== "full" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -2230,10 +2230,12 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     titleBar: read("src/components/TitleBar.tsx"),
     sidebar: read("src/components/Sidebar.tsx"),
     chatWorkspace: read("src/components/ChatWorkspace.tsx"),
+    agentChatPanel: read("src/components/AgentChatPanel.tsx"),
     workModeMenu: read("src/lib/workModeMenu.ts"),
     pluginsPanel: read("src/components/PluginsPanel.tsx"),
     styles: [
       "tokens-base.css",
+      "chat-markdown.css",
       "shell-components.css",
       "feature-styles.css",
       "motion-accessibility.css",
@@ -2625,7 +2627,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   fixture.nativeProviders += ' complete_vision_text_for_account';
   fixture.nativeAgent += ' "controlType":{"type":"string","const":"Edit"}';
   fixture.nativeLib = 'cancel_agent_vision_requests';
-  fixture.agentChatPanel = 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder() terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent Start follow-up in Agent detail.approvals.some((approval) => approval.status === "pending") detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
+  fixture.agentChatPanel = 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder() terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent computer_get_status computer_set_enabled Agent will continue without desktop tools Start follow-up in Agent detail.approvals.some((approval) => approval.status === "pending") detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
   fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
   fixture.agentChatPanel += ' detail.approvals.some((approval) => approval.status === "pending") detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
   const validFixtureErrors = validateUiConsistency(fixture);
