@@ -1062,7 +1062,10 @@ impl QemuDesktopState {
             .cloned()
             .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
         let desktop_id = desktop.id.clone();
-        let frame = tauri::async_runtime::spawn_blocking(move || desktop.capture())
+        let frame = tauri::async_runtime::spawn_blocking(move || {
+            desktop.ensure_guest_ready()?;
+            desktop.capture()
+        })
             .await
             .map_err(|error| format!("Isolated frame capture worker failed: {error}"))??;
         let captured_at = SystemTime::now()
