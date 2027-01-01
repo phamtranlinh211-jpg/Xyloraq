@@ -102,6 +102,35 @@ struct GuestAgentChannel {
 }
 
 impl GuestAgentChannel {
+    fn request(stream: &mut TcpStream, command: &str, arguments: Value) -> Result<Value, String> {
+        stream.set_read_timeout(Some(Duration::from_millis(1500)))
+            .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(1500))))
+            .map_err(|error| format!("Could not configure guest-agent request timeout: {error}"))?;
+        let request = json!({ "execute": command, "arguments": arguments });
+        serde_json::to_writer(&mut *stream, &request)
+            .map_err(|error| format!("Could not encode guest-agent request: {error}"))?;
+        stream.write_all(b"\n")
+            .and_then(|_| stream.flush())
+            .map_err(|error| format!("Could not send guest-agent request: {error}"))?;
+        let mut response = Vec::with_capacity(512);
+        let mut byte = [0_u8; 1];
+        loop {
+            match stream.read(&mut byte) {
+                Ok(0) => return Err("Guest-agent channel closed before replying.".into()),
+                Ok(_) if byte[0] == b'\n' => break,
+                Ok(_) if response.len() < 64 * 1024 => response.push(byte[0]),
+                Ok(_) => return Err("Guest agent returned an oversized response.".into()),
+                Err(error) => return Err(format!("Guest-agent request failed: {error}")),
+            }
+        }
+        let value: Value = serde_json::from_slice(&response)
+            .map_err(|error| format!("Guest agent returned invalid JSON: {error}"))?;
+        if let Some(error) = value.get("error") {
+            return Err(format!("Guest agent rejected {command}: {error}"));
+        }
+        Ok(value)
+    }
+
     fn bind() -> Result<Self, String> {
         let listener = TcpListener::bind(("127.0.0.1", 0))
             .map_err(|error| format!("Could not reserve the isolated guest-agent loopback channel: {error}"))?;
@@ -117,29 +146,60 @@ impl GuestAgentChannel {
     }
 
     fn ping(stream: &mut TcpStream) -> Result<Value, (String, bool)> {
-        stream.set_read_timeout(Some(Duration::from_millis(400)))
-            .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(400))))
-            .and_then(|_| stream.write_all(b"{\"execute\":\"guest-ping\"}\n"))
-            .and_then(|_| stream.flush())
-            .map_err(|error| (format!("Guest-agent ping transport failed: {error}"), false))?;
-
-        let mut response = Vec::with_capacity(256);
-        let mut byte = [0_u8; 1];
-        loop {
-            match stream.read(&mut byte) {
-                Ok(0) => return Err(("The guest-agent channel closed before replying.".into(), false)),
-                Ok(_) if byte[0] == b'\n' => break,
-                Ok(_) if response.len() < 4096 => response.push(byte[0]),
-                Ok(_) => return Err(("Guest agent returned an oversized response.".into(), false)),
-                Err(error) if matches!(error.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) => {
-                    // Keep the QEMU chardev connection alive: the guest service may still be starting.
-                    return Err((format!("Guest agent has not answered yet: {error}"), true));
-                }
-                Err(error) => return Err((format!("Guest-agent channel read failed: {error}"), false)),
-            }
+        match Self::request(stream, "guest-ping", json!({})) {
+            Ok(value) => Ok(value),
+            Err(error) if error.contains("timed out") || error.contains("temporarily unavailable") => Err((error, true)),
+            Err(error) => Err((error, false)),
         }
-        serde_json::from_slice::<Value>(&response)
-            .map_err(|error| (format!("Guest agent returned invalid JSON: {error}"), false))
+    }
+
+    fn write_file(&mut self, file_name: &str, content: &[u8]) -> Result<String, String> {
+        if content.is_empty() || content.len() > 2 * 1024 * 1024 {
+            return Err("Guest file transfer accepts files from 1 byte to 2 MiB.".into());
+        }
+        if file_name.is_empty() || file_name.len() > 120 {
+            return Err("Guest transfer file name must contain 1–120 characters.".into());
+        }
+        let safe_name: String = file_name.chars()
+            .map(|character| if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-') { character } else { '_' })
+            .collect();
+        let safe_name = safe_name.trim_start_matches('.').trim_matches('_');
+        if safe_name.is_empty() || safe_name == "." || safe_name == ".." {
+            return Err("Guest transfer file name is not valid.".into());
+        }
+        let guest_path = format!(
+            "C:\\Users\\Public\\Documents\\Xyloraq-{}-{}",
+            uuid::Uuid::new_v4(),
+            safe_name
+        );
+        let stream = self.stream.as_mut()
+            .ok_or_else(|| "Windows guest agent is not connected; install and start QEMU Guest Agent first.".to_string())?;
+        let opened = Self::request(stream, "guest-file-open", json!({ "path": guest_path, "mode": "wb" }))?;
+        let handle = opened.get("return").and_then(Value::as_u64)
+            .ok_or_else(|| "Guest agent did not return a valid file handle.".to_string())?;
+        let write_result = (|| {
+            for chunk in content.chunks(48 * 1024) {
+                use base64::Engine as _;
+                let encoded = base64::engine::general_purpose::STANDARD.encode(chunk);
+                let response = Self::request(stream, "guest-file-write", json!({
+                    "handle": handle,
+                    "buf-b64": encoded
+                }))?;
+                let written = response.get("return")
+                    .and_then(|value| value.get("count"))
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                if written != chunk.len() as u64 {
+                    return Err("Guest agent wrote fewer bytes than requested; the transferred file may be incomplete.".into());
+                }
+            }
+            Self::request(stream, "guest-file-flush", json!({ "handle": handle }))?;
+            Ok(())
+        })();
+        let close_result = Self::request(stream, "guest-file-close", json!({ "handle": handle }));
+        write_result?;
+        close_result?;
+        Ok(guest_path)
     }
 
     fn probe(&mut self) -> Value {
@@ -1230,6 +1290,34 @@ pub(crate) async fn computer_vm_capture(
 }
 
 #[tauri::command]
+pub(crate) async fn computer_vm_guest_write_file(
+    state: tauri::State<'_, QemuDesktopState>,
+    file_name: String,
+    content_base64: String,
+) -> Result<serde_json::Value, String> {
+    if content_base64.is_empty() || content_base64.len() > 3 * 1024 * 1024 || file_name.len() > 120 {
+        return Err("Guest file transfer payload exceeds the allowed size.".into());
+    }
+    use base64::Engine as _;
+    let content = base64::engine::general_purpose::STANDARD.decode(&content_base64)
+        .map_err(|error| format!("Guest file transfer payload is not valid Base64: {error}"))?;
+    if content.is_empty() || content.len() > 2 * 1024 * 1024 {
+        return Err("Guest file transfer accepts files from 1 byte to 2 MiB.".into());
+    }
+    let desktop = state.desktop.lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+        .as_ref()
+        .filter(|desktop| desktop.is_running())
+        .cloned()
+        .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    let bytes = content.len();
+    let guest_path = tauri::async_runtime::spawn_blocking(move || desktop.guest_write_file(&file_name, &content))
+        .await
+        .map_err(|error| format!("Guest file transfer worker failed: {error}"))??;
+    Ok(json!({ "guestPath": guest_path, "bytesWritten": bytes, "destinationScope": "Windows Public Documents" }))
+}
+
+#[tauri::command]
 pub(crate) async fn computer_vm_pause(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
     let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?.as_ref().filter(|desktop| desktop.is_running()).cloned().ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
     if let Ok(mut observations) = state.observations.lock() { observations.clear(); }
@@ -1381,6 +1469,19 @@ impl QemuDesktop {
 
     pub(crate) fn run_state(&self) -> Result<String, String> {
         self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.query_status()
+    }
+
+    pub(crate) fn guest_write_file(&self, file_name: &str, content: &[u8]) -> Result<String, String> {
+        let mut session = self.session.lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        if session.query_status()? != "running" {
+            return Err("Resume the isolated VM before transferring a file.".into());
+        }
+        let status = session.guest_agent_status();
+        if status.get("guestOsReady").and_then(Value::as_bool) != Some(true) {
+            return Err("Windows guest is not ready. Install and start QEMU Guest Agent before transferring files.".into());
+        }
+        session.guest_agent.write_file(file_name, content)
     }
 
     pub(crate) fn guest_status(&self) -> Result<Value, String> {
