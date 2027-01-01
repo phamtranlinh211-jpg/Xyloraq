@@ -36,12 +36,20 @@ fn validate_task_id(task_id: &str) -> Result<(), String> {
 }
 
 fn run_git(repository: &Path, args: &[&str]) -> Result<Output, String> {
-    Command::new("git")
+    let hooks_dir = std::env::temp_dir().join(format!("xyloraq-empty-git-hooks-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir(&hooks_dir)
+        .map_err(|error| format!("Could not create an isolated empty Git hooks directory: {error}"))?;
+    let hooks_config = format!("core.hooksPath={}", hooks_dir.to_string_lossy());
+    let result = Command::new("git")
+        .arg("-c")
+        .arg(hooks_config)
         .arg("-C")
         .arg(repository)
         .args(args)
         .output()
-        .map_err(|error| format!("Could not start Git: {error}"))
+        .map_err(|error| format!("Could not start Git: {error}"));
+    let _ = std::fs::remove_dir_all(&hooks_dir);
+    result
 }
 
 fn git_text(repository: &Path, args: &[&str]) -> Result<String, String> {
@@ -121,17 +129,8 @@ pub(crate) fn git_worktree_create(
         return Err("A worktree already exists for this task; refusing to reuse it.".into());
     }
     let branch = format!("xyloraq/task-{task_id}");
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(&repository)
-        .arg("worktree")
-        .arg("add")
-        .arg("-b")
-        .arg(&branch)
-        .arg(&path)
-        .arg("HEAD")
-        .output()
-        .map_err(|error| format!("Could not start Git worktree creation: {error}"))?;
+    let path_arg = path.to_string_lossy().into_owned();
+    let output = run_git(&repository, &["worktree", "add", "-b", &branch, &path_arg, "HEAD"])?;
     if !output.status.success() {
         return Err(format!(
             "Git worktree creation failed: {}",
@@ -311,13 +310,11 @@ pub(crate) fn git_worktree_remove(
             return Err("Task worktree contains uncommitted changes. Review or preserve them before removal.".into());
         }
     }
-    let mut command = Command::new("git");
-    command.arg("-C").arg(repository).arg("worktree").arg("remove");
-    if force {
-        command.arg("--force");
-    }
-    let output = command.arg(&path).output()
-        .map_err(|error| format!("Could not start Git worktree removal: {error}"))?;
+    let path_arg = path.to_string_lossy().into_owned();
+    let mut args = vec!["worktree", "remove"];
+    if force { args.push("--force"); }
+    args.push(&path_arg);
+    let output = run_git(&repository, &args)?;
     if !output.status.success() {
         return Err(format!(
             "Git worktree removal failed: {}",
