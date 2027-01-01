@@ -271,6 +271,9 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     terminalStreamsRef.current.clear();
     if (!taskId || !runtimeReady) return;
     let disposed = false;
+    void invokeTyped(invoke, "get_agent_task_workspace_scope", { taskId }).then((scope) => {
+      if (!disposed) setGitWorktreeBound(Boolean(scope && scope.displayName === `Agent task ${taskId}`));
+    }).catch((error) => onToast("Could not restore Agent worktree binding status: " + errorText(error)));
     void refresh(taskId).catch((error) => onToast("Could not load Agent timeline: " + errorText(error)));
     const unlistenHandlers: Array<() => void> = [];
     void import("@tauri-apps/api/event").then(({ listen }) =>
