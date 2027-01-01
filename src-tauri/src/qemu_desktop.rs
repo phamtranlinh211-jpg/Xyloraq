@@ -109,6 +109,31 @@ struct GuestAgentChannel {
 }
 
 impl GuestAgentChannel {
+    fn read_response(stream: &mut TcpStream, max_bytes: usize) -> Result<Value, String> {
+        // QEMU Guest Agent may emit a connection greeting before its first
+        // command response. Ignore the greeting, but bound all consumed frames.
+        for _ in 0..=2 {
+            let mut response = Vec::with_capacity(512);
+            let mut byte = [0_u8; 1];
+            loop {
+                match stream.read(&mut byte) {
+                    Ok(0) => return Err("Guest-agent channel closed before replying.".into()),
+                    Ok(_) if byte[0] == b'\\n' => break,
+                    Ok(_) if response.len() < max_bytes => response.push(byte[0]),
+                    Ok(_) => return Err("Guest agent returned an oversized response.".into()),
+                    Err(error) => return Err(format!("Guest-agent response read failed: {error}")),
+                }
+            }
+            let value: Value = serde_json::from_slice(&response)
+                .map_err(|error| format!("Guest agent returned invalid JSON: {error}"))?;
+            if value.get("QGA").is_some() {
+                continue;
+            }
+            return Ok(value);
+        }
+        Err("Guest agent sent too many connection greetings without a command response.".into())
+    }
+
     fn request(stream: &mut TcpStream, command: &str, arguments: Value) -> Result<Value, String> {
         stream.set_read_timeout(Some(Duration::from_millis(1500)))
             .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(1500))))
@@ -116,22 +141,11 @@ impl GuestAgentChannel {
         let request = json!({ "execute": command, "arguments": arguments });
         serde_json::to_writer(&mut *stream, &request)
             .map_err(|error| format!("Could not encode guest-agent request: {error}"))?;
-        stream.write_all(b"\n")
+        stream.write_all(b"\\n")
             .and_then(|_| stream.flush())
             .map_err(|error| format!("Could not send guest-agent request: {error}"))?;
-        let mut response = Vec::with_capacity(512);
-        let mut byte = [0_u8; 1];
-        loop {
-            match stream.read(&mut byte) {
-                Ok(0) => return Err("Guest-agent channel closed before replying.".into()),
-                Ok(_) if byte[0] == b'\n' => break,
-                Ok(_) if response.len() < 64 * 1024 => response.push(byte[0]),
-                Ok(_) => return Err("Guest agent returned an oversized response.".into()),
-                Err(error) => return Err(format!("Guest-agent request failed: {error}")),
-            }
-        }
-        let value: Value = serde_json::from_slice(&response)
-            .map_err(|error| format!("Guest agent returned invalid JSON: {error}"))?;
+        let value = Self::read_response(stream, 64 * 1024)
+            .map_err(|error| format!("Guest-agent request failed: {error}"))?;
         if let Some(error) = value.get("error") {
             return Err(format!("Guest agent rejected {command}: {error}"));
         }
@@ -155,25 +169,13 @@ impl GuestAgentChannel {
     fn ping(stream: &mut TcpStream) -> Result<Value, (String, bool)> {
         stream.set_read_timeout(Some(Duration::from_millis(400)))
             .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(400))))
-            .and_then(|_| stream.write_all(b"{\"execute\":\"guest-ping\"}\n"))
+            .and_then(|_| stream.write_all(b"{\\"execute\\":\\"guest-ping\\"}\\n"))
             .and_then(|_| stream.flush())
             .map_err(|error| (format!("Guest-agent ping transport failed: {error}"), false))?;
-        let mut response = Vec::with_capacity(256);
-        let mut byte = [0_u8; 1];
-        loop {
-            match stream.read(&mut byte) {
-                Ok(0) => return Err(("The guest-agent channel closed before replying.".into(), false)),
-                Ok(_) if byte[0] == b'\n' => break,
-                Ok(_) if response.len() < 4096 => response.push(byte[0]),
-                Ok(_) => return Err(("Guest agent returned an oversized response.".into(), false)),
-                Err(error) if matches!(error.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) => {
-                    return Err((format!("Guest agent has not answered yet: {error}"), true));
-                }
-                Err(error) => return Err((format!("Guest-agent channel read failed: {error}"), false)),
-            }
-        }
-        serde_json::from_slice::<Value>(&response)
-            .map_err(|error| (format!("Guest agent returned invalid JSON: {error}"), false))
+        Self::read_response(stream, 4096).map_err(|error| {
+            let timed_out = error.contains("timed out") || error.contains("WouldBlock");
+            (if timed_out { format!("Guest agent has not answered yet: {error}") } else { error }, timed_out)
+        })
     }
 
     fn read_file(&mut self, guest_path: &str) -> Result<(String, usize), String> {
