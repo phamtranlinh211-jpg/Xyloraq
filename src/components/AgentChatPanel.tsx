@@ -89,6 +89,62 @@ function taskArtifactSummary(detail: AgentTaskDetail | null): Array<{ path: stri
   return [...artifacts.values()].slice(-100);
 }
 
+function createTaskArtifactTar(files: Array<{ path: string; content: string }>): Blob {
+  const encoder = new TextEncoder();
+  const blocks: Uint8Array[] = [];
+  const writeText = (target: Uint8Array, offset: number, width: number, value: string) => {
+    const bytes = encoder.encode(value);
+    if (bytes.length > width) throw new Error("An artifact path or header field is too long for a portable TAR archive.");
+    target.set(bytes, offset);
+  };
+  const writeOctal = (target: Uint8Array, offset: number, width: number, value: number) => {
+    writeText(target, offset, width, value.toString(8).padStart(width - 1, "0") + "\0");
+  };
+  const appendFile = (path: string, fileContent: string) => {
+    const normalized = path.replace(/\\/g, "/");
+    const segments = normalized.split("/");
+    if (!normalized || normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)
+      || segments.some((part) => !part || part === "." || part === "..")
+      || /[\u0000-\u001f\u007f]/.test(normalized)) {
+      throw new Error("Unsafe artifact path rejected: " + path);
+    }
+    const pathBytes = encoder.encode(normalized);
+    if (pathBytes.length > 255) throw new Error("Artifact path exceeds the portable TAR path limit: " + path);
+    let name = normalized;
+    let prefix = "";
+    if (encoder.encode(name).length > 100) {
+      const splitAt = normalized.lastIndexOf("/");
+      if (splitAt <= 0) throw new Error("Artifact path cannot be represented in a portable TAR archive: " + path);
+      prefix = normalized.slice(0, splitAt);
+      name = normalized.slice(splitAt + 1);
+      if (encoder.encode(prefix).length > 155 || encoder.encode(name).length > 100) {
+        throw new Error("Artifact path cannot be represented in a portable TAR archive: " + path);
+      }
+    }
+    const data = encoder.encode(fileContent);
+    const header = new Uint8Array(512);
+    writeText(header, 0, 100, name);
+    writeOctal(header, 100, 8, 0o644);
+    writeOctal(header, 108, 8, 0);
+    writeOctal(header, 116, 8, 0);
+    writeOctal(header, 124, 12, data.length);
+    writeOctal(header, 136, 12, 0);
+    header.fill(0x20, 148, 156);
+    header[156] = 0x30;
+    writeText(header, 257, 6, "ustar\0");
+    writeText(header, 263, 2, "00");
+    if (prefix) writeText(header, 345, 155, prefix);
+    const checksum = header.reduce((sum, byte) => sum + byte, 0);
+    writeOctal(header, 148, 8, checksum);
+    blocks.push(header, data);
+    const remainder = data.length % 512;
+    if (remainder) blocks.push(new Uint8Array(512 - remainder));
+  };
+  for (const file of files) appendFile(file.path, file.content);
+  blocks.push(new Uint8Array(1024));
+  return new Blob(blocks, { type: "application/x-tar" });
+}
+
 function buildSandboxedHtmlPreview(source: string): string {
   const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; font-src data:; script-src \'unsafe-inline\'; connect-src \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">';
   if (/<head\b[^>]*>/i.test(source)) {
@@ -1172,6 +1228,49 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     anchor.download = fileName;
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  }
+
+  async function downloadTaskArtifacts() {
+    if (!taskId || !detail || explorerBusy) return;
+    const artifacts = taskArtifactSummary(detail)
+      .filter((artifact) => artifact.action !== "delete entry" && artifact.status === "succeeded")
+      .slice(-100);
+    if (artifacts.length === 0) {
+      onToast("There are no successfully created or updated task files to export.");
+      return;
+    }
+    setExplorerBusy(true);
+    try {
+      const files: Array<{ path: string; content: string }> = [];
+      const manifest: string[] = ["Xyloraq task artifact export", "Task: " + taskId, ""];
+      let totalBytes = 0;
+      for (const artifact of artifacts) {
+        const result = await runWorkspaceRead("workspace.read_file", { path: artifact.path });
+        if (typeof result?.content !== "string" || typeof result.sha256 !== "string") {
+          throw new Error("Could not verify the current content of " + artifact.path + ".");
+        }
+        const size = new TextEncoder().encode(result.content).byteLength;
+        if (size > 2 * 1024 * 1024 || totalBytes + size > 16 * 1024 * 1024) {
+          throw new Error("Export stopped at the safety limit (2 MiB per file, 16 MiB total). No partial archive was downloaded.");
+        }
+        totalBytes += size;
+        files.push({ path: artifact.path, content: result.content });
+        manifest.push(artifact.path + "  SHA-256 " + result.sha256);
+      }
+      files.push({ path: "XYLORAQ-EXPORT-MANIFEST.txt", content: manifest.join("\n") + "\n" });
+      const archive = createTaskArtifactTar(files);
+      const objectUrl = URL.createObjectURL(archive);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = "xyloraq-task-artifacts-" + taskId.slice(0, 8) + ".tar";
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      onToast("Exported " + (files.length - 1) + " verified task artifact(s) as a TAR archive.");
+    } catch (error) {
+      onToast("Could not export task artifacts: " + errorText(error));
+    } finally {
+      setExplorerBusy(false);
+    }
   }
 
   async function proposeWorkspaceFileSave() {
@@ -2745,6 +2844,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         </section>
         <section className="agent-chat-task-artifacts" aria-label="Task artifact summary">
           <div className="agent-chat-isolated-vm-heading"><strong>Task artifacts</strong><span>{taskArtifactSummary(detail).length} file change(s)</span></div>
+          <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || !taskArtifactSummary(detail).some((artifact) => artifact.action !== "delete entry" && artifact.status === "succeeded")} onClick={() => void downloadTaskArtifacts()}>Export successful files · TAR</button></div>
           {taskArtifactSummary(detail).length > 0
             ? <ul>{taskArtifactSummary(detail).map((artifact, index) => <li key={`${artifact.path}:${index}`}><code>{artifact.path}</code><small>{artifact.action} · {artifact.status}</small>{artifact.action !== "delete entry" && !["failed", "cancelled", "rejected", "unknown"].includes(artifact.status) && <button type="button" disabled={explorerBusy} onClick={() => void openWorkspaceFile(artifact.path)}>Open in file explorer</button>}</li>)}</ul>
             : <small>No file changes have been recorded for this task yet.</small>}
