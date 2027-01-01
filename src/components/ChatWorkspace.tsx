@@ -410,7 +410,16 @@ export default function ChatWorkspace({
         }
       } else {
         const accepted = await onSend(message, selectedModel);
-        if (!accepted) setDraft((current) => current || value);
+        if (!accepted) {
+          setDraft((current) => current || value);
+        } else if (agent.conversationId && agent.runtimeReady) {
+          // Ask mode can be routed into Agent execution by the native intent
+          // router, so refresh the timeline after every accepted Chat request.
+          const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+          setAgentTasks(tasks
+            .filter((task) => task.conversationId === agent.conversationId)
+            .sort((left, right) => left.createdAt - right.createdAt));
+        }
       }
     } catch {
       setDraft((current) => current || value);
