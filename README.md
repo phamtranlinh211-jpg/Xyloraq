@@ -289,3 +289,15 @@ Regular Windows builds are labelled **Preview**. The protected v1.0.0 signed-tag
 - Keep every new permission opt-in and visible.
 - Record side-effect outcomes before considering a retry; never replay an uncertain action automatically.
 - Update `plan.md` and `task.md` each milestone. Keep the root documentation set consolidated; do not add a per-milestone update file.
+
+## 12. Current Capability Status (`feature/p9-runtime-completion`)
+
+- **Integrated Chat-first Agent:** Unified Chat composer/timeline with durable Agent tasks, typed tool journal, task-owned Git worktrees, persistent Windows Sandbox terminal tabs, and Multi-Agent child task graph.
+- **Shared Safe Budgets:** `src/lib/agentBudgets.ts` defaults to `50` actions, `30` minutes, `200,000` tokens, and `0` cost cap (explicit opt-in for `Unlimited` via `0` on time/token/cost).
+- **Background Automation Scheduler:** 30s Tokio scheduler automatically claims and runs due `interval` and `once` automations using saved provider/account/model/budgets with atomic claiming, restart recovery, and bounded retry backoff. Conditional event-driven automations are disabled until an evaluator is implemented.
+- **Project-Scoped Task Memory:** Bounded, untrusted project notes (`agent_task_memory`) injected into Agent planning and decision prompts only within the originating project.
+- **Local & Remote MCP Gateway:** Local stdio MCP and origin-pinned Streamable HTTP remote MCP share the Agent tool catalog and require single-use server-side approval IDs and explicit trust/enablement.
+- **Browser & Plugins (Honest Limits):**
+  - Integrated browser currently provides **read-only SSRF-hardened HTTP document snapshots** (no JS execution, DOM click/fill/submit, screenshot, or CDP profile yet).
+  - Plugins provide a **SHA-256 manifest trust/revocation registry** with anti-escalation capability checks (no arbitrary native code execution or sandboxed plugin runtime yet).
+- **Computer Use Boundary:** AI Computer Use actions run only inside the isolated QEMU guest desktop. Host screen analysis is read-only and user-consented; legacy host input remains fail-closed.

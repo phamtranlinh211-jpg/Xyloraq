@@ -1,15 +1,20 @@
 # Claude — Xyloraq Project Handoff
 
-> Handoff snapshot: 2027-01-01 (Asia/Ho_Chi_Minh). This document describes the GitHub source state inspected for the handoff. Re-check the actual checkout and CI before changing code; branch heads can move.
+> Handoff snapshot updated: 2027-01-02 (Asia/Ho_Chi_Minh). Re-check actual checkout and CI before changing code.
 
 ## 1. Start here — repository and correct baseline
 
 - Repository: https://github.com/phamtranlinh211-jpg/Xyloraq
-- **Work from branch:** `feature/agent-file-operations`
-- Inspected HEAD at handoff: `54058a03dd94dd569607aac66853a83f1139516f`
-- Default branch `main` was still at `688ea59f9211c72e1a984558e7f49bf3e5452803` when inspected and is behind the active feature branch. Do not download/use `main` as the handoff baseline.
-- Download ZIP from the feature branch, not the repository's default Code → Download ZIP target:
-  https://github.com/phamtranlinh211-jpg/Xyloraq/archive/refs/heads/feature/agent-file-operations.zip
+- **Active working branch:** `feature/p9-runtime-completion` (branched from `feature/agent-file-operations` @ `acd0b39669591ed3e5f01fd3b47804de782544d4`)
+- PR #12 (`feature/agent-file-operations`) is not merged into `main`. Do not base work on old `main` (`688ea59f`).
+- Key P9 modules added/updated:
+  - `src-tauri/migrations/0022_p9_runtime_completion.sql` (`awaiting_approval` run status, retry metadata, plugin verification columns)
+  - `src-tauri/src/automation.rs` (30s background scheduler, real plan+run dispatch, one-time completion sync, retry backoff, project-scoped `build_project_memory_context`)
+  - `src-tauri/src/remote_mcp.rs` & `src-tauri/src/mcp.rs` (unified local+remote MCP Agent gateway, single-use server-side `approval_id` replacing boolean `approved: bool`)
+  - `src-tauri/src/browser_runtime.rs` (honest read-only snapshot capabilities + Edge/Chrome detection)
+  - `src-tauri/src/plugins.rs` (SHA-256 mismatch revocation + anti-escalation capability reset)
+  - `src/lib/agentBudgets.ts` (single shared source of truth for Agent budgets across Chat, Tasks, and Automation)
+- Honest current limits: Interactive CDP browser automation (JS/DOM click/fill/submit/screenshot/console/network), conditional automation evaluator, and sandboxed plugin code runtime are **not implemented yet**. Native Windows QEMU WHPX / Sandbox / NSIS+MSI acceptance remains pending on a Windows host with WHPX/MSVC.
 
 Before editing, run:
 ```powershell

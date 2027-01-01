@@ -322,3 +322,13 @@ Important known limits at this baseline:
 - Keep `task.md` to exactly ten concise active roadmap lines; expand each phase into focused task items only when that phase begins.
 - Update this document when a product decision changes, not for every commit.
 - Never mark an item accepted because it compiles or exists in source; distinguish implementation from validation.
+
+## 8. P9 Runtime Completion & Remaining Roadmap (from `acd0b39`)
+
+- **P9.1 Background Automation Scheduler (source implemented):** Real 30s Tokio scheduler in `src-tauri/src/automation.rs` spawned at startup (`lib.rs`), atomic schedule claim, real `generate_agent_plan` + `prepare_agent_run_for_command` + `run_agent_batch` dispatch using saved provider/account/model/budgets, one-time completion deferred until run finishes, `awaiting_approval` status via migration `0022_p9_runtime_completion.sql`, bounded retry backoff, and honest disabling of unimplemented `conditional` automations.
+- **P9.2 Project-Scoped Task Memory (source implemented):** Bounded (3 KiB), relevance-ranked, untrusted project memory injected into Agent planning and decision prompts with provenance and SHA-256 hash; deletion takes effect immediately.
+- **P9.3 Unified Remote MCP Gateway (source implemented):** Remote Streamable HTTP MCP endpoints participate in `mcp.rs` Agent tool catalog, validation, and paired atomic claim execution. Raw boolean `approved: bool` replaced with single-use server-side `approval_id` verified against exact `(server_id, tool_name, arguments_json)`.
+- **P9.4 Interactive Browser Automation (PENDING):** Read-only SSRF-hardened HTTP snapshot (`browser.rs`) and honest runtime probe (`browser_runtime.rs`) exist. Full isolated Chromium/Edge CDP runtime (JS execution, DOM click/fill/submit, screenshots, console/network inspection, login profile, approval-gated mutations) remains future work.
+- **P9.5 Plugins & Skills Hardening (registry implemented; sandbox runtime PENDING):** SHA-256 hash mismatch verification revokes trust/disables plugin; capability escalation resets trust/enabled. Sandboxed plugin code execution runtime is not implemented.
+- **P9.6 Unified Agent UX & Budgets (source implemented):** Single source of truth `src/lib/agentBudgets.ts` shared across Chat, Tasks, and Automation UIs; fixed `5 actions` vs `10,000` UI mismatch; explicit separation of read-only host screen analysis vs isolated QEMU guest Computer Use.
+- **P9.7 Native Windows Acceptance (PENDING):** Clean-VM NSIS/MSI install/upgrade/uninstall, Windows Sandbox isolation, QEMU WHPX guest interaction with concurrent physical host mouse/keyboard independence, live remote MCP server E2E, and long-running soak/recovery verification require a Windows host with WHPX/QEMU/MSVC.
