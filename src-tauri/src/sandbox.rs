@@ -911,8 +911,8 @@ pub(crate) fn run_terminal_command(
     if &session.workspace != workspace {
         return Err("The Agent task workspace changed after the terminal opened; close and reopen the Sandbox terminal.".into());
     }
-    if session.active.is_some() {
-        return Err("A Sandbox terminal process is already running for this task. Poll or stop it before starting another command.".into());
+    if session.active.len() >= 4 {
+        return Err("A persistent Sandbox terminal supports at most four simultaneous foreground processes.".into());
     }
     let sequence = session.next_sequence;
     session.next_sequence = session.next_sequence.saturating_add(1);
@@ -923,10 +923,7 @@ pub(crate) fn run_terminal_command(
     let result_path = bridge.join(format!("{run_id}.result.json"));
     let stop_path = bridge.join(format!("{run_id}.stop"));
     let input_path = bridge.join(format!("{run_id}.input"));
-    let request_path = bridge.join("request.json");
-    if request_path.exists() {
-        return Err("The persistent terminal request bridge is busy; no command was submitted.".into());
-    }
+    let request_path = bridge.join(format!("request-{run_id}.json"));
     let command_base64 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, command.as_bytes());
     let request = json!({
         "runId": run_id,
@@ -935,12 +932,12 @@ pub(crate) fn run_terminal_command(
     });
     let request_bytes = serde_json::to_vec(&request)
         .map_err(|error| format!("Could not encode terminal request: {error}"))?;
-    let request_temp = bridge.join("request.tmp");
+    let request_temp = bridge.join(format!("request-{run_id}.tmp"));
     fs::write(&request_temp, request_bytes)
         .map_err(|error| format!("Could not stage command for the isolated terminal: {error}"))?;
     fs::rename(&request_temp, &request_path)
         .map_err(|error| format!("Could not atomically submit command to the isolated terminal: {error}"))?;
-    session.active = Some(ActiveTerminalRun {
+    session.active.insert(run_id.clone(), ActiveTerminalRun {
         id: run_id.clone(),
         command: command.to_string(),
         stdout_path,
@@ -963,51 +960,30 @@ pub(crate) fn poll_terminal_command(task_id: &str, workspace: &Path, run_id: &st
     if &session.workspace != workspace {
         return Err("The Agent task workspace changed while the terminal was open; close and reopen the Sandbox terminal.".into());
     }
-    let active = session.active.as_ref()
-        .filter(|active| active.id == run_id)
+    let active = session.active.get(run_id).cloned()
         .ok_or_else(|| "The requested Sandbox terminal run is not active.".to_string())?;
     let limit = MAX_OUTPUT_BYTES as usize;
-    let worker_error_path = session.session_root.join("bridge").join("worker-error.txt");
-    if worker_error_path.is_file() {
-        let (worker_error, _) = read_limited_live(&worker_error_path, 32 * 1024)?;
-        let run_id = active.id.clone();
-        let command = active.command.clone();
-        let duration_ms = active.started_at.elapsed().as_millis().min(u64::MAX as u128) as u64;
-        session.active = None;
-        return Ok(json!({
-            "runId": run_id,
-            "command": command,
-            "status": "worker-error",
-            "exitCode": null,
-            "timedOut": false,
-            "stopped": false,
-            "truncated": false,
-            "stdout": "",
-            "stderr": worker_error,
-            "durationMs": duration_ms,
-            "currentDirectory": r"C:\XyloraqWorkspace"
-        }));
-    }
     let (stdout, stdout_truncated) = read_limited_live(&active.stdout_path, limit)?;
     let (stderr, stderr_truncated) = read_limited_live(&active.stderr_path, limit.saturating_sub(stdout.len()))?;
     if active.result_path.is_file() {
         let raw = fs::read_to_string(&active.result_path).unwrap_or_default();
         let result: Value = serde_json::from_str(&raw)
             .map_err(|error| format!("Sandbox terminal result was invalid: {error}"))?;
+        let error_message = result.get("error").and_then(Value::as_str).unwrap_or("");
         let completed = json!({
             "runId": active.id,
             "command": active.command,
-            "status": "completed",
+            "status": if error_message.is_empty() { "completed" } else { "failed" },
             "exitCode": result.get("exitCode").cloned().unwrap_or(Value::Null),
             "timedOut": result.get("timedOut").and_then(Value::as_bool).unwrap_or(false),
             "stopped": result.get("stopped").and_then(Value::as_bool).unwrap_or(false),
             "truncated": result.get("outputLimitReached").and_then(Value::as_bool).unwrap_or(false) || stdout_truncated || stderr_truncated,
             "stdout": stdout,
-            "stderr": stderr,
+            "stderr": if error_message.is_empty() { stderr } else { format!("{stderr}{error_message}") },
             "durationMs": active.started_at.elapsed().as_millis().min(u64::MAX as u128) as u64,
             "currentDirectory": result.get("currentDirectory").cloned().unwrap_or(Value::Null)
         });
-        session.active = None;
+        session.active.remove(run_id);
         return Ok(completed);
     }
     let child_exited = session.child.lock()
@@ -1062,8 +1038,7 @@ pub(crate) fn write_terminal_input(
     if &session.workspace != workspace {
         return Err("The Agent task workspace changed while the terminal was open.".into());
     }
-    let active = session.active.as_ref()
-        .filter(|active| active.id == run_id)
+    let active = session.active.get(run_id)
         .ok_or_else(|| "No active terminal process accepts input.".to_string())?;
     if active.input_path.exists() {
         return Err("Terminal input is already queued; wait for the guest process to consume it.".into());
@@ -1082,8 +1057,7 @@ pub(crate) fn stop_terminal_command(task_id: &str, run_id: &str) -> Result<(), S
         .get(task_id).cloned()
         .ok_or_else(|| "No persistent Sandbox terminal is open for this Agent task.".to_string())?;
     let session = session.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
-    let active = session.active.as_ref()
-        .filter(|active| active.id == run_id)
+    let active = session.active.get(run_id)
         .ok_or_else(|| "The requested Sandbox terminal run is not active.".to_string())?;
     fs::write(&active.stop_path, b"stop")
         .map_err(|error| format!("Could not send Stop to the isolated terminal process: {error}"))
