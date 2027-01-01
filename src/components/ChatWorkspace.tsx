@@ -465,19 +465,20 @@ export default function ChatWorkspace({
     const conversationId = agent.conversationId;
     try {
       await onStop();
-    } finally {
-      if (!conversationId || !agent.runtimeReady) return;
-      try {
-        const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
-        // Do not let a delayed refresh from the previous conversation overwrite
-        // the timeline after the user has switched conversations.
-        if (conversationIdRef.current !== conversationId) return;
-        setAgentTasks(tasks
-          .filter((task) => task.conversationId === conversationId)
-          .sort((left, right) => left.createdAt - right.createdAt));
-      } catch (error) {
-        onToast("Could not refresh Agent activity after Stop: " + String(error));
-      }
+    } catch (error) {
+      onToast("Could not finish stopping Chat or Agent work: " + String(error));
+    }
+    if (!conversationId || !agent.runtimeReady) return;
+    try {
+      const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+      // Do not let a delayed refresh from the previous conversation overwrite
+      // the timeline after the user has switched conversations.
+      if (conversationIdRef.current !== conversationId) return;
+      setAgentTasks(tasks
+        .filter((task) => task.conversationId === conversationId)
+        .sort((left, right) => left.createdAt - right.createdAt));
+    } catch (error) {
+      onToast("Could not refresh Agent activity after Stop: " + String(error));
     }
   }
 
