@@ -40,6 +40,9 @@ pub struct AgentTaskGraphNode {
     pub status: String,
     pub created_at: i64,
     pub updated_at: i64,
+    pub step_count: i64,
+    pub completed_steps: i64,
+    pub latest_run_message: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, FromRow)]
@@ -153,7 +156,7 @@ pub async fn create_child_agent_task(
     }
 
     let node = sqlx::query_as::<_, AgentTaskGraphNode>(
-        "SELECT id, parent_task_id, project_id, title, goal, mode, status, created_at, updated_at FROM agent_tasks WHERE id = ?",
+        "SELECT t.id, t.parent_task_id, t.project_id, t.title, t.goal, t.mode, t.status, t.created_at, t.updated_at, (SELECT COUNT(*) FROM agent_steps s WHERE s.task_id = t.id) AS step_count, (SELECT COUNT(*) FROM agent_steps s WHERE s.task_id = t.id AND s.status = 'completed') AS completed_steps, (SELECT r.message FROM agent_runs r WHERE r.task_id = t.id ORDER BY r.updated_at DESC LIMIT 1) AS latest_run_message FROM agent_tasks t WHERE t.id = ?",
     )
     .bind(&id)
     .fetch_one(&mut *tx)
@@ -237,7 +240,7 @@ pub async fn load_agent_task_graph(
         return Err("Parent Agent task was not found.".into());
     }
     let nodes = sqlx::query_as::<_, AgentTaskGraphNode>(
-        "SELECT id, parent_task_id, project_id, title, goal, mode, status, created_at, updated_at FROM agent_tasks WHERE id = ? OR parent_task_id = ? ORDER BY created_at ASC LIMIT 9",
+        "SELECT t.id, t.parent_task_id, t.project_id, t.title, t.goal, t.mode, t.status, t.created_at, t.updated_at, (SELECT COUNT(*) FROM agent_steps s WHERE s.task_id = t.id) AS step_count, (SELECT COUNT(*) FROM agent_steps s WHERE s.task_id = t.id AND s.status = 'completed') AS completed_steps, (SELECT r.message FROM agent_runs r WHERE r.task_id = t.id ORDER BY r.updated_at DESC LIMIT 1) AS latest_run_message FROM agent_tasks t WHERE t.id = ? OR t.parent_task_id = ? ORDER BY t.created_at ASC LIMIT 9",
     )
     .bind(&parent_task_id)
     .bind(&parent_task_id)
