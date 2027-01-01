@@ -5181,6 +5181,12 @@ pub(crate) async fn run_agent_batch(
             break;
         }
 
+        if actions_completed >= max_actions {
+            final_status = "limit_reached".to_string();
+            final_message = format!("The configured Agent action budget of {max_actions} completed actions was reached.");
+            break;
+        }
+
         if max_duration_ms > 0 {
             let elapsed_ms = now_ms().saturating_sub(run_started_at).max(0);
             if elapsed_ms >= max_duration_ms {
@@ -5281,6 +5287,18 @@ pub(crate) async fn run_agent_batch(
         if proposals.is_empty() {
             final_status = "failed".to_string();
             final_message = "The Agent returned a tool decision without a durable proposal. No action was executed.".to_string();
+            break;
+        }
+        let remaining_actions = max_actions.saturating_sub(actions_completed).max(0) as usize;
+        if proposals.len() > remaining_actions {
+            let reason = format!("The Agent action budget has only {remaining_actions} actions remaining; this unstarted batch was cancelled.");
+            if let Err(error) = cancel_unstarted_agent_batch_proposals(pool, &proposals, &reason).await {
+                final_status = "failed".to_string();
+                final_message = format!("{reason} The runtime could not safely cancel every unstarted proposal: {error}");
+            } else {
+                final_status = "limit_reached".to_string();
+                final_message = reason;
+            }
             break;
         }
         if proposals.iter().any(|proposal| proposal.requires_approval) {
