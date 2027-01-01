@@ -2437,7 +2437,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['stable ranked ordering unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replaceAll('.sort((left, right) => right.score - left.score || left.index - right.index)', '.sort((left, right) => left.index - right.index)') }],
     ['projects bypass ranked matcher', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replace(/rankPaletteItems\(\s*projects,/, 'projects.filter(') }],
     ['conversations bypass ranked matcher', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replace(/rankPaletteItems\(\s*conversations,/, 'conversations.filter(') }],
-    ['conversation search unavailable', { ...fixture, app: fixture.app.replaceAll('const filteredSearchConversations =', 'const missingSearchConversations =') }],
+    ['conversation search unavailable', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replace(/const filteredSearchConversations =/, 'const missingSearchConversations =') }],
     ['project result cannot open project', { ...fixture, app: fixture.app.replaceAll('void openProject(project.id).catch', 'void navigate("projects")') }],
     ['conversation result cannot open conversation', { ...fixture, app: fixture.app.replaceAll('void openConversation(conversation.id).catch', 'void navigate("chat")') }],
     ['Ctrl+K loses Reduced Motion command', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('id: "motion-reduced"', 'id: "missing-motion-reduced"') }],
