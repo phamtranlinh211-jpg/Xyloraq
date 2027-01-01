@@ -393,7 +393,7 @@ pub async fn stream_chat(
 
 /// Gemini function-calling adapter. Function calls are returned to the Agent
 /// journal for validation; this function never invokes tools itself.
-pub async fn complete_agent_tool_call_with_key(client:&Client,model:&str,prompt:&str,tools:&[Value],api_key:Zeroizing<String>)->Result<String,ProviderError>{
+pub async fn complete_agent_tool_call_with_key(client:&Client,model:&str,prompt:&str,tools:&[Value],api_key:Zeroizing<String>)->Result<super::types::AgentToolCallResponse,ProviderError>{
     if tools.is_empty()||tools.len()>128{return Err(ProviderError::new(ProviderId::Gemini,ProviderErrorKind::InvalidRequest,"The Agent tool catalog is empty or exceeds 128 tools."));}
     let model=model.strip_prefix("models/").unwrap_or(model);
     if model.is_empty()||!model.chars().all(|c|c.is_ascii_alphanumeric()||matches!(c,'-'|'_'|'.')){return Err(ProviderError::new(ProviderId::Gemini,ProviderErrorKind::InvalidRequest,"Invalid Gemini model identifier."));}
@@ -403,6 +403,11 @@ pub async fn complete_agent_tool_call_with_key(client:&Client,model:&str,prompt:
     let response=client.post(url).header("x-goog-api-key",api_key.as_str()).json(&body).timeout(std::time::Duration::from_secs(120)).send().await.map_err(|e|common::network_error(ProviderId::Gemini,&e))?;
     if !response.status().is_success(){return Err(common::read_http_error(ProviderId::Gemini,response).await);}
     let payload=common::read_json_bounded::<Value>(ProviderId::Gemini,response,1024*1024).await?;
+    let input_tokens = payload.pointer("/usageMetadata/promptTokenCount").and_then(Value::as_i64);
+    let output_tokens = payload.pointer("/usageMetadata/candidatesTokenCount").and_then(Value::as_i64);
+    let make_response = |decision: String| {
+        super::types::AgentToolCallResponse::from_usage(decision, input_tokens, output_tokens, None)
+    };
     if let Some(reason)=planning_finish_reason(&payload){if reason!="STOP"&&reason!="TOOL_CALL"{return Err(finish_reason_error(reason).unwrap_or_else(||ProviderError::new(ProviderId::Gemini,ProviderErrorKind::ProviderUnavailable,format!("Gemini stopped the Agent decision ({reason})."))));}}
     let mut calls = Vec::new();
     if let Some(parts) = payload.pointer("/candidates/0/content/parts").and_then(Value::as_array) {
@@ -413,14 +418,14 @@ pub async fn complete_agent_tool_call_with_key(client:&Client,model:&str,prompt:
         }
     }
     if calls.len() == 1 {
-        return Ok(serde_json::to_string(&json!({"action":"tool_call","toolName":calls[0]["toolName"],"arguments":calls[0]["arguments"],"reason":calls[0]["reason"]})).unwrap_or_default());
+        return Ok(make_response(serde_json::to_string(&json!({"action":"tool_call","toolName":calls[0]["toolName"],"arguments":calls[0]["arguments"],"reason":calls[0]["reason"]})).unwrap_or_default()));
     }
     if calls.len() > 1 {
-        return Ok(serde_json::to_string(&json!({"action":"tool_calls","toolCalls":calls})).unwrap_or_default());
+        return Ok(make_response(serde_json::to_string(&json!({"action":"tool_calls","toolCalls":calls})).unwrap_or_default()));
     }
     let message=extract_planning_text(&payload);
     if message.trim().is_empty(){return Err(ProviderError::new(ProviderId::Gemini,ProviderErrorKind::ProviderUnavailable,"Gemini returned neither a function call nor a completion message."));}
-    Ok(serde_json::to_string(&json!({"action":"no_tool","message":message.chars().take(2000).collect::<String>()})).unwrap_or_default())
+    Ok(make_response(serde_json::to_string(&json!({"action":"no_tool","message":message.chars().take(2000).collect::<String>()})).unwrap_or_default()))
 }
 
 #[cfg(test)]
