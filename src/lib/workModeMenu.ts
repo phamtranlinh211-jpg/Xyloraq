@@ -7,7 +7,7 @@ export interface WorkModeMenuOption {
 }
 
 export const workModeMenuOptions: readonly WorkModeMenuOption[] = [
-  { name: "Ask", description: "Send a normal model conversation", available: true },
+  { name: "Ask", description: "Automatically answer questions or carry out requested work", available: true },
   {
     name: "Plan",
     description: "Planning is being moved into the Chat execution flow.",
