@@ -113,16 +113,17 @@ pub(crate) fn git_worktree_create(
 ) -> Result<GitWorktreeRecord, String> {
     validate_task_id(&task_id)?;
     let (repository, common) = resolve_repository(&repository_path)?;
-    let parent = repository.parent().ok_or_else(|| "Repository root has no parent directory.".to_string())?;
-    let root = managed_worktree_root(&repository, &common)?;
-    std::fs::create_dir_all(&root)
+    let parent = repository.parent().ok_or_else(|| "Repository root has no parent directory.".to_string())?
+        .canonicalize().map_err(|error| format!("Could not resolve repository parent: {error}"))?;
+    let requested_root = managed_worktree_root(&repository, &common)?;
+    std::fs::create_dir_all(&requested_root)
         .map_err(|error| format!("Could not create task worktree directory: {error}"))?;
-    let root = root.canonicalize()
+    let root = requested_root.canonicalize()
         .map_err(|error| format!("Could not resolve task worktree directory: {error}"))?;
-    let parent = parent.canonicalize()
-        .map_err(|error| format!("Could not resolve repository parent: {error}"))?;
-    if !root.starts_with(&parent) || root == repository {
-        return Err("Task worktree directory escaped the repository's parent scope.".into());
+    let digest = Sha256::digest(common.to_string_lossy().as_bytes());
+    let expected_root = parent.join(".xyloraq-worktrees").join(format!("{:x}", digest));
+    if root != expected_root || !root.starts_with(&parent) {
+        return Err("Task worktree directory is redirected or escaped its managed sibling path.".into());
     }
     let path = worktree_path(&root, &task_id);
     if std::fs::symlink_metadata(&path).is_ok() {
