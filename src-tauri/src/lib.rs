@@ -417,7 +417,7 @@ async fn resume_agent_run(
         return Err("Invalid Agent run ID.".to_string());
     }
     let run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions FROM agent_runs WHERE id = ?",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms FROM agent_runs WHERE id = ?",
     )
     .bind(&run_id)
     .fetch_optional(database.pool().await?)
@@ -508,7 +508,7 @@ async fn execute_approved_project_tool_and_continue(
     }
 
     let previous_run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
     )
     .bind(&task_id)
     .fetch_optional(database.pool().await?)
@@ -531,7 +531,14 @@ async fn execute_approved_project_tool_and_continue(
     diagnostics.record(&run_id, "agent", "run_start", "started", None);
     let cancellation = run_manager.register(&task_id, &run_id)?;
     if let Err(error) = agent::prepare_agent_run_for_command(
-        &database, &run_id, &task_id, &previous_run.provider, &previous_run.account_id, &previous_run.model,
+        &database,
+        &run_id,
+        &task_id,
+        &previous_run.provider,
+        &previous_run.account_id,
+        &previous_run.model,
+        previous_run.max_actions,
+        previous_run.max_duration_ms,
     ).await {
         run_manager.remove(&task_id, &run_id);
         diagnostics.record(&run_id, "agent", "run_start", "failed",
@@ -555,7 +562,7 @@ async fn execute_approved_project_tool_and_continue(
     });
     diagnostics.record(&run_id, "agent", "run_start", "succeeded",
         Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64));
-    Ok(agent::AgentRunStartResult { run_id, task_id, max_actions: 5, status: "running".to_string() })
+    Ok(agent::AgentRunStartResult { run_id, task_id, max_actions: previous_run.max_actions, status: "running".to_string() })
 }
 
 #[tauri::command]
@@ -1232,7 +1239,7 @@ async fn resume_safe_agent_runs_on_startup(app: tauri::AppHandle) {
         }
     };
     let interrupted = match sqlx::query_as::<_, agent::AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions FROM agent_runs WHERE status = 'interrupted' ORDER BY updated_at ASC",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms FROM agent_runs WHERE status = 'interrupted' ORDER BY updated_at ASC",
     )
     .fetch_all(pool)
     .await {
