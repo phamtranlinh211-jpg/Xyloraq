@@ -58,7 +58,7 @@ interface ChatWorkspaceProps {
   isStreaming: boolean;
   promptAttachments: AttachmentPreview[];
   onRemovePromptAttachment: (attachmentId: string) => void;
-  onStop: () => void;
+  onStop: () => void | Promise<void>;
   agent: { projectId: string | null; conversationId: string | null; runtimeReady: boolean; disabled: boolean };
   onAgentSend: (goal: string) => Promise<string | null>;
 }
@@ -102,6 +102,10 @@ export default function ChatWorkspace({
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
   const [agentTasks, setAgentTasks] = useState<AgentTaskSummary[]>([]);
+  const hasActiveAgentTask = agentTasks.some((task) =>
+    task.conversationId === agent.conversationId
+    && ["queued", "planning", "ready", "running", "paused", "awaiting_approval"].includes(task.status)
+  );
   useEffect(() => {
     setAgentTasks([]);
     if (!agent.conversationId || !agent.runtimeReady) return;
@@ -913,8 +917,8 @@ export default function ChatWorkspace({
 
             <div className="composer-tools-right">
               <span className="composer-hint">{conversationReadOnly ? (readOnlyReason ?? "Read-only conversation") : "Enter to send · Shift + Enter for new line"}</span>
-              {isStreaming ? (
-                <button type="button" className="send-button stop-send-button" onClick={onStop} aria-label="Stop response" title="Stop response">
+              {isStreaming || hasActiveAgentTask ? (
+                <button type="button" className="send-button stop-send-button" onClick={() => void onStop()} aria-label="Stop response and Agent work" title="Stop response and Agent work">
                   <Square size={13} fill="currentColor" />
                 </button>
               ) : (
