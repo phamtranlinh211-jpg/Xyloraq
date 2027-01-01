@@ -219,6 +219,53 @@ impl GuestAgentChannel {
         read_result.and_then(|result| close_result.map(|_| result))
     }
 
+    fn write_file(&mut self, file_name: &str, content: &[u8]) -> Result<String, String> {
+        if content.is_empty() || content.len() > 2 * 1024 * 1024 {
+            return Err("Guest file transfer accepts files from 1 byte to 2 MiB.".into());
+        }
+        if file_name.is_empty() || file_name.len() > 120 {
+            return Err("Guest transfer file name must contain 1–120 characters.".into());
+        }
+        let safe_name: String = file_name.chars()
+            .map(|character| if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-') { character } else { '_' })
+            .collect();
+        let safe_name = safe_name.trim_matches(|character| character == '_' || character == '.');
+        if safe_name.is_empty() || safe_name == "." || safe_name == ".." {
+            return Err("Guest transfer file name is not valid.".into());
+        }
+        let guest_path = format!(
+            "C:\\Users\\Public\\Documents\\Xyloraq-{}-{}",
+            uuid::Uuid::new_v4(),
+            safe_name
+        );
+        let stream = self.stream.as_mut()
+            .ok_or_else(|| "Windows guest agent is not connected; install and start QEMU Guest Agent first.".to_string())?;
+        let opened = Self::request(stream, "guest-file-open", json!({ "path": guest_path, "mode": "wb" }))?;
+        let handle = opened.get("return").and_then(Value::as_u64)
+            .ok_or_else(|| "Guest agent did not return a valid file handle.".to_string())?;
+        let write_result = (|| {
+            for chunk in content.chunks(48 * 1024) {
+                use base64::Engine as _;
+                let encoded = base64::engine::general_purpose::STANDARD.encode(chunk);
+                let response = Self::request(stream, "guest-file-write", json!({
+                    "handle": handle,
+                    "buf-b64": encoded
+                }))?;
+                let written = response.get("return")
+                    .and_then(|value| value.get("count"))
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                if written != chunk.len() as u64 {
+                    return Err("Guest agent wrote fewer bytes than requested; the transferred file may be incomplete.".into());
+                }
+            }
+            Self::request(stream, "guest-file-flush", json!({ "handle": handle }))?;
+            Ok(())
+        })();
+        let close_result = Self::request(stream, "guest-file-close", json!({ "handle": handle }));
+        write_result.and_then(|_| close_result.map(|_| guest_path))
+    }
+
     fn probe(&mut self) -> Value {
         if self.stream.is_none() {
             match self.listener.accept() {
