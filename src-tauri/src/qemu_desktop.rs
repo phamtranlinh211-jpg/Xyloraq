@@ -116,26 +116,30 @@ impl GuestAgentChannel {
             .map_err(|error| format!("Could not read the guest-agent channel port: {error}"))
     }
 
-    fn ping(stream: &mut TcpStream) -> Result<Value, String> {
+    fn ping(stream: &mut TcpStream) -> Result<Value, (String, bool)> {
         stream.set_read_timeout(Some(Duration::from_millis(400)))
             .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(400))))
             .and_then(|_| stream.write_all(b"{\"execute\":\"guest-ping\"}\n"))
             .and_then(|_| stream.flush())
-            .map_err(|error| format!("Guest-agent ping transport failed: {error}"))?;
+            .map_err(|error| (format!("Guest-agent ping transport failed: {error}"), false))?;
 
         let mut response = Vec::with_capacity(256);
         let mut byte = [0_u8; 1];
         loop {
             match stream.read(&mut byte) {
-                Ok(0) => return Err("The guest-agent channel closed before replying.".into()),
+                Ok(0) => return Err(("The guest-agent channel closed before replying.".into(), false)),
                 Ok(_) if byte[0] == b'\n' => break,
                 Ok(_) if response.len() < 4096 => response.push(byte[0]),
-                Ok(_) => return Err("Guest agent returned an oversized response.".into()),
-                Err(error) => return Err(format!("Guest agent did not answer its readiness ping: {error}")),
+                Ok(_) => return Err(("Guest agent returned an oversized response.".into(), false)),
+                Err(error) if matches!(error.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) => {
+                    // Keep the QEMU chardev connection alive: the guest service may still be starting.
+                    return Err((format!("Guest agent has not answered yet: {error}"), true));
+                }
+                Err(error) => return Err((format!("Guest-agent channel read failed: {error}"), false)),
             }
         }
         serde_json::from_slice::<Value>(&response)
-            .map_err(|error| format!("Guest agent returned invalid JSON: {error}"))
+            .map_err(|error| (format!("Guest agent returned invalid JSON: {error}"), false))
     }
 
     fn probe(&mut self) -> Value {
@@ -189,12 +193,14 @@ impl GuestAgentChannel {
                 "guestAgentStatus": "agent-error",
                 "message": format!("Guest agent rejected its readiness ping: {}", value.get("error").unwrap_or(&Value::Null))
             }),
-            Err(error) => {
-                self.stream = None;
+            Err((error, keep_connection)) => {
+                if !keep_connection {
+                    self.stream = None;
+                }
                 json!({
                     "guestOsReady": false,
-                    "guestAgentConnected": false,
-                    "guestAgentStatus": "no-response",
+                    "guestAgentConnected": keep_connection,
+                    "guestAgentStatus": if keep_connection { "waiting-for-agent" } else { "no-response" },
                     "message": error
                 })
             }
