@@ -719,23 +719,36 @@ async fn agent_task_terminal_workspace(
     if task_id.trim().is_empty() || task_id.len() > 80 {
         return Err("Invalid Agent task ID for Sandbox terminal startup.".into());
     }
-    let row: Option<(String, Option<String>, Option<String>, String)> = sqlx::query_as(
-        "SELECT p.root_path, t.workspace_scope_id, ws.canonical_path, t.status FROM agent_tasks t JOIN projects p ON p.id = t.project_id LEFT JOIN workspace_scopes ws ON ws.id = t.workspace_scope_id AND ws.revoked_at IS NULL WHERE t.id = ?"
+    let row: Option<(String, Option<String>, Option<String>, Option<bool>, String, String)> = sqlx::query_as(
+        "SELECT p.root_path, t.workspace_scope_id, ws.canonical_path, ws.write_access, t.status, t.project_id FROM agent_tasks t JOIN projects p ON p.id = t.project_id LEFT JOIN workspace_scopes ws ON ws.id = t.workspace_scope_id AND ws.revoked_at IS NULL WHERE t.id = ?"
     )
     .bind(task_id)
     .fetch_optional(pool)
     .await
     .map_err(db_error)?;
-    let Some((project_root, scope_id, scoped_path, status)) = row else {
+    let Some((project_root, scope_id, scoped_path, scoped_write_access, status, project_id)) = row else {
         return Err("Agent task was not found.".into());
     };
     if !matches!(status.as_str(), "queued" | "planning" | "ready" | "running" | "paused" | "interrupted") {
         return Err("Persistent Sandbox terminal can only start for an active Agent task.".into());
     }
-    let selected = match (scope_id, scoped_path) {
-        (Some(_), Some(path)) => PathBuf::from(path),
-        (Some(_), None) => return Err("The Agent task workspace permission was revoked; Sandbox terminal startup is refused.".into()),
-        (None, _) => PathBuf::from(project_root),
+    let selected = match (scope_id, scoped_path, scoped_write_access) {
+        (Some(_), Some(path), Some(true)) => PathBuf::from(path),
+        (Some(_), Some(_), _) => return Err("The Agent task workspace is read-only; persistent terminal startup is refused.".into()),
+        (Some(_), None, _) => return Err("The Agent task workspace permission was revoked; Sandbox terminal startup is refused.".into()),
+        (None, _, _) => {
+            let write_access: Option<bool> = sqlx::query_scalar(
+                "SELECT write_access FROM project_permissions WHERE project_id = ?"
+            )
+            .bind(&project_id)
+            .fetch_optional(pool)
+            .await
+            .map_err(db_error)?;
+            if write_access != Some(true) {
+                return Err("The project does not grant write access; persistent terminal startup is refused.".into());
+            }
+            PathBuf::from(project_root)
+        }
     };
     let canonical = selected.canonicalize()
         .map_err(|error| format!("Agent task workspace is unavailable: {error}"))?;
