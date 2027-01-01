@@ -1554,6 +1554,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && app.includes('onRetry: handleRetryMessage')
     && app.includes('sendMessage(message, selectedModel, assistantMessageId)')
     && chatStreaming.includes('buildProviderHistory(messages, content, retryAssistantId)')
+    && chatHistory.includes('if (assistantIndex < 0) return null;')
     && chatHistory.includes('messages.slice(userIndex, assistantIndex + 1)')
     && chatHistory.includes('assistantIndex !== messages.length - 1')
     && chatHistory.includes('targetAssistant.status !== "error"')
@@ -2426,7 +2427,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Neutral status dots use fixed palette', { ...fixture, styles: fixture.styles.replaceAll('var(--text-faint)', '#c3cad4') }],
     ['Chat retry target is not restricted to latest assistant', { ...fixture, chatWorkspace: fixture.chatWorkspace.replaceAll('message.id === lastAssistantMessageId', 'message.id !== lastAssistantMessageId') }],
     ['Chat retry reintroduces failed prompt into provider history', { ...fixture, chatHistory: fixture.chatHistory.replaceAll('!retriedTurnIds.has(message.id)', 'true') }],
-    ['Chat retry accepts an unknown assistant target', { ...fixture, chatHistory: fixture.chatHistory.replaceAll('if (retryAssistantId && !foundAssistant) return null;', '') }],
+    ['Chat retry accepts an unknown assistant target', { ...fixture, chatHistory: fixture.chatHistory.replaceAll('if (assistantIndex < 0) return null;', '') }],
     ['Chat retry accepts a completed assistant response', { ...fixture, chatHistory: fixture.chatHistory.replaceAll('targetAssistant.status !== "error" && targetAssistant.status !== "cancelled"', 'false') }],
     ['Chat retry accepts a mismatched prompt', { ...fixture, chatHistory: fixture.chatHistory.replaceAll('originalUserMessage.content !== content', 'false') }],
     ['Chat retry accepts a stale assistant target', { ...fixture, chatHistory: fixture.chatHistory.replaceAll('assistantIndex !== messages.length - 1', 'false') }],
