@@ -36,12 +36,12 @@ function formatExecutionResult(toolName: string, resultJson: string): string {
         return `${directory ? "📁" : "📄"} ${String(entry.relativePath ?? entry.name ?? "(unnamed)")}${size}`;
       });
       return `Workspace tree · ${entries.length} entr${entries.length === 1 ? "y" : "ies"}`
-        + (lines.length ? "\\n" + lines.join("\\n") : "\\n(empty directory)")
-        + (result.truncated === true ? "\\n[Directory listing truncated]" : "");
+        + (lines.length ? "\n" + lines.join("\n") : "\n(empty directory)")
+        + (result.truncated === true ? "\n[Directory listing truncated]" : "");
     }
     if (toolName === "workspace.read_file") {
       const content = typeof result.content === "string" ? result.content : "";
-      return `File preview: ${String(result.relativePath ?? "selected file")}\\nSHA-256: ${String(result.sha256 ?? "unavailable")}\\n\\n${content}`;
+      return `File preview: ${String(result.relativePath ?? "selected file")}\nSHA-256: ${String(result.sha256 ?? "unavailable")}\n\n${content}`;
     }
     if (toolName === "workspace.update_file") {
       const before = typeof result.previousContentPreview === "string" ? result.previousContentPreview : "(before preview unavailable)";
@@ -55,7 +55,7 @@ function formatExecutionResult(toolName: string, resultJson: string): string {
         "AFTER",
         after,
         result.previewTruncated === true ? "[Preview limited to 8 KiB per version]" : "",
-      ].filter(Boolean).join("\\n\\n");
+      ].filter(Boolean).join("\n\n");
     }
     if (toolName === "terminal.read_output") {
       const encoded = typeof result.dataBase64 === "string" ? result.dataBase64 : "";
