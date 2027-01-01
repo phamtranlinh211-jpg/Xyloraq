@@ -90,6 +90,55 @@ pub fn remove_provider_key(provider: &str, account_id: &str) -> Result<(), Strin
     }
 }
 
+fn remote_mcp_entry(credential_key: &str) -> Result<Entry, String> {
+    let key = credential_key.trim();
+    if key.is_empty()
+        || key.len() > 80
+        || !key.chars().all(|character| {
+            character.is_ascii_alphanumeric() || character == '-' || character == '_'
+        })
+    {
+        return Err("Invalid remote MCP credential identifier.".to_string());
+    }
+    let username = format!("mcp.remote.{key}");
+    Entry::new(SERVICE_NAME, &username)
+        .map_err(|error| format!("Operating-system credential store is unavailable: {error}"))
+}
+
+pub fn save_remote_mcp_token(credential_key: &str, token: Zeroizing<String>) -> Result<(), String> {
+    let trimmed = token.trim();
+    if trimmed.is_empty() {
+        return Err("Enter a bearer token.".to_string());
+    }
+    if !credential_value_fits(trimmed) || trimmed.chars().any(char::is_whitespace) {
+        return Err(format!("The remote MCP token is invalid or exceeds the operating-system credential limit of {MAX_CREDENTIAL_UTF16_BYTES} UTF-16 bytes."));
+    }
+    remote_mcp_entry(credential_key)?
+        .set_password(trimmed)
+        .map_err(|error| {
+            format!("Could not save the remote MCP token to the OS credential store: {error}")
+        })
+}
+
+pub fn get_remote_mcp_token_optional(
+    credential_key: &str,
+) -> Result<Option<Zeroizing<String>>, String> {
+    match remote_mcp_entry(credential_key)?.get_password() {
+        Ok(token) => Ok(Some(Zeroizing::new(token))),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(format!(
+            "Could not read the remote MCP token from the OS credential store: {error}"
+        )),
+    }
+}
+
+pub fn remove_remote_mcp_token(credential_key: &str) -> Result<(), String> {
+    match remote_mcp_entry(credential_key)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(error) => Err(format!("Could not remove the remote MCP token: {error}")),
+    }
+}
+
 fn openai_entry() -> Result<Entry, String> {
     Entry::new(SERVICE_NAME, OPENAI_USERNAME)
         .map_err(|error| format!("Windows credential store is unavailable: {error}"))

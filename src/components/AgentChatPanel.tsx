@@ -7,6 +7,7 @@ import type { AgentTaskGraph } from "../lib/tauriCommands";
 import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/agentTypes";
 import { errorText } from "../lib/errorText";
 import type { AiModel } from "../lib/types";
+import ChatBrowserSection from "./ChatBrowserSection";
 
 type SavedIsolatedVmConfig = {
   executablePath: string;
@@ -1932,6 +1933,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           })}
           {taskGraph && taskGraph.nodes.filter((node) => node.parentTaskId === taskId).length === 0 && <small>No child tasks yet.</small>}
         </section>
+        <ChatBrowserSection taskId={taskId} runtimeReady={runtimeReady} onToast={onToast} />
         <section className="agent-chat-task-artifacts" aria-label="Task artifact summary">
           <div className="agent-chat-isolated-vm-heading"><strong>Task artifacts</strong><span>{taskArtifactSummary(detail).length} file change(s)</span></div>
           <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || !taskArtifactSummary(detail).some((artifact) => artifact.action !== "delete entry" && artifact.status === "succeeded")} onClick={() => void downloadTaskArtifacts()}>Export successful files · TAR</button></div>

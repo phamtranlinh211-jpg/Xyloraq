@@ -1,0 +1,348 @@
+use std::{
+    fs,
+    io::Read,
+    path::{Component, Path},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use sqlx::FromRow;
+use tauri::State;
+use uuid::Uuid;
+
+use crate::storage::DatabaseState;
+
+const MAX_ASSET_FILES: usize = 32;
+const MAX_ASSET_FILE_BYTES: u64 = 64 * 1024;
+const ALLOWED_PLUGIN_CAPABILITIES: &[&str] = &[
+    "workspace_read",
+    "browser_read",
+    "mcp_tools",
+    "skill_bundle",
+];
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(i64::MAX as u128) as i64
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    format!("{digest:x}")
+}
+
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillAssetRecord {
+    pub id: String,
+    pub skill_id: String,
+    pub relative_path: String,
+    pub asset_kind: String,
+    pub size_bytes: i64,
+    pub content_hash: String,
+    pub provenance: String,
+    pub discovered_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginManifestRecord {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub source_kind: String,
+    pub source_origin: String,
+    pub content_hash: String,
+    pub capabilities_json: String,
+    pub trusted: bool,
+    pub enabled: bool,
+    pub installed_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RegisterPluginManifestInput {
+    pub name: String,
+    pub version: String,
+    pub source_kind: String,
+    pub source_origin: String,
+    pub content_hash: String,
+    #[serde(default)]
+    pub capabilities: Vec<String>,
+}
+
+fn is_safe_flat_asset_name(name: &str) -> bool {
+    let path = Path::new(name);
+    let components: Vec<_> = path.components().collect();
+    if components.len() != 1 || !matches!(components[0], Component::Normal(_)) {
+        return false;
+    }
+    let ext = path
+        .extension()
+        .and_then(|v| v.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(
+        ext.as_str(),
+        "md" | "txt" | "json" | "svg" | "png" | "jpg" | "jpeg" | "webp" | "yaml" | "yml"
+    )
+}
+
+#[tauri::command]
+pub async fn scan_skill_assets(
+    database: State<'_, DatabaseState>,
+    skill_id: String,
+) -> Result<Vec<SkillAssetRecord>, String> {
+    let pool = database.pool().await?;
+    let source_path: Option<String> =
+        sqlx::query_scalar("SELECT source_path FROM skills WHERE id = ?")
+            .bind(skill_id.trim())
+            .fetch_optional(pool)
+            .await
+            .map_err(|error| format!("Could not load Skill source path: {error}"))?;
+    let source_path = source_path.ok_or_else(|| "Skill was not found.".to_string())?;
+    let skill_dir = Path::new(&source_path)
+        .parent()
+        .ok_or_else(|| "Skill directory is invalid.".to_string())?;
+    let assets_dir = skill_dir.join("assets");
+    let now = now_ms();
+    let mut records = Vec::new();
+    if assets_dir.exists() {
+        let dir_meta = fs::symlink_metadata(&assets_dir)
+            .map_err(|error| format!("Could not inspect Skill assets directory: {error}"))?;
+        if dir_meta.file_type().is_symlink() || !dir_meta.is_dir() {
+            return Err(
+                "Skill assets directory must be a regular, non-symlink directory.".to_string(),
+            );
+        }
+        let canonical_skill_dir = skill_dir
+            .canonicalize()
+            .map_err(|error| format!("Could not resolve Skill directory: {error}"))?;
+        let canonical_assets_dir = assets_dir
+            .canonicalize()
+            .map_err(|error| format!("Could not resolve Skill assets directory: {error}"))?;
+        if !canonical_assets_dir.starts_with(&canonical_skill_dir) {
+            return Err("Skill assets directory resolves outside its Skill folder.".to_string());
+        }
+        let mut entries = Vec::new();
+        for entry in fs::read_dir(&canonical_assets_dir)
+            .map_err(|error| format!("Could not read Skill assets directory: {error}"))?
+        {
+            let entry =
+                entry.map_err(|error| format!("Could not inspect Skill asset entry: {error}"))?;
+            let name = entry.file_name().to_string_lossy().to_string();
+            if is_safe_flat_asset_name(&name) {
+                entries.push((name, entry.path()));
+            }
+        }
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+        for (name, path) in entries.into_iter().take(MAX_ASSET_FILES) {
+            let meta = match fs::symlink_metadata(&path) {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
+            if meta.file_type().is_symlink() || !meta.is_file() || meta.len() > MAX_ASSET_FILE_BYTES
+            {
+                continue;
+            }
+            let file = match fs::File::open(&path) {
+                Ok(f) => f,
+                Err(_) => continue,
+            };
+            let mut bytes = Vec::new();
+            if file
+                .take(MAX_ASSET_FILE_BYTES + 1)
+                .read_to_end(&mut bytes)
+                .is_err()
+                || bytes.len() as u64 > MAX_ASSET_FILE_BYTES
+            {
+                continue;
+            }
+            let asset_kind = Path::new(&name)
+                .extension()
+                .and_then(|v| v.to_str())
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_else(|| "asset".to_string());
+            let hash = sha256_hex(&bytes);
+            let id = Uuid::new_v4().to_string();
+            let rel = format!("assets/{name}");
+            let provenance = "local-skill-assets:unexecuted".to_string();
+            records.push(SkillAssetRecord {
+                id,
+                skill_id: skill_id.trim().to_string(),
+                relative_path: rel,
+                asset_kind,
+                size_bytes: bytes.len() as i64,
+                content_hash: hash,
+                provenance,
+                discovered_at: now,
+            });
+        }
+    }
+
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(|error| format!("Could not start transaction: {error}"))?;
+    sqlx::query("DELETE FROM skill_assets WHERE skill_id = ?")
+        .bind(skill_id.trim())
+        .execute(&mut *tx)
+        .await
+        .map_err(|error| format!("Could not refresh Skill asset inventory: {error}"))?;
+    for record in &records {
+        sqlx::query(
+            "INSERT INTO skill_assets (id, skill_id, relative_path, asset_kind, size_bytes, content_hash, provenance, discovered_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&record.id)
+        .bind(&record.skill_id)
+        .bind(&record.relative_path)
+        .bind(&record.asset_kind)
+        .bind(record.size_bytes)
+        .bind(&record.content_hash)
+        .bind(&record.provenance)
+        .bind(record.discovered_at)
+        .execute(&mut *tx)
+        .await
+        .map_err(|error| format!("Could not store Skill asset metadata: {error}"))?;
+    }
+    tx.commit()
+        .await
+        .map_err(|error| format!("Could not commit Skill asset scan: {error}"))?;
+    Ok(records)
+}
+
+#[tauri::command]
+pub async fn register_plugin_manifest(
+    database: State<'_, DatabaseState>,
+    input: RegisterPluginManifestInput,
+) -> Result<PluginManifestRecord, String> {
+    let name = input.name.trim();
+    let version = input.version.trim();
+    let source_kind = input.source_kind.trim();
+    let source_origin = input.source_origin.trim();
+    let hash = input.content_hash.trim().to_ascii_lowercase();
+    if name.is_empty() || name.chars().count() > 80 {
+        return Err("Plugin name must be 1 to 80 characters.".to_string());
+    }
+    if version.is_empty() || version.chars().count() > 40 {
+        return Err("Plugin version must be 1 to 40 characters.".to_string());
+    }
+    if !matches!(source_kind, "local_manifest" | "remote_https" | "bundled") {
+        return Err("Unsupported plugin source kind.".to_string());
+    }
+    if source_origin.is_empty() || source_origin.chars().count() > 512 {
+        return Err("Plugin source origin must be 1 to 512 characters.".to_string());
+    }
+    if source_kind == "remote_https" && !source_origin.starts_with("https://") {
+        return Err("Remote plugins must declare an explicit https:// source origin.".to_string());
+    }
+    if hash.len() != 64 || !hash.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return Err("Plugin provenance requires a 64-character SHA-256 hex digest.".to_string());
+    }
+    let mut caps = Vec::new();
+    for cap in &input.capabilities {
+        let cap = cap.trim();
+        if !ALLOWED_PLUGIN_CAPABILITIES.contains(&cap) {
+            return Err(format!("Unsupported plugin capability '{cap}'."));
+        }
+        if !caps.contains(&cap.to_string()) {
+            caps.push(cap.to_string());
+        }
+    }
+    let capabilities_json = serde_json::to_string(&caps)
+        .map_err(|error| format!("Could not serialize plugin capabilities: {error}"))?;
+    let id = Uuid::new_v4().to_string();
+    let now = now_ms();
+    let pool = database.pool().await?;
+    // Untrusted by default: registering a plugin NEVER grants trust or enables it.
+    sqlx::query(
+        "INSERT INTO plugin_manifests (id, name, version, source_kind, source_origin, content_hash, capabilities_json, trusted, enabled, installed_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)",
+    )
+    .bind(&id)
+    .bind(name)
+    .bind(version)
+    .bind(source_kind)
+    .bind(source_origin)
+    .bind(&hash)
+    .bind(&capabilities_json)
+    .bind(now)
+    .bind(now)
+    .execute(pool)
+    .await
+    .map_err(|error| format!("Could not register plugin manifest: {error}"))?;
+    Ok(PluginManifestRecord {
+        id,
+        name: name.to_string(),
+        version: version.to_string(),
+        source_kind: source_kind.to_string(),
+        source_origin: source_origin.to_string(),
+        content_hash: hash,
+        capabilities_json,
+        trusted: false,
+        enabled: false,
+        installed_at: now,
+        updated_at: now,
+    })
+}
+
+#[tauri::command]
+pub async fn list_plugin_manifests(
+    database: State<'_, DatabaseState>,
+) -> Result<Vec<PluginManifestRecord>, String> {
+    let pool = database.pool().await?;
+    sqlx::query_as::<_, PluginManifestRecord>(
+        "SELECT id, name, version, source_kind, source_origin, content_hash, capabilities_json, trusted, enabled, installed_at, updated_at
+         FROM plugin_manifests ORDER BY updated_at DESC",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|error| format!("Could not list plugin manifests: {error}"))
+}
+
+#[tauri::command]
+pub async fn set_plugin_trust(
+    database: State<'_, DatabaseState>,
+    plugin_id: String,
+    trusted: bool,
+    enabled: bool,
+) -> Result<(), String> {
+    if enabled && !trusted {
+        return Err("A plugin must be explicitly trusted before it can be enabled.".to_string());
+    }
+    let pool = database.pool().await?;
+    let updated = sqlx::query(
+        "UPDATE plugin_manifests SET trusted = ?, enabled = ?, updated_at = ? WHERE id = ?",
+    )
+    .bind(if trusted { 1_i64 } else { 0_i64 })
+    .bind(if enabled { 1_i64 } else { 0_i64 })
+    .bind(now_ms())
+    .bind(plugin_id.trim())
+    .execute(pool)
+    .await
+    .map_err(|error| format!("Could not update plugin trust state: {error}"))?;
+    if updated.rows_affected() != 1 {
+        return Err("Plugin manifest was not found.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remove_plugin_manifest(
+    database: State<'_, DatabaseState>,
+    plugin_id: String,
+) -> Result<(), String> {
+    let pool = database.pool().await?;
+    sqlx::query("DELETE FROM plugin_manifests WHERE id = ?")
+        .bind(plugin_id.trim())
+        .execute(pool)
+        .await
+        .map_err(|error| format!("Could not remove plugin manifest: {error}"))?;
+    Ok(())
+}

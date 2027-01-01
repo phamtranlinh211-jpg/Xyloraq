@@ -4,6 +4,7 @@ import type { McpApprovalRecord, McpServerRecord, McpToolRecord } from "../lib/i
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import SkillsPanel from "./SkillsPanel";
+import RemoteExtensionsSection from "./RemoteExtensionsSection";
 import Tooltip from "./Tooltip";
 import { useSkillsCatalog } from "../lib/useSkillsCatalog";
 import { dismissDialogOnEscape, trapDialogTab } from "../lib/dialogKeyboard";
@@ -574,6 +575,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
           onRemove={removeSkill}
           onClosePreview={closeSkillPreview}
         />
+        <RemoteExtensionsSection runtimeReady={runtimeReady} onToast={onToast} />
       </div>
 
       {pendingConnectServer && (
