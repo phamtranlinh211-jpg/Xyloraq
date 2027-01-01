@@ -802,9 +802,16 @@ pub async fn sandbox_terminal_poll(
         }
     };
     let poll_task_id = task_id.clone();
-    tauri::async_runtime::spawn_blocking(move || crate::sandbox::poll_terminal_command(&poll_task_id, &workspace, &run_id))
+    let result = tauri::async_runtime::spawn_blocking(move || crate::sandbox::poll_terminal_command(&poll_task_id, &workspace, &run_id))
         .await
-        .map_err(|error| format!("Sandbox terminal poll worker failed: {error}"))?
+        .map_err(|error| format!("Sandbox terminal poll worker failed: {error}"))?;
+    if result.is_err() {
+        let _ = tauri::async_runtime::spawn_blocking({
+            let task_id = task_id.clone();
+            move || crate::sandbox::close_terminal_session(&task_id)
+        }).await;
+    }
+    result
 }
 
 #[tauri::command]
