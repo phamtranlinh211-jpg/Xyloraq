@@ -110,6 +110,9 @@ pub struct AgentRunEvent {
 pub struct AgentRunSnapshot {
     pub id: String,
     pub task_id: String,
+    pub provider: String,
+    pub account_id: String,
+    pub model: String,
     pub status: String,
     pub current_turn: i64,
     pub actions_completed: i64,
@@ -4313,7 +4316,7 @@ pub async fn load_latest_agent_run(
     validate_id(&task_id, "task ID")?;
     let pool = db.pool().await?;
     sqlx::query_as::<_, AgentRunSnapshot>(
-        "SELECT id, task_id, status, current_turn, actions_completed, max_actions, message, updated_at FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, message, updated_at FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
     )
     .bind(task_id)
     .fetch_optional(pool)
