@@ -2257,7 +2257,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   fixture.agentChatPanel += ' Start follow-up in Agent detail.approvals.some((approval) => approval.status === "pending") detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
   const unsafe = [
     ['Stylesheet entrypoint adds an unapproved import', { ...fixture, stylesEntry: fixture.stylesEntry + '\n@import "./unreviewed-feature.css";' }],
-    ['component suite drops Agent Tasks native-runtime guard', { ...fixture, componentTests: fixture.componentTests.replaceAll('test("Agent Tasks requires native runtime before exposing task controls")', '') }],
+    ['component suite drops server-rendered markup coverage', { ...fixture, componentTests: fixture.componentTests.replaceAll('renderToStaticMarkup();', '') }],
     ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replaceAll('test("Skills renders inactive, empty, warning and trust/preview states")', '') }],
     ['component TSX runtime no longer resolves extensionless relative imports', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('specifier.endsWith(".mjs")', 'false') }],
     ['component suite loses search result caps', { ...fixture, componentTests: fixture.componentTests.replaceAll('result.filteredSearchProjects.length, 6', 'result.filteredSearchProjects.length, 5') }],
