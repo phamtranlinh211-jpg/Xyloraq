@@ -758,6 +758,33 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     } finally { setBusy(false); }
   }
 
+  useEffect(() => {
+    if (!detail) return;
+    const restored = detail.toolExecutions
+      .filter((execution) => execution.toolName === "terminal.run_command")
+      .slice(-12)
+      .map((execution) => {
+        let command = "(command details unavailable)";
+        try {
+          const args = JSON.parse(execution.argumentsJson) as Record<string, unknown>;
+          if (typeof args.command === "string") command = args.command;
+        } catch { /* Keep the bounded fallback label. */ }
+        const output = execution.resultJson
+          ? formatExecutionResult(execution.toolName, execution.resultJson)
+          : execution.errorMessage ?? "No terminal output was persisted.";
+        return {
+          id: execution.id,
+          command,
+          status: execution.status,
+          output: output.slice(-120_000),
+        };
+      });
+    setTerminalRuns(restored);
+    setActiveTerminalRun((current) => restored.some((item) => item.id === current)
+      ? current
+      : restored.at(-1)?.id ?? null);
+  }, [detail?.task.id, detail?.toolExecutions]);
+
   async function runSandboxCommand() {
     if (!taskId || !terminalCommand.trim() || terminalBusy) return;
     setTerminalBusy(true);
