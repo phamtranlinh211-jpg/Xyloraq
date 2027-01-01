@@ -1196,11 +1196,11 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
             const item = activeRuns[index];
             const message = errorText(outcome.reason);
             next = next.map((entry) => entry.id === item.id
-              ? { ...entry, status: "error", output: entry.output + "\\n" + message }
+              ? { ...entry, status: "error", output: entry.output + "\n" + message }
               : entry);
             if (item.id === terminalActiveRunId) {
               setTerminalLiveStatus("error");
-              setTerminalLiveOutput((previous) => previous + "\\n" + message);
+              setTerminalLiveOutput((previous) => previous + "\n" + message);
             }
             continue;
           }
