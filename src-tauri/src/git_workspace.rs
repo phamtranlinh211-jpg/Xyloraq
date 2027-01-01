@@ -8,6 +8,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Output},
 };
+use sha2::{Digest, Sha256};
 use tauri::State;
 
 #[derive(Default)]
@@ -85,8 +86,15 @@ fn resolve_repository(path: &str) -> Result<(PathBuf, PathBuf), String> {
     Ok((top, common))
 }
 
-fn worktree_path(common: &Path, task_id: &str) -> PathBuf {
-    common.join("xyloraq-worktrees").join(task_id)
+fn managed_worktree_root(repository: &Path, common: &Path) -> Result<PathBuf, String> {
+    let parent = repository.parent().ok_or_else(|| "Repository root has no parent directory for isolated worktrees.".to_string())?;
+    let identity = common.to_string_lossy();
+    let digest = Sha256::digest(identity.as_bytes());
+    Ok(parent.join(".xyloraq-worktrees").join(format!("{:x}", digest)))
+}
+
+fn worktree_path(root: &Path, task_id: &str) -> PathBuf {
+    root.join(task_id)
 }
 
 #[tauri::command]
@@ -97,16 +105,18 @@ pub(crate) fn git_worktree_create(
 ) -> Result<GitWorktreeRecord, String> {
     validate_task_id(&task_id)?;
     let (repository, common) = resolve_repository(&repository_path)?;
-    let root = common.join("xyloraq-worktrees");
+    let parent = repository.parent().ok_or_else(|| "Repository root has no parent directory.".to_string())?;
+    let root = managed_worktree_root(&repository, &common)?;
     std::fs::create_dir_all(&root)
         .map_err(|error| format!("Could not create task worktree directory: {error}"))?;
-    let root = root
-        .canonicalize()
+    let root = root.canonicalize()
         .map_err(|error| format!("Could not resolve task worktree directory: {error}"))?;
-    if !root.starts_with(&common) {
-        return Err("Task worktree directory escaped Git metadata scope.".into());
+    let parent = parent.canonicalize()
+        .map_err(|error| format!("Could not resolve repository parent: {error}"))?;
+    if !root.starts_with(&parent) || root == repository {
+        return Err("Task worktree directory escaped the repository's parent scope.".into());
     }
-    let path = worktree_path(&common, &task_id);
+    let path = worktree_path(&root, &task_id);
     if path.exists() {
         return Err("A worktree already exists for this task; refusing to reuse it.".into());
     }
@@ -149,14 +159,12 @@ pub(crate) fn git_worktree_status(
     task_id: String,
 ) -> Result<serde_json::Value, String> {
     validate_task_id(&task_id)?;
-    let (_repository, common) = resolve_repository(&repository_path)?;
-    let path = worktree_path(&common, &task_id);
-    let path = path
-        .canonicalize()
-        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
-    let root = common.join("xyloraq-worktrees").canonicalize()
+    let (repository, common) = resolve_repository(&repository_path)?;
+    let root = managed_worktree_root(&repository, &common)?.canonicalize()
         .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
-    if !path.starts_with(root) {
+    let path = worktree_path(&root, &task_id).canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    if !path.starts_with(&root) {
         return Err("Task worktree escaped its managed directory.".into());
     }
     let status = git_text(&path, &["status", "--short", "--branch"])?;
@@ -191,12 +199,12 @@ pub(crate) fn git_worktree_checkout(
     if branch.trim().is_empty() || branch.len() > 240 || branch.starts_with('-') {
         return Err("Branch name is empty, too long or invalid.".into());
     }
-    let (_repository, common) = resolve_repository(&repository_path)?;
-    let path = worktree_path(&common, &task_id).canonicalize()
-        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
-    let root = common.join("xyloraq-worktrees").canonicalize()
+    let (repository, common) = resolve_repository(&repository_path)?;
+    let root = managed_worktree_root(&repository, &common)?.canonicalize()
         .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
-    if !path.starts_with(root) {
+    let path = worktree_path(&root, &task_id).canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    if !path.starts_with(&root) {
         return Err("Task worktree escaped its managed directory.".into());
     }
     let checked = run_git(&path, &["check-ref-format", "--branch", &branch])?;
@@ -251,12 +259,12 @@ pub(crate) fn git_worktree_merge_preview(
     if source_branch.trim().is_empty() || source_branch.len() > 240 || source_branch.starts_with('-') {
         return Err("Source branch name is invalid.".into());
     }
-    let (_repository, common) = resolve_repository(&repository_path)?;
-    let path = worktree_path(&common, &task_id).canonicalize()
-        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
-    let root = common.join("xyloraq-worktrees").canonicalize()
+    let (repository, common) = resolve_repository(&repository_path)?;
+    let root = managed_worktree_root(&repository, &common)?.canonicalize()
         .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
-    if !path.starts_with(root) {
+    let path = worktree_path(&root, &task_id).canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    if !path.starts_with(&root) {
         return Err("Task worktree escaped its managed directory.".into());
     }
     let checked = run_git(&path, &["check-ref-format", "--branch", &source_branch])?;
@@ -291,12 +299,11 @@ pub(crate) fn git_worktree_remove(
 ) -> Result<(), String> {
     validate_task_id(&task_id)?;
     let (repository, common) = resolve_repository(&repository_path)?;
-    let path = worktree_path(&common, &task_id)
-        .canonicalize()
-        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
-    let root = common.join("xyloraq-worktrees").canonicalize()
+    let root = managed_worktree_root(&repository, &common)?.canonicalize()
         .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
-    if !path.starts_with(root) {
+    let path = worktree_path(&root, &task_id).canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    if !path.starts_with(&root) {
         return Err("Task worktree escaped its managed directory.".into());
     }
     if !force {
