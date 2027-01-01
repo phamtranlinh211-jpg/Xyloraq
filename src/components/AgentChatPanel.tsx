@@ -245,6 +245,14 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [terminalRuns, setTerminalRuns] = useState<Array<{ id: string; command: string; status: string; output: string }>>([]);
   const [activeTerminalRun, setActiveTerminalRun] = useState<string | null>(null);
   const [terminalBusy, setTerminalBusy] = useState(false);
+  const [terminalSessionId, setTerminalSessionId] = useState<string | null>(null);
+  const [terminalSessionBusy, setTerminalSessionBusy] = useState(false);
+  const [terminalActiveRunId, setTerminalActiveRunId] = useState<string | null>(null);
+  const [terminalActiveCommand, setTerminalActiveCommand] = useState("");
+  const [terminalLiveOutput, setTerminalLiveOutput] = useState("");
+  const [terminalLiveStatus, setTerminalLiveStatus] = useState("idle");
+  const [terminalCurrentDirectory, setTerminalCurrentDirectory] = useState("");
+  const terminalTaskRef = useRef<string | null>(null);
   const [gitRepositoryPath, setGitRepositoryPath] = useState(projectRootPath ?? "");
   const [gitWorktree, setGitWorktree] = useState<{ path: string; branch: string; branches: string[]; status: string; diffStat: string; aheadBehind: { behind: number; ahead: number } | null } | null>(null);
   const [gitWorktreeDiff, setGitWorktreeDiff] = useState("");
@@ -358,8 +366,20 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     setExplorerEntries([]);
     setExplorerFile(null);
     setExplorerDraft("");
+    const previousTerminalTask = terminalTaskRef.current;
+    if (previousTerminalTask && previousTerminalTask !== taskId) {
+      void invokeTyped(invoke, "sandbox_terminal_close", { taskId: previousTerminalTask }).catch(() => undefined);
+    }
+    terminalTaskRef.current = taskId;
     setTerminalRuns([]);
     setActiveTerminalRun(null);
+    setTerminalSessionId(null);
+    setTerminalSessionBusy(false);
+    setTerminalActiveRunId(null);
+    setTerminalActiveCommand("");
+    setTerminalLiveOutput("");
+    setTerminalLiveStatus("idle");
+    setTerminalCurrentDirectory("");
     setScreenScanConsent(false);
     setScreenPreview(null);
     setScreenDimensions(null);
@@ -878,6 +898,116 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       ? current
       : restored[restored.length - 1]?.id ?? null);
   }, [detail?.task.id, detail?.toolExecutions]);
+
+  async function openPersistentTerminal() {
+    if (!taskId || terminalSessionBusy || terminalSessionId) return;
+    setTerminalSessionBusy(true);
+    try {
+      const session = await invokeTyped(invoke, "sandbox_terminal_start", { taskId });
+      setTerminalSessionId(session.sessionId);
+      setTerminalCurrentDirectory(session.workspace);
+      setTerminalLiveStatus("ready");
+      onToast("Persistent Windows Sandbox terminal is ready for this task.");
+    } catch (error) {
+      onToast("Could not open persistent Sandbox terminal: " + errorText(error));
+    } finally { setTerminalSessionBusy(false); }
+  }
+
+  async function runPersistentTerminalCommand() {
+    if (!taskId || !terminalCommand.trim() || terminalSessionBusy || terminalActiveRunId) return;
+    setTerminalSessionBusy(true);
+    try {
+      let sessionId = terminalSessionId;
+      if (!sessionId) {
+        const session = await invokeTyped(invoke, "sandbox_terminal_start", { taskId });
+        sessionId = session.sessionId;
+        setTerminalSessionId(sessionId);
+        setTerminalCurrentDirectory(session.workspace);
+      }
+      const result = await invokeTyped(invoke, "sandbox_terminal_run", {
+        taskId,
+        command: terminalCommand.trim(),
+        timeoutSeconds: 600,
+      });
+      setTerminalActiveRunId(result.runId);
+      setTerminalActiveCommand(terminalCommand.trim());
+      setTerminalLiveOutput("");
+      setTerminalLiveStatus("running");
+      setTerminalCommand("");
+    } catch (error) {
+      onToast("Could not run command in persistent Sandbox terminal: " + errorText(error));
+      setTerminalSessionBusy(false);
+    }
+  }
+
+  async function stopPersistentTerminalCommand() {
+    if (!taskId || !terminalActiveRunId) return;
+    try {
+      await invokeTyped(invoke, "sandbox_terminal_stop", { taskId, runId: terminalActiveRunId });
+      onToast("Stop sent to the isolated terminal process.");
+    } catch (error) {
+      onToast("Could not stop isolated terminal process: " + errorText(error));
+    }
+  }
+
+  async function closePersistentTerminal() {
+    if (!taskId || !terminalSessionId) return;
+    setTerminalSessionBusy(true);
+    try {
+      await invokeTyped(invoke, "sandbox_terminal_close", { taskId });
+      setTerminalSessionId(null);
+      setTerminalActiveRunId(null);
+      setTerminalSessionBusy(false);
+      setTerminalLiveStatus("closed");
+      onToast("Persistent Sandbox terminal closed and its guest session was destroyed.");
+    } catch (error) {
+      onToast("Could not close persistent Sandbox terminal: " + errorText(error));
+      setTerminalSessionBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!taskId || !terminalActiveRunId) return;
+    let disposed = false;
+    let inFlight = false;
+    const runId = terminalActiveRunId;
+    const poll = async () => {
+      if (disposed || inFlight) return;
+      inFlight = true;
+      try {
+        const result = await invokeTyped(invoke, "sandbox_terminal_poll", { taskId, runId });
+        if (disposed) return;
+        const output = [result.stdout, result.stderr ? "STDERR:\\n" + result.stderr : ""].filter(Boolean).join("\\n");
+        setTerminalLiveOutput(output.slice(-120000));
+        setTerminalLiveStatus(result.status);
+        if (result.currentDirectory) setTerminalCurrentDirectory(result.currentDirectory);
+        if (result.status !== "running") {
+          setTerminalRuns((previous) => [...previous.filter((item) => item.id !== runId), {
+            id: runId,
+            command: terminalActiveCommand,
+            status: result.status,
+            output: output.slice(-120000) || "(no output)",
+          }].slice(-12));
+          setActiveTerminalRun(runId);
+          setTerminalActiveRunId(null);
+          setTerminalSessionBusy(false);
+          if (result.timedOut) onToast("Persistent Sandbox command reached its time limit and was terminated.");
+          else if (result.truncated) onToast("Persistent Sandbox command output reached the safety limit.");
+          await refresh(taskId).catch(() => undefined);
+        }
+      } catch (error) {
+        if (!disposed) {
+          setTerminalLiveStatus("error");
+          setTerminalLiveOutput((previous) => previous + "\\n" + errorText(error));
+          setTerminalActiveRunId(null);
+          setTerminalSessionBusy(false);
+        }
+      } finally { inFlight = false; }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 500);
+    return () => { disposed = true; window.clearInterval(timer); };
+  }, [taskId, terminalActiveRunId, terminalActiveCommand, onToast]);
 
   async function runSandboxCommand() {
     if (!taskId || !terminalCommand.trim() || terminalBusy) return;
