@@ -21,7 +21,7 @@ use std::collections::{HashMap, HashSet};
 const MAX_OUTPUT_BYTES: u64 = 1_500_000;
 const MAX_TREE_ENTRIES: usize = 250_000;
 const MAX_TREE_DEPTH: usize = 64;
-const MAX_MAPPED_TOOL_DIRS: usize = 16;
+const MAX_MAPPED_TOOL_DIRS: usize = 8;
 
 #[cfg(windows)]
 static ACTIVE_SANDBOXES: OnceLock<Mutex<HashMap<String, Arc<Mutex<Child>>>>> = OnceLock::new();
@@ -57,7 +57,9 @@ fn is_sensitive_workspace_entry(name: &str) -> bool {
         name.as_str(),
         ".env" | ".npmrc" | ".pypirc" | ".netrc" | ".git-credentials"
             | "credentials" | "credentials.json" | "secrets" | ".ssh"
-            | ".aws" | ".azure" | ".kube" | "nuget.config"
+            | ".aws" | ".azure" | ".kube" | ".docker" | "nuget.config"
+            | "id_rsa" | "id_ed25519" | "id_ecdsa" | "id_dsa"
+            | "service-account.json" | "serviceaccount.json" | "secrets.json"
     ) {
         return true;
     }
@@ -68,7 +70,7 @@ fn is_sensitive_workspace_entry(name: &str) -> bool {
     {
         return true;
     }
-    [".pem", ".key", ".p12", ".pfx", ".jks", ".kdbx", ".tfstate"]
+    [".pem", ".key", ".p8", ".ppk", ".p12", ".pfx", ".jks", ".kdbx", ".tfstate", ".tfvars"]
         .iter()
         .any(|suffix| name.ends_with(suffix))
 }
