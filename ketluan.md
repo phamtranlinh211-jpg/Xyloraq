@@ -3589,7 +3589,7 @@ The P6 source implementation has been completed on `feature/agent-file-operation
 - Schema 0017 persists parent outcome summaries. A model-assisted synthesis is allowed only after every child reaches a terminal state; it treats child records as untrusted evidence and separates completed work, failed/cancelled work, blockers and next steps.
 - The parent can review each child's worktree and use the existing stale-safe merge preview/apply flow. Child cancellation remains scoped to descendants and does not cancel unrelated tasks.
 
-**Status distinction:** P6 is source-implemented, not yet runtime-accepted. GitHub Actions and the final Windows acceptance are still required. Parent task decomposition remains a Chat-created child-task workflow; fully autonomous model-generated decomposition is not claimed.
+**Status distinction:** P6 is source-implemented, not yet runtime-accepted. GitHub Actions and the final Windows acceptance are still required. Parent task decomposition is now model-assisted through an explicit Chat action. It generates a bounded child plan, validates dependency indices to prevent cycles, creates child tasks and binds separate worktrees before enabling the parent scheduler. The action is user-triggered; no silent child creation or execution occurs.
 
 P5 concurrent foreground process multiplexing is now source-implemented for up to four processes in one persistent Sandbox terminal session; Windows runtime acceptance remains deferred to Final. The live local-app browser and remote workspace/SSH remain assigned to P7.
 
