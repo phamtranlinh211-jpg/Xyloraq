@@ -965,6 +965,30 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   }
 
   useEffect(() => {
+    if (!taskId || !terminalSessionId) return;
+    let disposed = false;
+    let inFlight = false;
+    const validate = async () => {
+      if (disposed || inFlight) return;
+      inFlight = true;
+      try {
+        await invokeTyped(invoke, "sandbox_terminal_validate", { taskId });
+      } catch (error) {
+        if (!disposed) {
+          setTerminalSessionId(null);
+          setTerminalActiveRunId(null);
+          setTerminalSessionBusy(false);
+          setTerminalLiveStatus("closed");
+          onToast("Persistent terminal closed because its task workspace is no longer valid: " + errorText(error));
+        }
+      } finally { inFlight = false; }
+    };
+    void validate();
+    const timer = window.setInterval(() => void validate(), 2000);
+    return () => { disposed = true; window.clearInterval(timer); };
+  }, [taskId, terminalSessionId, onToast]);
+
+  useEffect(() => {
     if (!taskId || !terminalActiveRunId) return;
     let disposed = false;
     let inFlight = false;
