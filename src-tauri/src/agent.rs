@@ -4895,6 +4895,7 @@ pub(crate) async fn run_agent_batch(
                 initial_turn,
                 initial_actions_completed,
                 &error,
+                MAX_AGENT_ACTIONS_PER_RUN,
             );
             manager.remove(&task_id, &run_id);
             return;
@@ -5216,6 +5217,7 @@ pub(crate) async fn run_agent_batch(
         event_turn,
         event_actions,
         event_message,
+        max_actions,
     );
     manager.remove(&task_id, &run_id);
 }
