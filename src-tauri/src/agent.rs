@@ -134,6 +134,7 @@ pub(crate) struct AgentRunResumeRecord {
     pub current_turn: i64,
     pub actions_completed: i64,
     pub max_actions: i64,
+    pub max_duration_ms: i64,
 }
 
 fn now_ms() -> i64 {
@@ -4620,7 +4621,7 @@ pub(crate) async fn prepare_agent_run_resume(
     let mut transaction = pool.begin().await.map_err(db_error)?;
 
     let run = sqlx::query_as::<_, AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions FROM agent_runs WHERE id = ?",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms FROM agent_runs WHERE id = ?",
     )
     .bind(run_id)
     .fetch_optional(&mut *transaction)
