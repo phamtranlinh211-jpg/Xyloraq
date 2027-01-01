@@ -65,6 +65,36 @@ function formatApprovalDetails(toolName: string, argumentsJson: string): string 
   }
 }
 
+function taskArtifactSummary(detail: AgentTaskDetail | null): Array<{ path: string; action: string; status: string }> {
+  if (!detail) return [];
+  const artifacts = new Map<string, { path: string; action: string; status: string }>();
+  for (const execution of detail.toolExecutions) {
+    if (!["workspace.create_file", "workspace.update_file", "workspace.move_entry", "workspace.delete_entry", "workspace.restore_entry"].includes(execution.toolName)) continue;
+    let args: Record<string, unknown>;
+    try { args = JSON.parse(execution.argumentsJson) as Record<string, unknown>; }
+    catch { continue; }
+    const path = typeof args.path === "string"
+      ? args.path
+      : typeof args.destination === "string"
+        ? args.destination
+        : typeof args.to === "string"
+          ? args.to
+          : "";
+    if (!path) continue;
+    const action = execution.toolName.replace("workspace.", "").replaceAll("_", " ");
+    artifacts.set(path, { path, action, status: execution.status });
+  }
+  return [...artifacts.values()].slice(-100);
+}
+
+function buildSandboxedHtmlPreview(source: string): string {
+  const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; font-src data:; script-src \'none\'; connect-src \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">';
+  if (/<head\\b[^>]*>/i.test(source)) {
+    return source.replace(/<head\\b[^>]*>/i, (head) => head + policy);
+  }
+  return `<!doctype html><html><head>${policy}</head><body>${source}</body></html>`;
+}
+
 function formatBoundedFileDiff(before: string, after: string): string {
   const oldLines = before.split(/\r?\n/).slice(0, 1000);
   const newLines = after.split(/\r?\n/).slice(0, 1000);
@@ -1215,7 +1245,13 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(".")}>Open project root</button><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(explorerPath)}>Refresh folder</button><button type="button" disabled={explorerBusy || explorerPath === "."} onClick={() => void browseWorkspace(explorerPath.includes("/") ? explorerPath.slice(0, explorerPath.lastIndexOf("/")) : ".")}>Up one folder</button></div><details className="agent-chat-new-file"><summary>New file · approval required</summary><input value={newFileName} onChange={(event) => setNewFileName(event.target.value)} placeholder="relative-file-name.txt" disabled={explorerBusy} /><textarea value={newFileContent} onChange={(event) => setNewFileContent(event.target.value)} rows={4} placeholder="New file content..." disabled={explorerBusy} /><button type="button" disabled={explorerBusy || !newFileName.trim() || newFileContent.length > 262144} onClick={() => void proposeWorkspaceFileCreate()}>Prepare file creation</button></details>
           {!projectRootPath && <small>Select a project to browse its files. File access follows the project read permission.</small>}
           {explorerEntries.map((entry) => <div key={entry.relativePath} className="agent-chat-file-entry"><button type="button" disabled={explorerBusy} onClick={() => entry.kind === "directory" ? void browseWorkspace(entry.relativePath) : entry.kind === "file" ? void openWorkspaceFile(entry.relativePath) : undefined}>{entry.kind === "directory" ? "📁" : "📄"} {entry.name}</button><small>{entry.kind}{entry.sizeBytes !== null ? ` · ${entry.sizeBytes.toLocaleString()} bytes` : ""}</small></div>)}
-          {explorerFile && <details open className="agent-chat-file-preview"><summary>{explorerFile.path} · SHA-256 {explorerFile.sha256.slice(0, 12)}</summary><textarea value={explorerDraft} onChange={(event) => setExplorerDraft(event.target.value)} rows={14} spellCheck={false} disabled={explorerBusy || explorerFile.content.length > 100000} /><div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || explorerDraft === explorerFile.content || explorerDraft.length > 524288} onClick={() => void proposeWorkspaceFileSave()}>Prepare save · approval required</button><button type="button" disabled={explorerBusy} onClick={() => void openWorkspaceFile(explorerFile.path)}>Discard edits / reload</button><button type="button" disabled={explorerBusy} onClick={() => void proposeWorkspaceFileDelete()}>Move to recovery bin</button></div><small>SHA-256 {explorerFile.sha256}. Saving checks this exact version and requires explicit approval; files over 100 KB are preview-only.</small></details>}
+          {explorerFile && <details open className="agent-chat-file-preview"><summary>{explorerFile.path} · SHA-256 {explorerFile.sha256.slice(0, 12)}</summary><textarea value={explorerDraft} onChange={(event) => setExplorerDraft(event.target.value)} rows={14} spellCheck={false} disabled={explorerBusy || explorerFile.content.length > 100000} /><div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || explorerDraft === explorerFile.content || explorerDraft.length > 524288} onClick={() => void proposeWorkspaceFileSave()}>Prepare save · approval required</button><button type="button" disabled={explorerBusy} onClick={() => void openWorkspaceFile(explorerFile.path)}>Discard edits / reload</button><button type="button" disabled={explorerBusy} onClick={() => void proposeWorkspaceFileDelete()}>Move to recovery bin</button></div><small>SHA-256 {explorerFile.sha256}. Saving checks this exact version and requires explicit approval; files over 100 KB are preview-only.</small>{/\\.(html?|HTML?)$/.test(explorerFile.path) && <details className="agent-chat-html-preview"><summary>Isolated static HTML preview · scripts and network disabled</summary><iframe title={`Static preview of ${explorerFile.path}`} sandbox="" srcDoc={buildSandboxedHtmlPreview(explorerDraft)} style={{ width: "100%", minHeight: 360, border: "1px solid var(--border)" }} /></details>}</details>}
+        </section>
+        <section className="agent-chat-task-artifacts" aria-label="Task artifact summary">
+          <div className="agent-chat-isolated-vm-heading"><strong>Task artifacts</strong><span>{taskArtifactSummary(detail).length} file change(s)</span></div>
+          {taskArtifactSummary(detail).length > 0
+            ? <ul>{taskArtifactSummary(detail).map((artifact, index) => <li key={`${artifact.path}:${index}`}><code>{artifact.path}</code><small>{artifact.action} · {artifact.status}</small></li>)}</ul>
+            : <small>No file changes have been recorded for this task yet.</small>}
         </section>
         <section className="agent-chat-git-worktree" aria-label="Task Git worktree">
           <div className="agent-chat-isolated-vm-heading"><strong><FolderGit2 size={15} /> Task Git worktree</strong><span>{gitWorktree?.branch ?? "Not created"}</span></div>
