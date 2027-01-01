@@ -224,7 +224,9 @@ async fn record_agent_usage(
         return Err("AGENT_BUDGET_LIMIT: A cost ceiling was configured, but this provider/model supplied neither a reported cost nor usable model pricing. No tool action was executed.".to_string());
     }
     let next_cost = used_cost.saturating_add(added_cost.unwrap_or(0));
-    let usage_status = if estimated {
+    let usage_status = if previous_usage_status == "partial" {
+        "partial"
+    } else if estimated || previous_usage_status == "estimated" {
         "estimated"
     } else if added_cost.is_some() {
         "measured"
@@ -250,13 +252,6 @@ async fn record_agent_usage(
     }
     if max_cost > 0 && next_cost > max_cost {
         return Err(format!("AGENT_BUDGET_LIMIT: The configured cost budget of {max_cost} micro-USD was exceeded ({next_cost} micro-USD). No tool action was executed."));
-    }
-    if previous_usage_status == "estimated" && !estimated {
-        sqlx::query("UPDATE agent_runs SET usage_status = 'estimated' WHERE id = ? AND status = 'running'")
-            .bind(run_id)
-            .execute(pool)
-            .await
-            .map_err(db_error)?;
     }
     Ok(())
 }
