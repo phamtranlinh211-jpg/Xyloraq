@@ -1315,6 +1315,9 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && pluginsPanel.includes('className="extension-subsection-heading"')
     && secondaryPage.includes('className="section-toolbar"'),
     'Shared Section, Tasks, Extensions and Terminal toolbars must wrap their action groups instead of forcing horizontal overflow.');
+  requireCheck(terminalWorkspace.includes('TERMINAL_PANEL_HEIGHT_KEY')
+    && terminalWorkspace.includes('window.localStorage.setItem(TERMINAL_PANEL_HEIGHT_KEY, String(terminalPanelHeight))'),
+    'Terminal panel height must persist across sessions.');
   const filledDangerRules = [...styles.matchAll(/\.danger-button\s*\{([^}]*)\}/g)].map((match) => match[1]);
   requireCheck(filledDangerRules.some((rule) =>
     rule.includes('background: var(--action-stop-bg);')
