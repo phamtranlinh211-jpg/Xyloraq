@@ -3608,3 +3608,6 @@ P5 local Developer Workspace source implementation now includes bounded multi-pr
 - The Sandbox still has networking and clipboard disabled, maps only the permission-checked task worktree and bridge, enforces per-process timeout/output limits, and closes the whole session when the task ends or is cancelled.
 
 **Status distinction:** P5 and P6 are source-implemented. Windows-native behavior and the final integrated acceptance run are not yet certified. Remote workspace/SSH and the live local-app browser are deferred to P7.
+
+
+**Scheduler continuation:** after the user starts the parent scheduler once, it remains active across dependency waves. As child statuses refresh, newly ready downstream children are planned and started automatically in parallel. Failed/cancelled prerequisites stop the scheduler and surface the blocked dependency rather than repeatedly retrying it.
