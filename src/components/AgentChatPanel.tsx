@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Check, CircleStop, LoaderCircle, Play, ScanEye, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, CircleStop, GitBranch, FolderGit2, LoaderCircle, Play, ScanEye, ShieldAlert, ShieldCheck } from "lucide-react";
 import { invokeTyped } from "../lib/tauriCommands";
 import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/agentTypes";
 import { errorText } from "../lib/errorText";
@@ -170,6 +170,10 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [aiFocus, setAiFocus] = useState<{ name: string; controlType: string; left: number; top: number; right: number; bottom: number } | null>(null);
   const [screenScanConsent, setScreenScanConsent] = useState(false);
   const [terminalOutput, setTerminalOutput] = useState("");
+  const [gitRepositoryPath, setGitRepositoryPath] = useState("");
+  const [gitWorktree, setGitWorktree] = useState<{ path: string; branch: string; branches: string[]; status: string; diffStat: string; aheadBehind: { behind: number; ahead: number } | null } | null>(null);
+  const [gitWorktreeDiff, setGitWorktreeDiff] = useState("");
+  const [gitBusy, setGitBusy] = useState(false);
   const [vmExecutablePath, setVmExecutablePath] = useState("");
   const [vmDiskImagePath, setVmDiskImagePath] = useState("");
   const [vmFirmwarePath, setVmFirmwarePath] = useState("");
@@ -553,6 +557,45 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     } finally { setBusy(false); }
   }
 
+  async function createTaskWorktree() {
+    if (!taskId || !gitRepositoryPath.trim() || gitBusy) return;
+    setGitBusy(true);
+    try {
+      const result = await invokeTyped(invoke, "git_worktree_create", { repositoryPath: gitRepositoryPath.trim(), taskId });
+      setGitWorktree({ path: result.path, branch: result.branch, branches: [result.branch], status: "## " + result.branch, diffStat: "", aheadBehind: null });
+      setGitWorktreeDiff("");
+      onToast("Created isolated task worktree: " + result.branch);
+    } catch (error) { onToast("Could not create task worktree: " + errorText(error)); }
+    finally { setGitBusy(false); }
+  }
+
+  async function refreshTaskWorktree() {
+    if (!taskId || !gitRepositoryPath.trim() || gitBusy) return;
+    setGitBusy(true);
+    try {
+      const [status, diff] = await Promise.all([
+        invokeTyped(invoke, "git_worktree_status", { repositoryPath: gitRepositoryPath.trim(), taskId }),
+        invokeTyped(invoke, "git_worktree_diff", { repositoryPath: gitRepositoryPath.trim(), taskId }),
+      ]);
+      setGitWorktree(status);
+      setGitWorktreeDiff(diff);
+    } catch (error) { onToast("Could not inspect task worktree: " + errorText(error)); }
+    finally { setGitBusy(false); }
+  }
+
+  async function removeTaskWorktree() {
+    if (!taskId || !gitRepositoryPath.trim() || gitBusy) return;
+    if (!window.confirm("Remove this task worktree? Dirty worktrees are refused unless force is explicitly enabled.")) return;
+    setGitBusy(true);
+    try {
+      await invokeTyped(invoke, "git_worktree_remove", { repositoryPath: gitRepositoryPath.trim(), taskId, force: false });
+      setGitWorktree(null);
+      setGitWorktreeDiff("");
+      onToast("Removed clean task worktree.");
+    } catch (error) { onToast("Could not remove task worktree: " + errorText(error)); }
+    finally { setGitBusy(false); }
+  }
+
   async function emergencyStopDesktop() {
     if (!taskId || emergencyStopping || !runtimeReady) return;
     setEmergencyStopping(true);
@@ -673,6 +716,17 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
           <div><button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, true, approval.toolExecutionId)}>Approve</button>
             <button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, false, approval.toolExecutionId)}>Reject</button></div>
         </div>)}
+        <section className="agent-chat-git-worktree" aria-label="Task Git worktree">
+          <div className="agent-chat-isolated-vm-heading"><strong><FolderGit2 size={15} /> Task Git worktree</strong><span>{gitWorktree?.branch ?? "Not created"}</span></div>
+          <p>Creates a separate Git worktree under the repository metadata directory. It does not alter the original working tree. Dirty worktrees cannot be removed through this panel.</p>
+          <label>Git repository path<input value={gitRepositoryPath} onChange={(event) => setGitRepositoryPath(event.target.value)} placeholder="D:\Projects\your-repository" disabled={gitBusy} /></label>
+          <div className="agent-chat-isolated-vm-actions">
+            <button type="button" disabled={gitBusy || !gitRepositoryPath.trim()} onClick={() => void createTaskWorktree()}><GitBranch size={14} /> Create task worktree</button>
+            <button type="button" disabled={gitBusy || !gitRepositoryPath.trim()} onClick={() => void refreshTaskWorktree()}>Refresh status &amp; diff</button>
+            <button type="button" disabled={gitBusy || !gitWorktree} onClick={() => void removeTaskWorktree()}>Remove clean worktree</button>
+          </div>
+          {gitWorktree && <div className="agent-chat-git-worktree-details"><small>{gitWorktree.path}</small><small>Branches: {gitWorktree.branches.join(", ") || "none"}{gitWorktree.aheadBehind ? ` · ahead ${gitWorktree.aheadBehind.ahead} / behind ${gitWorktree.aheadBehind.behind}` : ""}</small><pre>{gitWorktree.status || "Working tree clean"}{gitWorktree.diffStat ? "\n\n" + gitWorktree.diffStat : ""}</pre>{gitWorktreeDiff && <details><summary>Review unstaged diff</summary><pre>{gitWorktreeDiff.slice(0, 40000)}</pre></details>}</div>}
+        </section>
         <div className="agent-chat-isolated-vm">
           <div className="agent-chat-isolated-vm-heading">
             <strong>Isolated VM desktop</strong>
