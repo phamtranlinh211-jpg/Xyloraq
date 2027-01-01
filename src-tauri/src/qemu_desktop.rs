@@ -327,9 +327,9 @@ impl QmpSession {
             .arg("-chardev")
             .arg(format!("socket,id=xyloraq-qga,host=127.0.0.1,port={guest_agent_port},server=off,wait=off"))
             .arg("-device")
-            .arg("virtio-serial")
+            .arg("virtio-serial-pci,id=xyloraq-serial")
             .arg("-device")
-            .arg("virtserialport,chardev=xyloraq-qga,name=org.qemu.guest_agent.0");
+            .arg("virtserialport,chardev=xyloraq-qga,name=org.qemu.guest_agent.0,bus=xyloraq-serial.0");
         if !config.persist_disk {
             command.arg("-snapshot");
         }
