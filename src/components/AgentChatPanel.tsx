@@ -417,8 +417,12 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       return prerequisites.every((edge) => taskGraph.nodes.find((candidate) => candidate.id === edge.dependsOnTaskId)?.status === "completed");
     });
     if (ready.length === 0) {
-      if (children.length > 0 && children.every((node) => ["completed", "failed", "cancelled"].includes(node.status))) {
+      const blocked = children.some((node) => ["queued", "ready"].includes(node.status)
+        && taskGraph.dependencies.filter((edge) => edge.taskId === node.id)
+          .some((edge) => ["failed", "cancelled"].includes(taskGraph.nodes.find((candidate) => candidate.id === edge.dependsOnTaskId)?.status ?? "")));
+      if (blocked || (children.length > 0 && children.every((node) => ["completed", "failed", "cancelled"].includes(node.status)))) {
         setChildSchedulerActive(false);
+        if (blocked && !quiet) onToast("Some child Agents are blocked because a prerequisite failed or was cancelled. Review the dependency graph before restarting the scheduler.");
       } else if (!quiet) {
         onToast("No child Agent is currently ready. The parent scheduler will continue when prerequisites finish.");
       }
