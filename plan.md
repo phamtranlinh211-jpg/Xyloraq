@@ -186,7 +186,7 @@ P5 implementation progress (not complete):
 - Native task-owned Git worktrees are created in a hashed sibling directory outside the project tree and Git metadata; IDs, canonical paths, branch identity and repository identity are validated.
 - Tauri commands expose create/status/diff/remove, safe local branch checkout and non-mutating merge-tree conflict preview. Dirty worktrees are not removed by the Chat UI.
 - A task can explicitly bind its worktree as its Agent workspace before tool execution. Binding creates a scoped read/write grant and updates the task's workspace_scope_id atomically; it is refused after tool history exists or if the task/project/repository/branch identity does not match.
-- Agent Chat exposes selected-project file browsing, bounded UTF-8 editor/preview, hash-guarded save proposals requiring explicit approval, task Git status/branch/diff/merge review and workspace binding.
+- Agent Chat exposes selected-project file browsing, bounded UTF-8 editor/preview, hash-guarded save proposals, new-file creation and recoverable deletion—all requiring explicit approval—plus task Git status/branch/diff/merge review and workspace binding.
 - Git diff preserves exact whitespace and includes staged changes; output is bounded. Worktree status includes branch inventory and upstream divergence.
 - Added task-scoped Windows Sandbox command history tabs and exposed terminal.run_command in the permission-filtered Agent catalog; higher-risk commands require explicit approval.
 - Still open: automatic worktree creation and cleanup tied to task lifecycle; true interactive terminal tabs/process panels (host PTY remains intentionally disabled); persistent local build/run preview/browser and richer artifact workflow.
