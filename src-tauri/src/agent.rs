@@ -5530,6 +5530,20 @@ pub(crate) async fn run_agent_batch(
             final_message = "The Agent returned a tool decision without a durable proposal. No action was executed.".to_string();
             break;
         }
+        if max_duration_ms > 0
+            && now_ms().saturating_sub(run_started_at).max(0) >= max_duration_ms
+        {
+            let reason = "The configured Agent wall-clock budget expired before the proposed tool action began; the unstarted proposal was cancelled.".to_string();
+            if let Err(error) = cancel_unstarted_agent_batch_proposals(pool, &proposals, &reason).await {
+                final_status = "failed".to_string();
+                final_message = format!("{reason} The runtime could not safely cancel the proposal: {error}");
+            } else {
+                final_status = "limit_reached".to_string();
+                final_message = reason;
+            }
+            break;
+        }
+
         let remaining_actions = max_actions.saturating_sub(actions_completed).max(0) as usize;
         if proposals.len() > remaining_actions {
             let reason = format!("The Agent action budget has only {remaining_actions} actions remaining; this unstarted batch was cancelled.");
