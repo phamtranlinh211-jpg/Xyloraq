@@ -3,6 +3,7 @@ mod computer;
 mod credentials;
 mod devtools;
 mod diagnostics;
+mod git_workspace;
 mod mcp;
 mod mouse_runtime;
 mod providers;
@@ -1388,6 +1389,7 @@ pub fn run() {
         .manage(agent::AgentRunManager::default())
         .manage(computer::ComputerState::default())
         .manage(qemu_desktop::QemuDesktopState::default())
+        .manage(git_workspace::GitWorkspaceState::default())
         .manage(terminal::TerminalState::default())
         .manage(devtools::DeveloperState::default())
         .manage(mcp::McpState::default())
@@ -1454,6 +1456,10 @@ pub fn run() {
             qemu_desktop::computer_vm_capture,
             qemu_desktop::computer_vm_stop,
             qemu_desktop::computer_vm_status,
+            git_workspace::git_worktree_create,
+            git_workspace::git_worktree_status,
+            git_workspace::git_worktree_diff,
+            git_workspace::git_worktree_remove,
             list_provider_accounts,
             save_provider_account,
             remove_provider_account,
