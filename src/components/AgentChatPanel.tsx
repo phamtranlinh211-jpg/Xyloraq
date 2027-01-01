@@ -682,7 +682,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
           <label>QEMU executable path<input value={vmExecutablePath} onChange={(event) => setVmExecutablePath(event.target.value)} placeholder="C:\\Program Files\\qemu\\qemu-system-x86_64.exe" disabled={vmRunning || vmBusy} /></label>
           <label>Prepared QCOW2 guest disk<input value={vmDiskImagePath} onChange={(event) => setVmDiskImagePath(event.target.value)} placeholder="D:\VMs\Windows-guest.qcow2" disabled={vmRunning || vmBusy} /></label>
           <label>Optional UEFI firmware (OVMF)<input value={vmFirmwarePath} onChange={(event) => setVmFirmwarePath(event.target.value)} placeholder="C:\Program Files\qemu\share\edk2-x86_64-code.fd" disabled={vmRunning || vmBusy} /></label>
-          <div className="agent-chat-vm-persistence"><input type="checkbox" checked={vmPersistDisk} onChange={(event) => setVmPersistDisk(event.target.checked)} disabled={vmRunning || vmBusy} /> Keep guest disk changes after VM stops (persistent QCOW2)</label>
+          <label className="agent-chat-vm-persistence"><input type="checkbox" checked={vmPersistDisk} onChange={(event) => setVmPersistDisk(event.target.checked)} disabled={vmRunning || vmBusy} /> Keep guest disk changes after VM stops (persistent QCOW2)</label>
           <div className="agent-chat-isolated-vm-actions">
             {!vmRunning
               ? <button type="button" disabled={vmBusy || disabled} onClick={() => void startIsolatedVm()}>{vmBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />} Start isolated VM</button>
