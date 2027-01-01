@@ -206,6 +206,165 @@ pub struct WorkspaceFolder {
     pub folder_name: String,
 }
 
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceScope {
+    pub id: String,
+    pub project_id: String,
+    pub canonical_path: String,
+    pub display_name: String,
+    pub read_access: bool,
+    pub write_access: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub revoked_at: Option<i64>,
+}
+
+#[tauri::command]
+pub async fn list_workspace_scopes(
+    db: State<'_, DatabaseState>,
+    project_id: String,
+) -> Result<Vec<WorkspaceScope>, String> {
+    if project_id.is_empty() || project_id.len() > 80 {
+        return Err("Invalid project ID.".to_string());
+    }
+    sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE project_id = ? ORDER BY revoked_at IS NULL DESC, updated_at DESC LIMIT 100",
+    )
+    .bind(project_id)
+    .fetch_all(db.pool().await?)
+    .await
+    .map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn choose_and_grant_workspace_scope(
+    db: State<'_, DatabaseState>,
+    project_id: String,
+    read_access: bool,
+    write_access: bool,
+) -> Result<Option<WorkspaceScope>, String> {
+    if project_id.is_empty() || project_id.len() > 80 {
+        return Err("Invalid project ID.".to_string());
+    }
+    let pool = db.pool().await?;
+    let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM projects WHERE id = ?")
+        .bind(&project_id)
+        .fetch_one(pool)
+        .await
+        .map_err(db_error)?;
+    if exists != 1 {
+        return Err("Project not found.".to_string());
+    }
+
+    let selected = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Grant Xyloraq Agent access to a folder")
+            .pick_folder()
+    })
+    .await
+    .map_err(|error| format!("Folder picker failed: {error}"))?;
+    let Some(selected) = selected else {
+        return Ok(None);
+    };
+    let canonical = selected
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve the selected folder: {error}"))?;
+    if !canonical.is_dir() {
+        return Err("The selected workspace scope is not a directory.".to_string());
+    }
+    let canonical_path = canonical.to_str()
+        .ok_or_else(|| "The selected folder path is not valid Unicode.".to_string())?
+        .to_string();
+    if canonical_path.len() > 32_768 {
+        return Err("The selected folder path exceeds the supported length.".to_string());
+    }
+    let display_name = canonical.file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or("Selected folder")
+        .chars()
+        .take(260)
+        .collect::<String>();
+    let read_access = read_access || write_access;
+    let write_access = write_access;
+    let now = now_ms();
+    let id = Uuid::new_v4().to_string();
+    sqlx::query(
+        "INSERT INTO workspace_scopes (id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT DO NOTHING",
+    )
+    .bind(&id)
+    .bind(&project_id)
+    .bind(&canonical_path)
+    .bind(&display_name)
+    .bind(read_access)
+    .bind(write_access)
+    .bind(now)
+    .bind(now)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+
+    let scope = sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE project_id = ? AND canonical_path = ? AND revoked_at IS NULL",
+    )
+    .bind(&project_id)
+    .bind(&canonical_path)
+    .fetch_one(pool)
+    .await
+    .map_err(db_error)?;
+    if scope.read_access != read_access || scope.write_access != write_access {
+        return Err("This folder already has a grant with different permissions. Revoke the existing grant before changing its access.".to_string());
+    }
+    Ok(Some(scope))
+}
+
+#[tauri::command]
+pub async fn revoke_workspace_scope(
+    db: State<'_, DatabaseState>,
+    scope_id: String,
+) -> Result<WorkspaceScope, String> {
+    if scope_id.is_empty() || scope_id.len() > 80 {
+        return Err("Invalid workspace scope ID.".to_string());
+    }
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+    let active_runs: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM agent_tasks t JOIN tool_executions e ON e.task_id = t.id WHERE t.workspace_scope_id = ? AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')",
+    )
+    .bind(&scope_id)
+    .fetch_one(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    if active_runs > 0 {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err("This folder scope is used by a pending or uncertain Agent action. Resolve that action before revoking the grant.".to_string());
+    }
+    let update = sqlx::query(
+        "UPDATE workspace_scopes SET revoked_at = ?, read_access = 0, write_access = 0, updated_at = ? WHERE id = ? AND revoked_at IS NULL",
+    )
+    .bind(now)
+    .bind(now)
+    .bind(&scope_id)
+    .execute(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    if update.rows_affected() != 1 {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err("The folder grant was already revoked or no longer exists.".to_string());
+    }
+    let scope = sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE id = ?",
+    )
+    .bind(&scope_id)
+    .fetch_one(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    transaction.commit().await.map_err(db_error)?;
+    Ok(scope)
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorageStatus {
