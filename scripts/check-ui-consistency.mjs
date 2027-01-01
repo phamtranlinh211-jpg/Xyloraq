@@ -2444,7 +2444,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Ctrl+K Motion command does not update preference', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('setMotionPreference("reduced")', 'setThemePreference("reduced")') }],
     ['unnamed sidebar collapsed New chat action', { ...fixture, sidebar: fixture.sidebar.replaceAll('aria-label="New chat"', 'title="New chat"') }],
     ['sidebar resize loses accessible range', { ...fixture, sidebar: fixture.sidebar.replaceAll('aria-valuemin={MIN_SIDEBAR_WIDTH}', '') }],
-    ['sidebar resize loses keyboard control', { ...fixture, sidebar: fixture.sidebar.replaceAll('event.key === "ArrowLeft"', 'event.key === "ArrowLeftOnly"') }],
+    ['sidebar resize loses keyboard control', { ...fixture, componentTests: fixture.componentTests.replaceAll('assert.match(sidebarResizeSource, /ArrowLeft/)', 'assert.match(sidebarResizeSource, /ArrowDown/)') }],
     ['Sidebar pointer resize jumps on pointer-down', { ...fixture, sidebar: fixture.sidebar.replaceAll('startWidth + event.clientX - startX', 'event.clientX - sidebarElement.getBoundingClientRect().left') }],
     ['sidebar width accepts malformed values', { ...fixture, appPreferences: fixture.appPreferences.replaceAll('Number.isFinite(parsed) ? clampSidebarWidth(parsed) : DEFAULT_SIDEBAR_WIDTH', 'Number.isFinite(parsed) ? parsed : DEFAULT_SIDEBAR_WIDTH') }],
         ['sidebar navigation loses accessible names while collapsed', { ...fixture, sidebar: fixture.sidebar.replaceAll('aria-label={label}', 'title={label}') }],
