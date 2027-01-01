@@ -675,6 +675,7 @@ pub(crate) fn run_agent_terminal_command(
     command: String,
     timeout_seconds: u64,
     project_id: String,
+    task_id: String,
 ) -> Result<DeveloperCommandResult, String> {
     if command.trim().is_empty() || command.len() > 8_192 || command.contains('\0') {
         return Err("Terminal command must contain 1 to 8,192 valid characters.".to_string());
@@ -690,22 +691,19 @@ pub(crate) fn run_agent_terminal_command(
     }
     #[cfg(windows)]
     {
-        run_bounded_command(
-            current_root,
-            "powershell.exe".to_string(),
-            vec![
-                "-NoLogo".to_string(),
-                "-NoProfile".to_string(),
-                "-NonInteractive".to_string(),
-                "-Command".to_string(),
-                command,
-            ],
-            timeout_seconds,
+        let result = crate::sandbox::run_command(current_root, &command, timeout_seconds, Some(&task_id))?;
+        return Ok(DeveloperCommandResult {
             project_id,
-            "terminal.run_command".to_string(),
-            "Agent-approved PowerShell command".to_string(),
-            true,
-        )
+            action: "terminal.run_command".to_string(),
+            command_label: "Agent command in Windows Sandbox".to_string(),
+            exit_code: result.exit_code,
+            success: result.exit_code == Some(0) && !result.timed_out,
+            timed_out: result.timed_out,
+            truncated: result.truncated,
+            stdout: result.stdout,
+            stderr: result.stderr,
+            duration_ms: result.duration_ms,
+        });
     }
     #[cfg(not(windows))]
     {
