@@ -3312,7 +3312,7 @@ async fn propose_project_tool_with_pool(
                 return Err("Guest vision is available only through the isolated QEMU capability.".to_string());
             }
             (true, format!(
-                "PRIVACY: Capture the current desktop screenshot and send its pixels plus redacted UI metadata to the selected AI provider for vision analysis. Visible content may include private information. Objective: {}",
+                "PRIVACY: Capture only the active isolated QEMU guest screenshot and send its pixels to the selected AI provider for vision analysis. The Windows host desktop is never captured by this Agent tool. Guest screen content may include private information. Objective: {}",
                 parsed.objective.chars().take(500).collect::<String>()
             ))
         }
