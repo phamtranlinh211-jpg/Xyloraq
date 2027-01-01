@@ -778,10 +778,27 @@ pub async fn sandbox_terminal_run(
     timeout_seconds: u64,
 ) -> Result<Value, String> {
     let pool = db.pool().await?;
-    let workspace = agent_task_terminal_workspace(pool, &task_id).await?;
-    tauri::async_runtime::spawn_blocking(move || crate::sandbox::run_terminal_command(&task_id, &workspace, &command, timeout_seconds))
+    let workspace = match agent_task_terminal_workspace(pool, &task_id).await {
+        Ok(workspace) => workspace,
+        Err(error) => {
+            let _ = tauri::async_runtime::spawn_blocking({
+                let task_id = task_id.clone();
+                move || crate::sandbox::close_terminal_session(&task_id)
+            }).await;
+            return Err(error);
+        }
+    };
+    let run_task_id = task_id.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || crate::sandbox::run_terminal_command(&run_task_id, &workspace, &command, timeout_seconds))
         .await
-        .map_err(|error| format!("Sandbox terminal command worker failed: {error}"))?
+        .map_err(|error| format!("Sandbox terminal command worker failed: {error}"))?;
+    if result.as_ref().err().is_some_and(|error| error.contains("workspace changed")) {
+        let _ = tauri::async_runtime::spawn_blocking({
+            let task_id = task_id.clone();
+            move || crate::sandbox::close_terminal_session(&task_id)
+        }).await;
+    }
+    result
 }
 
 #[tauri::command]
