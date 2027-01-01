@@ -2386,7 +2386,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Rust handler lacks typed contract', { ...fixture, rustLib: fixture.rustLib.replaceAll('list_projects', 'unmapped_command') }],
     ['Tauri map has an unregistered extra command', { ...fixture, tauriCommands: fixture.tauriCommands.replaceAll('export interface TauriCommandMap {', 'export interface TauriCommandMap { unregistered_extra_command: { args: NoArgs; result: void };') }],
     ['provider catalog stale-response guard missing', { ...fixture, providerAccountsHook: fixture.providerAccountsHook.replaceAll('if (providerCatalogGenerationRef.current.get(account.id) !== generation) return catalog.length;', '') }],
-    ['project search unavailable', { ...fixture, app: fixture.app.replaceAll('const filteredSearchProjects =', 'const missingSearchProjects =') }],
+    ['project search unavailable', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replaceAll('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replaceAll('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
     ['fuzzy match fallback unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replaceAll('token.length >= 3', 'token.length > 100') }],
     ['Chat copy action removed', { ...fixture, chatWorkspace: fixture.chatWorkspace.replaceAll('aria-label="Copy your message"', '') }],
