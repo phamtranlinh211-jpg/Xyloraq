@@ -8083,6 +8083,26 @@ mod tests {
     }
 
     #[test]
+    fn generated_tool_decision_accepts_only_independent_read_batches() {
+        let tools = workspace_tool_catalog_for_permissions(&ProjectPermissions {
+            project_id: "project".to_string(),
+            read_access: true,
+            write_access: true,
+            updated_at: None,
+        });
+        let reads = r#"{"action":"tool_calls","toolCalls":[{"toolName":"workspace.read_file","arguments":{"path":"README.md"},"reason":"Read project overview."},{"toolName":"workspace.list_directory","arguments":{"path":"src"},"reason":"Inspect source tree."}]}"#;
+        let parsed = parse_generated_tool_decision(reads, &tools).expect("independent read batch");
+        assert_eq!(parsed.tool_calls.len(), 2);
+        assert!(parsed.tool_calls.iter().all(|call| is_parallel_read_tool(&call.tool_name)));
+
+        let mixed_write = r#"{"action":"tool_calls","toolCalls":[{"toolName":"workspace.read_file","arguments":{"path":"README.md"},"reason":"Read project overview."},{"toolName":"workspace.create_file","arguments":{"path":"notes.txt","content":"hello"},"reason":"Create a file."}]}"#;
+        assert!(parse_generated_tool_decision(mixed_write, &tools).is_err());
+
+        let state_changing = r#"{"action":"tool_calls","toolCalls":[{"toolName":"terminal.read_output","arguments":{"sessionId":"session-1"},"reason":"Read output."},{"toolName":"terminal.stop_session","arguments":{"sessionId":"session-1"},"reason":"Stop process."}]}"#;
+        assert!(parse_generated_tool_decision(state_changing, &tools).is_err());
+    }
+
+    #[test]
     fn generated_tool_decision_accepts_no_tool_and_rejects_unknown_fields() {
         let tools = workspace_tool_catalog_for_permissions(&ProjectPermissions {
             project_id: "project".to_string(),
