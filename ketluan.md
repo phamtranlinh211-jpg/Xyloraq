@@ -3637,6 +3637,12 @@ P5 local Developer Workspace source implementation now includes bounded multi-pr
 
 ### 4. Final — Status Distinction & Remaining Windows Acceptance
 - **Source implemented:** P0–P8 complete on `feature/agent-file-operations`. Host mouse/keyboard isolation remains intact (`computer.rs` `ensure_isolated_input_ready` guard untouched; only `qemu_desktop.rs` guest input path is exposed).
-- **Local verification:** frontend build (`tsc` + `vite build`), component tests, UI consistency + self-test, P7/P8 checks + self-tests, and `rustfmt --edition 2021` on all new Rust modules passed. **Limitation:** this local Windows environment does not have Visual Studio C++ Build Tools (`link.exe`), so `cargo check` / `cargo test` / `tauri:build` could not link locally and must be verified on GitHub Actions `windows-latest`.
-- **Automated CI status:** pending push and GitHub Actions completion on the new commit.
-- **Native Windows acceptance / release readiness:** NOT yet passed; full Windows 10/11 install/upgrade/uninstall, Sandbox isolation, QEMU guest boot & host mouse/keyboard independence, Git worktree merge, live browser/MCP/Skills/plugins, automation scheduling, accessibility/DPI/reduced-motion, and signing/SBOM checks remain required before marking release-ready.
+- **CI follow-up commits after `0282fe7`:**
+  - `1da0138`: applied `cargo fmt` matching `rustfmt.toml` across the Rust workspace and updated multiline regex check in `check-agent-computer-integration.mjs`.
+  - `9fd1610`: resolved 14 pre-existing Rust compiler errors reported by `windows-latest` CI (`sandbox.rs`, `lib.rs`, `agent.rs`, `multi_agent.rs`, `providers/openai.rs`, `git_workspace.rs`) plus `unused_mut` warning in `sandbox.rs`.
+  - `a8468e7`: fixed the Windows write-tool catalog count expectation in `agent::tests::workspace_tool_catalog_is_limited_by_project_permissions` (`4 + 7 = 11`).
+- **Automated CI passed (verified on commit `a8468e7`):**
+  - **Quality checks** ([run 53169793490](https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/53169793490)): **SUCCESS** (40s; all source/policy checks, self-tests, P7/P8 checks, `test:components`, `verify:v1-source`, and `build`).
+  - **Windows build** ([run 53169793544](https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/53169793544)): **SUCCESS** (22m50s; `cargo fmt --check`, `cargo test` **193 passed / 0 failed**, `check:lockfiles`, `cargo clippy`, `test:components`, frontend build, NSIS/MSI installers packaged as `Xyloraq-v1.0.0-Windows-Installers` (~21.8 MB), SPDX SBOM, and provenance attestations).
+- **Local environment note:** this local machine lacks Visual Studio C++ Build Tools (`link.exe`), so Rust compilation/tests/packaging were verified on GitHub Actions `windows-latest`.
+- **Native Windows acceptance / release readiness:** NOT yet passed; full Windows 10/11 clean install/upgrade/uninstall, Sandbox escape/isolation, QEMU guest boot & host mouse/keyboard independence, Git worktree merge, live browser/MCP/Skills/plugins, automation scheduling, accessibility/DPI/reduced-motion, and code signing checks remain required before marking release-ready.
