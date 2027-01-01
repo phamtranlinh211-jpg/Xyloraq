@@ -205,6 +205,7 @@ export interface TauriCommandMap {
   computer_vm_stop: { args: NoArgs; result: void };
   computer_vm_status: { args: NoArgs; result: { running: boolean; provider: string; vmState: string | null; guestOsReady: boolean; guestAgentConnected: boolean; guestAgentStatus: string; guestMessage: string; hostInputFallback: false } };
   sandbox_terminal_start: { args: { taskId: string }; result: { sessionId: string; workspace: string; status: string } };
+  sandbox_terminal_validate: { args: { taskId: string }; result: { status: string } };
   sandbox_terminal_run: { args: { taskId: string; command: string; timeoutSeconds: number }; result: { runId: string; command: string; status: string } };
   sandbox_terminal_poll: { args: { taskId: string; runId: string }; result: { runId: string; command: string; status: string; exitCode: number | null; timedOut: boolean; stopped: boolean; truncated: boolean; stdout: string; stderr: string; durationMs: number; currentDirectory: string | null } };
   sandbox_terminal_stop: { args: { taskId: string; runId: string }; result: void };
