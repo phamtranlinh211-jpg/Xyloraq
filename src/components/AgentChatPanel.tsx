@@ -917,11 +917,9 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     if (!taskId || !terminalCommand.trim() || terminalSessionBusy || terminalActiveRunId) return;
     setTerminalSessionBusy(true);
     try {
-      let sessionId = terminalSessionId;
-      if (!sessionId) {
+      if (!terminalSessionId) {
         const session = await invokeTyped(invoke, "sandbox_terminal_start", { taskId });
-        sessionId = session.sessionId;
-        setTerminalSessionId(sessionId);
+        setTerminalSessionId(session.sessionId);
         setTerminalCurrentDirectory(session.workspace);
       }
       const result = await invokeTyped(invoke, "sandbox_terminal_run", {
@@ -977,7 +975,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       try {
         const result = await invokeTyped(invoke, "sandbox_terminal_poll", { taskId, runId });
         if (disposed) return;
-        const output = [result.stdout, result.stderr ? "STDERR:\\n" + result.stderr : ""].filter(Boolean).join("\\n");
+        const output = [result.stdout, result.stderr ? "STDERR:\n" + result.stderr : ""].filter(Boolean).join("\n");
         setTerminalLiveOutput(output.slice(-120000));
         setTerminalLiveStatus(result.status);
         if (result.currentDirectory) setTerminalCurrentDirectory(result.currentDirectory);
@@ -998,7 +996,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       } catch (error) {
         if (!disposed) {
           setTerminalLiveStatus("error");
-          setTerminalLiveOutput((previous) => previous + "\\n" + errorText(error));
+          setTerminalLiveOutput((previous) => previous + "\n" + errorText(error));
           setTerminalActiveRunId(null);
           setTerminalSessionBusy(false);
         }
