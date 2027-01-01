@@ -1558,6 +1558,7 @@ pub fn run() {
             workspace::delete_task_checkpoint,
             agent::create_agent_task,
             multi_agent::create_child_agent_task,
+            multi_agent::plan_agent_child_tasks,
             multi_agent::add_agent_task_dependency,
             multi_agent::load_agent_task_graph,
             multi_agent::load_agent_task_summary,
