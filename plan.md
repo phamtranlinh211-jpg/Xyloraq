@@ -123,6 +123,22 @@ Exit criteria:
 - Ordinary low-risk in-sandbox commands can proceed without repetitive per-command approval.
 - Escaping the sandbox requires a clear, action-specific approval.
 
+### P3 — Windows Developer Sandbox
+
+**Goal:** allow practical development commands to run inside a real OS-enforced Windows boundary.
+
+Current source direction:
+- Windows Agent commands and developer checks use a disposable Windows Sandbox guest when the optional Windows feature is installed; missing support fails closed.
+- Only the task workspace and a per-run result bridge are mapped. Tool directories discovered from the host PATH are mapped read-only; the host user profile is not mapped.
+- Networking, clipboard, printer, audio and video redirection are disabled. The guest is capped at 4 GiB RAM and 2 vCPU; commands have bounded wall-clock time and output.
+- Before sharing, Xyloraq rejects reparse points and common credential-like workspace entries. Only exact low-risk read-only commands auto-run; other shell commands remain approval-gated.
+- Task Stop tracks and terminates the guest process. Direct host PTY creation is blocked on Windows rather than falling back to an unsandboxed shell.
+
+Remaining before P3 source completion:
+- Add an isolated interactive PTY/session path; host PTY remains disabled.
+- Add a separate approval-granted network-enabled policy tier; current policy is deny-by-default.
+- Finish guest lifecycle cleanup/reconciliation and record source-level evidence. Native Windows acceptance remains deferred to Final.
+
 ### P4 — Isolated Computer Use
 
 **Goal:** provide independent AI screen observation and pointer/keyboard input without affecting the user's physical Windows mouse or keyboard.
@@ -240,7 +256,7 @@ Important known limits at this baseline:
 - Agent native tool calling is wired for four provider families. A decision may now contain up to eight independent read-only calls; only an explicit allowlist of workspace reads and terminal-output reads can be batched, and those calls execute concurrently. Writes, terminal mutations, computer actions and MCP calls remain single-call and serialized. The original five-turn SQLite constraint has been migrated to a 10,000-action ceiling. New runs persist configurable action and wall-clock budgets (0 time limit means unlimited), enforced during provider waits and preserved when resuming or continuing after approval. Agent runs now persist provider-reported input/output token counts, estimated token usage for internal Skill-selection/reference calls, usage status, model input/output price metadata and cumulative estimated/reported cost. Token ceilings are enforced before a proposed tool can execute; cost ceilings require known input/output prices and are enforced against provider-reported charges when available or price-based estimates otherwise. Missing provider usage fails closed whenever a token or cost ceiling is active. Usage is surfaced in the Chat run timeline. These totals distinguish measured from estimated usage; they are not represented as exact billing statements.
 - Successful approval now dispatches the approved tool and starts the next Agent run in the native runtime; durable run/task reconciliation and completion gates are implemented in source.
 - Agent file tools can bind to a canonical per-task folder scope granted from Chat; revoked scopes fail closed and do not fall back to the project root. File create/update reopen and verify their destination content. Full move/delete/restore/directory verification and richer change review remain in P1.
-- Agent terminal commands run as the Windows user and are not yet OS-sandboxed.
+- Agent terminal commands and Windows developer checks now run in a disposable Windows Sandbox guest when the optional feature is installed; networking is deny-by-default, and only the task workspace plus a per-run bridge are mapped. Host PATH tool directories are mapped read-only, common credential-like entries and reparse points are rejected, and task Stop terminates the guest. Interactive PTY sessions are currently blocked rather than falling back to the host; an approval-granted network tier and isolated interactive PTY remain open P3 work.
 - QEMU is not bundled; a prepared guest disk is required; guest input has ASCII/key allowlist restrictions and current snapshot mode discards guest writes.
 - No multi-Agent worktree manager, integrated browser runtime or background automation manager is present.
 
@@ -249,6 +265,7 @@ Important known limits at this baseline:
 - **P0 — Unified Chat Execution Engine:** source implementation complete. Normal Ask intent routing, continuous native approval continuation, shared Stop, persisted run events, task completion gates and guarded terminal-state reconciliation are in place. No runtime acceptance is claimed before the final consolidated test phase.
 - **P1 — File Workspace & Permission Scope:** source implementation complete. Schema 11 introduces durable per-project folder grants; Chat binds the selected canonical folder to each Agent task, defaults to read-only and exposes an explicit Write toggle; the Rust tool broker uses the granted path and current permissions, rejects revoked scopes without project-root fallback, and reopens/verifies file, directory, move, delete-to-recovery and restore destinations. Chat displays bounded directory listings, file previews, mutation summaries and before/after diffs. Runtime acceptance remains for Final.
 - **P2 — Agent Harness & Native Tool Calling:** source implementation complete; consolidated runtime acceptance is deferred to Final. Task detail exposes a deterministic typed call/approval/result timeline reconstructed from the durable execution journal. History compaction bounds nested JSON depth, arrays, strings and object breadth. Native function calling and usage normalization are wired for OpenAI Responses, Anthropic Messages, Gemini GenerateContent and OpenAI-compatible endpoints. A decision can contain up to eight independent read-only calls; only allowlisted workspace reads and terminal-output reads may batch and execute concurrently. Writes, terminal mutations, computer actions and MCP calls remain single-call, approval-gated and serialized. The five-turn SQLite constraint is migrated to a 10,000-action ceiling. Per-run action, wall-clock, token and cost budgets are configurable and persisted; time 0, token 0 and cost 0 mean unlimited. Provider usage is recorded where available, internal Skill-selection/reference usage is conservatively estimated, and cost uses provider charges or persisted model input/output pricing. Missing usage fails closed when a token/cost ceiling is active. Approval continuation carries the original start time, action baseline, token/cost totals and configured limits; overdue approvals are expired before execution. Startup recovery resumes only interrupted runs whose journal is reconciled; unknown side effects remain blocked. Workers reject stale identities/checkpoints and missing or mismatched budgets. The former fixed 15-minute cutoff remains removed. Runtime/build/security acceptance remains for the final consolidated stage.
+- **P3 — Windows Developer Sandbox:** source implementation in progress. Agent commands and developer checks are routed through a disposable Windows Sandbox guest with workspace/bridge-only sharing, read-only host tool mappings, deny-by-default networking, disabled clipboard/device redirection, 4 GiB/2 vCPU caps, bounded timeout/output, reparse-point and credential-like-entry rejection, task Stop termination, and an exact low-risk auto-run allowlist. Direct host PTY creation is fail-closed. Isolated interactive PTY, approval-granted network access and guest lifecycle cleanup remain before source completion; Windows-native acceptance remains for Final.
 
 ## 7. Change management
 
