@@ -479,6 +479,70 @@ async fn resume_agent_run(
 }
 
 #[tauri::command]
+async fn execute_approved_project_tool_and_continue(
+    app: tauri::AppHandle,
+    database: State<'_, storage::DatabaseState>,
+    provider_state: State<'_, ProviderState>,
+    run_manager: State<'_, agent::AgentRunManager>,
+    mcp_state: State<'_, mcp::McpState>,
+    computer_state: State<'_, computer::ComputerState>,
+    terminal_state: State<'_, terminal::TerminalState>,
+    diagnostics: State<'_, diagnostics::DiagnosticsLogState>,
+    task_id: String,
+    execution_id: String,
+) -> Result<agent::AgentRunStartResult, String> {
+    let previous_run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(&task_id)
+    .fetch_optional(database.pool().await?)
+    .await
+    .map_err(|error| format!("Could not load Agent continuation context: {error}"))?
+    .ok_or_else(|| "No Agent run exists for this task; cannot continue automatically.".to_string())?;
+
+    let execution = agent::execute_project_tool_for_database(
+        &app, &database, &mcp_state, &computer_state, &terminal_state, &diagnostics, execution_id,
+    ).await?;
+    if execution.status != "succeeded" {
+        return Err(execution.error_message.unwrap_or_else(|| {
+            format!("Approved action ended with status '{}'; Agent was not resumed.", execution.status)
+        }));
+    }
+
+    // Native runtime owns continuation so a React navigation/unmount cannot strand the task.
+    let run_id = Uuid::new_v4().to_string();
+    let started_at = Instant::now();
+    diagnostics.record(&run_id, "agent", "run_start", "started", None);
+    let cancellation = run_manager.register(&task_id, &run_id)?;
+    if let Err(error) = agent::prepare_agent_run_for_command(
+        &database, &run_id, &task_id, &previous_run.provider, &previous_run.account_id, &previous_run.model,
+    ).await {
+        run_manager.remove(&task_id, &run_id);
+        diagnostics.record(&run_id, "agent", "run_start", "failed",
+            Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64));
+        return Err(error);
+    }
+    let database = database.inner().clone();
+    let client = provider_state.http.clone();
+    let manager = run_manager.inner().clone();
+    let worker_cancellation = cancellation.clone();
+    let worker_run_id = run_id.clone();
+    let worker_task_id = task_id.clone();
+    let worker_provider = previous_run.provider;
+    let worker_account_id = previous_run.account_id;
+    let worker_model = previous_run.model;
+    tauri::async_runtime::spawn(async move {
+        agent::run_agent_batch(
+            app, database, client, manager, worker_cancellation,
+            worker_run_id, worker_task_id, worker_provider, worker_account_id, worker_model, 0, 0,
+        ).await;
+    });
+    diagnostics.record(&run_id, "agent", "run_start", "succeeded",
+        Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64));
+    Ok(agent::AgentRunStartResult { run_id, task_id, max_actions: 5, status: "running".to_string() })
+}
+
+#[tauri::command]
 async fn fetch_provider_models(
     database: State<'_, storage::DatabaseState>,
     state: State<'_, ProviderState>,
@@ -1276,6 +1340,7 @@ pub fn run() {
             agent::list_pending_tool_approvals,
             agent::decide_tool_approval,
             agent::execute_project_tool,
+            execute_approved_project_tool_and_continue,
             agent::recover_agent_runtime,
             agent::get_workspace_tool_catalog,
             terminal::create_terminal_session,
