@@ -810,6 +810,7 @@ while ($true) {{
 #[cfg(windows)]
 pub(crate) fn run_terminal_command(
     task_id: &str,
+    workspace: &Path,
     command: &str,
     timeout_seconds: u64,
 ) -> Result<Value, String> {
@@ -824,6 +825,9 @@ pub(crate) fn run_terminal_command(
         .get(task_id).cloned()
         .ok_or_else(|| "No persistent Sandbox terminal is open for this Agent task.".to_string())?;
     let mut session = session.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
+    if &session.workspace != workspace {
+        return Err("The Agent task workspace changed after the terminal opened; close and reopen the Sandbox terminal.".into());
+    }
     if session.active.is_some() {
         return Err("A Sandbox terminal process is already running for this task. Poll or stop it before starting another command.".into());
     }
@@ -993,7 +997,7 @@ pub(crate) fn start_terminal_session(_task_id: &str, _workspace: PathBuf) -> Res
     Err("Persistent Sandbox terminals are available only on Windows.".into())
 }
 #[cfg(not(windows))]
-pub(crate) fn run_terminal_command(_task_id: &str, _command: &str, _timeout_seconds: u64) -> Result<Value, String> {
+pub(crate) fn run_terminal_command(_task_id: &str, _workspace: &Path, _command: &str, _timeout_seconds: u64) -> Result<Value, String> {
     Err("Persistent Sandbox terminals are available only on Windows.".into())
 }
 #[cfg(not(windows))]
