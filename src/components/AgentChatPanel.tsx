@@ -1381,7 +1381,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
             <button type="button" disabled={terminalSessionBusy || !taskId || Boolean(terminalSessionId)} onClick={() => void openPersistentTerminal()}>Open persistent terminal</button>
             <button type="button" disabled={terminalSessionBusy || !terminalCommand.trim() || !taskId || Boolean(terminalActiveRunId)} onClick={() => void runPersistentTerminalCommand()}>Run in persistent terminal</button>
             <button type="button" disabled={terminalBusy || terminalSessionBusy || !terminalCommand.trim() || !taskId || Boolean(terminalSessionId)} onClick={() => void runSandboxCommand()}>{terminalBusy ? "Running…" : "Run once · disposable Sandbox"}</button>
-            {terminalActiveRunId && <button type="button" disabled={terminalSessionBusy} onClick={() => void stopPersistentTerminalCommand()}>Stop active process</button>}
+            {terminalActiveRunId && <button type="button" onClick={() => void stopPersistentTerminalCommand()}>Stop active process</button>}
             {terminalSessionId && <button type="button" disabled={terminalSessionBusy} onClick={() => void closePersistentTerminal()}>Close terminal session</button>}
           </div>
           <small>Persistent terminal commands run in a task-owned Windows Sandbox with live output, a 600-second limit, output caps and process-tree Stop. Working directory changes via <code>cd</code> persist within the session. Network, host clipboard and host devices remain disabled. AI-proposed one-shot commands still use the approval-gated tool broker.</small>
