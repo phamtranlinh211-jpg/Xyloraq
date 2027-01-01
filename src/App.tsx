@@ -595,9 +595,29 @@ export default function App() {
     recordUiEvent("chat_submit");
     return sendMessage(message, selectedModel, assistantMessageId);
   };
-  const handleStopMessage = () => {
+  const handleStopMessage = async () => {
     recordUiEvent("stop_generation");
-    return stopMessage();
+    const errors: string[] = [];
+    if (activeConversationId) {
+      try {
+        const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+        const activeStatuses = new Set(["queued", "planning", "ready", "running", "paused", "awaiting_approval"]);
+        const activeTasks = tasks.filter((task) =>
+          task.conversationId === activeConversationId && activeStatuses.has(task.status)
+        );
+        for (const task of activeTasks) {
+          try {
+            await invokeTyped(invoke, "update_agent_task_action", { taskId: task.id, action: "cancel" });
+          } catch (error) {
+            errors.push(task.title + ": " + errorText(error));
+          }
+        }
+      } catch (error) {
+        errors.push("Could not load Agent tasks: " + errorText(error));
+      }
+    }
+    await stopMessage();
+    if (errors.length) showToast("Some Agent work could not be stopped: " + errors.join(" · "));
   };
   const { handleWindowAction } = useWindowActions({ onToast: showToast });
 
