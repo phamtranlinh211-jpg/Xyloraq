@@ -912,14 +912,16 @@ async fn cancel_unstarted_agent_batch_proposals(
             .map_err(db_error)?;
         }
     }
-    sqlx::query(
-        "UPDATE agent_steps SET status = 'running', updated_at = ? WHERE status = 'awaiting_approval' AND id IN (SELECT step_id FROM tool_executions WHERE id IN (SELECT id FROM tool_executions WHERE task_id = (SELECT task_id FROM tool_executions WHERE id = ?)))",
-    )
-    .bind(now)
-    .bind(&proposals[0].execution_id)
-    .execute(&mut *transaction)
-    .await
-    .map_err(db_error)?;
+    for proposal in proposals {
+        sqlx::query(
+            "UPDATE agent_steps SET status = 'running', updated_at = ? WHERE id = (SELECT step_id FROM tool_executions WHERE id = ?) AND status = 'awaiting_approval'",
+        )
+        .bind(now)
+        .bind(&proposal.execution_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+    }
     transaction.commit().await.map_err(db_error)
 }
 
