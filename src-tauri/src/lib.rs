@@ -32,6 +32,7 @@ use providers::{
 use providers::{ProviderAccount, SaveProviderAccountInput};
 
 fn shutdown_native_resources(app_handle: &tauri::AppHandle) {
+    sandbox::shutdown_all_terminal_sessions();
     if let Some(state) = app_handle.try_state::<computer::ComputerState>() {
         computer::shutdown_for_exit(&state);
     }
@@ -1433,6 +1434,11 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             diagnostics::record_ui_event,
+            devtools::sandbox_terminal_start,
+            devtools::sandbox_terminal_run,
+            devtools::sandbox_terminal_poll,
+            devtools::sandbox_terminal_stop,
+            devtools::sandbox_terminal_close,
             diagnostics::get_diagnostics_preview,
             diagnostics::export_diagnostics,
             get_runtime_info,
