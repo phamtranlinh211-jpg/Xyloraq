@@ -43,10 +43,10 @@ function validate(source) {
       && source.remoteMcp.includes("read_body_bounded")
       && source.remoteMcp.includes("get_remote_mcp_token_optional")
       && source.remoteMcp.includes("if trusted != 1 || enabled != 1")
-      && source.remoteMcp.includes("if !approved")
-      && source.remoteMcp.includes("INSERT INTO mcp_tool_approvals")
+      && source.remoteMcp.includes("claim_single_use_remote_approval")
+      && source.remoteMcp.includes("if approval_id.trim().is_empty()")
       && source.remoteMcp.includes("untrusted_data: true"),
-    "Remote MCP must pin origin/DNS, stream-cap bodies, read tokens from OS keyring, require trust+enabled, require approval, audit calls in SQLite, and mark results untrusted.",
+    "Remote MCP must pin origin/DNS, stream-cap bodies, read tokens from OS keyring, require trust+enabled, require single-use approval ID, audit calls in SQLite, and mark results untrusted.",
   );
 
   // Credentials OS keyring
@@ -119,7 +119,7 @@ if (process.argv.includes("--self-test")) {
     ["remove browser SSRF IP block", { ...source, browser: source.browser.replaceAll("is_blocked_private_or_metadata_ip", "always_false") }],
     ["mark browser page trusted", { ...source, browser: source.browser.replace("untrusted_content: true", "untrusted_content: false") }],
     ["drop remote MCP origin pin", { ...source, remoteMcp: source.remoteMcp.replace("if origin != allowed_origin", "if false") }],
-    ["bypass remote MCP approval", { ...source, remoteMcp: source.remoteMcp.replace("if !approved", "if false") }],
+    ["bypass remote MCP approval", { ...source, remoteMcp: source.remoteMcp.replace("if approval_id.trim().is_empty()", "if false") }],
     ["bypass remote MCP trust check", { ...source, remoteMcp: source.remoteMcp.replaceAll("if trusted != 1 || enabled != 1", "if false") }],
     ["enable plugin before trust", { ...source, plugins: source.plugins.replace("if enabled && !trusted", "if false") }],
     ["unmask remote MCP token field", { ...source, remoteExtensions: source.remoteExtensions.replace('type="password"', 'type="text"') }],

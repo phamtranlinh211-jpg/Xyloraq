@@ -526,7 +526,8 @@ export interface TauriCommandMap {
   save_remote_mcp_server: { args: { input: { name: string; endpointUrl: string; allowLoopback: boolean; bearerToken: string | null } }; result: RemoteMcpEndpointRecord };
   list_remote_mcp_endpoints: { args: NoArgs; result: RemoteMcpEndpointRecord[] };
   refresh_remote_mcp_tools: { args: { serverId: string }; result: number };
-  call_remote_mcp_tool: { args: { serverId: string; toolName: string; argumentsJson: string; approved: boolean }; result: { serverId: string; toolName: string; resultJson: string; untrustedData: boolean } };
+  prepare_remote_mcp_tool_approval: { args: { serverId: string; toolName: string; argumentsJson: string }; result: string };
+  call_remote_mcp_tool: { args: { approvalId: string; serverId: string; toolName: string; argumentsJson: string }; result: { serverId: string; toolName: string; resultJson: string; untrustedData: boolean } };
   remove_remote_mcp_server: { args: { serverId: string }; result: void };
   scan_skill_assets: { args: { skillId: string }; result: SkillAssetRecord[] };
   register_plugin_manifest: { args: { input: { name: string; version: string; sourceKind: string; sourceOrigin: string; contentHash: string; capabilities: string[] } }; result: PluginManifestRecord };

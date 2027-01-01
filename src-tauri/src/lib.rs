@@ -1675,6 +1675,7 @@ pub fn run() {
             remote_mcp::save_remote_mcp_server,
             remote_mcp::list_remote_mcp_endpoints,
             remote_mcp::refresh_remote_mcp_tools,
+            remote_mcp::prepare_remote_mcp_tool_approval,
             remote_mcp::call_remote_mcp_tool,
             remote_mcp::remove_remote_mcp_server,
             plugins::scan_skill_assets,

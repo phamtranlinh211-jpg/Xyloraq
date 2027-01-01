@@ -444,28 +444,16 @@ pub async fn refresh_remote_mcp_tools(
     Ok(stored)
 }
 
-#[tauri::command]
-pub async fn call_remote_mcp_tool(
-    database: State<'_, DatabaseState>,
-    server_id: String,
-    tool_name: String,
-    arguments_json: String,
-    approved: bool,
-) -> Result<RemoteMcpToolCallResult, String> {
-    if !approved {
-        return Err(
-            "Remote MCP tool calls require explicit user approval before dispatch.".to_string(),
-        );
-    }
-    let arguments: Value = serde_json::from_str(&arguments_json)
-        .map_err(|error| format!("Remote MCP tool arguments must be valid JSON: {error}"))?;
+pub(crate) async fn dispatch_remote_mcp_tool_call(
+    pool: &sqlx::SqlitePool,
+    server_id: &str,
+    tool_name: &str,
+    arguments_json: &str,
+) -> Result<String, (&'static str, String)> {
+    let arguments: Value = serde_json::from_str(arguments_json)
+        .map_err(|error| ("failed", format!("Remote MCP tool arguments must be valid JSON: {error}")))?;
     if !arguments.is_object() {
-        return Err("Remote MCP tool arguments must be a JSON object.".to_string());
-    }
-    let pool = database.pool().await?;
-    let tool_name = tool_name.trim();
-    if tool_name.is_empty() || tool_name.len() > 128 {
-        return Err("Remote MCP tool name must be 1 to 128 characters.".to_string());
+        return Err(("failed", "Remote MCP tool arguments must be a JSON object.".to_string()));
     }
     let row = sqlx::query_as::<_, (String, String, i64, Option<String>, i64, i64, Option<String>)>(
         "SELECT r.endpoint_url, r.allowed_origin, r.allow_loopback, r.credential_key, s.trusted, s.enabled, r.last_session_id
@@ -474,8 +462,8 @@ pub async fn call_remote_mcp_tool(
     .bind(server_id.trim())
     .fetch_optional(pool)
     .await
-    .map_err(|error| format!("Could not load remote MCP endpoint: {error}"))?
-    .ok_or_else(|| "Remote MCP endpoint was not found.".to_string())?;
+    .map_err(|error| ("failed", format!("Could not load remote MCP endpoint: {error}")))?
+    .ok_or_else(|| ("failed", "Remote MCP endpoint was not found.".to_string()))?;
     let (
         endpoint_url,
         allowed_origin,
@@ -486,9 +474,175 @@ pub async fn call_remote_mcp_tool(
         session_id,
     ) = row;
     if trusted != 1 || enabled != 1 {
-        return Err(
+        return Err((
+            "failed",
             "Remote MCP endpoint is not trusted and enabled; refusing tool call.".to_string(),
+        ));
+    }
+    let (result, _) = send_json_rpc_request(
+        &endpoint_url,
+        &allowed_origin,
+        allow_loopback == 1,
+        credential_key.as_deref(),
+        session_id.as_deref(),
+        REMOTE_MCP_CALL_TIMEOUT,
+        "tools/call",
+        json!({ "name": tool_name, "arguments": arguments }),
+    )
+    .await
+    .map_err(|error| {
+        let status = if error.starts_with("Remote MCP error:")
+            || error.starts_with("Remote MCP endpoint returned HTTP ")
+            || error.starts_with("Remote MCP origin mismatch:")
+            || error.starts_with("Remote MCP refused cross-hop redirect")
+        {
+            "failed"
+        } else {
+            "unknown"
+        };
+        (status, error)
+    })?;
+    let result_json = serde_json::to_string_pretty(&result)
+        .map_err(|error| ("unknown", format!("Could not serialize remote MCP result: {error}")))?;
+    if result_json.len() > MAX_REMOTE_MCP_BODY_BYTES {
+        return Err((
+            "failed",
+            "Remote MCP tool result exceeded the 512 KiB safety cap.".to_string(),
+        ));
+    }
+    Ok(result_json)
+}
+
+#[tauri::command]
+pub async fn prepare_remote_mcp_tool_approval(
+    database: State<'_, DatabaseState>,
+    server_id: String,
+    tool_name: String,
+    arguments_json: String,
+) -> Result<String, String> {
+    let arguments: Value = serde_json::from_str(&arguments_json)
+        .map_err(|error| format!("Remote MCP tool arguments must be valid JSON: {error}"))?;
+    if !arguments.is_object() {
+        return Err("Remote MCP tool arguments must be a JSON object.".to_string());
+    }
+    let tool_name = tool_name.trim();
+    if tool_name.is_empty() || tool_name.len() > 128 {
+        return Err("Remote MCP tool name must be 1 to 128 characters.".to_string());
+    }
+    let pool = database.pool().await?;
+    let row: Option<(i64, i64)> = sqlx::query_as(
+        "SELECT s.trusted, s.enabled FROM mcp_remote_endpoints r JOIN mcp_servers s ON s.id = r.server_id WHERE r.server_id = ?",
+    )
+    .bind(server_id.trim())
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| format!("Could not load remote MCP endpoint: {error}"))?;
+    let Some((trusted, enabled)) = row else {
+        return Err("Remote MCP endpoint was not found.".to_string());
+    };
+    if trusted != 1 || enabled != 1 {
+        return Err("Trust and enable the remote MCP endpoint before preparing a tool approval.".to_string());
+    }
+    let tool_exists: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM mcp_tools WHERE server_id = ? AND tool_name = ?")
+            .bind(server_id.trim())
+            .bind(tool_name)
+            .fetch_one(pool)
+            .await
+            .map_err(|error| format!("Could not verify remote MCP tool catalog: {error}"))?;
+    if tool_exists != 1 {
+        return Err(format!(
+            "Tool '{tool_name}' is not in the synced catalog for this remote MCP server. Sync tools first."
+        ));
+    }
+    let canonical_args = serde_json::to_string(&arguments)
+        .map_err(|error| format!("Could not serialize remote MCP arguments: {error}"))?;
+    let now = now_ms();
+    let approval_id = Uuid::new_v4().to_string();
+    sqlx::query(
+        "INSERT INTO mcp_tool_approvals (id, server_id, tool_name, arguments_json, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'pending', ?, ?)",
+    )
+    .bind(&approval_id)
+    .bind(server_id.trim())
+    .bind(tool_name)
+    .bind(&canonical_args)
+    .bind(now)
+    .bind(now)
+    .execute(pool)
+    .await
+    .map_err(|error| format!("Could not create remote MCP approval record: {error}"))?;
+    Ok(approval_id)
+}
+
+async fn claim_single_use_remote_approval(
+    pool: &sqlx::SqlitePool,
+    approval_id: &str,
+    server_id: &str,
+    tool_name: &str,
+    arguments_json: &str,
+    now: i64,
+) -> Result<(), String> {
+    let expected_args: Value = serde_json::from_str(arguments_json)
+        .map_err(|error| format!("Remote MCP tool arguments must be valid JSON: {error}"))?;
+    if !expected_args.is_object() {
+        return Err("Remote MCP tool arguments must be a JSON object.".to_string());
+    }
+    let stored: Option<(String, String, String, String)> = sqlx::query_as(
+        "SELECT server_id, tool_name, arguments_json, status FROM mcp_tool_approvals WHERE id = ?",
+    )
+    .bind(approval_id.trim())
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| format!("Could not load remote MCP approval: {error}"))?;
+    let Some((stored_server, stored_tool, stored_args_raw, stored_status)) = stored else {
+        return Err("Remote MCP approval ID was not found. Create and approve an explicit tool approval first.".to_string());
+    };
+    if stored_status != "approved" {
+        return Err(format!(
+            "Remote MCP approval ID cannot be used (status is '{stored_status}', expected single-use 'approved')."
+        ));
+    }
+    let stored_args: Value = serde_json::from_str(&stored_args_raw)
+        .map_err(|_| "Stored approval arguments are invalid JSON.".to_string())?;
+    if stored_server != server_id.trim() || stored_tool != tool_name.trim() || stored_args != expected_args {
+        return Err("Remote MCP approval does not match the exact server, tool, and arguments requested.".to_string());
+    }
+    let claimed = sqlx::query(
+        "UPDATE mcp_tool_approvals SET status = 'running', started_at = ?, updated_at = ?
+         WHERE id = ? AND status = 'approved'
+           AND EXISTS (SELECT 1 FROM mcp_servers s WHERE s.id = mcp_tool_approvals.server_id AND s.enabled = 1 AND s.trusted = 1)",
+    )
+    .bind(now)
+    .bind(now)
+    .bind(approval_id.trim())
+    .execute(pool)
+    .await
+    .map_err(|error| format!("Could not claim single-use remote MCP approval: {error}"))?;
+    if claimed.rows_affected() != 1 {
+        return Err("Remote MCP approval could not be claimed (already used or server trust/enabled was revoked).".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn call_remote_mcp_tool(
+    database: State<'_, DatabaseState>,
+    approval_id: String,
+    server_id: String,
+    tool_name: String,
+    arguments_json: String,
+) -> Result<RemoteMcpToolCallResult, String> {
+    if approval_id.trim().is_empty() {
+        return Err(
+            "Remote MCP tool calls require a single-use server-side approval ID; boolean approvals are not accepted."
+                .to_string(),
         );
+    }
+    let pool = database.pool().await?;
+    let tool_name = tool_name.trim();
+    if tool_name.is_empty() || tool_name.len() > 128 {
+        return Err("Remote MCP tool name must be 1 to 128 characters.".to_string());
     }
     let tool_exists: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM mcp_tools WHERE server_id = ? AND tool_name = ?")
@@ -503,42 +657,10 @@ pub async fn call_remote_mcp_tool(
         ));
     }
     let now = now_ms();
-    let audit_id = Uuid::new_v4().to_string();
-    sqlx::query(
-        "INSERT INTO mcp_tool_approvals (id, server_id, tool_name, arguments_json, status, created_at, updated_at, started_at)
-         VALUES (?, ?, ?, ?, 'running', ?, ?, ?)",
-    )
-    .bind(&audit_id)
-    .bind(server_id.trim())
-    .bind(tool_name)
-    .bind(&arguments_json)
-    .bind(now)
-    .bind(now)
-    .bind(now)
-    .execute(pool)
-    .await
-    .map_err(|error| format!("Could not record remote MCP audit entry: {error}"))?;
-    let (result, _) = match send_json_rpc_request(
-        &endpoint_url,
-        &allowed_origin,
-        allow_loopback == 1,
-        credential_key.as_deref(),
-        session_id.as_deref(),
-        REMOTE_MCP_CALL_TIMEOUT,
-        "tools/call",
-        json!({ "name": tool_name, "arguments": arguments }),
-    )
-    .await
-    {
-        Ok(res) => res,
-        Err(error) => {
-            let status = if error.starts_with("Remote MCP error:")
-                || error.starts_with("Remote MCP endpoint returned HTTP ")
-            {
-                "failed"
-            } else {
-                "unknown"
-            };
+    claim_single_use_remote_approval(pool, &approval_id, &server_id, tool_name, &arguments_json, now).await?;
+    let result_json = match dispatch_remote_mcp_tool_call(pool, &server_id, tool_name, &arguments_json).await {
+        Ok(json) => json,
+        Err((status, error)) => {
             let finished = now_ms();
             let _ = sqlx::query(
                 "UPDATE mcp_tool_approvals SET status = ?, error_message = ?, updated_at = ?, finished_at = ? WHERE id = ?",
@@ -547,26 +669,12 @@ pub async fn call_remote_mcp_tool(
             .bind(error.chars().take(1000).collect::<String>())
             .bind(finished)
             .bind(finished)
-            .bind(&audit_id)
+            .bind(approval_id.trim())
             .execute(pool)
             .await;
             return Err(error);
         }
     };
-    let result_json = serde_json::to_string_pretty(&result)
-        .map_err(|error| format!("Could not serialize remote MCP result: {error}"))?;
-    if result_json.len() > MAX_REMOTE_MCP_BODY_BYTES {
-        let finished = now_ms();
-        let _ = sqlx::query(
-            "UPDATE mcp_tool_approvals SET status = 'failed', error_message = 'Remote MCP tool result exceeded the 512 KiB safety cap.', updated_at = ?, finished_at = ? WHERE id = ?",
-        )
-        .bind(finished)
-        .bind(finished)
-        .bind(&audit_id)
-        .execute(pool)
-        .await;
-        return Err("Remote MCP tool result exceeded the 512 KiB safety cap.".to_string());
-    }
     let finished = now_ms();
     let _ = sqlx::query(
         "UPDATE mcp_tool_approvals SET status = 'succeeded', result_json = ?, updated_at = ?, finished_at = ? WHERE id = ?",
@@ -574,7 +682,7 @@ pub async fn call_remote_mcp_tool(
     .bind(&result_json)
     .bind(finished)
     .bind(finished)
-    .bind(&audit_id)
+    .bind(approval_id.trim())
     .execute(pool)
     .await;
     Ok(RemoteMcpToolCallResult {
@@ -629,5 +737,43 @@ mod tests {
         )
         .unwrap();
         assert_eq!(sse_val["result"]["tools"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn single_use_approval_enforces_exact_match_and_prevents_replay() {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+        let now = now_ms();
+        sqlx::query(
+            "INSERT INTO mcp_servers (id, name, transport, command, args_json, env_keys_json, enabled, trusted, created_at, updated_at)
+             VALUES ('srv-1', 'Remote Demo', 'stdio', 'streamable_http:https://example.com', '[]', '[]', 1, 1, ?, ?)",
+        )
+        .bind(now)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO mcp_tool_approvals (id, server_id, tool_name, arguments_json, status, created_at, updated_at)
+             VALUES ('appr-1', 'srv-1', 'echo', '{\"msg\":\"hi\"}', 'approved', ?, ?)",
+        )
+        .bind(now)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        // Mismatched arguments must fail.
+        assert!(claim_single_use_remote_approval(&pool, "appr-1", "srv-1", "echo", r#"{"msg":"evil"}"#, now).await.is_err());
+        // Mismatched tool name must fail.
+        assert!(claim_single_use_remote_approval(&pool, "appr-1", "srv-1", "other", r#"{"msg":"hi"}"#, now).await.is_err());
+        // Exact match claims once.
+        assert!(claim_single_use_remote_approval(&pool, "appr-1", "srv-1", "echo", r#"{"msg":"hi"}"#, now).await.is_ok());
+        // Replay attempt must fail!
+        assert!(claim_single_use_remote_approval(&pool, "appr-1", "srv-1", "echo", r#"{"msg":"hi"}"#, now).await.is_err());
     }
 }
