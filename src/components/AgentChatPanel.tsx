@@ -1009,6 +1009,15 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     return () => { disposed = true; window.clearInterval(timer); };
   }, [taskId, terminalActiveRunId, terminalActiveCommand, onToast]);
 
+  useEffect(() => {
+    if (!taskId || !terminalSessionId || terminalActiveRunId) return;
+    if (!["completed", "cancelled", "failed"].includes(detail?.task.status ?? "")) return;
+    void invokeTyped(invoke, "sandbox_terminal_close", { taskId }).then(() => {
+      setTerminalSessionId(null);
+      setTerminalLiveStatus("closed");
+    }).catch((error) => onToast("Could not close terminal after task completion: " + errorText(error)));
+  }, [taskId, detail?.task.status, terminalSessionId, terminalActiveRunId, onToast]);
+
   async function runSandboxCommand() {
     if (!taskId || !terminalCommand.trim() || terminalBusy) return;
     setTerminalBusy(true);
