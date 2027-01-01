@@ -1001,6 +1001,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           setTerminalLiveStatus("error");
           setTerminalLiveOutput((previous) => previous + "\n" + errorText(error));
           setTerminalActiveRunId(null);
+          setTerminalSessionId(null);
           setTerminalSessionBusy(false);
         }
       } finally { inFlight = false; }
