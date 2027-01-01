@@ -1908,6 +1908,7 @@ mod tests {
             executable: PathBuf::from("missing-qemu.exe"),
             disk_image: PathBuf::from("missing-guest.qcow2"),
             installation_iso: None,
+            virtio_driver_iso: None,
             firmware: None,
             memory_mib: 1024,
             cpu_count: 1,
