@@ -698,7 +698,7 @@ export default function App() {
     isStreaming: activeRequestId !== null,
     onStop: handleStopMessage,
     agent: { projectId: activeProjectId, conversationId: activeConversationId, runtimeReady: runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true, disabled: conversationReadOnly },
-    onAgentSend: handleAgentSend,
+    onAgentSend: (goal, workspaceScopeId) => handleAgentSend(goal, selectedModel, workspaceScopeId ?? null),
   };
   const tasksPageProps: AppPageContentProps["tasks"] = {
     projects,
