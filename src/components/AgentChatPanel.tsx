@@ -326,6 +326,33 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     return () => { disposed = true; unlistenHandlers.forEach((handler) => handler()); };
   }, [taskId, runtimeReady, onToast]);
 
+  useEffect(() => {
+    if (!runtimeReady || !vmRunning) return;
+    let disposed = false;
+    const poll = async () => {
+      try {
+        const status = await invokeTyped(invoke, "computer_vm_status", {});
+        if (disposed) return;
+        if (!status.running) {
+          setVmRunning(false);
+          setVmPaused(false);
+          setVmRunState(null);
+          setVmAgentReady(false);
+          setVmPreview(null);
+          setVmDimensions(null);
+          onToast("The isolated QEMU process exited unexpectedly. The guest was not recovered automatically; inspect the disk before restarting.");
+          return;
+        }
+        setVmRunState(status.vmState);
+        setVmPaused(status.vmState === "paused");
+      } catch (error) {
+        if (!disposed) onToast("Could not refresh isolated VM health: " + errorText(error));
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 3000);
+    return () => { disposed = true; window.clearInterval(timer); };
+  }, [runtimeReady, vmRunning, onToast]);
+
   async function captureIsolatedVm(): Promise<{ captured: boolean; agentReady: boolean }> {
     try {
       const frame = await invokeTyped(invoke, "computer_vm_capture", {});
