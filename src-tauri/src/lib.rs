@@ -530,6 +530,10 @@ async fn execute_approved_project_tool_and_continue(
     .map_err(|error| format!("Could not load Agent continuation context: {error}"))?
     .ok_or_else(|| "No Agent run exists for this task; cannot continue automatically.".to_string())?;
 
+    if previous_run.status != "awaiting_approval" {
+        return Err("The latest Agent run is not waiting for this approval. Refresh the task before continuing.".to_string());
+    }
+
     let execution = agent::execute_project_tool_for_database(
         &app, &database, &mcp_state, &computer_state, &terminal_state, &diagnostics, execution_id,
     ).await?;
@@ -537,6 +541,19 @@ async fn execute_approved_project_tool_and_continue(
         return Err(execution.error_message.unwrap_or_else(|| {
             format!("Approved action ended with status '{}'; Agent was not resumed.", execution.status)
         }));
+    }
+    let completed_at = agent::now_ms();
+    let closed_previous_run = sqlx::query(
+        "UPDATE agent_runs SET status = 'completed', message = 'Approval was executed successfully; continuation moved to a new runtime segment.', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'awaiting_approval'",
+    )
+    .bind(completed_at)
+    .bind(completed_at)
+    .bind(&previous_run.id)
+    .execute(database.pool().await?)
+    .await
+    .map_err(|error| format!("Approved action succeeded, but the previous Agent run could not be closed for continuation: {error}"))?;
+    if closed_previous_run.rows_affected() != 1 {
+        return Err("Approved action succeeded, but the previous Agent run changed before continuation could be claimed. Review the execution journal before retrying.".to_string());
     }
 
     // Native runtime owns continuation so a React navigation/unmount cannot strand the task.
