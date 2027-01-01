@@ -351,6 +351,12 @@ async fn start_agent_run(
         max_cost_microusd,
         prompt_price_per_token.as_deref(),
         completion_price_per_token.as_deref(),
+        0,
+        0,
+        0,
+        0,
+        "unavailable",
+        None,
     )
     .await
     {
@@ -551,6 +557,12 @@ async fn execute_approved_project_tool_and_continue(
         previous_run.max_cost_microusd,
         previous_run.prompt_price_per_token.as_deref(),
         previous_run.completion_price_per_token.as_deref(),
+        previous_run.current_turn,
+        previous_run.actions_completed.saturating_add(1),
+        previous_run.used_tokens,
+        previous_run.used_cost_microusd,
+        &previous_run.usage_status,
+        Some(previous_run.started_at),
     ).await {
         run_manager.remove(&task_id, &run_id);
         diagnostics.record(&run_id, "agent", "run_start", "failed",
@@ -563,13 +575,16 @@ async fn execute_approved_project_tool_and_continue(
     let worker_cancellation = cancellation.clone();
     let worker_run_id = run_id.clone();
     let worker_task_id = task_id.clone();
+    let initial_turn = previous_run.current_turn;
+    let initial_actions_completed = previous_run.actions_completed.saturating_add(1);
     let worker_provider = previous_run.provider;
     let worker_account_id = previous_run.account_id;
     let worker_model = previous_run.model;
     tauri::async_runtime::spawn(async move {
         agent::run_agent_batch(
             app, database, client, manager, worker_cancellation,
-            worker_run_id, worker_task_id, worker_provider, worker_account_id, worker_model, 0, 0,
+            worker_run_id, worker_task_id, worker_provider, worker_account_id, worker_model,
+            initial_turn, initial_actions_completed,
         ).await;
     });
     diagnostics.record(&run_id, "agent", "run_start", "succeeded",
