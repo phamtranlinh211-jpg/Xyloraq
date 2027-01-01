@@ -1068,6 +1068,22 @@ async fn generate_agent_tool_proposal_inner(
                 };
             }
         };
+        if let Some(run_id) = agent_run_id {
+            if let Err(error) = record_agent_usage(
+                pool,
+                run_id,
+                estimate_agent_tokens(selection_prompt),
+                estimate_agent_tokens(&raw_selection),
+                true,
+                None,
+                true,
+            ).await {
+                return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                    Ok(()) => Err(error),
+                    Err(reset_error) => Err(format!("{error} {reset_error}")),
+                };
+            }
+        }
         match parse_generated_skill_selection(&raw_selection, &skill_catalog) {
             Ok(names) => names,
             Err(error) => {
@@ -1133,6 +1149,22 @@ async fn generate_agent_tool_proposal_inner(
                 }
             }
         };
+        if let Some(run_id) = agent_run_id {
+            if let Err(error) = record_agent_usage(
+                pool,
+                run_id,
+                estimate_agent_tokens(&reference_prompt),
+                estimate_agent_tokens(&raw_references),
+                true,
+                None,
+                true,
+            ).await {
+                return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                    Ok(()) => Err(error),
+                    Err(reset_error) => Err(format!("{error} {reset_error}")),
+                };
+            }
+        }
         let requested_references =
             match parse_generated_skill_reference_selection(&raw_references, &activated_skills) {
                 Ok(value) => value,
@@ -1220,7 +1252,7 @@ async fn generate_agent_tool_proposal_inner(
     } else {
         crate::providers::complete_agent_tool_call_for_account(database, client, provider, account_id, model, &prompt, &tools).await
     };
-    let raw = match generated {
+    let provider_response = match generated {
         Ok(value) => value,
         Err(error) => {
             return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
@@ -1229,6 +1261,23 @@ async fn generate_agent_tool_proposal_inner(
             };
         }
     };
+    if let Some(run_id) = agent_run_id {
+        if let Err(error) = record_agent_usage(
+            pool,
+            run_id,
+            provider_response.input_tokens,
+            provider_response.output_tokens,
+            provider_response.usage_available,
+            provider_response.provider_cost_microusd,
+            false,
+        ).await {
+            return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                Ok(()) => Err(error),
+                Err(reset_error) => Err(format!("{error} {reset_error}")),
+            };
+        }
+    }
+    let raw = provider_response.decision;
     let decision = match parse_generated_tool_decision(&raw, &tools) {
         Ok(value) => value,
         Err(error) => {
