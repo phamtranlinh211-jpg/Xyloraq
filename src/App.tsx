@@ -404,7 +404,7 @@ export default function App() {
       showToast(`Could not delete conversation: ${errorText(error)}`);
     }
   };
-  const handleAgentSend = async (goal: string): Promise<string | null> => {
+  const handleAgentSend = async (goal: string, modelKey = selectedModel): Promise<string | null> => {
     if (runtimeInfo?.nativeRuntime !== true || storageStatus?.ready !== true) {
       showToast("Agent execution requires the native desktop runtime and ready local storage.");
       return null;
@@ -413,7 +413,7 @@ export default function App() {
       showToast("Create or select a project before using Agent. Agent tools are scoped to a project.");
       return null;
     }
-    const model = models.find((item) => item.key === selectedModel);
+    const model = models.find((item) => item.key === modelKey);
     if (!model) {
       showToast("Select a connected model before using Agent.");
       return null;
@@ -454,7 +454,7 @@ export default function App() {
           role: "user",
           content: goal.trim(),
           status: "complete",
-          model: selectedModel,
+          model: modelKey,
           createdAt,
         },
       });
@@ -480,10 +480,42 @@ export default function App() {
       return taskId;
     }
   };
-  const handleSendMessage = (message: string, model: string) => {
+  const handleSendMessage = async (message: string, modelKey: string): Promise<boolean> => {
     recordUiEvent("chat_submit");
     const outboundMessage = buildMessageWithPromptAttachments(message, promptAttachments);
-    return sendMessage(outboundMessage, model);
+    const model = models.find((item) => item.key === modelKey);
+    if (!model) {
+      showToast("The selected model is no longer available. Refresh its provider catalog and try again.");
+      return false;
+    }
+
+    const recentContext = messages.slice(-8).map((item) =>
+      `${item.role.toUpperCase()}: ${item.content.slice(0, 1_200)}`
+    ).join("\n\n");
+    const routingContext = [
+      recentContext ? "RECENT CONVERSATION:\n" + recentContext : "",
+      "CURRENT USER REQUEST:\n" + message,
+    ].filter(Boolean).join("\n\n");
+
+    try {
+      const route = await invokeTyped(invoke, "route_chat_intent", {
+        provider: model.provider,
+        accountId: model.accountId,
+        model: model.id,
+        message: routingContext,
+      });
+      if (route === "execute") {
+        const taskId = await handleAgentSend(outboundMessage, modelKey);
+        return taskId !== null;
+      }
+      if (route !== "conversation") {
+        throw new Error("The intent router returned an unsupported route.");
+      }
+      return await sendMessage(outboundMessage, modelKey);
+    } catch (error) {
+      showToast("Could not route this Chat request safely: " + errorText(error));
+      return false;
+    }
   };
   const handleAddLibraryFileToPrompt = async (attachmentId: string) => {
     if (runtimeInfo?.nativeRuntime !== true) {
