@@ -247,6 +247,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [vmDimensions, setVmDimensions] = useState<{ width: number; height: number } | null>(null);
   const [vmBusy, setVmBusy] = useState(false);
   const [vmDiskRecoveryReport, setVmDiskRecoveryReport] = useState<string | null>(null);
+  const [vmLastTransferredGuestPath, setVmLastTransferredGuestPath] = useState("");
   useEffect(() => {
     try {
       window.localStorage.setItem(ISOLATED_VM_CONFIG_KEY, JSON.stringify({
@@ -548,9 +549,42 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         fileName: file.name.slice(0, 120),
         contentBase64: btoa(binary),
       });
+      setVmLastTransferredGuestPath(result.guestPath);
       onToast(`Transferred ${result.bytesWritten.toLocaleString()} bytes into the guest: ${result.guestPath}`);
     } catch (error) {
       onToast("Could not transfer file into the Windows guest: " + errorText(error));
+    } finally { setVmBusy(false); }
+  }
+
+  async function downloadFileFromGuest() {
+    if (!vmGuestOsReady || vmBusy) {
+      onToast("The Windows guest must be ready before downloading a file.");
+      return;
+    }
+    const guestPath = window.prompt(
+      "Enter the exact Xyloraq transfer file path from C:\\Users\\Public\\Documents:",
+      vmLastTransferredGuestPath,
+    );
+    if (!guestPath?.trim()) return;
+    setVmBusy(true);
+    try {
+      const result = await invokeTyped(invoke, "computer_vm_guest_read_file", {
+        guestPath: guestPath.trim(),
+      });
+      const binary = atob(result.contentBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+      }
+      const objectUrl = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = result.fileName || "guest-transfer.bin";
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      onToast(`Downloaded ${result.fileName} from the guest (${result.bytesRead.toLocaleString()} bytes).`);
+    } catch (error) {
+      onToast("Could not download the guest file: " + errorText(error));
     } finally { setVmBusy(false); }
   }
 
@@ -1203,6 +1237,9 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
               : <><button type="button" disabled={vmBusy || disabled} onClick={() => void captureIsolatedVm()}><ScanEye size={14} /> Refresh guest screen</button><button type="button" disabled={vmBusy} onClick={() => void setIsolatedVmPaused(!vmPaused)}>{vmPaused ? <Play size={14} /> : <Pause size={14} />}{vmPaused ? " Resume VM" : " Pause VM"}</button><button type="button" disabled={vmBusy} onClick={() => void resetIsolatedVm()}>Restart guest</button><button type="button" disabled={vmBusy} onClick={() => void stopIsolatedVm()}><CircleStop size={14} /> Stop VM</button></>}
           </div>
           {vmRunning && <p className="agent-chat-vm-guest-status"><strong>Guest readiness:</strong> {vmGuestAgentStatus} — {vmGuestMessage}</p>}
+          <div className="agent-chat-isolated-vm-actions">
+            <button type="button" disabled={!vmGuestOsReady || vmBusy} onClick={() => void downloadFileFromGuest()}>Download Xyloraq transfer file from guest</button>
+          </div>
           <label className="agent-chat-guest-file-transfer">Send file to Windows guest (1 byte–2 MiB)<input type="file" disabled={!vmGuestOsReady || vmBusy} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void sendFileToGuest(file); }} /><small>Files are written to C:\\Users\\Public\\Documents with a unique Xyloraq name. Host clipboard and host filesystem are not exposed to the guest.</small></label>
           {vmPreview && <div className="agent-chat-isolated-vm-preview" style={vmDimensions ? { aspectRatio: `${vmDimensions.width} / ${vmDimensions.height}` } : undefined}>
             <img src={vmPreview} alt="Isolated QEMU guest screen preview" />
