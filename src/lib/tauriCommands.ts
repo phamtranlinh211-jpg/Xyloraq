@@ -201,7 +201,7 @@ export interface TauriCommandMap {
   computer_vm_reset: { args: NoArgs; result: void };
   computer_vm_capture: { args: NoArgs; result: { width: number; height: number; dataUrl: string; source: string } };
   computer_vm_stop: { args: NoArgs; result: void };
-  computer_vm_status: { args: NoArgs; result: { running: boolean; provider: string; vmState: string | null; guestOsReady: false; hostInputFallback: false } };
+  computer_vm_status: { args: NoArgs; result: { running: boolean; provider: string; vmState: string | null; guestOsReady: boolean; guestAgentConnected: boolean; guestAgentStatus: string; guestMessage: string; hostInputFallback: false } };
   git_worktree_is_repository: { args: { repositoryPath: string }; result: boolean };
   git_worktree_create: { args: { repositoryPath: string; taskId: string }; result: { taskId: string; path: string; branch: string; repository: string } };
   git_worktree_status: { args: { repositoryPath: string; taskId: string }; result: { taskId: string; path: string; branch: string; branches: string[]; aheadBehind: { behind: number; ahead: number } | null; status: string; diffStat: string } };
