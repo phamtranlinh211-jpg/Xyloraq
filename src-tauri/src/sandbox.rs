@@ -39,6 +39,7 @@ struct ActiveTerminalRun {
     stderr_path: PathBuf,
     result_path: PathBuf,
     stop_path: PathBuf,
+    input_path: PathBuf,
     started_at: Instant,
 }
 
@@ -863,6 +864,7 @@ pub(crate) fn run_terminal_command(
     let stderr_path = bridge.join(format!("{run_id}.stderr"));
     let result_path = bridge.join(format!("{run_id}.result.json"));
     let stop_path = bridge.join(format!("{run_id}.stop"));
+    let input_path = bridge.join(format!("{run_id}.input"));
     let request_path = bridge.join("request.json");
     if request_path.exists() {
         return Err("The persistent terminal request bridge is busy; no command was submitted.".into());
@@ -887,6 +889,7 @@ pub(crate) fn run_terminal_command(
         stderr_path,
         result_path,
         stop_path,
+        input_path,
         started_at: Instant::now(),
     });
     Ok(json!({ "runId": run_id, "command": command, "status": "running" }))
@@ -984,6 +987,37 @@ pub(crate) fn poll_terminal_command(task_id: &str, workspace: &Path, run_id: &st
 }
 
 #[cfg(windows)]
+pub(crate) fn write_terminal_input(
+    task_id: &str,
+    workspace: &Path,
+    run_id: &str,
+    data: &str,
+) -> Result<(), String> {
+    if data.is_empty() || data.len() > 8_192 || data.contains('\0') {
+        return Err("Terminal input must contain 1 to 8,192 valid characters.".into());
+    }
+    let session = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
+        .get(task_id).cloned()
+        .ok_or_else(|| "No persistent Sandbox terminal is open for this Agent task.".to_string())?;
+    let session = session.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
+    if &session.workspace != workspace {
+        return Err("The Agent task workspace changed while the terminal was open.".into());
+    }
+    let active = session.active.as_ref()
+        .filter(|active| active.id == run_id)
+        .ok_or_else(|| "No active terminal process accepts input.".to_string())?;
+    if active.input_path.exists() {
+        return Err("Terminal input is already queued; wait for the guest process to consume it.".into());
+    }
+    let temporary = active.input_path.with_extension("input.tmp");
+    fs::write(&temporary, data.as_bytes())
+        .map_err(|error| format!("Could not stage terminal input: {error}"))?;
+    fs::rename(&temporary, &active.input_path)
+        .map_err(|error| format!("Could not submit terminal input to the isolated process: {error}"))
+}
+
+#[cfg(windows)]
 pub(crate) fn stop_terminal_command(task_id: &str, run_id: &str) -> Result<(), String> {
     let session = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
         .lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
@@ -1031,6 +1065,10 @@ pub(crate) fn run_terminal_command(_task_id: &str, _workspace: &Path, _command: 
 }
 #[cfg(not(windows))]
 pub(crate) fn poll_terminal_command(_task_id: &str, _workspace: &Path, _run_id: &str) -> Result<Value, String> {
+    Err("Persistent Sandbox terminals are available only on Windows.".into())
+}
+#[cfg(not(windows))]
+pub(crate) fn write_terminal_input(_task_id: &str, _workspace: &Path, _run_id: &str, _data: &str) -> Result<(), String> {
     Err("Persistent Sandbox terminals are available only on Windows.".into())
 }
 #[cfg(not(windows))]
