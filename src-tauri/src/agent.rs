@@ -35,6 +35,8 @@ const MAX_SEARCH_RESULTS: usize = 100;
 const MAX_SEARCH_DEPTH: usize = 8;
 
 const MAX_AGENT_ACTIONS_PER_RUN: i64 = 5;
+// Bound unattended runs even when a provider repeatedly returns valid no-op/tool decisions.
+const MAX_AGENT_RUN_DURATION_MS: u128 = 15 * 60 * 1_000;
 
 #[derive(Clone, Default)]
 pub struct AgentRunManager {
@@ -4908,6 +4910,7 @@ pub(crate) async fn run_agent_batch(
     let mut current_turn = initial_turn;
     let mut final_status = "completed".to_string();
     let mut final_message = "The Agent run finished.".to_string();
+    let run_started_at = std::time::Instant::now();
 
     emit_agent_run_event(
         &app,
@@ -4920,6 +4923,11 @@ pub(crate) async fn run_agent_batch(
     );
 
     for turn in (initial_turn + 1)..=MAX_AGENT_ACTIONS_PER_RUN {
+        if run_started_at.elapsed().as_millis() >= MAX_AGENT_RUN_DURATION_MS {
+            final_status = "limit_reached".to_string();
+            final_message = format!("The Agent reached its {} minute wall-clock budget. Review the execution journal before starting another run.", MAX_AGENT_RUN_DURATION_MS / 60_000);
+            break;
+        }
         if cancellation.is_cancelled() {
             let task_status: Option<String> =
                 sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = ?")
