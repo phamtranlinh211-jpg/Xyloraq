@@ -51,6 +51,29 @@ fn xml_escape(value: &str) -> String {
 }
 
 #[cfg(windows)]
+fn is_sensitive_workspace_entry(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    if matches!(
+        name.as_str(),
+        ".env" | ".npmrc" | ".pypirc" | ".netrc" | ".git-credentials"
+            | "credentials" | "credentials.json" | "secrets" | ".ssh"
+            | ".aws" | ".azure" | ".kube" | "nuget.config"
+    ) {
+        return true;
+    }
+    if name.starts_with(".env.")
+        && !name.ends_with(".example")
+        && !name.ends_with(".sample")
+        && !name.ends_with(".template")
+    {
+        return true;
+    }
+    [".pem", ".key", ".p12", ".pfx", ".jks", ".kdbx", ".tfstate"]
+        .iter()
+        .any(|suffix| name.ends_with(suffix))
+}
+
+#[cfg(windows)]
 fn reject_reparse_points(root: &Path) -> Result<(), String> {
     use std::os::windows::fs::MetadataExt;
     let mut pending = vec![(root.to_path_buf(), 0usize)];
@@ -71,6 +94,10 @@ fn reject_reparse_points(root: &Path) -> Result<(), String> {
             }
             if metadata.file_attributes() & 0x400 != 0 {
                 return Err(format!("Windows Sandbox refused to share a workspace containing a reparse point: {}", path.display()));
+            }
+            let entry_name = entry.file_name().to_string_lossy().to_string();
+            if is_sensitive_workspace_entry(&entry_name) {
+                return Err(format!("Windows Sandbox refused to expose a credential-like workspace entry: {}. Move the secret outside the workspace or provide a non-secret example file.", path.display()));
             }
             if metadata.is_dir() {
                 pending.push((path, depth + 1));
