@@ -4053,6 +4053,10 @@ pub(crate) async fn execute_project_tool_for_database(
     } else {
         None
     };
+    let terminal_command_needs_write = execution.tool_name == "terminal.run_command"
+        && serde_json::from_str::<TerminalRunCommandArgs>(&execution.arguments_json)
+            .map(|args| !is_low_risk_sandbox_command(&args.command))
+            .unwrap_or(true);
     let needs_write = matches!(
         execution.tool_name.as_str(),
         "workspace.create_file"
@@ -4061,12 +4065,11 @@ pub(crate) async fn execute_project_tool_for_database(
             | "workspace.move_entry"
             | "workspace.delete_entry"
             | "workspace.restore_entry"
-            | "terminal.run_command"
             | "terminal.create_session"
             | "terminal.write_input"
             | "terminal.resize_session"
             | "terminal.stop_session"
-    );
+    ) || terminal_command_needs_write;
     if !is_mcp_call
         && !is_computer_call
         && ((needs_write && !permissions.write_access)
