@@ -1370,7 +1370,7 @@ async fn load_agent_task_by_pool(
             execution_id: execution.id.clone(),
             event_type: "tool_call".to_string(),
             tool_name: execution.tool_name.clone(),
-            status: "recorded".to_string(),
+            status: execution.status.clone(),
             arguments_json: execution.arguments_json.clone(),
             result_json: None,
             error_message: None,
@@ -1409,8 +1409,15 @@ async fn load_agent_task_by_pool(
         });
     }
     harness_events.sort_by(|left, right| {
+        let event_order = |event_type: &str| match event_type {
+            "tool_call" => 0,
+            "tool_approval" => 1,
+            "tool_result" => 2,
+            _ => 3,
+        };
         left.occurred_at
             .cmp(&right.occurred_at)
+            .then_with(|| event_order(&left.event_type).cmp(&event_order(&right.event_type)))
             .then_with(|| left.id.cmp(&right.id))
     });
 
