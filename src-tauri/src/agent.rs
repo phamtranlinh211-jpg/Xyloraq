@@ -2923,7 +2923,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
         }),
         json!({
             "name": "computer.guest_type_text",
-            "description": "Click a point in the active isolated QEMU guest and type the exact supplied ASCII text. This never types into the Windows host. Copy guestObservationId into observationId and guestObservationCapturedAt into observationCapturedAt from computer.analyze_screen; requires explicit user approval; the exact text is shown in the approval request. 1–2000 ASCII characters only.",
+            "description": "Click a point in the active isolated QEMU guest and type the exact supplied text. ASCII is direct; BMP Unicode (including Vietnamese) uses Windows Alt+Numpad hexadecimal input and requires EnableHexNumpad=1 in the guest registry at HKCU\\Control Panel\\Input Method. Supplementary-plane characters are not supported. This never types into the Windows host. Copy guestObservationId and guestObservationCapturedAt from computer.analyze_screen; requires explicit approval and shows the exact text.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"text":{"type":"string","minLength":1,"maxLength":2000}},"required":["observationId","observationCapturedAt","x","y","text"],"additionalProperties":false}
         }),
