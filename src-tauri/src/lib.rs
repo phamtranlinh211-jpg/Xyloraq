@@ -1435,6 +1435,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             diagnostics::record_ui_event,
             devtools::sandbox_terminal_start,
+            devtools::sandbox_terminal_validate,
             devtools::sandbox_terminal_run,
             devtools::sandbox_terminal_poll,
             devtools::sandbox_terminal_stop,
