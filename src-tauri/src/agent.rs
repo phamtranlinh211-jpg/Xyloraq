@@ -4797,6 +4797,10 @@ pub(crate) async fn prepare_agent_run_for_command(
     model: &str,
     max_actions: i64,
     max_duration_ms: i64,
+    max_tokens: i64,
+    max_cost_microusd: i64,
+    prompt_price_per_token: Option<&str>,
+    completion_price_per_token: Option<&str>,
 ) -> Result<(), String> {
     validate_id(task_id, "task ID")?;
     validate_id(account_id, "provider account ID")?;
@@ -4808,6 +4812,22 @@ pub(crate) async fn prepare_agent_run_for_command(
     }
     if !(0..=604_800_000).contains(&max_duration_ms) {
         return Err("Agent time budget must be 0 (unlimited) or at most 7 days.".to_string());
+    }
+    if !(0..=1_000_000_000).contains(&max_tokens) {
+        return Err("Agent token budget must be 0 (unlimited) or at most 1,000,000,000 tokens.".to_string());
+    }
+    if !(0..=1_000_000_000_000).contains(&max_cost_microusd) {
+        return Err("Agent cost budget must be 0 (unlimited) or at most 1,000,000 USD.".to_string());
+    }
+    let prompt_price = prompt_price_per_token.map(str::trim).filter(|value| !value.is_empty()).map(ToString::to_string);
+    let completion_price = completion_price_per_token.map(str::trim).filter(|value| !value.is_empty()).map(ToString::to_string);
+    if prompt_price.as_deref().is_some_and(|value| parse_model_token_price(Some(value)).is_none())
+        || completion_price.as_deref().is_some_and(|value| parse_model_token_price(Some(value)).is_none())
+    {
+        return Err("The selected model's token pricing metadata is invalid; cost estimation is disabled.".to_string());
+    }
+    if max_cost_microusd > 0 && (prompt_price.is_none() || completion_price.is_none()) {
+        return Err("A cost budget requires known input and output token prices for the selected model. Choose a model with pricing metadata or set the cost limit to 0.".to_string());
     }
     if !matches!(
         provider,
@@ -4876,7 +4896,7 @@ pub(crate) async fn prepare_agent_run_for_command(
 
     let now = now_ms();
     sqlx::query(
-        "INSERT INTO agent_runs (id, task_id, provider, account_id, model, status, max_actions, max_duration_ms, current_turn, actions_completed, message, created_at, updated_at, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?, ?, 0, 0, 'Agent run started.', ?, ?, ?)",
+        "INSERT INTO agent_runs (id, task_id, provider, account_id, model, status, max_actions, max_duration_ms, max_tokens, max_cost_microusd, prompt_price_per_token, completion_price_per_token, current_turn, actions_completed, message, created_at, updated_at, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?, ?, ?, ?, 0, 0, 'Agent run started.', ?, ?, ?)",
     )
     .bind(run_id)
     .bind(task_id)
@@ -4885,6 +4905,10 @@ pub(crate) async fn prepare_agent_run_for_command(
     .bind(model)
     .bind(max_actions)
     .bind(max_duration_ms)
+    .bind(max_tokens)
+    .bind(max_cost_microusd)
+    .bind(prompt_price)
+    .bind(completion_price)
     .bind(now)
     .bind(now)
     .bind(now)
