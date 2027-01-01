@@ -1508,6 +1508,21 @@ pub(crate) struct QemuDesktop {
 }
 
 impl QemuDesktop {
+    fn ensure_guest_ready(&self) -> Result<(), String> {
+        let mut session = self.session.lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        if session.query_status()? != "running" {
+            return Err("The isolated VM is not running. Resume it before Agent guest actions.".into());
+        }
+        let status = session.guest_agent_status();
+        if status.get("guestOsReady").and_then(Value::as_bool) != Some(true) {
+            return Err(status.get("message").and_then(Value::as_str)
+                .unwrap_or("Windows guest is not ready; install and start QEMU Guest Agent.")
+                .to_string());
+        }
+        Ok(())
+    }
+
     pub(crate) fn launch(config: &QemuDesktopConfig) -> Result<Self, String> {
         Ok(Self {
             id: uuid::Uuid::new_v4().to_string(),
@@ -1530,6 +1545,7 @@ impl QemuDesktop {
         expected_width: u32,
         expected_height: u32,
     ) -> Result<(), String> {
+        self.ensure_guest_ready()?;
         let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         session.ensure_guest_running()?;
         session.click(x, y, button, expected_width, expected_height)
@@ -1544,6 +1560,7 @@ impl QemuDesktop {
         expected_width: u32,
         expected_height: u32,
     ) -> Result<(), String> {
+        self.ensure_guest_ready()?;
         let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         session.ensure_guest_running()?;
         session.scroll(x, y, delta_x, delta_y, expected_width, expected_height)
@@ -1557,6 +1574,7 @@ impl QemuDesktop {
         expected_width: u32,
         expected_height: u32,
     ) -> Result<(), String> {
+        self.ensure_guest_ready()?;
         let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         session.ensure_guest_running()?;
         session.click_and_type(x, y, value, expected_width, expected_height)
@@ -1570,6 +1588,7 @@ impl QemuDesktop {
         expected_width: u32,
         expected_height: u32,
     ) -> Result<(), String> {
+        self.ensure_guest_ready()?;
         let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         session.ensure_guest_running()?;
         session.click_and_press_key(x, y, key, expected_width, expected_height)
