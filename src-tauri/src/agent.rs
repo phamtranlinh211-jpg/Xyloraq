@@ -3042,15 +3042,7 @@ async fn propose_project_tool_with_pool(
             )
         }
         "terminal.create_session" => {
-            if !cfg!(windows)
-                || !permissions.write_access
-                || !arguments
-                    .as_object()
-                    .is_some_and(|object| object.is_empty())
-            {
-                return Err("Agent PowerShell session creation requires Windows, project write access and an empty argument object.".to_string());
-            }
-            (true, "Start or reuse a task-scoped interactive PowerShell session in the selected project directory.".to_string())
+            return Err("Interactive Agent PTY sessions are temporarily disabled because they would execute on the Windows host. Use terminal.run_command, which is routed through Windows Sandbox.".to_string());
         }
         "terminal.write_input" => {
             let parsed: TerminalWriteInputArgs = serde_json::from_value(arguments.clone())
