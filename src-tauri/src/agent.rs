@@ -4669,7 +4669,7 @@ async fn finish_agent_run(
         return Err("Invalid Agent run terminal state.".to_string());
     }
     let now = now_ms();
-    sqlx::query(
+    let update = sqlx::query(
         "UPDATE agent_runs SET status = ?, current_turn = ?, actions_completed = ?, message = ?, updated_at = ?, finished_at = ? WHERE id = ? AND status = 'running'",
     )
     .bind(status)
@@ -4682,7 +4682,7 @@ async fn finish_agent_run(
     .execute(pool)
     .await
     .map_err(db_error)?;
-    Ok(())
+    Ok(update.rows_affected() == 1)
 }
 
 fn emit_agent_run_event(
@@ -4962,7 +4962,7 @@ pub(crate) async fn run_agent_batch(
         }
     }
 
-    let _ = finish_agent_run(
+    let run_state_persisted = match finish_agent_run(
         pool,
         &run_id,
         &final_status,
@@ -4970,12 +4970,21 @@ pub(crate) async fn run_agent_batch(
         actions_completed,
         &final_message,
     )
-    .await;
+    .await
+    {
+        Ok(updated) => updated,
+        Err(error) => {
+            final_message = format!(
+                "Agent work ended, but its terminal run state could not be saved: {error}. Review the durable execution journal before continuing."
+            );
+            false
+        }
+    };
 
     // A model saying "done" is not sufficient evidence that the persisted task
     // is complete. Promote it only when every planned step and tool journal
     // entry is terminal; otherwise leave it ready for an explicit follow-up.
-    if final_status == "completed" {
+    if run_state_persisted && final_status == "completed" {
         let now = now_ms();
         let _ = sqlx::query(
             "UPDATE agent_tasks SET status = CASE WHEN EXISTS (SELECT 1 FROM agent_steps s WHERE s.task_id = agent_tasks.id) AND NOT EXISTS (SELECT 1 FROM agent_steps s WHERE s.task_id = agent_tasks.id AND s.status NOT IN ('completed', 'skipped')) AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.task_id = agent_tasks.id AND a.status = 'pending') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')) THEN 'completed' ELSE 'ready' END, updated_at = ?, finished_at = CASE WHEN EXISTS (SELECT 1 FROM agent_steps s WHERE s.task_id = agent_tasks.id) AND NOT EXISTS (SELECT 1 FROM agent_steps s WHERE s.task_id = agent_tasks.id AND s.status NOT IN ('completed', 'skipped')) AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.task_id = agent_tasks.id AND a.status = 'pending') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')) THEN ? ELSE NULL END WHERE id = ? AND status = 'running'",
@@ -4990,7 +4999,7 @@ pub(crate) async fn run_agent_batch(
     // effect is terminal, but the task remains retryable with a fresh run.
     // Never reset a task that still has a pending approval or unresolved tool
     // execution; those states require explicit reconciliation first.
-    if matches!(final_status.as_str(), "limit_reached" | "failed") {
+    if run_state_persisted && matches!(final_status.as_str(), "limit_reached" | "failed") {
         let now = now_ms();
         let _ = sqlx::query(
             "UPDATE agent_tasks SET status = 'ready', updated_at = ?, finished_at = NULL WHERE id = ? AND status = 'running' AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.task_id = agent_tasks.id AND a.status = 'pending') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))",
