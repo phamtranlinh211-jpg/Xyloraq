@@ -417,11 +417,44 @@ fn validate_generated_tool_arguments_schema(
     Ok(())
 }
 
+fn is_parallel_read_tool(tool_name: &str) -> bool {
+    matches!(
+        tool_name,
+        "workspace.list_directory"
+            | "workspace.read_file"
+            | "workspace.search_text"
+            | "workspace.list_trash"
+            | "terminal.read_output"
+    )
+}
+
+fn validate_one_generated_tool_call(
+    call: &GeneratedToolCall,
+    allowed_tools: &[Value],
+) -> Result<(), String> {
+    if call.tool_name.trim().is_empty() || call.tool_name.len() > 128 {
+        return Err("A generated tool call contains an invalid tool name.".to_string());
+    }
+    let allowed_tool = allowed_tools
+        .iter()
+        .find(|tool| tool.get("name").and_then(Value::as_str) == Some(call.tool_name.as_str()))
+        .ok_or_else(|| "The model selected a tool that is not available under the current project permissions.".to_string())?;
+    let schema = allowed_tool
+        .get("inputSchema")
+        .ok_or_else(|| "The selected tool did not provide an input schema.".to_string())?;
+    validate_generated_tool_arguments_schema(&call.arguments, schema)?;
+    if call.reason.trim().is_empty() || call.reason.chars().count() > 1_000 {
+        return Err("Every tool call must include a concise reason of at most 1,000 characters.".to_string());
+    }
+    Ok(())
+}
+
 fn parse_generated_tool_decision(
     raw: &str,
     allowed_tools: &[Value],
 ) -> Result<GeneratedToolDecision, String> {
     const MAX_TOOL_DECISION_BYTES: usize = 64 * 1024;
+    const MAX_TOOL_CALLS_PER_DECISION: usize = 8;
     if raw.len() > MAX_TOOL_DECISION_BYTES {
         return Err("The model's tool decision exceeded the 64 KiB safety limit.".to_string());
     }
@@ -446,54 +479,45 @@ fn parse_generated_tool_decision(
 
     match parsed.action.as_str() {
         "no_tool" => {
-            if parsed
-                .message
-                .as_deref()
-                .unwrap_or_default()
-                .trim()
-                .is_empty()
-                || parsed
-                    .message
-                    .as_ref()
-                    .is_some_and(|value| value.chars().count() > 2_000)
+            if parsed.message.as_deref().unwrap_or_default().trim().is_empty()
+                || parsed.message.as_ref().is_some_and(|value| value.chars().count() > 2_000)
                 || parsed.tool_name.is_some()
                 || parsed.arguments.is_some()
                 || parsed.reason.is_some()
+                || !parsed.tool_calls.is_empty()
             {
                 return Err("A no-tool response must contain only a concise message.".to_string());
             }
         }
         "tool_call" => {
-            let tool_name = parsed
-                .tool_name
-                .as_deref()
-                .filter(|value| !value.trim().is_empty())
-                .ok_or_else(|| "The model's tool call did not include a tool name.".to_string())?;
-            let allowed_tool = allowed_tools
-                .iter()
-                .find(|tool| tool.get("name").and_then(Value::as_str) == Some(tool_name))
-                .ok_or_else(|| "The model selected a tool that is not available under the current project permissions.".to_string())?;
-            let arguments = parsed
-                .arguments
-                .as_ref()
-                .ok_or_else(|| "The model's tool arguments must be a JSON object.".to_string())?;
-            let schema = allowed_tool
-                .get("inputSchema")
-                .ok_or_else(|| "The selected tool did not provide an input schema.".to_string())?;
-            validate_generated_tool_arguments_schema(arguments, schema)?;
-            if parsed
-                .reason
-                .as_deref()
-                .unwrap_or_default()
-                .trim()
-                .is_empty()
-                || parsed
-                    .reason
-                    .as_ref()
-                    .is_some_and(|value| value.chars().count() > 1_000)
+            if !parsed.tool_calls.is_empty() || parsed.message.is_some() {
+                return Err("A single tool-call response cannot include a batch or no-tool message.".to_string());
+            }
+            let call = GeneratedToolCall {
+                tool_name: parsed.tool_name.clone().unwrap_or_default(),
+                arguments: parsed.arguments.clone().unwrap_or(Value::Null),
+                reason: parsed.reason.clone().unwrap_or_default(),
+            };
+            validate_one_generated_tool_call(&call, allowed_tools)?;
+            if parsed.tool_name.is_none() || parsed.arguments.is_none() || parsed.reason.is_none() {
+                return Err("The generated tool call is missing its name, arguments or reason.".to_string());
+            }
+        }
+        "tool_calls" => {
+            if parsed.tool_calls.len() < 2
+                || parsed.tool_calls.len() > MAX_TOOL_CALLS_PER_DECISION
+                || parsed.tool_name.is_some()
+                || parsed.arguments.is_some()
+                || parsed.reason.is_some()
                 || parsed.message.is_some()
             {
-                return Err("A tool call must include a concise reason and cannot include a no-tool message.".to_string());
+                return Err(format!("A tool batch must contain 2 to {MAX_TOOL_CALLS_PER_DECISION} calls and no single-call fields."));
+            }
+            for call in &parsed.tool_calls {
+                validate_one_generated_tool_call(call, allowed_tools)?;
+                if !is_parallel_read_tool(&call.tool_name) {
+                    return Err("Batched tool calls are restricted to independent read-only workspace/terminal tools. Writes and state-changing operations must be proposed individually and executed in order.".to_string());
+                }
             }
         }
         _ => {
@@ -1654,6 +1678,14 @@ struct UpdateFileArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GeneratedToolCall {
+    tool_name: String,
+    arguments: Value,
+    reason: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct GeneratedToolDecision {
     action: String,
     #[serde(default)]
@@ -1662,6 +1694,8 @@ struct GeneratedToolDecision {
     arguments: Option<Value>,
     #[serde(default)]
     reason: Option<String>,
+    #[serde(default)]
+    tool_calls: Vec<GeneratedToolCall>,
     #[serde(default)]
     message: Option<String>,
 }
@@ -1803,6 +1837,7 @@ pub struct AgentToolTurnResult {
     pub outcome: String,
     pub message: String,
     pub proposal: Option<ToolProposalResult>,
+    pub proposals: Vec<ToolProposalResult>,
 }
 
 #[derive(Debug, Clone, FromRow)]
