@@ -196,7 +196,14 @@ pub(crate) fn git_worktree_diff(
     if !path.starts_with(root) {
         return Err("Task worktree escaped its managed directory.".into());
     }
-    git_text(&path, &["diff", "--no-ext-diff", "--"])
+    let output = run_git(&path, &["diff", "--no-ext-diff", "--no-color", "HEAD", "--"])?;
+    if !output.status.success() {
+        return Err(format!("Git diff failed: {}", String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    if output.stdout.len() > 512 * 1024 {
+        return Err("Task diff exceeds the 512 KiB review limit; inspect smaller file changes.".into());
+    }
+    String::from_utf8(output.stdout).map_err(|_| "Git diff contains non-UTF-8 data and cannot be shown safely.".into())
 }
 
 #[tauri::command]
