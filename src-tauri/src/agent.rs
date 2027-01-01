@@ -1012,16 +1012,14 @@ async fn generate_agent_tool_proposal_inner(
         };
     }
 
-    let generated = complete_agent_prompt(
-        database,
-        client,
-        provider,
-        account_id,
-        model,
-        &prompt,
-        cancellation.clone(),
-    )
-    .await;
+    let generated = if let Some(token) = cancellation.clone() {
+        tokio::select! {
+            _ = token.cancelled() => Err("Agent run cancelled while waiting for the provider's native tool decision.".to_string()),
+            result = crate::providers::complete_agent_tool_call_for_account(database, client, provider, account_id, model, &prompt, &tools) => result,
+        }
+    } else {
+        crate::providers::complete_agent_tool_call_for_account(database, client, provider, account_id, model, &prompt, &tools).await
+    };
     let raw = match generated {
         Ok(value) => value,
         Err(error) => {
