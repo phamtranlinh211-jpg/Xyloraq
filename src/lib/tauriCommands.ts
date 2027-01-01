@@ -193,6 +193,7 @@ export interface TauriCommandMap {
   computer_vm_start: { args: { executablePath: string; diskImagePath: string; firmwarePath: string | null; installationIsoPath: string | null; memoryMib: number; cpuCount: number; persistDisk: boolean }; result: { running: boolean; provider: string; isolation: string; inputTransport: string; hostInputFallback: false; networkAttached: false; diskWritesPersist: boolean } };
   computer_vm_pause: { args: NoArgs; result: void };
   computer_vm_resume: { args: NoArgs; result: void };
+  computer_vm_reset: { args: NoArgs; result: void };
   computer_vm_capture: { args: NoArgs; result: { width: number; height: number; dataUrl: string; source: string } };
   computer_vm_stop: { args: NoArgs; result: void };
   computer_vm_status: { args: NoArgs; result: { running: boolean; provider: string; vmState: string | null; guestOsReady: false; hostInputFallback: false } };
