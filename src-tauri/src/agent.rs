@@ -225,6 +225,7 @@ pub struct ToolExecutionRecord {
     pub task_id: String,
     pub step_id: Option<String>,
     pub tool_name: String,
+    pub arguments_json: String,
     pub status: String,
     pub result_json: Option<String>,
     pub error_message: Option<String>,
@@ -232,6 +233,20 @@ pub struct ToolExecutionRecord {
     pub updated_at: i64,
     pub started_at: Option<i64>,
     pub finished_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentHarnessEvent {
+    pub id: String,
+    pub execution_id: String,
+    pub event_type: String,
+    pub tool_name: String,
+    pub status: String,
+    pub arguments_json: String,
+    pub result_json: Option<String>,
+    pub error_message: Option<String>,
+    pub occurred_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize, FromRow)]
@@ -255,6 +270,7 @@ pub struct AgentTaskDetail {
     pub steps: Vec<AgentStepRecord>,
     pub tool_executions: Vec<ToolExecutionRecord>,
     pub approvals: Vec<ToolApprovalRecord>,
+    pub harness_events: Vec<AgentHarnessEvent>,
 }
 
 #[derive(Debug, Clone, Serialize, FromRow)]
@@ -1337,16 +1353,73 @@ async fn load_agent_task_by_pool(
         "SELECT id, task_id, position, title, description, status, result_summary, created_at, updated_at FROM agent_steps WHERE task_id = ? ORDER BY position ASC",
     ).bind(task_id).fetch_all(pool).await.map_err(db_error)?;
     let tool_executions = sqlx::query_as::<_, ToolExecutionRecord>(
-        "SELECT id, task_id, step_id, tool_name, status, result_json, error_message, created_at, updated_at, started_at, finished_at FROM tool_executions WHERE task_id = ? ORDER BY created_at ASC LIMIT 300",
+        "SELECT id, task_id, step_id, tool_name, arguments_json, status, result_json, error_message, created_at, updated_at, started_at, finished_at FROM tool_executions WHERE task_id = ? ORDER BY created_at ASC LIMIT 300",
     ).bind(task_id).fetch_all(pool).await.map_err(db_error)?;
     let approvals = sqlx::query_as::<_, ToolApprovalRecord>(
         "SELECT a.id, a.task_id, a.tool_execution_id, e.tool_name, a.summary, a.status, a.created_at, a.decided_at, e.arguments_json FROM tool_approvals a JOIN tool_executions e ON e.id = a.tool_execution_id WHERE a.task_id = ? ORDER BY a.created_at DESC",
     ).bind(task_id).fetch_all(pool).await.map_err(db_error)?;
+    // Normalize the durable execution journal into typed call/approval/result
+    // events. The event stream is reconstructed from persisted rows, so navigating
+    // away or restarting the app cannot erase the Agent's observable tool history.
+    let mut harness_events = Vec::with_capacity(
+        tool_executions.len().saturating_mul(2).saturating_add(approvals.len()),
+    );
+    for execution in &tool_executions {
+        harness_events.push(AgentHarnessEvent {
+            id: format!("{}:call", execution.id),
+            execution_id: execution.id.clone(),
+            event_type: "tool_call".to_string(),
+            tool_name: execution.tool_name.clone(),
+            status: "recorded".to_string(),
+            arguments_json: execution.arguments_json.clone(),
+            result_json: None,
+            error_message: None,
+            occurred_at: execution.created_at,
+        });
+        if execution.finished_at.is_some()
+            || matches!(
+                execution.status.as_str(),
+                "succeeded" | "failed" | "cancelled" | "denied" | "unknown"
+            )
+        {
+            harness_events.push(AgentHarnessEvent {
+                id: format!("{}:result", execution.id),
+                execution_id: execution.id.clone(),
+                event_type: "tool_result".to_string(),
+                tool_name: execution.tool_name.clone(),
+                status: execution.status.clone(),
+                arguments_json: execution.arguments_json.clone(),
+                result_json: execution.result_json.clone(),
+                error_message: execution.error_message.clone(),
+                occurred_at: execution.finished_at.unwrap_or(execution.updated_at),
+            });
+        }
+    }
+    for approval in &approvals {
+        harness_events.push(AgentHarnessEvent {
+            id: format!("{}:approval", approval.id),
+            execution_id: approval.tool_execution_id.clone(),
+            event_type: "tool_approval".to_string(),
+            tool_name: approval.tool_name.clone(),
+            status: approval.status.clone(),
+            arguments_json: approval.arguments_json.clone(),
+            result_json: None,
+            error_message: None,
+            occurred_at: approval.decided_at.unwrap_or(approval.created_at),
+        });
+    }
+    harness_events.sort_by(|left, right| {
+        left.occurred_at
+            .cmp(&right.occurred_at)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+
     Ok(AgentTaskDetail {
         task,
         steps,
         tool_executions,
         approvals,
+        harness_events,
     })
 }
 
