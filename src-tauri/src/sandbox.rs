@@ -607,7 +607,7 @@ while ($true) {{
             $timedOut = $false
             $stopped = $false
             $outputLimitReached = $false
-            if ($commandText -match '^\s*(?:cd|Set-Location)\s+(.+?)\s*
+            if ($commandText -match '^\s*(?:cd|Set-Location)\s+(.+?)\s*$') {{
                 $target = $matches[1].Trim().Trim('"').Trim("'")
                 if (Test-Path -LiteralPath $target -PathType Container) {{
                     $currentDirectory = (Resolve-Path -LiteralPath $target).Path
