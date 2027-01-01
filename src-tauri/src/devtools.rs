@@ -720,7 +720,7 @@ async fn agent_task_terminal_workspace(
         return Err("Invalid Agent task ID for Sandbox terminal startup.".into());
     }
     let row: Option<(String, Option<String>, Option<String>, String)> = sqlx::query_as(
-        "SELECT p.root_path, t.workspace_scope_id, ws.canonical_path, t.status FROM agent_tasks t JOIN projects p ON p.id = t.project_id LEFT JOIN workspace_scopes ws ON ws.id = t.workspace_scope_id WHERE t.id = ?"
+        "SELECT p.root_path, t.workspace_scope_id, ws.canonical_path, t.status FROM agent_tasks t JOIN projects p ON p.id = t.project_id LEFT JOIN workspace_scopes ws ON ws.id = t.workspace_scope_id AND ws.revoked_at IS NULL WHERE t.id = ?"
     )
     .bind(task_id)
     .fetch_optional(pool)
