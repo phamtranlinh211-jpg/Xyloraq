@@ -178,6 +178,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [gitRepositoryPath, setGitRepositoryPath] = useState(projectRootPath ?? "");
   const [gitWorktree, setGitWorktree] = useState<{ path: string; branch: string; branches: string[]; status: string; diffStat: string; aheadBehind: { behind: number; ahead: number } | null } | null>(null);
   const [gitWorktreeDiff, setGitWorktreeDiff] = useState("");
+  const [gitWorktreeBound, setGitWorktreeBound] = useState(false);
   const [gitMergePreview, setGitMergePreview] = useState<{ clean: boolean; conflictCount: number; output: string; stderr: string } | null>(null);
   const [gitBusy, setGitBusy] = useState(false);
   const [explorerPath, setExplorerPath] = useState(".");
@@ -253,6 +254,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     setRun(null);
     setGitWorktree(null);
     setGitWorktreeDiff("");
+    setGitWorktreeBound(false);
     setGitMergePreview(null);
     setExplorerPath(".");
     setExplorerEntries([]);
@@ -743,6 +745,22 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     finally { setGitBusy(false); }
   }
 
+  async function bindTaskToWorktree() {
+    if (!taskId || !gitWorktree || gitBusy || gitWorktreeBound) return;
+    if (!window.confirm("Use this isolated Git worktree as the Agent task workspace? This is allowed only before the task has executed any tools.")) return;
+    setGitBusy(true);
+    try {
+      await invokeTyped(invoke, "bind_agent_task_to_git_worktree", { taskId, worktreePath: gitWorktree.path });
+      setGitWorktreeBound(true);
+      setExplorerPath(".");
+      setExplorerEntries([]);
+      setExplorerFile(null);
+      setExplorerDraft("");
+      onToast("Agent task workspace is now bound to its isolated Git worktree. Future workspace tools will use this worktree.");
+    } catch (error) { onToast("Could not bind Agent task to worktree: " + errorText(error)); }
+    finally { setGitBusy(false); }
+  }
+
   async function previewTaskMerge(sourceBranch: string) {
     if (!taskId || !gitRepositoryPath.trim() || !sourceBranch || gitBusy) return;
     setGitBusy(true);
@@ -922,6 +940,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <label>Git repository path<input value={gitRepositoryPath} onChange={(event) => setGitRepositoryPath(event.target.value)} placeholder="D:\Projects\your-repository" disabled={gitBusy} /></label>
           <div className="agent-chat-isolated-vm-actions">
             <button type="button" disabled={gitBusy || !gitRepositoryPath.trim()} onClick={() => void createTaskWorktree()}><GitBranch size={14} /> Create task worktree</button>
+            {gitWorktree && <button type="button" disabled={gitBusy || gitWorktreeBound} onClick={() => void bindTaskToWorktree()}>{gitWorktreeBound ? "Bound to Agent task" : "Use as Agent workspace"}</button>}
             <button type="button" disabled={gitBusy || !gitRepositoryPath.trim()} onClick={() => void refreshTaskWorktree()}>Refresh status &amp; diff</button>
             <button type="button" disabled={gitBusy || !gitWorktree} onClick={() => void removeTaskWorktree()}>Remove clean worktree</button>
           </div>
