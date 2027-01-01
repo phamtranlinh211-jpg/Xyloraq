@@ -179,6 +179,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [explorerEntries, setExplorerEntries] = useState<Array<{ name: string; relativePath: string; kind: string; sizeBytes: number | null }>>([]);
   const [explorerBusy, setExplorerBusy] = useState(false);
   const [explorerFile, setExplorerFile] = useState<{ path: string; content: string; sha256: string } | null>(null);
+  const [explorerDraft, setExplorerDraft] = useState("");
   useEffect(() => { if (projectRootPath) setGitRepositoryPath(projectRootPath); }, [projectRootPath]);
   const [vmExecutablePath, setVmExecutablePath] = useState("");
   const [vmDiskImagePath, setVmDiskImagePath] = useState("");
@@ -616,7 +617,24 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       const result = await runWorkspaceRead("workspace.read_file", { path });
       if (typeof result?.content !== "string" || typeof result.sha256 !== "string") throw new Error("The file preview response was incomplete.");
       setExplorerFile({ path, content: result.content, sha256: result.sha256 });
+      setExplorerDraft(result.content);
     } catch (error) { onToast("Could not open project file: " + errorText(error)); }
+    finally { setExplorerBusy(false); }
+  }
+
+  async function proposeWorkspaceFileSave() {
+    if (!taskId || !explorerFile || explorerBusy || explorerDraft === explorerFile.content) return;
+    setExplorerBusy(true);
+    try {
+      const proposed = await invokeTyped(invoke, "propose_project_tool", {
+        taskId,
+        toolName: "workspace.update_file",
+        argumentsJson: JSON.stringify({ path: explorerFile.path, expectedSha256: explorerFile.sha256, content: explorerDraft }),
+      });
+      if (!proposed.requiresApproval || !proposed.approvalId) throw new Error("The file update did not produce the expected explicit approval request.");
+      await refresh(taskId);
+      onToast("File change prepared. Review and approve it in the Agent approval panel before it is written.");
+    } catch (error) { onToast("Could not prepare file update: " + errorText(error)); }
     finally { setExplorerBusy(false); }
   }
 
@@ -800,7 +818,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(".")}>Open project root</button><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(explorerPath)}>Refresh folder</button><button type="button" disabled={explorerBusy || explorerPath === "."} onClick={() => void browseWorkspace(explorerPath.includes("/") ? explorerPath.slice(0, explorerPath.lastIndexOf("/")) : ".")}>Up one folder</button></div>
           {!projectRootPath && <small>Select a project to browse its files. File access follows the project read permission.</small>}
           {explorerEntries.map((entry) => <div key={entry.relativePath} className="agent-chat-file-entry"><button type="button" disabled={explorerBusy} onClick={() => entry.kind === "directory" ? void browseWorkspace(entry.relativePath) : entry.kind === "file" ? void openWorkspaceFile(entry.relativePath) : undefined}>{entry.kind === "directory" ? "📁" : "📄"} {entry.name}</button><small>{entry.kind}{entry.sizeBytes !== null ? ` · ${entry.sizeBytes.toLocaleString()} bytes` : ""}</small></div>)}
-          {explorerFile && <details open className="agent-chat-file-preview"><summary>{explorerFile.path} · SHA-256 {explorerFile.sha256.slice(0, 12)}</summary><pre>{explorerFile.content.slice(0, 100000)}{explorerFile.content.length > 100000 ? "\n[Preview truncated at 100 KB]" : ""}</pre></details>}
+          {explorerFile && <details open className="agent-chat-file-preview"><summary>{explorerFile.path} · SHA-256 {explorerFile.sha256.slice(0, 12)}</summary><textarea value={explorerDraft} onChange={(event) => setExplorerDraft(event.target.value)} rows={14} spellCheck={false} disabled={explorerBusy || explorerFile.content.length > 100000} /><div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || explorerDraft === explorerFile.content || explorerDraft.length > 524288} onClick={() => void proposeWorkspaceFileSave()}>Prepare save · approval required</button><button type="button" disabled={explorerBusy} onClick={() => void openWorkspaceFile(explorerFile.path)}>Discard edits / reload</button></div><small>SHA-256 {explorerFile.sha256}. Saving checks this exact version and requires explicit approval; files over 100 KB are preview-only.</small></details>}
         </section>
         <section className="agent-chat-git-worktree" aria-label="Task Git worktree">
           <div className="agent-chat-isolated-vm-heading"><strong><FolderGit2 size={15} /> Task Git worktree</strong><span>{gitWorktree?.branch ?? "Not created"}</span></div>
