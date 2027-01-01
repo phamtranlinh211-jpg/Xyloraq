@@ -114,6 +114,9 @@ export interface AgentRunEvent {
 export interface AgentRunSnapshot {
   id: string;
   taskId: string;
+  provider?: string;
+  accountId?: string;
+  model?: string;
   status: string;
   currentTurn: number;
   actionsCompleted: number;
