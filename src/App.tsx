@@ -678,6 +678,7 @@ export default function App() {
     conversationReadOnly,
     readOnlyReason: conversationReadOnlyReason,
     projectName: activeProjectName,
+    projectRootPath: projects.find((item) => item.id === activeProjectId)?.rootPath ?? null,
     mode,
     motionPreference,
     onModeChange: setMode,
