@@ -118,7 +118,7 @@ impl GuestAgentChannel {
             loop {
                 match stream.read(&mut byte) {
                     Ok(0) => return Err("Guest-agent channel closed before replying.".into()),
-                    Ok(_) if byte[0] == b'\\n' => break,
+                    Ok(_) if byte[0] == b'\n' => break,
                     Ok(_) if response.len() < max_bytes => response.push(byte[0]),
                     Ok(_) => return Err("Guest agent returned an oversized response.".into()),
                     Err(error) => return Err(format!("Guest-agent response read failed: {error}")),
@@ -141,7 +141,7 @@ impl GuestAgentChannel {
         let request = json!({ "execute": command, "arguments": arguments });
         serde_json::to_writer(&mut *stream, &request)
             .map_err(|error| format!("Could not encode guest-agent request: {error}"))?;
-        stream.write_all(b"\\n")
+        stream.write_all(b"\n")
             .and_then(|_| stream.flush())
             .map_err(|error| format!("Could not send guest-agent request: {error}"))?;
         let value = Self::read_response(stream, 64 * 1024)
