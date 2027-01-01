@@ -135,6 +135,35 @@ impl CatalogModel {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct AgentToolCallResponse {
+    pub decision: String,
+    pub input_tokens: i64,
+    pub output_tokens: i64,
+    pub usage_available: bool,
+    pub provider_cost_microusd: Option<i64>,
+}
+
+impl AgentToolCallResponse {
+    pub fn from_usage(
+        decision: String,
+        input_tokens: Option<i64>,
+        output_tokens: Option<i64>,
+        provider_cost_usd: Option<f64>,
+    ) -> Self {
+        let usage_available = input_tokens.is_some() && output_tokens.is_some();
+        Self {
+            decision,
+            input_tokens: input_tokens.unwrap_or(0).max(0),
+            output_tokens: output_tokens.unwrap_or(0).max(0),
+            usage_available,
+            provider_cost_microusd: provider_cost_usd
+                .filter(|cost| cost.is_finite() && *cost >= 0.0)
+                .map(|cost| (cost * 1_000_000.0).round().clamp(0.0, i64::MAX as f64) as i64),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderMessage {
