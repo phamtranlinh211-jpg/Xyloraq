@@ -258,6 +258,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [terminalSessionId, setTerminalSessionId] = useState<string | null>(null);
   const [terminalSessionBusy, setTerminalSessionBusy] = useState(false);
   const [terminalActiveRunId, setTerminalActiveRunId] = useState<string | null>(null);
+  const [terminalLiveProcesses, setTerminalLiveProcesses] = useState<Array<{ id: string; command: string; status: string; output: string }>>([]);
+  const terminalLiveProcessesRef = useRef<Array<{ id: string; command: string; status: string; output: string }>>([]);
   const [terminalActiveCommand, setTerminalActiveCommand] = useState("");
   const [terminalLiveOutput, setTerminalLiveOutput] = useState("");
   const [terminalInput, setTerminalInput] = useState("");
@@ -1041,7 +1043,11 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
 
   async function runPersistentTerminalCommand(commandOverride?: string) {
     const command = commandOverride?.trim() || terminalCommand.trim();
-    if (!taskId || !command || terminalSessionBusy || terminalActiveRunId) return;
+    if (!taskId || !command || terminalSessionBusy) return;
+    if (terminalLiveProcessesRef.current.filter((item) => item.status === "running").length >= 4) {
+      onToast("The persistent Sandbox terminal already has four foreground processes. Stop or finish one before starting another.");
+      return;
+    }
     setTerminalSessionBusy(true);
     try {
       if (!terminalSessionId) {
@@ -1049,11 +1055,12 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         setTerminalSessionId(session.sessionId);
         setTerminalCurrentDirectory(session.workspace);
       }
-      const result = await invokeTyped(invoke, "sandbox_terminal_run", {
-        taskId,
-        command,
-        timeoutSeconds: 600,
-      });
+      const result = await invokeTyped(invoke, "sandbox_terminal_run", { taskId, command, timeoutSeconds: 600 });
+      const next = [...terminalLiveProcessesRef.current.filter((item) => item.id !== result.runId), {
+        id: result.runId, command, status: "running", output: "",
+      }].slice(-12);
+      terminalLiveProcessesRef.current = next;
+      setTerminalLiveProcesses(next);
       setTerminalActiveRunId(result.runId);
       setTerminalActiveCommand(command);
       setTerminalLiveOutput("");
@@ -1061,6 +1068,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       setTerminalCommand("");
     } catch (error) {
       onToast("Could not run command in persistent Sandbox terminal: " + errorText(error));
+    } finally {
       setTerminalSessionBusy(false);
     }
   }
@@ -1132,58 +1140,70 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   }, [taskId, terminalSessionId, onToast]);
 
   useEffect(() => {
-    if (!taskId || !terminalActiveRunId) return;
+    if (!taskId || !terminalSessionId || terminalLiveProcesses.length === 0) return;
     let disposed = false;
     let inFlight = false;
-    const runId = terminalActiveRunId;
     const poll = async () => {
       if (disposed || inFlight) return;
       inFlight = true;
       try {
-        const result = await invokeTyped(invoke, "sandbox_terminal_poll", { taskId, runId });
+        const activeRuns = terminalLiveProcessesRef.current.filter((item) => item.status === "running");
+        const results = await Promise.allSettled(activeRuns.map(async (item) => ({
+          item,
+          result: await invokeTyped(invoke, "sandbox_terminal_poll", { taskId, runId: item.id }),
+        })));
         if (disposed) return;
-        const outputParts = [result.stdout, result.stderr ? "STDERR:\n" + result.stderr : ""].filter(Boolean);
-        if (result.status !== "running") {
-          outputParts.push("Exit code: " + String(result.exitCode ?? "unknown"));
-          if (result.timedOut) outputParts.push("Process timed out.");
-          if (result.stopped) outputParts.push("Process stopped by user.");
-          if (result.truncated) outputParts.push("Output limit reached; process was terminated.");
-        }
-        const output = outputParts.join("\n");
-        setTerminalLiveOutput(output.slice(-120000));
-        setTerminalLiveStatus(result.status);
-        if (result.currentDirectory) setTerminalCurrentDirectory(result.currentDirectory);
-        if (result.status !== "running") {
-          setTerminalRuns((previous) => [...previous.filter((item) => item.id !== runId), {
-            id: runId,
-            command: terminalActiveCommand,
-            status: result.status,
-            output: output.slice(-120000) || "(no output)",
-          }].slice(-12));
-          setActiveTerminalRun(runId);
-          setTerminalActiveRunId(null);
-          setTerminalSessionBusy(false);
-          if (result.status === "sandbox-exited" || result.status === "worker-error") {
-            await invokeTyped(invoke, "sandbox_terminal_close", { taskId });
-            setTerminalSessionId(null);
+        let next = terminalLiveProcessesRef.current;
+        for (const outcome of results) {
+          if (outcome.status !== "fulfilled") continue;
+          const { item, result } = outcome.value;
+          const outputParts = [result.stdout, result.stderr ? "STDERR:\n" + result.stderr : ""].filter(Boolean);
+          if (result.status !== "running") {
+            outputParts.push("Exit code: " + String(result.exitCode ?? "unknown"));
+            if (result.timedOut) outputParts.push("Process timed out.");
+            if (result.stopped) outputParts.push("Process stopped by user.");
+            if (result.truncated) outputParts.push("Output limit reached; process was terminated.");
           }
-          if (result.timedOut) onToast("Persistent Sandbox command reached its time limit and was terminated.");
-          else if (result.truncated) onToast("Persistent Sandbox command output reached the safety limit.");
+          const output = outputParts.join("\n").slice(-120000);
+          next = next.map((entry) => entry.id === item.id
+            ? { ...entry, status: result.status, output: output || "(no output)" }
+            : entry);
+          if (result.currentDirectory && item.id === terminalActiveRunId) setTerminalCurrentDirectory(result.currentDirectory);
+          if (result.status !== "running") {
+            setTerminalRuns((previous) => [...previous.filter((entry) => entry.id !== item.id), {
+              id: item.id, command: item.command, status: result.status, output: output || "(no output)",
+            }].slice(-12));
+            setActiveTerminalRun(item.id);
+            if (result.timedOut) onToast("Persistent Sandbox process reached its time limit and was terminated.");
+            else if (result.truncated) onToast("Persistent Sandbox process output reached the safety limit.");
+          }
+          if (item.id === terminalActiveRunId) {
+            setTerminalLiveOutput(output);
+            setTerminalLiveStatus(result.status);
+          }
+          if (result.status === "sandbox-exited" || result.status === "worker-error") {
+            await invokeTyped(invoke, "sandbox_terminal_close", { taskId }).catch(() => undefined);
+            setTerminalSessionId(null);
+            next = next.map((entry) => entry.status === "running" ? { ...entry, status: "sandbox-exited" } : entry);
+          }
         }
+        terminalLiveProcessesRef.current = next;
+        setTerminalLiveProcesses(next);
       } catch (error) {
         if (!disposed) {
+          const message = errorText(error);
+          terminalLiveProcessesRef.current = terminalLiveProcessesRef.current.map((item) =>
+            item.status === "running" ? { ...item, status: "error", output: item.output + "\n" + message } : item);
+          setTerminalLiveProcesses(terminalLiveProcessesRef.current);
           setTerminalLiveStatus("error");
-          setTerminalLiveOutput((previous) => previous + "\n" + errorText(error));
-          setTerminalActiveRunId(null);
-          setTerminalSessionId(null);
-          setTerminalSessionBusy(false);
+          setTerminalLiveOutput((previous) => previous + "\n" + message);
         }
       } finally { inFlight = false; }
     };
     void poll();
     const timer = window.setInterval(() => void poll(), 500);
     return () => { disposed = true; window.clearInterval(timer); };
-  }, [taskId, terminalActiveRunId, terminalActiveCommand, onToast]);
+  }, [taskId, terminalSessionId, terminalLiveProcesses.length, terminalActiveRunId, onToast]);
 
   useEffect(() => {
     if (!taskId || !terminalSessionId) return;
@@ -1620,8 +1640,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <textarea value={terminalCommand} onChange={(event) => setTerminalCommand(event.target.value)} rows={2} placeholder="Enter a PowerShell command (max 600 seconds)..." disabled={terminalBusy || terminalSessionBusy || !taskId} />
           <div className="agent-chat-isolated-vm-actions">
             <button type="button" disabled={terminalSessionBusy || !taskId || Boolean(terminalSessionId)} onClick={() => void openPersistentTerminal()}>Open persistent terminal</button>
-            <button type="button" disabled={terminalSessionBusy || !terminalCommand.trim() || !taskId || Boolean(terminalActiveRunId)} onClick={() => void runPersistentTerminalCommand()}>Run in persistent terminal</button>
-            <button type="button" disabled={terminalSessionBusy || !taskId || !gitWorktreeBound || Boolean(terminalActiveRunId)} onClick={() => { if (window.confirm("Run the project's npm build script inside the isolated Windows Sandbox? The script can modify only this task worktree and has no network access.")) void runPersistentTerminalCommand("npm run build"); }}>Build npm project · Sandbox</button>
+            <button type="button" disabled={terminalSessionBusy || !terminalCommand.trim() || !taskId || terminalLiveProcesses.filter((item) => item.status === "running").length >= 4} onClick={() => void runPersistentTerminalCommand()}>Run in persistent terminal</button>
+            <button type="button" disabled={terminalSessionBusy || !taskId || !gitWorktreeBound || terminalLiveProcesses.filter((item) => item.status === "running").length >= 4} onClick={() => { if (window.confirm("Run the project's npm build script inside the isolated Windows Sandbox? The script can modify only this task worktree and has no network access.")) void runPersistentTerminalCommand("npm run build"); }}>Build npm project · Sandbox</button>
             <button type="button" disabled={explorerBusy || !gitWorktreeBound} onClick={() => void openWorkspaceFile("dist/index.html")}>Preview dist/index.html</button>
             <button type="button" disabled={terminalBusy || terminalSessionBusy || !terminalCommand.trim() || !taskId || Boolean(terminalSessionId)} onClick={() => void runSandboxCommand()}>{terminalBusy ? "Running…" : "Run once · disposable Sandbox"}</button>
             {terminalActiveRunId && <button type="button" onClick={() => void stopPersistentTerminalCommand()}>Stop active process</button>}
@@ -1629,11 +1649,12 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           </div>
           <small>Persistent terminal commands run in a task-owned Windows Sandbox with live output, a 600-second limit, output caps and process-tree Stop. Working directory changes via <code>cd</code> persist within the session. Network, host clipboard and host devices remain disabled. AI-proposed one-shot commands still use the approval-gated tool broker.</small>
           {terminalSessionId && <div className="agent-chat-terminal-stream">
-            <strong>Process panel · {terminalLiveStatus}</strong>
+            <strong>Process panel · {terminalLiveProcesses.filter((item) => item.status === "running").length}/4 active</strong>
+            {terminalLiveProcesses.length > 0 && <div className="agent-chat-terminal-tabs" role="tablist" aria-label="Active Sandbox processes">{terminalLiveProcesses.map((item) => <button key={item.id} type="button" role="tab" aria-selected={terminalActiveRunId === item.id} onClick={() => { setTerminalActiveRunId(item.id); setTerminalActiveCommand(item.command); setTerminalLiveOutput(item.output); setTerminalLiveStatus(item.status); }}>{item.command.slice(0, 42)} · {item.status}</button>)}</div>}
             <small>{terminalCurrentDirectory || "Resolving task workspace…"}</small>
-            {terminalActiveRunId && <small>Running: {terminalActiveCommand}</small>}
+            {terminalActiveRunId && <small>{terminalLiveProcesses.find((item) => item.id === terminalActiveRunId)?.status === "running" ? "Running: " : "Selected: "}{terminalActiveCommand}</small>}
             <pre>{terminalLiveOutput || (terminalActiveRunId ? "Waiting for process output…" : "Persistent Sandbox terminal is idle.")}</pre>
-            {terminalActiveRunId && <div className="agent-chat-isolated-vm-actions"><textarea aria-label="Input for active Sandbox process" value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} rows={2} maxLength={8190} placeholder="Send stdin to the active process…" /><button type="button" disabled={!terminalInput.trim()} onClick={() => void sendPersistentTerminalInput()}>Send input / Enter</button></div>}
+            {terminalActiveRunId && terminalLiveProcesses.find((item) => item.id === terminalActiveRunId)?.status === "running" && <div className="agent-chat-isolated-vm-actions"><textarea aria-label="Input for selected Sandbox process" value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} rows={2} maxLength={8190} placeholder="Send stdin to the selected process…" /><button type="button" disabled={!terminalInput.trim()} onClick={() => void sendPersistentTerminalInput()}>Send input / Enter</button><button type="button" onClick={() => void stopPersistentTerminalCommand()}>Stop selected process</button></div>}
           </div>}
           {terminalRuns.length > 0 && <><div className="agent-chat-terminal-tabs" role="tablist" aria-label="Terminal run history">{terminalRuns.map((item, index) => <button key={item.id} type="button" role="tab" aria-selected={activeTerminalRun === item.id} onClick={() => setActiveTerminalRun(item.id)}>Run {index + 1}</button>)}</div>{terminalRuns.filter((item) => item.id === activeTerminalRun).map((item) => <div key={item.id} className="agent-chat-terminal-stream"><strong>{item.command} · {item.status}</strong><pre>{item.output || "(no output)"}</pre></div>)}</>}
         </section>
