@@ -7,6 +7,43 @@ import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/ag
 import { errorText } from "../lib/errorText";
 import type { AiModel } from "../lib/types";
 
+type SavedIsolatedVmConfig = {
+  executablePath: string;
+  diskImagePath: string;
+  diskSizeGiB: string;
+  installationIsoPath: string;
+  firmwarePath: string;
+  persistDisk: boolean;
+};
+
+const ISOLATED_VM_CONFIG_KEY = "xyloraq.isolated-vm-config.v1";
+
+function readSavedIsolatedVmConfig(): SavedIsolatedVmConfig {
+  const defaults: SavedIsolatedVmConfig = {
+    executablePath: "",
+    diskImagePath: "",
+    diskSizeGiB: "80",
+    installationIsoPath: "",
+    firmwarePath: "",
+    persistDisk: false,
+  };
+  try {
+    const raw = window.localStorage.getItem(ISOLATED_VM_CONFIG_KEY);
+    if (!raw) return defaults;
+    const saved = JSON.parse(raw) as Partial<SavedIsolatedVmConfig>;
+    return {
+      executablePath: typeof saved.executablePath === "string" ? saved.executablePath.slice(0, 4096) : defaults.executablePath,
+      diskImagePath: typeof saved.diskImagePath === "string" ? saved.diskImagePath.slice(0, 4096) : defaults.diskImagePath,
+      diskSizeGiB: typeof saved.diskSizeGiB === "string" && /^(?:[3-9][2-9]|[1-4][0-9]{2}|512)$/.test(saved.diskSizeGiB) ? saved.diskSizeGiB : defaults.diskSizeGiB,
+      installationIsoPath: typeof saved.installationIsoPath === "string" ? saved.installationIsoPath.slice(0, 4096) : defaults.installationIsoPath,
+      firmwarePath: typeof saved.firmwarePath === "string" ? saved.firmwarePath.slice(0, 4096) : defaults.firmwarePath,
+      persistDisk: saved.persistDisk === true,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
 function formatApprovalDetails(toolName: string, argumentsJson: string): string {
   try {
     const args = JSON.parse(argumentsJson) as Record<string, unknown>;
@@ -194,12 +231,12 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     setGitWorktreeDiff("");
     setGitWorktreeBound(false);
   }, [projectRootPath]);
-  const [vmExecutablePath, setVmExecutablePath] = useState("");
-  const [vmDiskImagePath, setVmDiskImagePath] = useState("");
-  const [vmDiskSizeGiB, setVmDiskSizeGiB] = useState("80");
-  const [vmInstallationIsoPath, setVmInstallationIsoPath] = useState("");
-  const [vmFirmwarePath, setVmFirmwarePath] = useState("");
-  const [vmPersistDisk, setVmPersistDisk] = useState(false);
+  const [vmExecutablePath, setVmExecutablePath] = useState(() => readSavedIsolatedVmConfig().executablePath);
+  const [vmDiskImagePath, setVmDiskImagePath] = useState(() => readSavedIsolatedVmConfig().diskImagePath);
+  const [vmDiskSizeGiB, setVmDiskSizeGiB] = useState(() => readSavedIsolatedVmConfig().diskSizeGiB);
+  const [vmInstallationIsoPath, setVmInstallationIsoPath] = useState(() => readSavedIsolatedVmConfig().installationIsoPath);
+  const [vmFirmwarePath, setVmFirmwarePath] = useState(() => readSavedIsolatedVmConfig().firmwarePath);
+  const [vmPersistDisk, setVmPersistDisk] = useState(() => readSavedIsolatedVmConfig().persistDisk);
   const [vmRunning, setVmRunning] = useState(false);
   const [vmPaused, setVmPaused] = useState(false);
   const [vmRunState, setVmRunState] = useState<string | null>(null);
@@ -208,6 +245,21 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [vmPreview, setVmPreview] = useState<string | null>(null);
   const [vmDimensions, setVmDimensions] = useState<{ width: number; height: number } | null>(null);
   const [vmBusy, setVmBusy] = useState(false);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ISOLATED_VM_CONFIG_KEY, JSON.stringify({
+        executablePath: vmExecutablePath.slice(0, 4096),
+        diskImagePath: vmDiskImagePath.slice(0, 4096),
+        diskSizeGiB: vmDiskSizeGiB,
+        installationIsoPath: vmInstallationIsoPath.slice(0, 4096),
+        firmwarePath: vmFirmwarePath.slice(0, 4096),
+        persistDisk: vmPersistDisk,
+      } satisfies SavedIsolatedVmConfig));
+    } catch {
+      // Storage can be unavailable in restricted WebView profiles; VM use
+      // remains available for the current session without persisting paths.
+    }
+  }, [vmExecutablePath, vmDiskImagePath, vmDiskSizeGiB, vmInstallationIsoPath, vmFirmwarePath, vmPersistDisk]);
   const terminalStreamsRef = useRef(new Map<string, { sequence: number; decoder: TextDecoder }>());
 
   function selectedRunBudget(model: AiModel): {
