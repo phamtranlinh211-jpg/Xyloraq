@@ -595,7 +595,13 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       </div>
       {!detail ? <div className="agent-chat-progress"><LoaderCircle size={14} className="spin" /> Loading task activity…</div> : <>
         <div className="agent-chat-task-title">{detail.task.title}</div>
-        <div className="agent-chat-progress">{run?.message ?? detail.task.status}{run ? ` · Turn ${run.currentTurn}/${run.maxActions}` : ""}</div>
+        <div className="agent-chat-progress">
+          {run?.message ?? detail.task.status}
+          {run ? ` · Turn ${run.currentTurn}/${run.maxActions}` : ""}
+          {run?.usedTokens !== undefined ? ` · ${run.usedTokens.toLocaleString()} tokens${run.maxTokens ? `/${run.maxTokens.toLocaleString()}` : ""}` : ""}
+          {run?.usedCostMicrousd !== undefined && run.usedCostMicrousd > 0 ? ` · ~$ ${(run.usedCostMicrousd / 1_000_000).toFixed(4)} USD` : ""}
+          {run?.usageStatus ? ` · usage ${run.usageStatus}` : ""}
+        </div>
         {!active && <div className="agent-chat-run-budgets" aria-label="Agent run budgets">
           <label>Maximum actions
             <input type="number" min="1" max="10000" step="1" value={actionBudget}
