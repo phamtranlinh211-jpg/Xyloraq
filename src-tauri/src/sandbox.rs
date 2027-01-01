@@ -650,7 +650,9 @@ while ($true) {{
                 if ($stopped) {{ $exitCode = 130 }}
             }}
             $payload = @{{ runId = $runId; exitCode = $exitCode; timedOut = $timedOut; stopped = $stopped; outputLimitReached = $outputLimitReached; currentDirectory = $currentDirectory }} | ConvertTo-Json -Compress
-            [IO.File]::WriteAllText($resultPath, $payload, [Text.UTF8Encoding]::new($false))
+            $resultTemp = $resultPath + '.tmp'
+            [IO.File]::WriteAllText($resultTemp, $payload, [Text.UTF8Encoding]::new($false))
+            Move-Item -LiteralPath $resultTemp -Destination $resultPath -Force
         }} catch {{
             try {{
                 $errorText = $_.Exception.ToString()
@@ -769,8 +771,13 @@ pub(crate) fn run_terminal_command(
         "commandBase64": command_base64,
         "timeoutSeconds": timeout_seconds
     });
-    fs::write(&request_path, serde_json::to_vec(&request).map_err(|error| format!("Could not encode terminal request: {error}"))?)
-        .map_err(|error| format!("Could not submit command to the isolated terminal: {error}"))?;
+    let request_bytes = serde_json::to_vec(&request)
+        .map_err(|error| format!("Could not encode terminal request: {error}"))?;
+    let request_temp = bridge.join("request.tmp");
+    fs::write(&request_temp, request_bytes)
+        .map_err(|error| format!("Could not stage command for the isolated terminal: {error}"))?;
+    fs::rename(&request_temp, &request_path)
+        .map_err(|error| format!("Could not atomically submit command to the isolated terminal: {error}"))?;
     session.active = Some(ActiveTerminalRun {
         id: run_id.clone(),
         command: command.to_string(),
