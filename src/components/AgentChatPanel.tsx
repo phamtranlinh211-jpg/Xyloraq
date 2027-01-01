@@ -454,12 +454,18 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     if (!detail || busy) return;
     const model = models.find((item) => item.key === selectedModel);
     if (!model) { onToast("Select a connected model before generating the Agent plan."); return; }
+    let budget: ReturnType<typeof selectedRunBudget>;
+    try {
+      budget = selectedRunBudget(model);
+    } catch (error) {
+      onToast("Invalid Agent run budget: " + errorText(error));
+      return;
+    }
     setBusy(true);
     try {
       await invokeTyped(invoke, "generate_agent_plan", {
         taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
       });
-      const budget = selectedRunBudget(model);
       const started = await invokeTyped(invoke, "start_agent_run", {
         taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
         ...budget,
