@@ -588,7 +588,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   }
 
   async function runWorkspaceRead(toolName: "workspace.list_directory" | "workspace.read_file", args: Record<string, string>) {
-    if (!taskId || explorerBusy) return null;
+    if (!taskId) return null;
     const proposed = await invokeTyped(invoke, "propose_project_tool", { taskId, toolName, argumentsJson: JSON.stringify(args) });
     if (proposed.requiresApproval) throw new Error("This read unexpectedly requires approval; review it in the Agent approval panel.");
     const executed = await invokeTyped(invoke, "execute_project_tool", { executionId: proposed.executionId });
