@@ -670,6 +670,7 @@ while ($true) {{
             $stderr = Join-Path $bridge ($runId + '.stderr')
             $resultPath = Join-Path $bridge ($runId + '.result.json')
             $stopPath = Join-Path $bridge ($runId + '.stop')
+            $inputPath = Join-Path $bridge ($runId + '.input')
             [IO.File]::WriteAllText($stdout, '', [Text.UTF8Encoding]::new($false))
             [IO.File]::WriteAllText($stderr, '', [Text.UTF8Encoding]::new($false))
             $commandBytes = [Convert]::FromBase64String([string]$request.commandBase64)
@@ -691,32 +692,76 @@ while ($true) {{
             }} else {{
                 $encodedCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($commandText))
                 $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-                $proc = Start-Process -FilePath $powershell -ArgumentList @('-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',$encodedCommand) -WorkingDirectory $currentDirectory -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+                $psi = New-Object System.Diagnostics.ProcessStartInfo
+                $psi.FileName = $powershell
+                $psi.Arguments = '-NoLogo -NoProfile -EncodedCommand ' + $encodedCommand
+                $psi.WorkingDirectory = $currentDirectory
+                $psi.UseShellExecute = $false
+                $psi.CreateNoWindow = $true
+                $psi.RedirectStandardInput = $true
+                $psi.RedirectStandardOutput = $true
+                $psi.RedirectStandardError = $true
+                $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+                $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+                $proc = New-Object System.Diagnostics.Process
+                $proc.StartInfo = $psi
+                if (-not $proc.Start()) {{ throw 'Could not start the guest PowerShell process.' }}
+                $outBuffer = New-Object char[] 2048
+                $errBuffer = New-Object char[] 2048
+                $outTask = $proc.StandardOutput.ReadAsync($outBuffer, 0, $outBuffer.Length)
+                $errTask = $proc.StandardError.ReadAsync($errBuffer, 0, $errBuffer.Length)
+                $outDone = $false
+                $errDone = $false
                 $deadline = (Get-Date).AddSeconds([Math]::Max(1, [Math]::Min(600, [int]$request.timeoutSeconds)))
-                while (-not $proc.HasExited) {{
-                    $proc.Refresh()
-                    if (Test-Path -LiteralPath $stopPath) {{
-                        Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue
-                        & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
-                        $stopped = $true
-                        break
+                while (-not $proc.HasExited -or -not $outDone -or -not $errDone) {{
+                    if (-not $outDone -and $outTask.IsCompleted) {{
+                        $count = $outTask.GetAwaiter().GetResult()
+                        if ($count -le 0) {{ $outDone = $true }}
+                        else {{
+                            $chunk = -join $outBuffer[0..($count - 1)]
+                            [IO.File]::AppendAllText($stdout, $chunk, [Text.UTF8Encoding]::new($false))
+                            $outBuffer = New-Object char[] 2048
+                            $outTask = $proc.StandardOutput.ReadAsync($outBuffer, 0, $outBuffer.Length)
+                        }}
                     }}
-                    if ((Get-Date) -ge $deadline) {{
-                        & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
-                        $timedOut = $true
-                        break
+                    if (-not $errDone -and $errTask.IsCompleted) {{
+                        $count = $errTask.GetAwaiter().GetResult()
+                        if ($count -le 0) {{ $errDone = $true }}
+                        else {{
+                            $chunk = -join $errBuffer[0..($count - 1)]
+                            [IO.File]::AppendAllText($stderr, $chunk, [Text.UTF8Encoding]::new($false))
+                            $errBuffer = New-Object char[] 2048
+                            $errTask = $proc.StandardError.ReadAsync($errBuffer, 0, $errBuffer.Length)
+                        }}
                     }}
-                    $outSize = if (Test-Path -LiteralPath $stdout) {{ (Get-Item -LiteralPath $stdout).Length }} else {{ 0 }}
-                    $errSize = if (Test-Path -LiteralPath $stderr) {{ (Get-Item -LiteralPath $stderr).Length }} else {{ 0 }}
-                    if (($outSize + $errSize) -gt 1500000) {{
-                        & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
-                        $outputLimitReached = $true
-                        break
+                    if (Test-Path -LiteralPath $inputPath) {{
+                        $inputData = [IO.File]::ReadAllText($inputPath)
+                        Remove-Item -LiteralPath $inputPath -Force -ErrorAction SilentlyContinue
+                        try {{
+                            $proc.StandardInput.Write($inputData)
+                            $proc.StandardInput.Flush()
+                        }} catch {{}}
                     }}
-                    Start-Sleep -Milliseconds 100
+                    if (-not $proc.HasExited) {{
+                        if (Test-Path -LiteralPath $stopPath) {{
+                            Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue
+                            & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
+                            $stopped = $true
+                        }} elseif ((Get-Date) -ge $deadline) {{
+                            & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
+                            $timedOut = $true
+                        }} else {{
+                            $outSize = if (Test-Path -LiteralPath $stdout) {{ (Get-Item -LiteralPath $stdout).Length }} else {{ 0 }}
+                            $errSize = if (Test-Path -LiteralPath $stderr) {{ (Get-Item -LiteralPath $stderr).Length }} else {{ 0 }}
+                            if (($outSize + $errSize) -gt 1500000) {{
+                                & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
+                                $outputLimitReached = $true
+                            }}
+                        }}
+                    }}
+                    if (-not $outDone -or -not $errDone) {{ Start-Sleep -Milliseconds 40 }}
                 }}
                 try {{ $proc.WaitForExit() }} catch {{}}
-                $proc.Refresh()
                 if (-not $timedOut -and -not $stopped -and -not $outputLimitReached) {{ $exitCode = $proc.ExitCode }}
                 if ($stopped) {{ $exitCode = 130 }}
             }}
