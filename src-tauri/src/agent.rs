@@ -4420,7 +4420,7 @@ pub(crate) async fn execute_project_tool_for_database(
                     let parsed = serde_json::from_str::<Value>(&analysis)
                         .map_err(|error| format!("Could not decode the Agent vision result: {error}"))?;
                     let mut parsed = parsed;
-                    if let Some(guest_control) = guest_control {
+                    {
                         let object = parsed.as_object_mut().ok_or_else(|| "The vision provider returned a non-object result; guest control token was not exposed.".to_string())?;
                         for (key, value) in guest_control.as_object().into_iter().flatten() {
                             object.insert(key.clone(), value.clone());
