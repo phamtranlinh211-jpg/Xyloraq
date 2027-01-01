@@ -371,9 +371,9 @@ pub async fn bind_agent_task_to_git_worktree(
     let canonical_path = canonical.to_str().ok_or_else(|| "Task worktree path is not valid Unicode.".to_string())?.to_string();
     let display_name = format!("Agent task {task_id}");
     let pool = db.pool().await?;
-    let project_id: Option<String> = sqlx::query_scalar("SELECT project_id FROM agent_tasks WHERE id = ?")
-        .bind(&task_id).fetch_optional(pool).await.map_err(db_error)?.flatten();
-    let project_id = project_id.ok_or_else(|| "Agent task has no project; a project workspace is required.".to_string())?;
+    let project_id: String = sqlx::query_scalar("SELECT project_id FROM agent_tasks WHERE id = ?")
+        .bind(&task_id).fetch_optional(pool).await.map_err(db_error)?
+        .ok_or_else(|| "Agent task does not exist.".to_string())?;
     let project_root: String = sqlx::query_scalar("SELECT root_path FROM projects WHERE id = ?")
         .bind(&project_id).fetch_one(pool).await.map_err(db_error)?;
     let project_root = PathBuf::from(project_root).canonicalize()
@@ -391,8 +391,8 @@ pub async fn bind_agent_task_to_git_worktree(
     }
     let task_status: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = ?")
         .bind(&task_id).fetch_one(pool).await.map_err(db_error)?;
-    if matches!(task_status.as_str(), "completed" | "cancelled" | "failed") {
-        return Err("A finished Agent task cannot change its workspace.".into());
+    if !matches!(task_status.as_str(), "queued" | "planning" | "ready" | "paused" | "interrupted") {
+        return Err("Bind the task worktree before execution begins or while the task is safely paused.".into());
     }
     let existing_actions: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tool_executions WHERE task_id = ?")
         .bind(&task_id).fetch_one(pool).await.map_err(db_error)?;
@@ -414,7 +414,7 @@ pub async fn bind_agent_task_to_git_worktree(
         "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE project_id = ? AND canonical_path = ? AND revoked_at IS NULL"
     ).bind(&project_id).bind(&canonical_path).fetch_one(&mut *transaction).await.map_err(db_error)?;
     let updated = sqlx::query(
-        "UPDATE agent_tasks SET workspace_scope_id = ?, updated_at = ? WHERE id = ? AND project_id = ? AND NOT EXISTS (SELECT 1 FROM tool_executions WHERE task_id = ?)"
+        "UPDATE agent_tasks SET workspace_scope_id = ?, updated_at = ? WHERE id = ? AND project_id = ? AND status IN ('queued', 'planning', 'ready', 'paused', 'interrupted') AND NOT EXISTS (SELECT 1 FROM tool_executions WHERE task_id = ?)"
     ).bind(&scope.id).bind(now).bind(&task_id).bind(&project_id).bind(&task_id)
         .execute(&mut *transaction).await.map_err(db_error)?;
     if updated.rows_affected() != 1 {
