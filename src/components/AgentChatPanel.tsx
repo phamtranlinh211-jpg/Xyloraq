@@ -34,7 +34,7 @@ function readSavedIsolatedVmConfig(): SavedIsolatedVmConfig {
     return {
       executablePath: typeof saved.executablePath === "string" ? saved.executablePath.slice(0, 4096) : defaults.executablePath,
       diskImagePath: typeof saved.diskImagePath === "string" ? saved.diskImagePath.slice(0, 4096) : defaults.diskImagePath,
-      diskSizeGiB: typeof saved.diskSizeGiB === "string" && /^(?:[3-9][2-9]|[1-4][0-9]{2}|512)$/.test(saved.diskSizeGiB) ? saved.diskSizeGiB : defaults.diskSizeGiB,
+      diskSizeGiB: typeof saved.diskSizeGiB === "string" && Number.isInteger(Number(saved.diskSizeGiB)) && Number(saved.diskSizeGiB) >= 32 && Number(saved.diskSizeGiB) <= 512 ? saved.diskSizeGiB : defaults.diskSizeGiB,
       installationIsoPath: typeof saved.installationIsoPath === "string" ? saved.installationIsoPath.slice(0, 4096) : defaults.installationIsoPath,
       firmwarePath: typeof saved.firmwarePath === "string" ? saved.firmwarePath.slice(0, 4096) : defaults.firmwarePath,
       persistDisk: saved.persistDisk === true,
