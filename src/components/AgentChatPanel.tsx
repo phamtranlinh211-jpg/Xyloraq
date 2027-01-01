@@ -12,6 +12,7 @@ type SavedIsolatedVmConfig = {
   diskImagePath: string;
   diskSizeGiB: string;
   installationIsoPath: string;
+  virtioDriverIsoPath: string;
   firmwarePath: string;
   persistDisk: boolean;
 };
@@ -24,6 +25,7 @@ function readSavedIsolatedVmConfig(): SavedIsolatedVmConfig {
     diskImagePath: "",
     diskSizeGiB: "80",
     installationIsoPath: "",
+    virtioDriverIsoPath: "",
     firmwarePath: "",
     persistDisk: false,
   };
@@ -36,6 +38,7 @@ function readSavedIsolatedVmConfig(): SavedIsolatedVmConfig {
       diskImagePath: typeof saved.diskImagePath === "string" ? saved.diskImagePath.slice(0, 4096) : defaults.diskImagePath,
       diskSizeGiB: typeof saved.diskSizeGiB === "string" && Number.isInteger(Number(saved.diskSizeGiB)) && Number(saved.diskSizeGiB) >= 32 && Number(saved.diskSizeGiB) <= 512 ? saved.diskSizeGiB : defaults.diskSizeGiB,
       installationIsoPath: typeof saved.installationIsoPath === "string" ? saved.installationIsoPath.slice(0, 4096) : defaults.installationIsoPath,
+      virtioDriverIsoPath: typeof saved.virtioDriverIsoPath === "string" ? saved.virtioDriverIsoPath.slice(0, 4096) : defaults.virtioDriverIsoPath,
       firmwarePath: typeof saved.firmwarePath === "string" ? saved.firmwarePath.slice(0, 4096) : defaults.firmwarePath,
       persistDisk: saved.persistDisk === true,
     };
@@ -235,6 +238,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [vmDiskImagePath, setVmDiskImagePath] = useState(() => readSavedIsolatedVmConfig().diskImagePath);
   const [vmDiskSizeGiB, setVmDiskSizeGiB] = useState(() => readSavedIsolatedVmConfig().diskSizeGiB);
   const [vmInstallationIsoPath, setVmInstallationIsoPath] = useState(() => readSavedIsolatedVmConfig().installationIsoPath);
+  const [vmVirtioDriverIsoPath, setVmVirtioDriverIsoPath] = useState(() => readSavedIsolatedVmConfig().virtioDriverIsoPath);
   const [vmFirmwarePath, setVmFirmwarePath] = useState(() => readSavedIsolatedVmConfig().firmwarePath);
   const [vmPersistDisk, setVmPersistDisk] = useState(() => readSavedIsolatedVmConfig().persistDisk);
   const [vmRunning, setVmRunning] = useState(false);
@@ -256,6 +260,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         diskImagePath: vmDiskImagePath.slice(0, 4096),
         diskSizeGiB: vmDiskSizeGiB,
         installationIsoPath: vmInstallationIsoPath.slice(0, 4096),
+        virtioDriverIsoPath: vmVirtioDriverIsoPath.slice(0, 4096),
         firmwarePath: vmFirmwarePath.slice(0, 4096),
         persistDisk: vmPersistDisk,
       } satisfies SavedIsolatedVmConfig));
@@ -263,7 +268,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       // Storage can be unavailable in restricted WebView profiles; VM use
       // remains available for the current session without persisting paths.
     }
-  }, [vmExecutablePath, vmDiskImagePath, vmDiskSizeGiB, vmInstallationIsoPath, vmFirmwarePath, vmPersistDisk]);
+  }, [vmExecutablePath, vmDiskImagePath, vmDiskSizeGiB, vmInstallationIsoPath, vmVirtioDriverIsoPath, vmFirmwarePath, vmPersistDisk]);
   const terminalStreamsRef = useRef(new Map<string, { sequence: number; decoder: TextDecoder }>());
 
   function selectedRunBudget(model: AiModel): {
@@ -623,6 +628,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         diskImagePath: vmDiskImagePath.trim(),
         firmwarePath: vmFirmwarePath.trim() || null,
         installationIsoPath: vmInstallationIsoPath.trim() || null,
+        virtioDriverIsoPath: vmVirtioDriverIsoPath.trim() || null,
         memoryMib: 4096,
         cpuCount: 4,
         persistDisk: vmPersistDisk,
@@ -1233,6 +1239,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <label>QCOW2 guest disk path<input value={vmDiskImagePath} onChange={(event) => { setVmDiskImagePath(event.target.value); setVmDiskIntegrityChecked(false); }} placeholder="D:\VMs\Windows-guest.qcow2" disabled={vmRunning || vmBusy} /></label>
           <div className="agent-chat-isolated-vm-actions"><label>New disk size (GiB)<input type="number" min={32} max={512} step={1} value={vmDiskSizeGiB} onChange={(event) => setVmDiskSizeGiB(event.target.value)} disabled={vmRunning || vmBusy} /></label><button type="button" disabled={vmRunning || vmBusy || !vmExecutablePath.trim() || !vmDiskImagePath.trim()} onClick={() => void createIsolatedDisk()}>Create new QCOW2 disk</button></div>
           <label>Optional guest installation ISO (read-only)<input value={vmInstallationIsoPath} onChange={(event) => setVmInstallationIsoPath(event.target.value)} placeholder="D:\\Installers\\Windows.iso" disabled={vmRunning || vmBusy} /></label>
+          <label>Optional VirtIO driver ISO (read-only, QEMU Guest Agent setup)<input value={vmVirtioDriverIsoPath} onChange={(event) => setVmVirtioDriverIsoPath(event.target.value)} placeholder="D:\\Installers\\virtio-win.iso" disabled={vmRunning || vmBusy} /></label>
+          <details className="agent-chat-vm-setup-guide"><summary>Windows guest readiness setup guide</summary><ol><li>Attach a matching <code>virtio-win.iso</code> above and start the guest.</li><li>Inside Windows, install the VirtIO Serial driver from the mounted ISO (Device Manager → Other devices → PCI Simple Communications Controller → Update driver → browse the ISO and select the matching Windows architecture).</li><li>Run <code>guest-agent\\qemu-ga-x86_64.msi</code> from the ISO, then ensure the <code>QEMU-GA</code> service is running.</li><li>Wait for the status above to change to <code>ready</code>. Agent guest actions and managed file transfer remain disabled until the handshake succeeds.</li></ol><small>The ISO is mounted read-only. The guest has no network adapter, and the host clipboard is not shared.</small></details>
           <label>Optional UEFI firmware (OVMF)<input value={vmFirmwarePath} onChange={(event) => setVmFirmwarePath(event.target.value)} placeholder="C:\Program Files\qemu\share\edk2-x86_64-code.fd" disabled={vmRunning || vmBusy} /></label>
           {vmPersistDisk && !vmDiskIntegrityChecked && <p className="agent-chat-vm-recovery-warning">Persistent disk safety gate: run “Check guest disk integrity” before starting. If the check fails, create a backup and recover manually; Xyloraq never repairs or resumes a possibly damaged disk automatically.</p>}
           <label className="agent-chat-vm-persistence"><input type="checkbox" checked={vmPersistDisk} onChange={(event) => { setVmPersistDisk(event.target.checked); setVmDiskIntegrityChecked(false); }} disabled={vmRunning || vmBusy} /> Keep guest disk changes after VM stops (persistent QCOW2)</label>
