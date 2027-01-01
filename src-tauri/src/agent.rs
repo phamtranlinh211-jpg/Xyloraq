@@ -739,19 +739,7 @@ async fn generate_agent_tool_proposal_inner(
             "There is no pending Agent step. Review or add a step before continuing.".to_string()
         })?;
 
-    let permissions = if let Some(scope_id) = workspace_scope_id.as_deref() {
-        sqlx::query_as::<_, ProjectPermissions>(
-            "SELECT project_id, read_access, write_access, updated_at FROM workspace_scopes WHERE id = ? AND project_id = ? AND revoked_at IS NULL",
-        )
-        .bind(scope_id)
-        .bind(&project_id)
-        .fetch_optional(pool)
-        .await
-        .map_err(db_error)?
-        .ok_or_else(|| "The folder scope for this Agent task was revoked or is no longer available. No file operation was proposed.".to_string())?
-    } else {
-        project_permissions_for_pool(pool, &project_id).await?
-    };
+    let permissions = permissions_for_task(pool, task_id, &project_id).await?;
     let mut tools = workspace_tool_catalog_for_permissions(&permissions);
     // Capture the exact Computer Control session generation when its tools
     // enter the model catalog, not after the model responds. Disable/re-enable
@@ -2248,6 +2236,34 @@ pub async fn update_agent_step_status(
     .map_err(db_error)
 }
 
+async fn permissions_for_task(
+    pool: &sqlx::SqlitePool,
+    task_id: &str,
+    project_id: &str,
+) -> Result<ProjectPermissions, String> {
+    let scope_id: Option<String> = sqlx::query_scalar(
+        "SELECT workspace_scope_id FROM agent_tasks WHERE id = ? AND project_id = ?",
+    )
+    .bind(task_id)
+    .bind(project_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(db_error)?
+    .flatten();
+    if let Some(scope_id) = scope_id {
+        return sqlx::query_as::<_, ProjectPermissions>(
+            "SELECT project_id, read_access, write_access, updated_at FROM workspace_scopes WHERE id = ? AND project_id = ? AND revoked_at IS NULL",
+        )
+        .bind(scope_id)
+        .bind(project_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(db_error)?
+        .ok_or_else(|| "The folder scope for this Agent task was revoked or is no longer available.".to_string());
+    }
+    project_permissions_for_pool(pool, project_id).await
+}
+
 async fn project_permissions_for_pool(
     pool: &sqlx::SqlitePool,
     project_id: &str,
@@ -2555,7 +2571,7 @@ async fn propose_project_tool_with_pool(
             );
         }
     }
-    let permissions = project_permissions_for_pool(pool, &task.project_id).await?;
+    let permissions = permissions_for_task(pool, task_id, &task.project_id).await?;
     let mcp_tool_call = if let Some(tool_id) = tool_name.strip_prefix("mcp.") {
         let state = mcp_state.ok_or_else(|| "MCP tools can only be proposed through the live, permission-filtered Agent catalog.".to_string())?;
         Some(crate::mcp::validate_agent_tool_call(pool, state, tool_id, &arguments).await?)
@@ -3375,7 +3391,7 @@ async fn claim_project_tool_execution(
     started_at: i64,
 ) -> Result<bool, String> {
     let update = sqlx::query(
-        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR tool_executions.tool_name IN ('computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_scroll', 'computer.guest_type_text', 'computer.guest_press_key') OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND pp.write_access = 1) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call', 'computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_scroll', 'computer.guest_type_text', 'computer.guest_press_key') AND pp.read_access = 1)))",
+        "UPDATE tool_executions SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM agent_tasks t LEFT JOIN project_permissions pp ON pp.project_id = t.project_id LEFT JOIN workspace_scopes ws ON ws.id = t.workspace_scope_id AND ws.project_id = t.project_id AND ws.revoked_at IS NULL WHERE t.id = tool_executions.task_id AND t.status = 'running' AND (tool_executions.tool_name = 'mcp.call' OR tool_executions.tool_name IN ('computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_scroll', 'computer.guest_type_text', 'computer.guest_press_key') OR (tool_executions.tool_name IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry') AND CASE WHEN t.workspace_scope_id IS NOT NULL THEN ws.write_access = 1 ELSE pp.write_access = 1 END) OR (tool_executions.tool_name NOT IN ('workspace.create_file', 'workspace.create_directory', 'workspace.update_file', 'workspace.move_entry', 'workspace.delete_entry', 'workspace.restore_entry', 'mcp.call', 'computer.observe', 'computer.click', 'computer.guest_click', 'computer.guest_scroll', 'computer.guest_type_text', 'computer.guest_press_key') AND CASE WHEN t.workspace_scope_id IS NOT NULL THEN ws.read_access = 1 ELSE pp.read_access = 1 END)))",
     )
     .bind(started_at)
     .bind(started_at)
