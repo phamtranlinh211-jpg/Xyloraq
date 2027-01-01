@@ -557,7 +557,7 @@ pub(crate) fn start_terminal_session(
         let exited = existing.child.lock().map_err(|_| "Sandbox process handle is unavailable.".to_string())?
             .try_wait().map_err(|error| format!("Could not inspect terminal sandbox: {error}"))?.is_some();
         if !exited {
-            return Ok(json!({ "sessionId": existing.id, "workspace": existing.workspace, "status": "ready" }));
+            return Ok(json!({ "sessionId": existing.id, "workspace": r"C:\XyloraqWorkspace", "status": "ready" }));
         }
         return Err("The existing persistent Sandbox terminal exited unexpectedly. Close it before starting a new session.".into());
     }
@@ -717,7 +717,7 @@ while ($true) {{
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         if ready_path.is_file() {
-            return Ok(json!({ "sessionId": session_id, "workspace": canonical, "status": "ready" }));
+            return Ok(json!({ "sessionId": session_id, "workspace": r"C:\XyloraqWorkspace", "status": "ready" }));
         }
         if Instant::now() >= deadline {
             let _ = close_terminal_session(task_id);
@@ -819,7 +819,7 @@ pub(crate) fn poll_terminal_command(task_id: &str, run_id: &str) -> Result<Value
             "stdout": "",
             "stderr": worker_error,
             "durationMs": duration_ms,
-            "currentDirectory": session.workspace
+            "currentDirectory": r"C:\XyloraqWorkspace"
         }));
     }
     let (stdout, stdout_truncated) = read_limited_live(&active.stdout_path, limit)?;
@@ -860,7 +860,7 @@ pub(crate) fn poll_terminal_command(task_id: &str, run_id: &str) -> Result<Value
             "stdout": stdout,
             "stderr": stderr,
             "durationMs": active.started_at.elapsed().as_millis().min(u64::MAX as u128) as u64,
-            "currentDirectory": session.workspace
+            "currentDirectory": r"C:\XyloraqWorkspace"
         }));
     }
     Ok(json!({
@@ -874,7 +874,7 @@ pub(crate) fn poll_terminal_command(task_id: &str, run_id: &str) -> Result<Value
         "stdout": stdout,
         "stderr": stderr,
         "durationMs": active.started_at.elapsed().as_millis().min(u64::MAX as u128) as u64,
-        "currentDirectory": session.workspace
+        "currentDirectory": r"C:\XyloraqWorkspace"
     }))
 }
 
@@ -1168,7 +1168,7 @@ pub(crate) fn poll_terminal_command(task_id: &str, run_id: &str) -> Result<Value
             "stdout": stdout,
             "stderr": stderr,
             "durationMs": active.started_at.elapsed().as_millis().min(u64::MAX as u128) as u64,
-            "currentDirectory": session.workspace
+            "currentDirectory": r"C:\XyloraqWorkspace"
         }));
     }
     Ok(json!({
@@ -1182,7 +1182,7 @@ pub(crate) fn poll_terminal_command(task_id: &str, run_id: &str) -> Result<Value
         "stdout": stdout,
         "stderr": stderr,
         "durationMs": active.started_at.elapsed().as_millis().min(u64::MAX as u128) as u64,
-        "currentDirectory": session.workspace
+        "currentDirectory": r"C:\XyloraqWorkspace"
     }))
 }
 
