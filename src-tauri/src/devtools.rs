@@ -468,6 +468,44 @@ fn collect_pipe<R: Read + Send + 'static>(mut pipe: R) -> thread::JoinHandle<(Ve
     })
 }
 
+#[cfg(windows)]
+fn powershell_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "''"))
+}
+
+#[cfg(windows)]
+fn run_bounded_command(
+    root: PathBuf,
+    program: String,
+    args: Vec<String>,
+    timeout_seconds: u64,
+    project_id: String,
+    action: String,
+    command_label: String,
+    _contain_process_tree: bool,
+) -> Result<DeveloperCommandResult, String> {
+    let invocation = if args.is_empty() {
+        format!("& {}; exit $LASTEXITCODE", powershell_quote(&program))
+    } else {
+        let arguments = args.iter().map(|value| powershell_quote(value)).collect::<Vec<_>>().join(" ");
+        format!("& {} {}; exit $LASTEXITCODE", powershell_quote(&program), arguments)
+    };
+    let result = crate::sandbox::run_command(root, &invocation, timeout_seconds)?;
+    Ok(DeveloperCommandResult {
+        project_id,
+        action,
+        command_label,
+        exit_code: result.exit_code,
+        success: result.exit_code == Some(0) && !result.timed_out,
+        timed_out: result.timed_out,
+        truncated: result.truncated,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        duration_ms: result.duration_ms,
+    })
+}
+
+#[cfg(not(windows))]
 fn run_bounded_command(
     root: PathBuf,
     program: String,
