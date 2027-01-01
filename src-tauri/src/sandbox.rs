@@ -13,11 +13,20 @@ use std::{
 };
 use serde::Deserialize;
 use uuid::Uuid;
+#[cfg(windows)]
+use std::sync::{Arc, Mutex, OnceLock};
+#[cfg(windows)]
+use std::collections::{HashMap, HashSet};
 
 const MAX_OUTPUT_BYTES: u64 = 1_500_000;
 const MAX_TREE_ENTRIES: usize = 250_000;
 const MAX_TREE_DEPTH: usize = 64;
 const MAX_MAPPED_TOOL_DIRS: usize = 16;
+
+#[cfg(windows)]
+static ACTIVE_SANDBOXES: OnceLock<Mutex<HashMap<String, Arc<Mutex<Child>>>>> = OnceLock::new();
+#[cfg(windows)]
+static CANCELLED_TASKS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 
 #[derive(Debug)]
 pub(crate) struct SandboxCommandResult {
@@ -120,16 +129,74 @@ fn read_limited(path: &Path, limit: usize) -> Result<(String, bool), String> {
 }
 
 #[cfg(windows)]
-fn stop_sandbox(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
+fn stop_sandbox(child: &Arc<Mutex<Child>>) {
+    if let Ok(mut child) = child.lock() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 }
+
+#[cfg(windows)]
+fn register_task_sandbox(task_id: &str, child: Arc<Mutex<Child>>) -> Result<(), String> {
+    if task_id.trim().is_empty() || task_id.len() > 80 {
+        return Err("Invalid Agent task ID for sandbox process tracking.".to_string());
+    }
+    let cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()));
+    let mut cancelled = cancelled.lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?;
+    if cancelled.remove(task_id) {
+        drop(cancelled);
+        stop_sandbox(&child);
+        return Err("The Agent task was stopped before its sandbox command could start.".to_string());
+    }
+    drop(cancelled);
+    ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?
+        .insert(task_id.to_string(), child);
+    Ok(())
+}
+
+#[cfg(windows)]
+fn unregister_task_sandbox(task_id: Option<&str>, child: &Arc<Mutex<Child>>) {
+    if let Some(task_id) = task_id {
+        if let Some(active) = ACTIVE_SANDBOXES.get() {
+            if let Ok(mut active) = active.lock() {
+                if active.get(task_id).is_some_and(|registered| Arc::ptr_eq(registered, child)) {
+                    active.remove(task_id);
+                }
+            }
+        }
+        if let Some(cancelled) = CANCELLED_TASKS.get() {
+            if let Ok(mut cancelled) = cancelled.lock() { cancelled.remove(task_id); }
+        }
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn stop_task(task_id: &str) -> Result<bool, String> {
+    if task_id.trim().is_empty() || task_id.len() > 80 { return Err("Invalid Agent task ID.".to_string()); }
+    CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()))
+        .lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?
+        .insert(task_id.to_string());
+    let child = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?
+        .remove(task_id);
+    if let Some(child) = child {
+        stop_sandbox(&child);
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn stop_task(_task_id: &str) -> Result<bool, String> { Ok(false) }
 
 #[cfg(windows)]
 pub(crate) fn run_command(
     workspace: PathBuf,
     command: &str,
     timeout_seconds: u64,
+    task_id: Option<&str>,
 ) -> Result<SandboxCommandResult, String> {
     if command.trim().is_empty() || command.len() > 8_192 || command.contains('\0') {
         return Err("Sandbox command must contain 1 to 8,192 valid characters.".to_string());
@@ -221,8 +288,15 @@ Start-Process -FilePath (Join-Path $env:WINDIR 'System32\shutdown.exe') -Argumen
     fs::write(&config_path, config)
         .map_err(|error| format!("Could not write Windows Sandbox configuration: {error}"))?;
 
-    let mut child = Command::new(executable).arg(&config_path).spawn()
+    let child = Command::new(executable).arg(&config_path).spawn()
         .map_err(|error| format!("Could not start Windows Sandbox: {error}. Verify the optional feature and virtualization support."))?;
+    let child = Arc::new(Mutex::new(child));
+    if let Some(task_id) = task_id {
+        if let Err(error) = register_task_sandbox(task_id, child.clone()) {
+            let _ = fs::remove_dir_all(&session);
+            return Err(error);
+        }
+    }
     let result_path = bridge.join("result.json");
     let stdout_path = bridge.join("stdout.txt");
     let stderr_path = bridge.join("stderr.txt");
@@ -233,11 +307,12 @@ Start-Process -FilePath (Join-Path $env:WINDIR 'System32\shutdown.exe') -Argumen
             if let Ok(parsed) = serde_json::from_str::<GuestResult>(&raw) { break Some(parsed); }
         }
         if Instant::now() >= deadline {
-            stop_sandbox(&mut child);
+            stop_sandbox(&child);
             break None;
         }
-        if let Some(status) = child.try_wait()
-            .map_err(|error| format!("Could not monitor Windows Sandbox: {error}"))? {
+        let child_status = child.lock().map_err(|_| "Sandbox process handle is unavailable.".to_string())?
+            .try_wait().map_err(|error| format!("Could not monitor Windows Sandbox: {error}"))?;
+        if let Some(status) = child_status {
             if !result_path.is_file() {
                 let _ = fs::remove_dir_all(&session);
                 return Err(format!("Windows Sandbox exited ({status}) before returning a command result. The command was not retried."));
@@ -272,6 +347,7 @@ pub(crate) fn run_command(
     _workspace: PathBuf,
     _command: &str,
     _timeout_seconds: u64,
+    _task_id: Option<&str>,
 ) -> Result<SandboxCommandResult, String> {
     Err("The Windows Sandbox provider is available only on Windows.".to_string())
 }
