@@ -323,6 +323,7 @@ async fn start_agent_run(
     prompt_price_per_token: Option<String>,
     completion_price_per_token: Option<String>,
 ) -> Result<agent::AgentRunStartResult, String> {
+    crate::sandbox::clear_task_stop(&task_id)?;
     let run_id = Uuid::new_v4().to_string();
     let started_at = Instant::now();
     diagnostics.record(&run_id, "agent", "run_start", "started", None);
@@ -440,6 +441,7 @@ async fn resume_agent_run(
     .map_err(|error| format!("Could not load the interrupted Agent run: {error}"))?
     .ok_or_else(|| "The interrupted Agent run no longer exists.".to_string())?;
 
+    crate::sandbox::clear_task_stop(&run.task_id)?;
     let cancellation = run_manager.register(&run.task_id, &run_id)?;
     let run = match agent::prepare_agent_run_resume(&database, &run_id).await {
         Ok(run) => run,
