@@ -7,6 +7,7 @@ mod mcp;
 mod mouse_runtime;
 mod providers;
 mod qemu_desktop;
+mod sandbox;
 mod skills;
 mod storage;
 mod terminal;
