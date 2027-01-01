@@ -237,7 +237,7 @@ Existing foundations to retain and integrate:
 
 Important known limits at this baseline:
 - Normal Ask/Chat now uses a provider-backed intent router and dispatches executable requests into the same persistent Agent task/runtime; explicit Agent mode remains a force-execute path.
-- Agent tool selection is still a constrained JSON decision, one proposal at a time, with a five-turn execution quantum. The former fixed 15-minute wall-clock cutoff has been removed because it would prematurely terminate long-running goals; persistent goal scheduling, checkpoint continuation and configurable budgets remain P2 work.
+- Agent tool selection is still a constrained JSON decision, one proposal at a time, with a 10,000-turn per-run safety ceiling. The former fixed 15-minute wall-clock cutoff has been removed because it would prematurely terminate long-running goals; persistent goal scheduling, checkpoint continuation and configurable budgets remain P2 work.
 - Successful approval now dispatches the approved tool and starts the next Agent run in the native runtime; durable run/task reconciliation and completion gates are implemented in source.
 - Agent file tools can bind to a canonical per-task folder scope granted from Chat; revoked scopes fail closed and do not fall back to the project root. File create/update reopen and verify their destination content. Full move/delete/restore/directory verification and richer change review remain in P1.
 - Agent terminal commands run as the Windows user and are not yet OS-sandboxed.
