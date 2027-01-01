@@ -1479,7 +1479,7 @@ mod tests {
         assert!(is_supported_guest_text('ế'));
         assert!(is_supported_guest_text('中'));
         assert!(!is_supported_guest_text('😀'));
-        assert!(!is_supported_guest_text('\\u{0001}'));
+        assert!(!is_supported_guest_text('\u{0001}'));
     }
 
     #[test]
