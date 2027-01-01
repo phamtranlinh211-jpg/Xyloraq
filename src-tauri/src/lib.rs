@@ -445,6 +445,7 @@ async fn resume_agent_run(
     .map_err(|error| format!("Could not load the interrupted Agent run: {error}"))?
     .ok_or_else(|| "The interrupted Agent run no longer exists.".to_string())?;
 
+    multi_agent::ensure_dependencies_completed(&database, &run.task_id).await?;
     crate::sandbox::clear_task_stop(&run.task_id)?;
     let cancellation = run_manager.register(&run.task_id, &run_id)?;
     let run = match agent::prepare_agent_run_resume(&database, &run_id).await {
