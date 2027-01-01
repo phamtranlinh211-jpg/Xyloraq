@@ -711,7 +711,7 @@ async fn generate_agent_tool_proposal_inner(
     }
 
     let pool = database.pool().await?;
-    let task_row = sqlx::query("SELECT t.title, t.goal, t.project_id, t.status, p.instructions FROM agent_tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ?")
+    let task_row = sqlx::query("SELECT t.title, t.goal, t.project_id, t.status, t.workspace_scope_id, p.instructions FROM agent_tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ?")
         .bind(task_id)
         .fetch_optional(pool)
         .await
@@ -722,6 +722,7 @@ async fn generate_agent_tool_proposal_inner(
     let project_id: String = task_row.try_get("project_id").map_err(db_error)?;
     let previous_status: String = task_row.try_get("status").map_err(db_error)?;
     let project_instructions: String = task_row.try_get("instructions").map_err(db_error)?;
+    let workspace_scope_id: Option<String> = task_row.try_get("workspace_scope_id").map_err(db_error)?;
     if !matches!(previous_status.as_str(), "ready" | "running") {
         return Err("Resume the task and resolve every pending or uncertain tool action before asking for the next Agent action.".to_string());
     }
@@ -738,7 +739,19 @@ async fn generate_agent_tool_proposal_inner(
             "There is no pending Agent step. Review or add a step before continuing.".to_string()
         })?;
 
-    let permissions = project_permissions_for_pool(pool, &project_id).await?;
+    let permissions = if let Some(scope_id) = workspace_scope_id.as_deref() {
+        sqlx::query_as::<_, ProjectPermissions>(
+            "SELECT project_id, read_access, write_access, updated_at FROM workspace_scopes WHERE id = ? AND project_id = ? AND revoked_at IS NULL",
+        )
+        .bind(scope_id)
+        .bind(&project_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(db_error)?
+        .ok_or_else(|| "The folder scope for this Agent task was revoked or is no longer available. No file operation was proposed.".to_string())?
+    } else {
+        project_permissions_for_pool(pool, &project_id).await?
+    };
     let mut tools = workspace_tool_catalog_for_permissions(&permissions);
     // Capture the exact Computer Control session generation when its tools
     // enter the model catalog, not after the model responds. Disable/re-enable
@@ -3527,7 +3540,7 @@ pub(crate) async fn execute_project_tool_for_database(
     validate_id(&execution_id, "tool execution ID")?;
     let pool = db.pool().await?;
     let execution = sqlx::query_as::<_, StoredToolExecution>(
-        "SELECT e.tool_name, e.arguments_json, e.status, e.task_id, t.status AS task_status, t.project_id, p.root_path FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id JOIN projects p ON p.id = t.project_id WHERE e.id = ?",
+        "SELECT e.tool_name, e.arguments_json, e.status, e.task_id, t.status AS task_status, t.project_id, COALESCE(ws.canonical_path, p.root_path) AS root_path, t.workspace_scope_id, ws.id AS active_scope_id, ws.read_access AS scope_read_access, ws.write_access AS scope_write_access FROM tool_executions e JOIN agent_tasks t ON t.id = e.task_id JOIN projects p ON p.id = t.project_id LEFT JOIN workspace_scopes ws ON ws.id = t.workspace_scope_id AND ws.project_id = t.project_id AND ws.revoked_at IS NULL WHERE e.id = ?",
     )
     .bind(&execution_id)
     .fetch_optional(pool)
