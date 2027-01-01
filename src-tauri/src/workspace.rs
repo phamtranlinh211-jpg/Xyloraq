@@ -3,6 +3,7 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
+    process::Command,
 };
 
 use serde::{Deserialize, Serialize};
@@ -317,6 +318,83 @@ pub async fn choose_and_grant_workspace_scope(
     .await
     .map_err(db_error)?;
     Ok(Some(scope))
+}
+
+#[tauri::command]
+pub async fn bind_agent_task_to_git_worktree(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+    worktree_path: String,
+) -> Result<WorkspaceScope, String> {
+    if task_id.is_empty() || task_id.len() > 80 {
+        return Err("Invalid Agent task ID.".into());
+    }
+    if worktree_path.is_empty() || worktree_path.len() > 32_768 {
+        return Err("Invalid task worktree path.".into());
+    }
+    let canonical = PathBuf::from(&worktree_path).canonicalize()
+        .map_err(|error| format!("Could not resolve task worktree: {error}"))?;
+    if !canonical.is_dir()
+        || canonical.file_name().and_then(|name| name.to_str()) != Some(task_id.as_str())
+        || canonical.parent().and_then(Path::parent).and_then(Path::file_name).and_then(|name| name.to_str()) != Some(".xyloraq-worktrees")
+    {
+        return Err("Only the managed task-owned Git worktree can be bound to this Agent.".into());
+    }
+    let top = Command::new("git").arg("-C").arg(&canonical).args(["rev-parse", "--show-toplevel"]).output()
+        .map_err(|error| format!("Could not inspect task worktree: {error}"))?;
+    if !top.status.success() || PathBuf::from(String::from_utf8_lossy(&top.stdout).trim()).canonicalize().ok().as_deref() != Some(canonical.as_path()) {
+        return Err("The selected directory is not the root of a Git worktree.".into());
+    }
+    let branch_output = Command::new("git").arg("-C").arg(&canonical).args(["branch", "--show-current"]).output()
+        .map_err(|error| format!("Could not inspect task branch: {error}"))?;
+    if !branch_output.status.success() {
+        return Err("Could not verify the task worktree branch.".into());
+    }
+    let branch = String::from_utf8_lossy(&branch_output.stdout).trim().to_string();
+    let expected_branch = format!("xyloraq/task-{task_id}");
+    if branch != expected_branch {
+        return Err("The Git worktree branch does not belong to this Agent task.".into());
+    }
+    let canonical_path = canonical.to_str().ok_or_else(|| "Task worktree path is not valid Unicode.".to_string())?.to_string();
+    let display_name = format!("Agent task {task_id}");
+    let pool = db.pool().await?;
+    let project_id: Option<String> = sqlx::query_scalar("SELECT project_id FROM agent_tasks WHERE id = ?")
+        .bind(&task_id).fetch_optional(pool).await.map_err(db_error)?.flatten();
+    let project_id = project_id.ok_or_else(|| "Agent task has no project; a project workspace is required.".to_string())?;
+    let task_status: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = ?")
+        .bind(&task_id).fetch_one(pool).await.map_err(db_error)?;
+    if matches!(task_status.as_str(), "completed" | "cancelled" | "failed") {
+        return Err("A finished Agent task cannot change its workspace.".into());
+    }
+    let existing_actions: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tool_executions WHERE task_id = ?")
+        .bind(&task_id).fetch_one(pool).await.map_err(db_error)?;
+    if existing_actions > 0 {
+        return Err("This Agent task already has tool history. Its workspace cannot be switched safely after actions have begun.".into());
+    }
+    let now = now_ms();
+    let id = Uuid::new_v4().to_string();
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+    let inserted = sqlx::query(
+        "INSERT INTO workspace_scopes (id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at) VALUES (?, ?, ?, ?, 1, 1, ?, ?, NULL) ON CONFLICT(project_id, canonical_path) WHERE revoked_at IS NULL DO UPDATE SET display_name = excluded.display_name, read_access = 1, write_access = 1, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM agent_tasks t JOIN tool_executions e ON e.task_id = t.id WHERE t.workspace_scope_id = workspace_scopes.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))"
+    ).bind(&id).bind(&project_id).bind(&canonical_path).bind(&display_name).bind(now).bind(now)
+        .execute(&mut *transaction).await.map_err(db_error)?;
+    if inserted.rows_affected() != 1 {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err("This worktree scope is already in use by a pending or uncertain Agent action.".into());
+    }
+    let scope = sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE project_id = ? AND canonical_path = ? AND revoked_at IS NULL"
+    ).bind(&project_id).bind(&canonical_path).fetch_one(&mut *transaction).await.map_err(db_error)?;
+    let updated = sqlx::query(
+        "UPDATE agent_tasks SET workspace_scope_id = ?, updated_at = ? WHERE id = ? AND project_id = ? AND NOT EXISTS (SELECT 1 FROM tool_executions WHERE task_id = ?)"
+    ).bind(&scope.id).bind(now).bind(&task_id).bind(&project_id).bind(&task_id)
+        .execute(&mut *transaction).await.map_err(db_error)?;
+    if updated.rows_affected() != 1 {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err("Agent task changed while binding its worktree; no workspace change was committed.".into());
+    }
+    transaction.commit().await.map_err(db_error)?;
+    Ok(scope)
 }
 
 #[tauri::command]
