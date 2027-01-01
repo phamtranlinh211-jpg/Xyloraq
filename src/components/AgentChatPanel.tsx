@@ -628,7 +628,6 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       setVmGuestOsReady(false);
       setVmGuestAgentStatus("waiting-for-agent");
       setVmGuestMessage("Waiting for the Windows guest to restart and answer QEMU Guest Agent.");
-      setVmAgentReady(false);
       setVmPreview(null);
       setVmDimensions(null);
       onToast("Sent a reset to the isolated guest. Agent Computer Use stays disabled until Windows responds to QEMU Guest Agent.");
