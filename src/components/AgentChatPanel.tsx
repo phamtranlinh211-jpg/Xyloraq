@@ -1579,6 +1579,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         <section className="agent-chat-subagents" aria-label="Multi-Agent task graph">
           <div className="agent-chat-isolated-vm-heading"><strong>Multi-Agent · child tasks</strong><span>{taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length ?? 0}/8 children</span></div>
           <p>Each child is a separate durable Agent task with its own execution history. Dependencies are enforced before a child run starts; child tasks must use their own scoped workspace/worktree.</p>
+          {taskGraph && <p>Progress: {taskGraph.nodes.filter((node) => node.parentTaskId === taskId && node.status === "completed").length} completed · {taskGraph.nodes.filter((node) => node.parentTaskId === taskId && ["running", "planning"].includes(node.status)).length} active · {taskGraph.nodes.filter((node) => node.parentTaskId === taskId && ["failed", "cancelled"].includes(node.status)).length} failed/cancelled.</p>}
           <label>Child task title<input value={childTaskTitle} onChange={(event) => setChildTaskTitle(event.target.value)} maxLength={160} placeholder="e.g. Implement settings screen" disabled={childTaskBusy} /></label>
           <label>Child task goal<textarea value={childTaskGoal} onChange={(event) => setChildTaskGoal(event.target.value)} rows={3} maxLength={12000} placeholder="Describe the independent deliverable and acceptance criteria..." disabled={childTaskBusy} /></label>
           <label>Wait for prerequisite child<select value={childTaskDependency} onChange={(event) => setChildTaskDependency(event.target.value)} disabled={childTaskBusy || !(taskGraph?.nodes.some((node) => node.parentTaskId === taskId) ?? false)}><option value="">No dependency · can start independently</option>{taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).map((node) => <option key={node.id} value={node.id}>{node.title} · {node.status}</option>)}</select></label>
@@ -1588,6 +1589,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
             return <div className="agent-chat-subagent-row" key={node.id} data-status={node.status}>
               <div><strong>{node.title}</strong><small>{node.status} · {node.mode} · {node.id.slice(0, 8)}</small></div>
               {prerequisites.length > 0 && <small>Waits for: {prerequisites.map((edge) => taskGraph.nodes.find((candidate) => candidate.id === edge.dependsOnTaskId)?.title ?? edge.dependsOnTaskId.slice(0, 8)).join(", ")}</small>}
+              <small>Steps: {node.completedSteps}/{node.stepCount}</small>
+              {node.latestRunMessage && <small>Latest outcome: {node.latestRunMessage.slice(0, 500)}</small>}
               <p>{node.goal}</p>
             </div>;
           })}
