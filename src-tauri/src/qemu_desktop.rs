@@ -864,6 +864,113 @@ pub(crate) async fn computer_vm_create_disk(
     Ok(json!({ "path": display_path, "sizeGiB": size_gib, "format": "qcow2" }))
 }
 
+fn resolve_qemu_image_tools(executable_path: &str, disk_image_path: &str) -> Result<(PathBuf, PathBuf), String> {
+    if executable_path.trim().is_empty() || executable_path.len() > 4096 {
+        return Err("QEMU executable path is empty or too long.".into());
+    }
+    let executable = PathBuf::from(executable_path).canonicalize()
+        .map_err(|error| format!("Could not resolve QEMU executable: {error}"))?;
+    if !executable.is_file() {
+        return Err("QEMU executable path must point to a file.".into());
+    }
+    let image = PathBuf::from(disk_image_path).canonicalize()
+        .map_err(|error| format!("Could not resolve guest disk image: {error}"))?;
+    if !image.is_file() || image.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("qcow2")) {
+        return Err("Recovery operations require an existing QCOW2 guest disk file.".into());
+    }
+    let qemu_img = executable.parent().ok_or_else(|| "Could not locate the QEMU tools directory.".to_string())?
+        .join(if cfg!(windows) { "qemu-img.exe" } else { "qemu-img" });
+    if !qemu_img.is_file() {
+        return Err("qemu-img was not found beside the configured QEMU executable.".into());
+    }
+    Ok((qemu_img, image))
+}
+
+fn ensure_guest_vm_stopped(state: &QemuDesktopState) -> Result<(), String> {
+    let current = state.desktop.lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
+    if current.as_ref().is_some_and(|desktop| desktop.is_running()) {
+        return Err("Stop the isolated VM before checking or backing up its disk.".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn computer_vm_check_disk(
+    state: tauri::State<'_, QemuDesktopState>,
+    executable_path: String,
+    disk_image_path: String,
+) -> Result<serde_json::Value, String> {
+    ensure_guest_vm_stopped(&state)?;
+    let (qemu_img, image) = resolve_qemu_image_tools(&executable_path, &disk_image_path)?;
+    let display_path = image.to_string_lossy().into_owned();
+    let output = tauri::async_runtime::spawn_blocking(move || {
+        Command::new(qemu_img).arg("check").arg("-f").arg("qcow2").arg(&image).output()
+            .map_err(|error| format!("Could not start qemu-img check: {error}"))
+    }).await.map_err(|error| format!("Guest disk check worker failed: {error}"))??;
+    let mut report = String::from_utf8_lossy(&output.stdout).into_owned();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if !stderr.is_empty() {
+        if !report.is_empty() && !report.ends_with('\n') { report.push('\n'); }
+        report.push_str(&stderr);
+    }
+    report.truncate(64 * 1024);
+    Ok(json!({
+        "path": display_path,
+        "consistent": output.status.success(),
+        "exitCode": output.status.code(),
+        "report": report,
+        "repairAttempted": false
+    }))
+}
+
+#[tauri::command]
+pub(crate) async fn computer_vm_backup_disk(
+    state: tauri::State<'_, QemuDesktopState>,
+    executable_path: String,
+    disk_image_path: String,
+    backup_path: String,
+) -> Result<serde_json::Value, String> {
+    ensure_guest_vm_stopped(&state)?;
+    let (_qemu_img, image) = resolve_qemu_image_tools(&executable_path, &disk_image_path)?;
+    if backup_path.trim().is_empty() || backup_path.len() > 4096 {
+        return Err("Guest disk backup destination is empty or too long.".into());
+    }
+    let requested = PathBuf::from(&backup_path);
+    if !requested.is_absolute() || requested.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("qcow2")) {
+        return Err("Guest disk backup destination must be an absolute .qcow2 path.".into());
+    }
+    if std::fs::symlink_metadata(&requested).is_ok() {
+        return Err("Guest disk backup destination already exists; backups are never overwritten.".into());
+    }
+    let parent = requested.parent().ok_or_else(|| "Backup destination must include a parent directory.".to_string())?
+        .canonicalize().map_err(|error| format!("Could not resolve backup destination directory: {error}"))?;
+    let destination = parent.join(requested.file_name().ok_or_else(|| "Backup destination must include a file name.".to_string())?);
+    if destination == image || std::fs::symlink_metadata(&destination).is_ok() {
+        return Err("Backup destination is the source image or already exists.".into());
+    }
+    let source = image.clone();
+    let copied = destination.clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        let mut input = fs::File::open(&source)
+            .map_err(|error| format!("Could not open guest disk for backup: {error}"))?;
+        let mut output = fs::OpenOptions::new().write(true).create_new(true).open(&copied)
+            .map_err(|error| format!("Could not create guest disk backup without overwriting: {error}"))?;
+        match std::io::copy(&mut input, &mut output) {
+            Ok(bytes) => {
+                output.sync_all().map_err(|error| format!("Could not flush guest disk backup: {error}"))?;
+                Ok(bytes)
+            }
+            Err(error) => {
+                drop(output);
+                let _ = fs::remove_file(&copied);
+                Err(format!("Guest disk backup failed and the partial file was removed: {error}"))
+            }
+        }
+    }).await.map_err(|error| format!("Guest disk backup worker failed: {error}"))??;
+    Ok(json!({ "path": destination.to_string_lossy(), "bytes": bytes, "verifiedCopy": true }))
+}
+
 #[tauri::command]
 pub(crate) async fn computer_vm_start(
     state: tauri::State<'_, QemuDesktopState>,
