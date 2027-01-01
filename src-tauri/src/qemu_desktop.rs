@@ -351,22 +351,42 @@ impl QmpSession {
     }
 
     fn type_text(&mut self, value: &str) -> Result<(), String> {
-        let mut events = Vec::with_capacity(value.len() * 4);
+        let mut events = Vec::with_capacity(value.len().saturating_mul(8));
         for character in value.chars() {
-            let (qcode, shifted) = ascii_qcode(character).ok_or_else(|| {
-                format!(
-                    "Guest keyboard does not support character U+{:04X}.",
-                    character as u32
-                )
-            })?;
-            if shifted {
-                events.push(key_event("shift", true));
+            if let Some((qcode, shifted)) = ascii_qcode(character) {
+                if shifted {
+                    events.push(key_event("shift", true));
+                }
+                events.push(key_event(qcode, true));
+                events.push(key_event(qcode, false));
+                if shifted {
+                    events.push(key_event("shift", false));
+                }
+                continue;
             }
-            events.push(key_event(qcode, true));
-            events.push(key_event(qcode, false));
-            if shifted {
-                events.push(key_event("shift", false));
+
+            // Windows supports Unicode hexadecimal input when the guest has
+            // EnableHexNumpad=1 under HKCU\\Control Panel\\Input Method.
+            // This stays entirely inside the VM's virtual keyboard path.
+            let codepoint = character as u32;
+            if codepoint > 0xFFFF || (0xD800..=0xDFFF).contains(&codepoint) {
+                return Err(format!(
+                    "Guest Unicode input currently supports BMP characters only; U+{codepoint:04X} was not sent."
+                ));
             }
+            events.push(key_event("alt", true));
+            events.push(key_event("kp_add", true));
+            events.push(key_event("kp_add", false));
+            for digit in format!("{codepoint:04X}").chars() {
+                let qcode = match digit {
+                    '0'..='9' => format!("kp_{digit}"),
+                    'A'..='F' => digit.to_ascii_lowercase().to_string(),
+                    _ => return Err("Could not encode guest Unicode input.".into()),
+                };
+                events.push(key_event(&qcode, true));
+                events.push(key_event(&qcode, false));
+            }
+            events.push(key_event("alt", false));
         }
         self.send_key_events(events)
     }
@@ -678,12 +698,10 @@ impl QemuDesktopState {
     ) -> Result<(), String> {
         if value.is_empty()
             || value.len() > 2000
-            || !value
-                .chars()
-                .all(|character| ascii_qcode(character).is_some())
+            || !value.chars().all(is_supported_guest_text)
         {
             return Err(
-                "Guest text input must contain 1–2000 supported ASCII characters. Unsupported characters were not sent."
+                "Guest text must contain 1–2000 supported characters. BMP Unicode requires EnableHexNumpad=1 in the Windows guest; supplementary-plane characters are not supported yet. Unsupported text was not sent."
                     .into(),
             );
         }
@@ -1127,6 +1145,16 @@ fn key_event(qcode: &str, down: bool) -> Value {
             "key": { "type": "qcode", "data": qcode }
         }
     })
+}
+
+fn is_supported_guest_text(character: char) -> bool {
+    if ascii_qcode(character).is_some() {
+        return true;
+    }
+    let codepoint = character as u32;
+    (0x00A0..=0xFFFF).contains(&codepoint)
+        && !(0xD800..=0xDFFF).contains(&codepoint)
+        && !character.is_control()
 }
 
 fn ascii_qcode(character: char) -> Option<(&'static str, bool)> {
