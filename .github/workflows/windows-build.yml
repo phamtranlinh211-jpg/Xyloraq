@@ -10,7 +10,7 @@ concurrency:
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/agent-file-operations]
+    branches: [main, feature/agent-file-operations, feature/p9-runtime-completion]
     tags: ["v*"]
   pull_request:
     branches: [main]

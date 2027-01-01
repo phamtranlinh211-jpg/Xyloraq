@@ -6,7 +6,7 @@ permissions:
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/agent-file-operations]
+    branches: [main, feature/agent-file-operations, feature/p9-runtime-completion]
   pull_request:
     branches: [main]
 
