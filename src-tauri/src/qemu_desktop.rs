@@ -24,6 +24,7 @@ const QMP_LINE_LIMIT: usize = 1024 * 1024;
 pub(crate) struct QemuDesktopConfig {
     pub executable: PathBuf,
     pub disk_image: PathBuf,
+    pub installation_iso: Option<PathBuf>,
     pub firmware: Option<PathBuf>,
     pub memory_mib: u32,
     pub cpu_count: u8,
@@ -64,6 +65,12 @@ impl QemuDesktopConfig {
             .is_none_or(|extension| !extension.eq_ignore_ascii_case("qcow2"))
         {
             return Err("The isolated VM disk must be a QCOW2 image.".into());
+        }
+        if self.installation_iso.as_ref().is_some_and(|path| !path.is_file()) {
+            return Err("The configured guest installation ISO does not exist.".into());
+        }
+        if self.installation_iso.as_ref().is_some_and(|path| path.to_string_lossy().contains(',')) {
+            return Err("The guest installation ISO path cannot contain a comma.".into());
         }
         if self.firmware.as_ref().is_some_and(|path| !path.is_file()) {
             return Err("The configured UEFI firmware image does not exist.".into());
@@ -144,6 +151,11 @@ impl QmpSession {
             .arg("stdio");
         if !config.persist_disk {
             command.arg("-snapshot");
+        }
+        if let Some(iso) = &config.installation_iso {
+            command.arg("-drive").arg(format!("if=none,id=installiso,file={},media=cdrom,readonly=on", iso.to_string_lossy()))
+                .arg("-device").arg("ide-cd,drive=installiso,bus=sata.1")
+                .arg("-boot").arg("order=d");
         }
         if let Some(firmware) = &config.firmware {
             command.arg("-bios").arg(firmware);
@@ -779,6 +791,7 @@ pub(crate) async fn computer_vm_start(
     executable_path: String,
     disk_image_path: String,
     firmware_path: Option<String>,
+    installation_iso_path: Option<String>,
     memory_mib: u32,
     cpu_count: u8,
     persist_disk: bool,
@@ -787,6 +800,9 @@ pub(crate) async fn computer_vm_start(
         executable: PathBuf::from(executable_path),
         disk_image: PathBuf::from(disk_image_path),
         firmware: firmware_path
+            .filter(|path| !path.trim().is_empty())
+            .map(PathBuf::from),
+        installation_iso: installation_iso_path
             .filter(|path| !path.trim().is_empty())
             .map(PathBuf::from),
         memory_mib,
