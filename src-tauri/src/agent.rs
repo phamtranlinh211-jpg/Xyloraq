@@ -34,7 +34,9 @@ const MAX_SEARCH_FILES: usize = 400;
 const MAX_SEARCH_RESULTS: usize = 100;
 const MAX_SEARCH_DEPTH: usize = 8;
 
-const MAX_AGENT_ACTIONS_PER_RUN: i64 = 5;
+// Large per-run guardrail; long goals must not stop after a handful of model/tool turns.
+// User-configurable action/token/time/cost budgets are implemented in the next P2 increment.
+const MAX_AGENT_ACTIONS_PER_RUN: i64 = 10_000;
 
 #[derive(Clone, Default)]
 pub struct AgentRunManager {
@@ -4694,7 +4696,7 @@ pub(crate) async fn prepare_agent_run_resume(
         // the worker writes its terminal state. If all tool outcomes are reconciled,
         // close the old run as limit_reached and return the task to ready for a new run.
         let run_update = sqlx::query(
-            "UPDATE agent_runs SET status = 'limit_reached', actions_completed = ?, message = 'The five-turn limit was reached before shutdown. The execution journal is reconciled; start a new Agent run to continue.', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'interrupted'",
+            "UPDATE agent_runs SET status = 'limit_reached', actions_completed = ?, message = 'The configured execution-turn ceiling was reached before shutdown. The execution journal is reconciled; review progress before continuing.', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'interrupted'",
         )
         .bind(actions_completed)
         .bind(now)
@@ -5119,7 +5121,7 @@ pub(crate) async fn run_agent_batch(
 
         if turn == MAX_AGENT_ACTIONS_PER_RUN {
             final_status = "limit_reached".to_string();
-            final_message = format!("The Agent reached the per-run limit of {MAX_AGENT_ACTIONS_PER_RUN} model/tool turns. Review progress before starting another run.");
+            final_message = format!("The Agent reached the safety ceiling of {MAX_AGENT_ACTIONS_PER_RUN} model/tool turns. Review progress before starting another run.");
         }
     }
 
