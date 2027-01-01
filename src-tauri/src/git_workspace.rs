@@ -109,6 +109,36 @@ fn worktree_path(root: &Path, task_id: &str) -> PathBuf {
 }
 
 #[tauri::command]
+pub(crate) fn git_worktree_is_repository(
+    _state: State<'_, GitWorkspaceState>,
+    repository_path: String,
+) -> Result<bool, String> {
+    if repository_path.trim().is_empty() || repository_path.len() > 4096 {
+        return Err("Repository path is empty or too long.".into());
+    }
+    let repository = PathBuf::from(repository_path)
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve project folder: {error}"))?;
+    if !repository.is_dir() {
+        return Err("Project path must be a directory.".into());
+    }
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(&repository)
+        .args(["rev-parse", "--is-inside-work-tree"])
+        .output()
+        .map_err(|error| format!("Could not start Git to inspect the project: {error}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if stderr.to_ascii_lowercase().contains("not a git repository") {
+            return Ok(false);
+        }
+        return Err(format!("Could not determine whether the project is a Git repository: {}", stderr.trim()));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim() == "true")
+}
+
+#[tauri::command]
 pub(crate) fn git_worktree_create(
     _state: State<'_, GitWorkspaceState>,
     repository_path: String,
