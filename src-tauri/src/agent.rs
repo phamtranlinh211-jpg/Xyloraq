@@ -5650,6 +5650,14 @@ pub(crate) async fn run_agent_batch(
         }
     }
 
+    if initial_turn >= max_actions && final_status == "completed" && !cancellation.is_cancelled() {
+        final_status = "limit_reached".to_string();
+        final_message = format!("The inherited Agent run had already reached its configured {max_actions}-turn ceiling after the approved action.");
+    } else if cancellation.is_cancelled() && final_status == "completed" {
+        final_status = "cancelled".to_string();
+        final_message = "Agent run cancelled before another decision could begin.".to_string();
+    }
+
     let run_state_persisted = match finish_agent_run(
         pool,
         &run_id,
