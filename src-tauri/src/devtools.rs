@@ -712,6 +712,89 @@ pub(crate) fn run_agent_terminal_command(
     }
 }
 
+async fn agent_task_terminal_workspace(
+    pool: &SqlitePool,
+    task_id: &str,
+) -> Result<PathBuf, String> {
+    if task_id.trim().is_empty() || task_id.len() > 80 {
+        return Err("Invalid Agent task ID for Sandbox terminal startup.".into());
+    }
+    let row: Option<(String, Option<String>, Option<String>, String)> = sqlx::query_as(
+        "SELECT p.root_path, t.workspace_scope_id, ws.canonical_path, t.status FROM agent_tasks t JOIN projects p ON p.id = t.project_id LEFT JOIN workspace_scopes ws ON ws.id = t.workspace_scope_id WHERE t.id = ?"
+    )
+    .bind(task_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(db_error)?;
+    let Some((project_root, scope_id, scoped_path, status)) = row else {
+        return Err("Agent task was not found.".into());
+    };
+    if !matches!(status.as_str(), "queued" | "planning" | "ready" | "running" | "paused" | "interrupted") {
+        return Err("Persistent Sandbox terminal can only start for an active Agent task.".into());
+    }
+    let selected = match (scope_id, scoped_path) {
+        (Some(_), Some(path)) => PathBuf::from(path),
+        (Some(_), None) => return Err("The Agent task workspace permission was revoked; Sandbox terminal startup is refused.".into()),
+        (None, _) => PathBuf::from(project_root),
+    };
+    let canonical = selected.canonicalize()
+        .map_err(|error| format!("Agent task workspace is unavailable: {error}"))?;
+    if canonical != selected || !canonical.is_dir() {
+        return Err("Agent task workspace changed or is not a directory.".into());
+    }
+    Ok(canonical)
+}
+
+#[tauri::command]
+pub async fn sandbox_terminal_start(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+) -> Result<Value, String> {
+    let pool = db.pool().await?;
+    let workspace = agent_task_terminal_workspace(pool, &task_id).await?;
+    tauri::async_runtime::spawn_blocking(move || crate::sandbox::start_terminal_session(&task_id, workspace))
+        .await
+        .map_err(|error| format!("Sandbox terminal startup worker failed: {error}"))?
+}
+
+#[tauri::command]
+pub async fn sandbox_terminal_run(
+    task_id: String,
+    command: String,
+    timeout_seconds: u64,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::sandbox::run_terminal_command(&task_id, &command, timeout_seconds))
+        .await
+        .map_err(|error| format!("Sandbox terminal command worker failed: {error}"))?
+}
+
+#[tauri::command]
+pub async fn sandbox_terminal_poll(
+    task_id: String,
+    run_id: String,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::sandbox::poll_terminal_command(&task_id, &run_id))
+        .await
+        .map_err(|error| format!("Sandbox terminal poll worker failed: {error}"))?
+}
+
+#[tauri::command]
+pub async fn sandbox_terminal_stop(
+    task_id: String,
+    run_id: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || crate::sandbox::stop_terminal_command(&task_id, &run_id))
+        .await
+        .map_err(|error| format!("Sandbox terminal Stop worker failed: {error}"))?
+}
+
+#[tauri::command]
+pub async fn sandbox_terminal_close(task_id: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::sandbox::close_terminal_session(&task_id))
+        .await
+        .map_err(|error| format!("Sandbox terminal close worker failed: {error}"))?
+}
+
 #[tauri::command]
 pub async fn list_available_project_checks(
     db: State<'_, DatabaseState>,
