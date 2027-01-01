@@ -128,7 +128,7 @@ export default function ChatWorkspace({
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void import("@tauri-apps/api/event").then(({ listen }) =>
-      listen<AgentRunEvent>("xyloraq-agent-run", async (event) => {
+      listen<AgentRunEvent>("xyloraq-agent-run", async () => {
         if (disposed || conversationIdRef.current !== conversationId) return;
         try {
           const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
