@@ -1461,7 +1461,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         <section className="agent-chat-task-artifacts" aria-label="Task artifact summary">
           <div className="agent-chat-isolated-vm-heading"><strong>Task artifacts</strong><span>{taskArtifactSummary(detail).length} file change(s)</span></div>
           {taskArtifactSummary(detail).length > 0
-            ? <ul>{taskArtifactSummary(detail).map((artifact, index) => <li key={`${artifact.path}:${index}`}><code>{artifact.path}</code><small>{artifact.action} · {artifact.status}</small>{artifact.action !== "delete entry" && !["failed", "cancelled", "rejected", "unknown"].includes(artifact.status) && <button type="button" disabled={explorerBusy || !gitWorktreeBound && !projectRootPath} onClick={() => void openWorkspaceFile(artifact.path)}>Open in file explorer</button>}</li>)}</ul>
+            ? <ul>{taskArtifactSummary(detail).map((artifact, index) => <li key={`${artifact.path}:${index}`}><code>{artifact.path}</code><small>{artifact.action} · {artifact.status}</small>{artifact.action !== "delete entry" && !["failed", "cancelled", "rejected", "unknown"].includes(artifact.status) && <button type="button" disabled={explorerBusy} onClick={() => void openWorkspaceFile(artifact.path)}>Open in file explorer</button>}</li>)}</ul>
             : <small>No file changes have been recorded for this task yet.</small>}
         </section>
         <section className="agent-chat-git-worktree" aria-label="Task Git worktree">
