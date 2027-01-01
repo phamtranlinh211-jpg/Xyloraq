@@ -425,7 +425,7 @@ async fn resume_agent_run(
         return Err("Invalid Agent run ID.".to_string());
     }
     let run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, prompt_price_per_token, completion_price_per_token FROM agent_runs WHERE id = ?",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, usage_status, prompt_price_per_token, completion_price_per_token, started_at FROM agent_runs WHERE id = ?",
     )
     .bind(&run_id)
     .fetch_optional(database.pool().await?)
@@ -516,7 +516,7 @@ async fn execute_approved_project_tool_and_continue(
     }
 
     let previous_run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, prompt_price_per_token, completion_price_per_token FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, usage_status, prompt_price_per_token, completion_price_per_token, started_at FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
     )
     .bind(&task_id)
     .fetch_optional(database.pool().await?)
@@ -1251,7 +1251,7 @@ async fn resume_safe_agent_runs_on_startup(app: tauri::AppHandle) {
         }
     };
     let interrupted = match sqlx::query_as::<_, agent::AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, prompt_price_per_token, completion_price_per_token FROM agent_runs WHERE status = 'interrupted' ORDER BY updated_at ASC",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, usage_status, prompt_price_per_token, completion_price_per_token, started_at FROM agent_runs WHERE status = 'interrupted' ORDER BY updated_at ASC",
     )
     .fetch_all(pool)
     .await {
