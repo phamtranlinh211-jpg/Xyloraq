@@ -609,20 +609,27 @@ pub(crate) fn start_terminal_session(
     }
     reject_reparse_points(&canonical)?;
     let sessions = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(existing) = sessions.lock()
-        .map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
-        .get(task_id).cloned()
-    {
-        let existing = existing.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
+    let existing_session = {
+        let registry = sessions.lock()
+            .map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?;
+        registry.get(task_id).cloned()
+    };
+    if let Some(existing_session) = existing_session {
+        let existing = existing_session.lock()
+            .map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
         if existing.workspace != canonical {
-            return Err("This task already has a persistent terminal attached to a different workspace.".into());
+            drop(existing);
+            let _ = close_terminal_session(task_id);
+            return Err("The Agent task workspace changed; the old persistent Sandbox terminal was closed. Open a new session for the current scope.".into());
         }
         let exited = existing.child.lock().map_err(|_| "Sandbox process handle is unavailable.".to_string())?
             .try_wait().map_err(|error| format!("Could not inspect terminal sandbox: {error}"))?.is_some();
         if !exited {
             return Ok(json!({ "sessionId": existing.id, "workspace": r"C:\XyloraqWorkspace", "status": "ready" }));
         }
-        return Err("The existing persistent Sandbox terminal exited unexpectedly. Close it before starting a new session.".into());
+        drop(existing);
+        let _ = close_terminal_session(task_id);
+        return Err("The previous persistent Sandbox terminal exited unexpectedly and was closed. Retry to start a new session.".into());
     }
 
     let executable = sandbox_executable()?;
