@@ -396,7 +396,7 @@ impl QmpSession {
             .arg("-qmp")
             .arg("stdio")
             .arg("-chardev")
-            .arg(format!("socket,id=xyloraq-qga,host=127.0.0.1,port={guest_agent_port},server=off,wait=off"))
+            .arg(format!("socket,id=xyloraq-qga,host=127.0.0.1,port={guest_agent_port},server=off,wait=off,reconnect=2"))
             .arg("-device")
             .arg("virtio-serial-pci,id=xyloraq-serial")
             .arg("-device")
