@@ -361,6 +361,21 @@ pub async fn bind_agent_task_to_git_worktree(
     let project_id: Option<String> = sqlx::query_scalar("SELECT project_id FROM agent_tasks WHERE id = ?")
         .bind(&task_id).fetch_optional(pool).await.map_err(db_error)?.flatten();
     let project_id = project_id.ok_or_else(|| "Agent task has no project; a project workspace is required.".to_string())?;
+    let project_root: String = sqlx::query_scalar("SELECT root_path FROM projects WHERE id = ?")
+        .bind(&project_id).fetch_one(pool).await.map_err(db_error)?;
+    let project_root = PathBuf::from(project_root).canonicalize()
+        .map_err(|error| format!("Could not resolve the Agent project's Git root: {error}"))?;
+    let common_dir = |path: &Path| -> Result<PathBuf, String> {
+        let output = Command::new("git").arg("-C").arg(path).args(["rev-parse", "--git-common-dir"]).output()
+            .map_err(|error| format!("Could not inspect Git metadata: {error}"))?;
+        if !output.status.success() { return Err("The project and task worktree must belong to the same Git repository.".into()); }
+        let raw = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
+        let resolved = if raw.is_absolute() { raw } else { path.join(raw) };
+        resolved.canonicalize().map_err(|error| format!("Could not resolve Git common directory: {error}"))
+    };
+    if common_dir(&project_root)? != common_dir(&canonical)? {
+        return Err("The task worktree belongs to a different Git repository than the selected project.".into());
+    }
     let task_status: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = ?")
         .bind(&task_id).fetch_one(pool).await.map_err(db_error)?;
     if matches!(task_status.as_str(), "completed" | "cancelled" | "failed") {
