@@ -428,6 +428,55 @@ fn is_parallel_read_tool(tool_name: &str) -> bool {
     )
 }
 
+fn validate_parallel_read_tool_call(call: &GeneratedToolCall) -> Result<(), String> {
+    match call.tool_name.as_str() {
+        "workspace.list_directory" => {
+            let parsed: ListDirectoryArgs = serde_json::from_value(call.arguments.clone())
+                .map_err(|error| format!("Invalid directory-list arguments: {error}"))?;
+            if let Some(path) = parsed.path.as_deref() {
+                let path = validate_relative_path(path, true)?;
+                if is_sensitive_path(&path) {
+                    return Err("A batched directory read targets a sensitive path.".to_string());
+                }
+            }
+        }
+        "workspace.read_file" => {
+            let parsed: ReadFileArgs = serde_json::from_value(call.arguments.clone())
+                .map_err(|error| format!("Invalid file-read arguments: {error}"))?;
+            let path = validate_relative_path(&parsed.path, false)?;
+            if is_sensitive_path(&path) {
+                return Err("A batched file read targets a sensitive path.".to_string());
+            }
+        }
+        "workspace.search_text" => {
+            let parsed: SearchTextArgs = serde_json::from_value(call.arguments.clone())
+                .map_err(|error| format!("Invalid search arguments: {error}"))?;
+            validate_text(&parsed.query, "Search query", 200)?;
+            if let Some(path) = parsed.path.as_deref() {
+                let path = validate_relative_path(path, true)?;
+                if is_sensitive_path(&path) {
+                    return Err("A batched text search targets a sensitive path.".to_string());
+                }
+            }
+        }
+        "workspace.list_trash" => {
+            if !call.arguments.as_object().is_some_and(|object| object.is_empty()) {
+                return Err("Recovery-bin listing does not accept arguments.".to_string());
+            }
+        }
+        "terminal.read_output" => {
+            let parsed: TerminalReadOutputArgs = serde_json::from_value(call.arguments.clone())
+                .map_err(|error| format!("Invalid terminal output arguments: {error}"))?;
+            if !cfg!(windows) {
+                return Err("Batched terminal reads are supported only on Windows.".to_string());
+            }
+            validate_text(&parsed.session_id, "Terminal session ID", 80)?;
+        }
+        _ => return Err("Only explicitly classified read-only tools may enter a parallel batch.".to_string()),
+    }
+    Ok(())
+}
+
 fn validate_one_generated_tool_call(
     call: &GeneratedToolCall,
     allowed_tools: &[Value],
@@ -1096,6 +1145,17 @@ async fn generate_agent_tool_proposal_inner(
             }
         }
     };
+
+    if generated_calls.len() > 1 {
+        for call in &generated_calls {
+            if let Err(error) = validate_parallel_read_tool_call(call) {
+                return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                    Ok(()) => Err(error),
+                    Err(reset_error) => Err(format!("{error} {reset_error}")),
+                };
+            }
+        }
+    }
 
     let mut proposals = Vec::with_capacity(generated_calls.len());
     let mut reasons = Vec::with_capacity(generated_calls.len());
