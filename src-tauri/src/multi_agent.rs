@@ -656,7 +656,7 @@ pub(crate) async fn reserve_shared_aux_agent_budget(
         return Ok(None);
     }
     let pricing = sqlx::query_as::<_, (Option<String>, Option<String>)>(
-        "SELECT prompt_price_per_token, completion_price_per_token FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
+        "SELECT prompt_price_per_token, completion_price_per_token FROM agent_task_shared_budgets WHERE root_task_id = ?",
     ).bind(&root_task_id).fetch_optional(pool).await.map_err(|error| error.to_string())?.unwrap_or((None, None));
     let input_tokens = (prompt.len().saturating_add(2) / 3).min(i64::MAX as usize) as i64;
     let output_tokens = reserved_output_tokens.max(0);
@@ -777,6 +777,8 @@ pub async fn plan_agent_child_tasks(
     model: String,
     max_tokens: i64,
     max_cost_microusd: i64,
+    prompt_price_per_token: Option<String>,
+    completion_price_per_token: Option<String>,
 ) -> Result<Vec<AgentChildTaskDraft>, String> {
     validate_id(&parent_task_id, "parent task ID")?;
     validate_id(&account_id, "provider account ID")?;
@@ -802,9 +804,14 @@ pub async fn plan_agent_child_tasks(
     ).bind(&parent_task_id).fetch_optional(pool).await.map_err(|error| error.to_string())?;
     let root_task_id = root_task_id.ok_or_else(|| "Parent Agent hierarchy is missing.".to_string())?;
     if root_task_id == parent_task_id {
+        if max_cost_microusd > 0 && (budget_price(prompt_price_per_token.as_deref()).is_none()
+            || budget_price(completion_price_per_token.as_deref()).is_none()) {
+            return Err("A cost ceiling requires both input and output model prices.".into());
+        }
         sqlx::query(
-            "INSERT OR IGNORE INTO agent_task_shared_budgets (root_task_id, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, reserved_tokens, reserved_cost_microusd, updated_at) VALUES (?, ?, ?, 0, 0, 0, 0, ?)",
+            "INSERT OR IGNORE INTO agent_task_shared_budgets (root_task_id, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, reserved_tokens, reserved_cost_microusd, updated_at, prompt_price_per_token, completion_price_per_token) VALUES (?, ?, ?, 0, 0, 0, 0, ?, ?, ?)",
         ).bind(&root_task_id).bind(max_tokens).bind(max_cost_microusd).bind(now_ms())
+          .bind(prompt_price_per_token).bind(completion_price_per_token)
           .execute(pool).await.map_err(|error| error.to_string())?;
     } else {
         let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_task_shared_budgets WHERE root_task_id = ?")
