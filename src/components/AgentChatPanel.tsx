@@ -1266,6 +1266,12 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     let disposed = false;
     void (async () => {
       try {
+        await invokeTyped(invoke, "sandbox_terminal_close", { taskId }).catch(() => false);
+        if (!disposed) {
+          setTerminalSessionId(null);
+          setTerminalActiveRunId(null);
+          setTerminalSessionBusy(false);
+        }
         const status = await invokeTyped(invoke, "git_worktree_status", {
           repositoryPath: projectRootPath,
           taskId,
@@ -1303,6 +1309,10 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     if (!window.confirm("Remove this task worktree? Dirty worktrees are refused unless force is explicitly enabled.")) return;
     setGitBusy(true);
     try {
+      await invokeTyped(invoke, "sandbox_terminal_close", { taskId }).catch(() => false);
+      setTerminalSessionId(null);
+      setTerminalActiveRunId(null);
+      setTerminalSessionBusy(false);
       await invokeTyped(invoke, "git_worktree_remove", { repositoryPath: gitRepositoryPath.trim(), taskId, force: false });
       if (gitWorktreeBound && gitWorktree) {
         await invokeTyped(invoke, "release_agent_task_workspace_scope", {
