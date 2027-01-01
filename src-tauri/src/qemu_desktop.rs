@@ -385,24 +385,42 @@ impl QmpSession {
     }
 
     fn press_key(&mut self, key: &str) -> Result<(), String> {
-        let qcode = match key {
-            "enter" => "ret",
-            "tab" => "tab",
-            "escape" => "esc",
-            "backspace" => "backspace",
-            "delete" => "delete",
-            "up" => "up",
-            "down" => "down",
-            "left" => "left",
-            "right" => "right",
-            "home" => "home",
-            "end" => "end",
-            "pageup" => "page_up",
-            "pagedown" => "page_down",
-            "space" => "spc",
-            _ => return Err("Unsupported guest key. Allowed keys: enter, tab, escape, backspace, delete, arrows, home, end, pageup, pagedown and space.".into()),
-        };
-        self.send_key_events(vec![key_event(qcode, true), key_event(qcode, false)])
+        let parts = key.split('+').collect::<Vec<_>>();
+        if parts.is_empty() || parts.len() > 3 {
+            return Err("Unsupported guest key chord.".into());
+        }
+        let mut modifiers = Vec::new();
+        let mut target = None;
+        for part in parts {
+            match part {
+                "ctrl" | "alt" | "shift" | "meta" if target.is_none() => {
+                    let qcode = match part { "ctrl" => "ctrl", "alt" => "alt", "shift" => "shift", _ => "meta" };
+                    if modifiers.contains(&qcode) { return Err("Duplicate modifier in guest key chord.".into()); }
+                    modifiers.push(qcode);
+                }
+                _ if target.is_none() => target = Some(match part {
+                    "enter" => "ret", "tab" => "tab", "escape" => "esc",
+                    "backspace" => "backspace", "delete" => "delete",
+                    "up" => "up", "down" => "down", "left" => "left", "right" => "right",
+                    "home" => "home", "end" => "end", "pageup" => "page_up",
+                    "pagedown" => "page_down", "space" => "spc",
+                    "a" => "a", "b" => "b", "c" => "c", "d" => "d", "e" => "e",
+                    "f" => "f", "g" => "g", "h" => "h", "i" => "i", "j" => "j",
+                    "k" => "k", "l" => "l", "m" => "m", "n" => "n", "o" => "o",
+                    "p" => "p", "q" => "q", "r" => "r", "s" => "s", "t" => "t",
+                    "u" => "u", "v" => "v", "w" => "w", "x" => "x", "y" => "y", "z" => "z",
+                    _ => return Err("Unsupported guest key or chord target.".into()),
+                }),
+                _ => return Err("Invalid guest key chord.".into()),
+            }
+        }
+        let target = target.ok_or_else(|| "Guest key chord is missing its target key.".to_string())?;
+        let mut events = Vec::with_capacity((modifiers.len() + 1) * 2);
+        for modifier in &modifiers { events.push(key_event(modifier, true)); }
+        events.push(key_event(target, true));
+        events.push(key_event(target, false));
+        for modifier in modifiers.iter().rev() { events.push(key_event(modifier, false)); }
+        self.send_key_events(events)
     }
 
     fn send_key_events(&mut self, events: Vec<Value>) -> Result<(), String> {
@@ -664,27 +682,15 @@ impl QemuDesktopState {
         y: u32,
         key: String,
     ) -> Result<(), String> {
-        if !matches!(
-            key.as_str(),
-            "enter"
-                | "tab"
-                | "escape"
-                | "backspace"
-                | "delete"
-                | "up"
-                | "down"
-                | "left"
-                | "right"
-                | "home"
-                | "end"
-                | "pageup"
-                | "pagedown"
-                | "space"
-        ) {
-            return Err(
-                "Unsupported guest key. Capture the guest screen again and choose a supported key."
-                    .into(),
-            );
+        let allowed = [
+            "enter", "tab", "escape", "backspace", "delete", "up", "down", "left", "right",
+            "home", "end", "pageup", "pagedown", "space",
+            "ctrl+a", "ctrl+c", "ctrl+v", "ctrl+x", "ctrl+z", "ctrl+y", "ctrl+s",
+            "ctrl+shift+s", "ctrl+tab", "ctrl+w", "ctrl+l", "ctrl+enter",
+            "ctrl+backspace", "alt+f4", "shift+tab",
+        ];
+        if !allowed.contains(&key.as_str()) {
+            return Err("Unsupported guest key or key chord.".into());
         }
         let (desktop, width, height) =
             self.consume_observation(task_id, observation_id, captured_at, x, y)?;
