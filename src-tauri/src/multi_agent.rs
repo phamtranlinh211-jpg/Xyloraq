@@ -813,6 +813,10 @@ pub async fn plan_agent_child_tasks(
         ).bind(&root_task_id).bind(max_tokens).bind(max_cost_microusd).bind(now_ms())
           .bind(prompt_price_per_token).bind(completion_price_per_token)
           .execute(pool).await.map_err(|error| error.to_string())?;
+        sqlx::query(
+            "UPDATE agent_task_shared_budgets SET prompt_price_per_token = COALESCE(prompt_price_per_token, ?), completion_price_per_token = COALESCE(completion_price_per_token, ?), updated_at = ? WHERE root_task_id = ? AND used_tokens = 0 AND reserved_tokens = 0",
+        ).bind(prompt_price_per_token).bind(completion_price_per_token).bind(now_ms()).bind(&root_task_id)
+          .execute(pool).await.map_err(|error| error.to_string())?;
     } else {
         let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_task_shared_budgets WHERE root_task_id = ?")
             .bind(&root_task_id).fetch_one(pool).await.map_err(|error| error.to_string())?;
