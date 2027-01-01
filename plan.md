@@ -192,7 +192,7 @@ P5 implementation progress (not complete):
 - Chat restores bound worktree status/diff on task reopen. Completed/failed/cancelled tasks automatically remove only clean worktrees; dirty worktrees are preserved for review. After clean removal, the task-only workspace grant is revoked and the task's workspace_scope_id is cleared transactionally.
 - Agent Chat exposes selected-project file browsing, bounded UTF-8 editor/preview, hash-guarded save proposals, new-file creation and recoverable deletion—all requiring explicit approval—plus task Git status/branch/diff/merge review.
 - Git diff preserves exact whitespace and includes staged changes; output is bounded. Worktree status includes branch inventory and upstream divergence.
-- Added task-scoped Windows Sandbox command history tabs; higher-risk terminal commands require explicit approval. Host PTY is deliberately not used as an unsafe substitute.
+- Added task-scoped Windows Sandbox command history tabs and restore them from the durable Agent execution journal when a task is reopened; higher-risk terminal commands require explicit approval. Host PTY is deliberately not used as an unsafe substitute.
 - Still open: true interactive sandbox terminal tabs/process panels; persistent local build/run preview and integrated browser; richer artifact/final-change workflow.
 
 ### P6 — Multi-Agent & Parallel Work
