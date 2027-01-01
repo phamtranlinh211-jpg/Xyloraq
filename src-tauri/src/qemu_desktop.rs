@@ -791,6 +791,7 @@ pub(crate) async fn computer_vm_start(
             return Err("An isolated QEMU desktop is already running.".into());
         }
     }
+    let persist_disk = config.persist_disk;
     let desktop = tauri::async_runtime::spawn_blocking(move || QemuDesktop::launch(&config))
         .await
         .map_err(|error| format!("Isolated VM startup worker failed: {error}"))??;
@@ -818,7 +819,7 @@ pub(crate) async fn computer_vm_start(
         "inputTransport": "qmp-stdio",
         "hostInputFallback": false,
         "networkAttached": false,
-        "diskWritesPersist": config.persist_disk
+        "diskWritesPersist": persist_disk
     }))
 }
 
@@ -848,15 +849,15 @@ pub(crate) async fn computer_vm_capture(
 }
 
 #[tauri::command]
-pub(crate) fn computer_vm_pause(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
+pub(crate) async fn computer_vm_pause(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
     let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?.as_ref().filter(|desktop| desktop.is_running()).cloned().ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
-    tauri::async_runtime::block_on(tauri::async_runtime::spawn_blocking(move || desktop.pause())).map_err(|error| format!("Isolated VM pause worker failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || desktop.pause()).await.map_err(|error| format!("Isolated VM pause worker failed: {error}"))?
 }
 
 #[tauri::command]
-pub(crate) fn computer_vm_resume(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
+pub(crate) async fn computer_vm_resume(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
     let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?.as_ref().filter(|desktop| desktop.is_running()).cloned().ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
-    tauri::async_runtime::block_on(tauri::async_runtime::spawn_blocking(move || desktop.resume())).map_err(|error| format!("Isolated VM resume worker failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || desktop.resume()).await.map_err(|error| format!("Isolated VM resume worker failed: {error}"))?
 }
 
 #[tauri::command]
