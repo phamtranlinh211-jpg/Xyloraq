@@ -434,7 +434,8 @@ pub(crate) async fn settle_latest_shared_agent_budget(
     };
     if max_cost > 0 && actual_cost_microusd.is_none() {
         tx.rollback().await.map_err(|error| error.to_string())?;
-        return Err("The shared cost budget cannot be settled because actual or priced usage is unavailable; no tool action was executed.".into());
+        release_latest_shared_agent_budget(pool, run_id).await?;
+        return Err("The shared cost budget cannot be settled because actual or priced usage is unavailable; the reservation was released and no tool action was executed.".into());
     }
     let tokens = actual_tokens.max(0);
     let cost = actual_cost_microusd.unwrap_or(0).max(0);
