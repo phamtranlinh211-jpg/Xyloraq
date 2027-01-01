@@ -158,6 +158,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [detail, setDetail] = useState<AgentTaskDetail | null>(null);
   const [run, setRun] = useState<AgentRunSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
+  const [actionBudget, setActionBudget] = useState("10000");
+  const [timeBudgetMinutes, setTimeBudgetMinutes] = useState("0");
   const [emergencyStopping, setEmergencyStopping] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [visionResult, setVisionResult] = useState<string | null>(null);
@@ -420,6 +422,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       });
       const started = await invokeTyped(invoke, "start_agent_run", {
         taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
+        maxActions: Number(actionBudget),
+        maxDurationMs: Number(timeBudgetMinutes) * 60_000,
       });
       setRun({
         id: started.runId, taskId: detail.task.id, status: started.status,
@@ -441,6 +445,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     try {
       const started = await invokeTyped(invoke, "start_agent_run", {
         taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
+        maxActions: Number(actionBudget),
+        maxDurationMs: Number(timeBudgetMinutes) * 60_000,
       });
       setRun({
         id: started.runId, taskId: detail.task.id, status: started.status,
@@ -551,6 +557,17 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       {!detail ? <div className="agent-chat-progress"><LoaderCircle size={14} className="spin" /> Loading task activity…</div> : <>
         <div className="agent-chat-task-title">{detail.task.title}</div>
         <div className="agent-chat-progress">{run?.message ?? detail.task.status}{run ? ` · Turn ${run.currentTurn}/${run.maxActions}` : ""}</div>
+        {!active && <div className="agent-chat-run-budgets" aria-label="Agent run budgets">
+          <label>Maximum actions
+            <input type="number" min="1" max="10000" step="1" value={actionBudget}
+              onChange={(event) => setActionBudget(event.target.value)} disabled={busy || disabled} />
+          </label>
+          <label>Time limit (minutes; 0 = unlimited)
+            <input type="number" min="0" max="10080" step="1" value={timeBudgetMinutes}
+              onChange={(event) => setTimeBudgetMinutes(event.target.value)} disabled={busy || disabled} />
+          </label>
+          <small>These limits are saved with each new run. A time limit includes provider waiting time and is preserved across restart/resume.</small>
+        </div>}
         {terminalSessionLost && <div className="agent-chat-recovery-notice" role="alert">
           <strong>Terminal session was lost</strong>
           <p>The PowerShell process no longer exists, usually because Xyloraq restarted or the process exited. Previous command input will not be replayed automatically.</p>
