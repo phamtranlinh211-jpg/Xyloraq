@@ -813,7 +813,8 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                   return (
                     <button className="agent-task-card" type="button" key={task.id} onClick={() => void openTask(task.id)} disabled={busyAction === `open:${task.id}`}>
                       <div className="agent-task-card-top"><span className={`agent-task-status status-${task.status}`}>{statusLabel(task.status)}</span><span>{new Date(task.updatedAt).toLocaleString()}</span></div>
-                      <strong>{task.title}</strong>
+                      <strong>{task.parentTaskId ? "↳ " : ""}{task.title}</strong>
+                      {task.parentTaskId && <small className="agent-task-parent-label">Child Agent · parent {task.parentTaskId.slice(0, 8)}</small>}
                       <p>{task.goal}</p>
                       <div className="agent-task-card-bottom"><span>{task.projectName} · {task.stepCount} steps · {task.pendingApprovals} approvals</span><span>{progress}%</span></div>
                       <div className="agent-progress-track"><span style={{ transform: `scaleX(${progress / 100})` }} /></div>
