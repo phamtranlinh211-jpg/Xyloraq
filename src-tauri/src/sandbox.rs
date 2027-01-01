@@ -27,6 +27,8 @@ const MAX_MAPPED_TOOL_DIRS: usize = 8;
 static ACTIVE_SANDBOXES: OnceLock<Mutex<HashMap<String, Arc<Mutex<Child>>>>> = OnceLock::new();
 #[cfg(windows)]
 static CANCELLED_TASKS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+#[cfg(windows)]
+static STARTING_SANDBOXES: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 
 #[derive(Debug)]
 pub(crate) struct SandboxCommandResult {
@@ -186,21 +188,54 @@ fn stop_sandbox(child: &Arc<Mutex<Child>>) {
 }
 
 #[cfg(windows)]
-fn register_task_sandbox(task_id: &str, child: Arc<Mutex<Child>>) -> Result<(), String> {
+fn begin_task_sandbox(task_id: Option<&str>) -> Result<(), String> {
+    let Some(task_id) = task_id else { return Ok(()) };
     if task_id.trim().is_empty() || task_id.len() > 80 {
         return Err("Invalid Agent task ID for sandbox process tracking.".to_string());
     }
     let cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()));
     let mut cancelled = cancelled.lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?;
     if cancelled.remove(task_id) {
+        return Err("The Agent task was stopped before its sandbox command could start.".to_string());
+    }
+    STARTING_SANDBOXES.get_or_init(|| Mutex::new(HashSet::new()))
+        .lock().map_err(|_| "Sandbox startup registry is unavailable.".to_string())?
+        .insert(task_id.to_string());
+    Ok(())
+}
+
+#[cfg(windows)]
+fn finish_task_sandbox_start(task_id: Option<&str>) {
+    if let Some(task_id) = task_id {
+        let cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()));
+        if let Ok(mut cancelled) = cancelled.lock() {
+            if let Some(starting) = STARTING_SANDBOXES.get() {
+                if let Ok(mut starting) = starting.lock() { starting.remove(task_id); }
+            }
+            cancelled.remove(task_id);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn register_task_sandbox(task_id: &str, child: Arc<Mutex<Child>>) -> Result<(), String> {
+    let mut cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()))
+        .lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?;
+    let mut starting = STARTING_SANDBOXES.get_or_init(|| Mutex::new(HashSet::new()))
+        .lock().map_err(|_| "Sandbox startup registry is unavailable.".to_string())?;
+    if cancelled.remove(task_id) {
+        starting.remove(task_id);
+        drop(starting);
         drop(cancelled);
         stop_sandbox(&child);
-        return Err("The Agent task was stopped before its sandbox command could start.".to_string());
+        return Err("The Agent task was stopped while its sandbox was starting.".to_string());
     }
     let mut active = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
         .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?;
     active.insert(task_id.to_string(), child);
+    starting.remove(task_id);
     drop(active);
+    drop(starting);
     drop(cancelled);
     Ok(())
 }
@@ -210,6 +245,9 @@ fn unregister_task_sandbox(task_id: Option<&str>, child: &Arc<Mutex<Child>>) {
     if let Some(task_id) = task_id {
         let cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()));
         if let Ok(mut cancelled) = cancelled.lock() {
+            if let Some(starting) = STARTING_SANDBOXES.get() {
+                if let Ok(mut starting) = starting.lock() { starting.remove(task_id); }
+            }
             let active = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()));
             if let Ok(mut active) = active.lock() {
                 if active.get(task_id).is_some_and(|registered| Arc::ptr_eq(registered, child)) {
@@ -223,13 +261,20 @@ fn unregister_task_sandbox(task_id: Option<&str>, child: &Arc<Mutex<Child>>) {
 
 #[cfg(windows)]
 pub(crate) fn stop_task(task_id: &str) -> Result<bool, String> {
-    if task_id.trim().is_empty() || task_id.len() > 80 { return Err("Invalid Agent task ID.".to_string()); }
+    if task_id.trim().is_empty() || task_id.len() > 80 {
+        return Err("Invalid Agent task ID.".to_string());
+    }
     let mut cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()))
         .lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?;
-    cancelled.insert(task_id.to_string());
+    let mut starting = STARTING_SANDBOXES.get_or_init(|| Mutex::new(HashSet::new()))
+        .lock().map_err(|_| "Sandbox startup registry is unavailable.".to_string())?;
     let child = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
         .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?
         .remove(task_id);
+    if starting.contains(task_id) {
+        cancelled.insert(task_id.to_string());
+    }
+    drop(starting);
     drop(cancelled);
     if let Some(child) = child {
         stop_sandbox(&child);
@@ -339,8 +384,16 @@ Start-Process -FilePath (Join-Path $env:WINDIR 'System32\shutdown.exe') -Argumen
     fs::write(&config_path, config)
         .map_err(|error| format!("Could not write Windows Sandbox configuration: {error}"))?;
 
-    let child = Command::new(executable).arg(&config_path).spawn()
-        .map_err(|error| format!("Could not start Windows Sandbox: {error}. Verify the optional feature and virtualization support."))?;
+    begin_task_sandbox(task_id)?;
+    let spawned = Command::new(executable).arg(&config_path).spawn();
+    let child = match spawned {
+        Ok(child) => child,
+        Err(error) => {
+            finish_task_sandbox_start(task_id);
+            let _ = fs::remove_dir_all(&session);
+            return Err(format!("Could not start Windows Sandbox: {error}. Verify the optional feature and virtualization support."));
+        }
+    };
     let child = Arc::new(Mutex::new(child));
     if let Some(task_id) = task_id {
         if let Err(error) = register_task_sandbox(task_id, child.clone()) {
