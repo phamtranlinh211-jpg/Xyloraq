@@ -18,7 +18,7 @@ use sqlx::{
 use tokio::sync::OnceCell;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
-const LATEST_SCHEMA_VERSION: i64 = 10;
+const LATEST_SCHEMA_VERSION: i64 = 11;
 const MAX_DATABASE_BACKUP_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize)]
@@ -420,6 +420,27 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
             "agent_runs",
             "agent_skill_activations",
             "agent_skill_reference_loads",
+        ],
+        11 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+            "workspace_scopes",
         ],
         _ => return Err("The backup uses an unsupported Xyloraq schema version.".to_string()),
     };
