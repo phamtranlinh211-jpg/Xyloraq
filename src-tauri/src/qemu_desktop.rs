@@ -26,6 +26,7 @@ pub(crate) struct QemuDesktopConfig {
     pub executable: PathBuf,
     pub disk_image: PathBuf,
     pub installation_iso: Option<PathBuf>,
+    pub virtio_driver_iso: Option<PathBuf>,
     pub firmware: Option<PathBuf>,
     pub memory_mib: u32,
     pub cpu_count: u8,
@@ -72,6 +73,12 @@ impl QemuDesktopConfig {
         }
         if self.installation_iso.as_ref().is_some_and(|path| path.to_string_lossy().contains(',')) {
             return Err("The guest installation ISO path cannot contain a comma.".into());
+        }
+        if self.virtio_driver_iso.as_ref().is_some_and(|path| !path.is_file()) {
+            return Err("The configured VirtIO driver ISO does not exist.".into());
+        }
+        if self.virtio_driver_iso.as_ref().is_some_and(|path| path.to_string_lossy().contains(',')) {
+            return Err("The VirtIO driver ISO path cannot contain a comma.".into());
         }
         if self.firmware.as_ref().is_some_and(|path| !path.is_file()) {
             return Err("The configured UEFI firmware image does not exist.".into());
@@ -401,6 +408,12 @@ impl QmpSession {
             command.arg("-drive").arg(format!("if=none,id=installiso,file={},media=cdrom,readonly=on", iso.to_string_lossy()))
                 .arg("-device").arg("ide-cd,drive=installiso,bus=sata.1")
                 .arg("-boot").arg("order=dc");
+        }
+        if let Some(virtio_iso) = &config.virtio_driver_iso {
+            command.arg("-drive")
+                .arg(format!("if=none,id=virtioiso,file={},media=cdrom,readonly=on", virtio_iso.to_string_lossy()))
+                .arg("-device")
+                .arg("ide-cd,drive=virtioiso,bus=sata.2");
         }
         if let Some(firmware) = &config.firmware {
             command.arg("-bios").arg(firmware);
@@ -1277,6 +1290,7 @@ pub(crate) async fn computer_vm_start(
     disk_image_path: String,
     firmware_path: Option<String>,
     installation_iso_path: Option<String>,
+    virtio_driver_iso_path: Option<String>,
     memory_mib: u32,
     cpu_count: u8,
     persist_disk: bool,
@@ -1288,6 +1302,9 @@ pub(crate) async fn computer_vm_start(
             .filter(|path| !path.trim().is_empty())
             .map(PathBuf::from),
         installation_iso: installation_iso_path
+            .filter(|path| !path.trim().is_empty())
+            .map(PathBuf::from),
+        virtio_driver_iso: virtio_driver_iso_path
             .filter(|path| !path.trim().is_empty())
             .map(PathBuf::from),
         memory_mib,
