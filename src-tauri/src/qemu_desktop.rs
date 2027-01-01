@@ -1312,9 +1312,11 @@ mod tests {
         let config = QemuDesktopConfig {
             executable: PathBuf::from("missing-qemu.exe"),
             disk_image: PathBuf::from("missing-guest.qcow2"),
+            installation_iso: None,
             firmware: None,
             memory_mib: 1024,
             cpu_count: 1,
+            persist_disk: false,
         };
         assert!(config.validate().is_err());
     }
