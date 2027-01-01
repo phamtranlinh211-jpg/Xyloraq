@@ -447,10 +447,13 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           await enableAgentComputerTools().catch((error) => {
             if (!disposed) onToast("Guest OS is ready, but Agent Computer Use could not be enabled: " + errorText(error));
           });
-        } else if (!status.guestOsReady && vmEnabledAgentControl) {
-          await disableAgentComputerTools().catch((error) => {
-            if (!disposed) onToast("Guest readiness was lost, but Agent Computer Use could not be disabled: " + errorText(error));
-          });
+        } else if (!status.guestOsReady) {
+          setVmAgentReady(false);
+          if (vmEnabledAgentControl) {
+            await disableAgentComputerTools().catch((error) => {
+              if (!disposed) onToast("Guest readiness was lost, but Agent Computer Use could not be disabled: " + errorText(error));
+            });
+          }
         }
       } catch (error) {
         if (!disposed) onToast("Could not refresh isolated VM health: " + errorText(error));
@@ -473,6 +476,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       const agentReady = status.guestOsReady
         ? await enableAgentComputerTools().catch(() => false)
         : false;
+      if (!status.guestOsReady) setVmAgentReady(false);
       if (!status.guestOsReady && vmEnabledAgentControl) {
         await disableAgentComputerTools().catch(() => undefined);
       }
