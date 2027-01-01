@@ -28,6 +28,35 @@ function formatApprovalDetails(toolName: string, argumentsJson: string): string 
 function formatExecutionResult(toolName: string, resultJson: string): string {
   try {
     const result = JSON.parse(resultJson) as Record<string, unknown>;
+    if (toolName === "workspace.list_directory") {
+      const entries = Array.isArray(result.entries) ? result.entries as Array<Record<string, unknown>> : [];
+      const lines = entries.map((entry) => {
+        const directory = entry.kind === "directory";
+        const size = typeof entry.sizeBytes === "number" ? ` · ${entry.sizeBytes.toLocaleString()} bytes` : "";
+        return `${directory ? "📁" : "📄"} ${String(entry.relativePath ?? entry.name ?? "(unnamed)")}${size}`;
+      });
+      return `Workspace tree · ${entries.length} entr${entries.length === 1 ? "y" : "ies"}`
+        + (lines.length ? "\\n" + lines.join("\\n") : "\\n(empty directory)")
+        + (result.truncated === true ? "\\n[Directory listing truncated]" : "");
+    }
+    if (toolName === "workspace.read_file") {
+      const content = typeof result.content === "string" ? result.content : "";
+      return `File preview: ${String(result.relativePath ?? "selected file")}\\nSHA-256: ${String(result.sha256 ?? "unavailable")}\\n\\n${content}`;
+    }
+    if (toolName === "workspace.update_file") {
+      const before = typeof result.previousContentPreview === "string" ? result.previousContentPreview : "(before preview unavailable)";
+      const after = typeof result.updatedContentPreview === "string" ? result.updatedContentPreview : "(after preview unavailable)";
+      return [
+        `Updated: ${String(result.relativePath ?? "file")} · ${String(result.deltaBytes ?? 0)} bytes delta`,
+        `Before SHA-256: ${String(result.previousSha256 ?? "unavailable")}`,
+        `After SHA-256: ${String(result.sha256 ?? "unavailable")}`,
+        "BEFORE",
+        before,
+        "AFTER",
+        after,
+        result.previewTruncated === true ? "[Preview limited to 8 KiB per version]" : "",
+      ].filter(Boolean).join("\\n\\n");
+    }
     if (toolName === "terminal.read_output") {
       const encoded = typeof result.dataBase64 === "string" ? result.dataBase64 : "";
       const binary = encoded ? atob(encoded) : "";
