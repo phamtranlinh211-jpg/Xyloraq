@@ -459,6 +459,29 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
         }
     }
 
+    if schema_version >= 11 {
+        let task_columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('agent_tasks')")
+                .fetch_all(&mut connection)
+                .await
+                .map_err(|error| format!("Could not verify Agent task scope schema: {error}"))?;
+        if !task_columns.iter().any(|name| name == "workspace_scope_id") {
+            let _ = connection.close().await;
+            return Err("The schema 11 backup is missing agent_tasks.workspace_scope_id.".to_string());
+        }
+        let scope_columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('workspace_scopes')")
+                .fetch_all(&mut connection)
+                .await
+                .map_err(|error| format!("Could not verify workspace scope schema: {error}"))?;
+        for column in ["id", "project_id", "canonical_path", "read_access", "write_access", "revoked_at"] {
+            if !scope_columns.iter().any(|name| name == column) {
+                let _ = connection.close().await;
+                return Err(format!("The schema 11 backup is missing workspace_scopes.{column}."));
+            }
+        }
+    }
+
     if schema_version >= 10 {
         let conversation_columns: Vec<String> =
             sqlx::query_scalar("SELECT name FROM pragma_table_info('conversations')")
