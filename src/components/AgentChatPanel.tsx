@@ -402,6 +402,68 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     }
   }
 
+  async function delegateChildAgentsWithAI() {
+    if (!taskId || childTaskBusy || childRunBusy || busy) return;
+    const model = models.find((item) => item.key === selectedModel);
+    if (!model) { onToast("Select a connected model before asking the parent Agent to delegate."); return; }
+    const existingCount = taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length ?? 0;
+    if (existingCount >= 8) { onToast("The parent already has the maximum of eight child Agents."); return; }
+    setChildTaskBusy(true);
+    setChildSummary(null);
+    const createdIds: string[] = [];
+    let worktreesReady = true;
+    try {
+      const drafts = await invokeTyped(invoke, "plan_agent_child_tasks", {
+        parentTaskId: taskId, provider: model.provider, accountId: model.accountId, model: model.id,
+      });
+      const repositoryPath = gitRepositoryPath.trim() || projectRootPath?.trim() || "";
+      let repositoryAvailable = false;
+      if (repositoryPath) {
+        try {
+          repositoryAvailable = await invokeTyped(invoke, "git_worktree_is_repository", { repositoryPath });
+        } catch {
+          repositoryAvailable = false;
+        }
+      }
+      for (const draft of drafts) {
+        const dependsOnTaskIds = draft.dependsOn.map((index) => createdIds[index]).filter((id): id is string => Boolean(id));
+        const child = await invokeTyped(invoke, "create_child_agent_task", {
+          parentTaskId: taskId,
+          title: draft.title,
+          goal: draft.goal,
+          mode: "agent",
+          dependsOnTaskIds,
+        });
+        createdIds.push(child.id);
+        if (repositoryAvailable) {
+          try {
+            const worktree = await invokeTyped(invoke, "git_worktree_create", { repositoryPath, taskId: child.id });
+            await invokeTyped(invoke, "bind_agent_task_to_git_worktree", { taskId: child.id, worktreePath: worktree.path });
+          } catch (error) {
+            worktreesReady = false;
+            onToast("Child task created but its isolated worktree could not be bound: " + errorText(error) + ". That child remains blocked.");
+          }
+        } else {
+          worktreesReady = false;
+        }
+      }
+      await refresh(taskId);
+      if (createdIds.length > 0 && worktreesReady && repositoryAvailable) {
+        setChildSchedulerActive(true);
+        onToast("Parent delegated " + createdIds.length + " child Agents. The dependency-aware scheduler will start ready children in parallel.");
+      } else if (createdIds.length > 0) {
+        onToast("Parent created " + createdIds.length + " child Agents, but isolated worktrees are not ready. Bind each child worktree before starting the scheduler.");
+      } else {
+        onToast("The parent delegation planner returned no child tasks.");
+      }
+    } catch (error) {
+      onToast((createdIds.length ? "Partially delegated " + createdIds.length + " child Agents. " : "Could not delegate child Agents: ") + errorText(error));
+      if (createdIds.length > 0) await refresh(taskId);
+    } finally {
+      setChildTaskBusy(false);
+    }
+  }
+
   async function runReadyChildAgents(quiet = false) {
     if (!taskId || !taskGraph || childRunBusy || busy) return;
     const model = models.find((item) => item.key === selectedModel);
@@ -1728,6 +1790,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <label>Wait for prerequisite child<select value={childTaskDependency} onChange={(event) => setChildTaskDependency(event.target.value)} disabled={childTaskBusy || !(taskGraph?.nodes.some((node) => node.parentTaskId === taskId) ?? false)}><option value="">No dependency · can start independently</option>{taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).map((node) => <option key={node.id} value={node.id}>{node.title} · {node.status}</option>)}</select></label>
           <div className="agent-chat-isolated-vm-actions">
             <button type="button" disabled={childTaskBusy || disabled || !childTaskTitle.trim() || !childTaskGoal.trim() || (taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length ?? 0) >= 8} onClick={() => void createChildAgentTask()}>{childTaskBusy ? "Creating…" : "Create child Agent task"}</button>
+            <button type="button" disabled={childTaskBusy || childRunBusy || busy || disabled || (taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length ?? 0) >= 8} onClick={() => void delegateChildAgentsWithAI()}>{childTaskBusy ? "Delegating…" : "Delegate with AI"}</button>
             <button type="button" disabled={childRunBusy || busy || disabled || !(taskGraph?.nodes.some((node) => node.parentTaskId === taskId && ["queued", "ready"].includes(node.status)) ?? false)} onClick={() => { setChildSchedulerActive(true); void runReadyChildAgents(); }}>{childRunBusy ? "Working…" : childSchedulerActive ? "Parent scheduler active" : "Run ready children in parallel"}</button>
             <button type="button" disabled={childRunBusy || busy || disabled || !(taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length && taskGraph.nodes.filter((node) => node.parentTaskId === taskId).every((node) => ["completed", "failed", "cancelled"].includes(node.status)))} onClick={() => void synthesizeChildOutcomes()}>Synthesize parent outcome</button>
           </div>
