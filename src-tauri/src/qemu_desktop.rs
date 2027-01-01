@@ -447,6 +447,14 @@ impl QmpSession {
             .map_err(|error| format!("Guest input may be uncertain after QMP dispatch; do not retry automatically. {error}"))
     }
 
+    fn ensure_guest_running(&mut self) -> Result<(), String> {
+        let status = self.query_status()?;
+        if status != "running" {
+            return Err("The isolated guest is paused or not running. Resume it and capture a fresh screen before sending input.".into());
+        }
+        Ok(())
+    }
+
     fn query_status(&mut self) -> Result<String, String> {
         let response = self.execute("query-status", json!({}))?;
         response.get("status").and_then(Value::as_str).map(str::to_string)
@@ -1023,10 +1031,9 @@ impl QemuDesktop {
         expected_width: u32,
         expected_height: u32,
     ) -> Result<(), String> {
-        self.session
-            .lock()
-            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
-            .click(x, y, button, expected_width, expected_height)
+        let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        session.ensure_guest_running()?;
+        session.click(x, y, button, expected_width, expected_height)
     }
 
     pub(crate) fn scroll(
@@ -1038,10 +1045,9 @@ impl QemuDesktop {
         expected_width: u32,
         expected_height: u32,
     ) -> Result<(), String> {
-        self.session
-            .lock()
-            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
-            .scroll(x, y, delta_x, delta_y, expected_width, expected_height)
+        let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        session.ensure_guest_running()?;
+        session.scroll(x, y, delta_x, delta_y, expected_width, expected_height)
     }
 
     pub(crate) fn click_and_type(
@@ -1052,10 +1058,9 @@ impl QemuDesktop {
         expected_width: u32,
         expected_height: u32,
     ) -> Result<(), String> {
-        self.session
-            .lock()
-            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
-            .click_and_type(x, y, value, expected_width, expected_height)
+        let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        session.ensure_guest_running()?;
+        session.click_and_type(x, y, value, expected_width, expected_height)
     }
 
     pub(crate) fn click_and_press_key(
@@ -1066,10 +1071,9 @@ impl QemuDesktop {
         expected_width: u32,
         expected_height: u32,
     ) -> Result<(), String> {
-        self.session
-            .lock()
-            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
-            .click_and_press_key(x, y, key, expected_width, expected_height)
+        let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        session.ensure_guest_running()?;
+        session.click_and_press_key(x, y, key, expected_width, expected_height)
     }
 
     pub(crate) fn run_state(&self) -> Result<String, String> {
