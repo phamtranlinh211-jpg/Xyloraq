@@ -2,6 +2,7 @@ export interface AgentTaskSummary {
   id: string;
   projectId: string;
   conversationId?: string | null;
+  parentTaskId: string | null;
   projectName: string;
   title: string;
   goal: string;
