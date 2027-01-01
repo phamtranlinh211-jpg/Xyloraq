@@ -32,6 +32,7 @@ static CANCELLED_TASKS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 static STARTING_SANDBOXES: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 
 #[cfg(windows)]
+#[derive(Clone)]
 struct ActiveTerminalRun {
     id: String,
     command: String,
@@ -113,7 +114,7 @@ struct SandboxTerminalSession {
     session_root: PathBuf,
     workspace: PathBuf,
     next_sequence: u64,
-    active: Option<ActiveTerminalRun>,
+    active: HashMap<String, ActiveTerminalRun>,
 }
 
 #[cfg(windows)]
@@ -658,13 +659,14 @@ $env:PATH = '{}'
 $currentDirectory = $workspace
 $readyPath = Join-Path $bridge 'ready.txt'
 [IO.File]::WriteAllText($readyPath, 'ready', [Text.UTF8Encoding]::new($false))
+$processes = @{}
 while ($true) {{
-    $requestPath = Join-Path $bridge 'request.json'
-    if (Test-Path -LiteralPath $requestPath) {{
+    $requestFiles = @(Get-ChildItem -LiteralPath $bridge -Filter 'request-*.json' -File -ErrorAction SilentlyContinue)
+    foreach ($requestFile in $requestFiles) {{
+        $runId = ''
         try {{
-            $request = Get-Content -LiteralPath $requestPath -Raw | ConvertFrom-Json
-            Remove-Item -LiteralPath $requestPath -Force -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath (Join-Path $bridge 'worker-error.txt') -Force -ErrorAction SilentlyContinue
+            $request = Get-Content -LiteralPath $requestFile.FullName -Raw | ConvertFrom-Json
+            Remove-Item -LiteralPath $requestFile.FullName -Force -ErrorAction SilentlyContinue
             $runId = [string]$request.runId
             $stdout = Join-Path $bridge ($runId + '.stdout')
             $stderr = Join-Path $bridge ($runId + '.stderr')
@@ -675,108 +677,119 @@ while ($true) {{
             [IO.File]::WriteAllText($stderr, '', [Text.UTF8Encoding]::new($false))
             $commandBytes = [Convert]::FromBase64String([string]$request.commandBase64)
             $commandText = [Text.Encoding]::UTF8.GetString($commandBytes)
-            $exitCode = 0
-            $timedOut = $false
-            $stopped = $false
-            $outputLimitReached = $false
             if ($commandText -match '^\s*(?:cd|Set-Location)\s+(.+?)\s*$') {{
                 $target = $matches[1].Trim().Trim('"').Trim("'")
                 if (-not [IO.Path]::IsPathRooted($target)) {{ $target = Join-Path $currentDirectory $target }}
                 if (Test-Path -LiteralPath $target -PathType Container) {{
                     $currentDirectory = (Resolve-Path -LiteralPath $target).Path
                     [IO.File]::WriteAllText($stdout, $currentDirectory, [Text.UTF8Encoding]::new($false))
+                    $exitCode = 0
+                    $errorMessage = ''
                 }} else {{
                     $exitCode = 1
-                    [IO.File]::WriteAllText($stderr, ('Directory not found: ' + $target), [Text.UTF8Encoding]::new($false))
+                    $errorMessage = 'Directory not found: ' + $target
+                    [IO.File]::WriteAllText($stderr, $errorMessage, [Text.UTF8Encoding]::new($false))
                 }}
-            }} else {{
-                $encodedCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($commandText))
-                $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-                $psi = New-Object System.Diagnostics.ProcessStartInfo
-                $psi.FileName = $powershell
-                $psi.Arguments = '-NoLogo -NoProfile -EncodedCommand ' + $encodedCommand
-                $psi.WorkingDirectory = $currentDirectory
-                $psi.UseShellExecute = $false
-                $psi.CreateNoWindow = $true
-                $psi.RedirectStandardInput = $true
-                $psi.RedirectStandardOutput = $true
-                $psi.RedirectStandardError = $true
-                $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
-                $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
-                $proc = New-Object System.Diagnostics.Process
-                $proc.StartInfo = $psi
-                if (-not $proc.Start()) {{ throw 'Could not start the guest PowerShell process.' }}
-                $outBuffer = New-Object char[] 2048
-                $errBuffer = New-Object char[] 2048
-                $outTask = $proc.StandardOutput.ReadAsync($outBuffer, 0, $outBuffer.Length)
-                $errTask = $proc.StandardError.ReadAsync($errBuffer, 0, $errBuffer.Length)
-                $outDone = $false
-                $errDone = $false
-                $deadline = (Get-Date).AddSeconds([Math]::Max(1, [Math]::Min(600, [int]$request.timeoutSeconds)))
-                while (-not $proc.HasExited -or -not $outDone -or -not $errDone) {{
-                    if (-not $outDone -and $outTask.IsCompleted) {{
-                        $count = $outTask.GetAwaiter().GetResult()
-                        if ($count -le 0) {{ $outDone = $true }}
-                        else {{
-                            $chunk = -join $outBuffer[0..($count - 1)]
-                            [IO.File]::AppendAllText($stdout, $chunk, [Text.UTF8Encoding]::new($false))
-                            $outBuffer = New-Object char[] 2048
-                            $outTask = $proc.StandardOutput.ReadAsync($outBuffer, 0, $outBuffer.Length)
-                        }}
-                    }}
-                    if (-not $errDone -and $errTask.IsCompleted) {{
-                        $count = $errTask.GetAwaiter().GetResult()
-                        if ($count -le 0) {{ $errDone = $true }}
-                        else {{
-                            $chunk = -join $errBuffer[0..($count - 1)]
-                            [IO.File]::AppendAllText($stderr, $chunk, [Text.UTF8Encoding]::new($false))
-                            $errBuffer = New-Object char[] 2048
-                            $errTask = $proc.StandardError.ReadAsync($errBuffer, 0, $errBuffer.Length)
-                        }}
-                    }}
-                    if (Test-Path -LiteralPath $inputPath) {{
-                        $inputData = [IO.File]::ReadAllText($inputPath)
-                        Remove-Item -LiteralPath $inputPath -Force -ErrorAction SilentlyContinue
-                        try {{
-                            $proc.StandardInput.Write($inputData)
-                            $proc.StandardInput.Flush()
-                        }} catch {{}}
-                    }}
-                    if (-not $proc.HasExited) {{
-                        if (Test-Path -LiteralPath $stopPath) {{
-                            Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue
-                            & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
-                            $stopped = $true
-                        }} elseif ((Get-Date) -ge $deadline) {{
-                            & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
-                            $timedOut = $true
-                        }} else {{
-                            $outSize = if (Test-Path -LiteralPath $stdout) {{ (Get-Item -LiteralPath $stdout).Length }} else {{ 0 }}
-                            $errSize = if (Test-Path -LiteralPath $stderr) {{ (Get-Item -LiteralPath $stderr).Length }} else {{ 0 }}
-                            if (($outSize + $errSize) -gt 1500000) {{
-                                & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
-                                $outputLimitReached = $true
-                            }}
-                        }}
-                    }}
-                    if (-not $outDone -or -not $errDone) {{ Start-Sleep -Milliseconds 40 }}
-                }}
-                try {{ $proc.WaitForExit() }} catch {{}}
-                if (-not $timedOut -and -not $stopped -and -not $outputLimitReached) {{ $exitCode = $proc.ExitCode }}
-                if ($stopped) {{ $exitCode = 130 }}
+                $payload = @{{ runId = $runId; exitCode = $exitCode; timedOut = $false; stopped = $false; outputLimitReached = $false; currentDirectory = $currentDirectory; error = $errorMessage }} | ConvertTo-Json -Compress
+                [IO.File]::WriteAllText($resultPath + '.tmp', $payload, [Text.UTF8Encoding]::new($false))
+                Move-Item -LiteralPath ($resultPath + '.tmp') -Destination $resultPath -Force
+                continue
             }}
-            $payload = @{{ runId = $runId; exitCode = $exitCode; timedOut = $timedOut; stopped = $stopped; outputLimitReached = $outputLimitReached; currentDirectory = $currentDirectory }} | ConvertTo-Json -Compress
-            $resultTemp = $resultPath + '.tmp'
-            [IO.File]::WriteAllText($resultTemp, $payload, [Text.UTF8Encoding]::new($false))
-            Move-Item -LiteralPath $resultTemp -Destination $resultPath -Force
+            if ($processes.Count -ge 4) {{
+                throw 'The persistent Sandbox terminal already has four active processes.'
+            }}
+            $encodedCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($commandText))
+            $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $powershell
+            $psi.Arguments = '-NoLogo -NoProfile -EncodedCommand ' + $encodedCommand
+            $psi.WorkingDirectory = $currentDirectory
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.RedirectStandardInput = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+            $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+            $proc = New-Object System.Diagnostics.Process
+            $proc.StartInfo = $psi
+            if (-not $proc.Start()) {{ throw 'Could not start the guest PowerShell process.' }}
+            $outBuffer = New-Object char[] 2048
+            $errBuffer = New-Object char[] 2048
+            $outTask = $proc.StandardOutput.ReadAsync($outBuffer, 0, $outBuffer.Length)
+            $errTask = $proc.StandardError.ReadAsync($errBuffer, 0, $errBuffer.Length)
+            $processes[$runId] = [pscustomobject]@{{
+                Process = $proc; StdoutPath = $stdout; StderrPath = $stderr; ResultPath = $resultPath
+                StopPath = $stopPath; InputPath = $inputPath; OutBuffer = $outBuffer; ErrBuffer = $errBuffer
+                OutTask = $outTask; ErrTask = $errTask; OutDone = $false; ErrDone = $false
+                Deadline = (Get-Date).AddSeconds([Math]::Max(1, [Math]::Min(600, [int]$request.timeoutSeconds)))
+                Stopped = $false; TimedOut = $false; OutputLimitReached = $false
+                CurrentDirectory = $currentDirectory
+            }}
         }} catch {{
-            try {{
-                $errorText = $_.Exception.ToString()
-                [IO.File]::WriteAllText((Join-Path $bridge 'worker-error.txt'), $errorText, [Text.UTF8Encoding]::new($false))
-            }} catch {{}}
+            if ($runId) {{
+                $failure = @{{ runId = $runId; exitCode = 1; timedOut = $false; stopped = $false; outputLimitReached = $false; currentDirectory = $currentDirectory; error = $_.Exception.Message }} | ConvertTo-Json -Compress
+                [IO.File]::WriteAllText((Join-Path $bridge ($runId + '.result.json')), $failure, [Text.UTF8Encoding]::new($false))
+            }}
         }}
     }}
-    Start-Sleep -Milliseconds 100
+    foreach ($runId in @($processes.Keys)) {{
+        $state = $processes[$runId]
+        $proc = $state.Process
+        if (-not $state.OutDone -and $state.OutTask.IsCompleted) {{
+            try {{
+                $count = $state.OutTask.GetAwaiter().GetResult()
+                if ($count -le 0) {{ $state.OutDone = $true }}
+                else {{
+                    [IO.File]::AppendAllText($state.StdoutPath, (-join $state.OutBuffer[0..($count - 1)]), [Text.UTF8Encoding]::new($false))
+                    $state.OutBuffer = New-Object char[] 2048
+                    $state.OutTask = $proc.StandardOutput.ReadAsync($state.OutBuffer, 0, $state.OutBuffer.Length)
+                }}
+            }} catch {{ $state.OutDone = $true }}
+        }}
+        if (-not $state.ErrDone -and $state.ErrTask.IsCompleted) {{
+            try {{
+                $count = $state.ErrTask.GetAwaiter().GetResult()
+                if ($count -le 0) {{ $state.ErrDone = $true }}
+                else {{
+                    [IO.File]::AppendAllText($state.StderrPath, (-join $state.ErrBuffer[0..($count - 1)]), [Text.UTF8Encoding]::new($false))
+                    $state.ErrBuffer = New-Object char[] 2048
+                    $state.ErrTask = $proc.StandardError.ReadAsync($state.ErrBuffer, 0, $state.ErrBuffer.Length)
+                }}
+            }} catch {{ $state.ErrDone = $true }}
+        }}
+        if (Test-Path -LiteralPath $state.InputPath) {{
+            $inputData = [IO.File]::ReadAllText($state.InputPath)
+            Remove-Item -LiteralPath $state.InputPath -Force -ErrorAction SilentlyContinue
+            try {{ $proc.StandardInput.Write($inputData); $proc.StandardInput.Flush() }} catch {{}}
+        }}
+        if (-not $proc.HasExited) {{
+            if (Test-Path -LiteralPath $state.StopPath) {{
+                Remove-Item -LiteralPath $state.StopPath -Force -ErrorAction SilentlyContinue
+                & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
+                $state.Stopped = $true
+            }} elseif ((Get-Date) -ge $state.Deadline) {{
+                & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
+                $state.TimedOut = $true
+            }} else {{
+                $outSize = if (Test-Path -LiteralPath $state.StdoutPath) {{ (Get-Item -LiteralPath $state.StdoutPath).Length }} else {{ 0 }}
+                $errSize = if (Test-Path -LiteralPath $state.StderrPath) {{ (Get-Item -LiteralPath $state.StderrPath).Length }} else {{ 0 }}
+                if (($outSize + $errSize) -gt 1500000) {{
+                    & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
+                    $state.OutputLimitReached = $true
+                }}
+            }}
+        }}
+        if ($proc.HasExited -and $state.OutDone -and $state.ErrDone) {{
+            $exitCode = if ($state.TimedOut -or $state.OutputLimitReached) {{ 1 }} elseif ($state.Stopped) {{ 130 }} else {{ $proc.ExitCode }}
+            $payload = @{{ runId = $runId; exitCode = $exitCode; timedOut = $state.TimedOut; stopped = $state.Stopped; outputLimitReached = $state.OutputLimitReached; currentDirectory = $state.CurrentDirectory; error = '' }} | ConvertTo-Json -Compress
+            [IO.File]::WriteAllText($state.ResultPath + '.tmp', $payload, [Text.UTF8Encoding]::new($false))
+            Move-Item -LiteralPath ($state.ResultPath + '.tmp') -Destination $state.ResultPath -Force
+            try {{ $proc.Dispose() }} catch {{}}
+            $processes.Remove($runId)
+        }}
+    }}
+    Start-Sleep -Milliseconds 40
 }}
 "#, guest_path.replace('\'', "''"));
     fs::write(bridge.join("terminal-worker.ps1"), worker)
@@ -835,7 +848,7 @@ while ($true) {{
         session_root: session_root.clone(),
         workspace: canonical.clone(),
         next_sequence: 1,
-        active: None,
+        active: HashMap::new(),
     }));
     sessions.lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
         .insert(task_id.to_string(), session);
