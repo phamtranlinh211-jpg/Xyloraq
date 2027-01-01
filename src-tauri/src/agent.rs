@@ -2936,6 +2936,24 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
     ]
 }
 
+fn is_low_risk_sandbox_command(command: &str) -> bool {
+    let normalized = command.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase();
+    if normalized.is_empty()
+        || command.contains([';', '&', '|', '>', '<', '`', '$', '(', ')', '{', '}', '\n', '\r'])
+    {
+        return false;
+    }
+    matches!(
+        normalized.as_str(),
+        "pwd" | "get-location" | "ls" | "dir" | "get-childitem"
+            | "git status" | "git status --short" | "git status --short --branch"
+            | "git diff" | "git diff --stat" | "git log -5 --oneline" | "git log -8 --oneline"
+            | "node --version" | "node -v" | "npm --version" | "npm -v"
+            | "python --version" | "python -v" | "py --version"
+            | "cargo --version" | "rustc --version" | "git --version"
+    )
+}
+
 async fn propose_project_tool_with_pool(
     pool: &sqlx::SqlitePool,
     mcp_state: Option<&crate::mcp::McpState>,
@@ -3033,10 +3051,12 @@ async fn propose_project_tool_with_pool(
                     "Terminal command timeout must be between 1 and 120 seconds.".to_string(),
                 );
             }
+            let requires_approval = !is_low_risk_sandbox_command(&command);
             (
-                true,
+                requires_approval,
                 format!(
-                    "Run approved PowerShell command: {}",
+                    "{} PowerShell command in the disposable Windows Sandbox: {}",
+                    if requires_approval { "Approve" } else { "Run automatically" },
                     command.chars().take(400).collect::<String>()
                 ),
             )
