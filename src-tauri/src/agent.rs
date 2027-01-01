@@ -3,7 +3,7 @@ use std::{
     io::{Read, Write},
     path::{Component, Path, PathBuf},
     sync::{Arc, Mutex},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
@@ -4495,11 +4495,19 @@ pub(crate) async fn prepare_agent_run_for_command(
     provider: &str,
     account_id: &str,
     model: &str,
+    max_actions: i64,
+    max_duration_ms: i64,
 ) -> Result<(), String> {
     validate_id(task_id, "task ID")?;
     validate_id(account_id, "provider account ID")?;
     if model.trim().is_empty() || model.len() > 300 {
         return Err("Choose a valid model before running the Agent.".to_string());
+    }
+    if !(1..=MAX_AGENT_ACTIONS_PER_RUN).contains(&max_actions) {
+        return Err(format!("Agent action budget must be between 1 and {MAX_AGENT_ACTIONS_PER_RUN}."));
+    }
+    if !(0..=604_800_000).contains(&max_duration_ms) {
+        return Err("Agent time budget must be 0 (unlimited) or at most 7 days.".to_string());
     }
     if !matches!(
         provider,
@@ -4568,14 +4576,15 @@ pub(crate) async fn prepare_agent_run_for_command(
 
     let now = now_ms();
     sqlx::query(
-        "INSERT INTO agent_runs (id, task_id, provider, account_id, model, status, max_actions, current_turn, actions_completed, message, created_at, updated_at, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?, 0, 0, 'Agent run started.', ?, ?, ?)",
+        "INSERT INTO agent_runs (id, task_id, provider, account_id, model, status, max_actions, max_duration_ms, current_turn, actions_completed, message, created_at, updated_at, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?, ?, 0, 0, 'Agent run started.', ?, ?, ?)",
     )
     .bind(run_id)
     .bind(task_id)
     .bind(provider)
     .bind(account_id)
     .bind(model)
-    .bind(MAX_AGENT_ACTIONS_PER_RUN)
+    .bind(max_actions)
+    .bind(max_duration_ms)
     .bind(now)
     .bind(now)
     .bind(now)
@@ -4907,16 +4916,18 @@ pub(crate) async fn run_agent_batch(
     // missing, stale, or belongs to another task/provider/model.
     let persisted_run = sqlx::query_as::<
         _,
-        (i64, String, String, String, String, String, i64, i64),
+        (i64, i64, i64, String, String, String, String, String, i64, i64),
     >(
-        "SELECT max_actions, task_id, provider, account_id, model, status, current_turn, actions_completed FROM agent_runs WHERE id = ?",
+        "SELECT max_actions, max_duration_ms, started_at, task_id, provider, account_id, model, status, current_turn, actions_completed FROM agent_runs WHERE id = ?",
     )
     .bind(&run_id)
     .fetch_optional(pool)
     .await;
-    let max_actions = match persisted_run {
+    let (max_actions, max_duration_ms, run_started_at) = match persisted_run {
         Ok(Some((
             budget,
+            duration_budget_ms,
+            run_started_at,
             stored_task,
             stored_provider,
             stored_account,
@@ -4933,7 +4944,7 @@ pub(crate) async fn run_agent_batch(
             && stored_turn == initial_turn
             && stored_actions_completed == initial_actions_completed =>
         {
-            budget
+            (budget, duration_budget_ms, run_started_at)
         }
         Ok(Some(_)) => {
             emit_agent_run_event(
@@ -5017,6 +5028,15 @@ pub(crate) async fn run_agent_batch(
             break;
         }
 
+        if max_duration_ms > 0 {
+            let elapsed_ms = now_ms().saturating_sub(run_started_at).max(0);
+            if elapsed_ms >= max_duration_ms {
+                final_status = "limit_reached".to_string();
+                final_message = "The configured Agent wall-clock budget was reached. No new tool action was started.".to_string();
+                break;
+            }
+        }
+
         current_turn = turn;
         let progress_message =
             format!("Requesting Agent decision {turn}/{max_actions}.");
@@ -5039,19 +5059,32 @@ pub(crate) async fn run_agent_batch(
             max_actions,
         );
 
-        let proposal = generate_agent_tool_proposal_cancellable(
-            &database,
-            &mcp_state,
-            &computer_state,
-            &client,
-            &task_id,
-            &provider,
-            &account_id,
-            &model,
-            &run_id,
-            cancellation.clone(),
-        )
-        .await;
+        let proposal = if max_duration_ms > 0 {
+            let elapsed_ms = now_ms().saturating_sub(run_started_at).max(0);
+            let remaining_ms = max_duration_ms.saturating_sub(elapsed_ms) as u64;
+            if remaining_ms == 0 {
+                final_status = "limit_reached".to_string();
+                final_message = "The configured Agent wall-clock budget was reached before the next provider request.".to_string();
+                break;
+            }
+            tokio::select! {
+                _ = cancellation.cancelled() => Err("Agent run cancelled while waiting for the provider's native tool decision.".to_string()),
+                _ = tokio::time::sleep(Duration::from_millis(remaining_ms)) => {
+                    final_status = "limit_reached".to_string();
+                    final_message = "The configured Agent wall-clock budget expired while waiting for the provider. No tool action from that decision was executed.".to_string();
+                    break;
+                }
+                result = generate_agent_tool_proposal_cancellable(
+                    &database, &mcp_state, &computer_state, &client, &task_id,
+                    &provider, &account_id, &model, &run_id, cancellation.clone(),
+                ) => result,
+            }
+        } else {
+            generate_agent_tool_proposal_cancellable(
+                &database, &mcp_state, &computer_state, &client, &task_id,
+                &provider, &account_id, &model, &run_id, cancellation.clone(),
+            ).await
+        };
 
         let turn_result = match proposal {
             Ok(value) => value,
