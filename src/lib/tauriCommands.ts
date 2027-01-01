@@ -200,6 +200,7 @@ export interface TauriCommandMap {
   git_worktree_status: { args: { repositoryPath: string; taskId: string }; result: { taskId: string; path: string; branch: string; branches: string[]; aheadBehind: { behind: number; ahead: number } | null; status: string; diffStat: string } };
   git_worktree_checkout: { args: { repositoryPath: string; taskId: string; branch: string }; result: string };
   git_worktree_diff: { args: { repositoryPath: string; taskId: string }; result: string };
+  git_worktree_merge_preview: { args: { repositoryPath: string; taskId: string; sourceBranch: string }; result: { clean: boolean; conflictCount: number; exitCode: number | null; output: string; stderr: string } };
   git_worktree_remove: { args: { repositoryPath: string; taskId: string; force: boolean }; result: void };
 
   // MCP servers, catalog, trust and approvals.
