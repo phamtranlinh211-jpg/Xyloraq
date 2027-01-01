@@ -1,5 +1,5 @@
-1. **P0 — Unified Chat Execution (IN PROGRESS):** added a provider-backed intent router so normal Chat requests are classified as conversation or execution; execution requests create Agent tasks in the same conversation.
-2. **P0 — Continuous Agent (IN PROGRESS):** successful approved actions now auto-start the next run for the same task and retain the original provider/model; finish backend-owned continuation, shared lifecycle events, Stop/Resume and verified completion.
+1. **P0 — Unified Chat Execution (IN PROGRESS):** provider-backed intent routing sends execution requests from normal Chat into Agent tasks in the same conversation; explicit Agent mode remains direct.
+2. **P0 — Continuous Agent (IN PROGRESS):** approved tool execution and automatic continuation now run in the native Tauri command, retaining the original provider/model even if the React panel unmounts; shared lifecycle events, Stop/Resume and verified completion remain.
 3. **P1 — File Workspace:** grant canonical folder scopes with Read/Write/revoke; support create/read/update/move/delete/restore, file tree, preview and diff outside project-root-only access.
 4. **P2 — Agent Harness:** typed native tool calls/results, multi-tool orchestration, safe parallel reads, context compaction, configurable budgets and crash-safe resume without replaying unknown side effects.
 5. **P3 — Windows Sandbox:** OS-enforced filesystem/network/process isolation for shell and descendants, policy-based approvals, bounded resources and reliable Stop.
