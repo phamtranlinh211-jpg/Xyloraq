@@ -573,7 +573,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       const capture = await captureIsolatedVm();
       if (capture.captured) {
         onToast(capture.agentReady
-          ? "The isolated QEMU desktop started. Agent guest tools are ready; each action still requires approval."
+          ? "The isolated QEMU desktop started and Agent Computer Use tools are enabled. Guest OS readiness is not independently detected; each action still requires approval."
           : "The isolated QEMU desktop started, but Agent tools could not be enabled. Check Computer Control status and restart Xyloraq if it was emergency-stopped.");
       }
     } catch (error) {
