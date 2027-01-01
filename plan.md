@@ -160,13 +160,14 @@ P4 implementation progress (not complete):
 - QEMU supports explicit persistent QCOW2 writes; snapshot/discard remains the safe default and Chat exposes the opt-in.
 - Added bounded QCOW2 disk creation through the matching qemu-img binary without overwriting existing files; setup accepts an optional read-only installer ISO and boots from it.
 - QMP pause/resume/reset are registered and surfaced in Agent Chat. QMP process run state remains explicitly separate from guest OS readiness; guest input is rejected while paused and observations are invalidated across pause/resume/reset/exit.
-- Added a loopback-only QEMU Guest Agent virtio-serial channel. VM status now probes `guest-ping` and reports guest OS readiness separately from QEMU process state; Agent Computer Use stays disabled until the Windows guest agent responds. The probe keeps its channel alive during guest boot and only exposes the read-only readiness ping.
+- Added a loopback-only QEMU Guest Agent virtio-serial channel. VM status probes `guest-ping` and reports guest OS readiness separately from QEMU process state; Agent Computer Use tools are guest-only and never enable Windows host control. The probe keeps its channel alive during guest boot.
+- Added explicit bidirectional file transfer through QGA: user-selected host files (1 byte–2 MiB) are written under the guest Public Documents directory with unique names; guest-to-host reads are restricted to that managed Xyloraq transfer namespace and capped at 2 MiB. No shared host folder or host clipboard is exposed.
 - Agent guest click/scroll/type/key tools use task-scoped, single-use observations and refreshed guest previews; physical host input remains fail-closed.
 - BMP Unicode text (including Vietnamese) is sent through the guest-only Windows Alt+Numpad hexadecimal input path. The Windows guest must enable HKCU\Control Panel\Input Method\EnableHexNumpad=1; supplementary-plane characters are rejected before dispatch.
 - VM setup paths, disk/ISO/firmware choices and persistence preference are stored locally across app restarts. This is configuration persistence, not automatic VM resume.
 - Added an explicit stopped-VM QCOW2 integrity check (qemu-img check, no repair) and non-overwriting disk backup. VM start and disk maintenance are serialized so they cannot operate on the same image concurrently.
 - Chat polls QEMU process health and reports unexpected process exit; it does not automatically restart a possibly damaged guest. Installer reboot is allowed and boot order falls back from ISO to disk.
-- Still open: explicit clipboard/file exchange, guided QEMU Guest Agent/VirtIO driver installation, safe crash-recovery decision flow, and Windows runtime acceptance of the new guest-agent channel.
+- Still open: isolated guest clipboard-text exchange, guided QEMU Guest Agent/VirtIO driver installation, safe crash-recovery decision flow, and Windows runtime acceptance of the new guest-agent channel and bidirectional transfer.
 - No end-to-end guest boot or host-input independence claim until Windows runtime acceptance.
 
 ### P5 — Developer Workspace
