@@ -904,7 +904,13 @@ fn resolve_qemu_image_tools(executable_path: &str, disk_image_path: &str) -> Res
     if !executable.is_file() {
         return Err("QEMU executable path must point to a file.".into());
     }
-    let image = PathBuf::from(disk_image_path).canonicalize()
+    let supplied_image = PathBuf::from(disk_image_path);
+    let image_metadata = fs::symlink_metadata(&supplied_image)
+        .map_err(|error| format!("Could not inspect guest disk image: {error}"))?;
+    if image_metadata.file_type().is_symlink() {
+        return Err("Guest disk recovery refuses symbolic-link disk images.".into());
+    }
+    let image = supplied_image.canonicalize()
         .map_err(|error| format!("Could not resolve guest disk image: {error}"))?;
     if !image.is_file() || image.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("qcow2")) {
         return Err("Recovery operations require an existing QCOW2 guest disk file.".into());
@@ -982,10 +988,21 @@ pub(crate) async fn computer_vm_backup_disk(
             .map_err(|error| format!("Could not open guest disk for backup: {error}"))?;
         let mut output = fs::OpenOptions::new().write(true).create_new(true).open(&copied)
             .map_err(|error| format!("Could not create guest disk backup without overwriting: {error}"))?;
+        let expected_bytes = input.metadata()
+            .map_err(|error| format!("Could not inspect source guest disk size: {error}"))?.len();
         match std::io::copy(&mut input, &mut output) {
-            Ok(bytes) => {
-                output.sync_all().map_err(|error| format!("Could not flush guest disk backup: {error}"))?;
+            Ok(bytes) if bytes == expected_bytes => {
+                if let Err(error) = output.sync_all() {
+                    drop(output);
+                    let _ = fs::remove_file(&copied);
+                    return Err(format!("Could not flush guest disk backup; the partial file was removed: {error}"));
+                }
                 Ok(bytes)
+            }
+            Ok(_) => {
+                drop(output);
+                let _ = fs::remove_file(&copied);
+                Err("Guest disk size changed during backup; the partial file was removed.".into())
             }
             Err(error) => {
                 drop(output);
