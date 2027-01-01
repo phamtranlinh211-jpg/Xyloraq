@@ -231,6 +231,8 @@ interface AgentChatPanelProps {
 export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, models, selectedModel, disabled, onToast, onFollowUp }: AgentChatPanelProps) {
   const [detail, setDetail] = useState<AgentTaskDetail | null>(null);
   const [taskGraph, setTaskGraph] = useState<AgentTaskGraph | null>(null);
+  const [childSummary, setChildSummary] = useState<import("../lib/tauriCommands").AgentTaskSummary | null>(null);
+  const [childRunBusy, setChildRunBusy] = useState(false);
   const [childTaskTitle, setChildTaskTitle] = useState("");
   const [childTaskGoal, setChildTaskGoal] = useState("");
   const [childTaskDependency, setChildTaskDependency] = useState("");
@@ -397,21 +399,87 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     }
   }
 
+  async function runReadyChildAgents() {
+    if (!taskId || !taskGraph || childRunBusy || busy) return;
+    const model = models.find((item) => item.key === selectedModel);
+    if (!model) { onToast("Select a connected model before scheduling child Agents."); return; }
+    let budget: ReturnType<typeof selectedRunBudget>;
+    try { budget = selectedRunBudget(model); }
+    catch (error) { onToast("Invalid shared Agent budget: " + errorText(error)); return; }
+
+    const children = taskGraph.nodes.filter((node) => node.parentTaskId === taskId);
+    const ready = children.filter((node) => {
+      if (!["queued", "ready"].includes(node.status)) return false;
+      const prerequisites = taskGraph.dependencies.filter((edge) => edge.taskId === node.id);
+      return prerequisites.every((edge) => taskGraph.nodes.find((candidate) => candidate.id === edge.dependsOnTaskId)?.status === "completed");
+    });
+    if (ready.length === 0) {
+      onToast("No child Agent is currently ready. Check dependencies, worktree permissions and child status.");
+      return;
+    }
+
+    setChildRunBusy(true);
+    try {
+      const outcomes = await Promise.allSettled(ready.map(async (child) => {
+        if (child.stepCount === 0) {
+          await invokeTyped(invoke, "generate_agent_plan", {
+            taskId: child.id, provider: model.provider, accountId: model.accountId, model: model.id,
+          });
+        }
+        const started = await invokeTyped(invoke, "start_agent_run", {
+          taskId: child.id, provider: model.provider, accountId: model.accountId, model: model.id,
+          ...budget,
+        });
+        return { title: child.title, runId: started.runId };
+      }));
+      const started = outcomes.filter((outcome) => outcome.status === "fulfilled").length;
+      const failed = outcomes.length - started;
+      onToast(`Started ${started} of ${ready.length} ready child Agents in parallel${failed ? `; ${failed} were blocked or failed to start` : "."}`);
+      await refresh(taskId);
+    } catch (error) {
+      onToast("Could not schedule ready child Agents: " + errorText(error));
+    } finally {
+      setChildRunBusy(false);
+    }
+  }
+
+  async function synthesizeChildOutcomes() {
+    if (!taskId || childRunBusy || busy) return;
+    const model = models.find((item) => item.key === selectedModel);
+    if (!model) { onToast("Select a connected model before synthesizing child outcomes."); return; }
+    setChildRunBusy(true);
+    try {
+      const summary = await invokeTyped(invoke, "synthesize_agent_task_outcomes", {
+        parentTaskId: taskId, provider: model.provider, accountId: model.accountId, model: model.id,
+      });
+      setChildSummary(summary);
+      onToast("Parent outcome synthesis saved.");
+    } catch (error) {
+      onToast("Could not synthesize child outcomes: " + errorText(error));
+    } finally {
+      setChildRunBusy(false);
+    }
+  }
+
   async function refresh(id: string) {
-    const [nextDetail, nextRun, nextGraph] = await Promise.all([
+    const [nextDetail, nextRun, nextGraph, nextSummary] = await Promise.all([
       invokeTyped(invoke, "load_agent_task", { taskId: id }),
       invokeTyped(invoke, "load_latest_agent_run", { taskId: id }),
       invokeTyped(invoke, "load_agent_task_graph", { parentTaskId: id }),
+      invokeTyped(invoke, "load_agent_task_summary", { taskId: id }),
     ]);
     setDetail(nextDetail);
     setRun(nextRun);
     setTaskGraph(nextGraph);
+    setChildSummary(nextSummary);
   }
 
   useEffect(() => {
     setDetail(null);
     setRun(null);
     setTaskGraph(null);
+    setChildSummary(null);
+    setChildRunBusy(false);
     setChildTaskTitle("");
     setChildTaskGoal("");
     setChildTaskDependency("");
@@ -1583,7 +1651,12 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <label>Child task title<input value={childTaskTitle} onChange={(event) => setChildTaskTitle(event.target.value)} maxLength={160} placeholder="e.g. Implement settings screen" disabled={childTaskBusy} /></label>
           <label>Child task goal<textarea value={childTaskGoal} onChange={(event) => setChildTaskGoal(event.target.value)} rows={3} maxLength={12000} placeholder="Describe the independent deliverable and acceptance criteria..." disabled={childTaskBusy} /></label>
           <label>Wait for prerequisite child<select value={childTaskDependency} onChange={(event) => setChildTaskDependency(event.target.value)} disabled={childTaskBusy || !(taskGraph?.nodes.some((node) => node.parentTaskId === taskId) ?? false)}><option value="">No dependency · can start independently</option>{taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).map((node) => <option key={node.id} value={node.id}>{node.title} · {node.status}</option>)}</select></label>
-          <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={childTaskBusy || disabled || !childTaskTitle.trim() || !childTaskGoal.trim() || (taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length ?? 0) >= 8} onClick={() => void createChildAgentTask()}>{childTaskBusy ? "Creating…" : "Create child Agent task"}</button></div>
+          <div className="agent-chat-isolated-vm-actions">
+            <button type="button" disabled={childTaskBusy || disabled || !childTaskTitle.trim() || !childTaskGoal.trim() || (taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length ?? 0) >= 8} onClick={() => void createChildAgentTask()}>{childTaskBusy ? "Creating…" : "Create child Agent task"}</button>
+            <button type="button" disabled={childRunBusy || busy || disabled || !(taskGraph?.nodes.some((node) => node.parentTaskId === taskId && ["queued", "ready"].includes(node.status)) ?? false)} onClick={() => void runReadyChildAgents()}>{childRunBusy ? "Working…" : "Run ready children in parallel"}</button>
+            <button type="button" disabled={childRunBusy || busy || disabled || !(taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length && taskGraph.nodes.filter((node) => node.parentTaskId === taskId).every((node) => ["completed", "failed", "cancelled"].includes(node.status)))} onClick={() => void synthesizeChildOutcomes()}>Synthesize parent outcome</button>
+          </div>
+          {childSummary && <div className="agent-chat-subagent-summary"><strong>Parent synthesis · {childSummary.childCount} child outcomes</strong><p>{childSummary.summary}</p><small>Generated with {childSummary.provider} · {childSummary.model}</small></div>}
           {taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).map((node) => {
             const prerequisites = taskGraph.dependencies.filter((edge) => edge.taskId === node.id);
             return <div className="agent-chat-subagent-row" key={node.id} data-status={node.status}>
