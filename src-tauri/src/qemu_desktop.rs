@@ -947,6 +947,7 @@ pub(crate) async fn computer_vm_pause(state: tauri::State<'_, QemuDesktopState>)
 #[tauri::command]
 pub(crate) async fn computer_vm_resume(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
     let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?.as_ref().filter(|desktop| desktop.is_running()).cloned().ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    if let Ok(mut observations) = state.observations.lock() { observations.clear(); }
     tauri::async_runtime::spawn_blocking(move || desktop.resume()).await.map_err(|error| format!("Isolated VM resume worker failed: {error}"))?
 }
 
