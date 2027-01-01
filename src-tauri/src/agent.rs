@@ -5307,14 +5307,14 @@ pub(crate) async fn run_agent_batch(
     // missing, stale, or belongs to another task/provider/model.
     let persisted_run = sqlx::query_as::<
         _,
-        (i64, i64, i64, String, String, String, String, String, i64, i64),
+        (i64, i64, i64, String, String, String, String, String, i64, i64, i64, i64),
     >(
-        "SELECT max_actions, max_duration_ms, started_at, task_id, provider, account_id, model, status, current_turn, actions_completed FROM agent_runs WHERE id = ?",
+        "SELECT max_actions, max_duration_ms, started_at, task_id, provider, account_id, model, status, current_turn, actions_completed, max_tokens, max_cost_microusd FROM agent_runs WHERE id = ?",
     )
     .bind(&run_id)
     .fetch_optional(pool)
     .await;
-    let (max_actions, max_duration_ms, run_started_at) = match persisted_run {
+    let (max_actions, max_duration_ms, run_started_at, max_tokens, max_cost_microusd) = match persisted_run {
         Ok(Some((
             budget,
             duration_budget_ms,
@@ -5326,6 +5326,8 @@ pub(crate) async fn run_agent_batch(
             status,
             stored_turn,
             stored_actions_completed,
+            token_budget,
+            cost_budget_microusd,
         ))) if budget > 0
             && stored_task == task_id
             && stored_provider == provider
@@ -5335,7 +5337,7 @@ pub(crate) async fn run_agent_batch(
             && stored_turn == initial_turn
             && stored_actions_completed == initial_actions_completed =>
         {
-            (budget, duration_budget_ms, run_started_at)
+            (budget, duration_budget_ms, run_started_at, token_budget, cost_budget_microusd)
         }
         Ok(Some(_)) => {
             emit_agent_run_event(
@@ -5416,6 +5418,36 @@ pub(crate) async fn run_agent_batch(
             }
             .to_string();
             final_message = format!("Agent run {} by the user.", final_status);
+            break;
+        }
+
+        let usage_counters = sqlx::query_as::<_, (i64, i64)>(
+            "SELECT used_tokens, used_cost_microusd FROM agent_runs WHERE id = ? AND status = 'running'",
+        )
+        .bind(&run_id)
+        .fetch_optional(pool)
+        .await;
+        let (used_tokens, used_cost_microusd) = match usage_counters {
+            Ok(Some(values)) => values,
+            Ok(None) => {
+                final_status = "failed".to_string();
+                final_message = "The active Agent run disappeared while checking its token/cost budget.".to_string();
+                break;
+            }
+            Err(error) => {
+                final_status = "failed".to_string();
+                final_message = format!("Could not read the persisted Agent usage budget: {error}");
+                break;
+            }
+        };
+        if max_tokens > 0 && used_tokens >= max_tokens {
+            final_status = "limit_reached".to_string();
+            final_message = format!("The configured Agent token budget of {max_tokens} was reached. No further provider request was started.");
+            break;
+        }
+        if max_cost_microusd > 0 && used_cost_microusd >= max_cost_microusd {
+            final_status = "limit_reached".to_string();
+            final_message = format!("The configured Agent cost budget of {max_cost_microusd} micro-USD was reached. No further provider request was started.");
             break;
         }
 
