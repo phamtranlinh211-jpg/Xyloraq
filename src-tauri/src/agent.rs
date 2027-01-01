@@ -4902,12 +4902,65 @@ pub(crate) async fn run_agent_batch(
         }
     };
 
-    let max_actions = match sqlx::query_scalar::<_, i64>("SELECT max_actions FROM agent_runs WHERE id = ?")
-        .bind(&run_id).fetch_optional(pool).await {
-        Ok(Some(value)) if value > 0 => value,
-        Ok(_) => MAX_AGENT_ACTIONS_PER_RUN,
+    // A worker may only execute against the exact durable run record that
+    // created it. Never substitute a process-wide default when the record is
+    // missing, stale, or belongs to another task/provider/model.
+    let persisted_run = sqlx::query_as::<_, (i64, String, String, String, String, String)>(
+        "SELECT max_actions, task_id, provider, account_id, model, status FROM agent_runs WHERE id = ?",
+    )
+    .bind(&run_id)
+    .fetch_optional(pool)
+    .await;
+    let max_actions = match persisted_run {
+        Ok(Some((budget, stored_task, stored_provider, stored_account, stored_model, status)))
+            if budget > 0
+                && stored_task == task_id
+                && stored_provider == provider
+                && stored_account == account_id
+                && stored_model == model
+                && status == "running" =>
+        {
+            budget
+        }
+        Ok(Some(_)) => {
+            emit_agent_run_event(
+                &app,
+                &run_id,
+                &task_id,
+                "failed",
+                initial_turn,
+                initial_actions_completed,
+                "The persisted Agent run does not match this worker or is not active. Execution was blocked.",
+                MAX_AGENT_ACTIONS_PER_RUN,
+            );
+            manager.remove(&task_id, &run_id);
+            return;
+        }
+        Ok(None) => {
+            emit_agent_run_event(
+                &app,
+                &run_id,
+                &task_id,
+                "failed",
+                initial_turn,
+                initial_actions_completed,
+                "The persisted Agent run record is missing. Execution was blocked instead of using a fallback budget.",
+                MAX_AGENT_ACTIONS_PER_RUN,
+            );
+            manager.remove(&task_id, &run_id);
+            return;
+        }
         Err(error) => {
-            emit_agent_run_event(&app, &run_id, &task_id, "failed", initial_turn, initial_actions_completed, &format!("Could not load the persisted Agent action budget: {error}"), MAX_AGENT_ACTIONS_PER_RUN);
+            emit_agent_run_event(
+                &app,
+                &run_id,
+                &task_id,
+                "failed",
+                initial_turn,
+                initial_actions_completed,
+                &format!("Could not load the persisted Agent run budget: {error}"),
+                MAX_AGENT_ACTIONS_PER_RUN,
+            );
             manager.remove(&task_id, &run_id);
             return;
         }
