@@ -6053,6 +6053,7 @@ fn execute_delete_entry(root: &Dir, root_path: &str, path: &str) -> Result<Value
     Ok(json!({
         "deleted": true,
         "recoverable": true,
+        "verified": true,
         "trashId": id,
         "originalPath": record.original_path,
         "kind": kind,
@@ -6188,6 +6189,7 @@ fn execute_restore_entry(root: &Dir, root_path: &str, trash_id: &str) -> Result<
         "trashId": id,
         "relativePath": destination.to_string_lossy().replace('\\', "/"),
         "kind": kind,
+        "verified": true,
         "replacedExistingEntry": false
     }))
 }
@@ -6418,7 +6420,8 @@ where
         "deltaBytes": delta_bytes,
         "previousContentPreview": previous_preview,
         "updatedContentPreview": updated_preview,
-        "previewTruncated": preview_truncated
+        "previewTruncated": preview_truncated,
+        "verified": true
     }))
 }
 
