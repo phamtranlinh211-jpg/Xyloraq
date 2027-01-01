@@ -160,6 +160,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [busy, setBusy] = useState(false);
   const [actionBudget, setActionBudget] = useState("10000");
   const [timeBudgetMinutes, setTimeBudgetMinutes] = useState("0");
+  const [tokenBudget, setTokenBudget] = useState("0");
+  const [costBudgetUsd, setCostBudgetUsd] = useState("0");
   const [emergencyStopping, setEmergencyStopping] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [visionResult, setVisionResult] = useState<string | null>(null);
@@ -179,16 +181,41 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [vmBusy, setVmBusy] = useState(false);
   const terminalStreamsRef = useRef(new Map<string, { sequence: number; decoder: TextDecoder }>());
 
-  function selectedRunBudget(): { maxActions: number; maxDurationMs: number } {
+  function selectedRunBudget(model: AiModel): {
+    maxActions: number;
+    maxDurationMs: number;
+    maxTokens: number;
+    maxCostMicrousd: number;
+    promptPricePerToken: string | null;
+    completionPricePerToken: string | null;
+  } {
     const maxActions = Number(actionBudget);
     const timeMinutes = Number(timeBudgetMinutes);
+    const maxTokens = Number(tokenBudget);
+    const costUsd = Number(costBudgetUsd);
     if (!Number.isInteger(maxActions) || maxActions < 1 || maxActions > 10_000) {
       throw new Error("Maximum actions must be an integer from 1 to 10,000.");
     }
     if (!Number.isInteger(timeMinutes) || timeMinutes < 0 || timeMinutes > 10_080) {
       throw new Error("Time limit must be 0 (unlimited) or an integer up to 10,080 minutes.");
     }
-    return { maxActions, maxDurationMs: timeMinutes * 60_000 };
+    if (!Number.isInteger(maxTokens) || maxTokens < 0 || maxTokens > 1_000_000_000) {
+      throw new Error("Token limit must be 0 (unlimited) or an integer up to 1,000,000,000.");
+    }
+    if (!Number.isFinite(costUsd) || costUsd < 0 || costUsd > 1_000_000) {
+      throw new Error("Cost limit must be 0 (unlimited) or at most 1,000,000 USD.");
+    }
+    if (costUsd > 0 && (!model.promptPrice || !model.completionPrice)) {
+      throw new Error("This model does not provide both input and output token prices, so a cost limit cannot be enforced.");
+    }
+    return {
+      maxActions,
+      maxDurationMs: timeMinutes * 60_000,
+      maxTokens,
+      maxCostMicrousd: Math.round(costUsd * 1_000_000),
+      promptPricePerToken: model.promptPrice,
+      completionPricePerToken: model.completionPrice,
+    };
   }
 
   async function refresh(id: string) {
@@ -432,7 +459,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       await invokeTyped(invoke, "generate_agent_plan", {
         taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
       });
-      const budget = selectedRunBudget();
+      const budget = selectedRunBudget(model);
       const started = await invokeTyped(invoke, "start_agent_run", {
         taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
         ...budget,
@@ -455,7 +482,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     if (!model) { onToast("Select a connected model before continuing Agent."); return; }
     setBusy(true);
     try {
-      const budget = selectedRunBudget();
+      const budget = selectedRunBudget(model);
       const started = await invokeTyped(invoke, "start_agent_run", {
         taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
         ...budget,
@@ -578,7 +605,15 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
             <input type="number" min="0" max="10080" step="1" value={timeBudgetMinutes}
               onChange={(event) => setTimeBudgetMinutes(event.target.value)} disabled={busy || disabled} />
           </label>
-          <small>These limits are saved with each new run. A time limit includes provider waiting time and is preserved across restart/resume.</small>
+          <label>Token limit (0 = unlimited)
+            <input type="number" min="0" max="1000000000" step="1000" value={tokenBudget}
+              onChange={(event) => setTokenBudget(event.target.value)} disabled={busy || disabled} />
+          </label>
+          <label>Cost limit (USD; 0 = unlimited)
+            <input type="number" min="0" max="1000000" step="0.01" value={costBudgetUsd}
+              onChange={(event) => setCostBudgetUsd(event.target.value)} disabled={busy || disabled} />
+          </label>
+          <small>Limits are saved with each run. Token usage comes from provider usage data, with estimates for internal Skill-selection requests. Cost uses provider-reported charges when available or the selected model's input/output pricing. Cost limits require both model prices.</small>
         </div>}
         {terminalSessionLost && <div className="agent-chat-recovery-notice" role="alert">
           <strong>Terminal session was lost</strong>
