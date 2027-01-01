@@ -9,6 +9,7 @@ use std::{
     fs,
     io::{BufRead, BufReader, Read, Write},
     path::PathBuf,
+    net::{TcpListener, TcpStream},
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -95,12 +96,145 @@ pub(crate) struct GuestFrame {
     pub png: Vec<u8>,
 }
 
+struct GuestAgentChannel {
+    listener: TcpListener,
+    stream: Option<TcpStream>,
+}
+
+impl GuestAgentChannel {
+    fn bind() -> Result<Self, String> {
+        let listener = TcpListener::bind(("127.0.0.1", 0))
+            .map_err(|error| format!("Could not reserve the isolated guest-agent loopback channel: {error}"))?;
+        listener.set_nonblocking(true)
+            .map_err(|error| format!("Could not configure the guest-agent listener: {error}"))?;
+        Ok(Self { listener, stream: None })
+    }
+
+    fn port(&self) -> Result<u16, String> {
+        self.listener.local_addr()
+            .map(|address| address.port())
+            .map_err(|error| format!("Could not read the guest-agent channel port: {error}"))
+    }
+
+    fn probe(&mut self) -> Value {
+        if self.stream.is_none() {
+            match self.listener.accept() {
+                Ok((stream, peer)) if peer.ip().is_loopback() => {
+                    let _ = stream.set_nodelay(true);
+                    self.stream = Some(stream);
+                }
+                Ok((_stream, _peer)) => {
+                    return json!({
+                        "guestOsReady": false,
+                        "guestAgentConnected": false,
+                        "guestAgentStatus": "rejected-peer",
+                        "message": "Guest-agent channel rejected a non-loopback peer."
+                    });
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    return json!({
+                        "guestOsReady": false,
+                        "guestAgentConnected": false,
+                        "guestAgentStatus": "waiting-for-agent",
+                        "message": "Install and start QEMU Guest Agent inside the Windows VM to confirm guest OS readiness."
+                    });
+                }
+                Err(error) => {
+                    return json!({
+                        "guestOsReady": false,
+                        "guestAgentConnected": false,
+                        "guestAgentStatus": "connection-error",
+                        "message": format!("Could not accept the guest-agent connection: {error}")
+                    });
+                }
+            }
+        }
+
+        let Some(stream) = self.stream.as_mut() else {
+            return json!({ "guestOsReady": false, "guestAgentConnected": false, "guestAgentStatus": "disconnected" });
+        };
+        if let Err(error) = stream.set_read_timeout(Some(Duration::from_millis(400)))
+            .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(400))))
+            .and_then(|_| stream.write_all(b"{\"execute\":\"guest-ping\"}\n"))
+            .and_then(|_| stream.flush())
+        {
+            self.stream = None;
+            return json!({
+                "guestOsReady": false,
+                "guestAgentConnected": false,
+                "guestAgentStatus": "transport-error",
+                "message": format!("Guest-agent ping failed: {error}")
+            });
+        }
+
+        let mut response = Vec::with_capacity(256);
+        let mut byte = [0_u8; 1];
+        loop {
+            match stream.read(&mut byte) {
+                Ok(0) => {
+                    self.stream = None;
+                    return json!({
+                        "guestOsReady": false,
+                        "guestAgentConnected": false,
+                        "guestAgentStatus": "disconnected",
+                        "message": "The guest-agent channel closed before replying."
+                    });
+                }
+                Ok(_) if byte[0] == b'\\n' => break,
+                Ok(_) if response.len() < 4096 => response.push(byte[0]),
+                Ok(_) => {
+                    self.stream = None;
+                    return json!({
+                        "guestOsReady": false,
+                        "guestAgentConnected": false,
+                        "guestAgentStatus": "invalid-response",
+                        "message": "Guest agent returned an oversized response."
+                    });
+                }
+                Err(error) => {
+                    self.stream = None;
+                    return json!({
+                        "guestOsReady": false,
+                        "guestAgentConnected": false,
+                        "guestAgentStatus": "no-response",
+                        "message": format!("Guest agent did not answer its readiness ping: {error}")
+                    });
+                }
+            }
+        }
+        match serde_json::from_slice::<Value>(&response) {
+            Ok(value) if value.get("return").is_some() => json!({
+                "guestOsReady": true,
+                "guestAgentConnected": true,
+                "guestAgentStatus": "ready",
+                "message": "QEMU Guest Agent answered guest-ping. The guest OS is responsive."
+            }),
+            Ok(value) => json!({
+                "guestOsReady": false,
+                "guestAgentConnected": true,
+                "guestAgentStatus": "agent-error",
+                "message": format!("Guest agent rejected its readiness ping: {}", value.get("error").unwrap_or(&Value::Null))
+            }),
+            Err(error) => {
+                self.stream = None;
+                json!({
+                    "guestOsReady": false,
+                    "guestAgentConnected": false,
+                    "guestAgentStatus": "invalid-response",
+                    "message": format!("Guest agent returned invalid JSON: {error}")
+                })
+            }
+        }
+    }
+}
+
 struct QmpSession {
     child: Child,
     input: ChildStdin,
     output: BufReader<ChildStdout>,
     next_id: u64,
     frame_path: PathBuf,
+    guest_agent: GuestAgentChannel,
 }
 
 impl QmpSession {
@@ -116,6 +250,8 @@ impl QmpSession {
             "if=none,id=guestdisk,file={},format=qcow2",
             config.disk_image.to_string_lossy()
         );
+        let guest_agent = GuestAgentChannel::bind()?;
+        let guest_agent_port = guest_agent.port()?;
         let mut command = Command::new(&config.executable);
         command
             .arg("-machine")
@@ -147,7 +283,13 @@ impl QmpSession {
             .arg("-monitor")
             .arg("none")
             .arg("-qmp")
-            .arg("stdio");
+            .arg("stdio")
+            .arg("-chardev")
+            .arg(format!("socket,id=xyloraq-qga,host=127.0.0.1,port={guest_agent_port},server=off,wait=off"))
+            .arg("-device")
+            .arg("virtio-serial")
+            .arg("-device")
+            .arg("virtserialport,chardev=xyloraq-qga,name=org.qemu.guest_agent.0");
         if !config.persist_disk {
             command.arg("-snapshot");
         }
@@ -188,6 +330,7 @@ impl QmpSession {
             output: BufReader::new(output),
             next_id: 1,
             frame_path,
+            guest_agent,
         };
 
         let handshake = (|| {
@@ -473,6 +616,10 @@ impl QmpSession {
             return Err("The isolated guest is paused or not running. Resume it and capture a fresh screen before sending input.".into());
         }
         Ok(())
+    }
+
+    fn guest_agent_status(&mut self) -> Value {
+        self.guest_agent.probe()
     }
 
     fn query_status(&mut self) -> Result<String, String> {
@@ -1103,6 +1250,21 @@ pub(crate) async fn computer_vm_capture(
 }
 
 #[tauri::command]
+pub(crate) async fn computer_vm_guest_status(
+    state: tauri::State<'_, QemuDesktopState>,
+) -> Result<serde_json::Value, String> {
+    let desktop = state.desktop.lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+        .as_ref()
+        .filter(|desktop| desktop.is_running())
+        .cloned()
+        .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || desktop.guest_status())
+        .await
+        .map_err(|error| format!("Guest readiness worker failed: {error}"))?
+}
+
+#[tauri::command]
 pub(crate) async fn computer_vm_pause(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
     let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?.as_ref().filter(|desktop| desktop.is_running()).cloned().ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
     if let Ok(mut observations) = state.observations.lock() { observations.clear(); }
@@ -1244,6 +1406,26 @@ impl QemuDesktop {
 
     pub(crate) fn run_state(&self) -> Result<String, String> {
         self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.query_status()
+    }
+
+    pub(crate) fn guest_status(&self) -> Result<Value, String> {
+        let mut session = self.session.lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        let vm_state = session.query_status()?;
+        if vm_state != "running" {
+            return Ok(json!({
+                "guestOsReady": false,
+                "guestAgentConnected": false,
+                "guestAgentStatus": "vm-not-running",
+                "vmState": vm_state,
+                "message": "Resume the isolated VM before checking guest OS readiness."
+            }));
+        }
+        let mut status = session.guest_agent_status();
+        if let Some(object) = status.as_object_mut() {
+            object.insert("vmState".into(), json!(vm_state));
+        }
+        Ok(status)
     }
 
     pub(crate) fn pause(&self) -> Result<(), String> {
