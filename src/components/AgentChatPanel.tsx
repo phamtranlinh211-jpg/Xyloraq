@@ -428,8 +428,24 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       setChildTaskTitle("");
       setChildTaskGoal("");
       setChildTaskDependency("");
+      let workspaceReady = false;
+      const repositoryPath = gitRepositoryPath.trim() || projectRootPath?.trim() || "";
+      if (repositoryPath) {
+        try {
+          const isRepository = await invokeTyped(invoke, "git_worktree_is_repository", { repositoryPath });
+          if (isRepository) {
+            const worktree = await invokeTyped(invoke, "git_worktree_create", { repositoryPath, taskId: child.id });
+            await invokeTyped(invoke, "bind_agent_task_to_git_worktree", { taskId: child.id, worktreePath: worktree.path });
+            workspaceReady = true;
+          }
+        } catch (workspaceError) {
+          onToast("Child task was created, but its isolated worktree could not be bound: " + errorText(workspaceError) + ". The child cannot run until isolation is fixed.");
+        }
+      }
       await refresh(taskId);
-      onToast("Created child Agent task: " + child.title + ". Open it from the task list to review its own worktree and run.");
+      onToast(workspaceReady
+        ? "Created child Agent task with its own isolated Git worktree: " + child.title
+        : "Created child Agent task: " + child.title + ". It is safely blocked until its own isolated Git worktree is bound.");
     } catch (error) {
       onToast("Could not create child Agent task: " + errorText(error));
     } finally {
