@@ -245,6 +245,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [vmPreview, setVmPreview] = useState<string | null>(null);
   const [vmDimensions, setVmDimensions] = useState<{ width: number; height: number } | null>(null);
   const [vmBusy, setVmBusy] = useState(false);
+  const [vmDiskRecoveryReport, setVmDiskRecoveryReport] = useState<string | null>(null);
   useEffect(() => {
     try {
       window.localStorage.setItem(ISOLATED_VM_CONFIG_KEY, JSON.stringify({
@@ -497,6 +498,42 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     }
     setVmAgentReady(true);
     return true;
+  }
+
+  async function checkIsolatedDisk() {
+    if (vmRunning || vmBusy || !vmExecutablePath.trim() || !vmDiskImagePath.trim()) return;
+    setVmBusy(true);
+    setVmDiskRecoveryReport(null);
+    try {
+      const result = await invokeTyped(invoke, "computer_vm_check_disk", {
+        executablePath: vmExecutablePath.trim(),
+        diskImagePath: vmDiskImagePath.trim(),
+      });
+      setVmDiskRecoveryReport(result.report || (result.consistent ? "qemu-img check completed without reporting errors." : "qemu-img check reported a problem without additional output."));
+      onToast(result.consistent
+        ? "Guest disk integrity check completed without reported errors. No repair was performed."
+        : "Guest disk integrity check reported errors. The image was not modified; create a backup before any recovery attempt.");
+    } catch (error) {
+      onToast("Could not check guest disk integrity: " + errorText(error));
+    } finally { setVmBusy(false); }
+  }
+
+  async function backupIsolatedDisk() {
+    if (vmRunning || vmBusy || !vmExecutablePath.trim() || !vmDiskImagePath.trim()) return;
+    const suggested = vmDiskImagePath.trim().replace(/\\.qcow2$/i, ".recovery-backup.qcow2");
+    const backupPath = window.prompt("Create a non-overwriting backup of the stopped guest disk. Choose a new .qcow2 path:", suggested);
+    if (!backupPath?.trim()) return;
+    setVmBusy(true);
+    try {
+      const result = await invokeTyped(invoke, "computer_vm_backup_disk", {
+        executablePath: vmExecutablePath.trim(),
+        diskImagePath: vmDiskImagePath.trim(),
+        backupPath: backupPath.trim(),
+      });
+      onToast(`Guest disk backup created: ${result.path} (${result.bytes.toLocaleString()} bytes).`);
+    } catch (error) {
+      onToast("Could not back up guest disk: " + errorText(error));
+    } finally { setVmBusy(false); }
   }
 
   async function createIsolatedDisk() {
@@ -1103,6 +1140,11 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <label>Optional guest installation ISO (read-only)<input value={vmInstallationIsoPath} onChange={(event) => setVmInstallationIsoPath(event.target.value)} placeholder="D:\\Installers\\Windows.iso" disabled={vmRunning || vmBusy} /></label>
           <label>Optional UEFI firmware (OVMF)<input value={vmFirmwarePath} onChange={(event) => setVmFirmwarePath(event.target.value)} placeholder="C:\Program Files\qemu\share\edk2-x86_64-code.fd" disabled={vmRunning || vmBusy} /></label>
           <label className="agent-chat-vm-persistence"><input type="checkbox" checked={vmPersistDisk} onChange={(event) => setVmPersistDisk(event.target.checked)} disabled={vmRunning || vmBusy} /> Keep guest disk changes after VM stops (persistent QCOW2)</label>
+          <div className="agent-chat-isolated-vm-actions">
+            <button type="button" disabled={vmRunning || vmBusy || !vmExecutablePath.trim() || !vmDiskImagePath.trim()} onClick={() => void checkIsolatedDisk()}>Check guest disk integrity</button>
+            <button type="button" disabled={vmRunning || vmBusy || !vmExecutablePath.trim() || !vmDiskImagePath.trim()} onClick={() => void backupIsolatedDisk()}>Back up guest disk</button>
+          </div>
+          {vmDiskRecoveryReport && <pre className="agent-chat-terminal-output">{vmDiskRecoveryReport}</pre>}
           <div className="agent-chat-isolated-vm-actions">
             {!vmRunning
               ? <button type="button" disabled={vmBusy || disabled} onClick={() => void startIsolatedVm()}>{vmBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />} Start isolated VM</button>
