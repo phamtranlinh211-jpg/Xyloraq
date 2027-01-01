@@ -116,6 +116,28 @@ impl GuestAgentChannel {
             .map_err(|error| format!("Could not read the guest-agent channel port: {error}"))
     }
 
+    fn ping(stream: &mut TcpStream) -> Result<Value, String> {
+        stream.set_read_timeout(Some(Duration::from_millis(400)))
+            .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(400))))
+            .and_then(|_| stream.write_all(b"{\"execute\":\"guest-ping\"}\n"))
+            .and_then(|_| stream.flush())
+            .map_err(|error| format!("Guest-agent ping transport failed: {error}"))?;
+
+        let mut response = Vec::with_capacity(256);
+        let mut byte = [0_u8; 1];
+        loop {
+            match stream.read(&mut byte) {
+                Ok(0) => return Err("The guest-agent channel closed before replying.".into()),
+                Ok(_) if byte[0] == b'\n' => break,
+                Ok(_) if response.len() < 4096 => response.push(byte[0]),
+                Ok(_) => return Err("Guest agent returned an oversized response.".into()),
+                Err(error) => return Err(format!("Guest agent did not answer its readiness ping: {error}")),
+            }
+        }
+        serde_json::from_slice::<Value>(&response)
+            .map_err(|error| format!("Guest agent returned invalid JSON: {error}"))
+    }
+
     fn probe(&mut self) -> Value {
         if self.stream.is_none() {
             match self.listener.accept() {
@@ -150,59 +172,11 @@ impl GuestAgentChannel {
             }
         }
 
-        let Some(stream) = self.stream.as_mut() else {
-            return json!({ "guestOsReady": false, "guestAgentConnected": false, "guestAgentStatus": "disconnected" });
+        let response = match self.stream.as_mut() {
+            Some(stream) => Self::ping(stream),
+            None => return json!({ "guestOsReady": false, "guestAgentConnected": false, "guestAgentStatus": "disconnected" }),
         };
-        if let Err(error) = stream.set_read_timeout(Some(Duration::from_millis(400)))
-            .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(400))))
-            .and_then(|_| stream.write_all(b"{\"execute\":\"guest-ping\"}\n"))
-            .and_then(|_| stream.flush())
-        {
-            self.stream = None;
-            return json!({
-                "guestOsReady": false,
-                "guestAgentConnected": false,
-                "guestAgentStatus": "transport-error",
-                "message": format!("Guest-agent ping failed: {error}")
-            });
-        }
-
-        let mut response = Vec::with_capacity(256);
-        let mut byte = [0_u8; 1];
-        loop {
-            match stream.read(&mut byte) {
-                Ok(0) => {
-                    self.stream = None;
-                    return json!({
-                        "guestOsReady": false,
-                        "guestAgentConnected": false,
-                        "guestAgentStatus": "disconnected",
-                        "message": "The guest-agent channel closed before replying."
-                    });
-                }
-                Ok(_) if byte[0] == b'\\n' => break,
-                Ok(_) if response.len() < 4096 => response.push(byte[0]),
-                Ok(_) => {
-                    self.stream = None;
-                    return json!({
-                        "guestOsReady": false,
-                        "guestAgentConnected": false,
-                        "guestAgentStatus": "invalid-response",
-                        "message": "Guest agent returned an oversized response."
-                    });
-                }
-                Err(error) => {
-                    self.stream = None;
-                    return json!({
-                        "guestOsReady": false,
-                        "guestAgentConnected": false,
-                        "guestAgentStatus": "no-response",
-                        "message": format!("Guest agent did not answer its readiness ping: {error}")
-                    });
-                }
-            }
-        }
-        match serde_json::from_slice::<Value>(&response) {
+        match response {
             Ok(value) if value.get("return").is_some() => json!({
                 "guestOsReady": true,
                 "guestAgentConnected": true,
@@ -220,8 +194,8 @@ impl GuestAgentChannel {
                 json!({
                     "guestOsReady": false,
                     "guestAgentConnected": false,
-                    "guestAgentStatus": "invalid-response",
-                    "message": format!("Guest agent returned invalid JSON: {error}")
+                    "guestAgentStatus": "no-response",
+                    "message": error
                 })
             }
         }
