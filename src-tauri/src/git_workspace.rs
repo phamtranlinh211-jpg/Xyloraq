@@ -241,6 +241,48 @@ pub(crate) fn git_worktree_diff(
 }
 
 #[tauri::command]
+pub(crate) fn git_worktree_merge_preview(
+    _state: State<'_, GitWorkspaceState>,
+    repository_path: String,
+    task_id: String,
+    source_branch: String,
+) -> Result<serde_json::Value, String> {
+    validate_task_id(&task_id)?;
+    if source_branch.trim().is_empty() || source_branch.len() > 240 || source_branch.starts_with('-') {
+        return Err("Source branch name is invalid.".into());
+    }
+    let (_repository, common) = resolve_repository(&repository_path)?;
+    let path = worktree_path(&common, &task_id).canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    let root = common.join("xyloraq-worktrees").canonicalize()
+        .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
+    if !path.starts_with(root) {
+        return Err("Task worktree escaped its managed directory.".into());
+    }
+    let checked = run_git(&path, &["check-ref-format", "--branch", &source_branch])?;
+    if !checked.status.success() {
+        return Err("Git rejected the source branch name.".into());
+    }
+    let exists = run_git(&path, &["show-ref", "--verify", "--quiet", &format!("refs/heads/{source_branch}")])?;
+    if !exists.status.success() {
+        return Err("Merge preview supports existing local branches only.".into());
+    }
+    let output = run_git(&path, &["merge-tree", "--write-tree", "HEAD", &source_branch])?;
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    if text.len() > 512 * 1024 {
+        return Err("Merge preview exceeds the 512 KiB review limit.".into());
+    }
+    let conflicts = text.lines().filter(|line| line.starts_with("CONFLICT")).count();
+    Ok(serde_json::json!({
+        "clean": output.status.success(),
+        "conflictCount": conflicts,
+        "exitCode": output.status.code(),
+        "output": text,
+        "stderr": String::from_utf8_lossy(&output.stderr)
+    }))
+}
+
+#[tauri::command]
 pub(crate) fn git_worktree_remove(
     _state: State<'_, GitWorkspaceState>,
     repository_path: String,
