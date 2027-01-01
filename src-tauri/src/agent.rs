@@ -4986,11 +4986,11 @@ pub(crate) async fn run_agent_batch(
         .execute(pool)
         .await;
     }
-    // A run that exhausts its per-run budget is terminal, but the task remains
-    // resumable by starting a fresh run. Do not leave its parent task marked
-    // running after the worker has exited. The journal guard preserves tasks
-    // that still have approvals or uncertain/in-flight side effects.
-    if final_status == "limit_reached" {
+    // A run that reaches its turn budget or fails without an uncertain side
+    // effect is terminal, but the task remains retryable with a fresh run.
+    // Never reset a task that still has a pending approval or unresolved tool
+    // execution; those states require explicit reconciliation first.
+    if matches!(final_status.as_str(), "limit_reached" | "failed") {
         let now = now_ms();
         let _ = sqlx::query(
             "UPDATE agent_tasks SET status = 'ready', updated_at = ?, finished_at = NULL WHERE id = ? AND status = 'running' AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.task_id = agent_tasks.id AND a.status = 'pending') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))",
