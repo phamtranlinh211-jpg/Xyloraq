@@ -4815,6 +4815,12 @@ pub(crate) async fn prepare_agent_run_for_command(
     max_cost_microusd: i64,
     prompt_price_per_token: Option<&str>,
     completion_price_per_token: Option<&str>,
+    initial_turn: i64,
+    initial_actions_completed: i64,
+    initial_used_tokens: i64,
+    initial_used_cost_microusd: i64,
+    initial_usage_status: &str,
+    original_started_at: Option<i64>,
 ) -> Result<(), String> {
     validate_id(task_id, "task ID")?;
     validate_id(account_id, "provider account ID")?;
@@ -4842,6 +4848,16 @@ pub(crate) async fn prepare_agent_run_for_command(
     }
     if max_cost_microusd > 0 && (prompt_price.is_none() || completion_price.is_none()) {
         return Err("A cost budget requires known input and output token prices for the selected model. Choose a model with pricing metadata or set the cost limit to 0.".to_string());
+    }
+    if initial_turn < 0
+        || initial_turn > max_actions
+        || initial_actions_completed < 0
+        || initial_actions_completed > max_actions
+        || initial_used_tokens < 0
+        || initial_used_cost_microusd < 0
+        || !matches!(initial_usage_status, "unavailable" | "measured" | "estimated" | "partial")
+    {
+        return Err("The inherited Agent run checkpoint or usage counters are invalid.".to_string());
     }
     if !matches!(
         provider,
@@ -4909,8 +4925,9 @@ pub(crate) async fn prepare_agent_run_for_command(
     }
 
     let now = now_ms();
+    let run_started_at = original_started_at.unwrap_or(now);
     sqlx::query(
-        "INSERT INTO agent_runs (id, task_id, provider, account_id, model, status, max_actions, max_duration_ms, max_tokens, max_cost_microusd, prompt_price_per_token, completion_price_per_token, current_turn, actions_completed, message, created_at, updated_at, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?, ?, ?, ?, 0, 0, 'Agent run started.', ?, ?, ?)",
+        "INSERT INTO agent_runs (id, task_id, provider, account_id, model, status, max_actions, max_duration_ms, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, usage_status, prompt_price_per_token, completion_price_per_token, current_turn, actions_completed, message, created_at, updated_at, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Agent run started.', ?, ?, ?)",
     )
     .bind(run_id)
     .bind(task_id)
@@ -4921,11 +4938,16 @@ pub(crate) async fn prepare_agent_run_for_command(
     .bind(max_duration_ms)
     .bind(max_tokens)
     .bind(max_cost_microusd)
+    .bind(initial_used_tokens)
+    .bind(initial_used_cost_microusd)
+    .bind(initial_usage_status)
     .bind(prompt_price)
     .bind(completion_price)
+    .bind(initial_turn)
+    .bind(initial_actions_completed)
     .bind(now)
     .bind(now)
-    .bind(now)
+    .bind(run_started_at)
     .execute(&mut *transaction)
     .await
     .map_err(db_error)?;
