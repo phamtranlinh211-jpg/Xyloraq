@@ -881,19 +881,45 @@ async fn cancel_unstarted_agent_batch_proposals(
     let now = now_ms();
     for proposal in proposals {
         if proposal.requires_approval {
-            continue;
+            sqlx::query(
+                "UPDATE tool_approvals SET status = 'expired', decided_at = ? WHERE tool_execution_id = ? AND status = 'pending'",
+            )
+            .bind(now)
+            .bind(&proposal.execution_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(db_error)?;
+            sqlx::query(
+                "UPDATE tool_executions SET status = 'cancelled', error_message = ?, updated_at = ?, finished_at = ? WHERE id = ? AND status = 'awaiting_approval' AND started_at IS NULL",
+            )
+            .bind(reason.chars().take(1_000).collect::<String>())
+            .bind(now)
+            .bind(now)
+            .bind(&proposal.execution_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(db_error)?;
+        } else {
+            sqlx::query(
+                "UPDATE tool_executions SET status = 'cancelled', error_message = ?, updated_at = ?, finished_at = ? WHERE id = ? AND status = 'approved' AND started_at IS NULL",
+            )
+            .bind(reason.chars().take(1_000).collect::<String>())
+            .bind(now)
+            .bind(now)
+            .bind(&proposal.execution_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(db_error)?;
         }
-        sqlx::query(
-            "UPDATE tool_executions SET status = 'cancelled', error_message = ?, updated_at = ?, finished_at = ? WHERE id = ? AND status = 'approved' AND started_at IS NULL",
-        )
-        .bind(reason.chars().take(1_000).collect::<String>())
-        .bind(now)
-        .bind(now)
-        .bind(&proposal.execution_id)
-        .execute(&mut *transaction)
-        .await
-        .map_err(db_error)?;
     }
+    sqlx::query(
+        "UPDATE agent_steps SET status = 'running', updated_at = ? WHERE status = 'awaiting_approval' AND id IN (SELECT step_id FROM tool_executions WHERE id IN (SELECT id FROM tool_executions WHERE task_id = (SELECT task_id FROM tool_executions WHERE id = ?)))",
+    )
+    .bind(now)
+    .bind(&proposals[0].execution_id)
+    .execute(&mut *transaction)
+    .await
+    .map_err(db_error)?;
     transaction.commit().await.map_err(db_error)
 }
 
