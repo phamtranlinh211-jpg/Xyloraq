@@ -135,7 +135,23 @@ pub(crate) fn git_worktree_is_repository(
         }
         return Err(format!("Could not determine whether the project is a Git repository: {}", stderr.trim()));
     }
-    Ok(String::from_utf8_lossy(&output.stdout).trim() == "true")
+    if String::from_utf8_lossy(&output.stdout).trim() != "true" {
+        return Ok(false);
+    }
+    let top = Command::new("git")
+        .arg("-C")
+        .arg(&repository)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .map_err(|error| format!("Could not resolve Git project root: {error}"))?;
+    if !top.status.success() {
+        return Err("Git could not resolve the project root.".into());
+    }
+    let top = PathBuf::from(String::from_utf8_lossy(&top.stdout).trim())
+        .canonicalize()
+        .map_err(|error| format!("Could not canonicalize Git project root: {error}"))?;
+    // Automatic binding must not widen a project-root grant to a parent repo.
+    Ok(top == repository)
 }
 
 #[tauri::command]
