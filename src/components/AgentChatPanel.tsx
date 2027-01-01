@@ -330,8 +330,24 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     terminalStreamsRef.current.clear();
     if (!taskId || !runtimeReady) return;
     let disposed = false;
-    void invokeTyped(invoke, "get_agent_task_workspace_scope", { taskId }).then((scope) => {
-      if (!disposed) setGitWorktreeBound(Boolean(scope && scope.displayName === `Agent task ${taskId}`));
+    void invokeTyped(invoke, "get_agent_task_workspace_scope", { taskId }).then(async (scope) => {
+      const bound = Boolean(scope && scope.displayName === `Agent task ${taskId}`);
+      if (disposed) return;
+      setGitWorktreeBound(bound);
+      if (bound && projectRootPath) {
+        try {
+          const [status, diff] = await Promise.all([
+            invokeTyped(invoke, "git_worktree_status", { repositoryPath: projectRootPath, taskId }),
+            invokeTyped(invoke, "git_worktree_diff", { repositoryPath: projectRootPath, taskId }),
+          ]);
+          if (!disposed) {
+            setGitWorktree(status);
+            setGitWorktreeDiff(diff);
+          }
+        } catch (error) {
+          if (!disposed) onToast("Could not restore task worktree details: " + errorText(error));
+        }
+      }
     }).catch((error) => onToast("Could not restore Agent worktree binding status: " + errorText(error)));
     void refresh(taskId).catch((error) => onToast("Could not load Agent timeline: " + errorText(error)));
     const unlistenHandlers: Array<() => void> = [];
@@ -399,7 +415,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     }).then((handler) => { if (disposed) handler(); else unlistenHandlers.push(handler); })
       .catch((error) => onToast("Could not subscribe to AI focus marker events: " + errorText(error)));
     return () => { disposed = true; unlistenHandlers.forEach((handler) => handler()); };
-  }, [taskId, runtimeReady, onToast]);
+  }, [taskId, projectRootPath, runtimeReady, onToast]);
 
   useEffect(() => {
     if (!runtimeReady || !vmRunning) return;
@@ -881,6 +897,40 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     } catch (error) { onToast("Could not switch task branch: " + errorText(error)); }
     finally { setGitBusy(false); }
   }
+
+  useEffect(() => {
+    if (!taskId || !projectRootPath || !gitWorktreeBound || !detail) return;
+    if (!["completed", "cancelled", "failed"].includes(detail.task.status)) return;
+    let disposed = false;
+    void (async () => {
+      try {
+        const status = await invokeTyped(invoke, "git_worktree_status", {
+          repositoryPath: projectRootPath,
+          taskId,
+        });
+        if (disposed) return;
+        const changes = status.status.split(/\\r?\\n/).slice(1).filter((line) => line.trim().length > 0);
+        if (changes.length > 0) {
+          onToast("Agent task finished. Its worktree contains changes and was preserved for review.");
+          return;
+        }
+        await invokeTyped(invoke, "git_worktree_remove", {
+          repositoryPath: projectRootPath,
+          taskId,
+          force: false,
+        });
+        if (!disposed) {
+          setGitWorktree(null);
+          setGitWorktreeDiff("");
+          setGitWorktreeBound(false);
+          onToast("Agent task finished; its clean isolated worktree was removed automatically.");
+        }
+      } catch (error) {
+        if (!disposed) onToast("Task finished, but clean worktree cleanup was deferred: " + errorText(error));
+      }
+    })();
+    return () => { disposed = true; };
+  }, [taskId, projectRootPath, gitWorktreeBound, detail?.task.status, onToast]);
 
   async function removeTaskWorktree() {
     if (!taskId || !gitRepositoryPath.trim() || gitBusy) return;
