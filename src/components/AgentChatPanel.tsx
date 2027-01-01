@@ -178,6 +178,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   useEffect(() => { if (projectRootPath) setGitRepositoryPath(projectRootPath); }, [projectRootPath]);
   const [vmExecutablePath, setVmExecutablePath] = useState("");
   const [vmDiskImagePath, setVmDiskImagePath] = useState("");
+  const [vmInstallationIsoPath, setVmInstallationIsoPath] = useState("");
   const [vmFirmwarePath, setVmFirmwarePath] = useState("");
   const [vmPersistDisk, setVmPersistDisk] = useState(false);
   const [vmRunning, setVmRunning] = useState(false);
@@ -384,6 +385,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         executablePath: vmExecutablePath.trim(),
         diskImagePath: vmDiskImagePath.trim(),
         firmwarePath: vmFirmwarePath.trim() || null,
+        installationIsoPath: vmInstallationIsoPath.trim() || null,
         memoryMib: 4096,
         cpuCount: 4,
         persistDisk: vmPersistDisk,
@@ -759,6 +761,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <p>Separate QEMU guest display and input channel. Requires QEMU built with WHPX and a prepared QCOW2 guest disk; Xyloraq checks accelerator support before launch. Network is disabled and the physical Windows mouse/keyboard are never used. Snapshot mode discards guest disk changes on stop; persistent mode writes directly to the selected QCOW2 image and should be enabled only when you intentionally want to keep changes. Guest text entry currently supports ASCII.</p>
           <label>QEMU executable path<input value={vmExecutablePath} onChange={(event) => setVmExecutablePath(event.target.value)} placeholder="C:\\Program Files\\qemu\\qemu-system-x86_64.exe" disabled={vmRunning || vmBusy} /></label>
           <label>Prepared QCOW2 guest disk<input value={vmDiskImagePath} onChange={(event) => setVmDiskImagePath(event.target.value)} placeholder="D:\VMs\Windows-guest.qcow2" disabled={vmRunning || vmBusy} /></label>
+          <label>Optional guest installation ISO (read-only)<input value={vmInstallationIsoPath} onChange={(event) => setVmInstallationIsoPath(event.target.value)} placeholder="D:\\Installers\\Windows.iso" disabled={vmRunning || vmBusy} /></label>
           <label>Optional UEFI firmware (OVMF)<input value={vmFirmwarePath} onChange={(event) => setVmFirmwarePath(event.target.value)} placeholder="C:\Program Files\qemu\share\edk2-x86_64-code.fd" disabled={vmRunning || vmBusy} /></label>
           <label className="agent-chat-vm-persistence"><input type="checkbox" checked={vmPersistDisk} onChange={(event) => setVmPersistDisk(event.target.checked)} disabled={vmRunning || vmBusy} /> Keep guest disk changes after VM stops (persistent QCOW2)</label>
           <div className="agent-chat-isolated-vm-actions">
