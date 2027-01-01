@@ -6049,6 +6049,7 @@ fn execute_delete_entry(root: &Dir, root_path: &str, path: &str) -> Result<Value
             return Err(error);
         }
     };
+    verify_workspace_entry(&trash, Path::new(&entry_name), kind)?;
     Ok(json!({
         "deleted": true,
         "recoverable": true,
@@ -6123,6 +6124,40 @@ fn execute_list_trash(root: &Dir) -> Result<Value, String> {
     Ok(json!({ "entries": entries, "limit": MAX_TRASH_ENTRIES }))
 }
 
+fn verify_workspace_entry(root: &Dir, path: &Path, expected_kind: &str) -> Result<(), String> {
+    let parent_path = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let name = path
+        .file_name()
+        .ok_or_else(|| "The workspace verification path has no final component.".to_string())?;
+    let parent = open_relative_directory(root, parent_path).map_err(|error| {
+        format!("The mutation completed but its destination parent could not be reopened; the outcome may be uncertain: {error}")
+    })?;
+    if expected_kind == "directory" {
+        parent.open_dir_nofollow(name).map_err(|error| {
+            format!("The directory mutation completed but the destination could not be verified; the outcome may be uncertain: {error}")
+        })?;
+        return Ok(());
+    }
+    if expected_kind != "file" {
+        return Err("The workspace mutation returned an unsupported entry type; its outcome may be uncertain.".to_string());
+    }
+    let mut options = OpenOptions::new();
+    options.read(true).follow(FollowSymlinks::No);
+    let file = parent.open_with(name, &options).map_err(|error| {
+        format!("The file mutation completed but the destination could not be reopened; the outcome may be uncertain: {error}")
+    })?;
+    let metadata = file.metadata().map_err(|error| {
+        format!("The file mutation completed but its destination metadata could not be verified; the outcome may be uncertain: {error}")
+    })?;
+    if !metadata.is_file() {
+        return Err("The file mutation completed but the destination is not a regular file; the outcome may be uncertain.".to_string());
+    }
+    Ok(())
+}
+
 fn execute_restore_entry(root: &Dir, root_path: &str, trash_id: &str) -> Result<Value, String> {
     let _recovery_lock = RECOVERY_BIN_MUTATION_LOCK
         .lock()
@@ -6145,6 +6180,7 @@ fn execute_restore_entry(root: &Dir, root_path: &str, trash_id: &str) -> Result<
     }
     let source = Path::new(".xyloraq-trash").join(&record.entry_name);
     let kind = rename_entry_noreplace(root, root_path, &source, &destination)?;
+    verify_workspace_entry(root, &destination, kind)?;
     // A stale sidecar is harmless: listing ignores records whose .entry is gone.
     let _ = trash.remove_file(format!("{id}.json").as_str());
     Ok(json!({
@@ -6679,8 +6715,9 @@ fn execute_tool_sync_with_project(
                     "Could not create the directory. Existing entries are never replaced: {error}"
                 )
             })?;
+            verify_workspace_entry(&root, &path, "directory")?;
             Ok(
-                json!({ "created": true, "relativePath": path.to_string_lossy(), "kind": "directory", "replacedExistingEntry": false }),
+                json!({ "created": true, "relativePath": path.to_string_lossy(), "kind": "directory", "verified": true, "replacedExistingEntry": false }),
             )
         }
         "workspace.list_trash" => execute_list_trash(&root),
@@ -6717,8 +6754,10 @@ fn execute_tool_sync_with_project(
                 );
             }
             let kind = rename_entry_noreplace(&root, root_path, &source, &destination)?;
+            verify_workspace_entry(&root, &destination, kind)?;
             Ok(json!({
                 "moved": true,
+                "verified": true,
                 "sourcePath": source.to_string_lossy().replace('\\', "/"),
                 "destinationPath": destination.to_string_lossy().replace('\\', "/"),
                 "kind": kind,
