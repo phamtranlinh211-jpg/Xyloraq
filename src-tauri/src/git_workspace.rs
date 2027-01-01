@@ -339,6 +339,113 @@ pub(crate) fn git_worktree_merge_preview(
 }
 
 #[tauri::command]
+pub(crate) fn git_worktree_project_merge_preview(
+    _state: State<'_, GitWorkspaceState>,
+    repository_path: String,
+    task_id: String,
+) -> Result<serde_json::Value, String> {
+    validate_task_id(&task_id)?;
+    let (repository, common) = resolve_repository(&repository_path)?;
+    let root = managed_worktree_root(&repository, &common)?.canonicalize()
+        .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
+    let worktree = worktree_path(&root, &task_id).canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    if !worktree.starts_with(&root) || common_dir(&worktree)? != common {
+        return Err("Task worktree identity does not match the selected repository.".into());
+    }
+    let expected_branch = format!("xyloraq/task-{task_id}");
+    let source_branch = git_text(&worktree, &["branch", "--show-current"])?;
+    if source_branch != expected_branch {
+        return Err("The task worktree is no longer on its managed task branch; merge preview was refused.".into());
+    }
+    let source_dirty = git_text(&worktree, &["status", "--porcelain"])?;
+    if !source_dirty.is_empty() {
+        return Err("Commit or review all task worktree changes before merging them into the project.".into());
+    }
+    let target_branch = git_text(&repository, &["branch", "--show-current"])?;
+    if target_branch.is_empty() {
+        return Err("The selected project repository has no checked-out target branch.".into());
+    }
+    let target_dirty = git_text(&repository, &["status", "--porcelain"])?;
+    if !target_dirty.is_empty() {
+        return Err("The main project working tree has uncommitted changes. Preserve or commit them before merging a child task.".into());
+    }
+    let target_head = git_text(&repository, &["rev-parse", "HEAD"])?;
+    let output = run_git(&repository, &["merge-tree", "--write-tree", "HEAD", &source_branch])?;
+    let preview = String::from_utf8_lossy(&output.stdout).into_owned();
+    if preview.len() > 512 * 1024 {
+        return Err("Project merge preview exceeds the 512 KiB review limit.".into());
+    }
+    let conflicts = preview.lines().filter(|line| line.starts_with("CONFLICT")).count();
+    Ok(serde_json::json!({
+        "clean": output.status.success() && conflicts == 0,
+        "conflictCount": conflicts,
+        "exitCode": output.status.code(),
+        "targetBranch": target_branch,
+        "targetHead": target_head,
+        "sourceBranch": source_branch,
+        "output": preview,
+        "stderr": String::from_utf8_lossy(&output.stderr)
+    }))
+}
+
+#[tauri::command]
+pub(crate) fn git_worktree_merge_into_project(
+    _state: State<'_, GitWorkspaceState>,
+    repository_path: String,
+    task_id: String,
+    expected_target_branch: String,
+    expected_target_head: String,
+) -> Result<serde_json::Value, String> {
+    validate_task_id(&task_id)?;
+    if expected_target_branch.trim().is_empty() || expected_target_branch.len() > 240
+        || expected_target_head.len() != 40 && expected_target_head.len() != 64
+        || !expected_target_head.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return Err("The reviewed target branch or commit identity is invalid.".into());
+    }
+    let (repository, common) = resolve_repository(&repository_path)?;
+    let root = managed_worktree_root(&repository, &common)?.canonicalize()
+        .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
+    let worktree = worktree_path(&root, &task_id).canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    if !worktree.starts_with(&root) || common_dir(&worktree)? != common {
+        return Err("Task worktree identity does not match the selected repository.".into());
+    }
+    let source_branch = git_text(&worktree, &["branch", "--show-current"])?;
+    if source_branch != format!("xyloraq/task-{task_id}") {
+        return Err("The source branch is not the managed branch for this task.".into());
+    }
+    if !git_text(&worktree, &["status", "--porcelain"])?.is_empty() {
+        return Err("Task worktree changed after review. Commit or review its changes, then preview again.".into());
+    }
+    let target_branch = git_text(&repository, &["branch", "--show-current"])?;
+    let target_head = git_text(&repository, &["rev-parse", "HEAD"])?;
+    if target_branch != expected_target_branch || target_head != expected_target_head {
+        return Err("The main project branch or commit changed after preview. Review a fresh merge preview before applying.".into());
+    }
+    if !git_text(&repository, &["status", "--porcelain"])?.is_empty() {
+        return Err("The main project working tree is no longer clean. Merge was refused.".into());
+    }
+    let preview = run_git(&repository, &["merge-tree", "--write-tree", "HEAD", &source_branch])?;
+    let preview_text = String::from_utf8_lossy(&preview.stdout);
+    if !preview.status.success() || preview_text.lines().any(|line| line.starts_with("CONFLICT")) {
+        return Err("The task branch now conflicts with the project branch. No merge was applied; review a new conflict preview.".into());
+    }
+    let output = run_git(&repository, &["merge", "--no-ff", "--no-edit", &source_branch])?;
+    if !output.status.success() {
+        return Err(format!("Git refused the reviewed task merge: {}", String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    let merged_head = git_text(&repository, &["rev-parse", "HEAD"])?;
+    Ok(serde_json::json!({
+        "merged": true,
+        "targetBranch": target_branch,
+        "sourceBranch": source_branch,
+        "mergeCommit": merged_head,
+        "output": String::from_utf8_lossy(&output.stdout)
+    }))
+}
+
+#[tauri::command]
 pub(crate) fn git_worktree_remove(
     _state: State<'_, GitWorkspaceState>,
     repository_path: String,
