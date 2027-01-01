@@ -92,6 +92,7 @@ function taskArtifactSummary(detail: AgentTaskDetail | null): Array<{ path: stri
 function createTaskArtifactTar(files: Array<{ path: string; content: string }>): Blob {
   const encoder = new TextEncoder();
   const blocks: Uint8Array[] = [];
+  const archivedPaths = new Set<string>();
   const writeText = (target: Uint8Array, offset: number, width: number, value: string) => {
     const bytes = encoder.encode(value);
     if (bytes.length > width) throw new Error("An artifact path or header field is too long for a portable TAR archive.");
@@ -103,6 +104,8 @@ function createTaskArtifactTar(files: Array<{ path: string; content: string }>):
   const appendFile = (path: string, fileContent: string) => {
     const normalized = path.replace(/\\/g, "/");
     const segments = normalized.split("/");
+    if (archivedPaths.has(normalized)) throw new Error("Duplicate artifact path rejected: " + normalized);
+    archivedPaths.add(normalized);
     if (!normalized || normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)
       || segments.some((part) => !part || part === "." || part === "..")
       || /[\u0000-\u001f\u007f]/.test(normalized)) {
@@ -135,7 +138,7 @@ function createTaskArtifactTar(files: Array<{ path: string; content: string }>):
     writeText(header, 263, 2, "00");
     if (prefix) writeText(header, 345, 155, prefix);
     const checksum = header.reduce((sum, byte) => sum + byte, 0);
-    writeOctal(header, 148, 8, checksum);
+    writeText(header, 148, 8, checksum.toString(8).padStart(6, "0") + "\0 ");
     blocks.push(header, data);
     const remainder = data.length % 512;
     if (remainder) blocks.push(new Uint8Array(512 - remainder));
