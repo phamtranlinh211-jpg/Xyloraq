@@ -125,8 +125,8 @@ pub(crate) fn git_worktree_create(
         return Err("Task worktree directory escaped the repository's parent scope.".into());
     }
     let path = worktree_path(&root, &task_id);
-    if path.exists() {
-        return Err("A worktree already exists for this task; refusing to reuse it.".into());
+    if std::fs::symlink_metadata(&path).is_ok() {
+        return Err("A filesystem entry already exists at this task worktree path; refusing to reuse or follow it.".into());
     }
     let branch = format!("xyloraq/task-{task_id}");
     let path_arg = path.to_string_lossy().into_owned();
