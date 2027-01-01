@@ -1616,3 +1616,30 @@
 @media (prefers-reduced-motion: reduce) {
   .composer-attachment-chip { animation: none; }
 }
+
+
+.agent-chat-subagent-summary {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  min-width: 0;
+}
+.agent-chat-subagent-summary strong {
+  display: block;
+  color: var(--text-strong);
+  font-size: var(--type-label);
+}
+.agent-chat-subagent-summary p {
+  margin: 8px 0;
+  color: var(--text);
+  font-size: var(--type-metadata);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agent-chat-subagent-summary small {
+  color: var(--text-muted);
+  font-size: var(--type-metadata);
+}
