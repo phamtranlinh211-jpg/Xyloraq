@@ -193,6 +193,9 @@ export default function ChatWorkspace({
   const [contextSkills, setContextSkills] = useState<SkillRecord[]>([]);
   const [contextLoading, setContextLoading] = useState(false);
   const [selectedFolderContext, setSelectedFolderContext] = useState<{ scopeId: string; path: string; folderName: string } | null>(null);
+  useEffect(() => {
+    setSelectedFolderContext(null);
+  }, [agent.projectId]);
   const [contextMutationId, setContextMutationId] = useState<string | null>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
@@ -681,7 +684,7 @@ export default function ChatWorkspace({
                 {selectedFolderContext && (
                   <div className="composer-attachment-chip" key="folder-context">
                     <span className="composer-attachment-chip-icon" aria-hidden="true"><FolderOpen size={13} /></span>
-                    <span className="composer-attachment-chip-copy"><strong title={selectedFolderContext.path}>{selectedFolderContext.folderName}</strong><small>Folder path hint</small></span>
+                    <span className="composer-attachment-chip-copy"><strong title={selectedFolderContext.path}>{selectedFolderContext.folderName}</strong><small>Authorized folder scope · Read / Write</small></span>
                     <button type="button" aria-label="Remove folder context" onClick={() => setSelectedFolderContext(null)}><X size={14} aria-hidden="true" /></button>
                   </div>
                 )}
