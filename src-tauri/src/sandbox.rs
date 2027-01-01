@@ -607,15 +607,7 @@ while ($true) {{
             $timedOut = $false
             $stopped = $false
             $outputLimitReached = $false
-            if ($commandText -match '^\s*(?:cd|Set-Location)\s+(.+?)\s*
-    _workspace: PathBuf,
-    _command: &str,
-    _timeout_seconds: u64,
-    _task_id: Option<&str>,
-) -> Result<SandboxCommandResult, String> {
-    Err("The Windows Sandbox provider is available only on Windows.".to_string())
-}
-) {{
+            if ($commandText -match '^\s*(?:cd|Set-Location)\s+(.+?)\s*$') {{{
                 $target = $matches[1].Trim().Trim('"').Trim("'")
                 if (Test-Path -LiteralPath $target -PathType Container) {{
                     $currentDirectory = (Resolve-Path -LiteralPath $target).Path
