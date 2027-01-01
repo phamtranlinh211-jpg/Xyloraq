@@ -93,6 +93,15 @@ export interface AgentTaskGraph {
   dependencies: AgentTaskDependency[];
 }
 
+export interface AgentTaskSummary {
+  taskId: string;
+  provider: string;
+  model: string;
+  summary: string;
+  childCount: number;
+  updatedAt: number;
+}
+
 export interface AgentRecoveryReport {
   interruptedTasks: number;
   interruptedSteps: number;
@@ -189,6 +198,8 @@ export interface TauriCommandMap {
   create_child_agent_task: { args: { parentTaskId: string; title: string; goal: string; mode: string; dependsOnTaskIds: string[] }; result: AgentTaskGraphNode };
   add_agent_task_dependency: { args: { taskId: string; dependsOnTaskId: string }; result: void };
   load_agent_task_graph: { args: { parentTaskId: string }; result: AgentTaskGraph };
+  load_agent_task_summary: { args: { taskId: string }; result: AgentTaskSummary | null };
+  synthesize_agent_task_outcomes: { args: { parentTaskId: string; provider: string; accountId: string; model: string }; result: AgentTaskSummary };
   list_agent_tasks: { args: NoArgs; result: AgentTaskSummary[] };
   load_agent_task: { args: { taskId: string }; result: AgentTaskDetail };
   update_agent_task_action: { args: { taskId: string; action: string }; result: AgentTaskRecord };
