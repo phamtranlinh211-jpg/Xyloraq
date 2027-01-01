@@ -169,7 +169,7 @@ impl GuestAgentChannel {
     fn ping(stream: &mut TcpStream) -> Result<Value, (String, bool)> {
         stream.set_read_timeout(Some(Duration::from_millis(400)))
             .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(400))))
-            .and_then(|_| stream.write_all(b"{\\"execute\\":\\"guest-ping\\"}\\n"))
+            .and_then(|_| stream.write_all(b"{\"execute\":\"guest-ping\"}\n"))
             .and_then(|_| stream.flush())
             .map_err(|error| (format!("Guest-agent ping transport failed: {error}"), false))?;
         Self::read_response(stream, 4096).map_err(|error| {
