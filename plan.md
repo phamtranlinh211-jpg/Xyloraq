@@ -215,13 +215,16 @@ Exit criteria:
 - Parent Agent can summarize outcomes and request review before integration.
 - Stopping one child does not corrupt or cancel unrelated work.
 
-P6 implementation progress (not complete):
+P6 implementation (source complete; consolidated acceptance deferred):
 - Migration 0015 adds durable parent-task links and a dependency edge table. A parent can create up to eight direct child tasks; dependencies are limited to sibling tasks in the same project and recursive reachability rejects cycles.
 - Agent Chat can create child tasks, select a prerequisite, display child status and dependency edges, and refresh the parent/child graph. The Tasks page labels child tasks so they can be opened and run independently.
 - Child tasks start without inheriting the parent's write grant. Chat provisions a separate managed Git worktree and binds a dedicated scope for each child when the selected project is a Git repository. Start and resume fail closed until the child has an active, non-revoked dedicated worktree scope and all prerequisites are completed.
 - Cancelling a parent recursively cancels non-terminal descendants, pending approvals, unclaimed executions and active run records. Cancellation is refused atomically if a descendant has a non-cancellable action in flight; after commit, cancellation is signalled to each child Agent, terminal session and vision request. Unrelated tasks are not included.
 - Added a reviewed task-to-project merge flow. Preview requires clean source and target worktrees and verifies managed task branch identity; apply requires explicit confirmation and rechecks the target branch, exact target HEAD, source branch identity and clean trees before creating a merge commit. Stale or conflicting previews are refused.
-- Still open: an enforceable shared parent/child budget with concurrency-safe reservations, richer parent-level outcome synthesis, and automated parallel scheduling. Independent child runs can be started separately; they are not yet automatically scheduled by a parent Agent.
+- Added a root-task shared token/cost budget with durable reservations. Each child provider request reserves estimated input plus the provider's bounded output allowance before dispatch; SQLite conditional updates serialize reservations across concurrent children. Provider usage settles the reservation into aggregate usage; failed requests release it. If provider usage or model pricing is unavailable while a corresponding shared ceiling is active, the request fails closed before any tool action is executed.
+- Added a parent Chat action to start all currently dependency-ready child tasks concurrently. Each child receives its own plan and run, and every run is checked against the same root budget and its own isolated worktree. The scheduler uses bounded task count (maximum eight) and reports started/blocked outcomes.
+- Added model-assisted parent outcome synthesis. It waits until all children are terminal, treats child data as untrusted evidence, distinguishes completed/failed/cancelled work and blockers, and persists the generated report in SQLite for restoration when the parent task is reopened.
+- Source-level P6 exit criteria are now implemented: isolated parallel children, dependency gating, aggregate token/cost reservation, scoped cancellation, reviewable merge and persisted parent synthesis. Parent decomposition still begins from child tasks created in Chat; autonomous model-generated task decomposition is a future enhancement, not an acceptance claim. Native Windows/runtime acceptance remains deferred to Final.
 
 ### P7 — Browser, MCP, Skills & Plugins
 
