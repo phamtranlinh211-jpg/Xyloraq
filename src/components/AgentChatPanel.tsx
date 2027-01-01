@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Check, CircleStop, GitBranch, FolderGit2, LoaderCircle, Pause, Play, ScanEye, ShieldAlert, ShieldCheck } from "lucide-react";
 import { invokeTyped } from "../lib/tauriCommands";
+import type { AgentTaskGraph } from "../lib/tauriCommands";
 import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/agentTypes";
 import { errorText } from "../lib/errorText";
 import type { AiModel } from "../lib/types";
