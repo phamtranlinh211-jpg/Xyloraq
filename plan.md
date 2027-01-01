@@ -178,8 +178,8 @@ Scope:
 - Integrated file explorer and editor/preview.
 - Git status, diff, branch operations and conflict-aware change review.
 - Isolated worktree per task/Agent.
-- Multiple task-owned terminal tabs and process panels.
-- Build/run/preview workflows and integrated browser for local apps.
+- Task-owned Windows Sandbox terminal sessions with process history across isolated Agent worktrees.
+- Controlled project build/run commands inside Sandbox and static HTML output preview; integrated browser for live local apps is owned by P7.
 - Artifact and final-change summaries.
 - Remote workspace/SSH support after local isolation is mature.
 
@@ -197,7 +197,7 @@ P5 implementation progress (not complete):
 - Added task-scoped Windows Sandbox command history tabs and restore them from the durable Agent execution journal when a task is reopened; higher-risk terminal commands require explicit approval. Host PTY is deliberately not used as an unsafe substitute. Added a persistent task-owned Windows Sandbox terminal session with streamed stdout/stderr, interactive stdin forwarding, a 600-second command ceiling, bounded output, process-tree Stop, and per-session working-directory persistence. It maps only the task's permission-checked workspace and a dedicated bridge; task scope is revalidated on commands, input, live polls and idle health checks, and a kill-on-close Job Object contains the Sandbox process. Networking and clipboard stay disabled; sessions close on task completion/cancellation or app shutdown.
 - Persistent terminal now supports bounded stdin delivery (including blank Enter submissions), live stdout/stderr, per-session working-directory persistence, Stop and durable run history. The Chat artifact list now opens eligible changed files directly in the scoped explorer and resolves move destinations correctly.
 - Task artifacts can now be exported together as a portable USTAR/TAR archive. Export reads each successful artifact again through the task's active permission-scoped workspace tool, records the current SHA-256 values in a manifest, rejects unsafe/duplicate archive paths, caps each file at 2 MiB and the total at 16 MiB, and refuses partial exports when a read or limit check fails. This is source implementation only; archive extraction and Windows UI behavior remain for Final acceptance.
-- Still open: multiple concurrent process panels (one foreground process per session); controlled local build/run preview and integrated browser; richer final-change summary.
+- Added an explicit `npm run build` action inside the task-owned Windows Sandbox with a user confirmation; the resulting `dist/index.html` can be opened in the existing network-isolated static preview. Artifact export and per-task process history are available. Still open: multiple simultaneous foreground processes inside one terminal session and the live local-app browser (moved to P7). Richer final-change summaries beyond the durable file/Git summaries remain.
 
 ### P6 — Multi-Agent & Parallel Work
 
@@ -214,6 +214,14 @@ Exit criteria:
 - Independent Agents run concurrently without uncontrolled filesystem collisions.
 - Parent Agent can summarize outcomes and request review before integration.
 - Stopping one child does not corrupt or cancel unrelated work.
+
+P6 implementation progress (not complete):
+- Migration 0015 adds durable parent-task links and a dependency edge table. A parent can create up to eight direct child tasks; dependencies are limited to sibling tasks in the same project and recursive reachability rejects cycles.
+- Agent Chat can create child tasks, select a prerequisite, display child status and dependency edges, and refresh the parent/child graph. The Tasks page labels child tasks so they can be opened and run independently.
+- Child tasks start without inheriting the parent's write grant. Chat provisions a separate managed Git worktree and binds a dedicated scope for each child when the selected project is a Git repository. Start and resume fail closed until the child has an active, non-revoked dedicated worktree scope and all prerequisites are completed.
+- Cancelling a parent recursively cancels non-terminal descendants, pending approvals, unclaimed executions and active run records. Cancellation is refused atomically if a descendant has a non-cancellable action in flight; after commit, cancellation is signalled to each child Agent, terminal session and vision request. Unrelated tasks are not included.
+- Added a reviewed task-to-project merge flow. Preview requires clean source and target worktrees and verifies managed task branch identity; apply requires explicit confirmation and rechecks the target branch, exact target HEAD, source branch identity and clean trees before creating a merge commit. Stale or conflicting previews are refused.
+- Still open: an enforceable shared parent/child budget with concurrency-safe reservations, richer parent-level outcome synthesis, and automated parallel scheduling. Independent child runs can be started separately; they are not yet automatically scheduled by a parent Agent.
 
 ### P7 — Browser, MCP, Skills & Plugins
 
