@@ -25,11 +25,13 @@ function validate(source) {
     source.automation.includes("verify_active_scope")
       && source.automation.includes("revoked_at.is_some()")
       && source.automation.includes("validate_schedule_and_budgets")
+      && source.automation.includes("AND run_count = ?")
+      && source.automation.includes("claimed.rows_affected() != 1")
       && source.automation.includes("recover_automation_runtime_pool")
       && source.automation.includes("were not replayed automatically")
       && source.automation.includes('matches!(current.status.as_str(), "cancelled" | "completed") && status == "active"')
       && source.automation.includes("Cancelled or completed automations cannot be resumed"),
-    "Automation runtime must fail closed on revoked scopes, validate budgets/schedules, avoid reviving cancelled jobs, and never replay interrupted runs.",
+    "Automation runtime must fail closed on revoked scopes, atomically claim schedules against races, validate budgets/schedules, avoid reviving cancelled jobs, and never replay interrupted runs.",
   );
 
   // Storage wiring

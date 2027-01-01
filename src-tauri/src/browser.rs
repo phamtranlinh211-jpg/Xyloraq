@@ -114,13 +114,9 @@ fn is_loopback_host(host: &str) -> bool {
     lower.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
-fn is_blocked_private_or_metadata_ip(host: &str) -> bool {
-    let clean = host.trim_matches(|ch| ch == '[' || ch == ']');
-    let Ok(ip) = clean.parse::<IpAddr>() else {
-        return false;
-    };
+fn is_blocked_ip(ip: IpAddr, allow_loopback: bool) -> bool {
     let check_v4 = |v4: std::net::Ipv4Addr| {
-        v4.is_loopback()
+        (!allow_loopback && v4.is_loopback())
             || v4.is_unspecified()
             || v4.is_link_local()
             || v4.is_private()
@@ -131,13 +127,113 @@ fn is_blocked_private_or_metadata_ip(host: &str) -> bool {
     match ip {
         IpAddr::V4(v4) => check_v4(v4),
         IpAddr::V6(v6) => {
-            v6.to_ipv4_mapped().is_some_and(check_v4)
+            (!allow_loopback && v6.is_loopback())
+                || v6.to_ipv4_mapped().is_some_and(check_v4)
                 || v6.is_unspecified()
                 || v6.is_multicast()
                 || (v6.segments()[0] & 0xfe00) == 0xfc00
                 || (v6.segments()[0] & 0xffc0) == 0xfe80
         }
     }
+}
+
+fn is_blocked_private_or_metadata_ip(host: &str) -> bool {
+    let clean = host.trim_matches(|ch| ch == '[' || ch == ']');
+    let Ok(ip) = clean.parse::<IpAddr>() else {
+        return false;
+    };
+    is_blocked_ip(ip, false)
+}
+
+pub(crate) async fn build_pinned_http_client(
+    url: &Url,
+    allow_loopback: bool,
+    timeout: Duration,
+    user_agent: &str,
+) -> Result<Client, String> {
+    let host = url
+        .host_str()
+        .ok_or_else(|| "URL must include a hostname.".to_string())?;
+    let clean_host = host.trim_matches(|ch| ch == '[' || ch == ']');
+    let port = url
+        .port_or_known_default()
+        .ok_or_else(|| "URL must use a supported default or explicit port.".to_string())?;
+    let mut builder = Client::builder()
+        .redirect(Policy::none())
+        .timeout(timeout)
+        .user_agent(user_agent);
+    if let Ok(ip) = clean_host.parse::<IpAddr>() {
+        if is_blocked_ip(ip, allow_loopback) {
+            return Err(
+                "Private network, link-local, loopback, or cloud metadata addresses are blocked."
+                    .to_string(),
+            );
+        }
+    } else {
+        let lookup_host = clean_host.to_string();
+        let resolved: Vec<std::net::SocketAddr> = tokio::task::spawn_blocking(move || {
+            use std::net::ToSocketAddrs;
+            (lookup_host.as_str(), port)
+                .to_socket_addrs()
+                .map(|iter| iter.collect::<Vec<_>>())
+        })
+        .await
+        .map_err(|error| format!("DNS lookup task failed: {error}"))?
+        .map_err(|error| format!("Could not resolve host '{clean_host}': {error}"))?;
+        if resolved.is_empty() {
+            return Err(format!(
+                "Host '{clean_host}' did not resolve to any IP address."
+            ));
+        }
+        for addr in &resolved {
+            if is_blocked_ip(addr.ip(), allow_loopback) {
+                return Err(format!(
+                    "Blocked host '{clean_host}' because it resolves to restricted address {}.",
+                    addr.ip()
+                ));
+            }
+        }
+        builder = builder.resolve_to_addrs(clean_host, &resolved);
+    }
+    builder
+        .build()
+        .map_err(|error| format!("Could not initialize HTTP client: {error}"))
+}
+
+pub(crate) async fn read_body_bounded(
+    mut response: reqwest::Response,
+    max_bytes: usize,
+    label: &str,
+) -> Result<Vec<u8>, String> {
+    if response
+        .content_length()
+        .is_some_and(|len| len > max_bytes as u64)
+    {
+        return Err(format!(
+            "{label} exceeded the {} byte safety cap.",
+            max_bytes
+        ));
+    }
+    let mut buf = Vec::with_capacity(
+        response
+            .content_length()
+            .map(|len| (len as usize).min(max_bytes))
+            .unwrap_or(0),
+    );
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| format!("Could not read {label}: {error}"))?
+    {
+        if buf.len().saturating_add(chunk.len()) > max_bytes {
+            return Err(format!(
+                "{label} exceeded the {} byte safety cap.",
+                max_bytes
+            ));
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    Ok(buf)
 }
 
 pub(crate) fn validate_remote_url(
@@ -190,15 +286,6 @@ pub(crate) fn validate_remote_url(
     Ok((parsed, origin))
 }
 
-fn build_browser_client() -> Result<Client, String> {
-    Client::builder()
-        .redirect(Policy::none())
-        .timeout(BROWSER_TIMEOUT)
-        .user_agent("Xyloraq-IntegratedBrowser/1.0")
-        .build()
-        .map_err(|error| format!("Could not initialize the integrated browser client: {error}"))
-}
-
 fn sha256_hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     format!("{digest:x}")
@@ -218,7 +305,7 @@ fn decode_basic_entities(input: &str) -> String {
 fn strip_tag_block(html: &str, tag: &str) -> String {
     let lower = html.to_ascii_lowercase();
     let open = format!("<{tag}");
-    let close = format!("</{tag}>");
+    let close_prefix = format!("</{tag}");
     let mut out = String::with_capacity(html.len());
     let mut cursor = 0;
     while cursor < html.len() {
@@ -235,10 +322,23 @@ fn strip_tag_block(html: &str, tag: &str) -> String {
             cursor = after_tag;
             continue;
         }
-        let Some(rel_end) = lower[after_tag..].find(&close) else {
+        let mut search_from = after_tag;
+        let mut found_end = None;
+        while let Some(rel_end) = lower[search_from..].find(&close_prefix) {
+            let end_start = search_from + rel_end;
+            let after_close = end_start + close_prefix.len();
+            let rest = &lower[after_close..];
+            let trimmed_len = rest.len() - rest.trim_start_matches(char::is_whitespace).len();
+            if rest[trimmed_len..].starts_with('>') {
+                found_end = Some(after_close + trimmed_len + 1);
+                break;
+            }
+            search_from = after_close;
+        }
+        let Some(next_cursor) = found_end else {
             break;
         };
-        cursor = after_tag + rel_end + close.len();
+        cursor = next_cursor;
     }
     out
 }
@@ -443,9 +543,15 @@ pub async fn browser_navigate(
 ) -> Result<BrowserPageSnapshot, String> {
     let (mut current_url, mut current_origin) =
         validate_remote_url(&input.url, input.allow_loopback)?;
-    let client = build_browser_client()?;
     let mut hops = 0usize;
     let response = loop {
+        let client = build_pinned_http_client(
+            &current_url,
+            input.allow_loopback,
+            BROWSER_TIMEOUT,
+            "Xyloraq-IntegratedBrowser/1.0",
+        )
+        .await?;
         let res = client
             .get(current_url.clone())
             .send()
@@ -503,13 +609,7 @@ pub async fn browser_navigate(
         ));
     }
 
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|error| format!("Could not read page response body: {error}"))?;
-    if bytes.len() > MAX_BROWSER_BODY_BYTES {
-        return Err("Page response exceeded the 2 MiB integrated browser safety cap.".to_string());
-    }
+    let bytes = read_body_bounded(response, MAX_BROWSER_BODY_BYTES, "Page response body").await?;
     let body = String::from_utf8(bytes.to_vec())
         .map_err(|_| "Page response is not valid UTF-8.".to_string())?;
     let content_hash = sha256_hex(&bytes);
@@ -703,5 +803,20 @@ mod tests {
         assert_eq!(links[0].href, "https://example.com/guide");
         assert_eq!(controls.len(), 1);
         assert_eq!(controls[0].label, "Run");
+    }
+
+    #[test]
+    fn strips_closing_script_tags_with_whitespace_and_blocks_ipv4_mapped_ipv6() {
+        let html = "<html><body><script>bad()</SCRIPT ><p>Safe content</p></body></html>";
+        let cleaned = strip_tag_block(html, "script");
+        assert!(!cleaned.contains("bad()"));
+        assert!(cleaned.contains("Safe content"));
+        assert!(validate_remote_url("https://[::ffff:169.254.169.254]/", false).is_err());
+        assert!(is_blocked_ip("127.0.0.1".parse::<IpAddr>().unwrap(), false));
+        assert!(!is_blocked_ip("127.0.0.1".parse::<IpAddr>().unwrap(), true));
+        assert!(is_blocked_ip(
+            "::ffff:10.0.0.1".parse::<IpAddr>().unwrap(),
+            true
+        ));
     }
 }

@@ -1,10 +1,6 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use reqwest::{
-    header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, LOCATION},
-    redirect::Policy,
-    Client,
-};
+use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, LOCATION};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::FromRow;
@@ -12,7 +8,11 @@ use tauri::State;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use crate::{browser::validate_remote_url, credentials, storage::DatabaseState};
+use crate::{
+    browser::{build_pinned_http_client, read_body_bounded, validate_remote_url},
+    credentials,
+    storage::DatabaseState,
+};
 
 const MAX_REMOTE_MCP_BODY_BYTES: usize = 512 * 1024;
 const MAX_REMOTE_MCP_TOOLS: usize = 200;
@@ -63,15 +63,6 @@ pub struct RemoteMcpToolCallResult {
     pub untrusted_data: bool,
 }
 
-fn build_remote_client(timeout: Duration) -> Result<Client, String> {
-    Client::builder()
-        .redirect(Policy::none())
-        .timeout(timeout)
-        .user_agent("Xyloraq-MCP-Client/1.0")
-        .build()
-        .map_err(|error| format!("Could not initialize remote MCP client: {error}"))
-}
-
 fn extract_json_rpc_payload(content_type: &str, body: &str) -> Result<Value, String> {
     if body.len() > MAX_REMOTE_MCP_BODY_BYTES {
         return Err("Remote MCP response exceeded the 512 KiB safety cap.".to_string());
@@ -113,7 +104,13 @@ async fn send_json_rpc_request(
             "Remote MCP origin mismatch: expected pinned origin '{allowed_origin}', got '{origin}'."
         ));
     }
-    let client = build_remote_client(timeout)?;
+    let client = build_pinned_http_client(
+        &validated_url,
+        allow_loopback,
+        timeout,
+        "Xyloraq-MCP-Client/1.0",
+    )
+    .await?;
     let body = json!({
         "jsonrpc": "2.0",
         "id": Uuid::new_v4().to_string(),
@@ -165,13 +162,12 @@ async fn send_json_rpc_request(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("application/json")
         .to_ascii_lowercase();
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|error| format!("Could not read remote MCP response body: {error}"))?;
-    if bytes.len() > MAX_REMOTE_MCP_BODY_BYTES {
-        return Err("Remote MCP response exceeded the 512 KiB safety cap.".to_string());
-    }
+    let bytes = read_body_bounded(
+        response,
+        MAX_REMOTE_MCP_BODY_BYTES,
+        "Remote MCP response body",
+    )
+    .await?;
     let text = String::from_utf8(bytes.to_vec())
         .map_err(|_| "Remote MCP response is not valid UTF-8.".to_string())?;
     let payload = extract_json_rpc_payload(&content_type, &text)?;
@@ -260,9 +256,12 @@ pub async fn save_remote_mcp_server(
         }
         format!("Could not save remote MCP endpoint metadata: {error}")
     })?;
-    tx.commit()
-        .await
-        .map_err(|error| format!("Could not commit remote MCP server: {error}"))?;
+    tx.commit().await.map_err(|error| {
+        if let Some(ref key) = credential_key {
+            let _ = credentials::remove_remote_mcp_token(key);
+        }
+        format!("Could not commit remote MCP server: {error}")
+    })?;
 
     Ok(RemoteMcpEndpointRecord {
         server_id,
@@ -464,6 +463,10 @@ pub async fn call_remote_mcp_tool(
         return Err("Remote MCP tool arguments must be a JSON object.".to_string());
     }
     let pool = database.pool().await?;
+    let tool_name = tool_name.trim();
+    if tool_name.is_empty() || tool_name.len() > 128 {
+        return Err("Remote MCP tool name must be 1 to 128 characters.".to_string());
+    }
     let row = sqlx::query_as::<_, (String, String, i64, Option<String>, i64, i64, Option<String>)>(
         "SELECT r.endpoint_url, r.allowed_origin, r.allow_loopback, r.credential_key, s.trusted, s.enabled, r.last_session_id
          FROM mcp_remote_endpoints r JOIN mcp_servers s ON s.id = r.server_id WHERE r.server_id = ?",
@@ -487,7 +490,35 @@ pub async fn call_remote_mcp_tool(
             "Remote MCP endpoint is not trusted and enabled; refusing tool call.".to_string(),
         );
     }
-    let (result, _) = send_json_rpc_request(
+    let tool_exists: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM mcp_tools WHERE server_id = ? AND tool_name = ?")
+            .bind(server_id.trim())
+            .bind(tool_name)
+            .fetch_one(pool)
+            .await
+            .map_err(|error| format!("Could not verify remote MCP tool catalog: {error}"))?;
+    if tool_exists != 1 {
+        return Err(format!(
+            "Tool '{tool_name}' is not in the synced catalog for this remote MCP server. Sync tools first."
+        ));
+    }
+    let now = now_ms();
+    let audit_id = Uuid::new_v4().to_string();
+    sqlx::query(
+        "INSERT INTO mcp_tool_approvals (id, server_id, tool_name, arguments_json, status, created_at, updated_at, started_at)
+         VALUES (?, ?, ?, ?, 'running', ?, ?, ?)",
+    )
+    .bind(&audit_id)
+    .bind(server_id.trim())
+    .bind(tool_name)
+    .bind(&arguments_json)
+    .bind(now)
+    .bind(now)
+    .bind(now)
+    .execute(pool)
+    .await
+    .map_err(|error| format!("Could not record remote MCP audit entry: {error}"))?;
+    let (result, _) = match send_json_rpc_request(
         &endpoint_url,
         &allowed_origin,
         allow_loopback == 1,
@@ -495,17 +526,60 @@ pub async fn call_remote_mcp_tool(
         session_id.as_deref(),
         REMOTE_MCP_CALL_TIMEOUT,
         "tools/call",
-        json!({ "name": tool_name.trim(), "arguments": arguments }),
+        json!({ "name": tool_name, "arguments": arguments }),
     )
-    .await?;
+    .await
+    {
+        Ok(res) => res,
+        Err(error) => {
+            let status = if error.starts_with("Remote MCP error:")
+                || error.starts_with("Remote MCP endpoint returned HTTP ")
+            {
+                "failed"
+            } else {
+                "unknown"
+            };
+            let finished = now_ms();
+            let _ = sqlx::query(
+                "UPDATE mcp_tool_approvals SET status = ?, error_message = ?, updated_at = ?, finished_at = ? WHERE id = ?",
+            )
+            .bind(status)
+            .bind(error.chars().take(1000).collect::<String>())
+            .bind(finished)
+            .bind(finished)
+            .bind(&audit_id)
+            .execute(pool)
+            .await;
+            return Err(error);
+        }
+    };
     let result_json = serde_json::to_string_pretty(&result)
         .map_err(|error| format!("Could not serialize remote MCP result: {error}"))?;
     if result_json.len() > MAX_REMOTE_MCP_BODY_BYTES {
+        let finished = now_ms();
+        let _ = sqlx::query(
+            "UPDATE mcp_tool_approvals SET status = 'failed', error_message = 'Remote MCP tool result exceeded the 512 KiB safety cap.', updated_at = ?, finished_at = ? WHERE id = ?",
+        )
+        .bind(finished)
+        .bind(finished)
+        .bind(&audit_id)
+        .execute(pool)
+        .await;
         return Err("Remote MCP tool result exceeded the 512 KiB safety cap.".to_string());
     }
+    let finished = now_ms();
+    let _ = sqlx::query(
+        "UPDATE mcp_tool_approvals SET status = 'succeeded', result_json = ?, updated_at = ?, finished_at = ? WHERE id = ?",
+    )
+    .bind(&result_json)
+    .bind(finished)
+    .bind(finished)
+    .bind(&audit_id)
+    .execute(pool)
+    .await;
     Ok(RemoteMcpToolCallResult {
         server_id: server_id.trim().to_string(),
-        tool_name: tool_name.trim().to_string(),
+        tool_name: tool_name.to_string(),
         result_json,
         untrusted_data: true,
     })
@@ -517,13 +591,15 @@ pub async fn remove_remote_mcp_server(
     server_id: String,
 ) -> Result<(), String> {
     let pool = database.pool().await?;
-    let credential_key: Option<String> =
-        sqlx::query_scalar("SELECT credential_key FROM mcp_remote_endpoints WHERE server_id = ?")
+    let remote_row: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT credential_key FROM mcp_remote_endpoints WHERE server_id = ?")
             .bind(server_id.trim())
             .fetch_optional(pool)
             .await
-            .map_err(|error| format!("Could not inspect remote MCP endpoint: {error}"))?
-            .flatten();
+            .map_err(|error| format!("Could not inspect remote MCP endpoint: {error}"))?;
+    let Some((credential_key,)) = remote_row else {
+        return Err("Remote MCP endpoint was not found.".to_string());
+    };
     if let Some(key) = credential_key.as_deref() {
         let _ = credentials::remove_remote_mcp_token(key);
     }

@@ -348,8 +348,50 @@ pub async fn create_agent_automation(
     )
     .await?;
 
-    let id = Uuid::new_v4().to_string();
     let now = now_ms();
+    if input.schedule_kind == "once" {
+        if let Some(scheduled) = input.next_run_at {
+            if scheduled < now.saturating_sub(60_000) {
+                return Err("One-time automation time cannot be in the past.".to_string());
+            }
+        }
+    }
+    if let Some(conv_id) = input
+        .conversation_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        let conv_ok: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM conversations WHERE id = ? AND (project_id IS NULL OR project_id = ?)",
+        )
+        .bind(conv_id)
+        .bind(input.project_id.trim())
+        .fetch_one(pool)
+        .await
+        .map_err(|error| format!("Could not verify conversation binding: {error}"))?;
+        if conv_ok != 1 {
+            return Err("Selected conversation was not found in this project.".to_string());
+        }
+    }
+    if let Some(src_id) = input
+        .source_task_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        let src_ok: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM agent_tasks WHERE id = ? AND project_id = ?")
+                .bind(src_id)
+                .bind(input.project_id.trim())
+                .fetch_one(pool)
+                .await
+                .map_err(|error| format!("Could not verify source task binding: {error}"))?;
+        if src_ok != 1 {
+            return Err("Selected source task was not found in this project.".to_string());
+        }
+    }
+    let id = Uuid::new_v4().to_string();
     let next_run_at = match input.schedule_kind.as_str() {
         "interval" => Some(
             input
@@ -651,6 +693,30 @@ pub async fn trigger_due_automations(
             .begin()
             .await
             .map_err(|error| format!("Could not start transaction: {error}"))?;
+        let (next_status, next_run_at) = match item.schedule_kind.as_str() {
+            "once" => ("completed", None),
+            "interval" => ("active", Some(now + item.interval_seconds * 1000)),
+            _ => ("active", None),
+        };
+        // Claim the automation atomically inside the transaction so concurrent
+        // triggers cannot queue duplicate tasks for the same run_count.
+        let claimed = sqlx::query(
+            "UPDATE agent_automations SET status = ?, next_run_at = ?, last_run_at = ?, last_error = NULL, run_count = run_count + 1, updated_at = ? WHERE id = ? AND status = 'active' AND run_count = ?",
+        )
+        .bind(next_status)
+        .bind(next_run_at)
+        .bind(now)
+        .bind(now)
+        .bind(&item.id)
+        .bind(item.run_count)
+        .execute(&mut *tx)
+        .await
+        .map_err(|error| format!("Could not claim automation schedule: {error}"))?;
+        if claimed.rows_affected() != 1 {
+            let _ = tx.rollback().await;
+            report.skipped += 1;
+            continue;
+        }
         // Create a durable queued Agent task bound to the EXACT same scope.
         // No permission widening or silent execution without explicit task policy.
         sqlx::query(
@@ -669,6 +735,13 @@ pub async fn trigger_due_automations(
         .await
         .map_err(|error| format!("Could not queue automated Agent task: {error}"))?;
 
+        sqlx::query("UPDATE agent_automations SET last_task_id = ? WHERE id = ?")
+            .bind(&task_id)
+            .bind(&item.id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|error| format!("Could not link automated Agent task: {error}"))?;
+
         sqlx::query(
             "INSERT INTO agent_automation_runs (id, automation_id, task_id, status, message, triggered_at, finished_at)
              VALUES (?, ?, ?, 'queued', ?, ?, NULL)",
@@ -681,24 +754,6 @@ pub async fn trigger_due_automations(
         .execute(&mut *tx)
         .await
         .map_err(|error| format!("Could not record automation run: {error}"))?;
-
-        let (next_status, next_run_at) = match item.schedule_kind.as_str() {
-            "once" => ("completed", None),
-            "interval" => ("active", Some(now + item.interval_seconds * 1000)),
-            _ => ("active", None),
-        };
-        sqlx::query(
-            "UPDATE agent_automations SET status = ?, next_run_at = ?, last_run_at = ?, last_task_id = ?, last_error = NULL, run_count = run_count + 1, updated_at = ? WHERE id = ?",
-        )
-        .bind(next_status)
-        .bind(next_run_at)
-        .bind(now)
-        .bind(&task_id)
-        .bind(now)
-        .bind(&item.id)
-        .execute(&mut *tx)
-        .await
-        .map_err(|error| format!("Could not advance automation schedule: {error}"))?;
 
         sqlx::query(
             "INSERT INTO agent_notifications (id, task_id, automation_id, kind, title, body, read_at, dismissed_at, created_at)

@@ -806,7 +806,7 @@ async fn server_records(
         tool_count: i64,
     }
     let rows = sqlx::query_as::<_, ServerListRow>(
-        "SELECT s.id, s.name, s.transport, s.command, s.args_json, s.working_directory, s.env_keys_json, s.enabled, s.trusted, s.created_at, s.updated_at, count(t.id) AS tool_count FROM mcp_servers s LEFT JOIN mcp_tools t ON t.server_id = s.id GROUP BY s.id ORDER BY s.updated_at DESC",
+        "SELECT s.id, s.name, s.transport, s.command, s.args_json, s.working_directory, s.env_keys_json, s.enabled, s.trusted, s.created_at, s.updated_at, count(t.id) AS tool_count FROM mcp_servers s LEFT JOIN mcp_tools t ON t.server_id = s.id WHERE NOT EXISTS (SELECT 1 FROM mcp_remote_endpoints r WHERE r.server_id = s.id) GROUP BY s.id ORDER BY s.updated_at DESC",
     )
     .fetch_all(pool)
     .await
@@ -957,6 +957,16 @@ pub async fn connect_mcp_server(
             let _lifecycle_guard = lifecycle.lock().await;
             state.ensure_active()?;
             let row = load_server(&database, &server_id).await?;
+            let is_remote: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM mcp_remote_endpoints WHERE server_id = ?",
+            )
+            .bind(&server_id)
+            .fetch_one(database.pool().await?)
+            .await
+            .map_err(|error| format!("Could not inspect MCP transport metadata: {error}"))?;
+            if is_remote > 0 {
+                return Err("This is a remote Streamable HTTP MCP endpoint. Manage it in the Remote MCP section instead of launching it as a local stdio process.".to_string());
+            }
             if row.transport != "stdio" {
                 return Err("This build supports local MCP stdio servers only.".to_string());
             }
@@ -1303,6 +1313,16 @@ pub async fn remove_mcp_server(
                 credentials::remove_mcp_environment_value(&server_id, &key)?;
             }
             let pool = database.pool().await?;
+            let remote_key: Option<Option<String>> = sqlx::query_scalar(
+                "SELECT credential_key FROM mcp_remote_endpoints WHERE server_id = ?",
+            )
+            .bind(&server_id)
+            .fetch_optional(pool)
+            .await
+            .map_err(|error| format!("Could not inspect remote MCP credential link: {error}"))?;
+            if let Some(Some(key)) = remote_key {
+                let _ = credentials::remove_remote_mcp_token(&key);
+            }
             sqlx::query("DELETE FROM mcp_servers WHERE id = ?")
                 .bind(server_id)
                 .execute(pool)

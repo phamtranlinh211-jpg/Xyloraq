@@ -76,7 +76,44 @@ pub struct RegisterPluginManifestInput {
     pub capabilities: Vec<String>,
 }
 
+fn is_reserved_windows_device_name(name: &str) -> bool {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or(name)
+        .trim()
+        .to_ascii_uppercase();
+    matches!(
+        stem.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    )
+}
+
 fn is_safe_flat_asset_name(name: &str) -> bool {
+    if is_reserved_windows_device_name(name) {
+        return false;
+    }
     let path = Path::new(name);
     let components: Vec<_> = path.components().collect();
     if components.len() != 1 || !matches!(components[0], Component::Normal(_)) {
@@ -98,6 +135,9 @@ pub async fn scan_skill_assets(
     database: State<'_, DatabaseState>,
     skill_id: String,
 ) -> Result<Vec<SkillAssetRecord>, String> {
+    if skill_id.trim().is_empty() {
+        return Err("Skill ID is required.".to_string());
+    }
     let pool = database.pool().await?;
     let source_path: Option<String> =
         sqlx::query_scalar("SELECT source_path FROM skills WHERE id = ?")
@@ -313,6 +353,9 @@ pub async fn set_plugin_trust(
     trusted: bool,
     enabled: bool,
 ) -> Result<(), String> {
+    if plugin_id.trim().is_empty() {
+        return Err("Plugin ID is required.".to_string());
+    }
     if enabled && !trusted {
         return Err("A plugin must be explicitly trusted before it can be enabled.".to_string());
     }
@@ -338,6 +381,9 @@ pub async fn remove_plugin_manifest(
     database: State<'_, DatabaseState>,
     plugin_id: String,
 ) -> Result<(), String> {
+    if plugin_id.trim().is_empty() {
+        return Err("Plugin ID is required.".to_string());
+    }
     let pool = database.pool().await?;
     sqlx::query("DELETE FROM plugin_manifests WHERE id = ?")
         .bind(plugin_id.trim())
@@ -345,4 +391,21 @@ pub async fn remove_plugin_manifest(
         .await
         .map_err(|error| format!("Could not remove plugin manifest: {error}"))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_flat_asset_names_and_rejects_windows_device_names() {
+        assert!(is_safe_flat_asset_name("diagram.png"));
+        assert!(is_safe_flat_asset_name("README.md"));
+        assert!(!is_safe_flat_asset_name("../secret.txt"));
+        assert!(!is_safe_flat_asset_name("sub/icon.svg"));
+        assert!(!is_safe_flat_asset_name("run.ps1"));
+        assert!(!is_safe_flat_asset_name("CON.txt"));
+        assert!(!is_safe_flat_asset_name("nul.md"));
+        assert!(!is_safe_flat_asset_name("COM1.json"));
+    }
 }

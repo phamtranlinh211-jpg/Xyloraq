@@ -25,22 +25,28 @@ function validate(source) {
   check(
     source.browser.includes("Policy::none()")
       && source.browser.includes("is_blocked_private_or_metadata_ip")
+      && source.browser.includes("build_pinned_http_client")
+      && source.browser.includes("to_socket_addrs")
+      && source.browser.includes("resolve_to_addrs")
+      && source.browser.includes("read_body_bounded")
       && source.browser.includes("Refused HTTPS-to-HTTP downgrade redirect")
       && source.browser.includes("MAX_BROWSER_BODY_BYTES")
       && source.browser.includes("untrusted_content: true")
       && !source.browser.includes("std::process::Command"),
-    "Integrated browser must block SSRF/downgrade redirects, cap bodies, mark content untrusted, and avoid process execution.",
+    "Integrated browser must block SSRF/DNS-rebinding/downgrade redirects, stream-cap bodies, mark content untrusted, and avoid process execution.",
   );
 
   // Remote MCP safety
   check(
     source.remoteMcp.includes("if origin != allowed_origin")
-      && source.remoteMcp.includes("Policy::none()")
+      && source.remoteMcp.includes("build_pinned_http_client")
+      && source.remoteMcp.includes("read_body_bounded")
       && source.remoteMcp.includes("get_remote_mcp_token_optional")
       && source.remoteMcp.includes("if trusted != 1 || enabled != 1")
       && source.remoteMcp.includes("if !approved")
+      && source.remoteMcp.includes("INSERT INTO mcp_tool_approvals")
       && source.remoteMcp.includes("untrusted_data: true"),
-    "Remote MCP must pin origin, block redirects, read tokens from OS keyring, require trust+enabled, require approval, and mark results untrusted.",
+    "Remote MCP must pin origin/DNS, stream-cap bodies, read tokens from OS keyring, require trust+enabled, require approval, audit calls in SQLite, and mark results untrusted.",
   );
 
   // Credentials OS keyring
@@ -54,12 +60,13 @@ function validate(source) {
   // Plugins and Skill assets
   check(
     source.plugins.includes("is_safe_flat_asset_name")
+      && source.plugins.includes("is_reserved_windows_device_name")
       && source.plugins.includes("file_type().is_symlink()")
       && source.plugins.includes("ALLOWED_PLUGIN_CAPABILITIES")
       && source.plugins.includes("if enabled && !trusted")
       && source.plugins.includes("trusted: false,\n        enabled: false")
       && !source.plugins.includes("Command::new"),
-    "Plugins and Skill assets must reject symlinks/traversal, restrict capabilities, start untrusted/disabled, and never execute scripts.",
+    "Plugins and Skill assets must reject symlinks/traversal/reserved Windows names, restrict capabilities, start untrusted/disabled, and never execute scripts.",
   );
 
   // Storage schema version check
