@@ -1,7 +1,7 @@
 //! Task-owned Git worktrees for isolated Agent editing.
 //!
-//! Worktrees are stored under the repository's common Git directory, never
-//! inside the user's project tree. Task IDs are validated before being used
+//! Worktrees are stored in a hashed sibling directory outside the project and
+//! Git metadata. Task IDs are validated before being used
 //! in paths or branch names. This module does not merge or delete user work.
 use serde::Serialize;
 use std::{
@@ -168,7 +168,7 @@ pub(crate) fn git_worktree_status(
         return Err("Task worktree escaped its managed directory.".into());
     }
     let status = git_text(&path, &["status", "--short", "--branch"])?;
-    let diff_stat = git_text(&path, &["diff", "--stat"])?;
+    let diff_stat = git_text(&path, &["diff", "--stat", "HEAD", "--"])?;
     let branch = git_text(&path, &["branch", "--show-current"])?;
     let branches = git_text(&path, &["for-each-ref", "--format=%(refname:short)", "refs/heads"])?
         .lines().filter(|line| !line.trim().is_empty()).map(str::to_string).collect::<Vec<_>>();
