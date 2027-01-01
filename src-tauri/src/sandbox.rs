@@ -428,21 +428,17 @@ Start-Process -FilePath (Join-Path $env:WINDIR 'System32\shutdown.exe') -Argumen
             stop_sandbox(&child);
             break None;
         }
-        let child_status = match child.lock() {
-            Ok(mut child) => match child.try_wait() {
-                Ok(status) => status,
-                Err(error) => {
-                    drop(child);
-                    stop_sandbox(&child);
-                    unregister_task_sandbox(task_id, &child);
-                    let _ = fs::remove_dir_all(&session);
-                    return Err(format!("Could not monitor Windows Sandbox: {error}"));
-                }
-            },
-            Err(_) => {
+        let poll_result = child.lock()
+            .map_err(|_| "Sandbox process handle is unavailable.".to_string())
+            .and_then(|mut process| process.try_wait()
+                .map_err(|error| format!("Could not monitor Windows Sandbox: {error}")));
+        let child_status = match poll_result {
+            Ok(status) => status,
+            Err(error) => {
+                stop_sandbox(&child);
                 unregister_task_sandbox(task_id, &child);
                 let _ = fs::remove_dir_all(&session);
-                return Err("Sandbox process handle is unavailable.".to_string());
+                return Err(error);
             }
         };
         if let Some(status) = child_status {
