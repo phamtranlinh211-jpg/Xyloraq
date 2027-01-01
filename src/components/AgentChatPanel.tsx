@@ -146,6 +146,7 @@ function hasLostTerminalSession(detail: AgentTaskDetail | null): boolean {
 
 interface AgentChatPanelProps {
   taskId: string | null;
+  projectRootPath?: string | null;
   runtimeReady: boolean;
   models: AiModel[];
   selectedModel: string;
@@ -154,7 +155,7 @@ interface AgentChatPanelProps {
   onFollowUp: () => void;
 }
 
-export default function AgentChatPanel({ taskId, runtimeReady, models, selectedModel, disabled, onToast, onFollowUp }: AgentChatPanelProps) {
+export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, models, selectedModel, disabled, onToast, onFollowUp }: AgentChatPanelProps) {
   const [detail, setDetail] = useState<AgentTaskDetail | null>(null);
   const [run, setRun] = useState<AgentRunSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -170,10 +171,11 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [aiFocus, setAiFocus] = useState<{ name: string; controlType: string; left: number; top: number; right: number; bottom: number } | null>(null);
   const [screenScanConsent, setScreenScanConsent] = useState(false);
   const [terminalOutput, setTerminalOutput] = useState("");
-  const [gitRepositoryPath, setGitRepositoryPath] = useState("");
+  const [gitRepositoryPath, setGitRepositoryPath] = useState(projectRootPath ?? "");
   const [gitWorktree, setGitWorktree] = useState<{ path: string; branch: string; branches: string[]; status: string; diffStat: string; aheadBehind: { behind: number; ahead: number } | null } | null>(null);
   const [gitWorktreeDiff, setGitWorktreeDiff] = useState("");
   const [gitBusy, setGitBusy] = useState(false);
+  useEffect(() => { if (projectRootPath) setGitRepositoryPath(projectRootPath); }, [projectRootPath]);
   const [vmExecutablePath, setVmExecutablePath] = useState("");
   const [vmDiskImagePath, setVmDiskImagePath] = useState("");
   const [vmFirmwarePath, setVmFirmwarePath] = useState("");
