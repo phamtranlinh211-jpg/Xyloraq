@@ -34,8 +34,8 @@ const MAX_SEARCH_FILES: usize = 400;
 const MAX_SEARCH_RESULTS: usize = 100;
 const MAX_SEARCH_DEPTH: usize = 8;
 
-// Large per-run guardrail; long goals must not stop after a handful of model/tool turns.
-// User-configurable action/token/time/cost budgets are implemented in the next P2 increment.
+// Absolute safety ceiling for user-configurable per-run action budgets. The former
+// five-turn schema limit is migrated to this ceiling; zero time budget means unlimited.
 const MAX_AGENT_ACTIONS_PER_RUN: i64 = 10_000;
 
 #[derive(Clone, Default)]
