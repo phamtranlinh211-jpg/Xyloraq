@@ -2832,18 +2832,6 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
                 "requiresApproval": true,
                 "inputSchema": {"type":"object","properties":{"command":{"type":"string","minLength":1,"maxLength":8192},"timeoutSeconds":{"type":"integer","minimum":1,"maximum":120}},"required":["command"],"additionalProperties":false}
             }));
-            tools.push(json!({
-                "name": "terminal.create_session",
-                "description": "Start or reuse a task-scoped interactive PowerShell PTY rooted in the project directory. Always requires explicit user approval.",
-                "requiresApproval": true,
-                "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
-            }));
-            tools.push(json!({
-                "name": "terminal.write_input",
-                "description": "Send command text or interactive input to this Agent task's PTY. Always requires explicit user approval; do not send commands that were not shown in the approval card.",
-                "requiresApproval": true,
-                "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80},"data":{"type":"string","minLength":1,"maxLength":32768}},"required":["sessionId","data"],"additionalProperties":false}
-            }));
         }
         tools.push(json!({
             "name": "workspace.create_directory",
