@@ -306,3 +306,192 @@ pub(crate) async fn ensure_dependencies_completed(
     }
     Err(format!("This Agent task is waiting for prerequisite child tasks to complete: {titles}."))
 }
+
+
+fn budget_price(value: Option<&str>) -> Option<f64> {
+    value.and_then(|raw| raw.trim().parse::<f64>().ok())
+        .filter(|price| price.is_finite() && *price >= 0.0 && *price <= 10.0)
+}
+
+pub(crate) async fn reserve_shared_agent_budget(
+    pool: &sqlx::SqlitePool,
+    run_id: &str,
+    estimated_input_tokens: i64,
+    reserved_output_tokens: i64,
+) -> Result<bool, String> {
+    let run = sqlx::query_as::<_, (String, Option<String>, Option<String>)>(
+        "SELECT task_id, prompt_price_per_token, completion_price_per_token FROM agent_runs WHERE id = ? AND status = 'running'",
+    )
+    .bind(run_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| error.to_string())?
+    .ok_or_else(|| "The Agent run is no longer active; shared budget reservation was refused.".to_string())?;
+    let root_task_id: Option<String> = sqlx::query_scalar(
+        "WITH RECURSIVE ancestors(id, parent_task_id) AS (SELECT id, parent_task_id FROM agent_tasks WHERE id = ? UNION ALL SELECT p.id, p.parent_task_id FROM agent_tasks p JOIN ancestors a ON a.parent_task_id = p.id) SELECT id FROM ancestors WHERE parent_task_id IS NULL LIMIT 1",
+    )
+    .bind(&run.0)
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| error.to_string())?;
+    let Some(root_task_id) = root_task_id else {
+        return Err("The Agent task hierarchy is missing; shared budget reservation was refused.".into());
+    };
+    let is_child: bool = sqlx::query_scalar(
+        "SELECT parent_task_id IS NOT NULL FROM agent_tasks WHERE id = ?",
+    )
+    .bind(&run.0)
+    .fetch_one(pool)
+    .await
+    .map_err(|error| error.to_string())?;
+    let budget = sqlx::query_as::<_, (i64, i64)>(
+        "SELECT max_tokens, max_cost_microusd FROM agent_task_shared_budgets WHERE root_task_id = ?",
+    )
+    .bind(&root_task_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| error.to_string())?;
+    let Some((max_tokens, max_cost)) = budget else {
+        if is_child {
+            return Err("The parent Agent has not established a shared budget yet. Start the parent run first; child execution is blocked until shared limits exist.".into());
+        }
+        return Ok(false);
+    };
+
+    let input_tokens = estimated_input_tokens.max(0);
+    let output_tokens = reserved_output_tokens.max(0);
+    let reserved_tokens = input_tokens.saturating_add(output_tokens);
+    let estimated_cost = match (
+        budget_price(run.1.as_deref()),
+        budget_price(run.2.as_deref()),
+    ) {
+        (Some(input_rate), Some(output_rate)) => {
+            let usd = input_tokens as f64 * input_rate + output_tokens as f64 * output_rate;
+            Some((usd * 1_000_000.0).ceil().clamp(0.0, i64::MAX as f64) as i64)
+        }
+        _ => None,
+    };
+    if max_cost > 0 && estimated_cost.is_none() {
+        return Err("The shared parent/child cost ceiling cannot be reserved because model pricing is unavailable.".into());
+    }
+    let reserved_cost = estimated_cost.unwrap_or(0);
+    let mut tx = pool.begin().await.map_err(|error| error.to_string())?;
+    let now = now_ms();
+    let update = sqlx::query(
+        "UPDATE agent_task_shared_budgets SET reserved_tokens = reserved_tokens + ?, reserved_cost_microusd = reserved_cost_microusd + ?, updated_at = ? WHERE root_task_id = ? AND (max_tokens = 0 OR used_tokens + reserved_tokens + ? <= max_tokens) AND (max_cost_microusd = 0 OR used_cost_microusd + reserved_cost_microusd + ? <= max_cost_microusd)",
+    )
+    .bind(reserved_tokens)
+    .bind(reserved_cost)
+    .bind(now)
+    .bind(&root_task_id)
+    .bind(reserved_tokens)
+    .bind(reserved_cost)
+    .execute(&mut *tx)
+    .await
+    .map_err(|error| error.to_string())?;
+    if update.rows_affected() != 1 {
+        tx.rollback().await.map_err(|error| error.to_string())?;
+        return Err("The shared parent/child token or cost budget has insufficient unreserved capacity. No provider request was started.".into());
+    }
+    let reservation_id = Uuid::new_v4().to_string();
+    sqlx::query(
+        "INSERT INTO agent_task_budget_reservations (id, root_task_id, run_id, reserved_tokens, reserved_cost_microusd, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)",
+    )
+    .bind(reservation_id)
+    .bind(root_task_id)
+    .bind(run_id)
+    .bind(reserved_tokens)
+    .bind(reserved_cost)
+    .bind(now)
+    .bind(now)
+    .execute(&mut *tx)
+    .await
+    .map_err(|error| error.to_string())?;
+    tx.commit().await.map_err(|error| error.to_string())?;
+    Ok(true)
+}
+
+pub(crate) async fn settle_latest_shared_agent_budget(
+    pool: &sqlx::SqlitePool,
+    run_id: &str,
+    actual_tokens: i64,
+    actual_cost_microusd: Option<i64>,
+) -> Result<(), String> {
+    let mut tx = pool.begin().await.map_err(|error| error.to_string())?;
+    let reservation = sqlx::query_as::<_, (String, String, i64, i64, i64, i64)>(
+        "SELECT id, root_task_id, reserved_tokens, reserved_cost_microusd, b.max_tokens, b.max_cost_microusd FROM agent_task_budget_reservations r JOIN agent_task_shared_budgets b ON b.root_task_id = r.root_task_id WHERE r.run_id = ? AND r.status = 'pending' ORDER BY r.created_at DESC LIMIT 1",
+    )
+    .bind(run_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|error| error.to_string())?;
+    let Some((reservation_id, root_task_id, reserved_tokens, reserved_cost, max_tokens, max_cost)) = reservation else {
+        tx.commit().await.map_err(|error| error.to_string())?;
+        return Ok(());
+    };
+    if max_cost > 0 && actual_cost_microusd.is_none() {
+        tx.rollback().await.map_err(|error| error.to_string())?;
+        return Err("The shared cost budget cannot be settled because actual or priced usage is unavailable; no tool action was executed.".into());
+    }
+    let tokens = actual_tokens.max(0);
+    let cost = actual_cost_microusd.unwrap_or(0).max(0);
+    let update = sqlx::query(
+        "UPDATE agent_task_shared_budgets SET reserved_tokens = MAX(0, reserved_tokens - ?), reserved_cost_microusd = MAX(0, reserved_cost_microusd - ?), used_tokens = used_tokens + ?, used_cost_microusd = used_cost_microusd + ?, updated_at = ? WHERE root_task_id = ?",
+    )
+    .bind(reserved_tokens)
+    .bind(reserved_cost)
+    .bind(tokens)
+    .bind(cost)
+    .bind(now_ms())
+    .bind(&root_task_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|error| error.to_string())?;
+    if update.rows_affected() != 1 {
+        return Err("The shared budget disappeared while settling provider usage.".into());
+    }
+    sqlx::query("UPDATE agent_task_budget_reservations SET status = 'settled', updated_at = ? WHERE id = ? AND status = 'pending'")
+        .bind(now_ms())
+        .bind(&reservation_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|error| error.to_string())?;
+    tx.commit().await.map_err(|error| error.to_string())?;
+    if max_tokens > 0 {
+        let used: i64 = sqlx::query_scalar("SELECT used_tokens FROM agent_task_shared_budgets WHERE root_task_id = ?")
+            .bind(root_task_id).fetch_one(pool).await.map_err(|error| error.to_string())?;
+        if used > max_tokens {
+            return Err(format!("The shared parent/child token budget was exceeded ({used}/{max_tokens}). No further tool action was executed."));
+        }
+    }
+    if max_cost > 0 {
+        let used: i64 = sqlx::query_scalar("SELECT used_cost_microusd FROM agent_task_shared_budgets WHERE root_task_id = ?")
+            .bind(root_task_id).fetch_one(pool).await.map_err(|error| error.to_string())?;
+        if used > max_cost {
+            return Err(format!("The shared parent/child cost budget was exceeded ({used}/{max_cost} micro-USD). No further tool action was executed."));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) async fn release_latest_shared_agent_budget(
+    pool: &sqlx::SqlitePool,
+    run_id: &str,
+) -> Result<(), String> {
+    let mut tx = pool.begin().await.map_err(|error| error.to_string())?;
+    let reservation = sqlx::query_as::<_, (String, String, i64, i64)>(
+        "SELECT id, root_task_id, reserved_tokens, reserved_cost_microusd FROM agent_task_budget_reservations WHERE run_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(run_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|error| error.to_string())?;
+    if let Some((id, root_task_id, tokens, cost)) = reservation {
+        sqlx::query("UPDATE agent_task_shared_budgets SET reserved_tokens = MAX(0, reserved_tokens - ?), reserved_cost_microusd = MAX(0, reserved_cost_microusd - ?), updated_at = ? WHERE root_task_id = ?")
+            .bind(tokens).bind(cost).bind(now_ms()).bind(root_task_id)
+            .execute(&mut *tx).await.map_err(|error| error.to_string())?;
+        sqlx::query("UPDATE agent_task_budget_reservations SET status = 'released', updated_at = ? WHERE id = ? AND status = 'pending'")
+            .bind(now_ms()).bind(id).execute(&mut *tx).await.map_err(|error| error.to_string())?;
+    }
+    tx.commit().await.map_err(|error| error.to_string())
+}
