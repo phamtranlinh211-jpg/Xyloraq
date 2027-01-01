@@ -707,7 +707,7 @@ pub(crate) fn run_agent_terminal_command(
     }
     #[cfg(not(windows))]
     {
-        let _ = (current_root, command, timeout_seconds);
+        let _ = (current_root, command, timeout_seconds, task_id);
         Err("Agent terminal command execution is currently supported only on Windows.".to_string())
     }
 }
