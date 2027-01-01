@@ -940,7 +940,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   }
 
   async function sendPersistentTerminalInput() {
-    if (!taskId || !terminalActiveRunId || !terminalInput.trim()) return;
+    if (!taskId || !terminalActiveRunId || terminalInput.length > 8_190) return;
+    // An empty submission is a real Enter keypress for interactive prompts.
     const data = terminalInput.endsWith("\n") ? terminalInput : terminalInput + "\r\n";
     try {
       await invokeTyped(invoke, "sandbox_terminal_input", {
@@ -1433,7 +1434,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
             <small>{terminalCurrentDirectory || "Resolving task workspace…"}</small>
             {terminalActiveRunId && <small>Running: {terminalActiveCommand}</small>}
             <pre>{terminalLiveOutput || (terminalActiveRunId ? "Waiting for process output…" : "Persistent Sandbox terminal is idle.")}</pre>
-            {terminalActiveRunId && <div className="agent-chat-isolated-vm-actions"><textarea value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} rows={2} maxLength={8192} placeholder="Send stdin to the active process…" /><button type="button" disabled={!terminalInput.trim()} onClick={() => void sendPersistentTerminalInput()}>Send input</button></div>}
+            {terminalActiveRunId && <div className="agent-chat-isolated-vm-actions"><textarea aria-label="Input for active Sandbox process" value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} rows={2} maxLength={8190} placeholder="Send stdin to the active process…" /><button type="button" onClick={() => void sendPersistentTerminalInput()}>Send input / Enter</button></div>}
           </div>}
           {terminalRuns.length > 0 && <><div className="agent-chat-terminal-tabs" role="tablist" aria-label="Terminal run history">{terminalRuns.map((item, index) => <button key={item.id} type="button" role="tab" aria-selected={activeTerminalRun === item.id} onClick={() => setActiveTerminalRun(item.id)}>Run {index + 1}</button>)}</div>{terminalRuns.filter((item) => item.id === activeTerminalRun).map((item) => <div key={item.id} className="agent-chat-terminal-stream"><strong>{item.command} · {item.status}</strong><pre>{item.output || "(no output)"}</pre></div>)}</>}
         </section>
