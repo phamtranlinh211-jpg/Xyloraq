@@ -61,6 +61,9 @@ fn git_text(repository: &Path, args: &[&str]) -> Result<String, String> {
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
+    if output.stdout.len() > 1024 * 1024 {
+        return Err("Git metadata output exceeds the 1 MiB safety limit.".into());
+    }
     String::from_utf8(output.stdout)
         .map(|value| value.trim().to_string())
         .map_err(|_| "Git returned non-UTF-8 output.".into())
@@ -171,7 +174,7 @@ pub(crate) fn git_worktree_status(
     let diff_stat = git_text(&path, &["diff", "--stat", "HEAD", "--"])?;
     let branch = git_text(&path, &["branch", "--show-current"])?;
     let branches = git_text(&path, &["for-each-ref", "--format=%(refname:short)", "refs/heads"])?
-        .lines().filter(|line| !line.trim().is_empty()).map(str::to_string).collect::<Vec<_>>();
+        .lines().filter(|line| !line.trim().is_empty()).take(500).map(str::to_string).collect::<Vec<_>>();
     let ahead_behind = git_text(&path, &["rev-list", "--left-right", "--count", "@{upstream}...HEAD"])
         .ok().and_then(|value| {
             let mut counts = value.split_whitespace();
