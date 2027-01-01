@@ -2705,7 +2705,7 @@ async fn propose_project_tool_with_pool(
     }
     let task = load_task_record(pool, task_id).await?;
     let status_allowed = if allow_planning {
-        task.status == "planning"
+        matches!(task.status.as_str(), "planning" | "running")
     } else {
         matches!(task.status.as_str(), "queued" | "ready" | "running")
     };
@@ -3310,7 +3310,7 @@ async fn propose_project_tool_with_pool(
     }
 
     let task_update = if allow_planning {
-        sqlx::query("UPDATE agent_tasks SET status = ?, started_at = COALESCE(started_at, ?), updated_at = ? WHERE id = ? AND status = 'planning'")
+        sqlx::query("UPDATE agent_tasks SET status = ?, started_at = COALESCE(started_at, ?), updated_at = ? WHERE id = ? AND status IN ('planning', 'running')")
             .bind(task_status).bind(now).bind(now).bind(task_id).execute(&mut *transaction).await.map_err(db_error)?
     } else {
         sqlx::query("UPDATE agent_tasks SET status = ?, started_at = COALESCE(started_at, ?), updated_at = ? WHERE id = ? AND status IN ('queued', 'ready', 'running')")
