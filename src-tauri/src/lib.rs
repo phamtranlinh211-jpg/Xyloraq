@@ -315,6 +315,8 @@ async fn start_agent_run(
     provider: String,
     account_id: String,
     model: String,
+    max_actions: i64,
+    max_duration_ms: i64,
 ) -> Result<agent::AgentRunStartResult, String> {
     let run_id = Uuid::new_v4().to_string();
     let started_at = Instant::now();
@@ -339,6 +341,8 @@ async fn start_agent_run(
         &provider,
         &account_id,
         &model,
+        max_actions,
+        max_duration_ms,
     )
     .await
     {
@@ -391,7 +395,7 @@ async fn start_agent_run(
     Ok(agent::AgentRunStartResult {
         run_id,
         task_id,
-        max_actions: 10_000,
+        max_actions,
         status: "running".to_string(),
     })
 }
