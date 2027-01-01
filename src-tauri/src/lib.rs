@@ -391,7 +391,7 @@ async fn start_agent_run(
     Ok(agent::AgentRunStartResult {
         run_id,
         task_id,
-        max_actions: 5,
+        max_actions: 10_000,
         status: "running".to_string(),
     })
 }
