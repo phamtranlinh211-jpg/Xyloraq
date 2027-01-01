@@ -219,21 +219,21 @@ fn begin_task_sandbox(task_id: Option<&str>) -> Result<(), String> {
     if task_id.trim().is_empty() || task_id.len() > 80 {
         return Err("Invalid Agent task ID for sandbox process tracking.".to_string());
     }
-    if ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
-        .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?
-        .contains_key(task_id)
-    {
-        return Err("This Agent task already owns an active Windows Sandbox session.".into());
+    let mut cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()))
+        .lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?;
+    let mut starting = STARTING_SANDBOXES.get_or_init(|| Mutex::new(HashSet::new()))
+        .lock().map_err(|_| "Sandbox startup registry is unavailable.".to_string())?;
+    let active = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?;
+    if active.contains_key(task_id) || starting.contains(task_id) {
+        return Err("This Agent task already owns an active or starting Windows Sandbox session.".into());
     }
-    let cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()));
-    let mut cancelled = cancelled.lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?;
     if cancelled.remove(task_id) {
         return Err("The Agent task was stopped before its sandbox command could start.".to_string());
     }
-    STARTING_SANDBOXES.get_or_init(|| Mutex::new(HashSet::new()))
-        .lock().map_err(|_| "Sandbox startup registry is unavailable.".to_string())?
-        .insert(task_id.to_string());
+    starting.insert(task_id.to_string());
     Ok(())
+}
 }
 
 #[cfg(windows)]
