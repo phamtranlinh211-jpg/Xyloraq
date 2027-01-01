@@ -157,11 +157,13 @@ Exit criteria:
 - No guest content or file reaches the host except through an explicit transfer action.
 
 P4 implementation progress (not complete):
-- QEMU supports explicit persistent QCOW2 writes; snapshot/discard remains the safe default and the Chat panel now exposes the opt-in with a warning.
-- QMP pause/resume is registered and surfaced in the Agent Chat VM controls; the panel reports QMP run state separately from guest OS readiness.
-- Agent guest click/scroll/type/key tools route through task-scoped QEMU observations and refreshed guest previews; host input remains fail-closed.
-- Still open: guided QEMU/WHPX and guest image setup, actual guest OS readiness/boot health, Unicode/key chords, clipboard/explicit transfer, VM crash recovery and durable guest configuration. ASCII-only text remains a known limitation.
-- The QEMU status response explicitly reports guestOsReady=false; a running VM process is not misrepresented as a booted guest desktop.
+- QEMU supports explicit persistent QCOW2 writes; snapshot/discard remains the safe default and Chat exposes the opt-in.
+- Added bounded QCOW2 disk creation through the matching qemu-img binary without overwriting existing files; setup accepts an optional read-only installer ISO and boots from it.
+- QMP pause/resume is registered and surfaced in Agent Chat. QMP process run state is reported separately from guest OS readiness.
+- Agent guest click/scroll/type/key tools use task-scoped, single-use observations and refreshed guest previews; added a bounded allowlist of modifier key chords. Physical host input remains fail-closed.
+- Chat polls QEMU process health and reports unexpected process exit; it does not automatically restart a possibly damaged guest.
+- Still open: actual guest OS readiness detection/guest-agent handshake, Unicode text input, explicit clipboard/file exchange, durable guest configuration and safe crash recovery. ASCII-only text remains a known limitation.
+- No end-to-end guest boot or host-input independence claim until Windows runtime acceptance.
 
 ### P5 — Developer Workspace
 
@@ -181,10 +183,12 @@ Exit criteria:
 - Parallel tasks do not write into the same working tree by default.
 
 P5 implementation progress (not complete):
-- Added a native task-owned Git worktree service under the repository's common Git metadata directory, outside the user project tree.
-- Exposed create/status/diff/remove through Tauri and typed frontend contracts. Task IDs are strictly validated; canonical managed paths are checked; dirty worktrees cannot be removed without an explicit force argument (the Chat panel uses safe non-force removal).
-- Agent Chat now has task worktree controls: create, refresh status/diff, inspect branch inventory and upstream ahead/behind metadata, review bounded unstaged diff, and remove a clean worktree.
-- Still open: bind the selected project folder automatically instead of asking for a repository path, file explorer/editor/preview, branch checkout/merge and conflict review UI, multiple task-owned terminal tabs/process lifecycle, build/run/local preview, artifact review and automatic worktree creation/cleanup tied to Agent lifecycle.
+- Native task-owned Git worktrees are created in a hashed sibling directory outside both the project tree and Git metadata; task IDs and canonical paths are validated.
+- Tauri commands expose create/status/diff/remove, safe local branch checkout and non-mutating merge-tree conflict preview. Dirty worktrees are not removed by the Chat UI.
+- Agent Chat now exposes selected-project file browsing, bounded UTF-8 file preview/editing, hash-guarded save proposals requiring explicit approval, task Git status/branch/diff review and merge preview.
+- Git diff preserves exact whitespace and includes staged changes; output is bounded. Worktree status includes branch inventory and upstream divergence.
+- Added per-task Sandbox command history tabs for bounded PowerShell runs; higher-risk commands are routed through explicit approval.
+- Still open: redirect Agent's actual read/write tool root into the task worktree and persist/clean up that binding with task lifecycle; interactive terminal sessions/process panels (host PTY remains intentionally disabled); build/run preview/browser integration and richer artifact review.
 
 ### P6 — Multi-Agent & Parallel Work
 
