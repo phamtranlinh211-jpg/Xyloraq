@@ -192,7 +192,7 @@ export default function ChatWorkspace({
   const [contextApps, setContextApps] = useState<McpServerRecord[]>([]);
   const [contextSkills, setContextSkills] = useState<SkillRecord[]>([]);
   const [contextLoading, setContextLoading] = useState(false);
-  const [selectedFolderContext, setSelectedFolderContext] = useState<{ scopeId: string; path: string; folderName: string } | null>(null);
+  const [selectedFolderContext, setSelectedFolderContext] = useState<{ scopeId: string; path: string; folderName: string; writeAccess: boolean } | null>(null);
   useEffect(() => {
     setSelectedFolderContext(null);
   }, [agent.projectId]);
@@ -248,19 +248,38 @@ export default function ChatWorkspace({
       const scope = await invokeTyped(invoke, "choose_and_grant_workspace_scope", {
         projectId: agent.projectId,
         readAccess: true,
-        writeAccess: true,
+        writeAccess: false,
       });
       if (scope) {
         setSelectedFolderContext({
           scopeId: scope.id,
           path: scope.canonicalPath,
           folderName: scope.displayName,
+          writeAccess: scope.writeAccess,
         });
-        onToast(`Folder scope granted with Read / Write access: ${scope.displayName}. File changes will still require the configured tool approval.`);
+        onToast(`Folder scope granted with read-only access: ${scope.displayName}. Enable file changes separately when needed.`);
       }
       setActionMenuOpen(false);
     } catch (error) {
       onToast("Could not choose a folder: " + String(error));
+    }
+  }
+
+  async function updateSelectedFolderScopeWriteAccess(writeAccess: boolean) {
+    const selected = selectedFolderContext;
+    if (!selected) return;
+    try {
+      const scope = await invokeTyped(invoke, "set_workspace_scope_permissions", {
+        scopeId: selected.scopeId,
+        readAccess: true,
+        writeAccess,
+      });
+      setSelectedFolderContext((current) => current?.scopeId === scope.id
+        ? { ...current, writeAccess: scope.writeAccess }
+        : current);
+      onToast(scope.writeAccess ? "Folder write access enabled. Mutating actions still require approval." : "Folder scope changed to read-only.");
+    } catch (error) {
+      onToast("Could not update folder permissions: " + String(error));
     }
   }
 
@@ -684,7 +703,7 @@ export default function ChatWorkspace({
                 {selectedFolderContext && (
                   <div className="composer-attachment-chip" key="folder-context">
                     <span className="composer-attachment-chip-icon" aria-hidden="true"><FolderOpen size={13} /></span>
-                    <span className="composer-attachment-chip-copy"><strong title={selectedFolderContext.path}>{selectedFolderContext.folderName}</strong><small>Authorized folder scope · Read / Write</small></span>
+                    <span className="composer-attachment-chip-copy"><strong title={selectedFolderContext.path}>{selectedFolderContext.folderName}</strong><small>Authorized folder scope · {selectedFolderContext.writeAccess ? "Read / Write" : "Read only"}</small><label className="composer-folder-write-toggle"><input type="checkbox" checked={selectedFolderContext.writeAccess} onChange={(event) => void updateSelectedFolderScopeWriteAccess(event.target.checked)} /> Allow file changes</label></span>
                     <button type="button" aria-label="Remove folder context" onClick={() => setSelectedFolderContext(null)}><X size={14} aria-hidden="true" /></button>
                   </div>
                 )}
