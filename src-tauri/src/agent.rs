@@ -140,6 +140,7 @@ pub(crate) struct AgentRunResumeRecord {
     pub status: String,
     pub current_turn: i64,
     pub actions_completed: i64,
+    pub base_actions_completed: i64,
     pub max_actions: i64,
     pub max_duration_ms: i64,
     pub max_tokens: i64,
@@ -2345,9 +2346,9 @@ fn compact_agent_history_value(value: &mut Value, key: Option<&str>, depth: usiz
                 .take(20)
                 .map(|(field, _)| field.clone())
                 .collect::<Vec<_>>();
-            for field in retained {
-                if let Some(item) = fields.get_mut(&field) {
-                    compact_agent_history_value(item, Some(&field), depth + 1);
+            for field in &retained {
+                if let Some(item) = fields.get_mut(field) {
+                    compact_agent_history_value(item, Some(field), depth + 1);
                 }
             }
             if omitted > 0 {
@@ -2535,35 +2536,7 @@ pub async fn load_agent_task(
 ) -> Result<AgentTaskDetail, String> {
     validate_id(&task_id, "task ID")?;
     let pool = db.pool().await?;
-    let task = load_task_record(pool, &task_id).await?;
-    let steps = sqlx::query_as::<_, AgentStepRecord>(
-        "SELECT id, task_id, position, title, description, status, result_summary, created_at, updated_at FROM agent_steps WHERE task_id = ? ORDER BY position ASC",
-    )
-    .bind(&task_id)
-    .fetch_all(pool)
-    .await
-    .map_err(db_error)?;
-    let tool_executions = sqlx::query_as::<_, ToolExecutionRecord>(
-        "SELECT id, task_id, step_id, tool_name, status, result_json, error_message, created_at, updated_at, started_at, finished_at FROM tool_executions WHERE task_id = ? ORDER BY created_at ASC LIMIT 300",
-    )
-    .bind(&task_id)
-    .fetch_all(pool)
-    .await
-    .map_err(db_error)?;
-    let approvals = sqlx::query_as::<_, ToolApprovalRecord>(
-        "SELECT a.id, a.task_id, a.tool_execution_id, e.tool_name, a.summary, a.status, a.created_at, a.decided_at, e.arguments_json FROM tool_approvals a JOIN tool_executions e ON e.id = a.tool_execution_id WHERE a.task_id = ? ORDER BY a.created_at DESC",
-    )
-    .bind(&task_id)
-    .fetch_all(pool)
-    .await
-    .map_err(db_error)?;
-
-    Ok(AgentTaskDetail {
-        task,
-        steps,
-        tool_executions,
-        approvals,
-    })
+    load_agent_task_by_pool(pool, &task_id).await
 }
 
 async fn load_task_record(
@@ -5469,7 +5442,7 @@ async fn finish_agent_run(
     turn: i64,
     actions_completed: i64,
     message: &str,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     if !matches!(
         status,
         "awaiting_approval"

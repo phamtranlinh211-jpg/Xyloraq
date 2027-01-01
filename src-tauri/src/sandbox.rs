@@ -502,7 +502,7 @@ pub(crate) fn stop_task(task_id: &str) -> Result<bool, String> {
         .get_or_init(|| Mutex::new(HashSet::new()))
         .lock()
         .map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?;
-    let mut starting = STARTING_SANDBOXES
+    let starting = STARTING_SANDBOXES
         .get_or_init(|| Mutex::new(HashSet::new()))
         .lock()
         .map_err(|_| "Sandbox startup registry is unavailable.".to_string())?;
@@ -740,7 +740,7 @@ Start-Process -FilePath (Join-Path $env:WINDIR 'System32\shutdown.exe') -Argumen
             duration_ms: started.elapsed().as_millis().min(u64::MAX as u128) as u64,
         });
     };
-    stop_sandbox(&mut child);
+    stop_sandbox(&child);
     let limit = MAX_OUTPUT_BYTES as usize;
     let (stdout, stdout_truncated) = read_limited(&stdout_path, limit)?;
     let (stderr, stderr_truncated) =
@@ -843,7 +843,7 @@ $env:PATH = '{}'
 $currentDirectory = $workspace
 $readyPath = Join-Path $bridge 'ready.txt'
 [IO.File]::WriteAllText($readyPath, 'ready', [Text.UTF8Encoding]::new($false))
-$processes = @{}
+$processes = @{{}}
 while ($true) {{
     $requestFiles = @(Get-ChildItem -LiteralPath $bridge -Filter 'request-*.json' -File -ErrorAction SilentlyContinue)
     foreach ($requestFile in $requestFiles) {{

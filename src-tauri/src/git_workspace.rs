@@ -71,6 +71,18 @@ fn git_text(repository: &Path, args: &[&str]) -> Result<String, String> {
         .map_err(|_| "Git returned non-UTF-8 output.".into())
 }
 
+fn common_dir(repository: &Path) -> Result<PathBuf, String> {
+    let common = PathBuf::from(git_text(repository, &["rev-parse", "--git-common-dir"])?);
+    let common = if common.is_absolute() {
+        common
+    } else {
+        repository.join(common)
+    };
+    common
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve Git metadata directory: {error}"))
+}
+
 fn resolve_repository(path: &str) -> Result<(PathBuf, PathBuf), String> {
     if path.trim().is_empty() || path.len() > 4096 {
         return Err("Repository path is empty or too long.".into());
@@ -85,14 +97,7 @@ fn resolve_repository(path: &str) -> Result<(PathBuf, PathBuf), String> {
     let top = PathBuf::from(git_text(&repository, &["rev-parse", "--show-toplevel"])?)
         .canonicalize()
         .map_err(|error| format!("Could not resolve Git root: {error}"))?;
-    let common = PathBuf::from(git_text(&repository, &["rev-parse", "--git-common-dir"])?);
-    let common = if common.is_absolute() {
-        common
-    } else {
-        repository.join(common)
-    }
-    .canonicalize()
-    .map_err(|error| format!("Could not resolve Git metadata directory: {error}"))?;
+    let common = common_dir(&repository)?;
     Ok((top, common))
 }
 

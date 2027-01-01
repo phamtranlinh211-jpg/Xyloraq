@@ -483,7 +483,7 @@ pub(crate) async fn settle_latest_shared_agent_budget(
         let used: i64 = sqlx::query_scalar(
             "SELECT used_tokens FROM agent_task_shared_budgets WHERE root_task_id = ?",
         )
-        .bind(root_task_id)
+        .bind(&root_task_id)
         .fetch_one(pool)
         .await
         .map_err(|error| error.to_string())?;
@@ -495,7 +495,7 @@ pub(crate) async fn settle_latest_shared_agent_budget(
         let used: i64 = sqlx::query_scalar(
             "SELECT used_cost_microusd FROM agent_task_shared_budgets WHERE root_task_id = ?",
         )
-        .bind(root_task_id)
+        .bind(&root_task_id)
         .fetch_one(pool)
         .await
         .map_err(|error| error.to_string())?;
