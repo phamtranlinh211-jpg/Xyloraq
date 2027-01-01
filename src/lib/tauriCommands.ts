@@ -151,6 +151,7 @@ export interface TauriCommandMap {
   list_pending_tool_approvals: { args: NoArgs; result: ToolApprovalRecord[] };
   decide_tool_approval: { args: { approvalId: string; approved: boolean }; result: ToolApprovalRecord };
   execute_project_tool: { args: { executionId: string }; result: ToolExecutionResult };
+  execute_approved_project_tool_and_continue: { args: { taskId: string; executionId: string }; result: AgentRunStartResult };
   load_latest_agent_run: { args: { taskId: string }; result: AgentRunSnapshot | null };
   generate_agent_plan: { args: { taskId: string; provider: string; accountId: string; model: string }; result: AgentTaskDetail };
   generate_agent_tool_proposal: { args: { taskId: string; provider: string; accountId: string; model: string }; result: AgentToolTurnResult };
