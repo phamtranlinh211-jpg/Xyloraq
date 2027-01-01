@@ -520,7 +520,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
 
   async function backupIsolatedDisk() {
     if (vmRunning || vmBusy || !vmExecutablePath.trim() || !vmDiskImagePath.trim()) return;
-    const suggested = vmDiskImagePath.trim().replace(/\\.qcow2$/i, ".recovery-backup.qcow2");
+    const suggested = vmDiskImagePath.trim().replace(/\.qcow2$/i, ".recovery-backup.qcow2");
     const backupPath = window.prompt("Create a non-overwriting backup of the stopped guest disk. Choose a new .qcow2 path:", suggested);
     if (!backupPath?.trim()) return;
     setVmBusy(true);
