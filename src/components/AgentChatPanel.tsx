@@ -186,6 +186,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [explorerBusy, setExplorerBusy] = useState(false);
   const [explorerFile, setExplorerFile] = useState<{ path: string; content: string; sha256: string } | null>(null);
   const [explorerDraft, setExplorerDraft] = useState("");
+  const [newFileName, setNewFileName] = useState("");
+  const [newFileContent, setNewFileContent] = useState("");
   useEffect(() => {
     setGitRepositoryPath(projectRootPath ?? "");
     setGitWorktree(null);
@@ -710,6 +712,38 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     finally { setExplorerBusy(false); }
   }
 
+  async function proposeWorkspaceFileCreate() {
+    if (!taskId || !newFileName.trim() || explorerBusy || newFileContent.length > 262144) return;
+    const relativePath = explorerPath === "." ? newFileName.trim() : `${explorerPath}/${newFileName.trim()}`;
+    setExplorerBusy(true);
+    try {
+      const proposed = await invokeTyped(invoke, "propose_project_tool", {
+        taskId, toolName: "workspace.create_file",
+        argumentsJson: JSON.stringify({ path: relativePath, content: newFileContent }),
+      });
+      if (!proposed.requiresApproval || !proposed.approvalId) throw new Error("The file creation did not produce an explicit approval request.");
+      await refresh(taskId);
+      onToast("New file prepared. Review and approve it in the Agent approval panel before it is created.");
+      setNewFileName(""); setNewFileContent("");
+    } catch (error) { onToast("Could not prepare new file: " + errorText(error)); }
+    finally { setExplorerBusy(false); }
+  }
+
+  async function proposeWorkspaceFileDelete() {
+    if (!taskId || !explorerFile || explorerBusy) return;
+    if (!window.confirm(`Move ${explorerFile.path} to the project recovery bin?`)) return;
+    setExplorerBusy(true);
+    try {
+      const proposed = await invokeTyped(invoke, "propose_project_tool", {
+        taskId, toolName: "workspace.delete_entry", argumentsJson: JSON.stringify({ path: explorerFile.path }),
+      });
+      if (!proposed.requiresApproval || !proposed.approvalId) throw new Error("The delete action did not produce an explicit approval request.");
+      await refresh(taskId);
+      onToast("Recovery-bin move prepared. Approve it in the Agent approval panel before the file is moved.");
+    } catch (error) { onToast("Could not prepare file recovery action: " + errorText(error)); }
+    finally { setExplorerBusy(false); }
+  }
+
   async function proposeWorkspaceFileSave() {
     if (!taskId || !explorerFile || explorerBusy || explorerDraft === explorerFile.content) return;
     setExplorerBusy(true);
@@ -937,10 +971,10 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         </section>
         <section className="agent-chat-file-explorer" aria-label="Project file explorer">
           <div className="agent-chat-isolated-vm-heading"><strong>Project files</strong><span>{explorerPath}</span></div>
-          <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(".")}>Open project root</button><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(explorerPath)}>Refresh folder</button><button type="button" disabled={explorerBusy || explorerPath === "."} onClick={() => void browseWorkspace(explorerPath.includes("/") ? explorerPath.slice(0, explorerPath.lastIndexOf("/")) : ".")}>Up one folder</button></div>
+          <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(".")}>Open project root</button><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(explorerPath)}>Refresh folder</button><button type="button" disabled={explorerBusy || explorerPath === "."} onClick={() => void browseWorkspace(explorerPath.includes("/") ? explorerPath.slice(0, explorerPath.lastIndexOf("/")) : ".")}>Up one folder</button></div><details className="agent-chat-new-file"><summary>New file · approval required</summary><input value={newFileName} onChange={(event) => setNewFileName(event.target.value)} placeholder="relative-file-name.txt" disabled={explorerBusy} /><textarea value={newFileContent} onChange={(event) => setNewFileContent(event.target.value)} rows={4} placeholder="New file content..." disabled={explorerBusy} /><button type="button" disabled={explorerBusy || !newFileName.trim() || newFileContent.length > 262144} onClick={() => void proposeWorkspaceFileCreate()}>Prepare file creation</button></details>
           {!projectRootPath && <small>Select a project to browse its files. File access follows the project read permission.</small>}
           {explorerEntries.map((entry) => <div key={entry.relativePath} className="agent-chat-file-entry"><button type="button" disabled={explorerBusy} onClick={() => entry.kind === "directory" ? void browseWorkspace(entry.relativePath) : entry.kind === "file" ? void openWorkspaceFile(entry.relativePath) : undefined}>{entry.kind === "directory" ? "📁" : "📄"} {entry.name}</button><small>{entry.kind}{entry.sizeBytes !== null ? ` · ${entry.sizeBytes.toLocaleString()} bytes` : ""}</small></div>)}
-          {explorerFile && <details open className="agent-chat-file-preview"><summary>{explorerFile.path} · SHA-256 {explorerFile.sha256.slice(0, 12)}</summary><textarea value={explorerDraft} onChange={(event) => setExplorerDraft(event.target.value)} rows={14} spellCheck={false} disabled={explorerBusy || explorerFile.content.length > 100000} /><div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || explorerDraft === explorerFile.content || explorerDraft.length > 524288} onClick={() => void proposeWorkspaceFileSave()}>Prepare save · approval required</button><button type="button" disabled={explorerBusy} onClick={() => void openWorkspaceFile(explorerFile.path)}>Discard edits / reload</button></div><small>SHA-256 {explorerFile.sha256}. Saving checks this exact version and requires explicit approval; files over 100 KB are preview-only.</small></details>}
+          {explorerFile && <details open className="agent-chat-file-preview"><summary>{explorerFile.path} · SHA-256 {explorerFile.sha256.slice(0, 12)}</summary><textarea value={explorerDraft} onChange={(event) => setExplorerDraft(event.target.value)} rows={14} spellCheck={false} disabled={explorerBusy || explorerFile.content.length > 100000} /><div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || explorerDraft === explorerFile.content || explorerDraft.length > 524288} onClick={() => void proposeWorkspaceFileSave()}>Prepare save · approval required</button><button type="button" disabled={explorerBusy} onClick={() => void openWorkspaceFile(explorerFile.path)}>Discard edits / reload</button><button type="button" disabled={explorerBusy} onClick={() => void proposeWorkspaceFileDelete()}>Move to recovery bin</button></div><small>SHA-256 {explorerFile.sha256}. Saving checks this exact version and requires explicit approval; files over 100 KB are preview-only.</small></details>}
         </section>
         <section className="agent-chat-git-worktree" aria-label="Task Git worktree">
           <div className="agent-chat-isolated-vm-heading"><strong><FolderGit2 size={15} /> Task Git worktree</strong><span>{gitWorktree?.branch ?? "Not created"}</span></div>
