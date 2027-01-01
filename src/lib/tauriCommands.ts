@@ -155,7 +155,7 @@ export interface TauriCommandMap {
   cancel_provider_request: { args: { requestId: string }; result: boolean };
 
   // Agent task and approval lifecycle.
-  create_agent_task: { args: { projectId: string; conversationId: string | null; title: string; goal: string; mode: string }; result: AgentTaskRecord };
+  create_agent_task: { args: { projectId: string; conversationId: string | null; title: string; goal: string; mode: string; workspaceScopeId: string | null }; result: AgentTaskRecord };
   list_agent_tasks: { args: NoArgs; result: AgentTaskSummary[] };
   load_agent_task: { args: { taskId: string }; result: AgentTaskDetail };
   update_agent_task_action: { args: { taskId: string; action: string }; result: AgentTaskRecord };
