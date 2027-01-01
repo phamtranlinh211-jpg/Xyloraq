@@ -771,6 +771,38 @@ pub async fn sandbox_terminal_start(
 }
 
 #[tauri::command]
+pub async fn sandbox_terminal_validate(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+) -> Result<Value, String> {
+    let pool = db.pool().await?;
+    let workspace = match agent_task_terminal_workspace(pool, &task_id).await {
+        Ok(workspace) => workspace,
+        Err(error) => {
+            let _ = tauri::async_runtime::spawn_blocking({
+                let task_id = task_id.clone();
+                move || crate::sandbox::close_terminal_session(&task_id)
+            }).await;
+            return Err(error);
+        }
+    };
+    let validate_task_id = task_id.clone();
+    let matches = tauri::async_runtime::spawn_blocking(move || {
+        crate::sandbox::terminal_session_matches(&validate_task_id, &workspace)
+    })
+        .await
+        .map_err(|error| format!("Sandbox terminal validation worker failed: {error}"))??;
+    if !matches {
+        let _ = tauri::async_runtime::spawn_blocking({
+            let task_id = task_id.clone();
+            move || crate::sandbox::close_terminal_session(&task_id)
+        }).await;
+        return Err("Persistent Sandbox terminal no longer matches the active task workspace and was closed.".into());
+    }
+    Ok(serde_json::json!({ "status": "ready" }))
+}
+
+#[tauri::command]
 pub async fn sandbox_terminal_run(
     db: State<'_, DatabaseState>,
     task_id: String,
