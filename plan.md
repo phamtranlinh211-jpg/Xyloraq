@@ -236,15 +236,20 @@ Existing foundations to retain and integrate:
 - Database recovery, provider credential protection, diagnostics and installer workflows.
 
 Important known limits at this baseline:
-- Normal Ask/Chat still uses a text-only provider path separate from Agent execution.
+- Normal Ask/Chat now uses a provider-backed intent router and dispatches executable requests into the same persistent Agent task/runtime; explicit Agent mode remains a force-execute path.
 - Agent tool selection is a constrained JSON decision, one proposal at a time, with a five-turn run limit.
-- Approved tool execution currently ends the run; the UI requires an additional user action to start the next run.
-- Agent file tools are scoped to registered project roots; composer folder selection is currently only a path hint.
+- Successful approval now dispatches the approved tool and starts the next Agent run in the native runtime; durable run/task reconciliation and completion gates are implemented in source.
+- Agent file tools can bind to a canonical per-task folder scope granted from Chat; revoked scopes fail closed and do not fall back to the project root. File create/update reopen and verify their destination content. Full move/delete/restore/directory verification and richer change review remain in P1.
 - Agent terminal commands run as the Windows user and are not yet OS-sandboxed.
 - QEMU is not bundled; a prepared guest disk is required; guest input has ASCII/key allowlist restrictions and current snapshot mode discards guest writes.
 - No multi-Agent worktree manager, integrated browser runtime or background automation manager is present.
 
-## 6. Change management
+## 6. Current phase status
+
+- **P0 — Unified Chat Execution Engine:** source implementation complete. Normal Ask intent routing, continuous native approval continuation, shared Stop, persisted run events, task completion gates and guarded terminal-state reconciliation are in place. No runtime acceptance is claimed before the final consolidated test phase.
+- **P1 — File Workspace & Permission Scope:** in progress. Schema 11 introduces durable per-project folder grants; Chat can select a folder and bind its scope ID to the Agent task; the Rust tool broker uses the granted canonical path and current scope permissions, rejects revoked scopes without project-root fallback, and reopens/verifies file create/update results. Chat displays bounded directory listings and before/after previews. Remaining work is complete verification/recovery coverage for every mutation and a richer reviewable file-change surface.
+
+## 7. Change management
 
 - Keep this file focused on product direction, architecture and phase acceptance criteria.
 - Keep `task.md` to exactly ten concise active roadmap lines; expand each phase into focused task items only when that phase begins.
