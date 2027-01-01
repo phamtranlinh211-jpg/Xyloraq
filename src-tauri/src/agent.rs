@@ -999,8 +999,10 @@ async fn generate_agent_tool_proposal_inner(
     // Capture the exact Computer Control session generation when its tools
     // enter the model catalog, not after the model responds. Disable/re-enable
     // during a provider request must invalidate a proposal from the old catalog.
-    let computer_catalog_generation =
-        computer_state.and_then(crate::computer::agent_control_generation);
+    // The Agent catalog exposes only isolated-guest tools. They use a
+    // reserved generation value and are bound to the VM-instance observation
+    // token, not to the Windows host Computer Control service.
+    let computer_catalog_generation = Some(0_u64);
     if computer_catalog_generation.is_some() {
         tools.extend(computer_agent_tool_catalog());
     }
@@ -1946,6 +1948,17 @@ struct AgentComputerToolEnvelope {
     arguments: Value,
 }
 
+fn is_isolated_guest_computer_tool(tool_name: &str) -> bool {
+    matches!(
+        tool_name,
+        "computer.analyze_screen"
+            | "computer.guest_click"
+            | "computer.guest_scroll"
+            | "computer.guest_type_text"
+            | "computer.guest_press_key"
+    )
+}
+
 fn computer_control_generation_matches(expected: u64, current: Option<u64>) -> bool {
     current == Some(expected)
 }
@@ -2880,32 +2893,20 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
 fn computer_agent_tool_catalog() -> Vec<Value> {
     vec![
         json!({
-            "name": "computer.observe",
-            "description": "Request one Windows desktop observation. This observes the Windows host desktop only and always pauses for explicit user approval. When an isolated QEMU VM is active, use computer.analyze_screen for the guest display. The approved result contains only bounded visible UI labels, control types, bounds and display geometry; screenshot pixels and password/hidden-field values are excluded. The result contains bounded task-scoped observation metadata and pointer-free invokeTarget and valueTarget descriptors for supported controls. Labels and bounds may be sent to the selected model on a later Agent turn. Use computer.invoke_control for supported UI Automation patterns; no pointer movement or synthetic mouse/keyboard input is performed.",
-            "requiresApproval": true,
-            "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
-        }),
-        json!({
-            "name": "computer.invoke_control",
-            "description": "Invoke exactly one visible control from the latest approved desktop observation using its Windows host UI Automation pattern; it does not control the isolated QEMU guest. This does not move the user's pointer and does not inject mouse or keyboard input. Requires explicit user approval and fails closed if the target changed or the application does not expose a supported pattern.",
-            "requiresApproval": true,
-            "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"target":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":160},"controlType":{"type":"string","minLength":1,"maxLength":120},"left":{"type":"integer"},"top":{"type":"integer"},"right":{"type":"integer"},"bottom":{"type":"integer"}},"required":["name","controlType","left","top","right","bottom"],"additionalProperties":false}},"required":["observationId","observationCapturedAt","target"],"additionalProperties":false}
-        }),
-        json!({
             "name": "computer.analyze_screen",
-            "description": "Capture the active isolated QEMU guest display when an isolated VM is running; otherwise capture the current Windows desktop. Send screenshot pixels plus available accessibility metadata to the selected AI provider for vision analysis. This may expose private content visible on screen. Always requires explicit user approval before capture or transfer.",
+            "description": "Capture only the active isolated QEMU guest display and send its screenshot to the selected AI provider for vision analysis. This tool never captures the Windows host desktop. It requires an active QEMU guest and explicit user approval before screen pixels are transferred. The result includes a single-use, task-bound guest observation token for subsequent guest input tools.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"objective":{"type":"string","minLength":1,"maxLength":2000}},"required":["objective"],"additionalProperties":false}
         }),
         json!({
             "name": "computer.guest_click",
-            "description": "Click a point in the active isolated QEMU guest desktop, never the Windows host. Copy guestObservationId from the latest approved computer.analyze_screen result into observationId, and guestObservationCapturedAt into observationCapturedAt. Coordinates are relative to that guest screenshot. The token is task-bound, VM-instance-bound, single-use and expires after 60 seconds. Always requires explicit user approval.",
+            "description": "Click a point only inside the active isolated QEMU guest, never the Windows host. Copy guestObservationId and guestObservationCapturedAt from the latest approved computer.analyze_screen result. Coordinates are relative to that guest screenshot. The token is task-bound, VM-instance-bound, single-use and expires after 60 seconds. Always requires explicit user approval.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"button":{"type":"string","enum":["left","right","middle"]}},"required":["observationId","observationCapturedAt","x","y","button"],"additionalProperties":false}
         }),
         json!({
             "name": "computer.guest_scroll",
-            "description": "Scroll inside the active isolated QEMU guest at the supplied guest-screen point. Copy guestObservationId from the latest approved computer.analyze_screen result into observationId, and guestObservationCapturedAt into observationCapturedAt. Each axis is limited to 10 wheel steps. This never scrolls the Windows host and always requires explicit user approval.",
+            "description": "Scroll only inside the active isolated QEMU guest at the supplied guest-screen point. Copy guestObservationId and guestObservationCapturedAt from the latest approved computer.analyze_screen result. Each axis is limited to 10 wheel steps. This never scrolls the Windows host and always requires explicit user approval.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"deltaX":{"type":"integer","minimum":-10,"maximum":10},"deltaY":{"type":"integer","minimum":-10,"maximum":10}},"required":["observationId","observationCapturedAt","x","y","deltaX","deltaY"],"additionalProperties":false}
         }),
@@ -2917,16 +2918,10 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
         }),
         json!({
             "name": "computer.guest_press_key",
-            "description": "Click a point in the active isolated QEMU guest and press one supported key. This never sends keyboard input to the Windows host. Copy guestObservationId into observationId and guestObservationCapturedAt into observationCapturedAt from computer.analyze_screen; requires explicit user approval.",
+            "description": "Click a point in the active isolated QEMU guest and press one supported key. This never sends keyboard input to the Windows host. Copy guestObservationId and guestObservationCapturedAt from computer.analyze_screen; requires explicit user approval.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"key":{"type":"string","enum":["enter","tab","escape","backspace","delete","up","down","left","right","home","end","pageup","pagedown","space","ctrl+a","ctrl+c","ctrl+v","ctrl+x","ctrl+z","ctrl+y","ctrl+s","ctrl+shift+s","ctrl+tab","ctrl+w","ctrl+l","ctrl+enter","ctrl+backspace","alt+f4","shift+tab"]}},"required":["observationId","observationCapturedAt","x","y","key"],"additionalProperties":false}
-        }),
-        json!({
-            "name": "computer.set_value",
-            "description": "Set the value of an observed non-password Edit control through Windows host UI Automation ValuePattern; it does not set values inside the isolated QEMU guest. The exact text is shown for explicit user approval. This does not move the user's pointer or inject keyboard input; fails closed for hidden, password, read-only or stale controls.",
-            "requiresApproval": true,
-            "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"target":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":160},"controlType":{"type":"string","minLength":1,"maxLength":120},"left":{"type":"integer"},"top":{"type":"integer"},"right":{"type":"integer"},"bottom":{"type":"integer"}},"required":["name","controlType","left","top","right","bottom"],"additionalProperties":false},"value":{"type":"string","maxLength":8192}},"required":["observationId","observationCapturedAt","target","value"],"additionalProperties":false}
-        }),
+        })
     ]
 }
 
@@ -2977,17 +2972,11 @@ async fn propose_project_tool_with_pool(
     }
     let (arguments, computer_generation) = if tool_name.starts_with("computer.") {
         let envelope: AgentComputerToolEnvelope = serde_json::from_value(stored_arguments.clone())
-            .map_err(|error| format!("Computer Control generation envelope is invalid: {error}"))?;
-        let state = computer_state.ok_or_else(|| {
-            "Computer Control tools can only be proposed by the live Agent runtime.".to_string()
-        })?;
-        if !computer_control_generation_matches(
-            envelope.control_generation,
-            crate::computer::agent_control_generation(state),
-        ) {
-            return Err("Computer Control changed while the Agent was preparing this proposal. Request and approve a fresh action.".to_string());
+            .map_err(|error| format!("Computer tool generation envelope is invalid: {error}"))?;
+        if !is_isolated_guest_computer_tool(tool_name) || envelope.control_generation != 0 {
+            return Err("Only isolated QEMU guest Computer Use tools are available to the Agent. Windows host input and UI Automation are disabled.".into());
         }
-        (envelope.arguments, Some(envelope.control_generation))
+        (envelope.arguments, Some(0))
     } else {
         (stored_arguments, None)
     };
@@ -3319,12 +3308,9 @@ async fn propose_project_tool_with_pool(
             let parsed: AgentComputerVisionArgs = serde_json::from_value(arguments.clone())
                 .map_err(|error| format!("Invalid desktop vision arguments: {error}"))?;
             validate_text(&parsed.objective, "Desktop vision objective", 2_000)?;
-            let _state = computer_state.ok_or_else(|| {
-                "Desktop vision requires the live Computer Control capability.".to_string()
-            })?;
-            let _generation = computer_generation.ok_or_else(|| {
-                "Computer Control generation is missing from the live capability.".to_string()
-            })?;
+            if computer_generation != Some(0) {
+                return Err("Guest vision is available only through the isolated QEMU capability.".to_string());
+            }
             (true, format!(
                 "PRIVACY: Capture the current desktop screenshot and send its pixels plus redacted UI metadata to the selected AI provider for vision analysis. Visible content may include private information. Objective: {}",
                 parsed.objective.chars().take(500).collect::<String>()
@@ -4072,12 +4058,14 @@ pub(crate) async fn execute_project_tool_for_database(
         let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
         return Err(reason.to_string());
     }
+    if execution.tool_name.starts_with("computer.") && !is_isolated_guest_computer_tool(&execution.tool_name) {
+        let reason = "Windows host Computer Control is disabled for Agent tasks. Use the isolated QEMU guest tools instead.";
+        let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
+        return Err(reason.to_string());
+    }
     if let Some(envelope) = computer_envelope.as_ref() {
-        if !computer_control_generation_matches(
-            envelope.control_generation,
-            crate::computer::agent_control_generation(computer_state),
-        ) {
-            let reason = "Computer Control changed after this Agent approval was created. The stale approval was cancelled without dispatch; request and review a fresh proposal.";
+        if !is_isolated_guest_computer_tool(&execution.tool_name) || envelope.control_generation != 0 {
+            let reason = "The approved isolated guest capability envelope is invalid or stale. The action was cancelled without dispatch.";
             let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
             return Err(reason.to_string());
         }
@@ -4398,31 +4386,28 @@ pub(crate) async fn execute_project_tool_for_database(
                         return Err("The Agent task was stopped before desktop vision capture; no screenshot was sent.".to_string());
                     }
                     let qemu_state = app.state::<crate::qemu_desktop::QemuDesktopState>();
-                    let (observation, guest_control) = if qemu_state.is_running() {
-                        let (observation, desktop_id) = qemu_state.capture_for_vision().await?;
-                        let observation_id = qemu_state.issue_observation(
-                            &execution.task_id,
-                            observation.captured_at,
-                            &desktop_id,
-                            observation.screen.width,
-                            observation.screen.height,
-                        )?;
-                        let guest_captured_at = observation.captured_at;
-                        let guest_width = observation.screen.width;
-                        let guest_height = observation.screen.height;
-                        let guest_control = json!({
-                            "guestObservationId": observation_id,
-                            "guestObservationCapturedAt": guest_captured_at,
-                            "guestWidth": guest_width,
-                            "guestHeight": guest_height,
-                            "guestInputProvider": "isolated-qemu"
-                        });
-                        (observation, Some(guest_control))
-                    } else {
-                        (crate::computer::agent_capture_desktop_for_vision(
-                            computer_state, diagnostics, &execution.task_id, envelope.control_generation
-                        ).await?, None)
-                    };
+                    if !qemu_state.is_running() {
+                        return Err("No isolated QEMU guest is running. Windows host desktop capture is disabled for Agent tasks.".into());
+                    }
+                    let (observation, desktop_id) = qemu_state.capture_for_vision().await?;
+                    let observation_id = qemu_state.issue_observation(
+                        &execution.task_id,
+                        observation.captured_at,
+                        &desktop_id,
+                        observation.screen.width,
+                        observation.screen.height,
+                    )?;
+                    let guest_captured_at = observation.captured_at;
+                    let guest_width = observation.screen.width;
+                    let guest_height = observation.screen.height;
+                    let guest_control = json!({
+                        "guestObservationId": observation_id,
+                        "guestObservationCapturedAt": guest_captured_at,
+                        "guestWidth": guest_width,
+                        "guestHeight": guest_height,
+                        "guestInputProvider": "isolated-qemu"
+                    });
+                    let observation = observation;
                     let provider_context = sqlx::query_as::<_, (String, String, String)>(
                         "SELECT provider, account_id, model FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1"
                     ).bind(&execution.task_id).fetch_optional(pool).await.map_err(db_error)?
@@ -4431,7 +4416,7 @@ pub(crate) async fn execute_project_tool_for_database(
                         db, &provider_state, &provider_context.0, &provider_context.1, &provider_context.2,
                         &args.objective, &observation, cancellation.clone()
                     ).await?;
-                    let guest_observation_active = guest_control.is_some();
+                    let guest_observation_active = true;
                     let parsed = serde_json::from_str::<Value>(&analysis)
                         .map_err(|error| format!("Could not decode the Agent vision result: {error}"))?;
                     let mut parsed = parsed;
