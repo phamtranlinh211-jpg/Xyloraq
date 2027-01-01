@@ -1450,6 +1450,7 @@ pub fn run() {
             computer::computer_approve_action,
             computer::computer_emergency_stop,
             computer::computer_discard_action,
+            qemu_desktop::computer_vm_create_disk,
             qemu_desktop::computer_vm_start,
             qemu_desktop::computer_vm_pause,
             qemu_desktop::computer_vm_resume,
