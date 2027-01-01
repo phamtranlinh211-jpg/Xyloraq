@@ -956,11 +956,15 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           taskId,
           force: false,
         });
+        await invokeTyped(invoke, "release_agent_task_workspace_scope", {
+          taskId,
+          expectedPath: status.path,
+        });
         if (!disposed) {
           setGitWorktree(null);
           setGitWorktreeDiff("");
           setGitWorktreeBound(false);
-          onToast("Agent task finished; its clean isolated worktree was removed automatically.");
+          onToast("Agent task finished; its clean isolated worktree and task-only permission scope were released.");
         }
       } catch (error) {
         if (!disposed) onToast("Task finished, but clean worktree cleanup was deferred: " + errorText(error));
@@ -975,10 +979,16 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     setGitBusy(true);
     try {
       await invokeTyped(invoke, "git_worktree_remove", { repositoryPath: gitRepositoryPath.trim(), taskId, force: false });
+      if (gitWorktreeBound && gitWorktree) {
+        await invokeTyped(invoke, "release_agent_task_workspace_scope", {
+          taskId,
+          expectedPath: gitWorktree.path,
+        });
+      }
       setGitWorktree(null);
       setGitWorktreeDiff("");
       setGitWorktreeBound(false);
-      onToast("Removed clean task worktree.");
+      onToast("Removed clean task worktree and released its task-only permission scope.");
     } catch (error) { onToast("Could not remove task worktree: " + errorText(error)); }
     finally { setGitBusy(false); }
   }
