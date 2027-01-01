@@ -156,6 +156,13 @@ Exit criteria:
 - The host pointer and keyboard are unaffected throughout.
 - No guest content or file reaches the host except through an explicit transfer action.
 
+P4 implementation progress (not complete):
+- QEMU can now opt into persistent QCOW2 writes; snapshot/discard remains the default. The selected mode is reported by the VM start result.
+- Added QMP pause/resume lifecycle commands and wired them through Tauri.
+- Agent guest click/scroll/type/key tools already route through task-scoped QEMU observations and emit refreshed guest previews.
+- Still open: actual UI setup/boot/readiness and lifecycle controls, guest Unicode/key chords, clipboard/explicit transfer, VM crash recovery and durable guest configuration. ASCII-only text remains a known limitation.
+- No claim of guest-ready boot, persistent restart recovery or end-to-end UI operation until integrated and accepted.
+
 ### P5 — Developer Workspace
 
 **Goal:** provide the integrated software-development environment expected from a Codex-like desktop app.
@@ -172,6 +179,12 @@ Scope:
 Exit criteria:
 - User can inspect every file change, compare diffs, run the project and review the result from the same Chat workspace.
 - Parallel tasks do not write into the same working tree by default.
+
+P5 implementation progress (not complete):
+- Added a native task-owned Git worktree service under the repository's common Git metadata directory, outside the user project tree.
+- Exposed create/status/diff/remove commands through Tauri and typed frontend command contracts. Worktree IDs are strictly validated; status/diff resolve the canonical managed path; removal refuses dirty worktrees unless the caller explicitly requests force.
+- Still open: Chat UI integration, file explorer/editor/preview, Git branch and conflict review UI, multiple task-owned terminal tabs/process lifecycle, build/run/local preview, artifact review and end-to-end task ownership/recovery.
+- Worktree operations are source-only at this point; they are not yet connected to Agent task creation or the Chat timeline.
 
 ### P6 — Multi-Agent & Parallel Work
 
