@@ -509,16 +509,17 @@ async fn execute_approved_project_tool_and_continue(
     task_id: String,
     execution_id: String,
 ) -> Result<agent::AgentRunStartResult, String> {
-    let execution_task_id: String = sqlx::query_scalar(
-        "SELECT task_id FROM tool_executions WHERE id = ?",
-    )
-    .bind(&execution_id)
-    .fetch_optional(database.pool().await?)
-    .await
-    .map_err(|error| format!("Could not verify approved tool ownership: {error}"))?
-    .ok_or_else(|| "Approved tool execution was not found.".to_string())?;
-    if execution_task_id != task_id {
-        return Err("The approved tool execution does not belong to the active Agent task.".to_string());
+    let (execution_task_id, execution_run_id, execution_status) =
+        sqlx::query_as::<_, (String, Option<String>, String)>(
+            "SELECT task_id, agent_run_id, status FROM tool_executions WHERE id = ?",
+        )
+        .bind(&execution_id)
+        .fetch_optional(database.pool().await?)
+        .await
+        .map_err(|error| format!("Could not verify approved tool ownership: {error}"))?
+        .ok_or_else(|| "Approved tool execution was not found.".to_string())?;
+    if execution_task_id != task_id || execution_status != "approved" {
+        return Err("The approved tool execution does not belong to the active task or is no longer approved.".to_string());
     }
 
     let previous_run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
@@ -530,8 +531,10 @@ async fn execute_approved_project_tool_and_continue(
     .map_err(|error| format!("Could not load Agent continuation context: {error}"))?
     .ok_or_else(|| "No Agent run exists for this task; cannot continue automatically.".to_string())?;
 
-    if previous_run.status != "awaiting_approval" {
-        return Err("The latest Agent run is not waiting for this approval. Refresh the task before continuing.".to_string());
+    if previous_run.status != "completed"
+        || execution_run_id.as_deref() != Some(previous_run.id.as_str())
+    {
+        return Err("The approved execution is not linked to the latest completed Agent approval segment. Refresh the task before continuing.".to_string());
     }
     if previous_run.max_duration_ms > 0
         && agent::now_ms().saturating_sub(previous_run.started_at).max(0) >= previous_run.max_duration_ms
@@ -564,7 +567,7 @@ async fn execute_approved_project_tool_and_continue(
             .execute(&mut *transaction)
             .await
             .map_err(|error| format!("Could not restore the Agent step after approval expiry: {error}"))?;
-        sqlx::query("UPDATE agent_runs SET status = 'limit_reached', message = ?, updated_at = ?, finished_at = ? WHERE id = ? AND status = 'awaiting_approval'")
+        sqlx::query("UPDATE agent_runs SET status = 'limit_reached', message = ?, updated_at = ?, finished_at = ? WHERE id = ? AND status = 'completed' AND message = 'User approved the pending action. Start another Agent run to continue.'")
             .bind(reason)
             .bind(now)
             .bind(now)
@@ -590,20 +593,6 @@ async fn execute_approved_project_tool_and_continue(
             format!("Approved action ended with status '{}'; Agent was not resumed.", execution.status)
         }));
     }
-    let completed_at = agent::now_ms();
-    let closed_previous_run = sqlx::query(
-        "UPDATE agent_runs SET status = 'completed', message = 'Approval was executed successfully; continuation moved to a new runtime segment.', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'awaiting_approval'",
-    )
-    .bind(completed_at)
-    .bind(completed_at)
-    .bind(&previous_run.id)
-    .execute(database.pool().await?)
-    .await
-    .map_err(|error| format!("Approved action succeeded, but the previous Agent run could not be closed for continuation: {error}"))?;
-    if closed_previous_run.rows_affected() != 1 {
-        return Err("Approved action succeeded, but the previous Agent run changed before continuation could be claimed. Review the execution journal before retrying.".to_string());
-    }
-
     // Native runtime owns continuation so a React navigation/unmount cannot strand the task.
     let run_id = Uuid::new_v4().to_string();
     let started_at = Instant::now();
