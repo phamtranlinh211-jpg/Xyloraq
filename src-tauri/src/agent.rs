@@ -119,6 +119,12 @@ pub struct AgentRunSnapshot {
     pub current_turn: i64,
     pub actions_completed: i64,
     pub max_actions: i64,
+    pub max_duration_ms: i64,
+    pub max_tokens: i64,
+    pub max_cost_microusd: i64,
+    pub used_tokens: i64,
+    pub used_cost_microusd: i64,
+    pub usage_status: String,
     pub message: String,
     pub updated_at: i64,
 }
@@ -135,6 +141,10 @@ pub(crate) struct AgentRunResumeRecord {
     pub actions_completed: i64,
     pub max_actions: i64,
     pub max_duration_ms: i64,
+    pub max_tokens: i64,
+    pub max_cost_microusd: i64,
+    pub prompt_price_per_token: Option<String>,
+    pub completion_price_per_token: Option<String>,
 }
 
 fn now_ms() -> i64 {
@@ -4780,7 +4790,7 @@ pub async fn load_latest_agent_run(
     validate_id(&task_id, "task ID")?;
     let pool = db.pool().await?;
     sqlx::query_as::<_, AgentRunSnapshot>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, message, updated_at FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, usage_status, message, updated_at FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
     )
     .bind(task_id)
     .fetch_optional(pool)
@@ -4944,7 +4954,7 @@ pub(crate) async fn prepare_agent_run_resume(
     let mut transaction = pool.begin().await.map_err(db_error)?;
 
     let run = sqlx::query_as::<_, AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms FROM agent_runs WHERE id = ?",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, prompt_price_per_token, completion_price_per_token FROM agent_runs WHERE id = ?",
     )
     .bind(run_id)
     .fetch_optional(&mut *transaction)
