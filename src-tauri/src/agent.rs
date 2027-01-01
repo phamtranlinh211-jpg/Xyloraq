@@ -2782,27 +2782,6 @@ pub async fn set_project_permissions(
 fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> Vec<Value> {
     let mut tools = Vec::new();
     if permissions.read_access {
-        #[cfg(windows)]
-        if permissions.write_access {
-            tools.push(json!({
-                "name": "terminal.read_output",
-                "description": "Read bounded output history from the interactive PowerShell PTY owned by this Agent task. This is read-only and returns sequence bounds so truncated history is detectable.",
-                "requiresApproval": false,
-                "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80},"fromSequence":{"type":"integer","minimum":0}},"required":["sessionId"],"additionalProperties":false}
-            }));
-            tools.push(json!({
-                "name": "terminal.resize_session",
-                "description": "Resize the interactive PTY owned by this Agent task.",
-                "requiresApproval": false,
-                "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80},"cols":{"type":"integer","minimum":20,"maximum":500},"rows":{"type":"integer","minimum":5,"maximum":200}},"required":["sessionId","cols","rows"],"additionalProperties":false}
-            }));
-            tools.push(json!({
-                "name": "terminal.stop_session",
-                "description": "Stop the interactive PTY owned by this Agent task and terminate its contained process tree.",
-                "requiresApproval": false,
-                "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80}},"required":["sessionId"],"additionalProperties":false}
-            }));
-        }
         tools.push(json!({
             "name": "workspace.list_directory",
             "description": "List entries in a project directory. Paths must be relative to the project root.",
