@@ -786,6 +786,47 @@ impl QemuDesktopState {
 }
 
 #[tauri::command]
+pub(crate) async fn computer_vm_create_disk(
+    executable_path: String,
+    disk_image_path: String,
+    size_gib: u16,
+) -> Result<serde_json::Value, String> {
+    if !(32..=512).contains(&size_gib) {
+        return Err("New guest disk size must be between 32 and 512 GiB.".into());
+    }
+    let executable = PathBuf::from(executable_path).canonicalize()
+        .map_err(|error| format!("Could not resolve QEMU executable: {error}"))?;
+    if !executable.is_file() {
+        return Err("QEMU executable path must point to a file.".into());
+    }
+    let image = PathBuf::from(disk_image_path);
+    if image.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("qcow2")) {
+        return Err("New isolated disk must use the .qcow2 extension.".into());
+    }
+    if image.to_string_lossy().contains(',') || image.exists() {
+        return Err("Disk path contains an unsupported comma or already exists; existing images are never overwritten.".into());
+    }
+    let parent = image.parent().ok_or_else(|| "Disk path must include a parent directory.".to_string())?;
+    if !parent.is_dir() {
+        return Err("Disk destination directory does not exist.".into());
+    }
+    let tool = executable.parent().ok_or_else(|| "Could not locate the QEMU tools directory.".to_string())?
+        .join(if cfg!(windows) { "qemu-img.exe" } else { "qemu-img" });
+    if !tool.is_file() {
+        return Err("qemu-img was not found beside the configured QEMU executable.".into());
+    }
+    let output = tauri::async_runtime::spawn_blocking(move || {
+        Command::new(tool).arg("create").arg("-f").arg("qcow2")
+            .arg(&image).arg(format!("{size_gib}G")).output()
+            .map_err(|error| format!("Could not start qemu-img: {error}"))
+    }).await.map_err(|error| format!("Disk creation worker failed: {error}"))??;
+    if !output.status.success() {
+        return Err(format!("qemu-img could not create the guest disk: {}", String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    Ok(json!({ "path": image.to_string_lossy(), "sizeGiB": size_gib, "format": "qcow2" }))
+}
+
+#[tauri::command]
 pub(crate) async fn computer_vm_start(
     state: tauri::State<'_, QemuDesktopState>,
     executable_path: String,
