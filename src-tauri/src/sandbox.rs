@@ -304,11 +304,11 @@ pub(crate) fn stop_task(task_id: &str) -> Result<bool, String> {
     let child = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
         .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?
         .remove(task_id);
+    drop(starting);
+    drop(cancelled);
     let terminal = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
         .lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
         .remove(task_id);
-    drop(starting);
-    drop(cancelled);
     if let Some(terminal) = terminal {
         if let Ok(terminal) = terminal.lock() {
             stop_sandbox(&terminal.child);
