@@ -968,8 +968,9 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     } finally { setTerminalSessionBusy(false); }
   }
 
-  async function runPersistentTerminalCommand() {
-    if (!taskId || !terminalCommand.trim() || terminalSessionBusy || terminalActiveRunId) return;
+  async function runPersistentTerminalCommand(commandOverride?: string) {
+    const command = commandOverride?.trim() || terminalCommand.trim();
+    if (!taskId || !command || terminalSessionBusy || terminalActiveRunId) return;
     setTerminalSessionBusy(true);
     try {
       if (!terminalSessionId) {
@@ -979,11 +980,11 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       }
       const result = await invokeTyped(invoke, "sandbox_terminal_run", {
         taskId,
-        command: terminalCommand.trim(),
+        command,
         timeoutSeconds: 600,
       });
       setTerminalActiveRunId(result.runId);
-      setTerminalActiveCommand(terminalCommand.trim());
+      setTerminalActiveCommand(command);
       setTerminalLiveOutput("");
       setTerminalLiveStatus("running");
       setTerminalCommand("");
@@ -1549,6 +1550,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <div className="agent-chat-isolated-vm-actions">
             <button type="button" disabled={terminalSessionBusy || !taskId || Boolean(terminalSessionId)} onClick={() => void openPersistentTerminal()}>Open persistent terminal</button>
             <button type="button" disabled={terminalSessionBusy || !terminalCommand.trim() || !taskId || Boolean(terminalActiveRunId)} onClick={() => void runPersistentTerminalCommand()}>Run in persistent terminal</button>
+            <button type="button" disabled={terminalSessionBusy || !taskId || !gitWorktreeBound || Boolean(terminalActiveRunId)} onClick={() => { if (window.confirm("Run the project's npm build script inside the isolated Windows Sandbox? The script can modify only this task worktree and has no network access.")) void runPersistentTerminalCommand("npm run build"); }}>Build npm project · Sandbox</button>
+            <button type="button" disabled={explorerBusy || !gitWorktreeBound} onClick={() => void openWorkspaceFile("dist/index.html")}>Preview dist/index.html</button>
             <button type="button" disabled={terminalBusy || terminalSessionBusy || !terminalCommand.trim() || !taskId || Boolean(terminalSessionId)} onClick={() => void runSandboxCommand()}>{terminalBusy ? "Running…" : "Run once · disposable Sandbox"}</button>
             {terminalActiveRunId && <button type="button" onClick={() => void stopPersistentTerminalCommand()}>Stop active process</button>}
             {terminalSessionId && <button type="button" disabled={terminalSessionBusy} onClick={() => void closePersistentTerminal()}>Close terminal session</button>}
