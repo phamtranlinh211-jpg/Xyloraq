@@ -26,6 +26,7 @@ import Tooltip from "./Tooltip";
 import { buildWorkspaceTextDiff, describeToolExecution, formatToolExecutionElapsed, getAgentStepResultTone, groupToolExecutionsByStep } from "../lib/agentJournal";
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
+import AutomationInboxPanel from "./AutomationInboxPanel";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
 import type {
   AgentStepRecord,
@@ -1160,6 +1161,13 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
           </>
         )}
       </div>
+      <AutomationInboxPanel
+        projectId={selectedProject || null}
+        runtimeReady={runtimeReady}
+        plannerModel={plannerModel}
+        onOpenTask={(taskId) => { void openTask(taskId); }}
+        onToast={onToast}
+      />
     </div>
   );
 }

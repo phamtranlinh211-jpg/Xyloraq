@@ -1,4 +1,6 @@
 mod agent;
+mod automation;
+mod browser;
 mod computer;
 mod credentials;
 mod devtools;
@@ -7,8 +9,10 @@ mod git_workspace;
 mod mcp;
 mod multi_agent;
 mod mouse_runtime;
+mod plugins;
 mod providers;
 mod qemu_desktop;
+mod remote_mcp;
 mod sandbox;
 mod skills;
 mod storage;
@@ -1611,7 +1615,33 @@ pub fn run() {
             skills::set_skill_state,
             skills::preview_skill_content,
             skills::read_skill_content,
-            skills::remove_skill
+            skills::remove_skill,
+            browser::browser_navigate,
+            browser::browser_list_history,
+            browser::browser_close_session,
+            remote_mcp::save_remote_mcp_server,
+            remote_mcp::list_remote_mcp_endpoints,
+            remote_mcp::refresh_remote_mcp_tools,
+            remote_mcp::call_remote_mcp_tool,
+            remote_mcp::remove_remote_mcp_server,
+            plugins::scan_skill_assets,
+            plugins::register_plugin_manifest,
+            plugins::list_plugin_manifests,
+            plugins::set_plugin_trust,
+            plugins::remove_plugin_manifest,
+            automation::create_agent_automation,
+            automation::list_agent_automations,
+            automation::set_agent_automation_status,
+            automation::delete_agent_automation,
+            automation::trigger_due_automations,
+            automation::list_automation_runs,
+            automation::list_background_task_overview,
+            automation::list_agent_inbox,
+            automation::mark_notification_read,
+            automation::dismiss_notification,
+            automation::save_task_memory,
+            automation::list_task_memory,
+            automation::delete_task_memory
         ])
         .build(tauri::generate_context!())
         .expect("error while building Xyloraq");

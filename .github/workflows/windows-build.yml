@@ -134,6 +134,14 @@ jobs:
         run: npm run check:agent-evaluations
       - name: Test Agent policy evaluation source guards
         run: npm run test:agent-evaluations
+      - name: Check P7 browser, remote MCP, and plugin ecosystem
+        run: npm run check:p7-ecosystem
+      - name: Test P7 ecosystem safety fixtures
+        run: npm run test:p7-ecosystem
+      - name: Check P8 automation, inbox, and task memory
+        run: npm run check:p8-automation
+      - name: Test P8 automation safety fixtures
+        run: npm run test:p8-automation
 
       - name: Check end-user installer configuration
         run: npm run check:windows-installer

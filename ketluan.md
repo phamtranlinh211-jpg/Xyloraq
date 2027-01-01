@@ -3611,3 +3611,32 @@ P5 local Developer Workspace source implementation now includes bounded multi-pr
 
 
 **Scheduler continuation:** after the user starts the parent scheduler once, it remains active across dependency waves. As child statuses refresh, newly ready downstream children are planned and started automatically in parallel. Failed/cancelled prerequisites stop the scheduler and surface the blocked dependency rather than repeatedly retrying it.
+
+
+## CI Stabilization, P7 & P8 Implementation Summary (01/01/2027)
+
+### 1. CI & TypeScript build stabilization (`af8014e`)
+- Diagnosed and fixed `test:ui-consistency` failures caused by multiline CSS rules, fixture ordering (moving baseline appends before building `unsafe` mutation candidates), and dropped/stale negative fixture assertions without weakening production security checks.
+- Fixed stale assertions across `check:conversation-management`, `check:agent-planner`, `check:agent-tool-calling`, `check:tool-gateway`, `check:computer-security`, `check:agent-computer-integration`, `check:skill-runtime`, `check:skill-reference-runtime`, `check:agent-evaluations`, and `check:qemu-isolation` to match the evolved P0–P6 guest-only Computer Control and schema 12–19 baseline.
+- Restored missing `createTaskArtifactTar` / `downloadTaskArtifacts` helpers in `AgentChatPanel.tsx`, separated `AgentTaskOutcomeSummary` from `AgentTaskSummary` in `tauriCommands.ts`, and completed required `start_agent_run` / `create_agent_task` arguments in `App.tsx` and `AgentTasksPage.tsx`.
+- Updated `src-tauri/src/storage/mod.rs` backup validation tables for schemas 11–19 (and subsequently 20 and 21).
+
+### 2. P7 — Integrated Browser, Remote Streamable HTTP MCP, Skill Assets & Plugin Trust (source complete)
+- Migration `0020_p7_browser_mcp_plugins.sql` adds `mcp_remote_endpoints`, `browser_sessions`, `browser_navigations`, `skill_assets`, and `plugin_manifests`.
+- `src-tauri/src/browser.rs` + `src/components/ChatBrowserSection.tsx`: embedded inside `AgentChatPanel.tsx` (Chat-first, no separate sidebar page). Enforces HTTPS-only remote URLs with explicit opt-in for loopback (`127.0.0.1` / `localhost`), blocks private/link-local/metadata/IPv4-mapped IPv6 addresses, disables automatic redirects (max 5 manually validated hops, blocks HTTPS-to-HTTP downgrades), caps bodies at 2 MiB, strips `<script>`/`<style>`/`<noscript>`/comments, extracts links/controls, audits navigations, and labels all external content as untrusted data.
+- `src-tauri/src/remote_mcp.rs` + `src-tauri/src/credentials.rs`: origin-pinned Streamable HTTP MCP client with OS Credential Manager bearer-token storage, no automatic redirects, strict trust+enabled checks, explicit per-call approval gate, and untrusted output flags.
+- `src-tauri/src/plugins.rs` + `src/components/RemoteExtensionsSection.tsx`: flat non-symlink Skill asset inventory scanning (64 KiB cap, SHA-256 provenance) and plugin manifest trust/revocation registry (explicit capability allowlist, untrusted/disabled by default).
+- Guarded by `scripts/check-p7-ecosystem.mjs` (`check:p7-ecosystem` / `test:p7-ecosystem`) wired into `.github/workflows/quality.yml` and `.github/workflows/windows-build.yml`.
+
+### 3. P8 — Background Tasks, Review Inbox, Automations & Task Memory (source complete)
+- Migration `0021_p8_automation_memory.sql` adds `agent_automations`, `agent_automation_runs`, `agent_task_memory`, and `agent_notifications`.
+- `src-tauri/src/automation.rs`: bounded schedules (`interval` 60s–7d, `once`, `conditional`), non-negative action/time/token/cost budgets, fail-closed checks on revoked or cross-project `workspace_scope_id` bindings, refusal to revive cancelled/completed jobs, durable queued task creation preserving originating scopes, startup interrupted-run reconciliation (`recover_automation_runtime_pool`) without auto-replay, background task overview, unified pending-approval & notification inbox, and compact SHA-256-verified project task memory (8 KiB cap).
+- Replaced a 19-element SQLx tuple in `list_background_task_overview` with a typed `#[derive(FromRow)]` struct (`BackgroundTaskOverviewRow`) because SQLx only implements `FromRow` for tuples up to 16 columns.
+- `src/components/AutomationInboxPanel.tsx` embedded in `src/components/AgentTasksPage.tsx`.
+- Guarded by `scripts/check-p8-automation.mjs` (`check:p8-automation` / `test:p8-automation`) wired into `.github/workflows/quality.yml` and `.github/workflows/windows-build.yml`.
+
+### 4. Final — Status Distinction & Remaining Windows Acceptance
+- **Source implemented:** P0–P8 complete on `feature/agent-file-operations`. Host mouse/keyboard isolation remains intact (`computer.rs` `ensure_isolated_input_ready` guard untouched; only `qemu_desktop.rs` guest input path is exposed).
+- **Local verification:** frontend build (`tsc` + `vite build`), component tests, UI consistency + self-test, P7/P8 checks + self-tests, and `rustfmt --edition 2021` on all new Rust modules passed. **Limitation:** this local Windows environment does not have Visual Studio C++ Build Tools (`link.exe`), so `cargo check` / `cargo test` / `tauri:build` could not link locally and must be verified on GitHub Actions `windows-latest`.
+- **Automated CI status:** pending push and GitHub Actions completion on the new commit.
+- **Native Windows acceptance / release readiness:** NOT yet passed; full Windows 10/11 install/upgrade/uninstall, Sandbox isolation, QEMU guest boot & host mouse/keyboard independence, Git worktree merge, live browser/MCP/Skills/plugins, automation scheduling, accessibility/DPI/reduced-motion, and signing/SBOM checks remain required before marking release-ready.

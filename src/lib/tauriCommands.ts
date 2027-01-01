@@ -93,6 +93,200 @@ export interface AgentTaskGraph {
   dependencies: AgentTaskDependency[];
 }
 
+export interface AgentAutomationRecord {
+  id: string;
+  projectId: string;
+  conversationId: string | null;
+  sourceTaskId: string | null;
+  workspaceScopeId: string | null;
+  name: string;
+  goal: string;
+  scheduleKind: "interval" | "once" | "conditional";
+  intervalSeconds: number;
+  conditionExpr: string | null;
+  nextRunAt: number | null;
+  status: "active" | "paused" | "cancelled" | "completed" | "error";
+  provider: string;
+  accountId: string;
+  model: string;
+  maxActions: number;
+  maxDurationMs: number;
+  maxTokens: number;
+  maxCostMicrousd: number;
+  lastRunAt: number | null;
+  lastTaskId: string | null;
+  lastError: string | null;
+  runCount: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AutomationRunRecord {
+  id: string;
+  automationId: string;
+  taskId: string | null;
+  status: string;
+  message: string;
+  triggeredAt: number;
+  finishedAt: number | null;
+}
+
+export interface BackgroundTaskOverviewItem {
+  taskId: string;
+  projectId: string;
+  title: string;
+  status: string;
+  mode: string;
+  workspaceScopeId: string | null;
+  elapsedMs: number;
+  completedSteps: number;
+  totalSteps: number;
+  currentStepTitle: string | null;
+  pendingApprovals: number;
+  usedTokens: number;
+  maxTokens: number;
+  usedCostMicrousd: number;
+  maxCostMicrousd: number;
+  maxActions: number;
+  actionsCompleted: number;
+  maxDurationMs: number;
+  updatedAt: number;
+}
+
+export interface AgentNotificationRecord {
+  id: string;
+  taskId: string | null;
+  automationId: string | null;
+  kind: string;
+  title: string;
+  body: string;
+  readAt: number | null;
+  dismissedAt: number | null;
+  createdAt: number;
+}
+
+export interface PendingInboxApproval {
+  approvalId: string;
+  taskId: string;
+  taskTitle: string;
+  toolName: string;
+  summary: string;
+  createdAt: number;
+}
+
+export interface AgentInboxSnapshot {
+  pendingApprovals: PendingInboxApproval[];
+  notifications: AgentNotificationRecord[];
+}
+
+export interface TaskMemoryRecord {
+  id: string;
+  projectId: string;
+  conversationId: string | null;
+  sourceTaskId: string | null;
+  memoryKey: string;
+  summaryText: string;
+  contentHash: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface BrowserLink {
+  text: string;
+  href: string;
+}
+
+export interface BrowserControlSummary {
+  tag: string;
+  roleOrType: string;
+  label: string;
+}
+
+export interface BrowserSessionRecord {
+  id: string;
+  taskId: string | null;
+  currentUrl: string;
+  origin: string;
+  title: string | null;
+  status: string;
+  lastFetchedAt: number;
+  lastStatusCode: number | null;
+  contentHash: string | null;
+  updatedAt: number;
+}
+
+export interface BrowserNavigationRecord {
+  id: string;
+  sessionId: string;
+  taskId: string | null;
+  url: string;
+  origin: string;
+  method: string;
+  statusCode: number | null;
+  contentType: string | null;
+  contentBytes: number;
+  contentHash: string | null;
+  errorMessage: string | null;
+  createdAt: number;
+}
+
+export interface BrowserPageSnapshot {
+  session: BrowserSessionRecord;
+  navigation: BrowserNavigationRecord;
+  finalUrl: string;
+  origin: string;
+  title: string;
+  contentType: string;
+  statusCode: number;
+  contentBytes: number;
+  contentHash: string;
+  textExcerpt: string;
+  links: BrowserLink[];
+  controls: BrowserControlSummary[];
+  untrustedContent: boolean;
+  securityNotice: string;
+}
+
+export interface RemoteMcpEndpointRecord {
+  serverId: string;
+  name: string;
+  endpointUrl: string;
+  allowedOrigin: string;
+  allowLoopback: boolean;
+  credentialKey: string | null;
+  hasCredential: boolean;
+  enabled: boolean;
+  trusted: boolean;
+  protocolVersion: string | null;
+  lastConnectedAt: number | null;
+  updatedAt: number;
+}
+
+export interface PluginManifestRecord {
+  id: string;
+  name: string;
+  version: string;
+  sourceKind: string;
+  sourceOrigin: string;
+  contentHash: string;
+  capabilitiesJson: string;
+  trusted: boolean;
+  enabled: boolean;
+  installedAt: number;
+  updatedAt: number;
+}
+
+export interface SkillAssetRecord {
+  id: string;
+  skillId: string;
+  relativePath: string;
+  assetKind: string;
+  sizeBytes: number;
+  contentHash: string;
+  provenance: string;
+  discoveredAt: number;
+}
+
 export interface AgentTaskOutcomeSummary {
   taskId: string;
   provider: string;
@@ -326,6 +520,66 @@ export interface TauriCommandMap {
   load_task_checkpoint: { args: { taskId: string }; result: string | null };
   delete_task_checkpoint: { args: { taskId: string }; result: void };
   get_workspace_tool_catalog: { args: { projectId: string }; result: WorkspaceToolCatalogEntry[] };
+  browser_navigate: { args: { input: { taskId: string | null; sessionId: string | null; url: string; allowLoopback: boolean } }; result: BrowserPageSnapshot };
+  browser_list_history: { args: { taskId: string | null }; result: BrowserNavigationRecord[] };
+  browser_close_session: { args: { sessionId: string }; result: void };
+  save_remote_mcp_server: { args: { input: { name: string; endpointUrl: string; allowLoopback: boolean; bearerToken: string | null } }; result: RemoteMcpEndpointRecord };
+  list_remote_mcp_endpoints: { args: NoArgs; result: RemoteMcpEndpointRecord[] };
+  refresh_remote_mcp_tools: { args: { serverId: string }; result: number };
+  call_remote_mcp_tool: { args: { serverId: string; toolName: string; argumentsJson: string; approved: boolean }; result: { serverId: string; toolName: string; resultJson: string; untrustedData: boolean } };
+  remove_remote_mcp_server: { args: { serverId: string }; result: void };
+  scan_skill_assets: { args: { skillId: string }; result: SkillAssetRecord[] };
+  register_plugin_manifest: { args: { input: { name: string; version: string; sourceKind: string; sourceOrigin: string; contentHash: string; capabilities: string[] } }; result: PluginManifestRecord };
+  list_plugin_manifests: { args: NoArgs; result: PluginManifestRecord[] };
+  set_plugin_trust: { args: { pluginId: string; trusted: boolean; enabled: boolean }; result: void };
+  remove_plugin_manifest: { args: { pluginId: string }; result: void };
+  create_agent_automation: {
+    args: {
+      input: {
+        projectId: string;
+        conversationId: string | null;
+        sourceTaskId: string | null;
+        workspaceScopeId: string | null;
+        name: string;
+        goal: string;
+        scheduleKind: string;
+        intervalSeconds: number;
+        conditionExpr: string | null;
+        nextRunAt: number | null;
+        provider: string;
+        accountId: string;
+        model: string;
+        maxActions: number;
+        maxDurationMs: number;
+        maxTokens: number;
+        maxCostMicrousd: number;
+      };
+    };
+    result: AgentAutomationRecord;
+  };
+  list_agent_automations: { args: { projectId: string | null }; result: AgentAutomationRecord[] };
+  set_agent_automation_status: { args: { automationId: string; status: string }; result: AgentAutomationRecord };
+  delete_agent_automation: { args: { automationId: string }; result: void };
+  trigger_due_automations: { args: { automationId: string | null }; result: { triggered: number; skipped: number; errors: string[] } };
+  list_automation_runs: { args: { automationId: string }; result: AutomationRunRecord[] };
+  list_background_task_overview: { args: NoArgs; result: BackgroundTaskOverviewItem[] };
+  list_agent_inbox: { args: NoArgs; result: AgentInboxSnapshot };
+  mark_notification_read: { args: { notificationId: string }; result: void };
+  dismiss_notification: { args: { notificationId: string }; result: void };
+  save_task_memory: {
+    args: {
+      input: {
+        projectId: string;
+        conversationId: string | null;
+        sourceTaskId: string | null;
+        memoryKey: string;
+        summaryText: string;
+      };
+    };
+    result: TaskMemoryRecord;
+  };
+  list_task_memory: { args: { projectId: string }; result: TaskMemoryRecord[] };
+  delete_task_memory: { args: { memoryId: string }; result: void };
 }
 
 export type TauriCommandName = keyof TauriCommandMap;

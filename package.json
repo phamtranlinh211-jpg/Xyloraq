@@ -53,7 +53,11 @@
     "test:conversation-management": "node scripts/check-conversation-management.mjs --self-test",
     "check:e2e-syntax": "node --check tests/e2e/desktop-shell.e2e.mjs",
     "check:qemu-isolation": "node scripts/check-qemu-isolation.mjs",
-    "test:qemu-isolation": "node scripts/check-qemu-isolation.mjs --self-test"
+    "test:qemu-isolation": "node scripts/check-qemu-isolation.mjs --self-test",
+    "check:p7-ecosystem": "node scripts/check-p7-ecosystem.mjs",
+    "test:p7-ecosystem": "node scripts/check-p7-ecosystem.mjs --self-test",
+    "check:p8-automation": "node scripts/check-p8-automation.mjs",
+    "test:p8-automation": "node scripts/check-p8-automation.mjs --self-test"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",

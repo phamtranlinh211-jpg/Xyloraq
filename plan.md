@@ -244,6 +244,13 @@ Exit criteria:
 - Untrusted pages, Skills, MCP servers and plugin metadata cannot grant permissions or override policy.
 - Remote access is disabled until transport identity, origin and credential policy are explicit.
 
+P7 implementation (source complete; consolidated acceptance deferred):
+- Migration 0020 adds `mcp_remote_endpoints`, `browser_sessions`, `browser_navigations`, `skill_assets` and `plugin_manifests` (latest schema updated in `storage/mod.rs` backup validation).
+- `src-tauri/src/browser.rs` provides the integrated browser backend mounted inside Chat (`ChatBrowserSection.tsx`): HTTPS-only remote URLs with explicit opt-in for loopback (`127.0.0.1`/`localhost`), SSRF blocking for private/link-local/metadata/IPv4-mapped IPv6 addresses, manual redirect validation refusing HTTPS-to-HTTP downgrades (max 5 hops), 2 MiB body cap, script/style stripping, link/control extraction, navigation audit history and untrusted-content banners.
+- `src-tauri/src/remote_mcp.rs` adds Streamable HTTP remote MCP with pinned origins, no automatic redirects, OS Credential Manager bearer tokens (`credentials.rs`), explicit trust+enable checks, per-call approval gating and untrusted result flags.
+- `src-tauri/src/plugins.rs` adds flat non-symlink Skill asset inventory scanning (64 KiB cap, SHA-256 provenance) and a plugin manifest registry restricted to explicit capabilities; newly registered plugins always start untrusted and disabled with `CHECK (enabled = 0 OR trusted = 1)`.
+- Remote extensions UI (`RemoteExtensionsSection.tsx`) is integrated into `PluginsPanel.tsx` with masked bearer-token inputs. `scripts/check-p7-ecosystem.mjs` guards these invariants. Native Windows/runtime acceptance remains deferred to Final.
+
 ### P8 — Long-running Tasks & Automation
 
 **Goal:** continue useful work beyond a single foreground interaction.
@@ -259,6 +266,12 @@ Exit criteria:
 - User can schedule, pause, resume and cancel automations.
 - Every background action is traceable and can be stopped or revoked.
 - Automation cannot silently expand the scopes granted to the originating task.
+
+P8 implementation (source complete; consolidated acceptance deferred):
+- Migration 0021 adds `agent_automations`, `agent_automation_runs`, `agent_task_memory` and `agent_notifications` (schema version 21).
+- `src-tauri/src/automation.rs` implements bounded schedule validation (interval 60s–7d, one-time, or conditional), non-negative action/time/token/cost budgets, fail-closed checks refusing revoked or cross-project `workspace_scope_id` bindings, refusal to revive cancelled/completed automations, and durable queued task triggers that preserve the originating scope without widening permissions.
+- Startup recovery (`recover_automation_runtime_pool`) marks interrupted `running` automation runs as `interrupted`, emits a recovery notification and never replays them automatically.
+- `AutomationInboxPanel.tsx` embeds in `AgentTasksPage.tsx` with a unified pending-approval & notification inbox, background task overview (elapsed time, current step, step progress, token/cost/action budget consumption), automation scheduler controls (create/pause/resume/cancel/delete/run due now), and compact SHA-256-verified project task memory (8 KiB cap). `scripts/check-p8-automation.mjs` guards these invariants. Native Windows/runtime acceptance remains deferred to Final.
 
 ### Final — Consolidated acceptance and release
 

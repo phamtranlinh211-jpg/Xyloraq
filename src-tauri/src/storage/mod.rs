@@ -18,7 +18,7 @@ use sqlx::{
 use tokio::sync::OnceCell;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
-const LATEST_SCHEMA_VERSION: i64 = 19;
+const LATEST_SCHEMA_VERSION: i64 = 21;
 const MAX_DATABASE_BACKUP_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize)]
@@ -112,6 +112,7 @@ impl DatabaseState {
                 // to any command. This closes the window where another UI action
                 // could observe stale approvals before the frontend startup hook.
                 let recovery_report = crate::agent::recover_agent_runtime_pool(&pool).await?;
+                let _ = crate::automation::recover_automation_runtime_pool(&pool).await?;
                 let mut stored_report = self
                     .startup_recovery_report
                     .lock()
@@ -538,6 +539,72 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
             "agent_task_budget_reservations",
             "agent_task_summaries",
             "agent_task_aux_budget_reservations",
+        ],
+        20 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+            "workspace_scopes",
+            "agent_task_dependencies",
+            "agent_task_shared_budgets",
+            "agent_task_budget_reservations",
+            "agent_task_summaries",
+            "agent_task_aux_budget_reservations",
+            "mcp_remote_endpoints",
+            "browser_sessions",
+            "browser_navigations",
+            "skill_assets",
+            "plugin_manifests",
+        ],
+        21 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+            "workspace_scopes",
+            "agent_task_dependencies",
+            "agent_task_shared_budgets",
+            "agent_task_budget_reservations",
+            "agent_task_summaries",
+            "agent_task_aux_budget_reservations",
+            "mcp_remote_endpoints",
+            "browser_sessions",
+            "browser_navigations",
+            "skill_assets",
+            "plugin_manifests",
+            "agent_automations",
+            "agent_automation_runs",
+            "agent_task_memory",
+            "agent_notifications",
         ],
         _ => return Err("The backup uses an unsupported Xyloraq schema version.".to_string()),
     };
