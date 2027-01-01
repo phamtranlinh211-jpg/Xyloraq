@@ -1318,6 +1318,10 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
   requireCheck(terminalWorkspace.includes('TERMINAL_PANEL_HEIGHT_KEY')
     && terminalWorkspace.includes('window.localStorage.setItem(TERMINAL_PANEL_HEIGHT_KEY, String(terminalPanelHeight))'),
     'Terminal panel height must persist across sessions.');
+  requireCheck(terminalWorkspace.includes('aria-controls="terminal-panel"')
+    && terminalWorkspace.includes('aria-valuenow={terminalPanelHeight}')
+    && terminalWorkspace.includes('aria-label="Resize terminal panel"'),
+    'The terminal panel resize handle must expose an accessible control relationship and current value.');
   const filledDangerRules = [...styles.matchAll(/\.danger-button\s*\{([^}]*)\}/g)].map((match) => match[1]);
   requireCheck(filledDangerRules.some((rule) =>
     rule.includes('background: var(--action-stop-bg);')
