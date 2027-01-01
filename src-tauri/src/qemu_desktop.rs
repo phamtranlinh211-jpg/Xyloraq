@@ -418,6 +418,12 @@ impl QmpSession {
             .map_err(|error| format!("Guest input may be uncertain after QMP dispatch; do not retry automatically. {error}"))
     }
 
+    fn query_status(&mut self) -> Result<String, String> {
+        let response = self.execute("query-status", json!({}))?;
+        response.get("status").and_then(Value::as_str).map(str::to_string)
+            .ok_or_else(|| "QEMU did not report its virtual machine run state.".to_string())
+    }
+
     fn pause(&mut self) -> Result<(), String> {
         self.execute("stop", json!({})).map(|_| ())
     }
@@ -888,10 +894,14 @@ pub(crate) fn computer_vm_status(
         .desktop
         .lock()
         .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
-    let running = current.as_ref().is_some_and(|desktop| desktop.is_running());
+    let desktop = current.as_ref().filter(|desktop| desktop.is_running());
+    let running = desktop.is_some();
+    let vm_state = desktop.map(|desktop| desktop.run_state()).transpose()?;
     Ok(json!({
         "running": running,
         "provider": if running { "qemu" } else { "none" },
+        "vmState": vm_state,
+        "guestOsReady": false,
         "hostInputFallback": false
     }))
 }
@@ -973,6 +983,10 @@ impl QemuDesktop {
             .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
             .click_and_press_key(x, y, key, expected_width, expected_height)
+    }
+
+    pub(crate) fn run_state(&self) -> Result<String, String> {
+        self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.query_status()
     }
 
     pub(crate) fn pause(&self) -> Result<(), String> {
