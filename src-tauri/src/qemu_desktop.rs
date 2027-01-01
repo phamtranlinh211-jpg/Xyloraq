@@ -27,6 +27,8 @@ pub(crate) struct QemuDesktopConfig {
     pub firmware: Option<PathBuf>,
     pub memory_mib: u32,
     pub cpu_count: u8,
+    /// Persist guest disk writes only when the user explicitly opts in.
+    pub persist_disk: bool,
 }
 
 impl QemuDesktopConfig {
@@ -127,7 +129,6 @@ impl QmpSession {
             .arg(drive)
             .arg("-device")
             .arg("ide-hd,drive=guestdisk,bus=sata.0")
-            .arg("-snapshot")
             .arg("-nic")
             .arg("none")
             .arg("-vga")
@@ -141,6 +142,9 @@ impl QmpSession {
             .arg("none")
             .arg("-qmp")
             .arg("stdio");
+        if !config.persist_disk {
+            command.arg("-snapshot");
+        }
         if let Some(firmware) = &config.firmware {
             command.arg("-bios").arg(firmware);
         }
@@ -412,6 +416,14 @@ impl QmpSession {
         self.execute("input-send-event", json!({ "events": events }))
             .map(|_| ())
             .map_err(|error| format!("Guest input may be uncertain after QMP dispatch; do not retry automatically. {error}"))
+    }
+
+    fn pause(&mut self) -> Result<(), String> {
+        self.execute("stop", json!({})).map(|_| ())
+    }
+
+    fn resume(&mut self) -> Result<(), String> {
+        self.execute("cont", json!({})).map(|_| ())
     }
 
     fn shutdown(&mut self) {
@@ -757,6 +769,7 @@ pub(crate) async fn computer_vm_start(
     firmware_path: Option<String>,
     memory_mib: u32,
     cpu_count: u8,
+    persist_disk: bool,
 ) -> Result<serde_json::Value, String> {
     let config = QemuDesktopConfig {
         executable: PathBuf::from(executable_path),
@@ -766,6 +779,7 @@ pub(crate) async fn computer_vm_start(
             .map(PathBuf::from),
         memory_mib,
         cpu_count,
+        persist_disk,
     };
     config.validate()?;
     {
@@ -804,7 +818,7 @@ pub(crate) async fn computer_vm_start(
         "inputTransport": "qmp-stdio",
         "hostInputFallback": false,
         "networkAttached": false,
-        "diskWritesPersist": false
+        "diskWritesPersist": config.persist_disk
     }))
 }
 
@@ -831,6 +845,18 @@ pub(crate) async fn computer_vm_capture(
         "dataUrl": format!("data:image/png;base64,{encoded}"),
         "source": "isolated-qemu-guest"
     }))
+}
+
+#[tauri::command]
+pub(crate) fn computer_vm_pause(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
+    let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?.as_ref().filter(|desktop| desktop.is_running()).cloned().ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    tauri::async_runtime::block_on(tauri::async_runtime::spawn_blocking(move || desktop.pause())).map_err(|error| format!("Isolated VM pause worker failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) fn computer_vm_resume(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
+    let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?.as_ref().filter(|desktop| desktop.is_running()).cloned().ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    tauri::async_runtime::block_on(tauri::async_runtime::spawn_blocking(move || desktop.resume())).map_err(|error| format!("Isolated VM resume worker failed: {error}"))?
 }
 
 #[tauri::command]
@@ -946,6 +972,14 @@ impl QemuDesktop {
             .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
             .click_and_press_key(x, y, key, expected_width, expected_height)
+    }
+
+    pub(crate) fn pause(&self) -> Result<(), String> {
+        self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.pause()
+    }
+
+    pub(crate) fn resume(&self) -> Result<(), String> {
+        self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.resume()
     }
 
     pub(crate) fn is_running(&self) -> bool {
