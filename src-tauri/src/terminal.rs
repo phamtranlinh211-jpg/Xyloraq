@@ -618,6 +618,12 @@ fn create_session_sync(
     root: PathBuf,
     agent_task_id: Option<String>,
 ) -> Result<TerminalSessionInfo, String> {
+
+    #[cfg(windows)]
+    {
+        let _ = (app, state, request, root, agent_task_id);
+        return Err("Interactive host PTY sessions are disabled on Windows until an isolated sandbox PTY is available. Use the sandboxed Agent command runner; Xyloraq will not launch a shell directly on the host.".to_string());
+    }
     validate_terminal_dimensions(request.cols, request.rows)?;
     let lifetime = validate_session_lifetime(request.max_lifetime_seconds)?;
 
