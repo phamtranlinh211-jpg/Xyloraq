@@ -551,8 +551,13 @@ fn begin_exclusive_vm_operation(state: &QemuDesktopState) -> Result<DiskMaintena
     }
     *active = true;
     drop(active);
-    let current = state.desktop.lock()
-        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
+    let current = match state.desktop.lock() {
+        Ok(current) => current,
+        Err(_) => {
+            if let Ok(mut active) = state.disk_maintenance.lock() { *active = false; }
+            return Err("The isolated desktop registry is unavailable.".into());
+        }
+    };
     if current.as_ref().is_some_and(|desktop| desktop.is_running()) {
         if let Ok(mut active) = state.disk_maintenance.lock() { *active = false; }
         return Err("Stop the isolated VM before starting another VM operation or accessing its disk.".into());
@@ -986,10 +991,10 @@ pub(crate) async fn computer_vm_backup_disk(
     let bytes = tauri::async_runtime::spawn_blocking(move || {
         let mut input = fs::File::open(&source)
             .map_err(|error| format!("Could not open guest disk for backup: {error}"))?;
-        let mut output = fs::OpenOptions::new().write(true).create_new(true).open(&copied)
-            .map_err(|error| format!("Could not create guest disk backup without overwriting: {error}"))?;
         let expected_bytes = input.metadata()
             .map_err(|error| format!("Could not inspect source guest disk size: {error}"))?.len();
+        let mut output = fs::OpenOptions::new().write(true).create_new(true).open(&copied)
+            .map_err(|error| format!("Could not create guest disk backup without overwriting: {error}"))?;
         match std::io::copy(&mut input, &mut output) {
             Ok(bytes) if bytes == expected_bytes => {
                 if let Err(error) = output.sync_all() {
