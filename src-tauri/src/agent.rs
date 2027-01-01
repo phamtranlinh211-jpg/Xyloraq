@@ -2925,7 +2925,7 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
             "name": "computer.guest_press_key",
             "description": "Click a point in the active isolated QEMU guest and press one supported key. This never sends keyboard input to the Windows host. Copy guestObservationId into observationId and guestObservationCapturedAt into observationCapturedAt from computer.analyze_screen; requires explicit user approval.",
             "requiresApproval": true,
-            "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"key":{"type":"string","enum":["enter","tab","escape","backspace","delete","up","down","left","right","home","end","pageup","pagedown","space"]}},"required":["observationId","observationCapturedAt","x","y","key"],"additionalProperties":false}
+            "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"key":{"type":"string","enum":["enter","tab","escape","backspace","delete","up","down","left","right","home","end","pageup","pagedown","space","ctrl+a","ctrl+c","ctrl+v","ctrl+x","ctrl+z","ctrl+y","ctrl+s","ctrl+shift+s","ctrl+tab","ctrl+w","ctrl+l","ctrl+enter","ctrl+backspace","alt+f4","shift+tab"]}},"required":["observationId","observationCapturedAt","x","y","key"],"additionalProperties":false}
         }),
         json!({
             "name": "computer.set_value",
@@ -3384,20 +3384,11 @@ async fn propose_project_tool_with_pool(
             let parsed: AgentGuestPressKeyArgs = serde_json::from_value(arguments.clone())
                 .map_err(|error| format!("Invalid isolated guest key arguments: {error}"))?;
             let allowed = [
-                "enter",
-                "tab",
-                "escape",
-                "backspace",
-                "delete",
-                "up",
-                "down",
-                "left",
-                "right",
-                "home",
-                "end",
-                "pageup",
-                "pagedown",
-                "space",
+                "enter", "tab", "escape", "backspace", "delete", "up", "down", "left", "right",
+                "home", "end", "pageup", "pagedown", "space",
+                "ctrl+a", "ctrl+c", "ctrl+v", "ctrl+x", "ctrl+z", "ctrl+y", "ctrl+s",
+                "ctrl+shift+s", "ctrl+tab", "ctrl+w", "ctrl+l", "ctrl+enter",
+                "ctrl+backspace", "alt+f4", "shift+tab",
             ];
             if !allowed.contains(&parsed.key.as_str()) || parsed.observation_id.len() != 36 {
                 return Err(
