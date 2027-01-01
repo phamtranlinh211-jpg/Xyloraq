@@ -1377,7 +1377,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <div className="agent-chat-isolated-vm-actions">
             <button type="button" disabled={terminalSessionBusy || !taskId || Boolean(terminalSessionId)} onClick={() => void openPersistentTerminal()}>Open persistent terminal</button>
             <button type="button" disabled={terminalSessionBusy || !terminalCommand.trim() || !taskId || Boolean(terminalActiveRunId)} onClick={() => void runPersistentTerminalCommand()}>Run in persistent terminal</button>
-            <button type="button" disabled={terminalBusy || terminalSessionBusy || !terminalCommand.trim() || !taskId} onClick={() => void runSandboxCommand()}>{terminalBusy ? "Running…" : "Run once · disposable Sandbox"}</button>
+            <button type="button" disabled={terminalBusy || terminalSessionBusy || !terminalCommand.trim() || !taskId || Boolean(terminalSessionId)} onClick={() => void runSandboxCommand()}>{terminalBusy ? "Running…" : "Run once · disposable Sandbox"}</button>
             {terminalActiveRunId && <button type="button" disabled={terminalSessionBusy} onClick={() => void stopPersistentTerminalCommand()}>Stop active process</button>}
             {terminalSessionId && <button type="button" disabled={terminalSessionBusy} onClick={() => void closePersistentTerminal()}>Close terminal session</button>}
           </div>
