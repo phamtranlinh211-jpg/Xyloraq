@@ -1018,7 +1018,14 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       try {
         const result = await invokeTyped(invoke, "sandbox_terminal_poll", { taskId, runId });
         if (disposed) return;
-        const output = [result.stdout, result.stderr ? "STDERR:\n" + result.stderr : ""].filter(Boolean).join("\n");
+        const outputParts = [result.stdout, result.stderr ? "STDERR:\n" + result.stderr : ""].filter(Boolean);
+        if (result.status !== "running") {
+          outputParts.push("Exit code: " + String(result.exitCode ?? "unknown"));
+          if (result.timedOut) outputParts.push("Process timed out.");
+          if (result.stopped) outputParts.push("Process stopped by user.");
+          if (result.truncated) outputParts.push("Output limit reached; process was terminated.");
+        }
+        const output = outputParts.join("\n");
         setTerminalLiveOutput(output.slice(-120000));
         setTerminalLiveStatus(result.status);
         if (result.currentDirectory) setTerminalCurrentDirectory(result.currentDirectory);
