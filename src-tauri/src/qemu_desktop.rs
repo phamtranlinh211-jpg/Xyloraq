@@ -142,7 +142,6 @@ impl QmpSession {
             .arg("std")
             .arg("-display")
             .arg("none")
-            .arg("-no-reboot")
             .arg("-name")
             .arg("Xyloraq-Isolated-Desktop")
             .arg("-monitor")
@@ -155,7 +154,7 @@ impl QmpSession {
         if let Some(iso) = &config.installation_iso {
             command.arg("-drive").arg(format!("if=none,id=installiso,file={},media=cdrom,readonly=on", iso.to_string_lossy()))
                 .arg("-device").arg("ide-cd,drive=installiso,bus=sata.1")
-                .arg("-boot").arg("order=d");
+                .arg("-boot").arg("order=dc");
         }
         if let Some(firmware) = &config.firmware {
             command.arg("-bios").arg(firmware);
