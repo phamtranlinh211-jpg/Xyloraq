@@ -456,10 +456,21 @@ export default function App() {
             repositoryPath: selectedProjectRoot,
             taskId: task.id,
           });
-          await invokeTyped(invoke, "bind_agent_task_to_git_worktree", {
-            taskId: task.id,
-            worktreePath: worktree.path,
-          });
+          try {
+            await invokeTyped(invoke, "bind_agent_task_to_git_worktree", {
+              taskId: task.id,
+              worktreePath: worktree.path,
+            });
+          } catch (bindingError) {
+            // No Agent tool has run yet. Remove only the clean worktree created
+            // in this request; if cleanup cannot be verified, preserve it.
+            await invokeTyped(invoke, "git_worktree_remove", {
+              repositoryPath: selectedProjectRoot,
+              taskId: task.id,
+              force: false,
+            }).catch(() => undefined);
+            throw bindingError;
+          }
           showToast(`Agent isolated in ${worktree.branch}; its file operations will use the task-owned worktree.`);
         }
       }
