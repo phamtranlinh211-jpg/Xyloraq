@@ -461,6 +461,10 @@ impl QmpSession {
         self.execute("cont", json!({})).map(|_| ())
     }
 
+    fn reset(&mut self) -> Result<(), String> {
+        self.execute("system_reset", json!({})).map(|_| ())
+    }
+
     fn shutdown(&mut self) {
         if self.child.try_wait().ok().flatten().is_some() {
             let _ = fs::remove_file(&self.frame_path);
@@ -938,6 +942,15 @@ pub(crate) async fn computer_vm_resume(state: tauri::State<'_, QemuDesktopState>
 }
 
 #[tauri::command]
+pub(crate) async fn computer_vm_reset(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
+    let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+        .as_ref().filter(|desktop| desktop.is_running()).cloned()
+        .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || desktop.reset()).await
+        .map_err(|error| format!("Isolated VM reset worker failed: {error}"))?
+}
+
+#[tauri::command]
 pub(crate) async fn computer_vm_stop(
     state: tauri::State<'_, QemuDesktopState>,
 ) -> Result<(), String> {
@@ -1066,6 +1079,10 @@ impl QemuDesktop {
 
     pub(crate) fn resume(&self) -> Result<(), String> {
         self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.resume()
+    }
+
+    pub(crate) fn reset(&self) -> Result<(), String> {
+        self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.reset()
     }
 
     pub(crate) fn is_running(&self) -> bool {
