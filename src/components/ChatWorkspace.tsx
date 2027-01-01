@@ -618,7 +618,7 @@ export default function ChatWorkspace({
 
               return (
               <Fragment key={message.id}>
-              <article key={message.id} className={`message-row ${message.role}`}>
+              <article className={`message-row ${message.role}`}>
                 <div className={`message-avatar ${message.role}`}>
                   {message.role === "user" ? "B" : <Sparkles size={15} />}
                 </div>
@@ -666,7 +666,6 @@ export default function ChatWorkspace({
             })}
           </div>
         )}
-        </div>
         {agentTasks.some((task) => !attachedAgentTaskIds.has(task.id)) && <div className="agent-chat-timeline" role="region" aria-label="Earlier Agent activity">
           {agentTasks.filter((task) => !attachedAgentTaskIds.has(task.id)).map((task) => (
             <AgentChatPanel
@@ -686,6 +685,7 @@ export default function ChatWorkspace({
             />
           ))}
         </div>}
+        </div>
         {showScrollToLatest && (
           <button
             type="button"

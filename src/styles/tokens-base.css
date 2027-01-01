@@ -23,11 +23,17 @@
   --text-muted: #596679;
   --text-faint: #5f6d80;
   --border: #e8ebf1;
+  --border-subtle: var(--border);
   --border-strong: #dfe4ed;
   --accent: #3f70d0;
   --accent-strong: #3568d0;
   --accent-soft: #edf3ff;
   --green: #2d9b73;
+  --surface-elevated: var(--surface);
+  --surface-muted: var(--surface-soft);
+  --surface-inverted: var(--text-strong);
+  --text-primary: var(--text);
+  --shadow-color: rgba(20, 32, 56, 1);
   --shadow: 0 18px 60px rgba(30, 42, 68, .12);
   --shadow-soft: 0 3px 12px rgba(28, 40, 66, .045);
   --radius: 12px;
@@ -49,12 +55,16 @@
   --color-accent-emphasis: var(--accent-strong);
   --color-accent-subtle: var(--accent-soft);
   --status-success: var(--green);
+  --success: var(--status-success);
   --status-success-foreground: #28694f;
   --status-success-background: #eaf6f0;
   --status-warning: #b7791f;
   --status-warning-foreground: #7c5a27;
   --status-warning-background: #f7f1e7;
+  --warning-border: color-mix(in srgb, var(--status-warning) 42%, var(--border));
+  --warning-surface: var(--status-warning-background);
   --status-danger: #c73643;
+  --danger: var(--status-danger);
   --status-danger-foreground: #a94444;
   --status-danger-background: #faeeee;
   --status-info: var(--accent);
@@ -80,6 +90,8 @@
 
   /* Typography scale. Small legacy labels are migrated page-by-page, not globally. */
   --font-family-sans: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+  --font-family-mono: 'Cascadia Code', 'Cascadia Mono', Consolas, ui-monospace, SFMono-Regular, monospace;
+  --font-mono: var(--font-family-mono);
   --type-page-title: clamp(24px, 3vw, 32px);
   --type-section-title: 20px;
   --type-body: 15px;
@@ -108,6 +120,7 @@
   /* Common control, radius and elevation values. */
   --control-height-sm: 28px;
   --control-height-md: 32px;
+  --control-height-compact: var(--control-height-md);
   --control-height-lg: 36px;
   --control-height-xl: 40px;
   --radius-xs: 4px;
@@ -160,12 +173,16 @@
   --accent-strong: #8bb0fa;
   --accent-soft: #243654;
   --green: #62c69c;
+  --shadow-color: #000000;
   --shadow: 0 18px 60px rgba(0, 0, 0, .32);
   --shadow-soft: 0 3px 12px rgba(0, 0, 0, .13);
   --status-warning: #e7b66b;
   --status-warning-foreground: #e7b66b;
   --status-warning-background: #3b3023;
+  --warning-border: color-mix(in srgb, var(--status-warning) 45%, var(--border));
+  --warning-surface: var(--status-warning-background);
   --status-danger: #ff7b85;
+  --danger: var(--status-danger);
   --status-danger-foreground: #ff9b9f;
   --status-danger-background: #442a2d;
   --status-success-foreground: #79cba8;
@@ -194,14 +211,16 @@
     --accent-strong: #8bb0fa;
     --accent-soft: #243654;
     --green: #62c69c;
+    --shadow-color: #000000;
     --shadow: 0 18px 60px rgba(0, 0, 0, .32);
     --shadow-soft: 0 3px 12px rgba(0, 0, 0, .13);
     --status-warning: #e7b66b;
     --status-warning-foreground: #e7b66b;
     --status-warning-background: #3b3023;
+    --warning-border: color-mix(in srgb, var(--status-warning) 45%, var(--border));
+    --warning-surface: var(--status-warning-background);
     --status-danger: #ff7b85;
-    --status-danger-foreground: #ff9b9f;
-    --status-danger-background: #442a2d;
+    --danger: var(--status-danger);
     --status-success-foreground: #79cba8;
     --status-success-background: #1e3a32;
     --status-info-foreground: #9bbaff;

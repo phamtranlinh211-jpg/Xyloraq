@@ -1150,6 +1150,7 @@
 .chat-scroll-region {
   position: relative;
   display: flex;
+  flex-direction: column;
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
@@ -1504,6 +1505,11 @@
     visibility var(--motion-fast) var(--ease-standard);
 }
 .ui-tooltip-anchor:hover .ui-tooltip-content,
+.ui-tooltip-anchor:focus-within .ui-tooltip-content {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
 .ui-tooltip-right {
   left: calc(100% + 8px);
   top: 50%;
@@ -1513,12 +1519,9 @@
 }
 .ui-tooltip-anchor:hover .ui-tooltip-content.ui-tooltip-right,
 .ui-tooltip-anchor:focus-within .ui-tooltip-content.ui-tooltip-right {
-  transform: translate(0, -50%);
-}
-.ui-tooltip-anchor:focus-within .ui-tooltip-content {
   opacity: 1;
   visibility: visible;
-  transform: translate(-50%, 0);
+  transform: translate(0, -50%);
 }
 @media (max-width: 520px) {
   .ui-tooltip-content { white-space: normal; }
@@ -1619,11 +1622,11 @@
 
 
 .agent-chat-subagent-summary {
-  margin: 10px 0;
+  margin: 10px 0 0;
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--surface-soft);
+  background: var(--surface);
   min-width: 0;
 }
 .agent-chat-subagent-summary strong {
@@ -1649,10 +1652,17 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
+  margin: 10px 14px;
+  padding: 12px 13px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-feature);
   background: var(--surface-soft);
+}
+.agent-chat-browser > p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-metadata);
+  line-height: 1.5;
 }
 .agent-chat-browser > label {
   display: flex;
@@ -1714,6 +1724,168 @@
   gap: 6px;
   font-size: var(--type-metadata);
   color: var(--text-muted);
+}
+
+/* Missing feature component styles for permissions, tasks, composer, and computer panels. */
+.task-complete-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--status-success) 38%, var(--border));
+  border-radius: var(--radius-lg);
+  background: var(--status-success-background);
+  color: var(--status-success-foreground);
+  font-size: var(--type-label);
+  animation: pop-in var(--motion-message) var(--ease-enter);
+}
+.project-permission-add-scope {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--control-height-md);
+  padding: 0 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--accent-strong);
+  font-size: var(--type-metadata);
+  font-weight: 650;
+  cursor: pointer;
+}
+.project-permission-add-scope:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.project-permission-add-scope:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.project-permission-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.project-permission-scope[data-revoked="true"] {
+  opacity: .6;
+}
+.project-permission-scope > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.project-permission-scope strong {
+  color: var(--text-strong);
+  font-size: var(--type-metadata);
+}
+.project-permission-scope small {
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  overflow-wrap: anywhere;
+}
+.project-permission-scope > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.project-permission-scope > button:hover:not(:disabled) {
+  border-color: var(--action-danger-border);
+  background: var(--action-danger-hover-bg);
+  color: var(--action-danger-text);
+}
+.composer-folder-write-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  cursor: pointer;
+}
+.composer-folder-write-toggle input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.computer-analysis-panel,
+.computer-analysis-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+.computer-analysis-result pre {
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-family: var(--font-family-mono);
+  font-size: var(--type-metadata);
+  line-height: 1.55;
+}
+.agent-chat-browser .agent-chat-browser-snapshot details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  padding: 6px 9px;
+}
+.agent-chat-browser .agent-chat-browser-snapshot summary {
+  cursor: pointer;
+  color: var(--text-strong);
+  font-size: var(--type-metadata);
+  font-weight: 650;
+}
+.agent-chat-browser .agent-chat-browser-snapshot ul {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-chat-browser .agent-chat-browser-snapshot li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.agent-chat-browser .agent-chat-browser-snapshot li button {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: var(--type-metadata);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.agent-chat-browser .agent-chat-browser-snapshot li button:hover:not(:disabled) {
+  text-decoration: underline;
 }
 
 /* P8: Background tasks, review inbox, automations & task memory */

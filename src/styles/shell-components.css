@@ -97,8 +97,8 @@
 .local-status span, .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: var(--text-faint); }
 .local-status span { background: var(--status-warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-warning) 12%, transparent); }
 .local-status.runtime-ready span { background: var(--status-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-success) 12%, transparent); }
-.chat-scroll { display: flex; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 30px 28px 15px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
-.welcome-state { width: min(760px, 100%); margin: auto; padding: 20px 0 26px; display: flex; flex-direction: column; align-items: center; }
+.chat-scroll { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 30px 28px 15px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.welcome-state { width: min(760px, 100%); flex: 0 0 auto; margin: auto; padding: 20px 0 26px; display: flex; flex-direction: column; align-items: center; }
 .welcome-emblem { width: 78px; height: 78px; display: flex; align-items: center; justify-content: center; position: relative; margin-bottom: 24px; }
 .welcome-emblem-inner { width: 58px; height: 58px; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; border-radius: 19px; color: #fff; background: linear-gradient(145deg, #91b0ef, #517bd9 62%, #7772d7); box-shadow: 0 10px 22px rgba(80, 119, 207, .22), inset 0 1px 0 rgba(255,255,255,.35); }
 .emblem-orbit { position: absolute; border: 1px solid rgba(106, 139, 210, .18); border-radius: 50%; transform: rotate(-22deg); }
