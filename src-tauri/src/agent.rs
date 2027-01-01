@@ -197,6 +197,10 @@ async fn record_agent_usage(
 
     let (max_tokens, max_cost, used_tokens, used_cost, prompt_price, completion_price, previous_usage_status) = budgets;
     if !usage_available {
+        let shared_reservation = crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await?;
+        if shared_reservation {
+            return Err("AGENT_BUDGET_LIMIT: The provider did not report usage for a reserved parent/child budget request. The reservation was released and no tool action was executed.".to_string());
+        }
         sqlx::query("UPDATE agent_runs SET usage_status = 'partial', updated_at = ? WHERE id = ? AND status = 'running'")
             .bind(now_ms())
             .bind(run_id)
@@ -247,6 +251,12 @@ async fn record_agent_usage(
     if update.rows_affected() != 1 {
         return Err("The Agent run changed before usage accounting could be committed.".to_string());
     }
+    crate::multi_agent::settle_latest_shared_agent_budget(
+        pool,
+        run_id,
+        added_tokens,
+        added_cost,
+    ).await?;
     if max_tokens > 0 && next_tokens > max_tokens {
         return Err(format!("AGENT_BUDGET_LIMIT: The configured token budget of {max_tokens} was exceeded ({next_tokens} tokens). No tool action was executed."));
     }
@@ -1090,6 +1100,16 @@ async fn generate_agent_tool_proposal_inner(
     }
 
     let selected_skill_names = if let Some(selection_prompt) = skill_selection_prompt.as_deref() {
+        if let Some(run_id) = agent_run_id {
+            if let Err(error) = crate::multi_agent::reserve_shared_agent_budget(
+                pool, run_id, estimate_agent_tokens(selection_prompt), 8_192,
+            ).await {
+                return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                    Ok(()) => Err(error),
+                    Err(reset_error) => Err(format!("{error} {reset_error}")),
+                };
+            }
+        }
         let generated_selection = complete_agent_prompt(
             database,
             client,
@@ -1103,6 +1123,9 @@ async fn generate_agent_tool_proposal_inner(
         let raw_selection = match generated_selection {
             Ok(value) => value,
             Err(error) => {
+                if let Some(run_id) = agent_run_id {
+                    let _ = crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await;
+                }
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                     Ok(()) => Err(error),
                     Err(reset_error) => Err(format!("{error} {reset_error}")),
@@ -1171,6 +1194,16 @@ async fn generate_agent_tool_proposal_inner(
                 )),
             };
         }
+        if let Some(run_id) = agent_run_id {
+            if let Err(error) = crate::multi_agent::reserve_shared_agent_budget(
+                pool, run_id, estimate_agent_tokens(&reference_prompt), 8_192,
+            ).await {
+                return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                    Ok(()) => Err(error),
+                    Err(reset_error) => Err(format!("{error} {reset_error}")),
+                };
+            }
+        }
         let raw_references = match complete_agent_prompt(
             database,
             client,
@@ -1184,6 +1217,9 @@ async fn generate_agent_tool_proposal_inner(
         {
             Ok(value) => value,
             Err(error) => {
+                if let Some(run_id) = agent_run_id {
+                    let _ = crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await;
+                }
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                     Ok(()) => Err(error),
                     Err(reset_error) => Err(format!("{error} {reset_error}")),
@@ -1285,6 +1321,16 @@ async fn generate_agent_tool_proposal_inner(
         };
     }
 
+    if let Some(run_id) = agent_run_id {
+        if let Err(error) = crate::multi_agent::reserve_shared_agent_budget(
+            pool, run_id, estimate_agent_tokens(&prompt), 8_192,
+        ).await {
+            return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                Ok(()) => Err(error),
+                Err(reset_error) => Err(format!("{error} {reset_error}")),
+            };
+        }
+    }
     let generated = if let Some(token) = cancellation.clone() {
         tokio::select! {
             _ = token.cancelled() => Err("Agent run cancelled while waiting for the provider's native tool decision.".to_string()),
@@ -1296,6 +1342,9 @@ async fn generate_agent_tool_proposal_inner(
     let provider_response = match generated {
         Ok(value) => value,
         Err(error) => {
+            if let Some(run_id) = agent_run_id {
+                let _ = crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await;
+            }
             return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                 Ok(()) => Err(error),
                 Err(reset_error) => Err(format!("{error} {reset_error}")),
