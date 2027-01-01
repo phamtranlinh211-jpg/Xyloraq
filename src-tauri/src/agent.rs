@@ -4905,20 +4905,33 @@ pub(crate) async fn run_agent_batch(
     // A worker may only execute against the exact durable run record that
     // created it. Never substitute a process-wide default when the record is
     // missing, stale, or belongs to another task/provider/model.
-    let persisted_run = sqlx::query_as::<_, (i64, String, String, String, String, String)>(
-        "SELECT max_actions, task_id, provider, account_id, model, status FROM agent_runs WHERE id = ?",
+    let persisted_run = sqlx::query_as::<
+        _,
+        (i64, String, String, String, String, String, i64, i64),
+    >(
+        "SELECT max_actions, task_id, provider, account_id, model, status, current_turn, actions_completed FROM agent_runs WHERE id = ?",
     )
     .bind(&run_id)
     .fetch_optional(pool)
     .await;
     let max_actions = match persisted_run {
-        Ok(Some((budget, stored_task, stored_provider, stored_account, stored_model, status)))
-            if budget > 0
-                && stored_task == task_id
-                && stored_provider == provider
-                && stored_account == account_id
-                && stored_model == model
-                && status == "running" =>
+        Ok(Some((
+            budget,
+            stored_task,
+            stored_provider,
+            stored_account,
+            stored_model,
+            status,
+            stored_turn,
+            stored_actions_completed,
+        ))) if budget > 0
+            && stored_task == task_id
+            && stored_provider == provider
+            && stored_account == account_id
+            && stored_model == model
+            && status == "running"
+            && stored_turn == initial_turn
+            && stored_actions_completed == initial_actions_completed =>
         {
             budget
         }
@@ -4930,7 +4943,7 @@ pub(crate) async fn run_agent_batch(
                 "failed",
                 initial_turn,
                 initial_actions_completed,
-                "The persisted Agent run does not match this worker or is not active. Execution was blocked.",
+                "The persisted Agent run does not match this worker's task/provider/account/model, active status or checkpoint counters. Execution was blocked.",
                 MAX_AGENT_ACTIONS_PER_RUN,
             );
             manager.remove(&task_id, &run_id);
