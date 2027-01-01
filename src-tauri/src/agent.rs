@@ -2827,6 +2827,12 @@ fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> V
         #[cfg(windows)]
         {
             tools.push(json!({
+                "name": "terminal.run_command",
+                "description": "Run a bounded PowerShell command in the disposable Windows Sandbox for this Agent task. The sandbox is isolated from the host desktop and has no network access. Commands run for at most 120 seconds; higher-risk commands require explicit approval.",
+                "requiresApproval": true,
+                "inputSchema": {"type":"object","properties":{"command":{"type":"string","minLength":1,"maxLength":8192},"timeoutSeconds":{"type":"integer","minimum":1,"maximum":120}},"required":["command"],"additionalProperties":false}
+            }));
+            tools.push(json!({
                 "name": "terminal.create_session",
                 "description": "Start or reuse a task-scoped interactive PowerShell PTY rooted in the project directory. Always requires explicit user approval.",
                 "requiresApproval": true,
