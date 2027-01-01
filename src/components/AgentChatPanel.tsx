@@ -175,6 +175,10 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [gitWorktree, setGitWorktree] = useState<{ path: string; branch: string; branches: string[]; status: string; diffStat: string; aheadBehind: { behind: number; ahead: number } | null } | null>(null);
   const [gitWorktreeDiff, setGitWorktreeDiff] = useState("");
   const [gitBusy, setGitBusy] = useState(false);
+  const [explorerPath, setExplorerPath] = useState(".");
+  const [explorerEntries, setExplorerEntries] = useState<Array<{ name: string; relativePath: string; kind: string; sizeBytes: number | null }>>([]);
+  const [explorerBusy, setExplorerBusy] = useState(false);
+  const [explorerFile, setExplorerFile] = useState<{ path: string; content: string; sha256: string } | null>(null);
   useEffect(() => { if (projectRootPath) setGitRepositoryPath(projectRootPath); }, [projectRootPath]);
   const [vmExecutablePath, setVmExecutablePath] = useState("");
   const [vmDiskImagePath, setVmDiskImagePath] = useState("");
@@ -583,6 +587,39 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     } finally { setBusy(false); }
   }
 
+  async function runWorkspaceRead(toolName: "workspace.list_directory" | "workspace.read_file", args: Record<string, string>) {
+    if (!taskId || explorerBusy) return null;
+    const proposed = await invokeTyped(invoke, "propose_project_tool", { taskId, toolName, argumentsJson: JSON.stringify(args) });
+    if (proposed.requiresApproval) throw new Error("This read unexpectedly requires approval; review it in the Agent approval panel.");
+    const executed = await invokeTyped(invoke, "execute_project_tool", { executionId: proposed.executionId });
+    if (executed.status !== "succeeded" || executed.errorMessage) throw new Error(executed.errorMessage ?? "Workspace read did not complete.");
+    return executed.result as Record<string, unknown>;
+  }
+
+  async function browseWorkspace(path = explorerPath) {
+    if (!taskId || explorerBusy) return;
+    setExplorerBusy(true);
+    try {
+      const result = await runWorkspaceRead("workspace.list_directory", { path });
+      const entries = Array.isArray(result?.entries) ? result.entries as Array<Record<string, unknown>> : [];
+      setExplorerPath(path);
+      setExplorerEntries(entries.filter((entry) => typeof entry.name === "string" && typeof entry.relativePath === "string").map((entry) => ({ name: String(entry.name), relativePath: String(entry.relativePath), kind: String(entry.kind ?? "other"), sizeBytes: typeof entry.sizeBytes === "number" ? entry.sizeBytes : null })).sort((a, b) => Number(b.kind === "directory") - Number(a.kind === "directory") || a.name.localeCompare(b.name)));
+      setExplorerFile(null);
+    } catch (error) { onToast("Could not browse project files: " + errorText(error)); }
+    finally { setExplorerBusy(false); }
+  }
+
+  async function openWorkspaceFile(path: string) {
+    if (!taskId || explorerBusy) return;
+    setExplorerBusy(true);
+    try {
+      const result = await runWorkspaceRead("workspace.read_file", { path });
+      if (typeof result?.content !== "string" || typeof result.sha256 !== "string") throw new Error("The file preview response was incomplete.");
+      setExplorerFile({ path, content: result.content, sha256: result.sha256 });
+    } catch (error) { onToast("Could not open project file: " + errorText(error)); }
+    finally { setExplorerBusy(false); }
+  }
+
   async function createTaskWorktree() {
     if (!taskId || !gitRepositoryPath.trim() || gitBusy) return;
     setGitBusy(true);
@@ -758,6 +795,13 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <div><button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, true, approval.toolExecutionId)}>Approve</button>
             <button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, false, approval.toolExecutionId)}>Reject</button></div>
         </div>)}
+        <section className="agent-chat-file-explorer" aria-label="Project file explorer">
+          <div className="agent-chat-isolated-vm-heading"><strong>Project files</strong><span>{explorerPath}</span></div>
+          <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(".")}>Open project root</button><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(explorerPath)}>Refresh folder</button><button type="button" disabled={explorerBusy || explorerPath === "."} onClick={() => void browseWorkspace(explorerPath.includes("/") ? explorerPath.slice(0, explorerPath.lastIndexOf("/")) : ".")}>Up one folder</button></div>
+          {!projectRootPath && <small>Select a project to browse its files. File access follows the project read permission.</small>}
+          {explorerEntries.map((entry) => <div key={entry.relativePath} className="agent-chat-file-entry"><button type="button" disabled={explorerBusy} onClick={() => entry.kind === "directory" ? void browseWorkspace(entry.relativePath) : entry.kind === "file" ? void openWorkspaceFile(entry.relativePath) : undefined}>{entry.kind === "directory" ? "📁" : "📄"} {entry.name}</button><small>{entry.kind}{entry.sizeBytes !== null ? ` · ${entry.sizeBytes.toLocaleString()} bytes` : ""}</small></div>)}
+          {explorerFile && <details open className="agent-chat-file-preview"><summary>{explorerFile.path} · SHA-256 {explorerFile.sha256.slice(0, 12)}</summary><pre>{explorerFile.content.slice(0, 100000)}{explorerFile.content.length > 100000 ? "\n[Preview truncated at 100 KB]" : ""}</pre></details>}
+        </section>
         <section className="agent-chat-git-worktree" aria-label="Task Git worktree">
           <div className="agent-chat-isolated-vm-heading"><strong><FolderGit2 size={15} /> Task Git worktree</strong><span>{gitWorktree?.branch ?? "Not created"}</span></div>
           <p>Creates a separate Git worktree under the repository metadata directory. It does not alter the original working tree. Dirty worktrees cannot be removed through this panel.</p>
