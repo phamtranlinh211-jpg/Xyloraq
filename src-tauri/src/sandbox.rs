@@ -74,6 +74,23 @@ fn is_sensitive_workspace_entry(name: &str) -> bool {
 }
 
 #[cfg(windows)]
+fn git_config_embeds_credentials(path: &Path) -> bool {
+    if path.file_name().and_then(|name| name.to_str()) != Some("config")
+        || path.parent().and_then(Path::file_name).and_then(|name| name.to_str()) != Some(".git")
+    {
+        return false;
+    }
+    let Ok(contents) = fs::read_to_string(path) else { return true };
+    contents.lines().any(|line| {
+        let line = line.trim().to_ascii_lowercase();
+        if !line.starts_with("url") { return false; }
+        let Some((_, value)) = line.split_once('=') else { return false };
+        let Some((_, authority_and_path)) = value.trim().split_once("://") else { return false };
+        authority_and_path.split('/').next().is_some_and(|authority| authority.contains('@'))
+    })
+}
+
+#[cfg(windows)]
 fn reject_reparse_points(root: &Path) -> Result<(), String> {
     use std::os::windows::fs::MetadataExt;
     let mut pending = vec![(root.to_path_buf(), 0usize)];
@@ -98,6 +115,9 @@ fn reject_reparse_points(root: &Path) -> Result<(), String> {
             let entry_name = entry.file_name().to_string_lossy().to_string();
             if is_sensitive_workspace_entry(&entry_name) {
                 return Err(format!("Windows Sandbox refused to expose a credential-like workspace entry: {}. Move the secret outside the workspace or provide a non-secret example file.", path.display()));
+            }
+            if git_config_embeds_credentials(&path) {
+                return Err(format!("Windows Sandbox refused to expose a Git config containing embedded URL credentials: {}.", path.display()));
             }
             if metadata.is_dir() {
                 pending.push((path, depth + 1));
