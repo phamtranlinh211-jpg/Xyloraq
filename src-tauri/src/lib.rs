@@ -1438,6 +1438,7 @@ pub fn run() {
             devtools::sandbox_terminal_validate,
             devtools::sandbox_terminal_run,
             devtools::sandbox_terminal_poll,
+            devtools::sandbox_terminal_input,
             devtools::sandbox_terminal_stop,
             devtools::sandbox_terminal_close,
             diagnostics::get_diagnostics_preview,
