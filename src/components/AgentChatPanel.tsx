@@ -580,6 +580,32 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     } finally { setVmBusy(false); }
   }
 
+  async function sendFileToGuest(file: File) {
+    if (!vmGuestOsReady || vmBusy) {
+      onToast("The Windows guest must be ready before transferring a file.");
+      return;
+    }
+    if (file.size < 1 || file.size > 2 * 1024 * 1024) {
+      onToast("Guest file transfer supports files from 1 byte to 2 MiB.");
+      return;
+    }
+    setVmBusy(true);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      }
+      const result = await invokeTyped(invoke, "computer_vm_guest_write_file", {
+        fileName: file.name.slice(0, 120),
+        contentBase64: btoa(binary),
+      });
+      onToast(`Transferred ${result.bytesWritten.toLocaleString()} bytes into the guest: ${result.guestPath}`);
+    } catch (error) {
+      onToast("Could not transfer file into the Windows guest: " + errorText(error));
+    } finally { setVmBusy(false); }
+  }
+
   async function createIsolatedDisk() {
     const sizeGiB = Number(vmDiskSizeGiB);
     if (!vmExecutablePath.trim() || !vmDiskImagePath.trim() || !Number.isInteger(sizeGiB) || sizeGiB < 32 || sizeGiB > 512) {
@@ -1237,6 +1263,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
               : <><button type="button" disabled={vmBusy || disabled} onClick={() => void captureIsolatedVm()}><ScanEye size={14} /> Refresh guest screen</button><button type="button" disabled={vmBusy} onClick={() => void setIsolatedVmPaused(!vmPaused)}>{vmPaused ? <Play size={14} /> : <Pause size={14} />}{vmPaused ? " Resume VM" : " Pause VM"}</button><button type="button" disabled={vmBusy} onClick={() => void resetIsolatedVm()}>Restart guest</button><button type="button" disabled={vmBusy} onClick={() => void stopIsolatedVm()}><CircleStop size={14} /> Stop VM</button></>}
           </div>
           {vmRunning && <p className="agent-chat-vm-guest-status"><strong>Guest readiness:</strong> {vmGuestAgentStatus} — {vmGuestMessage}</p>}
+          <label className="agent-chat-guest-file-transfer">Send file to Windows guest (1 byte–2 MiB)<input type="file" disabled={!vmGuestOsReady || vmBusy} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void sendFileToGuest(file); }} /><small>Files are written to C:\\Users\\Public\\Documents with a unique Xyloraq name. Host clipboard and host filesystem are not exposed to the guest.</small></label>
           {vmPreview && <div className="agent-chat-isolated-vm-preview" style={vmDimensions ? { aspectRatio: `${vmDimensions.width} / ${vmDimensions.height}` } : undefined}>
             <img src={vmPreview} alt="Isolated QEMU guest screen preview" />
           </div>}
