@@ -2470,6 +2470,7 @@ pub async fn update_agent_task_action(
     validate_id(&task_id, "task ID")?;
     let pool = db.pool().await?;
     let now = now_ms();
+    let mut cancelled_descendants = Vec::<String>::new();
 
     match action.as_str() {
         "pause" => {
@@ -2504,7 +2505,42 @@ pub async fn update_agent_task_action(
         }
         "cancel" => {
             let mut transaction = pool.begin().await.map_err(db_error)?;
-            // Atomically prevent future tool claims while refusing to cancel an action
+            cancelled_descendants = sqlx::query_scalar::<_, String>(
+                "WITH RECURSIVE descendants(id) AS (SELECT id FROM agent_tasks WHERE parent_task_id = ? UNION SELECT t.id FROM agent_tasks t JOIN descendants d ON t.parent_task_id = d.id) SELECT t.id FROM agent_tasks t JOIN descendants d ON d.id = t.id WHERE t.status NOT IN ('completed', 'failed', 'cancelled') ORDER BY t.created_at",
+            )
+            .bind(&task_id)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(db_error)?;
+            for child_id in &cancelled_descendants {
+                let non_cancellable: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM tool_executions WHERE task_id = ? AND status = 'running' AND tool_name NOT IN ('computer.analyze_screen', 'terminal.create_session', 'terminal.write_input', 'terminal.read_output', 'terminal.resize_session', 'terminal.stop_session')",
+                )
+                .bind(child_id)
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(db_error)?;
+                if non_cancellable > 0 {
+                    transaction.rollback().await.map_err(db_error)?;
+                    return Err("A child Agent has a non-cancellable action running. Stop or resolve that action before cancelling the parent; no task was cancelled.".to_string());
+                }
+            }
+            // Parent cancellation propagates atomically to every non-terminal descendant.
+            for child_id in &cancelled_descendants {
+                sqlx::query("UPDATE agent_tasks SET status = 'cancelled', updated_at = ?, finished_at = ? WHERE id = ? AND status NOT IN ('completed', 'failed', 'cancelled')")
+                    .bind(now).bind(now).bind(child_id)
+                    .execute(&mut *transaction).await.map_err(db_error)?;
+                sqlx::query("UPDATE tool_approvals SET status = 'cancelled', decided_at = ? WHERE task_id = ? AND status = 'pending'")
+                    .bind(now).bind(child_id)
+                    .execute(&mut *transaction).await.map_err(db_error)?;
+                sqlx::query("UPDATE tool_executions SET status = 'cancelled', updated_at = ?, finished_at = ? WHERE task_id = ? AND status IN ('proposed', 'awaiting_approval', 'approved')")
+                    .bind(now).bind(now).bind(child_id)
+                    .execute(&mut *transaction).await.map_err(db_error)?;
+                sqlx::query("UPDATE agent_runs SET status = 'cancelled', message = 'Parent task was cancelled.', updated_at = ?, finished_at = ? WHERE task_id = ? AND status IN ('running', 'awaiting_approval')")
+                    .bind(now).bind(now).bind(child_id)
+                    .execute(&mut *transaction).await.map_err(db_error)?;
+            }
+            // Atomically prevent future parent tool claims while refusing to cancel an action
             // that has already been claimed by the runtime.
             let update = sqlx::query(
                 "UPDATE agent_tasks SET status = 'cancelled', updated_at = ?, finished_at = ? WHERE id = ? AND status NOT IN ('completed', 'failed', 'cancelled') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status = 'running' AND e.tool_name NOT IN ('computer.analyze_screen', 'terminal.create_session', 'terminal.write_input', 'terminal.read_output', 'terminal.resize_session', 'terminal.stop_session'))",
@@ -2561,6 +2597,11 @@ pub async fn update_agent_task_action(
         let _ = run_manager.cancel_task(&task_id)?;
         let _ = crate::terminal::stop_agent_task_sessions(&terminal_state, &task_id)?;
         let _ = crate::cancel_agent_vision_requests(&provider_state, &task_id)?;
+        for child_id in &cancelled_descendants {
+            let _ = run_manager.cancel_task(child_id)?;
+            let _ = crate::terminal::stop_agent_task_sessions(&terminal_state, child_id)?;
+            let _ = crate::cancel_agent_vision_requests(&provider_state, child_id)?;
+        }
     }
 
     load_task_record(pool, &task_id).await
