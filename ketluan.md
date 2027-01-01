@@ -3576,3 +3576,19 @@ Agent Chat có form tạo child, chọn prerequisite, hiển thị graph/status;
 **Các phần P6 chưa hoàn tất:** shared budget reservation có tính concurrency-safe; tự động scheduling các child; tổng hợp kết quả child thành báo cáo của parent. Các child hiện có thể chạy độc lập khi người dùng mở task và khởi chạy; parent chưa tự phân lịch hoặc tự điều phối worker.
 
 **Trạng thái kiểm chứng:** đây là source implementation và source review; chưa chủ động chạy test thủ công theo yêu cầu của người dùng. GitHub Actions tự động kích hoạt sau các lần push: tại lần kiểm tra gần nhất, Windows build đang chạy và Quality checks đang chờ. Các lượt CI trước đã phát hiện lỗi trong fixture của UI consistency checker; fixture đã được cập nhật để khớp implementation hiện tại. Chưa có kết quả CI cuối cùng cho head hiện tại và chưa nghiệm thu native Windows. Không đánh dấu P5/P6 accepted cho tới khi hoàn tất các phần còn mở và chạy nghiệm thu cuối.
+
+
+## P6 — Shared budget, parallel scheduling and parent synthesis (01/01/2027)
+
+The P6 source implementation has been completed on `feature/agent-file-operations`:
+
+- Schema 0016 adds a durable shared budget for the root task and all descendants, plus per-provider-request reservations.
+- The root Agent run establishes aggregate token/cost ceilings. Before each child/parent provider request, the runtime reserves estimated input tokens and the bounded provider output allowance using one conditional SQLite update. Concurrent child runs therefore cannot each claim the same remaining capacity.
+- Successful provider usage settles a reservation into shared aggregate usage. Failed/cancelled requests release reservations. If an active shared ceiling cannot be accounted for because provider usage or model pricing is unavailable, the request fails closed before any proposed tool action executes.
+- Chat can start all dependency-ready children concurrently. Each child is planned and started against its own isolated worktree; native dependency checks and the shared budget remain authoritative.
+- Schema 0017 persists parent outcome summaries. A model-assisted synthesis is allowed only after every child reaches a terminal state; it treats child records as untrusted evidence and separates completed work, failed/cancelled work, blockers and next steps.
+- The parent can review each child's worktree and use the existing stale-safe merge preview/apply flow. Child cancellation remains scoped to descendants and does not cancel unrelated tasks.
+
+**Status distinction:** P6 is source-implemented, not yet runtime-accepted. GitHub Actions and the final Windows acceptance are still required. Parent task decomposition remains a Chat-created child-task workflow; fully autonomous model-generated decomposition is not claimed.
+
+P5 remains open for simultaneous foreground process multiplexing in one persistent Sandbox terminal session. The live local-app browser remains assigned to P7.
