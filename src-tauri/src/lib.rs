@@ -1214,6 +1214,72 @@ fn cancel_openai_request(
     }
 }
 
+
+/// Resume only interrupted runs whose execution journals are fully reconciled.
+/// Any unknown side effect, pending approval or unclaimed proposal causes
+/// prepare_agent_run_resume to fail closed; those tasks remain for manual review.
+async fn resume_safe_agent_runs_on_startup(app: tauri::AppHandle) {
+    let database = app.state::<storage::DatabaseState>().inner().clone();
+    let pool = match database.pool().await {
+        Ok(pool) => pool,
+        Err(error) => {
+            eprintln!("Xyloraq Agent startup resume could not open the database: {error}");
+            return;
+        }
+    };
+    let interrupted = match sqlx::query_as::<_, agent::AgentRunResumeRecord>(
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions FROM agent_runs WHERE status = 'interrupted' ORDER BY updated_at ASC",
+    )
+    .fetch_all(pool)
+    .await {
+        Ok(runs) => runs,
+        Err(error) => {
+            eprintln!("Xyloraq Agent startup resume could not list interrupted runs: {error}");
+            return;
+        }
+    };
+    for candidate in interrupted {
+        let manager = app.state::<agent::AgentRunManager>().inner().clone();
+        let cancellation = match manager.register(&candidate.task_id, &candidate.id) {
+            Ok(token) => token,
+            Err(_) => continue,
+        };
+        let run = match agent::prepare_agent_run_resume(&database, &candidate.id).await {
+            Ok(run) if run.status == "running" => run,
+            Ok(_) => {
+                manager.remove(&candidate.task_id, &candidate.id);
+                continue;
+            }
+            Err(error) => {
+                manager.remove(&candidate.task_id, &candidate.id);
+                eprintln!("Xyloraq left Agent run {} for manual review: {error}", candidate.id);
+                continue;
+            }
+        };
+        let client = app.state::<ProviderState>().http.clone();
+        let worker_manager = manager.clone();
+        let worker_cancellation = cancellation.clone();
+        let worker_app = app.clone();
+        let database = database.clone();
+        tauri::async_runtime::spawn(async move {
+            agent::run_agent_batch(
+                worker_app,
+                database,
+                client,
+                worker_manager,
+                worker_cancellation,
+                run.id,
+                run.task_id,
+                run.provider,
+                run.account_id,
+                run.model,
+                run.current_turn,
+                run.actions_completed,
+            ).await;
+        });
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let provider_state = ProviderState::new().expect("failed to initialize Xyloraq provider state");
@@ -1255,6 +1321,10 @@ pub fn run() {
             app.manage(storage::DatabaseState::new(
                 data_dir.join("xyloraq.sqlite3"),
             ));
+            let startup_resume_app = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                resume_safe_agent_runs_on_startup(startup_resume_app).await;
+            });
             diagnostics.record(
                 &startup_operation_id,
                 "application",
