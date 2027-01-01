@@ -8849,7 +8849,7 @@ mod tests {
         assert_eq!(
             writable.len(),
             4 + if cfg!(windows) {
-                11
+                7
             } else if cfg!(target_os = "linux") {
                 6
             } else {
