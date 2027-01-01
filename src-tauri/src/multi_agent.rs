@@ -563,9 +563,23 @@ pub(crate) async fn synthesize_agent_task_outcomes(
     if prompt.len() > 24_000 {
         return Err("Child outcome evidence exceeds the synthesis context limit.".into());
     }
-    let raw = crate::providers::complete_text_for_account(
-        db, client, provider, account_id, model, &prompt,
+    let shared_reservation = reserve_shared_aux_agent_budget(
+        pool, parent_task_id, "synthesis", &prompt, 8_192,
     ).await?;
+    let raw = match crate::providers::complete_text_for_account(
+        db, client, provider, account_id, model, &prompt,
+    ).await {
+        Ok(raw) => raw,
+        Err(error) => {
+            if let Some(reservation_id) = shared_reservation.as_deref() {
+                let _ = release_shared_aux_agent_budget(pool, reservation_id).await;
+            }
+            return Err(error);
+        }
+    };
+    if let Some(reservation_id) = shared_reservation.as_deref() {
+        settle_shared_aux_agent_budget(pool, reservation_id, &prompt, &raw).await?;
+    }
     let summary = raw.trim().chars().take(8_000).collect::<String>();
     if summary.is_empty() {
         return Err("The selected provider returned an empty parent outcome synthesis.".into());
