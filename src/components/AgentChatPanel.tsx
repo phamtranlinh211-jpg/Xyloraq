@@ -782,7 +782,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     setTerminalRuns(restored);
     setActiveTerminalRun((current) => restored.some((item) => item.id === current)
       ? current
-      : restored.at(-1)?.id ?? null);
+      : restored[restored.length - 1]?.id ?? null);
   }, [detail?.task.id, detail?.toolExecutions]);
 
   async function runSandboxCommand() {
