@@ -26,8 +26,8 @@ function formatApprovalDetails(toolName: string, argumentsJson: string): string 
 }
 
 function formatBoundedFileDiff(before: string, after: string): string {
-  const oldLines = before.split(/\\r?\\n/).slice(0, 1000);
-  const newLines = after.split(/\\r?\\n/).slice(0, 1000);
+  const oldLines = before.split(/\r?\n/).slice(0, 1000);
+  const newLines = after.split(/\r?\n/).slice(0, 1000);
   let prefix = 0;
   while (prefix < oldLines.length && prefix < newLines.length && oldLines[prefix] === newLines[prefix]) prefix += 1;
   let suffix = 0;
@@ -40,7 +40,7 @@ function formatBoundedFileDiff(before: string, after: string): string {
   const removed = oldLines.slice(prefix, oldLines.length - suffix).map((line) => "- " + line);
   const added = newLines.slice(prefix, newLines.length - suffix).map((line) => "+ " + line);
   const contextAfter = suffix ? oldLines.slice(oldLines.length - suffix, oldLines.length - suffix + 3).map((line) => "  " + line) : [];
-  const truncated = before.split(/\\r?\\n/).length > 1000 || after.split(/\\r?\\n/).length > 1000;
+  const truncated = before.split(/\r?\n/).length > 1000 || after.split(/\r?\n/).length > 1000;
   return [
     `@@ -${prefix + 1},${oldLines.length - prefix - suffix} +${prefix + 1},${newLines.length - prefix - suffix} @@`,
     ...contextBefore,
@@ -48,7 +48,7 @@ function formatBoundedFileDiff(before: string, after: string): string {
     ...added,
     ...contextAfter,
     ...(truncated ? ["[Diff line limit reached]"] : []),
-  ].join("\\n");
+  ].join("\n");
 }
 
 function formatExecutionResult(toolName: string, resultJson: string): string {
