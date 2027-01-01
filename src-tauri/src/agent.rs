@@ -1633,12 +1633,10 @@ pub async fn generate_agent_plan(
             prompt.push_str(&continuity);
         }
     }
-    let generated = crate::providers::complete_text_for_account(
-        database, client, provider, account_id, model, &prompt,
-    )
-    .await;
-    let raw = match generated {
-        Ok(raw) => raw,
+    let shared_reservation = match crate::multi_agent::reserve_shared_aux_agent_budget(
+        pool, task_id, "plan", &prompt, 8_192,
+    ).await {
+        Ok(reservation) => reservation,
         Err(error) => {
             return match reset_failed_plan_claim(pool, task_id).await {
                 Ok(()) => Err(error),
@@ -1646,6 +1644,32 @@ pub async fn generate_agent_plan(
             };
         }
     };
+    let generated = crate::providers::complete_text_for_account(
+        database, client, provider, account_id, model, &prompt,
+    )
+    .await;
+    let raw = match generated {
+        Ok(raw) => raw,
+        Err(error) => {
+            if let Some(reservation_id) = shared_reservation.as_deref() {
+                let _ = crate::multi_agent::release_shared_aux_agent_budget(pool, reservation_id).await;
+            }
+            return match reset_failed_plan_claim(pool, task_id).await {
+                Ok(()) => Err(error),
+                Err(reset_error) => Err(format!("{error} {reset_error}")),
+            };
+        }
+    };
+    if let Some(reservation_id) = shared_reservation.as_deref() {
+        if let Err(error) = crate::multi_agent::settle_shared_aux_agent_budget(
+            pool, reservation_id, &prompt, &raw,
+        ).await {
+            return match reset_failed_plan_claim(pool, task_id).await {
+                Ok(()) => Err(error),
+                Err(reset_error) => Err(format!("{error} {reset_error}")),
+            };
+        }
+    }
     let steps = match parse_generated_plan(&raw) {
         Ok(steps) => steps,
         Err(error) => {
