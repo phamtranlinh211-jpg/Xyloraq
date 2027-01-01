@@ -162,10 +162,19 @@ pub(crate) fn git_worktree_status(
     let status = git_text(&path, &["status", "--short", "--branch"])?;
     let diff_stat = git_text(&path, &["diff", "--stat"])?;
     let branch = git_text(&path, &["branch", "--show-current"])?;
+    let branches = git_text(&path, &["for-each-ref", "--format=%(refname:short)", "refs/heads"])?
+        .lines().filter(|line| !line.trim().is_empty()).map(str::to_string).collect::<Vec<_>>();
+    let ahead_behind = git_text(&path, &["rev-list", "--left-right", "--count", "@{upstream}...HEAD"])
+        .ok().and_then(|value| {
+            let mut counts = value.split_whitespace();
+            Some(serde_json::json!({ "behind": counts.next()?.parse::<u64>().ok()?, "ahead": counts.next()?.parse::<u64>().ok()? }))
+        });
     Ok(serde_json::json!({
         "taskId": task_id,
         "path": path.to_string_lossy(),
         "branch": branch,
+        "branches": branches,
+        "aheadBehind": ahead_behind,
         "status": status,
         "diffStat": diff_stat
     }))
