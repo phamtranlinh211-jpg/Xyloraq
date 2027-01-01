@@ -2274,7 +2274,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Library attachment removal callback is lost', { ...fixture, libraryPage: fixture.libraryPage.replaceAll('onRemoveAttachment(file.id)', 'removeAttachment(file.id)') }],
     ['Settings component unmounts during secondary-page navigation', { ...fixture, secondaryPage: fixture.secondaryPage.replaceAll('<SettingsPage active={page === "settings"} {...settingsPage} />', '{page === "settings" && <SettingsPage active={page === "settings"} {...settingsPage} />}') }],
     ['Settings updater install command returns to the generic page shell', { ...fixture, secondaryPage: `${fixture.secondaryPage} install_signed_update` }],
-    ['Settings loses local database busy state', { ...fixture, settingsPage: fixture.settingsPage.replaceAll('const [databaseBusy, setDatabaseBusy] = useState(null);', '') }],
+    ['Settings loses local database busy state', { ...fixture, settingsPage: fixture.settingsPage.replaceAll('const [databaseBusy, setDatabaseBusy] = useState<"backup" | "check" | "verify" | "restore" | "cancel" | null>(null);', '') }],
     ['Settings update listener cleanup is removed', { ...fixture, settingsPage: fixture.settingsPage.replaceAll('unlisten?.();', '') }],
     ['Skills panel unmounts when switching extension tabs', { ...fixture, pluginsPanel: fixture.pluginsPanel.replaceAll('<SkillsPanel', '{tab === "skills" && <SkillsPanel') }],
     ['Skills catalog no longer scans current project sources', { ...fixture, skillsCatalog: fixture.skillsCatalog.replaceAll('invokeTyped(invoke, "scan_skills", { projectId: activeProjectId })', 'invokeTyped(invoke, "list_skills", { projectId: activeProjectId })') }],
