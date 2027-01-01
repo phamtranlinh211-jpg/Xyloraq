@@ -197,6 +197,24 @@ fn sandbox_executable() -> Result<PathBuf, String> {
     Ok(executable)
 }
 
+#[cfg(windows)]
+fn read_limited_live(path: &Path, limit: usize) -> Result<(String, bool), String> {
+    if !path.exists() {
+        return Ok((String::new(), false));
+    }
+    match fs::read(path) {
+        Ok(bytes) => {
+            let truncated = bytes.len() > limit;
+            Ok((String::from_utf8_lossy(&bytes[..bytes.len().min(limit)]).into_owned(), truncated))
+        }
+        Err(error) if matches!(error.kind(), std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::WouldBlock) => {
+            // Windows may briefly deny reads while the sandbox child is appending output.
+            Ok((String::new(), false))
+        }
+        Err(error) => Err(format!("Could not read live sandbox terminal output: {error}")),
+    }
+}
+
 fn read_limited(path: &Path, limit: usize) -> Result<(String, bool), String> {
     if !path.exists() { return Ok((String::new(), false)); }
     let bytes = fs::read(path).map_err(|error| format!("Could not read sandbox output: {error}"))?;
@@ -783,8 +801,8 @@ pub(crate) fn poll_terminal_command(task_id: &str, run_id: &str) -> Result<Value
         .filter(|active| active.id == run_id)
         .ok_or_else(|| "The requested Sandbox terminal run is not active.".to_string())?;
     let limit = MAX_OUTPUT_BYTES as usize;
-    let (stdout, stdout_truncated) = read_limited(&active.stdout_path, limit)?;
-    let (stderr, stderr_truncated) = read_limited(&active.stderr_path, limit.saturating_sub(stdout.len()))?;
+    let (stdout, stdout_truncated) = read_limited_live(&active.stdout_path, limit)?;
+    let (stderr, stderr_truncated) = read_limited_live(&active.stderr_path, limit.saturating_sub(stdout.len()))?;
     if active.result_path.is_file() {
         let raw = fs::read_to_string(&active.result_path).unwrap_or_default();
         let result: Value = serde_json::from_str(&raw)
