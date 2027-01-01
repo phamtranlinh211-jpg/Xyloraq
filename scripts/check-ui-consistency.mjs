@@ -2258,7 +2258,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   const unsafe = [
     ['Stylesheet entrypoint adds an unapproved import', { ...fixture, stylesEntry: fixture.stylesEntry + '\n@import "./unreviewed-feature.css";' }],
     ['Agent guest input tools are removed', { ...fixture, nativeAgent: fixture.nativeAgent.replaceAll('"name": "computer.guest_click"', '') }],
-    ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replaceAll('test("Skills renders inactive, empty, warning and trust/preview states")', '') }],
+    ['component suite drops Skills trust-state coverage', { ...fixture, componentTests: fixture.componentTests.replaceAll('Skills renders inactive, empty, warning and trust/preview states', '') }],
     ['component TSX runtime no longer resolves extensionless relative imports', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('specifier.endsWith(".mjs")', 'false') }],
     ['component suite loses search result caps', { ...fixture, componentTests: fixture.componentTests.replaceAll('result.filteredSearchProjects.length, 6', 'result.filteredSearchProjects.length, 5') }],
     ['component suite stops testing focus fallback', { ...fixture, componentTests: fixture.componentTests.replaceAll('restoreFocus(invalid, fallback);', 'invalid.focus();') }],
