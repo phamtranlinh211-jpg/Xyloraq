@@ -149,6 +149,104 @@ fn db_error(error: sqlx::Error) -> String {
     format!("Agent database operation failed: {error}")
 }
 
+fn estimate_agent_tokens(text: &str) -> i64 {
+    text.len().saturating_add(3).checked_div(4).unwrap_or(0).min(i64::MAX as usize) as i64
+}
+
+fn parse_model_token_price(value: Option<&str>) -> Option<f64> {
+    value
+        .and_then(|price| price.trim().parse::<f64>().ok())
+        .filter(|price| price.is_finite() && *price >= 0.0 && *price <= 10.0)
+}
+
+async fn record_agent_usage(
+    pool: &sqlx::SqlitePool,
+    run_id: &str,
+    input_tokens: i64,
+    output_tokens: i64,
+    usage_available: bool,
+    provider_cost_microusd: Option<i64>,
+    estimated: bool,
+) -> Result<(), String> {
+    let budgets = sqlx::query_as::<
+        _,
+        (i64, i64, i64, i64, Option<String>, Option<String>, String),
+    >(
+        "SELECT max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, prompt_price_per_token, completion_price_per_token, usage_status FROM agent_runs WHERE id = ? AND status = 'running'",
+    )
+    .bind(run_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(db_error)?
+    .ok_or_else(|| "The active Agent run disappeared before usage could be recorded.".to_string())?;
+
+    let (max_tokens, max_cost, used_tokens, used_cost, prompt_price, completion_price, previous_usage_status) = budgets;
+    if !usage_available {
+        sqlx::query("UPDATE agent_runs SET usage_status = 'partial', updated_at = ? WHERE id = ? AND status = 'running'")
+            .bind(now_ms())
+            .bind(run_id)
+            .execute(pool)
+            .await
+            .map_err(db_error)?;
+        if max_tokens > 0 || max_cost > 0 {
+            return Err("AGENT_BUDGET_LIMIT: The provider did not report token usage, so the configured token/cost budget cannot be enforced safely. No tool action was executed.".to_string());
+        }
+        return Ok(());
+    }
+
+    let added_tokens = input_tokens.max(0).saturating_add(output_tokens.max(0));
+    let next_tokens = used_tokens.saturating_add(added_tokens);
+    let estimated_cost = match (parse_model_token_price(prompt_price.as_deref()), parse_model_token_price(completion_price.as_deref())) {
+        (Some(input_rate), Some(output_rate)) => {
+            let usd = (input_tokens.max(0) as f64 * input_rate)
+                + (output_tokens.max(0) as f64 * output_rate);
+            Some((usd * 1_000_000.0).round().clamp(0.0, i64::MAX as f64) as i64)
+        }
+        _ => None,
+    };
+    let added_cost = provider_cost_microusd.or(estimated_cost);
+    if max_cost > 0 && added_cost.is_none() {
+        return Err("AGENT_BUDGET_LIMIT: A cost ceiling was configured, but this provider/model supplied neither a reported cost nor usable model pricing. No tool action was executed.".to_string());
+    }
+    let next_cost = used_cost.saturating_add(added_cost.unwrap_or(0));
+    let usage_status = if estimated {
+        "estimated"
+    } else if added_cost.is_some() {
+        "measured"
+    } else {
+        "partial"
+    };
+    let update = sqlx::query(
+        "UPDATE agent_runs SET used_tokens = ?, used_cost_microusd = ?, usage_status = ?, updated_at = ? WHERE id = ? AND status = 'running'",
+    )
+    .bind(next_tokens)
+    .bind(next_cost)
+    .bind(usage_status)
+    .bind(now_ms())
+    .bind(run_id)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if update.rows_affected() != 1 {
+        return Err("The Agent run changed before usage accounting could be committed.".to_string());
+    }
+    if max_tokens > 0 && next_tokens > max_tokens {
+        return Err(format!("AGENT_BUDGET_LIMIT: The configured token budget of {max_tokens} was exceeded ({next_tokens} tokens). No tool action was executed."));
+    }
+    if max_cost > 0 && next_cost > max_cost {
+        return Err(format!("AGENT_BUDGET_LIMIT: The configured cost budget of {max_cost} micro-USD was exceeded ({next_cost} micro-USD). No tool action was executed."));
+    }
+    if previous_usage_status == "estimated" && !estimated {
+        sqlx::query("UPDATE agent_runs SET usage_status = 'estimated' WHERE id = ? AND status = 'running'")
+            .bind(run_id)
+            .execute(pool)
+            .await
+            .map_err(db_error)?;
+    }
+    Ok(())
+}
+
+
 fn validate_id(value: &str, label: &str) -> Result<(), String> {
     if !value.is_empty()
         && value.len() <= 80
