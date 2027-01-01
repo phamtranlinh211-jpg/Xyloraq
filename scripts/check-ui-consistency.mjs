@@ -1498,7 +1498,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
   requireCheck(styles.includes('@media (forced-colors: active)'),
     'The shared UI styles must retain Windows forced-colors support.');
   requireCheck(chatWorkspace.includes('className="send-button stop-send-button"')
-    && chatWorkspace.includes('aria-label="Stop response"')
+    && chatWorkspace.includes('aria-label="Stop response and Agent work"')
     && styles.includes('.send-button.stop-send-button { background: var(--action-stop-bg); color: var(--action-stop-text);')
     && styles.includes('transition: none;')
     && styles.includes('.send-button.stop-send-button:hover:not(:disabled) { background: var(--action-stop-hover); transform: none; }'),
@@ -1770,14 +1770,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatWorkspace.includes('onFollowUp={() =>')
     && chatWorkspace.includes('onModeChange("Agent")'),
     'Agent follow-up must be a separate Chat turn and remain unavailable while the previous task has unresolved approvals or tool executions.');
-  requireCheck(nativeAgent.includes('"name": "computer.invoke_control"')
-    && nativeAgent.includes('"name": "computer.set_value"')
+  requireCheck(nativeAgent.includes('"name": "computer.guest_click"')
+    && nativeAgent.includes('"name": "computer.guest_type_text"')
+    && nativeAgent.includes('"name": "computer.guest_press_key"')
     && !nativeAgent.includes('"name": "computer.click"'),
-    'Agent Computer Control must expose UI Automation invoke/value actions, not synthetic click tools.');
+    'Agent Computer Control must expose isolated-guest input tools and must not expose host synthetic click tools.');
   requireCheck(nativeAgent.includes('"name": "computer.analyze_screen"')
-    && nativeAgent.includes('PRIVACY: Capture the current desktop screenshot')
+    && nativeAgent.includes('explicit user approval before screen pixels are transferred')
     && nativeAgent.includes('"requiresApproval": true'),
-    'Agent screenshot analysis must require explicit approval and disclose that visible desktop content is sent to the selected provider.');
+    'Agent screenshot analysis must require explicit approval and disclose that isolated guest pixels are sent to the selected provider.');
   requireCheck(nativeAgent.includes("e.tool_name NOT IN ('computer.analyze_screen', 'terminal.create_session'")
     && String(nativeLib ?? '').includes('cancel_agent_vision_requests')
     && nativeAgent.includes('cancel_agent_vision_requests(&provider_state'),
@@ -1803,11 +1804,14 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && String(agentChatPanel ?? '').includes('agent-chat-focus-overlay')
     && String(agentChatPanel ?? '').includes('physical pointer unchanged'),
     "The AI focus marker must be a separate visual-only overlay over the captured screen and must never be represented as the user's physical pointer.");
-  requireCheck(nativeAgent.includes('"name": "terminal.create_session"')
-    && nativeAgent.includes('"name": "terminal.write_input"')
-    && nativeAgent.includes('"name": "terminal.read_output"')
-    && nativeAgent.includes('"requiresApproval": true'),
-    'Agent must expose task-scoped interactive PTY creation and approval-gated shell input.');
+  requireCheck(nativeAgent.includes('"name": "terminal.run_command"')
+    && nativeAgent.includes('run_agent_terminal_command')
+    && nativeAgent.includes('Windows Sandbox')
+    && String(agentChatPanel ?? '').includes('sandbox_terminal_start')
+    && String(agentChatPanel ?? '').includes('sandbox_terminal_run')
+    && String(agentChatPanel ?? '').includes('sandbox_terminal_input')
+    && String(agentChatPanel ?? '').includes('sandbox_terminal_stop'),
+    'Agent shell execution must remain task-scoped to Windows Sandbox, with interactive stdin and Stop inside Chat and no host PTY fallback.');
   requireCheck(nativeTerminal.includes('agent_task_id')
     && nativeTerminal.includes('create_agent_terminal_session')
     && nativeTerminal.includes('write_agent_terminal_input')
