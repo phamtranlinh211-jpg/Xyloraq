@@ -456,11 +456,17 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     if (!taskId || busy) return;
     setBusy(true);
     try {
+      const previousRun = approved
+        ? await invokeTyped(invoke, "load_latest_agent_run", { taskId })
+        : null;
       await invokeTyped(invoke, "decide_tool_approval", { approvalId, approved });
       if (approved) {
         const execution = await invokeTyped(invoke, "execute_project_tool", { executionId });
         if (execution.status === "succeeded") {
-          const model = models.find((item) => item.key === selectedModel);
+          const selected = models.find((item) => item.key === selectedModel);
+          const model = previousRun?.provider && previousRun.accountId && previousRun.model
+            ? { provider: previousRun.provider, accountId: previousRun.accountId, id: previousRun.model }
+            : selected;
           if (model) {
             const nextRun = await invokeTyped(invoke, "start_agent_run", {
               taskId,
