@@ -110,6 +110,7 @@ export interface TauriCommandMap {
   choose_and_grant_workspace_scope: { args: { projectId: string; readAccess: boolean; writeAccess: boolean }; result: WorkspaceScopeRecord | null };
   get_agent_task_workspace_scope: { args: { taskId: string }; result: WorkspaceScopeRecord | null };
   bind_agent_task_to_git_worktree: { args: { taskId: string; worktreePath: string }; result: WorkspaceScopeRecord };
+  release_agent_task_workspace_scope: { args: { taskId: string; expectedPath: string }; result: void };
   set_workspace_scope_permissions: { args: { scopeId: string; readAccess: boolean; writeAccess: boolean }; result: WorkspaceScopeRecord };
   revoke_workspace_scope: { args: { scopeId: string }; result: WorkspaceScopeRecord };
   list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] };
