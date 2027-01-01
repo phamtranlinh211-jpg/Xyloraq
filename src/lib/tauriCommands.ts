@@ -135,6 +135,7 @@ export interface TauriCommandMap {
   open_attachment: { args: { attachmentId: string }; result: void };
   reveal_attachment: { args: { attachmentId: string }; result: void };
   read_attachment_preview: { args: { attachmentId: string }; result: AttachmentPreview };
+  route_chat_intent: { args: { provider: string; accountId: string; model: string; message: string }; result: "conversation" | "execute" };
   send_provider_message: { args: { request: ProviderChatRequest }; result: void };
   cancel_provider_request: { args: { requestId: string }; result: boolean };
 
