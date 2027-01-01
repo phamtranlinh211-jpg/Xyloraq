@@ -589,6 +589,22 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     finally { setGitBusy(false); }
   }
 
+  async function checkoutTaskBranch(branch: string) {
+    if (!taskId || !gitRepositoryPath.trim() || !branch || gitBusy) return;
+    setGitBusy(true);
+    try {
+      await invokeTyped(invoke, "git_worktree_checkout", { repositoryPath: gitRepositoryPath.trim(), taskId, branch });
+      const [status, diff] = await Promise.all([
+        invokeTyped(invoke, "git_worktree_status", { repositoryPath: gitRepositoryPath.trim(), taskId }),
+        invokeTyped(invoke, "git_worktree_diff", { repositoryPath: gitRepositoryPath.trim(), taskId }),
+      ]);
+      setGitWorktree(status);
+      setGitWorktreeDiff(diff);
+      onToast("Switched task worktree to " + branch);
+    } catch (error) { onToast("Could not switch task branch: " + errorText(error)); }
+    finally { setGitBusy(false); }
+  }
+
   async function removeTaskWorktree() {
     if (!taskId || !gitRepositoryPath.trim() || gitBusy) return;
     if (!window.confirm("Remove this task worktree? Dirty worktrees are refused unless force is explicitly enabled.")) return;
@@ -731,7 +747,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
             <button type="button" disabled={gitBusy || !gitRepositoryPath.trim()} onClick={() => void refreshTaskWorktree()}>Refresh status &amp; diff</button>
             <button type="button" disabled={gitBusy || !gitWorktree} onClick={() => void removeTaskWorktree()}>Remove clean worktree</button>
           </div>
-          {gitWorktree && <div className="agent-chat-git-worktree-details"><small>{gitWorktree.path}</small><small>Branches: {gitWorktree.branches.join(", ") || "none"}{gitWorktree.aheadBehind ? ` · ahead ${gitWorktree.aheadBehind.ahead} / behind ${gitWorktree.aheadBehind.behind}` : ""}</small><pre>{gitWorktree.status || "Working tree clean"}{gitWorktree.diffStat ? "\n\n" + gitWorktree.diffStat : ""}</pre>{gitWorktreeDiff && <details><summary>Review unstaged diff</summary><pre>{gitWorktreeDiff.slice(0, 40000)}</pre></details>}</div>}
+          {gitWorktree && <div className="agent-chat-git-worktree-details"><small>{gitWorktree.path}</small><small>Branches: {gitWorktree.branches.join(", ") || "none"}{gitWorktree.aheadBehind ? ` · ahead ${gitWorktree.aheadBehind.ahead} / behind ${gitWorktree.aheadBehind.behind}` : ""}</small><label>Switch task branch<select value={gitWorktree.branch} onChange={(event) => void checkoutTaskBranch(event.target.value)} disabled={gitBusy}>{gitWorktree.branches.map((branch) => <option key={branch} value={branch}>{branch}</option>)}</select></label><pre>{gitWorktree.status || "Working tree clean"}{gitWorktree.diffStat ? "\n\n" + gitWorktree.diffStat : ""}</pre>{gitWorktreeDiff && <details><summary>Review unstaged diff</summary><pre>{gitWorktreeDiff.slice(0, 40000)}</pre></details>}</div>}
         </section>
         <div className="agent-chat-isolated-vm">
           <div className="agent-chat-isolated-vm-heading">
