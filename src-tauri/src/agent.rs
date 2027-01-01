@@ -165,7 +165,7 @@ fn db_error(error: sqlx::Error) -> String {
 }
 
 fn estimate_agent_tokens(text: &str) -> i64 {
-    text.len().saturating_add(3).checked_div(4).unwrap_or(0).min(i64::MAX as usize) as i64
+    text.len().saturating_add(2).checked_div(3).unwrap_or(0).min(i64::MAX as usize) as i64
 }
 
 fn parse_model_token_price(value: Option<&str>) -> Option<f64> {
@@ -215,7 +215,7 @@ async fn record_agent_usage(
         (Some(input_rate), Some(output_rate)) => {
             let usd = (input_tokens.max(0) as f64 * input_rate)
                 + (output_tokens.max(0) as f64 * output_rate);
-            Some((usd * 1_000_000.0).round().clamp(0.0, i64::MAX as f64) as i64)
+            Some((usd * 1_000_000.0).ceil().clamp(0.0, i64::MAX as f64) as i64)
         }
         _ => None,
     };
