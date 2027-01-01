@@ -6343,13 +6343,27 @@ where
 
     let updated_sha256 = sha256_hex(args.content.as_bytes());
     let delta_bytes = args.content.len() as i64 - current_bytes.len() as i64;
+    const MAX_CHANGE_PREVIEW_BYTES: usize = 8 * 1024;
+    let previous_preview = String::from_utf8_lossy(&current_bytes)
+        .chars()
+        .take(MAX_CHANGE_PREVIEW_BYTES)
+        .collect::<String>();
+    let updated_preview = args.content
+        .chars()
+        .take(MAX_CHANGE_PREVIEW_BYTES)
+        .collect::<String>();
+    let preview_truncated = current_bytes.len() > MAX_CHANGE_PREVIEW_BYTES
+        || args.content.len() > MAX_CHANGE_PREVIEW_BYTES;
     Ok(json!({
         "updated": true,
         "relativePath": path.to_string_lossy(),
         "previousSha256": current_sha256,
         "sha256": updated_sha256,
         "bytes": args.content.len(),
-        "deltaBytes": delta_bytes
+        "deltaBytes": delta_bytes,
+        "previousContentPreview": previous_preview,
+        "updatedContentPreview": updated_preview,
+        "previewTruncated": preview_truncated
     }))
 }
 
