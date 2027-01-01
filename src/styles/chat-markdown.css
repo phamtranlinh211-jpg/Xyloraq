@@ -354,6 +354,63 @@
   align-items: center;
   gap: 6px;
 }
+.agent-chat-subagents {
+  display: grid;
+  gap: 9px;
+  margin: 10px 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-elevated, var(--surface));
+}
+.agent-chat-subagents > label {
+  display: grid;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.agent-chat-subagents input,
+.agent-chat-subagents textarea,
+.agent-chat-subagents select {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.agent-chat-subagent-row {
+  display: grid;
+  gap: 5px;
+  padding: 9px;
+  border: 1px solid var(--border-subtle, var(--border));
+  border-radius: 8px;
+  background: var(--surface);
+}
+.agent-chat-subagent-row > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.agent-chat-subagent-row small,
+.agent-task-parent-label {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.agent-chat-subagent-row p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.agent-chat-subagent-row[data-status="failed"],
+.agent-chat-subagent-row[data-status="cancelled"] {
+  border-color: color-mix(in srgb, var(--danger, #c45b5b) 45%, var(--border));
+}
+
 .agent-chat-isolated-vm-preview {
   overflow: hidden;
   width: 100%;
