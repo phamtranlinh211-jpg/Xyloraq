@@ -1125,6 +1125,7 @@ pub(crate) fn stop_agent_task_sessions(
     terminal_state: &TerminalState,
     task_id: &str,
 ) -> Result<usize, String> {
+    let _ = crate::sandbox::stop_task(task_id)?;
     let sessions = terminal_state
         .sessions
         .lock()
