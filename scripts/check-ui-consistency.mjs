@@ -1585,7 +1585,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && styles.includes('.skill-card-icon {')
     && styles.includes('.mcp-tool-row:hover, .mcp-tool-row.selected { border-color: var(--focus-border);')
     && styles.includes('.mode-indicator {') && styles.includes('background: var(--status-success);')
-    && styles.includes('.local-status span, .status-dot {') && styles.includes('background: var(--text-faint);')
+    && /\.local-status span,\s*\.status-dot\s*\{[^}]*background:\s*var\(--text-faint\);[^}]*\}/.test(styles)
     && styles.includes('.window-close:hover { background: var(--status-danger);')
     && styles.includes('.toast-mark {') && styles.includes('background: var(--accent-strong);'),
     'Theme-sensitive shell, Composer, MCP and Skills accents must use semantic tokens instead of fixed light-only colors.');
