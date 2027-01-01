@@ -685,7 +685,6 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       setVmRunning(false);
       setVmPaused(false);
       setVmRunState(null);
-      setVmAgentReady(false);
       setVmGuestOsReady(false);
       setVmGuestAgentStatus("vm-stopped");
       setVmGuestMessage("The isolated VM is stopped.");
