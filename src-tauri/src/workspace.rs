@@ -434,6 +434,62 @@ pub async fn bind_agent_task_to_git_worktree(
 }
 
 #[tauri::command]
+pub async fn release_agent_task_workspace_scope(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+    expected_path: String,
+) -> Result<(), String> {
+    if task_id.is_empty() || task_id.len() > 80 || expected_path.is_empty() || expected_path.len() > 32_768 {
+        return Err("Invalid Agent task workspace release request.".into());
+    }
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+    let scope: Option<(String, String)> = sqlx::query_as(
+        "SELECT ws.id, ws.canonical_path FROM agent_tasks t JOIN workspace_scopes ws ON ws.id = t.workspace_scope_id WHERE t.id = ? AND ws.display_name = ? AND ws.revoked_at IS NULL"
+    )
+    .bind(&task_id)
+    .bind(format!("Agent task {task_id}"))
+    .fetch_optional(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    let Some((scope_id, canonical_path)) = scope else {
+        transaction.rollback().await.map_err(db_error)?;
+        return Ok(());
+    };
+    if canonical_path != expected_path {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err("The Agent task workspace changed before it could be released.".into());
+    }
+    let update = sqlx::query(
+        "UPDATE agent_tasks SET workspace_scope_id = NULL, updated_at = ? WHERE id = ? AND workspace_scope_id = ? AND status IN ('completed', 'cancelled', 'failed') AND NOT EXISTS (SELECT 1 FROM tool_executions WHERE task_id = ? AND status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))"
+    )
+    .bind(now)
+    .bind(&task_id)
+    .bind(&scope_id)
+    .bind(&task_id)
+    .execute(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    if update.rows_affected() != 1 {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err("The task is not terminal or still has pending/uncertain tool executions; its workspace scope was retained.".into());
+    }
+    sqlx::query(
+        "UPDATE workspace_scopes SET revoked_at = ?, updated_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM agent_tasks WHERE workspace_scope_id = ?)"
+    )
+    .bind(now)
+    .bind(now)
+    .bind(&scope_id)
+    .bind(&scope_id)
+    .execute(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    transaction.commit().await.map_err(db_error)?;
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn set_workspace_scope_permissions(
     db: State<'_, DatabaseState>,
     scope_id: String,
