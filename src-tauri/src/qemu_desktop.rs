@@ -1250,21 +1250,6 @@ pub(crate) async fn computer_vm_capture(
 }
 
 #[tauri::command]
-pub(crate) async fn computer_vm_guest_status(
-    state: tauri::State<'_, QemuDesktopState>,
-) -> Result<serde_json::Value, String> {
-    let desktop = state.desktop.lock()
-        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
-        .as_ref()
-        .filter(|desktop| desktop.is_running())
-        .cloned()
-        .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
-    tauri::async_runtime::spawn_blocking(move || desktop.guest_status())
-        .await
-        .map_err(|error| format!("Guest readiness worker failed: {error}"))?
-}
-
-#[tauri::command]
 pub(crate) async fn computer_vm_pause(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
     let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?.as_ref().filter(|desktop| desktop.is_running()).cloned().ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
     if let Ok(mut observations) = state.observations.lock() { observations.clear(); }
@@ -1319,12 +1304,22 @@ pub(crate) fn computer_vm_status(
     let desktop = current.as_ref().filter(|desktop| desktop.is_running());
     let running = desktop.is_some();
     if !running { if let Ok(mut observations) = state.observations.lock() { observations.clear(); } }
-    let vm_state = desktop.map(|desktop| desktop.run_state()).transpose()?;
+    let guest_status = desktop.map(|desktop| desktop.guest_status()).transpose()?
+        .unwrap_or_else(|| json!({
+            "guestOsReady": false,
+            "guestAgentConnected": false,
+            "guestAgentStatus": "vm-stopped",
+            "message": "The isolated VM is stopped."
+        }));
+    let vm_state = guest_status.get("vmState").cloned().unwrap_or(Value::Null);
     Ok(json!({
         "running": running,
         "provider": if running { "qemu" } else { "none" },
         "vmState": vm_state,
-        "guestOsReady": false,
+        "guestOsReady": guest_status.get("guestOsReady").and_then(Value::as_bool).unwrap_or(false),
+        "guestAgentConnected": guest_status.get("guestAgentConnected").and_then(Value::as_bool).unwrap_or(false),
+        "guestAgentStatus": guest_status.get("guestAgentStatus").and_then(Value::as_str).unwrap_or("unknown"),
+        "guestMessage": guest_status.get("message").and_then(Value::as_str).unwrap_or("Guest readiness is unavailable."),
         "hostInputFallback": false
     }))
 }
