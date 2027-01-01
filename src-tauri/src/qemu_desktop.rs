@@ -799,16 +799,22 @@ pub(crate) async fn computer_vm_create_disk(
     if !executable.is_file() {
         return Err("QEMU executable path must point to a file.".into());
     }
-    let image = PathBuf::from(disk_image_path);
-    if image.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("qcow2")) {
+    let requested_image = PathBuf::from(disk_image_path);
+    if !requested_image.is_absolute() {
+        return Err("New QCOW2 disk destination must be an absolute path.".into());
+    }
+    if requested_image.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("qcow2")) {
         return Err("New isolated disk must use the .qcow2 extension.".into());
     }
-    if image.to_string_lossy().contains(',') || image.exists() {
+    if requested_image.to_string_lossy().contains(',') || requested_image.exists() {
         return Err("Disk path contains an unsupported comma or already exists; existing images are never overwritten.".into());
     }
-    let parent = image.parent().ok_or_else(|| "Disk path must include a parent directory.".to_string())?;
-    if !parent.is_dir() {
-        return Err("Disk destination directory does not exist.".into());
+    let parent = requested_image.parent().ok_or_else(|| "Disk path must include a parent directory.".to_string())?
+        .canonicalize().map_err(|error| format!("Could not resolve disk destination directory: {error}"))?;
+    let file_name = requested_image.file_name().ok_or_else(|| "Disk path must include a file name.".to_string())?;
+    let image = parent.join(file_name);
+    if image.exists() {
+        return Err("A file already exists at the canonical disk destination; existing images are never overwritten.".into());
     }
     let tool = executable.parent().ok_or_else(|| "Could not locate the QEMU tools directory.".to_string())?
         .join(if cfg!(windows) { "qemu-img.exe" } else { "qemu-img" });
