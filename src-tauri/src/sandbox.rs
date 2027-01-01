@@ -594,6 +594,7 @@ while ($true) {{
         try {{
             $request = Get-Content -LiteralPath $requestPath -Raw | ConvertFrom-Json
             Remove-Item -LiteralPath $requestPath -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath (Join-Path $bridge 'worker-error.txt') -Force -ErrorAction SilentlyContinue
             $runId = [string]$request.runId
             $stdout = Join-Path $bridge ($runId + '.stdout')
             $stderr = Join-Path $bridge ($runId + '.stderr')
@@ -609,6 +610,7 @@ while ($true) {{
             $outputLimitReached = $false
             if ($commandText -match '^\s*(?:cd|Set-Location)\s+(.+?)\s*$') {{
                 $target = $matches[1].Trim().Trim('"').Trim("'")
+                if (-not [IO.Path]::IsPathRooted($target)) {{ $target = Join-Path $currentDirectory $target }}
                 if (Test-Path -LiteralPath $target -PathType Container) {{
                     $currentDirectory = (Resolve-Path -LiteralPath $target).Path
                     [IO.File]::WriteAllText($stdout, $currentDirectory, [Text.UTF8Encoding]::new($false))
@@ -793,6 +795,27 @@ pub(crate) fn poll_terminal_command(task_id: &str, run_id: &str) -> Result<Value
         .filter(|active| active.id == run_id)
         .ok_or_else(|| "The requested Sandbox terminal run is not active.".to_string())?;
     let limit = MAX_OUTPUT_BYTES as usize;
+    let worker_error_path = session.session_root.join("bridge").join("worker-error.txt");
+    if worker_error_path.is_file() {
+        let (worker_error, _) = read_limited_live(&worker_error_path, 32 * 1024)?;
+        let run_id = active.id.clone();
+        let command = active.command.clone();
+        let duration_ms = active.started_at.elapsed().as_millis().min(u64::MAX as u128) as u64;
+        session.active = None;
+        return Ok(json!({
+            "runId": run_id,
+            "command": command,
+            "status": "worker-error",
+            "exitCode": null,
+            "timedOut": false,
+            "stopped": false,
+            "truncated": false,
+            "stdout": "",
+            "stderr": worker_error,
+            "durationMs": duration_ms,
+            "currentDirectory": session.workspace
+        }));
+    }
     let (stdout, stdout_truncated) = read_limited_live(&active.stdout_path, limit)?;
     let (stderr, stderr_truncated) = read_limited_live(&active.stderr_path, limit.saturating_sub(stdout.len()))?;
     if active.result_path.is_file() {
