@@ -404,7 +404,7 @@ export default function App() {
       showToast(`Could not delete conversation: ${errorText(error)}`);
     }
   };
-  const handleAgentSend = async (goal: string, modelKey = selectedModel): Promise<string | null> => {
+  const handleAgentSend = async (goal: string, modelKey = selectedModel, workspaceScopeId: string | null = null): Promise<string | null> => {
     if (runtimeInfo?.nativeRuntime !== true || storageStatus?.ready !== true) {
       showToast("Agent execution requires the native desktop runtime and ready local storage.");
       return null;
@@ -443,6 +443,7 @@ export default function App() {
         title: goal.trim().slice(0, 160),
         goal: goal.trim(),
         mode: "agent",
+        workspaceScopeId,
       });
       taskId = task.id;
       const messageId = `agent-task-${task.id}`;
@@ -480,7 +481,7 @@ export default function App() {
       return taskId;
     }
   };
-  const handleSendMessage = async (message: string, modelKey: string): Promise<boolean> => {
+  const handleSendMessage = async (message: string, modelKey: string, workspaceScopeId: string | null = null): Promise<boolean> => {
     recordUiEvent("chat_submit");
     const outboundMessage = buildMessageWithPromptAttachments(message, promptAttachments);
     const model = models.find((item) => item.key === modelKey);
@@ -505,7 +506,7 @@ export default function App() {
         message: routingContext,
       });
       if (route === "execute") {
-        const taskId = await handleAgentSend(outboundMessage, modelKey);
+        const taskId = await handleAgentSend(outboundMessage, modelKey, workspaceScopeId);
         return taskId !== null;
       }
       if (route !== "conversation") {
