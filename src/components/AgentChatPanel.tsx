@@ -179,6 +179,18 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [vmBusy, setVmBusy] = useState(false);
   const terminalStreamsRef = useRef(new Map<string, { sequence: number; decoder: TextDecoder }>());
 
+  function selectedRunBudget(): { maxActions: number; maxDurationMs: number } {
+    const maxActions = Number(actionBudget);
+    const timeMinutes = Number(timeBudgetMinutes);
+    if (!Number.isInteger(maxActions) || maxActions < 1 || maxActions > 10_000) {
+      throw new Error("Maximum actions must be an integer from 1 to 10,000.");
+    }
+    if (!Number.isInteger(timeMinutes) || timeMinutes < 0 || timeMinutes > 10_080) {
+      throw new Error("Time limit must be 0 (unlimited) or an integer up to 10,080 minutes.");
+    }
+    return { maxActions, maxDurationMs: timeMinutes * 60_000 };
+  }
+
   async function refresh(id: string) {
     const [nextDetail, nextRun] = await Promise.all([
       invokeTyped(invoke, "load_agent_task", { taskId: id }),
@@ -420,10 +432,10 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       await invokeTyped(invoke, "generate_agent_plan", {
         taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
       });
+      const budget = selectedRunBudget();
       const started = await invokeTyped(invoke, "start_agent_run", {
         taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
-        maxActions: Number(actionBudget),
-        maxDurationMs: Number(timeBudgetMinutes) * 60_000,
+        ...budget,
       });
       setRun({
         id: started.runId, taskId: detail.task.id, status: started.status,
@@ -443,10 +455,10 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     if (!model) { onToast("Select a connected model before continuing Agent."); return; }
     setBusy(true);
     try {
+      const budget = selectedRunBudget();
       const started = await invokeTyped(invoke, "start_agent_run", {
         taskId: detail.task.id, provider: model.provider, accountId: model.accountId, model: model.id,
-        maxActions: Number(actionBudget),
-        maxDurationMs: Number(timeBudgetMinutes) * 60_000,
+        ...budget,
       });
       setRun({
         id: started.runId, taskId: detail.task.id, status: started.status,
