@@ -5174,79 +5174,111 @@ pub(crate) async fn run_agent_batch(
             }
         };
 
-        if turn_result.outcome == "no_tool" || turn_result.proposal.is_none() {
+        if turn_result.outcome == "no_tool" {
             final_status = "completed".to_string();
             final_message = turn_result.message;
             break;
         }
-        let proposal = turn_result
-            .proposal
-            .expect("proposal presence checked above");
-        if proposal.requires_approval {
+        let proposals = if !turn_result.proposals.is_empty() {
+            turn_result.proposals
+        } else {
+            turn_result.proposal.into_iter().collect()
+        };
+        if proposals.is_empty() {
+            final_status = "failed".to_string();
+            final_message = "The Agent returned a tool decision without a durable proposal. No action was executed.".to_string();
+            break;
+        }
+        if proposals.iter().any(|proposal| proposal.requires_approval) {
             final_status = "awaiting_approval".to_string();
             final_message = format!(
                 "The Agent paused for explicit approval: {}.",
-                proposal.tool_name
+                proposals.iter().filter(|proposal| proposal.requires_approval)
+                    .map(|proposal| proposal.tool_name.as_str()).collect::<Vec<_>>().join(", ")
             );
             break;
         }
+        if proposals.len() > 1 && !proposals.iter().all(|proposal| is_parallel_read_tool(&proposal.tool_name)) {
+            final_status = "failed".to_string();
+            final_message = "A multi-tool batch contained a state-changing or non-read-only tool. The batch was blocked before execution.".to_string();
+            break;
+        }
 
-        let execution = execute_project_tool_for_database(
-            &app,
-            &database,
-            &mcp_state,
-            &computer_state,
-            &terminal_state,
-            &diagnostics,
-            proposal.execution_id.clone(),
-        )
-        .await;
-        match execution {
-            Ok(result) if result.status == "succeeded" => {
-                actions_completed += 1;
-                final_message = format!("Completed workspace action {}.", proposal.tool_name);
-                if let Err(error) = update_agent_run_progress(
-                    pool,
-                    &run_id,
-                    turn,
-                    actions_completed,
-                    &final_message,
-                )
-                .await
-                {
-                    final_status = "failed".to_string();
-                    final_message = format!("The workspace action succeeded, but Agent progress could not be recorded: {error}. Review the execution journal.");
-                    break;
-                }
-                emit_agent_run_event(
+        // Independent read-only calls can overlap. Any state-changing action is
+        // restricted to a single proposal and therefore remains serialized.
+        let execution_results = if proposals.len() > 1 {
+            futures_util::future::join_all(proposals.iter().map(|proposal| {
+                execute_project_tool_for_database(
                     &app,
-                    &run_id,
-                    &task_id,
-                    "running",
-                    turn,
-                    actions_completed,
-                    &final_message,
-                    max_actions,
-                );
-            }
-            Ok(result) => {
-                final_status = if result.status == "unknown" {
-                    "interrupted"
-                } else {
-                    "failed"
+                    &database,
+                    &mcp_state,
+                    &computer_state,
+                    &terminal_state,
+                    &diagnostics,
+                    proposal.execution_id.clone(),
+                )
+            })).await
+        } else {
+            vec![execute_project_tool_for_database(
+                &app,
+                &database,
+                &mcp_state,
+                &computer_state,
+                &terminal_state,
+                &diagnostics,
+                proposals[0].execution_id.clone(),
+            ).await]
+        };
+
+        let mut batch_failure: Option<(String, String)> = None;
+        for (proposal, execution) in proposals.iter().zip(execution_results) {
+            match execution {
+                Ok(result) if result.status == "succeeded" => {
+                    actions_completed += 1;
+                    final_message = format!("Completed workspace action {}.", proposal.tool_name);
                 }
-                .to_string();
-                final_message = result.error_message.unwrap_or_else(|| {
-                    format!("Workspace action ended with status {}.", result.status)
-                });
-                break;
-            }
-            Err(error) => {
-                final_status = "failed".to_string();
-                final_message = error;
-                break;
+                Ok(result) => {
+                    let status = if result.status == "unknown" { "interrupted" } else { "failed" };
+                    let message = result.error_message.unwrap_or_else(|| {
+                        format!("Workspace action {} ended with status {}.", proposal.tool_name, result.status)
+                    });
+                    if batch_failure.is_none() {
+                        batch_failure = Some((status.to_string(), message));
+                    }
+                }
+                Err(error) => {
+                    if batch_failure.is_none() {
+                        batch_failure = Some(("failed".to_string(), error));
+                    }
+                }
             }
         }
+        if let Err(error) = update_agent_run_progress(
+            pool,
+            &run_id,
+            turn,
+            actions_completed,
+            &final_message,
+        ).await {
+            final_status = "failed".to_string();
+            final_message = format!("Tool action(s) finished, but Agent progress could not be recorded: {error}. Review the execution journal.");
+            break;
+        }
+        if let Some((status, message)) = batch_failure {
+            final_status = status;
+            final_message = message;
+            break;
+        }
+        emit_agent_run_event(
+            &app,
+            &run_id,
+            &task_id,
+            "running",
+            turn,
+            actions_completed,
+            &final_message,
+            max_actions,
+        );
 
         if cancellation.is_cancelled() {
             let task_status: Option<String> =
