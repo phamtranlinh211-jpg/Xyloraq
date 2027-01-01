@@ -260,6 +260,19 @@ pub(crate) async fn ensure_dependencies_completed(
 ) -> Result<(), String> {
     validate_id(task_id, "task ID")?;
     let pool = db.pool().await?;
+    let child_workspace: Option<(Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT parent_task_id, workspace_scope_id FROM agent_tasks WHERE id = ?",
+    )
+    .bind(task_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some((parent_task_id, workspace_scope_id)) = child_workspace else {
+        return Err("Agent task was not found.".into());
+    };
+    if parent_task_id.is_some() && workspace_scope_id.is_none() {
+        return Err("This child Agent is not allowed to start until its own isolated Git worktree has been created and bound as its workspace.".into());
+    }
     let blocked: Vec<(String, String, String)> = sqlx::query_as(
         "SELECT d.depends_on_task_id, t.title, t.status FROM agent_task_dependencies d JOIN agent_tasks t ON t.id = d.depends_on_task_id WHERE d.task_id = ? AND t.status <> 'completed' ORDER BY d.created_at ASC",
     )
