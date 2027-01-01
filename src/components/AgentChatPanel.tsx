@@ -1190,8 +1190,20 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         })));
         if (disposed) return;
         let next = terminalLiveProcessesRef.current;
-        for (const outcome of results) {
-          if (outcome.status !== "fulfilled") continue;
+        for (let index = 0; index < results.length; index += 1) {
+          const outcome = results[index];
+          if (outcome.status !== "fulfilled") {
+            const item = activeRuns[index];
+            const message = errorText(outcome.reason);
+            next = next.map((entry) => entry.id === item.id
+              ? { ...entry, status: "error", output: entry.output + "\\n" + message }
+              : entry);
+            if (item.id === terminalActiveRunId) {
+              setTerminalLiveStatus("error");
+              setTerminalLiveOutput((previous) => previous + "\\n" + message);
+            }
+            continue;
+          }
           const { item, result } = outcome.value;
           const outputParts = [result.stdout, result.stderr ? "STDERR:\n" + result.stderr : ""].filter(Boolean);
           if (result.status !== "running") {
