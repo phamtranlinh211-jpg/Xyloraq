@@ -2399,7 +2399,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['project search unavailable', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replaceAll('const filteredSearchProjects =', 'const missingSearchProjects =') }],
     ['accent-insensitive search unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replaceAll('.replace(/[đĐ]/g, "d")', '.replace(/[đĐ]/g, "")') }],
     ['fuzzy match fallback unavailable', { ...fixture, paletteSearch: fixture.paletteSearch.replaceAll('token.length >= 3', 'token.length > 100') }],
-    ['Chat copy action removed', { ...fixture, chatWorkspace: fixture.chatWorkspace.replaceAll('aria-label="Copy your message"', '') }],
+    ['Chat copy action removed', { ...fixture, chatWorkspace: fixture.chatWorkspace.replaceAll('aria-label={`Copy ${message.role', 'aria-label="Copy unavailable"') }],
     ['Chat message action group loses its accessible name', { ...fixture, chatWorkspace: fixture.chatWorkspace.replaceAll('role="group" aria-label={message.role === "user" ? "Your message actions" : "Response actions"}', '') }],
     ['Agent execution journal loses step grouping', { ...fixture, agentJournal: fixture.agentJournal.replaceAll('execution.stepId === step.id', 'execution.stepId === "missing-step"') }],
     ['Agent execution journal drops unlinked history', { ...fixture, agentJournal: fixture.agentJournal.replaceAll('execution.stepId === null || !knownStepIds.has(execution.stepId)', 'false') }],
