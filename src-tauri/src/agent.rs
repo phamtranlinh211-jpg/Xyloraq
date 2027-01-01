@@ -5413,6 +5413,9 @@ pub(crate) async fn run_agent_batch(
                     .to_string();
                     final_message =
                         format!("Agent run {}. No further tool was executed.", final_status);
+                } else if error.starts_with("AGENT_BUDGET_LIMIT:") {
+                    final_status = "limit_reached".to_string();
+                    final_message = error.trim_start_matches("AGENT_BUDGET_LIMIT:").trim().to_string();
                 } else {
                     final_status = "failed".to_string();
                     final_message = error;
