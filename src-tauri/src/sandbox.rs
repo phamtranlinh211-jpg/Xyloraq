@@ -251,7 +251,6 @@ fn begin_task_sandbox(task_id: Option<&str>) -> Result<(), String> {
     starting.insert(task_id.to_string());
     Ok(())
 }
-}
 
 #[cfg(windows)]
 fn finish_task_sandbox_start(task_id: Option<&str>) {
