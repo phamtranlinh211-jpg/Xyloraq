@@ -1578,7 +1578,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && sidebar.includes('getNextSidebarWidth(expandedWidth, event.key, event.shiftKey)'),
     'Sidebar component contracts must cover the accessible separator and keyboard resize bounds.');
   requireCheck(styles.includes('.composer:focus-within { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }')
-    && styles.includes('.context-icon { color: var(--accent-strong); background: var(--accent-soft); }')
+    && /\\.context-icon\\s*\\{[^}]*color:\\s*var\\(--accent-strong\\);[^}]*background:\\s*var\\(--accent-soft\\);[^}]*\\}/.test(styles)
     && styles.includes('.starter-card-icon {') && styles.includes('.option-icon, .mode-option-icon {')
     && styles.includes('.empty-page-icon {') && styles.includes('.plugin-intro-icon {')
     && styles.includes('.feature-list-icon {') && styles.includes('.skills-location-card > svg { color: var(--accent-strong); }')
