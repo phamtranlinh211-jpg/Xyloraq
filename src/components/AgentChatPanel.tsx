@@ -433,6 +433,9 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           setVmPaused(false);
           setVmRunState(null);
           setVmAgentReady(false);
+          setVmGuestOsReady(false);
+          setVmGuestAgentStatus("vm-stopped");
+          setVmGuestMessage("The isolated VM process exited.");
           setVmPreview(null);
           setVmDimensions(null);
           onToast("The isolated QEMU process exited unexpectedly. The guest was not recovered automatically; inspect the disk before restarting.");
@@ -661,7 +664,14 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       await invokeTyped(invoke, paused ? "computer_vm_pause" : "computer_vm_resume", {});
       setVmPaused(paused);
       setVmRunState(paused ? "paused" : "running");
-      onToast(paused ? "Isolated VM paused. Guest input is suspended." : "Isolated VM resumed.");
+      if (paused) {
+        setVmGuestOsReady(false);
+        setVmGuestAgentStatus("vm-paused");
+        setVmGuestMessage("Resume the VM to restore the guest-agent readiness handshake.");
+        setVmAgentReady(false);
+        if (vmEnabledAgentControl) await disableAgentComputerTools().catch(() => undefined);
+      }
+      onToast(paused ? "Isolated VM paused. Guest input is suspended." : "Isolated VM resumed; waiting for the guest-agent handshake.");
     } catch (error) {
       onToast(`Could not ${paused ? "pause" : "resume"} isolated VM: ${errorText(error)}`);
     } finally { setVmBusy(false); }
@@ -674,9 +684,14 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       await invokeTyped(invoke, "computer_vm_reset", {});
       setVmPaused(false);
       setVmRunState("running");
+      setVmGuestOsReady(false);
+      setVmGuestAgentStatus("waiting-for-agent");
+      setVmGuestMessage("Waiting for the Windows guest to restart and answer QEMU Guest Agent.");
+      setVmAgentReady(false);
       setVmPreview(null);
       setVmDimensions(null);
-      onToast("Sent a reset to the isolated guest. Wait for its display to return; guest OS readiness is not yet detected.");
+      if (vmEnabledAgentControl) await disableAgentComputerTools().catch(() => undefined);
+      onToast("Sent a reset to the isolated guest. Agent Computer Use stays disabled until Windows responds to QEMU Guest Agent.");
     } catch (error) { onToast("Could not reset isolated guest: " + errorText(error)); }
     finally { setVmBusy(false); }
   }
