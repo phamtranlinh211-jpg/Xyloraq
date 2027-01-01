@@ -250,6 +250,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [terminalActiveRunId, setTerminalActiveRunId] = useState<string | null>(null);
   const [terminalActiveCommand, setTerminalActiveCommand] = useState("");
   const [terminalLiveOutput, setTerminalLiveOutput] = useState("");
+  const [terminalInput, setTerminalInput] = useState("");
   const [terminalLiveStatus, setTerminalLiveStatus] = useState("idle");
   const [terminalCurrentDirectory, setTerminalCurrentDirectory] = useState("");
   const terminalTaskRef = useRef<string | null>(null);
@@ -938,6 +939,21 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     }
   }
 
+  async function sendPersistentTerminalInput() {
+    if (!taskId || !terminalActiveRunId || !terminalInput.trim()) return;
+    const data = terminalInput.endsWith("\\n") ? terminalInput : terminalInput + "\\r\\n";
+    try {
+      await invokeTyped(invoke, "sandbox_terminal_input", {
+        taskId,
+        runId: terminalActiveRunId,
+        data,
+      });
+      setTerminalInput("");
+    } catch (error) {
+      onToast("Could not send input to the isolated process: " + errorText(error));
+    }
+  }
+
   async function stopPersistentTerminalCommand() {
     if (!taskId || !terminalActiveRunId) return;
     try {
@@ -1417,6 +1433,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
             <small>{terminalCurrentDirectory || "Resolving task workspace…"}</small>
             {terminalActiveRunId && <small>Running: {terminalActiveCommand}</small>}
             <pre>{terminalLiveOutput || (terminalActiveRunId ? "Waiting for process output…" : "Persistent Sandbox terminal is idle.")}</pre>
+            {terminalActiveRunId && <div className="agent-chat-isolated-vm-actions"><textarea value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} rows={2} maxLength={8192} placeholder="Send stdin to the active process…" /><button type="button" disabled={!terminalInput.trim()} onClick={() => void sendPersistentTerminalInput()}>Send input</button></div>}
           </div>}
           {terminalRuns.length > 0 && <><div className="agent-chat-terminal-tabs" role="tablist" aria-label="Terminal run history">{terminalRuns.map((item, index) => <button key={item.id} type="button" role="tab" aria-selected={activeTerminalRun === item.id} onClick={() => setActiveTerminalRun(item.id)}>Run {index + 1}</button>)}</div>{terminalRuns.filter((item) => item.id === activeTerminalRun).map((item) => <div key={item.id} className="agent-chat-terminal-stream"><strong>{item.command} · {item.status}</strong><pre>{item.output || "(no output)"}</pre></div>)}</>}
         </section>
