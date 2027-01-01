@@ -568,7 +568,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         {detail.harnessEvents.length > 0 && <div className="agent-chat-tools" aria-label="Typed Agent tool events">
           {detail.harnessEvents.slice(-16).map((event) => <div key={event.id} data-event-type={event.eventType}>
             <code>{event.eventType.replaceAll("_", " ")} · {event.toolName}</code><span>{event.status}</span>
-            {event.eventType === "tool_call" && <small>Arguments recorded · execution {event.executionId.slice(0, 8)}</small>}
+            {event.eventType === "tool_call" && <details><summary>View typed arguments · {event.executionId.slice(0, 8)}</summary><pre>{event.argumentsJson.slice(0, 6000)}</pre></details>}
+            {event.eventType === "tool_approval" && <small>Approval decision recorded: {event.status}</small>}
             {event.errorMessage && <small>{event.errorMessage}</small>}
             {event.resultJson && <pre>{formatExecutionResult(event.toolName, event.resultJson).slice(0, 6000)}</pre>}
           </div>)}
