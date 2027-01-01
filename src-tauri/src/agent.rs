@@ -1073,12 +1073,19 @@ async fn generate_agent_tool_proposal_inner(
             outcome: "no_tool".to_string(),
             message,
             proposal: None,
+            proposals: Vec::new(),
         });
     }
 
-    let (tool_name, arguments, reason) =
+    let generated_calls = if decision.action == "tool_calls" {
+        decision.tool_calls
+    } else {
         match (decision.tool_name, decision.arguments, decision.reason) {
-            (Some(tool_name), Some(arguments), Some(reason)) => (tool_name, arguments, reason),
+            (Some(tool_name), Some(arguments), Some(reason)) => vec![GeneratedToolCall {
+                tool_name,
+                arguments,
+                reason,
+            }],
             _ => {
                 let error =
                     "The generated tool call is missing its name, arguments or reason.".to_string();
@@ -1087,76 +1094,92 @@ async fn generate_agent_tool_proposal_inner(
                     Err(reset_error) => Err(format!("{error} {reset_error}")),
                 };
             }
-        };
-    let computer_generation = if tool_name.starts_with("computer.") {
-        match (
-            computer_catalog_generation,
-            computer_state.and_then(crate::computer::agent_control_generation),
-        ) {
-            (Some(catalog_generation), Some(current_generation))
-                if catalog_generation == current_generation =>
-            {
-                Some(catalog_generation)
+        }
+    };
+
+    let mut proposals = Vec::with_capacity(generated_calls.len());
+    let mut reasons = Vec::with_capacity(generated_calls.len());
+    for call in generated_calls {
+        let tool_name = call.tool_name;
+        let arguments = call.arguments;
+        let reason = call.reason;
+        let computer_generation = if tool_name.starts_with("computer.") {
+            match (
+                computer_catalog_generation,
+                computer_state.and_then(crate::computer::agent_control_generation),
+            ) {
+                (Some(catalog_generation), Some(current_generation))
+                    if catalog_generation == current_generation =>
+                {
+                    Some(catalog_generation)
+                }
+                _ => {
+                    let error = "Computer Control changed while the Agent was waiting for the model response. The proposal was discarded; request a fresh turn after reviewing the current control state.".to_string();
+                    return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                        Ok(()) => Err(error),
+                        Err(reset_error) => Err(format!("{error} {reset_error}")),
+                    };
+                }
             }
-            _ => {
-                let error = "Computer Control changed while the Agent was waiting for the model response. The proposal was discarded; request a fresh turn after reviewing the current control state.".to_string();
+        } else {
+            None
+        };
+        let journal_arguments = if let Some(control_generation) = computer_generation {
+            json!({
+                "controlGeneration": control_generation,
+                "arguments": arguments
+            })
+        } else {
+            arguments.clone()
+        };
+        let arguments_json = match serde_json::to_string(&journal_arguments) {
+            Ok(value) => value,
+            Err(error) => {
+                let message = format!("Could not encode generated tool arguments: {error}");
+                return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                    Ok(()) => Err(message),
+                    Err(reset_error) => Err(format!("{message} {reset_error}")),
+                };
+            }
+        };
+        let proposal = match propose_project_tool_with_pool(
+            pool,
+            mcp_state,
+            computer_state,
+            task_id,
+            Some(&current_step.id),
+            &tool_name,
+            &arguments_json,
+            true,
+            Some(&reason),
+            agent_run_id,
+        )
+        .await
+        {
+            Ok(value) => value,
+            Err(error) => {
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                     Ok(()) => Err(error),
                     Err(reset_error) => Err(format!("{error} {reset_error}")),
                 };
             }
-        }
-    } else {
-        None
-    };
-    let journal_arguments = if let Some(control_generation) = computer_generation {
-        json!({
-            "controlGeneration": control_generation,
-            "arguments": arguments
-        })
-    } else {
-        arguments.clone()
-    };
-    let arguments_json = match serde_json::to_string(&journal_arguments) {
-        Ok(value) => value,
-        Err(error) => {
-            let message = format!("Could not encode generated tool arguments: {error}");
-            return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
-                Ok(()) => Err(message),
-                Err(reset_error) => Err(format!("{message} {reset_error}")),
-            };
-        }
-    };
-    let proposal = match propose_project_tool_with_pool(
-        pool,
-        mcp_state,
-        computer_state,
-        task_id,
-        Some(&current_step.id),
-        &tool_name,
-        &arguments_json,
-        true,
-        Some(&reason),
-        agent_run_id,
-    )
-    .await
-    {
-        Ok(value) => value,
-        Err(error) => {
-            return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
-                Ok(()) => Err(error),
-                Err(reset_error) => Err(format!("{error} {reset_error}")),
-            };
-        }
-    };
+        };
+        proposals.push(proposal);
+        reasons.push(format!("{tool_name}: {reason}"));
+    }
+
+    let requires_approval = proposals.iter().any(|proposal| proposal.requires_approval);
+    let message = reasons.join("\\n");
+    let proposal = proposals.first().cloned();
     Ok(AgentToolTurnResult {
-        outcome: if proposal.requires_approval {
+        outcome: if requires_approval {
             "awaiting_approval".to_string()
         } else {
             "tool_proposed".to_string()
         },
-        message: reason,
-        proposal: Some(proposal),
+        message,
+        proposal,
+        proposals,
     })
 }
 
