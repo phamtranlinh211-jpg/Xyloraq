@@ -159,9 +159,9 @@ Exit criteria:
 P4 implementation progress (not complete):
 - QEMU supports explicit persistent QCOW2 writes; snapshot/discard remains the safe default and Chat exposes the opt-in.
 - Added bounded QCOW2 disk creation through the matching qemu-img binary without overwriting existing files; setup accepts an optional read-only installer ISO and boots from it.
-- QMP pause/resume is registered and surfaced in Agent Chat. QMP process run state is reported separately from guest OS readiness.
+- QMP pause/resume/reset are registered and surfaced in Agent Chat. QMP process run state is reported separately from guest OS readiness; guest input is rejected while paused and observations are invalidated across pause/resume/reset/exit.
 - Agent guest click/scroll/type/key tools use task-scoped, single-use observations and refreshed guest previews; added a bounded allowlist of modifier key chords. Physical host input remains fail-closed.
-- Chat polls QEMU process health and reports unexpected process exit; it does not automatically restart a possibly damaged guest.
+- Chat polls QEMU process health and reports unexpected process exit; it does not automatically restart a possibly damaged guest. Installer reboot is allowed and boot order falls back from ISO to disk.
 - Still open: actual guest OS readiness detection/guest-agent handshake, Unicode text input, explicit clipboard/file exchange, durable guest configuration and safe crash recovery. ASCII-only text remains a known limitation.
 - No end-to-end guest boot or host-input independence claim until Windows runtime acceptance.
 
@@ -183,12 +183,13 @@ Exit criteria:
 - Parallel tasks do not write into the same working tree by default.
 
 P5 implementation progress (not complete):
-- Native task-owned Git worktrees are created in a hashed sibling directory outside both the project tree and Git metadata; task IDs and canonical paths are validated.
+- Native task-owned Git worktrees are created in a hashed sibling directory outside the project tree and Git metadata; IDs, canonical paths, branch identity and repository identity are validated.
 - Tauri commands expose create/status/diff/remove, safe local branch checkout and non-mutating merge-tree conflict preview. Dirty worktrees are not removed by the Chat UI.
-- Agent Chat now exposes selected-project file browsing, bounded UTF-8 file preview/editing, hash-guarded save proposals requiring explicit approval, task Git status/branch/diff review and merge preview.
+- A task can explicitly bind its worktree as its Agent workspace before tool execution. Binding creates a scoped read/write grant and updates the task's workspace_scope_id atomically; it is refused after tool history exists or if the task/project/repository/branch identity does not match.
+- Agent Chat exposes selected-project file browsing, bounded UTF-8 editor/preview, hash-guarded save proposals requiring explicit approval, task Git status/branch/diff/merge review and workspace binding.
 - Git diff preserves exact whitespace and includes staged changes; output is bounded. Worktree status includes branch inventory and upstream divergence.
-- Added per-task Sandbox command history tabs for bounded PowerShell runs; higher-risk commands are routed through explicit approval.
-- Still open: redirect Agent's actual read/write tool root into the task worktree and persist/clean up that binding with task lifecycle; interactive terminal sessions/process panels (host PTY remains intentionally disabled); build/run preview/browser integration and richer artifact review.
+- Added task-scoped Windows Sandbox command history tabs and exposed terminal.run_command in the permission-filtered Agent catalog; higher-risk commands require explicit approval.
+- Still open: automatic worktree creation and cleanup tied to task lifecycle; true interactive terminal tabs/process panels (host PTY remains intentionally disabled); persistent local build/run preview/browser and richer artifact workflow.
 
 ### P6 — Multi-Agent & Parallel Work
 
