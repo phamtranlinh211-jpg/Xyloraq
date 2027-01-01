@@ -5053,11 +5053,13 @@ pub(crate) async fn prepare_agent_run_for_command(
     // The root task owns one durable aggregate budget shared by every descendant.
     // Child runs reserve capacity transactionally before each provider request.
     sqlx::query(
-        "INSERT OR IGNORE INTO agent_task_shared_budgets (root_task_id, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, reserved_tokens, reserved_cost_microusd, updated_at) SELECT id, ?, ?, 0, 0, 0, 0, ? FROM agent_tasks WHERE id = ? AND parent_task_id IS NULL",
+        "INSERT OR IGNORE INTO agent_task_shared_budgets (root_task_id, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, reserved_tokens, reserved_cost_microusd, updated_at, prompt_price_per_token, completion_price_per_token) SELECT id, ?, ?, 0, 0, 0, 0, ?, ?, ? FROM agent_tasks WHERE id = ? AND parent_task_id IS NULL",
     )
     .bind(max_tokens)
     .bind(max_cost_microusd)
     .bind(now)
+    .bind(prompt_price_per_token)
+    .bind(completion_price_per_token)
     .bind(task_id)
     .execute(&mut *transaction)
     .await
