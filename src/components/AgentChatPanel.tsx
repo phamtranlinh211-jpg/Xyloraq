@@ -457,10 +457,37 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     setBusy(true);
     try {
       await invokeTyped(invoke, "decide_tool_approval", { approvalId, approved });
-      if (approved) await invokeTyped(invoke, "execute_project_tool", { executionId });
+      if (approved) {
+        const execution = await invokeTyped(invoke, "execute_project_tool", { executionId });
+        if (execution.status === "succeeded") {
+          const model = models.find((item) => item.key === selectedModel);
+          if (model) {
+            const nextRun = await invokeTyped(invoke, "start_agent_run", {
+              taskId,
+              provider: model.provider,
+              accountId: model.accountId,
+              model: model.id,
+            });
+            setRun({
+              id: nextRun.runId,
+              taskId: nextRun.taskId,
+              status: nextRun.status,
+              currentTurn: 0,
+              actionsCompleted: 0,
+              maxActions: nextRun.maxActions,
+              message: "Approved action succeeded. Agent continued automatically.",
+              updatedAt: Date.now(),
+            });
+          } else {
+            onToast("The approved action succeeded, but no connected model is selected. Reconnect a model to continue this task.");
+          }
+        } else {
+          onToast(execution.errorMessage ?? "The approved action did not complete successfully. Agent was not resumed.");
+        }
+      }
       await refresh(taskId);
     } catch (error) {
-      onToast("Could not process Agent approval: " + errorText(error));
+      onToast("Could not process Agent approval or continue the task: " + errorText(error));
     } finally { setBusy(false); }
   }
 
