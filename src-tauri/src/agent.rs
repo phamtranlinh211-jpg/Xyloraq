@@ -7529,7 +7529,6 @@ fn execute_tool_sync_with_project(
 #[tauri::command]
 pub async fn get_workspace_tool_catalog(
     db: State<'_, DatabaseState>,
-    computer_state: State<'_, crate::computer::ComputerState>,
     project_id: String,
 ) -> Result<Vec<Value>, String> {
     let permissions = get_project_permissions(db, project_id).await?;
