@@ -4986,6 +4986,21 @@ pub(crate) async fn run_agent_batch(
         .execute(pool)
         .await;
     }
+    // A run that exhausts its per-run budget is terminal, but the task remains
+    // resumable by starting a fresh run. Do not leave its parent task marked
+    // running after the worker has exited. The journal guard preserves tasks
+    // that still have approvals or uncertain/in-flight side effects.
+    if final_status == "limit_reached" {
+        let now = now_ms();
+        let _ = sqlx::query(
+            "UPDATE agent_tasks SET status = 'ready', updated_at = ?, finished_at = NULL WHERE id = ? AND status = 'running' AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.task_id = agent_tasks.id AND a.status = 'pending') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))",
+        )
+        .bind(now)
+        .bind(&task_id)
+        .execute(pool)
+        .await;
+    }
+
     // Pause/cancel may have committed the terminal run state while this worker
     // was returning from model inference. Emit the durable state, not the stale
     // local branch selected before that concurrent transition.
