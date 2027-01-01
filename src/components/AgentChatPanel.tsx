@@ -281,6 +281,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     setGitWorktree(null);
     setGitWorktreeDiff("");
     setGitWorktreeBound(false);
+    setGitMergePreview(null);
+    setProjectMergePreview(null);
   }, [projectRootPath]);
   const [vmExecutablePath, setVmExecutablePath] = useState(() => readSavedIsolatedVmConfig().executablePath);
   const [vmDiskImagePath, setVmDiskImagePath] = useState(() => readSavedIsolatedVmConfig().diskImagePath);
@@ -417,6 +419,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     setGitWorktreeDiff("");
     setGitWorktreeBound(false);
     setGitMergePreview(null);
+    setProjectMergePreview(null);
     setExplorerPath(".");
     setExplorerEntries([]);
     setExplorerFile(null);
