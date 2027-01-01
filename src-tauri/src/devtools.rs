@@ -864,6 +864,39 @@ pub async fn sandbox_terminal_poll(
 }
 
 #[tauri::command]
+pub async fn sandbox_terminal_input(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+    run_id: String,
+    data: String,
+) -> Result<(), String> {
+    let pool = db.pool().await?;
+    let workspace = match agent_task_terminal_workspace(pool, &task_id).await {
+        Ok(workspace) => workspace,
+        Err(error) => {
+            let _ = tauri::async_runtime::spawn_blocking({
+                let task_id = task_id.clone();
+                move || crate::sandbox::close_terminal_session(&task_id)
+            }).await;
+            return Err(error);
+        }
+    };
+    let input_task_id = task_id.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        crate::sandbox::write_terminal_input(&input_task_id, &workspace, &run_id, &data)
+    })
+        .await
+        .map_err(|error| format!("Sandbox terminal input worker failed: {error}"))?;
+    if result.as_ref().err().is_some_and(|error| error.contains("workspace changed")) {
+        let _ = tauri::async_runtime::spawn_blocking({
+            let task_id = task_id.clone();
+            move || crate::sandbox::close_terminal_session(&task_id)
+        }).await;
+    }
+    result
+}
+
+#[tauri::command]
 pub async fn sandbox_terminal_stop(
     task_id: String,
     run_id: String,
