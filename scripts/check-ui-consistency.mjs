@@ -216,7 +216,7 @@ function extractTypedTauriCommands(source) {
   return commands;
 }
 
-export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, workModeMenu, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal = '', nativeAgent = '', nativeProviders = '', nativeDevtools = '', providerE2eFixture = '', nativeComputer = '', nativeLib = '', agentChatPanel = '', nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
+export function validateUiConsistency({ version, rustLib, app, appPageContent, focusManagement, dialogKeyboard, componentTestRuntime, componentTests, componentTestCommand, agentTypes, searchPalette, searchPaletteHook, searchPaletteActionsHook, searchPaletteModel, globalShortcutsHook, databaseMaintenanceHook, windowActionsHook, appNavigationHook, appPreferences, workspacePersistence, toastHook, providerAccountsHook, providerHubPanel, workspaceCollections, projectActions, libraryActions, chatStreaming, chatHistory, pageHeading, agentJournal, nativeRuntimeHook, persistedMessageMapper, conversationActions, errorTextUtil, tauriCommands, ipcTypes, projectPermissionPanel, paletteSearch, terminalWorkspace, agentTasksPage, computerControl, secondaryPage, settingsPage, projectsPage, libraryPage, titleBar, sidebar, chatWorkspace, workModeMenu, pluginsPanel, skillsCatalog, skillsPanel, styles, stylesEntry, credentials, providers, readme, e2eInstallCommand, e2eRunCommand, wdioE2eConfig, wdioE2eSpec, wdioE2eWorkflow, mcpE2eFixture, nativeTerminal = '', nativeAgent = '', nativeProviders = '', nativeDevtools = '', providerE2eFixture = '', nativeComputer = '', nativeLib = '', agentChatPanel = '', nativeSandbox = '', nativeWorkspace, nativeStorage, computerTargetFixture, windowsFileDialogFixture }) {
   const errors = [];
   const mcpCancelTitle = 'cancels the MCP process consent dialog without starting a server';
   const mcpCancelStart = wdioE2eSpec.indexOf(`it("${mcpCancelTitle}"`);
@@ -424,6 +424,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && toastHook.includes('window.setTimeout(() => setToast(null), 4200)')
     && toastHook.includes('return () => window.clearTimeout(timeout)'),
     'Toast state, timeout cleanup and dismissal must be owned by the isolated notification hook.');
+  requireCheck(nativeSandbox.includes('active: HashMap<String, ActiveTerminalRun>')
+    && nativeSandbox.includes('session.active.len() >= 4')
+    && nativeSandbox.includes("request-*.json")
+    && nativeSandbox.includes('StandardOutput.ReadAsync')
+    && nativeSandbox.includes('StandardError.ReadAsync')
+    && agentChatPanel.includes('terminalLiveProcessesRef.current')
+    && agentChatPanel.includes('Run in persistent terminal')
+    && agentChatPanel.includes('Stop selected process'),
+    'The persistent Sandbox terminal must multiplex up to four independently polled, interactive foreground processes in one session.');
   const registeredTauriCommands = extractRegisteredTauriCommands(rustLib);
   const typedTauriCommandNames = extractTypedTauriCommands(tauriCommands);
   const registeredTauriCommandSet = new Set(registeredTauriCommands);
@@ -2208,6 +2217,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     paletteSearch: read("src/lib/paletteSearch.mjs"),
     terminalWorkspace: read("src/components/TerminalWorkspace.tsx"),
     nativeTerminal: read("src-tauri/src/terminal.rs"),
+    nativeSandbox: read("src-tauri/src/sandbox.rs"),
     nativeAgent: read("src-tauri/src/agent.rs"),
     nativeLib: read("src-tauri/src/lib.rs"),
     nativeProviders: [
@@ -2699,6 +2709,7 @@ const errors = validateUiConsistency({
   paletteSearch: read('src/lib/paletteSearch.mjs'),
   terminalWorkspace: read('src/components/TerminalWorkspace.tsx'),
   nativeTerminal: read('src-tauri/src/terminal.rs'),
+  nativeSandbox: read('src-tauri/src/sandbox.rs'),
   nativeAgent: read('src-tauri/src/agent.rs'),
   nativeProviders: [
     read('src-tauri/src/providers/mod.rs'),
