@@ -3595,3 +3595,16 @@ P5 remains open for simultaneous foreground process multiplexing in one persiste
 
 
 **Shared-budget coverage clarification:** the aggregate budget also covers child plan-generation and parent outcome-synthesis calls. These auxiliary requests use their own durable reservation records and conservative estimated token/cost settlement because the text-completion adapter does not expose provider usage. The shared ceilings therefore account for planning, Agent decisions and synthesis, not only tool-decision calls.
+
+
+## P5 — Concurrent persistent Sandbox terminal (01/01/2027)
+
+P5 local Developer Workspace source implementation now includes bounded multi-process terminal support:
+
+- A single task-owned Windows Sandbox session accepts up to four concurrent foreground process requests.
+- Each run receives a unique request/result/input/stop channel. The guest PowerShell worker starts processes independently and multiplexes asynchronous stdout/stderr reads, stdin writes, timeout checks and process-tree termination.
+- The host stores active runs by run ID instead of a single optional process. Polling, stdin and Stop target only the selected run; completion of one process does not clear or interrupt the others.
+- Agent Chat exposes process tabs and separate output/status for each active or completed process. New commands remain available while other processes run, up to the four-process cap.
+- The Sandbox still has networking and clipboard disabled, maps only the permission-checked task worktree and bridge, enforces per-process timeout/output limits, and closes the whole session when the task ends or is cancelled.
+
+**Status distinction:** P5 and P6 are source-implemented. Windows-native behavior and the final integrated acceptance run are not yet certified. Remote workspace/SSH and the live local-app browser are deferred to P7.
