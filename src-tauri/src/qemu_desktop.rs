@@ -108,6 +108,15 @@ struct GuestAgentChannel {
     stream: Option<TcpStream>,
 }
 
+fn parse_guest_agent_frame(bytes: &[u8]) -> Result<Option<Value>, String> {
+    let value: Value = serde_json::from_slice(bytes)
+        .map_err(|error| format!("Guest agent returned invalid JSON: {error}"))?;
+    if value.get("QGA").is_some() {
+        return Ok(None);
+    }
+    Ok(Some(value))
+}
+
 impl GuestAgentChannel {
     fn read_response(stream: &mut TcpStream, max_bytes: usize) -> Result<Value, String> {
         // QEMU Guest Agent may emit a connection greeting before its first
@@ -124,12 +133,9 @@ impl GuestAgentChannel {
                     Err(error) => return Err(format!("Guest-agent response read failed: {error}")),
                 }
             }
-            let value: Value = serde_json::from_slice(&response)
-                .map_err(|error| format!("Guest agent returned invalid JSON: {error}"))?;
-            if value.get("QGA").is_some() {
-                continue;
+            if let Some(value) = parse_guest_agent_frame(&response)? {
+                return Ok(value);
             }
-            return Ok(value);
         }
         Err("Guest agent sent too many connection greetings without a command response.".into())
     }
@@ -1877,7 +1883,7 @@ fn encode_png(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ascii_qcode, ensure_observed_geometry, is_supported_guest_text, parse_ppm, GuestFrame, QemuDesktopConfig};
+    use super::{ascii_qcode, ensure_observed_geometry, is_supported_guest_text, parse_guest_agent_frame, parse_ppm, GuestFrame, QemuDesktopConfig};
     use std::path::PathBuf;
 
     #[test]
@@ -1887,6 +1893,16 @@ mod tests {
         assert!(is_supported_guest_text('中'));
         assert!(!is_supported_guest_text('😀'));
         assert!(!is_supported_guest_text('\u{0001}'));
+    }
+
+    #[test]
+    fn guest_agent_connection_greeting_is_not_mistaken_for_rpc_reply() {
+        let greeting = br#"{"QGA":{"version":"8.2.0","supported_commands":[]}}"#;
+        assert!(parse_guest_agent_frame(greeting).unwrap().is_none());
+
+        let response = br#"{"return":{} }"#;
+        assert_eq!(parse_guest_agent_frame(response).unwrap(), Some(serde_json::json!({"return":{}})));
+        assert!(parse_guest_agent_frame(b"not-json").is_err());
     }
 
     #[test]
