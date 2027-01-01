@@ -7,6 +7,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use sqlx::FromRow;
 use tauri::State;
 use uuid::Uuid;
@@ -386,8 +387,15 @@ pub async fn bind_agent_task_to_git_worktree(
         let resolved = if raw.is_absolute() { raw } else { path.join(raw) };
         resolved.canonicalize().map_err(|error| format!("Could not resolve Git common directory: {error}"))
     };
-    if common_dir(&project_root)? != common_dir(&canonical)? {
+    let project_common = common_dir(&project_root)?;
+    let worktree_common = common_dir(&canonical)?;
+    if project_common != worktree_common {
         return Err("The task worktree belongs to a different Git repository than the selected project.".into());
+    }
+    let digest = Sha256::digest(worktree_common.to_string_lossy().as_bytes());
+    let expected_root_name = format!("{:x}", digest);
+    if canonical.parent().and_then(Path::file_name).and_then(|name| name.to_str()) != Some(expected_root_name.as_str()) {
+        return Err("The task worktree path does not match Xyloraq's managed repository root.".into());
     }
     let task_status: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = ?")
         .bind(&task_id).fetch_one(pool).await.map_err(db_error)?;
