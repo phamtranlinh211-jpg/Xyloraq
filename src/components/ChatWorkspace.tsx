@@ -40,6 +40,7 @@ interface ChatWorkspaceProps {
   conversationReadOnly: boolean;
   readOnlyReason: string | null;
   projectName: string | null;
+  projectRootPath: string | null;
   mode: WorkMode;
   motionPreference: MotionPreference;
   onModeChange: (mode: WorkMode) => void;
@@ -78,6 +79,7 @@ export default function ChatWorkspace({
   conversationReadOnly,
   readOnlyReason,
   projectName,
+  projectRootPath,
   mode,
   motionPreference,
   onModeChange,
@@ -645,6 +647,7 @@ export default function ChatWorkspace({
                 <div className="agent-chat-message-activity" key={taskId} role="region" aria-label="Agent activity for this message">
                   <AgentChatPanel
                     taskId={taskId}
+                    projectRootPath={projectRootPath}
                     runtimeReady={agent.runtimeReady}
                     models={models}
                     selectedModel={selectedModel}
@@ -669,6 +672,7 @@ export default function ChatWorkspace({
             <AgentChatPanel
               key={task.id}
               taskId={task.id}
+              projectRootPath={projectRootPath}
               runtimeReady={agent.runtimeReady}
               models={models}
               selectedModel={selectedModel}
