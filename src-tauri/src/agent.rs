@@ -4619,7 +4619,7 @@ pub(crate) async fn prepare_agent_run_resume(
     .map_err(db_error)?
     .ok_or_else(|| "The interrupted Agent run no longer exists.".to_string())?;
 
-    if run.status != "interrupted" || run.max_actions != MAX_AGENT_ACTIONS_PER_RUN {
+    if run.status != "interrupted" || run.max_actions <= 0 {
         return Err("Only an interrupted Xyloraq Agent run can be resumed. Review its status and progress first.".to_string());
     }
 
@@ -4854,6 +4854,7 @@ fn emit_agent_run_event(
     turn: i64,
     actions_completed: i64,
     message: &str,
+    max_actions: i64,
 ) {
     let _ = app.emit(
         "xyloraq-agent-run",
@@ -4863,7 +4864,7 @@ fn emit_agent_run_event(
             status: status.to_string(),
             turn,
             actions_completed,
-            max_actions: MAX_AGENT_ACTIONS_PER_RUN,
+            max_actions,
             message: message.chars().take(2_000).collect(),
         },
     );
@@ -4900,6 +4901,16 @@ pub(crate) async fn run_agent_batch(
         }
     };
 
+    let max_actions = match sqlx::query_scalar::<_, i64>("SELECT max_actions FROM agent_runs WHERE id = ?")
+        .bind(&run_id).fetch_optional(pool).await {
+        Ok(Some(value)) if value > 0 => value,
+        Ok(_) => MAX_AGENT_ACTIONS_PER_RUN,
+        Err(error) => {
+            emit_agent_run_event(&app, &run_id, &task_id, "failed", initial_turn, initial_actions_completed, &format!("Could not load the persisted Agent action budget: {error}"), MAX_AGENT_ACTIONS_PER_RUN);
+            manager.remove(&task_id, &run_id);
+            return;
+        }
+    };
     let mcp_state = app.state::<crate::mcp::McpState>();
     let computer_state = app.state::<crate::computer::ComputerState>();
     let terminal_state = app.state::<crate::terminal::TerminalState>();
@@ -4917,9 +4928,10 @@ pub(crate) async fn run_agent_batch(
         initial_turn,
         initial_actions_completed,
         "Agent run started or resumed in the Rust runtime.",
+        max_actions,
     );
 
-    for turn in (initial_turn + 1)..=MAX_AGENT_ACTIONS_PER_RUN {
+    for turn in (initial_turn + 1)..=max_actions {
         if cancellation.is_cancelled() {
             let task_status: Option<String> =
                 sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = ?")
@@ -4940,7 +4952,7 @@ pub(crate) async fn run_agent_batch(
 
         current_turn = turn;
         let progress_message =
-            format!("Requesting Agent decision {turn}/{MAX_AGENT_ACTIONS_PER_RUN}.");
+            format!("Requesting Agent decision {turn}/{max_actions}.");
         if let Err(error) =
             update_agent_run_progress(pool, &run_id, turn, actions_completed, &progress_message)
                 .await
@@ -4957,6 +4969,7 @@ pub(crate) async fn run_agent_batch(
             turn,
             actions_completed,
             &progress_message,
+            max_actions,
         );
 
         let proposal = generate_agent_tool_proposal_cancellable(
@@ -5054,6 +5067,7 @@ pub(crate) async fn run_agent_batch(
                     turn,
                     actions_completed,
                     &final_message,
+                    max_actions,
                 );
             }
             Ok(result) => {
@@ -5117,9 +5131,9 @@ pub(crate) async fn run_agent_batch(
             break;
         }
 
-        if turn == MAX_AGENT_ACTIONS_PER_RUN {
+        if turn == max_actions {
             final_status = "limit_reached".to_string();
-            final_message = format!("The Agent reached the safety ceiling of {MAX_AGENT_ACTIONS_PER_RUN} model/tool turns. Review progress before starting another run.");
+            final_message = format!("The Agent reached its configured safety ceiling of {max_actions} model/tool turns. Review progress before continuing.");
         }
     }
 
