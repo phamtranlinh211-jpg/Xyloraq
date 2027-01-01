@@ -1379,22 +1379,14 @@ async fn generate_agent_tool_proposal_inner(
         let arguments = call.arguments;
         let reason = call.reason;
         let computer_generation = if tool_name.starts_with("computer.") {
-            match (
-                computer_catalog_generation,
-                computer_state.and_then(crate::computer::agent_control_generation),
-            ) {
-                (Some(catalog_generation), Some(current_generation))
-                    if catalog_generation == current_generation =>
-                {
-                    Some(catalog_generation)
-                }
-                _ => {
-                    let error = "Computer Control changed while the Agent was waiting for the model response. The proposal was discarded; request a fresh turn after reviewing the current control state.".to_string();
-                    return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
-                        Ok(()) => Err(error),
-                        Err(reset_error) => Err(format!("{error} {reset_error}")),
-                    };
-                }
+            if is_isolated_guest_computer_tool(&tool_name) && computer_catalog_generation == Some(0) {
+                Some(0)
+            } else {
+                let error = "Only isolated QEMU guest Computer Use tools are available to the Agent; host desktop actions are disabled.".to_string();
+                return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
+                    Ok(()) => Err(error),
+                    Err(reset_error) => Err(format!("{error} {reset_error}")),
+                };
             }
         } else {
             None
