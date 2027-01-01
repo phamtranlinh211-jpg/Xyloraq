@@ -406,6 +406,9 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     if (!taskId || childTaskBusy || childRunBusy || busy) return;
     const model = models.find((item) => item.key === selectedModel);
     if (!model) { onToast("Select a connected model before asking the parent Agent to delegate."); return; }
+    let budget: ReturnType<typeof selectedRunBudget>;
+    try { budget = selectedRunBudget(model); }
+    catch (error) { onToast("Invalid shared Agent budget: " + errorText(error)); return; }
     const existingCount = taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length ?? 0;
     if (existingCount >= 8) { onToast("The parent already has the maximum of eight child Agents."); return; }
     setChildTaskBusy(true);
@@ -415,6 +418,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     try {
       const drafts = await invokeTyped(invoke, "plan_agent_child_tasks", {
         parentTaskId: taskId, provider: model.provider, accountId: model.accountId, model: model.id,
+        maxTokens: budget.maxTokens, maxCostMicrousd: budget.maxCostMicrousd,
       });
       const repositoryPath = gitRepositoryPath.trim() || projectRootPath?.trim() || "";
       let repositoryAvailable = false;
