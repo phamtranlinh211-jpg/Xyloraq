@@ -5,6 +5,7 @@ mod devtools;
 mod diagnostics;
 mod git_workspace;
 mod mcp;
+mod multi_agent;
 mod mouse_runtime;
 mod providers;
 mod qemu_desktop;
@@ -325,6 +326,7 @@ async fn start_agent_run(
     prompt_price_per_token: Option<String>,
     completion_price_per_token: Option<String>,
 ) -> Result<agent::AgentRunStartResult, String> {
+    multi_agent::ensure_dependencies_completed(&database, &task_id).await?;
     crate::sandbox::clear_task_stop(&task_id)?;
     let run_id = Uuid::new_v4().to_string();
     let started_at = Instant::now();
@@ -1533,6 +1535,9 @@ pub fn run() {
             workspace::load_task_checkpoint,
             workspace::delete_task_checkpoint,
             agent::create_agent_task,
+            multi_agent::create_child_agent_task,
+            multi_agent::add_agent_task_dependency,
+            multi_agent::load_agent_task_graph,
             generate_agent_plan,
             generate_agent_tool_proposal,
             start_agent_run,
