@@ -2315,7 +2315,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Search Palette dialog no longer describes keyboard help', { ...fixture, searchPalette: fixture.searchPalette.replaceAll('aria-describedby="search-result-announcement search-keyboard-help"', '') }],
     ['Search Palette input loses its result relationship', { ...fixture, searchPalette: fixture.searchPalette.replaceAll('aria-controls="search-modal-result-list"', '') }],
     ['palette result count not announced', { ...fixture, searchPalette: fixture.searchPalette.replaceAll('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true"', 'className="search-result-announcement"') }],
-    ['palette result count omits conversations', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replaceAll('filteredSearchProjects.length + filteredSearchConversations.length', 'filteredSearchProjects.length') }],
+    ['palette result count omits conversations', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replaceAll('+ filteredSearchConversations.length', '') }],
     ['palette empty result not announced', { ...fixture, searchPaletteModel: fixture.searchPaletteModel.replaceAll('No results for " + query + ".', '"No matches."') }],
     ['search keyboard handling interrupts IME composition', { ...fixture, searchPaletteHook: fixture.searchPaletteHook.replaceAll('if (event.isComposing || event.keyCode === 229) return;', '') }],
     ['new conversation command missing', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('id: "new-conversation"', 'id: "missing-new-conversation"') }],
