@@ -565,11 +565,12 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
           </li>)}
         </ol>
         {terminalOutput && <div className="agent-chat-terminal-stream"><div><strong>Terminal · live output</strong><button type="button" aria-label="Clear terminal output" onClick={() => setTerminalOutput("")}>Clear</button></div><pre aria-label="Terminal output" tabIndex={0}>{terminalOutput}</pre></div>}
-        {detail.toolExecutions.length > 0 && <div className="agent-chat-tools">
-          {detail.toolExecutions.slice(-8).map((execution) => <div key={execution.id}>
-            <code>{execution.toolName}</code><span>{execution.status}</span>
-            {execution.errorMessage && <small>{execution.errorMessage}</small>}
-            {execution.resultJson && <pre>{formatExecutionResult(execution.toolName, execution.resultJson).slice(0, 6000)}</pre>}
+        {detail.harnessEvents.length > 0 && <div className="agent-chat-tools" aria-label="Typed Agent tool events">
+          {detail.harnessEvents.slice(-16).map((event) => <div key={event.id} data-event-type={event.eventType}>
+            <code>{event.eventType.replaceAll("_", " ")} · {event.toolName}</code><span>{event.status}</span>
+            {event.eventType === "tool_call" && <small>Arguments recorded · execution {event.executionId.slice(0, 8)}</small>}
+            {event.errorMessage && <small>{event.errorMessage}</small>}
+            {event.resultJson && <pre>{formatExecutionResult(event.toolName, event.resultJson).slice(0, 6000)}</pre>}
           </div>)}
         </div>}
         {detail.approvals.filter((item) => item.status === "pending").map((approval) => <div className="agent-chat-approval" key={approval.id}>
