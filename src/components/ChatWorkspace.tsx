@@ -30,7 +30,7 @@ import { isAwayFromLatest } from "../lib/chatScroll";
 import { getComposerTextareaLayout } from "../lib/composerSizing";
 import { getNextMenuFocusIndex, workModeMenuOptions } from "../lib/workModeMenu";
 import type { AiModel, AttachmentPreview, AttachmentRecord, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
-import type { AgentTaskSummary } from "../lib/agentTypes";
+import type { AgentRunEvent, AgentTaskSummary } from "../lib/agentTypes";
 import type { McpServerRecord, SkillRecord } from "../lib/ipcTypes";
 import { stripPromptAttachmentMarkup } from "../lib/promptAttachments";
 
@@ -122,6 +122,36 @@ export default function ChatWorkspace({
     });
     return () => { cancelled = true; };
   }, [agent.conversationId, agent.runtimeReady, onToast]);
+  useEffect(() => {
+    const conversationId = agent.conversationId;
+    if (!conversationId || !agent.runtimeReady) return;
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/event").then(({ listen }) =>
+      listen<AgentRunEvent>("xyloraq-agent-run", async (event) => {
+        if (disposed || conversationIdRef.current !== conversationId) return;
+        try {
+          const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+          if (disposed || conversationIdRef.current !== conversationId) return;
+          setAgentTasks(tasks
+            .filter((task) => task.conversationId === conversationId)
+            .sort((left, right) => left.createdAt - right.createdAt));
+        } catch (error) {
+          if (!disposed) onToast("Could not sync Agent status in Chat: " + String(error));
+        }
+      }),
+    ).then((handler) => {
+      if (disposed) handler();
+      else unlisten = handler;
+    }).catch((error) => {
+      if (!disposed) onToast("Could not subscribe to Agent status in Chat: " + String(error));
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [agent.conversationId, agent.runtimeReady, onToast]);
+
   const agentTaskIdsByMessage = useMemo(() => {
     const unmatched = messages
       .filter((message) => message.role === "user")
