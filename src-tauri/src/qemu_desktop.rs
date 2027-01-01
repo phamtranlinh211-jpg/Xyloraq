@@ -1323,8 +1323,17 @@ fn encode_png(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ascii_qcode, ensure_observed_geometry, parse_ppm, GuestFrame, QemuDesktopConfig};
+    use super::{ascii_qcode, ensure_observed_geometry, is_supported_guest_text, parse_ppm, GuestFrame, QemuDesktopConfig};
     use std::path::PathBuf;
+
+    #[test]
+    fn guest_text_accepts_bmp_unicode_but_rejects_surrogate_plane_and_controls() {
+        assert!(is_supported_guest_text('a'));
+        assert!(is_supported_guest_text('ế'));
+        assert!(is_supported_guest_text('中'));
+        assert!(!is_supported_guest_text('😀'));
+        assert!(!is_supported_guest_text('\\u{0001}'));
+    }
 
     #[test]
     fn parses_binary_ppm_guest_frames() {
