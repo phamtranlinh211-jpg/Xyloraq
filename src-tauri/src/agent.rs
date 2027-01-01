@@ -225,7 +225,8 @@ async fn record_agent_usage(
     };
     let added_cost = provider_cost_microusd.or(estimated_cost);
     if max_cost > 0 && added_cost.is_none() {
-        return Err("AGENT_BUDGET_LIMIT: A cost ceiling was configured, but this provider/model supplied neither a reported cost nor usable model pricing. No tool action was executed.".to_string());
+        let _ = crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await;
+        return Err("AGENT_BUDGET_LIMIT: A cost ceiling was configured, but this provider/model supplied neither a reported cost nor usable model pricing. The shared reservation was released and no tool action was executed.".to_string());
     }
     let next_cost = used_cost.saturating_add(added_cost.unwrap_or(0));
     let usage_status = if previous_usage_status == "partial" {
