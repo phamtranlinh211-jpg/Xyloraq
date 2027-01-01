@@ -43,9 +43,72 @@ struct ActiveTerminalRun {
 }
 
 #[cfg(windows)]
+struct SandboxTerminalJob {
+    handle: usize,
+}
+
+#[cfg(windows)]
+impl SandboxTerminalJob {
+    fn attach(child: &mut Child) -> Result<Self, String> {
+        use std::{ffi::c_void, mem::size_of, os::windows::io::AsRawHandle};
+        use windows_sys::Win32::{
+            Foundation::{CloseHandle, HANDLE},
+            System::JobObjects::{
+                AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+                SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+            },
+        };
+        if child.try_wait().map_err(|error| format!("Could not inspect persistent Sandbox process before containment: {error}"))?.is_some() {
+            return Err("Windows Sandbox exited before its process tree could be contained.".into());
+        }
+        let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+        if job.is_null() {
+            return Err(format!("Could not create persistent Sandbox Job Object: {}", std::io::Error::last_os_error()));
+        }
+        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        let configured = unsafe {
+            SetInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                (&mut info as *mut JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast::<c_void>(),
+                size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            )
+        };
+        if configured == 0 {
+            let error = std::io::Error::last_os_error();
+            unsafe { CloseHandle(job) };
+            return Err(format!("Could not configure persistent Sandbox Job Object: {error}"));
+        }
+        let assigned = unsafe { AssignProcessToJobObject(job, child.as_raw_handle() as HANDLE) };
+        if assigned == 0 {
+            let error = std::io::Error::last_os_error();
+            unsafe { CloseHandle(job) };
+            return Err(format!("Could not attach Windows Sandbox to its Job Object: {error}"));
+        }
+        Ok(Self { handle: job as usize })
+    }
+}
+
+#[cfg(windows)]
+impl Drop for SandboxTerminalJob {
+    fn drop(&mut self) {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        if self.handle != 0 {
+            // Closing a KILL_ON_JOB_CLOSE job prevents a crashed Xyloraq process
+            // from leaving its persistent Windows Sandbox terminal behind.
+            unsafe { CloseHandle(self.handle as *mut _) };
+            self.handle = 0;
+        }
+    }
+}
+
+#[cfg(windows)]
 struct SandboxTerminalSession {
     id: String,
     child: Arc<Mutex<Child>>,
+    job: SandboxTerminalJob,
     session_root: PathBuf,
     workspace: PathBuf,
     next_sequence: u64,
@@ -687,14 +750,24 @@ while ($true) {{
         let _ = fs::remove_dir_all(&session_root);
         return Err(error);
     }
-    let child = match Command::new(executable).arg(&config_path).spawn() {
-        Ok(child) => Arc::new(Mutex::new(child)),
+    let mut spawned = match Command::new(executable).arg(&config_path).spawn() {
+        Ok(child) => child,
         Err(error) => {
             finish_task_sandbox_start(Some(task_id));
             let _ = fs::remove_dir_all(&session_root);
             return Err(format!("Could not start persistent Windows Sandbox terminal: {error}"));
         }
     };
+    let job = match SandboxTerminalJob::attach(&mut spawned) {
+        Ok(job) => job,
+        Err(error) => {
+            let _ = spawned.kill();
+            finish_task_sandbox_start(Some(task_id));
+            let _ = fs::remove_dir_all(&session_root);
+            return Err(error);
+        }
+    };
+    let child = Arc::new(Mutex::new(spawned));
     if let Err(error) = register_task_sandbox(task_id, child.clone()) {
         stop_sandbox(&child);
         finish_task_sandbox_start(Some(task_id));
@@ -705,6 +778,7 @@ while ($true) {{
     let session = Arc::new(Mutex::new(SandboxTerminalSession {
         id: session_id.clone(),
         child: child.clone(),
+        job,
         session_root: session_root.clone(),
         workspace: canonical.clone(),
         next_sequence: 1,
