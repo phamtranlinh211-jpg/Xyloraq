@@ -3548,7 +3548,21 @@ pub(crate) async fn execute_project_tool_for_database(
     .map_err(db_error)?
     .ok_or_else(|| "Tool execution was not found.".to_string())?;
 
-    let permissions = project_permissions_for_pool(pool, &execution.project_id).await?;
+    let permissions = if let Some(scope_id) = execution.workspace_scope_id.as_deref() {
+        if execution.active_scope_id.as_deref() != Some(scope_id) {
+            let reason = "The folder grant for this task was revoked or changed. The operation is blocked and will not fall back to the project root.";
+            let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
+            return Err(reason.to_string());
+        }
+        ProjectPermissions {
+            project_id: execution.project_id.clone(),
+            read_access: execution.scope_read_access.unwrap_or(false),
+            write_access: execution.scope_write_access.unwrap_or(false),
+            updated_at: None,
+        }
+    } else {
+        project_permissions_for_pool(pool, &execution.project_id).await?
+    };
     let is_mcp_call = execution.tool_name == "mcp.call";
     let is_computer_call = matches!(
         execution.tool_name.as_str(),
