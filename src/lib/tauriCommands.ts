@@ -208,6 +208,7 @@ export interface TauriCommandMap {
   sandbox_terminal_validate: { args: { taskId: string }; result: { status: string } };
   sandbox_terminal_run: { args: { taskId: string; command: string; timeoutSeconds: number }; result: { runId: string; command: string; status: string } };
   sandbox_terminal_poll: { args: { taskId: string; runId: string }; result: { runId: string; command: string; status: string; exitCode: number | null; timedOut: boolean; stopped: boolean; truncated: boolean; stdout: string; stderr: string; durationMs: number; currentDirectory: string | null } };
+  sandbox_terminal_input: { args: { taskId: string; runId: string; data: string }; result: void };
   sandbox_terminal_stop: { args: { taskId: string; runId: string }; result: void };
   sandbox_terminal_close: { args: { taskId: string }; result: boolean };
   git_worktree_is_repository: { args: { repositoryPath: string }; result: boolean };
