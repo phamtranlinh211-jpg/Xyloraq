@@ -320,6 +320,41 @@ pub async fn choose_and_grant_workspace_scope(
 }
 
 #[tauri::command]
+pub async fn set_workspace_scope_permissions(
+    db: State<'_, DatabaseState>,
+    scope_id: String,
+    read_access: bool,
+    write_access: bool,
+) -> Result<WorkspaceScope, String> {
+    if scope_id.is_empty() || scope_id.len() > 80 {
+        return Err("Invalid workspace scope ID.".to_string());
+    }
+    let read_access = read_access || write_access;
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let update = sqlx::query(
+        "UPDATE workspace_scopes SET read_access = ?, write_access = ?, updated_at = ? WHERE id = ? AND revoked_at IS NULL AND NOT EXISTS (SELECT 1 FROM agent_tasks t JOIN tool_executions e ON e.task_id = t.id WHERE t.workspace_scope_id = workspace_scopes.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))",
+    )
+    .bind(read_access)
+    .bind(write_access)
+    .bind(now)
+    .bind(&scope_id)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if update.rows_affected() != 1 {
+        return Err("The folder grant is revoked, missing, or currently used by a pending or uncertain Agent action.".to_string());
+    }
+    sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE id = ?",
+    )
+    .bind(scope_id)
+    .fetch_one(pool)
+    .await
+    .map_err(db_error)
+}
+
+#[tauri::command]
 pub async fn revoke_workspace_scope(
     db: State<'_, DatabaseState>,
     scope_id: String,
