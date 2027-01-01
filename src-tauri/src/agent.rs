@@ -7534,9 +7534,9 @@ pub async fn get_workspace_tool_catalog(
 ) -> Result<Vec<Value>, String> {
     let permissions = get_project_permissions(db, project_id).await?;
     let mut tools = workspace_tool_catalog_for_permissions(&permissions);
-    if crate::computer::agent_control_is_enabled(&computer_state) {
-        tools.extend(computer_agent_tool_catalog());
-    }
+    // Computer tools in the Agent catalog are exclusively routed to the
+    // isolated QEMU guest; no Windows host Computer Control activation is needed.
+    tools.extend(computer_agent_tool_catalog());
     Ok(tools)
 }
 
