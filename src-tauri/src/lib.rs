@@ -1479,6 +1479,8 @@ pub fn run() {
             git_workspace::git_worktree_checkout,
             git_workspace::git_worktree_diff,
             git_workspace::git_worktree_merge_preview,
+            git_workspace::git_worktree_project_merge_preview,
+            git_workspace::git_worktree_merge_into_project,
             git_workspace::git_worktree_remove,
             list_provider_accounts,
             save_provider_account,
