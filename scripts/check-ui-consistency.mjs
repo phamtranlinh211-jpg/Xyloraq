@@ -2423,7 +2423,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Composer focus falls back to fixed accent colors', { ...fixture, styles: fixture.styles.replaceAll('border-color: var(--focus-border); box-shadow: var(--focus-shadow);', 'border-color: #c0cfee; box-shadow: 0 0 0 3px rgba(80, 121, 207, .07);') }],
     ['MCP selection border is not theme-aware', { ...fixture, styles: fixture.styles.replaceAll('border-color: var(--focus-border); background: var(--surface-hover);', 'border-color: #a9bce1; background: var(--surface-hover);') }],
     ['Shell accent icons use fixed light palette', { ...fixture, styles: fixture.styles.replaceAll('var(--accent-strong); background: var(--accent-soft);', '#587dd0; background: var(--accent-soft);') }],
-    ['Neutral status dots use fixed palette', { ...fixture, styles: fixture.styles.replaceAll('.local-status span, .status-dot { background: var(--text-faint);', '.local-status span, .status-dot { background: #c3cad4;') }],
+    ['Neutral status dots use fixed palette', { ...fixture, styles: fixture.styles.replaceAll('var(--text-faint)', '#c3cad4') }],
     ['Chat retry target is not restricted to latest assistant', { ...fixture, chatWorkspace: fixture.chatWorkspace.replaceAll('message.id === lastAssistantMessageId', 'message.id !== lastAssistantMessageId') }],
     ['Chat retry reintroduces failed prompt into provider history', { ...fixture, chatHistory: fixture.chatHistory.replaceAll('!retriedTurnIds.has(message.id)', 'true') }],
     ['Chat retry accepts an unknown assistant target', { ...fixture, chatHistory: fixture.chatHistory.replaceAll('if (retryAssistantId && !foundAssistant) return null;', '') }],
