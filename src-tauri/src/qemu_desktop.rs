@@ -817,14 +817,14 @@ pub(crate) async fn computer_vm_create_disk(
     if requested_image.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("qcow2")) {
         return Err("New isolated disk must use the .qcow2 extension.".into());
     }
-    if requested_image.to_string_lossy().contains(',') || requested_image.exists() {
+    if requested_image.to_string_lossy().contains(',') || std::fs::symlink_metadata(&requested_image).is_ok() {
         return Err("Disk path contains an unsupported comma or already exists; existing images are never overwritten.".into());
     }
     let parent = requested_image.parent().ok_or_else(|| "Disk path must include a parent directory.".to_string())?
         .canonicalize().map_err(|error| format!("Could not resolve disk destination directory: {error}"))?;
     let file_name = requested_image.file_name().ok_or_else(|| "Disk path must include a file name.".to_string())?;
     let image = parent.join(file_name);
-    if image.exists() {
+    if std::fs::symlink_metadata(&image).is_ok() {
         return Err("A file already exists at the canonical disk destination; existing images are never overwritten.".into());
     }
     let tool = executable.parent().ok_or_else(|| "Could not locate the QEMU tools directory.".to_string())?
