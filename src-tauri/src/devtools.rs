@@ -490,7 +490,7 @@ fn run_bounded_command(
         let arguments = args.iter().map(|value| powershell_quote(value)).collect::<Vec<_>>().join(" ");
         format!("& {} {}; exit $LASTEXITCODE", powershell_quote(&program), arguments)
     };
-    let result = crate::sandbox::run_command(root, &invocation, timeout_seconds)?;
+    let result = crate::sandbox::run_command(root, &invocation, timeout_seconds, None)?;
     Ok(DeveloperCommandResult {
         project_id,
         action,
