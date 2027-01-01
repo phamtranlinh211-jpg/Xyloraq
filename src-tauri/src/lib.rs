@@ -1454,6 +1454,7 @@ pub fn run() {
             qemu_desktop::computer_vm_start,
             qemu_desktop::computer_vm_pause,
             qemu_desktop::computer_vm_resume,
+            qemu_desktop::computer_vm_reset,
             qemu_desktop::computer_vm_capture,
             qemu_desktop::computer_vm_stop,
             qemu_desktop::computer_vm_status,
