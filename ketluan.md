@@ -3551,3 +3551,28 @@ GitHub không có Actions run gắn với commit này. Workflow Quality/Windows 
 Đã thêm thao tác **Export successful files · TAR** trong Task artifacts của Agent Chat. Tính năng lấy danh sách file create/update thành công từ execution journal, đọc lại từng file qua `workspace.read_file` dưới quyền workspace scope hiện hành, ghi SHA-256 hiện tại vào manifest rồi đóng gói thành USTAR/TAR tải về. Archive path được chuẩn hóa và từ chối absolute path, drive path, `.`/`..` segment, control character, duplicate path và tên không biểu diễn được trong USTAR. Giới hạn 100 artifact, 2 MiB/file, 16 MiB tổng; lỗi đọc hoặc vượt giới hạn hủy toàn bộ export, không tạo archive một phần. File delete không được export; chỉ execution có trạng thái `succeeded` được đưa vào gói. Không có bypass quyền đọc hoặc quyền ghi.
 
 Đã cập nhật `plan.md` và `task.md` để phản ánh phần triển khai. Đây mới là source implementation; chưa chạy frontend build/component tests, chưa xác nhận archive trên Windows Explorer/7-Zip và chưa nghiệm thu runtime.
+
+## P5 — Isolated build action and source consolidation (01/01/2027)
+
+Đã thêm nút xác nhận chạy `npm run build` bên trong Windows Sandbox của task; command chỉ dùng task workspace đã bind và guest không có network. Có thể mở `dist/index.html` bằng HTML preview sandboxed hiện có sau khi build. Không coi đây là live local-app browser; live browser được chuyển sang P7 vì Sandbox networking vẫn bị tắt và chưa có broker/port-forward cô lập. Một terminal session hiện vẫn chỉ có một foreground process; process history tabs và các session theo task độc lập đã có, nhưng multi-process trong cùng một session chưa hoàn tất.
+
+Trong lượt rà source, phát hiện `src/components/AgentChatPanel.tsx` có hai bản component bị nối vào giữa một `useEffect`, tạo cấu trúc TypeScript không hợp lệ. Đã bỏ bản trùng, giữ một component đầy đủ và tích hợp lại task graph state/actions vào component duy nhất. Chưa chạy build để xác nhận compile.
+
+## P6 — Durable child Agent graph and safe merge (01/01/2027)
+
+Đã thêm migration `0015_multi_agent_graph.sql`: self-referencing `parent_task_id`, index parent/status và bảng `agent_task_dependencies`. Schema version được nâng lên 15.
+
+Đã thêm `src-tauri/src/multi_agent.rs` với:
+- Tạo tối đa 8 child Agent trực tiếp trên mỗi parent; child dùng cùng project/conversation nhưng không kế thừa workspace write grant.
+- Dependency chỉ giữa sibling tasks cùng project; recursive CTE chặn dependency cycle.
+- Task graph query trả parent, children và dependency edges.
+- Start/resume gate yêu cầu child có dedicated active workspace scope và mọi prerequisite đã completed; prerequisite failed/cancelled sẽ chặn child.
+- Parent cancellation thu thập toàn bộ descendant, kiểm tra trước các non-cancellable actions, rồi trong transaction hủy child tasks, pending approvals, unclaimed executions và run records. Sau commit, runtime cancellation được gửi tới child Agent, terminal và vision requests.
+
+Agent Chat có form tạo child, chọn prerequisite, hiển thị graph/status; khi project là Git repository, Chat tạo và bind worktree riêng cho child. Tasks page gắn nhãn child Agent và parent ID.
+
+Đã thêm project merge preview/apply trong `git_workspace.rs`. Preview và apply xác minh managed source branch, source/target clean tree, target branch và exact HEAD; apply còn chạy lại merge-tree conflict check và chỉ thực hiện sau explicit UI confirmation. Nếu target thay đổi hoặc có conflict, thao tác dừng, yêu cầu preview lại.
+
+**Các phần P6 chưa hoàn tất:** shared budget reservation có tính concurrency-safe; tự động scheduling các child; tổng hợp kết quả child thành báo cáo của parent. Các child hiện có thể chạy độc lập khi người dùng mở task và khởi chạy; parent chưa tự phân lịch hoặc tự điều phối worker.
+
+**Trạng thái kiểm chứng:** đây là source implementation và source review. Theo yêu cầu của người dùng, chưa chạy frontend build, Rust tests, CI hoặc Windows runtime tests trong lượt này. Không đánh dấu P5/P6 accepted cho tới khi hoàn tất các phần còn mở và chạy nghiệm thu cuối.
