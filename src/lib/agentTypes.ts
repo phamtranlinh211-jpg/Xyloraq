@@ -1,6 +1,8 @@
 export interface AgentTaskSummary {
   id: string;
   projectId: string;
+  conversationId?: string | null;
+  parentTaskId: string | null;
   projectName: string;
   title: string;
   goal: string;
@@ -44,6 +46,7 @@ export interface ToolExecutionRecord {
   taskId: string;
   stepId: string | null;
   toolName: string;
+  argumentsJson: string;
   status: string;
   resultJson: string | null;
   errorMessage: string | null;
@@ -65,11 +68,24 @@ export interface ToolApprovalRecord {
   argumentsJson: string;
 }
 
+export interface AgentHarnessEvent {
+  id: string;
+  executionId: string;
+  eventType: "tool_call" | "tool_approval" | "tool_result" | string;
+  toolName: string;
+  status: string;
+  argumentsJson: string;
+  resultJson: string | null;
+  errorMessage: string | null;
+  occurredAt: number;
+}
+
 export interface AgentTaskDetail {
   task: AgentTaskRecord;
   steps: AgentStepRecord[];
   toolExecutions: ToolExecutionRecord[];
   approvals: ToolApprovalRecord[];
+  harnessEvents: AgentHarnessEvent[];
 }
 
 export interface ToolProposalResult {
@@ -84,6 +100,7 @@ export interface AgentToolTurnResult {
   outcome: "no_tool" | "tool_proposed" | "awaiting_approval" | string;
   message: string;
   proposal: ToolProposalResult | null;
+  proposals: ToolProposalResult[];
 }
 
 export interface ToolExecutionResult {
@@ -113,10 +130,19 @@ export interface AgentRunEvent {
 export interface AgentRunSnapshot {
   id: string;
   taskId: string;
+  provider?: string;
+  accountId?: string;
+  model?: string;
   status: string;
   currentTurn: number;
   actionsCompleted: number;
   maxActions: number;
+  maxDurationMs?: number;
+  maxTokens?: number;
+  maxCostMicrousd?: number;
+  usedTokens?: number;
+  usedCostMicrousd?: number;
+  usageStatus?: "unavailable" | "measured" | "estimated" | "partial" | string;
   message: string;
   updatedAt: number;
 }

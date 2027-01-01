@@ -146,8 +146,11 @@ function validateSetupNodeCache(source, fileLabel = 'workflow') {
 }
 
 function validateWindowsVerifierOrder(source, fileLabel = 'windows-build.yml') {
-  const verifierIndex = source.indexOf('npm run verify:v1-source');
-  if (verifierIndex < 0) return [`${fileLabel}: aggregate source verification step is missing.`];
+  const verifierIndex = Math.max(
+    source.indexOf('npm run verify:v1-source'),
+    source.indexOf('node scripts/verify-v1-source.mjs --configuration-only'),
+  );
+  if (verifierIndex < 0) return [`${fileLabel}: source configuration verifier is missing.`];
   const lateOperations = ['cargo fmt', 'cargo test', 'cargo clippy', 'npm install'];
   const failures = [];
   for (const operation of lateOperations) {
@@ -208,6 +211,16 @@ if (process.argv.includes('--self-test')) {
   const lateVerifierFixture = `- name: Run Cargo tests\n  run: cargo test\n- name: Install npm dependencies\n  run: npm install\n- name: Verify source\n  run: npm run verify:v1-source\n`;
   if (validateWindowsVerifierOrder(lateVerifierFixture, 'fixture:late-verifier').length === 0) {
     throw new Error('Unsafe Windows verifier ordering fixture was accepted.');
+  }
+  const fastVerifierFixture = `- name: Verify source configuration
+  run: node scripts/verify-v1-source.mjs --configuration-only
+- name: Install npm dependencies
+  run: npm ci
+- name: Run Cargo tests
+  run: cargo test
+`;
+  if (validateWindowsVerifierOrder(fastVerifierFixture, 'fixture:fast-verifier').length !== 0) {
+    throw new Error('Valid fast Windows source configuration gate was rejected.');
   }
   if (allFailures.length) {
     console.error('GitHub Actions pinning checks failed:');

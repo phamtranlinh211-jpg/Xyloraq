@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invokeTyped, type TauriCommandMap, type TauriCommandName } from "../lib/tauriCommands";
-import type { ComputerActionInput, ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
+import type { ComputerActionInput, ComputerActionResult as ActionResult, ComputerPreparedAction as PreparedAction, ComputerStatus, DisplayMonitor, MouseRuntimeSnapshot, ScreenCapture, UiTreeSnapshot } from "../lib/ipcTypes";
 import PageHeading from "./PageHeading";
 import Tooltip from "./Tooltip";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent } from "react";
+import type { AiModel, ProviderAccount } from "../lib/types";
 import {
   AlertOctagon,
   Camera,
@@ -17,6 +18,9 @@ import {
   ShieldOff,
   SquareTerminal,
   XCircle,
+  ZoomIn,
+  ZoomOut,
+  Crosshair,
 } from "lucide-react";
 
 interface ComputerControlPanelProps {
@@ -28,12 +32,128 @@ type ActionKind = "click" | "typeText" | "pressKey" | "scroll";
 
 const keyOptions = ["ENTER", "ESCAPE", "TAB", "BACKSPACE", "DELETE", "HOME", "END", "PAGE_UP", "PAGE_DOWN", "LEFT", "RIGHT", "UP", "DOWN", "SPACE", "INSERT", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11"];
 
+interface DesktopVisionAnalysisView {
+  situation: string;
+  visible_app: string | null;
+  relevant_controls: Array<{ name: string; bounds: number[] | null; confidence: number }>;
+  proposed_actions: Array<{ kind: "click"; target_name: string; bounds: [number, number, number, number]; reason: string; confidence: number }>;
+  suggested_next_step: string;
+  uncertainty: string[];
+  safety_notes: string[];
+}
+
+function formatDesktopVisionAnalysis(raw: string): string {
+  try {
+    const result = JSON.parse(raw) as DesktopVisionAnalysisView;
+    const controls = result.relevant_controls.map((control) => {
+      const bounds = control.bounds ? ` · bounds ${control.bounds.join(", ")}` : "";
+      return `- ${control.name}${bounds} · confidence ${Math.round(control.confidence * 100)}%`;
+    });
+    return [
+      `Situation\n${result.situation}`,
+      result.visible_app ? `Visible application\n${result.visible_app}` : "",
+      controls.length ? `Relevant controls\n${controls.join("\n")}` : "",
+      result.proposed_actions?.length ? `Proposed actions (not executed)\n${result.proposed_actions.map((action) => `- Click ${action.target_name} · ${action.reason} · confidence ${Math.round(action.confidence * 100)}%`).join("\n")}` : "Proposed actions\nNo safe, verifiable click proposal.",
+      `Suggested next step\n${result.suggested_next_step}`,
+      result.uncertainty.length ? `Uncertainty\n${result.uncertainty.map((item) => `- ${item}`).join("\n")}` : "",
+      result.safety_notes.length ? `Safety notes\n${result.safety_notes.map((item) => `- ${item}`).join("\n")}` : "",
+    ].filter(Boolean).join("\n\n");
+  } catch {
+    return raw;
+  }
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+interface ViewerRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface ViewerRegion {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+function getViewerRegion(capture: ScreenCapture, monitorId: string): ViewerRegion {
+  const monitor = capture.monitors.find((item) => item.id === monitorId);
+  if (!monitor) {
+    return { left: capture.originX, top: capture.originY, width: capture.width, height: capture.height };
+  }
+  const left = Math.max(capture.originX, monitor.left);
+  const top = Math.max(capture.originY, monitor.top);
+  const right = Math.min(capture.originX + capture.width, monitor.left + monitor.width);
+  const bottom = Math.min(capture.originY + capture.height, monitor.top + monitor.height);
+  if (right <= left || bottom <= top) {
+    return { left: capture.originX, top: capture.originY, width: capture.width, height: capture.height };
+  }
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+function mapViewerPoint(region: ViewerRegion, clientX: number, clientY: number, rect: ViewerRect) {
+  if (rect.width <= 0 || rect.height <= 0 || region.width <= 0 || region.height <= 0) return null;
+  const relativeX = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+  const relativeY = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+  const pixelX = Math.min(region.width - 1, Math.floor(relativeX * region.width));
+  const pixelY = Math.min(region.height - 1, Math.floor(relativeY * region.height));
+  return {
+    x: region.left + pixelX,
+    y: region.top + pixelY,
+    left: `${relativeX * 100}%`,
+    top: `${relativeY * 100}%`,
+  };
+}
+
+function visibleElementCenter(item: UiTreeSnapshot["items"][number], region: ViewerRegion) {
+  const left = Math.max(item.left, region.left);
+  const top = Math.max(item.top, region.top);
+  const right = Math.min(item.right, region.left + region.width);
+  const bottom = Math.min(item.bottom, region.top + region.height);
+  if (right <= left || bottom <= top) return null;
+  return {
+    x: Math.floor((left + right - 1) / 2),
+    y: Math.floor((top + bottom - 1) / 2),
+  };
+}
+
+function monitorForElement(capture: ScreenCapture, item: UiTreeSnapshot["items"][number]): DisplayMonitor | null {
+  let best: DisplayMonitor | null = null;
+  let bestArea = 0;
+  for (const monitor of capture.monitors) {
+    const left = Math.max(item.left, monitor.left, capture.originX);
+    const top = Math.max(item.top, monitor.top, capture.originY);
+    const right = Math.min(item.right, monitor.left + monitor.width, capture.originX + capture.width);
+    const bottom = Math.min(item.bottom, monitor.top + monitor.height, capture.originY + capture.height);
+    const area = Math.max(0, right - left) * Math.max(0, bottom - top);
+    if (area > bestArea) {
+      best = monitor;
+      bestArea = area;
+    }
+  }
+  return best;
+}
+
+function uiElementVisualKind(controlType: string): "action" | "text" | "structure" {
+  const role = controlType.toLowerCase();
+  if (["button", "check box", "radio button", "menu item", "tab item", "hyperlink", "slider", "combo box"].includes(role)) return "action";
+  if (["text", "edit", "document"].some((part) => role.includes(part))) return "text";
+  return "structure";
+}
+
 export default function ComputerControlPanel({ runtimeReady, onToast }: ComputerControlPanelProps) {
   const [status, setStatus] = useState<ComputerStatus | null>(null);
+  const [mouseRuntime, setMouseRuntime] = useState<MouseRuntimeSnapshot | null>(null);
+  const [viewerZoom, setViewerZoom] = useState(1);
+  const [selectedMonitorId, setSelectedMonitorId] = useState("");
+  const [showUiOverlay, setShowUiOverlay] = useState(true);
+  const [selectedUiIndex, setSelectedUiIndex] = useState<number | null>(null);
+  const [viewerPointer, setViewerPointer] = useState<{ x: number; y: number; left: string; top: string } | null>(null);
   const [capture, setCapture] = useState<ScreenCapture | null>(null);
   const [tree, setTree] = useState<UiTreeSnapshot | null>(null);
   const [busy, setBusy] = useState("");
@@ -53,6 +173,19 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   const controlEpochRef = useRef(0);
   const statusRequestRef = useRef(0);
   const [lastResult, setLastResult] = useState<ActionResult | null>(null);
+  const [providerAccounts, setProviderAccounts] = useState<ProviderAccount[]>([]);
+  const [analysisAccountId, setAnalysisAccountId] = useState("");
+  const [analysisModels, setAnalysisModels] = useState<AiModel[]>([]);
+  const [analysisModel, setAnalysisModel] = useState("");
+  const [analysisObjective, setAnalysisObjective] = useState("");
+  const [analysisResult, setAnalysisResult] = useState("");
+  const activeVisionRequestRef = useRef<string | null>(null);
+
+  const selectedMonitor = capture?.monitors.find((monitor) => monitor.id === selectedMonitorId) ?? null;
+  const viewerRegion = useMemo(
+    () => capture ? getViewerRegion(capture, selectedMonitorId) : null,
+    [capture, selectedMonitorId],
+  );
 
   const clearObservationData = useCallback(() => {
     // Ignore any capture/tree response that was still in flight when Stop or
@@ -61,6 +194,10 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setCapture(null);
     setTree(null);
     setLastResult(null);
+    setAnalysisResult("");
+    setSelectedUiIndex(null);
+    setSelectedMonitorId("");
+    setViewerPointer(null);
   }, []);
 
   const invoke = useCallback(async <K extends TauriCommandName>(command: K, args: TauriCommandMap[K]["args"]): Promise<TauriCommandMap[K]["result"]> => {
@@ -90,8 +227,60 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   }, [clearObservationData, invoke, onToast, runtimeReady]);
 
   useEffect(() => {
+    if (!runtimeReady) return;
+    void invoke("list_provider_accounts", {}).then((accounts) => {
+      const configured = accounts.filter((account) => account.credentialConfigured);
+      setProviderAccounts(configured);
+      const preferred = configured.find((account) => account.isDefault) ?? configured[0];
+      if (preferred) setAnalysisAccountId(preferred.id);
+    }).catch((error) => onToast(`Provider accounts could not be loaded: ${errorMessage(error)}`));
+  }, [invoke, onToast, runtimeReady]);
+
+  useEffect(() => {
+    const account = providerAccounts.find((item) => item.id === analysisAccountId);
+    if (!account) { setAnalysisModels([]); setAnalysisModel(""); return; }
+    let active = true;
+    void invoke("fetch_provider_models", { provider: account.provider, accountId: account.id })
+      .then((models) => {
+        if (!active) return;
+        const usable = models.filter((model) => model.capabilities.textInput !== false && model.capabilities.textOutput !== false && model.capabilities.vision === true);
+        setAnalysisModels(usable);
+        setAnalysisModel((current) => usable.some((model) => model.id === current) ? current : (usable[0]?.id ?? ""));
+      })
+      .catch((error) => { if (active) onToast(`Could not load models: ${errorMessage(error)}`); });
+    return () => { active = false; };
+  }, [analysisAccountId, invoke, onToast, providerAccounts]);
+
+  useEffect(() => {
+    if (!runtimeReady) return;
+    let active = true;
+    const refreshRuntime = async () => {
+      try {
+        const snapshot = await invoke("computer_get_mouse_runtime_status", {});
+        if (active) setMouseRuntime(snapshot);
+      } catch {
+        // Runtime telemetry is advisory; a status polling failure must not
+        // interfere with the explicit Computer Control safety controls.
+      }
+    };
+    void refreshRuntime();
+    const timer = window.setInterval(() => void refreshRuntime(), 1200);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [invoke, runtimeReady]);
+
+  useEffect(() => {
     void refreshStatus();
     const handleEmergencyStop = () => {
+      // The hotkey/event path must cancel provider work just like the button
+      // path; clearing the UI alone would leave a vision request running.
+      const requestId = activeVisionRequestRef.current;
+      if (requestId) {
+        void invoke("cancel_provider_request", { requestId })
+          .catch((error) => onToast("Could not signal vision request cancellation: " + errorMessage(error)));
+      }
       controlEpochRef.current += 1;
       statusRequestRef.current += 1;
       preparedRef.current = null;
@@ -102,23 +291,106 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     };
     window.addEventListener("xyloraq-computer-stop", handleEmergencyStop);
     return () => window.removeEventListener("xyloraq-computer-stop", handleEmergencyStop);
-  }, [refreshStatus]);
+  }, [refreshStatus, invoke, onToast]);
 
   useEffect(() => () => {
     const pending = preparedRef.current;
     if (pending) {
       void invoke("computer_discard_action", { actionId: pending.id }).catch(() => undefined);
     }
+    const requestId = activeVisionRequestRef.current;
+    if (requestId) {
+      void invoke("cancel_provider_request", { requestId }).catch(() => undefined);
+      activeVisionRequestRef.current = null;
+    }
   }, [invoke]);
 
   const canControl = runtimeReady && status?.supported === true && status.enabled && !status.stopped;
   const cursorPosition = useMemo(() => {
-    if (!capture || !lastResult) return null;
-    const px = lastResult.cursorX - capture.originX;
-    const py = lastResult.cursorY - capture.originY;
-    if (px < 0 || py < 0 || px >= capture.width || py >= capture.height) return null;
-    return { left: `${(px / capture.width) * 100}%`, top: `${(py / capture.height) * 100}%` };
-  }, [capture, lastResult]);
+    if (!capture || !lastResult || !viewerRegion) return null;
+    const px = lastResult.cursorX - viewerRegion.left;
+    const py = lastResult.cursorY - viewerRegion.top;
+    if (px < 0 || py < 0 || px >= viewerRegion.width || py >= viewerRegion.height) return null;
+    return { left: `${(px / viewerRegion.width) * 100}%`, top: `${(py / viewerRegion.height) * 100}%` };
+  }, [capture, lastResult, viewerRegion]);
+
+  const viewerElements = useMemo(() => {
+    if (!capture || !tree || !viewerRegion) return [];
+    return tree.items.flatMap((item, index) => {
+      const left = Math.max(item.left, viewerRegion.left);
+      const top = Math.max(item.top, viewerRegion.top);
+      const right = Math.min(item.right, viewerRegion.left + viewerRegion.width);
+      const bottom = Math.min(item.bottom, viewerRegion.top + viewerRegion.height);
+      if (item.offscreen || item.password || item.valueHidden || right <= left || bottom <= top) return [];
+      return [{
+        index,
+        item,
+        style: {
+          left: `${((left - viewerRegion.left) / viewerRegion.width) * 100}%`,
+          top: `${((top - viewerRegion.top) / viewerRegion.height) * 100}%`,
+          width: `${((right - left) / viewerRegion.width) * 100}%`,
+          height: `${((bottom - top) / viewerRegion.height) * 100}%`,
+        },
+      }];
+    });
+  }, [capture, tree, viewerRegion]);
+
+  const selectedUiElement = selectedUiIndex === null ? null : tree?.items[selectedUiIndex] ?? null;
+
+  function selectUiElement(index: number) {
+    if (!capture || !tree) return;
+    const item = tree.items[index];
+    if (!item || item.offscreen || item.password || item.valueHidden) return;
+    const monitor = monitorForElement(capture, item);
+    const targetRegion = monitor ? getViewerRegion(capture, monitor.id) : getViewerRegion(capture, "");
+    const center = visibleElementCenter(item, targetRegion);
+    if (!center) return;
+    if (monitor && monitor.id !== selectedMonitorId) {
+      setSelectedMonitorId(monitor.id);
+      setViewerPointer(null);
+    }
+    setSelectedUiIndex(index);
+    setKind("click");
+    setX(String(center.x));
+    setY(String(center.y));
+  }
+
+  function updateViewerPointer(event: MouseEvent<HTMLDivElement>) {
+    if (!capture || !viewerRegion) return;
+    const point = mapViewerPoint(viewerRegion, event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+    if (point) setViewerPointer(point);
+  }
+
+  function chooseViewerPoint(event: React.MouseEvent<HTMLDivElement>) {
+    if (!capture || !viewerRegion) return;
+    updateViewerPointer(event);
+    const point = mapViewerPoint(viewerRegion, event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+    if (!point) return;
+    setSelectedUiIndex(null);
+    setKind("click");
+    setX(String(point.x));
+    setY(String(point.y));
+  }
+
+  async function cancelVisionRequest() {
+    const requestId = activeVisionRequestRef.current;
+    if (!requestId) return;
+    try { await invoke("cancel_provider_request", { requestId }); }
+    catch (error) { onToast("Could not signal vision request cancellation: " + errorMessage(error)); }
+  }
+
+  async function cancelQueuedMouseJob(jobId: number) {
+    try {
+      const cancelled = await invoke("computer_cancel_mouse_job", { jobId });
+      const snapshot = await invoke("computer_get_mouse_runtime_status", {});
+      setMouseRuntime(snapshot);
+      onToast(cancelled
+        ? `Queued mouse job #${jobId} marked for cancellation.`
+        : `Mouse job #${jobId} already started or is no longer queued.`);
+    } catch (error) {
+      onToast(`Could not cancel mouse job #${jobId}: ${errorMessage(error)}`);
+    }
+  }
 
   async function toggleControl() {
     const controlEpoch = ++controlEpochRef.current;
@@ -126,6 +398,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     setBusy("toggle");
     try {
       if (!status) throw new Error("Computer Control status is not ready. Refresh and try again.");
+      if (status.enabled && !status.stopped) await cancelVisionRequest();
       const next = await invoke("computer_set_enabled", {
         enabled: !status.enabled || status.stopped,
         expectedGeneration: status.generation,
@@ -152,6 +425,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
     preparedRef.current = null;
     setPrepared(null);
     try {
+      await cancelVisionRequest();
       const next = await invoke("computer_emergency_stop", {});
       if (controlEpoch === controlEpochRef.current && statusEpoch === statusRequestRef.current) setStatus(next);
       preparedRef.current = null;
@@ -167,10 +441,19 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   async function takeCapture() {
     if (!canControl || stopping || busy !== "" || !status) return;
     setBusy("capture");
-    const observationEpoch = observationEpochRef.current;
+    const observationEpoch = ++observationEpochRef.current;
+    // Invalidate the previous snapshot before starting a new capture. A failed
+    // refresh must not leave an older image visible as if it were current.
+    setCapture(null);
+    setTree(null);
+    setSelectedUiIndex(null);
+    setSelectedMonitorId("");
+    setViewerPointer(null);
+    setAnalysisResult("");
+    setLastResult(null);
     try {
       const next = await invoke("computer_capture_screen", { expectedGeneration: status.generation });
-      if (observationEpoch === observationEpochRef.current) setCapture(next);
+      if (observationEpoch === observationEpochRef.current) { setCapture(next); setTree(null); setAnalysisResult(""); }
     } catch (error) {
       if (observationEpoch === observationEpochRef.current) onToast(`Screen capture failed: ${errorMessage(error)}`);
     } finally {
@@ -181,12 +464,57 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
   async function inspectUi() {
     if (!canControl || stopping || busy !== "" || !status) return;
     setBusy("inspect");
-    const observationEpoch = observationEpochRef.current;
+    const observationEpoch = ++observationEpochRef.current;
+    // UI metadata alone is not a vision-ready snapshot; clear both old halves
+    // before inspection so a failure cannot expose stale paired data.
+    setCapture(null);
+    setTree(null);
+    setSelectedUiIndex(null);
+    setSelectedMonitorId("");
+    setViewerPointer(null);
+    setAnalysisResult("");
+    setLastResult(null);
     try {
       const next = await invoke("computer_inspect_ui_tree", { expectedGeneration: status.generation });
-      if (observationEpoch === observationEpochRef.current) setTree(next);
+      if (observationEpoch === observationEpochRef.current) { setTree(next); setCapture(null); setAnalysisResult(""); }
     } catch (error) {
       if (observationEpoch === observationEpochRef.current) onToast(`UI inspection failed: ${errorMessage(error)}`);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function observeDesktop() {
+    if (!canControl || stopping || busy !== "" || !status) return;
+    setBusy("observe");
+    const observationEpoch = ++observationEpochRef.current;
+    const controlEpoch = controlEpochRef.current;
+    // A new observation attempt invalidates the previous pair immediately.
+    // If capture or UI Automation fails, the UI remains explicitly empty.
+    setCapture(null);
+    setTree(null);
+    setSelectedUiIndex(null);
+    setSelectedMonitorId("");
+    setViewerPointer(null);
+    setViewerZoom(1);
+    setAnalysisResult("");
+    setLastResult(null);
+    try {
+      const observation = await invoke("computer_observe_desktop", {
+        expectedGeneration: status.generation,
+      });
+      if (observationEpoch !== observationEpochRef.current || controlEpoch !== controlEpochRef.current) return;
+      // Publish the paired screenshot and UI tree together. They were captured
+      // under one native-operation lease and share a single observation epoch.
+      setCapture(observation.screen);
+      setTree(observation.uiTree);
+      setAnalysisResult("");
+      setLastResult(null);
+      onToast(`Desktop observed: ${observation.screen.width}×${observation.screen.height}px, ${observation.uiTree.itemCount} UI elements.`);
+    } catch (error) {
+      if (observationEpoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) {
+        onToast(`Desktop observation failed: ${errorMessage(error)}`);
+      }
     } finally {
       setBusy("");
     }
@@ -322,18 +650,99 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
           <span>F12 triggers emergency stop while the Xyloraq window is focused. This is an application hotkey, not a system-wide hotkey.</span>
         </div>
 
+        <div className="computer-runtime-strip" role="status" aria-live="polite" aria-atomic="true">
+          <div><strong>Mouse runtime</strong><span className={mouseRuntime?.running ? "computer-runtime-live" : "computer-runtime-idle"}>{mouseRuntime?.running ? "Worker online" : "Worker stopped"}</span></div>
+          <span>Queue {mouseRuntime?.queued ?? 0}/{mouseRuntime?.queueCapacity ?? 16}</span>
+          <span>Active {mouseRuntime?.activeJobId ?? "—"}</span>
+          <span>Last done {mouseRuntime?.lastCompletedJobId ?? "—"}</span>
+          <span>Cancelled {mouseRuntime?.cancelled ?? 0}</span>
+          <span>Rejected {mouseRuntime?.rejected ?? 0}</span>
+          {mouseRuntime?.queuedJobIds.map((jobId) => (
+            <button key={jobId} type="button" className="computer-runtime-cancel" onClick={() => void cancelQueuedMouseJob(jobId)} disabled={stopping || busy !== ""}>
+              Cancel #{jobId}
+            </button>
+          ))}
+        </div>
+
         <div className="computer-work-grid">
           <section className="computer-card computer-screen-card">
-            <div className="computer-card-heading"><div><span className="computer-card-icon"><Camera size={16} /></span><div><strong>Desktop preview</strong><small>Manual capture · memory only</small></div></div><button className="secondary-button" type="button" onClick={() => void takeCapture()} disabled={!canControl || busy !== "" || stopping}><RefreshCw size={13} className={busy === "capture" ? "spin" : ""} /> Capture</button></div>
+            <div className="computer-card-heading"><div><span className="computer-card-icon"><Camera size={16} /></span><div><strong>Desktop preview</strong><small>Manual capture · memory only</small></div></div><button className="secondary-button" type="button" onClick={() => void observeDesktop()} disabled={!canControl || busy !== "" || stopping}><Eye size={13} className={busy === "observe" ? "spin" : ""} /> Observe desktop</button>
+              <button className="secondary-button" type="button" onClick={() => void takeCapture()} disabled={!canControl || busy !== "" || stopping}><RefreshCw size={13} className={busy === "capture" ? "spin" : ""} /> Capture</button></div>
             {capture ? (
-              <div className="computer-image-wrap">
-                <img src={capture.dataUrl} alt="Manually captured Windows desktop preview" />
-                {cursorPosition && <span className="computer-cursor-marker" style={cursorPosition}><i /></span>}
-              </div>
+              <>
+                <div className="computer-viewer-toolbar">
+                  <div><strong>Desktop viewer</strong><span>{selectedMonitor ? `${selectedMonitor.name}${selectedMonitor.primary ? " · Primary" : ""} · ${selectedMonitor.width}×${selectedMonitor.height}px · origin (${selectedMonitor.left}, ${selectedMonitor.top})` : `All displays · ${capture.width}×${capture.height}px · virtual origin (${capture.originX}, ${capture.originY})`} · {viewerElements.length} visible UI bounds · {viewerPointer ? `Pointer ${viewerPointer.x}, ${viewerPointer.y}` : "Move over image for coordinates"}</span></div>
+                  <div className="computer-viewer-tools">
+                    <label className="computer-monitor-picker"><Monitor size={13} /><select aria-label="Display to view" value={selectedMonitorId} onChange={(event) => { setSelectedMonitorId(event.target.value); setSelectedUiIndex(null); setViewerPointer(null); }}><option value="">All displays ({capture.monitors.length})</option>{capture.monitors.map((monitor) => <option key={monitor.id} value={monitor.id}>{monitor.name}{monitor.primary ? " · Primary" : ""} — {monitor.width}×{monitor.height} @ ({monitor.left}, {monitor.top})</option>)}</select></label>
+                    <button type="button" className={showUiOverlay ? "active" : ""} onClick={() => setShowUiOverlay((value) => !value)} disabled={!tree} aria-pressed={showUiOverlay}>UI overlay</button>
+                    <button type="button" onClick={() => setViewerZoom((value) => Math.max(0.5, Math.round((value - 0.25) * 100) / 100))} disabled={viewerZoom <= 0.5} aria-label="Zoom out"><ZoomOut size={14} /></button>
+                    <span>{Math.round(viewerZoom * 100)}%</span>
+                    <button type="button" onClick={() => setViewerZoom((value) => Math.min(2.5, Math.round((value + 0.25) * 100) / 100))} disabled={viewerZoom >= 2.5} aria-label="Zoom in"><ZoomIn size={14} /></button>
+                    <button type="button" onClick={() => setViewerZoom(1)}>Reset</button>
+                  </div>
+                </div>
+                <div className="computer-viewer-viewport">
+                  <div className="computer-image-wrap" style={{ width: `${viewerZoom * 100}%`, aspectRatio: `${viewerRegion?.width ?? capture.width} / ${viewerRegion?.height ?? capture.height}` }} onMouseMove={updateViewerPointer} onMouseLeave={() => setViewerPointer(null)} onClick={chooseViewerPoint}>
+                    <img
+                      src={capture.dataUrl}
+                      alt={selectedMonitor ? `Captured Windows desktop: ${selectedMonitor.name}` : "Captured Windows virtual desktop"}
+                      style={selectedMonitor && viewerRegion ? {
+                        position: "absolute",
+                        left: `${((capture.originX - viewerRegion.left) / viewerRegion.width) * 100}%`,
+                        top: `${((capture.originY - viewerRegion.top) / viewerRegion.height) * 100}%`,
+                        width: `${(capture.width / viewerRegion.width) * 100}%`,
+                        height: `${(capture.height / viewerRegion.height) * 100}%`,
+                        maxHeight: "none",
+                        objectFit: "fill",
+                        pointerEvents: "none",
+                      } : undefined}
+                    />
+                    {showUiOverlay && viewerElements.map(({ index, item, style }) => (
+                      <button
+                        key={index}
+                        type="button"
+                        className={`computer-ui-bound computer-ui-bound-${uiElementVisualKind(item.controlType)} ${selectedUiIndex === index ? "selected" : ""}`}
+                        style={style}
+                        title={`${item.controlType}: ${item.name || item.className || "Unnamed element"}`}
+                        aria-label={`Select ${item.controlType} ${item.name || item.className || "unnamed element"}`}
+                        aria-pressed={selectedUiIndex === index}
+                        onClick={(event) => { event.stopPropagation(); selectUiElement(index); }}
+                      >
+                        {selectedUiIndex === index && <span className="computer-ui-bound-label">{item.controlType} · {item.name || item.className || "Unnamed"}</span>}
+                      </button>
+                    ))}
+                    {viewerPointer && <span className="computer-viewer-pointer" style={{ left: viewerPointer.left, top: viewerPointer.top }} />}
+                    {cursorPosition && <span className="computer-cursor-marker" style={cursorPosition}><i /></span>}
+                  </div>
+                </div>
+                {selectedUiElement && <div className="computer-viewer-selection"><Crosshair size={14} /><div><strong>{selectedUiElement.controlType}</strong><span>{selectedUiElement.name || "Unnamed element"} · center ({x}, {y})</span><small>{selectedUiElement.className || "No class"}{selectedUiElement.automationId ? ` · Automation ID: ${selectedUiElement.automationId}` : ""} · {selectedUiElement.enabled ? "Enabled" : "Disabled"} · Bounds {selectedUiElement.left},{selectedUiElement.top}–{selectedUiElement.right},{selectedUiElement.bottom}</small></div><button type="button" onClick={() => setSelectedUiIndex(null)}>Clear</button></div>}
+              </>
             ) : (
               <div className="computer-empty-preview"><Monitor size={34} /><strong>No desktop capture yet</strong><span>Enable control, then press Capture to request a one-time preview.</span></div>
             )}
-            {capture && <div className="computer-image-meta"><span>{capture.width} × {capture.height}px</span><span>Virtual origin ({capture.originX}, {capture.originY})</span><span>{new Date(capture.capturedAt).toLocaleTimeString()}</span></div>}
+            {capture && <div className="computer-image-meta"><span>{capture.width} × {capture.height}px</span><span>Virtual origin ({capture.originX}, {capture.originY})</span><span>{capture.monitors.length} monitor(s) detected</span><span>{new Date(capture.capturedAt).toLocaleTimeString()}</span></div>}
+            {tree && <div className="computer-analysis-panel">
+              <div className="computer-card-heading"><div><span className="computer-card-icon"><Eye size={15} /></span><div><strong>AI desktop analysis</strong><small>Vision analysis of screenshot + accessibility UI tree</small></div></div></div>
+              <label>What should the AI inspect?<textarea value={analysisObjective} maxLength={2000} rows={2} onChange={(event) => setAnalysisObjective(event.target.value)} placeholder="e.g. Identify the active application and locate the Save button." disabled={busy !== "" || stopping} /></label>
+              <label>Provider account<select value={analysisAccountId} onChange={(event) => setAnalysisAccountId(event.target.value)} disabled={busy !== "" || stopping}><option value="">Select a configured account</option>{providerAccounts.map((account) => <option key={account.id} value={account.id}>{account.label} · {account.provider}</option>)}</select></label>
+              <label>Model<select value={analysisModel} onChange={(event) => setAnalysisModel(event.target.value)} disabled={!analysisAccountId || busy !== "" || stopping}><option value="">Select a model</option>{analysisModels.map((model) => <option key={model.id} value={model.id}>{model.name} ({model.id})</option>)}</select></label>
+              <button className="primary-button" type="button" disabled={!canControl || !capture || !analysisObjective.trim() || !analysisAccountId || !analysisModel || busy !== "" || stopping} onClick={() => {
+                const account = providerAccounts.find((item) => item.id === analysisAccountId);
+                if (!account || !tree || !capture) return;
+                const epoch = observationEpochRef.current;
+                const controlEpoch = controlEpochRef.current;
+                const requestId = "desktop-vision-" + crypto.randomUUID();
+                activeVisionRequestRef.current = requestId;
+                setBusy("analyze");
+                setAnalysisResult("");
+                void invoke("computer_analyze_desktop_vision", { objective: analysisObjective.trim(), provider: account.provider, accountId: account.id, model: analysisModel, uiTree: tree, screenshotDataUrl: capture?.dataUrl ?? "", requestId })
+                  .then((result) => { if (epoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) setAnalysisResult(result); })
+                  .catch((error) => { if (epoch === observationEpochRef.current && controlEpoch === controlEpochRef.current) onToast("Desktop analysis failed: " + errorMessage(error)); })
+                  .finally(() => { if (activeVisionRequestRef.current === requestId) activeVisionRequestRef.current = null; setBusy(""); });
+              }}>{busy === "analyze" ? "Analyzing…" : "Analyze desktop"}</button>
+              {analysisResult && <div className="computer-analysis-result" role="region" aria-label="AI desktop analysis"><pre>{formatDesktopVisionAnalysis(analysisResult)}</pre>{(() => { try { const parsed = JSON.parse(analysisResult) as DesktopVisionAnalysisView; return parsed.proposed_actions?.length ? <div className="computer-proposal-list"><strong>Review proposed click targets</strong>{parsed.proposed_actions.map((action, index) => { const centerX = Math.round((action.bounds[0] + action.bounds[2]) / 2); const centerY = Math.round((action.bounds[1] + action.bounds[3]) / 2); return <div className="computer-proposal-item" key={action.target_name + "-" + index}><span><b>{action.target_name}</b><small>{action.reason} · {Math.round(action.confidence * 100)}% confidence · ({centerX}, {centerY})</small></span><button type="button" className="secondary-button" disabled={!canControl || busy !== "" || stopping || prepared !== null} onClick={() => { setKind("click"); setX(String(centerX)); setY(String(centerY)); onToast("Proposal copied into the manual action form. Review coordinates, then select Prepare for approval."); }}>Review in action form</button></div>; })}<small>Nothing is executed by selecting a proposal. Review the target and coordinates, prepare it, then explicitly approve the one-time action.</small></div> : null; } catch { return null; } })()}<small>AI analysis is advisory. No desktop action was executed.</small></div>}
+              <small>AI analysis requires a paired screenshot and UI tree from the same Observe desktop operation. Capture and Inspect UI run independently and clear the other half to prevent mismatched observations. Monitor selection changes the viewer only; AI analysis receives the complete virtual-desktop screenshot and paired UI tree.</small><small>The screenshot and redacted UI tree are sent to the selected vision-capable provider for this request. Password/hidden-value labels are redacted, but other visible control labels may contain personal information; review the desktop before sending.</small>
+            </div>}
           </section>
 
           <section className="computer-card computer-actions-card">
@@ -356,7 +765,7 @@ export default function ComputerControlPanel({ runtimeReady, onToast }: Computer
           <div className="computer-card-heading"><div><span className="computer-card-icon"><Eye size={16} /></span><div><strong>Windows UI Automation tree</strong><small>Read-only element metadata · no field values</small></div></div><button className="secondary-button" type="button" onClick={() => void inspectUi()} disabled={!canControl || busy !== "" || stopping}><RefreshCw size={13} className={busy === "inspect" ? "spin" : ""} /> Inspect UI</button></div>
           {tree ? <>
             <div className="computer-tree-meta">{tree.itemCount} elements · captured {new Date(tree.capturedAt).toLocaleTimeString()}{tree.truncated ? " · output capped" : ""}</div>
-            <div className="computer-tree-list">{tree.items.map((item, index) => <div className="computer-tree-row" key={`${item.depth}-${item.automationId}-${index}`} style={{ paddingLeft: `${10 + item.depth * 18}px` }}><span className="computer-tree-type">{item.controlType}</span><span className="computer-tree-name">{item.password ? "[password field — value hidden]" : item.valueHidden ? "[input value hidden]" : item.name || item.className || "Unnamed element"}</span><span className="computer-tree-bounds">{item.left},{item.top} · {item.right - item.left}×{item.bottom - item.top}</span></div>)}</div>
+            <div className="computer-tree-list">{tree.items.map((item, index) => <button type="button" className={`computer-tree-row ${selectedUiIndex === index ? "selected" : ""}`} key={`${item.depth}-${item.automationId}-${index}`} style={{ paddingLeft: `${10 + item.depth * 18}px` }} disabled={!capture || item.offscreen || item.password || item.valueHidden || item.right <= capture.originX || item.left >= capture.originX + capture.width || item.bottom <= capture.originY || item.top >= capture.originY + capture.height} onClick={() => selectUiElement(index)}><span className="computer-tree-type">{item.controlType}</span><span className="computer-tree-name">{item.password ? "[password field — value hidden]" : item.valueHidden ? "[input value hidden]" : item.name || item.className || "Unnamed element"}</span><span className="computer-tree-bounds">{item.left},{item.top} · {item.right - item.left}×{item.bottom - item.top}</span></button>)}</div>
           </> : <div className="computer-tree-empty"><SquareTerminal size={20} /><span>Inspect UI to list visible accessibility elements. Password field values are never requested.</span></div>}
         </section>
 

@@ -2,10 +2,12 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     path::{Path, PathBuf},
+    process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use sqlx::FromRow;
 use tauri::State;
 use uuid::Uuid;
@@ -147,6 +149,9 @@ pub struct ConversationSummary {
     pub title: String,
     pub created_at: i64,
     pub updated_at: i64,
+    pub pinned_at: Option<i64>,
+    pub archived_at: Option<i64>,
+    pub locked_at: Option<i64>,
     pub message_count: i64,
     pub preview: Option<String>,
 }
@@ -201,6 +206,448 @@ pub struct AttachmentPreview {
 pub struct WorkspaceFolder {
     pub path: String,
     pub folder_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceScope {
+    pub id: String,
+    pub project_id: String,
+    pub canonical_path: String,
+    pub display_name: String,
+    pub read_access: bool,
+    pub write_access: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub revoked_at: Option<i64>,
+}
+
+#[tauri::command]
+pub async fn list_workspace_scopes(
+    db: State<'_, DatabaseState>,
+    project_id: String,
+) -> Result<Vec<WorkspaceScope>, String> {
+    if project_id.is_empty() || project_id.len() > 80 {
+        return Err("Invalid project ID.".to_string());
+    }
+    sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE project_id = ? ORDER BY revoked_at IS NULL DESC, updated_at DESC LIMIT 100",
+    )
+    .bind(project_id)
+    .fetch_all(db.pool().await?)
+    .await
+    .map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn choose_and_grant_workspace_scope(
+    db: State<'_, DatabaseState>,
+    project_id: String,
+    read_access: bool,
+    write_access: bool,
+) -> Result<Option<WorkspaceScope>, String> {
+    if project_id.is_empty() || project_id.len() > 80 {
+        return Err("Invalid project ID.".to_string());
+    }
+    let pool = db.pool().await?;
+    let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM projects WHERE id = ?")
+        .bind(&project_id)
+        .fetch_one(pool)
+        .await
+        .map_err(db_error)?;
+    if exists != 1 {
+        return Err("Project not found.".to_string());
+    }
+
+    let selected = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Grant Xyloraq Agent access to a folder")
+            .pick_folder()
+    })
+    .await
+    .map_err(|error| format!("Folder picker failed: {error}"))?;
+    let Some(selected) = selected else {
+        return Ok(None);
+    };
+    let canonical = selected
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve the selected folder: {error}"))?;
+    if !canonical.is_dir() {
+        return Err("The selected workspace scope is not a directory.".to_string());
+    }
+    let canonical_path = canonical
+        .to_str()
+        .ok_or_else(|| "The selected folder path is not valid Unicode.".to_string())?
+        .to_string();
+    if canonical_path.len() > 32_768 {
+        return Err("The selected folder path exceeds the supported length.".to_string());
+    }
+    let display_name = canonical
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or("Selected folder")
+        .chars()
+        .take(260)
+        .collect::<String>();
+    let read_access = read_access || write_access;
+    let write_access = write_access;
+    let now = now_ms();
+    let id = Uuid::new_v4().to_string();
+    let grant_update = sqlx::query(
+        "INSERT INTO workspace_scopes (id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(project_id, canonical_path) WHERE revoked_at IS NULL DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM agent_tasks t JOIN tool_executions e ON e.task_id = t.id WHERE t.workspace_scope_id = workspace_scopes.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))",
+    )
+    .bind(&id)
+    .bind(&project_id)
+    .bind(&canonical_path)
+    .bind(&display_name)
+    .bind(read_access)
+    .bind(write_access)
+    .bind(now)
+    .bind(now)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if grant_update.rows_affected() != 1 {
+        return Err("This folder scope is in use by a pending or uncertain Agent action. Resolve that action before changing its permissions.".to_string());
+    }
+
+    let scope = sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE project_id = ? AND canonical_path = ? AND revoked_at IS NULL",
+    )
+    .bind(&project_id)
+    .bind(&canonical_path)
+    .fetch_one(pool)
+    .await
+    .map_err(db_error)?;
+    Ok(Some(scope))
+}
+
+#[tauri::command]
+pub async fn get_agent_task_workspace_scope(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+) -> Result<Option<WorkspaceScope>, String> {
+    if task_id.is_empty() || task_id.len() > 80 {
+        return Err("Invalid Agent task ID.".into());
+    }
+    sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT ws.id, ws.project_id, ws.canonical_path, ws.display_name, ws.read_access, ws.write_access, ws.created_at, ws.updated_at, ws.revoked_at FROM workspace_scopes ws JOIN agent_tasks t ON t.workspace_scope_id = ws.id WHERE t.id = ? AND ws.revoked_at IS NULL"
+    ).bind(task_id).fetch_optional(db.pool().await?).await.map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn bind_agent_task_to_git_worktree(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+    worktree_path: String,
+) -> Result<WorkspaceScope, String> {
+    if task_id.is_empty() || task_id.len() > 80 {
+        return Err("Invalid Agent task ID.".into());
+    }
+    if worktree_path.is_empty() || worktree_path.len() > 32_768 {
+        return Err("Invalid task worktree path.".into());
+    }
+    let canonical = PathBuf::from(&worktree_path)
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve task worktree: {error}"))?;
+    if !canonical.is_dir()
+        || canonical.file_name().and_then(|name| name.to_str()) != Some(task_id.as_str())
+        || canonical
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::file_name)
+            .and_then(|name| name.to_str())
+            != Some(".xyloraq-worktrees")
+    {
+        return Err("Only the managed task-owned Git worktree can be bound to this Agent.".into());
+    }
+    let top = Command::new("git")
+        .arg("-C")
+        .arg(&canonical)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .map_err(|error| format!("Could not inspect task worktree: {error}"))?;
+    if !top.status.success()
+        || PathBuf::from(String::from_utf8_lossy(&top.stdout).trim())
+            .canonicalize()
+            .ok()
+            .as_deref()
+            != Some(canonical.as_path())
+    {
+        return Err("The selected directory is not the root of a Git worktree.".into());
+    }
+    let branch_output = Command::new("git")
+        .arg("-C")
+        .arg(&canonical)
+        .args(["branch", "--show-current"])
+        .output()
+        .map_err(|error| format!("Could not inspect task branch: {error}"))?;
+    if !branch_output.status.success() {
+        return Err("Could not verify the task worktree branch.".into());
+    }
+    let branch = String::from_utf8_lossy(&branch_output.stdout)
+        .trim()
+        .to_string();
+    let expected_branch = format!("xyloraq/task-{task_id}");
+    if branch != expected_branch {
+        return Err("The Git worktree branch does not belong to this Agent task.".into());
+    }
+    let canonical_path = canonical
+        .to_str()
+        .ok_or_else(|| "Task worktree path is not valid Unicode.".to_string())?
+        .to_string();
+    let display_name = format!("Agent task {task_id}");
+    let pool = db.pool().await?;
+    let project_id: String = sqlx::query_scalar("SELECT project_id FROM agent_tasks WHERE id = ?")
+        .bind(&task_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(db_error)?
+        .ok_or_else(|| "Agent task does not exist.".to_string())?;
+    let project_root: String = sqlx::query_scalar("SELECT root_path FROM projects WHERE id = ?")
+        .bind(&project_id)
+        .fetch_one(pool)
+        .await
+        .map_err(db_error)?;
+    let project_root = PathBuf::from(project_root)
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve the Agent project's Git root: {error}"))?;
+    let common_dir = |path: &Path| -> Result<PathBuf, String> {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(path)
+            .args(["rev-parse", "--git-common-dir"])
+            .output()
+            .map_err(|error| format!("Could not inspect Git metadata: {error}"))?;
+        if !output.status.success() {
+            return Err(
+                "The project and task worktree must belong to the same Git repository.".into(),
+            );
+        }
+        let raw = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
+        let resolved = if raw.is_absolute() {
+            raw
+        } else {
+            path.join(raw)
+        };
+        resolved
+            .canonicalize()
+            .map_err(|error| format!("Could not resolve Git common directory: {error}"))
+    };
+    let project_common = common_dir(&project_root)?;
+    let worktree_common = common_dir(&canonical)?;
+    if project_common != worktree_common {
+        return Err(
+            "The task worktree belongs to a different Git repository than the selected project."
+                .into(),
+        );
+    }
+    let digest = Sha256::digest(worktree_common.to_string_lossy().as_bytes());
+    let expected_root_name = format!("{:x}", digest);
+    if canonical
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|name| name.to_str())
+        != Some(expected_root_name.as_str())
+    {
+        return Err(
+            "The task worktree path does not match Xyloraq's managed repository root.".into(),
+        );
+    }
+    let task_status: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = ?")
+        .bind(&task_id)
+        .fetch_one(pool)
+        .await
+        .map_err(db_error)?;
+    if !matches!(
+        task_status.as_str(),
+        "queued" | "planning" | "ready" | "paused" | "interrupted"
+    ) {
+        return Err(
+            "Bind the task worktree before execution begins or while the task is safely paused."
+                .into(),
+        );
+    }
+    let existing_actions: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM tool_executions WHERE task_id = ?")
+            .bind(&task_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+    if existing_actions > 0 {
+        return Err("This Agent task already has tool history. Its workspace cannot be switched safely after actions have begun.".into());
+    }
+    let now = now_ms();
+    let id = Uuid::new_v4().to_string();
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+    let inserted = sqlx::query(
+        "INSERT INTO workspace_scopes (id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at) VALUES (?, ?, ?, ?, 1, 1, ?, ?, NULL) ON CONFLICT(project_id, canonical_path) WHERE revoked_at IS NULL DO UPDATE SET display_name = excluded.display_name, read_access = 1, write_access = 1, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM agent_tasks t JOIN tool_executions e ON e.task_id = t.id WHERE t.workspace_scope_id = workspace_scopes.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))"
+    ).bind(&id).bind(&project_id).bind(&canonical_path).bind(&display_name).bind(now).bind(now)
+        .execute(&mut *transaction).await.map_err(db_error)?;
+    if inserted.rows_affected() != 1 {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err(
+            "This worktree scope is already in use by a pending or uncertain Agent action.".into(),
+        );
+    }
+    let scope = sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE project_id = ? AND canonical_path = ? AND revoked_at IS NULL"
+    ).bind(&project_id).bind(&canonical_path).fetch_one(&mut *transaction).await.map_err(db_error)?;
+    let updated = sqlx::query(
+        "UPDATE agent_tasks SET workspace_scope_id = ?, updated_at = ? WHERE id = ? AND project_id = ? AND status IN ('queued', 'planning', 'ready', 'paused', 'interrupted') AND NOT EXISTS (SELECT 1 FROM tool_executions WHERE task_id = ?)"
+    ).bind(&scope.id).bind(now).bind(&task_id).bind(&project_id).bind(&task_id)
+        .execute(&mut *transaction).await.map_err(db_error)?;
+    if updated.rows_affected() != 1 {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err(
+            "Agent task changed while binding its worktree; no workspace change was committed."
+                .into(),
+        );
+    }
+    transaction.commit().await.map_err(db_error)?;
+    Ok(scope)
+}
+
+#[tauri::command]
+pub async fn release_agent_task_workspace_scope(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+    expected_path: String,
+) -> Result<(), String> {
+    if task_id.is_empty()
+        || task_id.len() > 80
+        || expected_path.is_empty()
+        || expected_path.len() > 32_768
+    {
+        return Err("Invalid Agent task workspace release request.".into());
+    }
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+    let scope: Option<(String, String)> = sqlx::query_as(
+        "SELECT ws.id, ws.canonical_path FROM agent_tasks t JOIN workspace_scopes ws ON ws.id = t.workspace_scope_id WHERE t.id = ? AND ws.display_name = ? AND ws.revoked_at IS NULL"
+    )
+    .bind(&task_id)
+    .bind(format!("Agent task {task_id}"))
+    .fetch_optional(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    let Some((scope_id, canonical_path)) = scope else {
+        transaction.rollback().await.map_err(db_error)?;
+        return Ok(());
+    };
+    if canonical_path != expected_path {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err("The Agent task workspace changed before it could be released.".into());
+    }
+    let update = sqlx::query(
+        "UPDATE agent_tasks SET workspace_scope_id = NULL, updated_at = ? WHERE id = ? AND workspace_scope_id = ? AND status IN ('completed', 'cancelled', 'failed') AND NOT EXISTS (SELECT 1 FROM tool_executions WHERE task_id = ? AND status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))"
+    )
+    .bind(now)
+    .bind(&task_id)
+    .bind(&scope_id)
+    .bind(&task_id)
+    .execute(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    if update.rows_affected() != 1 {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err("The task is not terminal or still has pending/uncertain tool executions; its workspace scope was retained.".into());
+    }
+    sqlx::query(
+        "UPDATE workspace_scopes SET revoked_at = ?, updated_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM agent_tasks WHERE workspace_scope_id = ?)"
+    )
+    .bind(now)
+    .bind(now)
+    .bind(&scope_id)
+    .bind(&scope_id)
+    .execute(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    transaction.commit().await.map_err(db_error)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_workspace_scope_permissions(
+    db: State<'_, DatabaseState>,
+    scope_id: String,
+    read_access: bool,
+    write_access: bool,
+) -> Result<WorkspaceScope, String> {
+    if scope_id.is_empty() || scope_id.len() > 80 {
+        return Err("Invalid workspace scope ID.".to_string());
+    }
+    let read_access = read_access || write_access;
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let update = sqlx::query(
+        "UPDATE workspace_scopes SET read_access = ?, write_access = ?, updated_at = ? WHERE id = ? AND revoked_at IS NULL AND NOT EXISTS (SELECT 1 FROM agent_tasks t JOIN tool_executions e ON e.task_id = t.id WHERE t.workspace_scope_id = workspace_scopes.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))",
+    )
+    .bind(read_access)
+    .bind(write_access)
+    .bind(now)
+    .bind(&scope_id)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if update.rows_affected() != 1 {
+        return Err("The folder grant is revoked, missing, or currently used by a pending or uncertain Agent action.".to_string());
+    }
+    sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE id = ?",
+    )
+    .bind(scope_id)
+    .fetch_one(pool)
+    .await
+    .map_err(db_error)
+}
+
+#[tauri::command]
+pub async fn revoke_workspace_scope(
+    db: State<'_, DatabaseState>,
+    scope_id: String,
+) -> Result<WorkspaceScope, String> {
+    if scope_id.is_empty() || scope_id.len() > 80 {
+        return Err("Invalid workspace scope ID.".to_string());
+    }
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+    let active_runs: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM agent_tasks t JOIN tool_executions e ON e.task_id = t.id WHERE t.workspace_scope_id = ? AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')",
+    )
+    .bind(&scope_id)
+    .fetch_one(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    if active_runs > 0 {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err("This folder scope is used by a pending or uncertain Agent action. Resolve that action before revoking the grant.".to_string());
+    }
+    let update = sqlx::query(
+        "UPDATE workspace_scopes SET revoked_at = ?, read_access = 0, write_access = 0, updated_at = ? WHERE id = ? AND revoked_at IS NULL",
+    )
+    .bind(now)
+    .bind(now)
+    .bind(&scope_id)
+    .execute(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    if update.rows_affected() != 1 {
+        transaction.rollback().await.map_err(db_error)?;
+        return Err("The folder grant was already revoked or no longer exists.".to_string());
+    }
+    let scope = sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE id = ?",
+    )
+    .bind(&scope_id)
+    .fetch_one(&mut *transaction)
+    .await
+    .map_err(db_error)?;
+    transaction.commit().await.map_err(db_error)?;
+    Ok(scope)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -609,8 +1056,8 @@ pub async fn list_conversations(
 ) -> Result<Vec<ConversationSummary>, String> {
     let pool = db.pool().await?;
 
-    const PROJECT_CONVERSATIONS_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.project_id = ? ORDER BY c.updated_at DESC LIMIT 200";
-    const ALL_CONVERSATIONS_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c ORDER BY c.updated_at DESC LIMIT 200";
+    const PROJECT_CONVERSATIONS_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, c.pinned_at, c.archived_at, c.locked_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.project_id = ? AND c.archived_at IS NULL ORDER BY (c.pinned_at IS NOT NULL) DESC, c.pinned_at DESC, c.updated_at DESC LIMIT 200";
+    const ALL_CONVERSATIONS_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, c.pinned_at, c.archived_at, c.locked_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.archived_at IS NULL ORDER BY (c.pinned_at IS NOT NULL) DESC, c.pinned_at DESC, c.updated_at DESC LIMIT 200";
 
     if let Some(project_id) = project_id {
         validate_id(&project_id, "project ID")?;
@@ -625,6 +1072,222 @@ pub async fn list_conversations(
             .await
             .map_err(db_error)
     }
+}
+
+#[tauri::command]
+pub async fn list_archived_conversations(
+    db: State<'_, DatabaseState>,
+    project_id: Option<String>,
+) -> Result<Vec<ConversationSummary>, String> {
+    let pool = db.pool().await?;
+    const PROJECT_ARCHIVED_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, c.pinned_at, c.archived_at, c.locked_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.project_id = ? AND c.archived_at IS NOT NULL ORDER BY c.archived_at DESC, c.updated_at DESC LIMIT 200";
+    const ALL_ARCHIVED_QUERY: &str = "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, c.pinned_at, c.archived_at, c.locked_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.archived_at IS NOT NULL ORDER BY c.archived_at DESC, c.updated_at DESC LIMIT 200";
+    if let Some(project_id) = project_id {
+        validate_id(&project_id, "project ID")?;
+        sqlx::query_as::<_, ConversationSummary>(PROJECT_ARCHIVED_QUERY)
+            .bind(project_id)
+            .fetch_all(pool)
+            .await
+            .map_err(db_error)
+    } else {
+        sqlx::query_as::<_, ConversationSummary>(ALL_ARCHIVED_QUERY)
+            .fetch_all(pool)
+            .await
+            .map_err(db_error)
+    }
+}
+
+#[tauri::command]
+pub async fn set_conversation_pinned(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+    pinned: bool,
+) -> Result<(), String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let now = now_ms();
+    let result = sqlx::query("UPDATE conversations SET pinned_at = CASE WHEN ? THEN COALESCE(pinned_at, ?) ELSE NULL END, updated_at = ? WHERE id = ?")
+        .bind(pinned)
+        .bind(now)
+        .bind(now)
+        .bind(conversation_id)
+        .execute(db.pool().await?)
+        .await
+        .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Conversation not found.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_conversation_archived(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+    archived: bool,
+) -> Result<(), String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let result = sqlx::query(
+        "UPDATE conversations SET archived_at = CASE WHEN ? THEN COALESCE(archived_at, ?) ELSE NULL END, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id AND status = 'streaming'))",
+    )
+    .bind(archived)
+    .bind(now)
+    .bind(now)
+    .bind(&conversation_id)
+    .bind(archived)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM conversations WHERE id = ?")
+            .bind(&conversation_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+        if exists == 0 {
+            return Err("Conversation not found.".to_string());
+        }
+        return Err("Stop the active response before archiving this conversation.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_conversation_locked(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+    locked: bool,
+) -> Result<(), String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let pool = db.pool().await?;
+    let now = now_ms();
+    let result = sqlx::query(
+        "UPDATE conversations SET locked_at = CASE WHEN ? THEN COALESCE(locked_at, ?) ELSE NULL END, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id AND status = 'streaming'))",
+    )
+    .bind(locked)
+    .bind(now)
+    .bind(now)
+    .bind(&conversation_id)
+    .bind(locked)
+    .execute(pool)
+    .await
+    .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM conversations WHERE id = ?")
+            .bind(&conversation_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+        if exists == 0 {
+            return Err("Conversation not found.".to_string());
+        }
+        return Err("Stop the active response before locking this conversation.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn move_conversation_to_project(
+    db: State<'_, DatabaseState>,
+    conversation_id: String,
+    project_id: Option<String>,
+) -> Result<(), String> {
+    validate_id(&conversation_id, "conversation ID")?;
+    let pool = db.pool().await?;
+    if let Some(project_id) = project_id.as_deref() {
+        validate_id(project_id, "project ID")?;
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM projects WHERE id = ?")
+            .bind(project_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
+        if exists == 0 {
+            return Err("The destination project no longer exists.".to_string());
+        }
+    }
+    let result =
+        sqlx::query("UPDATE conversations SET project_id = ?, updated_at = ? WHERE id = ?")
+            .bind(project_id)
+            .bind(now_ms())
+            .bind(conversation_id)
+            .execute(pool)
+            .await
+            .map_err(db_error)?;
+    if result.rows_affected() == 0 {
+        return Err("Conversation not found.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn export_conversation_markdown(
+    db: State<'_, DatabaseState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+    conversation_id: String,
+) -> Result<Option<String>, String> {
+    diagnostics.track_async("workspace", "conversation_export", async {
+        validate_id(&conversation_id, "conversation ID")?;
+        let pool = db.pool().await?;
+        let conversation = fetch_conversation_summary(pool, &conversation_id).await?;
+        let messages = sqlx::query_as::<_, MessageRecord>(
+            "SELECT id, conversation_id, role, content, status, model, error_message, created_at, updated_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, id ASC",
+        )
+        .bind(&conversation_id)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+
+        let safe_title = conversation.title.chars().map(|ch| {
+            if ch.is_ascii_alphanumeric() || matches!(ch, ' ' | '-' | '_') { ch } else { '-' }
+        }).collect::<String>();
+        let file_name = format!("{}.md", safe_title.trim().trim_matches('-').replace(' ', "-"));
+        let export_name = if file_name == ".md" { String::from("conversation.md") } else { file_name };
+        let selected = tauri::async_runtime::spawn_blocking(move || {
+            rfd::FileDialog::new()
+                .set_title("Export Xyloraq conversation")
+                .set_file_name(&export_name)
+                .add_filter("Markdown", &["md"])
+                .save_file()
+        })
+        .await
+        .map_err(|error| format!("Conversation export dialog failed: {error}"))?;
+        let Some(path) = selected else { return Ok(None); };
+
+        let mut markdown = format!("# {}\n\n", conversation.title);
+        if let Some(project_id) = conversation.project_id.as_deref() {
+            markdown.push_str(&format!("Project ID: {}\n\n", project_id));
+        }
+        markdown.push_str("---\n\n");
+        for message in messages {
+            let role = if message.role == "user" { "You" } else { "Xyloraq" };
+            markdown.push_str(&format!("## {}\n\n", role));
+            markdown.push_str(&message.content);
+            markdown.push_str("\n\n");
+            if let Some(error) = message.error_message {
+                markdown.push_str(&format!("> Response status: {}\n> {}\n\n", message.status, error));
+            }
+            markdown.push_str("---\n\n");
+        }
+
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .map_err(|error| {
+                if error.kind() == std::io::ErrorKind::AlreadyExists {
+                    "The selected export file already exists. Choose a new file name; Xyloraq will not overwrite it.".to_string()
+                } else {
+                    format!("Could not create the Markdown export: {error}")
+                }
+            })?;
+        if let Err(error) = file.write_all(markdown.as_bytes()).and_then(|_| file.flush()).and_then(|_| file.sync_all()) {
+            drop(file);
+            let _ = fs::remove_file(&path);
+            return Err(format!("Could not finish the Markdown export: {error}"));
+        }
+        Ok(Some(path.to_string_lossy().into_owned()))
+    }).await
 }
 
 #[tauri::command]
@@ -664,7 +1327,7 @@ async fn fetch_conversation_summary(
     conversation_id: &str,
 ) -> Result<ConversationSummary, String> {
     sqlx::query_as::<_, ConversationSummary>(
-        "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.id = ?",
+        "SELECT c.id, c.project_id, c.title, c.created_at, c.updated_at, c.pinned_at, c.archived_at, c.locked_at, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, (SELECT substr(m.content, 1, 180) FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview FROM conversations c WHERE c.id = ?",
     )
     .bind(conversation_id)
     .fetch_one(pool)
@@ -702,7 +1365,7 @@ pub async fn rename_conversation(
 ) -> Result<(), String> {
     validate_id(&conversation_id, "conversation ID")?;
     let title = validate_text(&title, "Conversation title", MAX_TITLE_CHARS)?;
-    let result = sqlx::query("UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?")
+    let result = sqlx::query("UPDATE conversations SET title = ?, updated_at = ? WHERE id = ? AND locked_at IS NULL AND archived_at IS NULL")
         .bind(title)
         .bind(now_ms())
         .bind(conversation_id)
@@ -710,7 +1373,7 @@ pub async fn rename_conversation(
         .await
         .map_err(db_error)?;
     if result.rows_affected() == 0 {
-        return Err("Conversation not found.".to_string());
+        return Err("Conversation not found, archived, or locked read-only.".to_string());
     }
     Ok(())
 }
@@ -721,13 +1384,15 @@ pub async fn delete_conversation(
     conversation_id: String,
 ) -> Result<(), String> {
     validate_id(&conversation_id, "conversation ID")?;
-    let result = sqlx::query("DELETE FROM conversations WHERE id = ?")
+    let result = sqlx::query("DELETE FROM conversations WHERE id = ? AND locked_at IS NULL")
         .bind(conversation_id)
         .execute(db.pool().await?)
         .await
         .map_err(db_error)?;
     if result.rows_affected() == 0 {
-        return Err("Conversation not found.".to_string());
+        return Err(
+            "Conversation not found or locked read-only. Unlock it before deleting.".to_string(),
+        );
     }
     Ok(())
 }
@@ -754,6 +1419,25 @@ pub async fn save_message(
     let now = now_ms();
     let pool = db.pool().await?;
     let mut transaction = pool.begin().await.map_err(db_error)?;
+    let conversation_state: Option<(Option<i64>, Option<i64>)> =
+        sqlx::query_as("SELECT locked_at, archived_at FROM conversations WHERE id = ?")
+            .bind(&input.conversation_id)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(db_error)?;
+    let Some((locked_at, archived_at)) = conversation_state else {
+        return Err("Conversation not found.".to_string());
+    };
+    if locked_at.is_some() {
+        return Err(
+            "This conversation is locked read-only. Unlock it before sending messages.".to_string(),
+        );
+    }
+    if archived_at.is_some() {
+        return Err(
+            "This conversation is archived. Restore it before sending messages.".to_string(),
+        );
+    }
 
     let result = sqlx::query(
         "INSERT INTO messages (id, conversation_id, role, content, status, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET content = excluded.content, status = excluded.status, model = excluded.model, updated_at = excluded.updated_at WHERE messages.conversation_id = excluded.conversation_id",
@@ -809,7 +1493,7 @@ pub async fn update_message(
         return Err("Message content exceeds the 2 MB storage limit.".to_string());
     }
     let error_message = error_message.map(|value| value.chars().take(2000).collect::<String>());
-    let result = sqlx::query("UPDATE messages SET content = ?, status = ?, error_message = ?, updated_at = ? WHERE id = ?")
+    let result = sqlx::query("UPDATE messages SET content = ?, status = ?, error_message = ?, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = messages.conversation_id AND c.locked_at IS NULL AND c.archived_at IS NULL)")
         .bind(content)
         .bind(status)
         .bind(error_message)
@@ -819,7 +1503,9 @@ pub async fn update_message(
         .await
         .map_err(db_error)?;
     if result.rows_affected() == 0 {
-        return Err("Message not found.".to_string());
+        return Err(
+            "Message not found or its conversation is locked read-only/archived.".to_string(),
+        );
     }
     Ok(())
 }

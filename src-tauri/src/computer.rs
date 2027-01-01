@@ -9,7 +9,7 @@ use std::{
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
 use crate::diagnostics::DiagnosticsLogState;
@@ -21,6 +21,9 @@ const MAX_TEXT_BYTES: usize = 4096;
 const MAX_TREE_ITEMS: usize = 180;
 const MAX_TREE_DEPTH: usize = 4;
 const MAX_SCREEN_PIXELS: u64 = 10_000_000;
+const MAX_AGENT_OBSERVATIONS: usize = 16;
+const MAX_AGENT_OBSERVED_CONTROLS: usize = 80;
+const AGENT_OBSERVATION_TTL: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 pub struct ComputerState {
@@ -30,7 +33,11 @@ pub struct ComputerState {
     // queued command or worker may reactivate Computer Control.
     shutting_down: Arc<AtomicBool>,
     pending: Arc<Mutex<HashMap<String, PendingAction>>>,
-    execution: Arc<Mutex<()>>,
+    // Agent observations are in-memory, task-scoped capabilities. They are
+    // invalidated on control transitions. Host input dispatch stays fail-closed
+    // until a real isolated provider owns both capture and input execution.
+    agent_observations: Arc<Mutex<HashMap<String, AgentObservationSnapshot>>>,
+    mouse_runtime: Mutex<Option<Arc<crate::mouse_runtime::MouseRuntime>>>,
     // A read guard protects every native computer operation (input dispatch,
     // screenshot capture and UI inspection). Stop takes the write guard, so it
     // waits for an already-running operation and prevents later ones from starting.
@@ -41,10 +48,184 @@ pub struct ComputerState {
     generation: Arc<AtomicU64>,
 }
 
+fn get_mouse_runtime(
+    state: &ComputerState,
+) -> Result<Arc<crate::mouse_runtime::MouseRuntime>, String> {
+    let mut runtime = state
+        .mouse_runtime
+        .lock()
+        .map_err(|_| "The mouse runtime registry is unavailable.".to_string())?;
+    // Recheck while holding the runtime registry lock. This prevents a queued
+    // approval racing Stop from starting a fresh worker after Stop has closed it.
+    ensure_enabled(state)?;
+    if let Some(runtime) = runtime.as_ref() {
+        if runtime.snapshot().running {
+            return Ok(Arc::clone(runtime));
+        }
+    }
+    if state.shutting_down.load(Ordering::SeqCst) {
+        return Err("The desktop is shutting down; the mouse runtime cannot start.".to_string());
+    }
+    let started = Arc::new(crate::mouse_runtime::MouseRuntime::start(Arc::clone(
+        &state.shutting_down,
+    ))?);
+    *runtime = Some(Arc::clone(&started));
+    Ok(started)
+}
+
+fn computer_control_is_inactive(enabled: bool, stopped: bool, shutting_down: bool) -> bool {
+    !enabled || stopped || shutting_down
+}
+
+fn ensure_isolated_input_ready(_state: &ComputerState) -> Result<(), String> {
+    // Deliberately unconditional for this milestone. A boolean flag is not proof
+    // of isolation, and enabling it would route execute_action_impl through
+    // Windows SendInput on the user's interactive desktop.
+    Err("AI mouse and keyboard dispatch is disabled: no isolated desktop provider currently owns both screen capture and input dispatch. The user's interactive desktop will not receive synthetic input.".to_string())
+}
+
+fn stop_mouse_runtime(state: &ComputerState) {
+    if let Ok(runtime) = state.mouse_runtime.lock() {
+        // A Disable/Stop command can be delayed after its state transition while
+        // another fresh Enable arrives. Recheck state while holding the runtime
+        // registry lock: a newer Enable either makes us skip shutdown or waits
+        // for this lock and starts a fresh worker after the old one is retired.
+        if !computer_control_is_inactive(
+            state.enabled.load(Ordering::SeqCst),
+            state.stopped.load(Ordering::SeqCst),
+            state.shutting_down.load(Ordering::SeqCst),
+        ) {
+            return;
+        }
+        if let Some(runtime) = runtime.as_ref() {
+            runtime.shutdown();
+        }
+    }
+}
+
 struct PendingAction {
     action: ComputerAction,
     expires_at: Instant,
     generation: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct AgentClickTarget {
+    pub name: String,
+    pub control_type: String,
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+#[derive(Debug, Clone)]
+struct AgentObservedControl {
+    target: AgentClickTarget,
+    click_x: i32,
+    click_y: i32,
+}
+
+#[derive(Debug, Clone)]
+struct AgentObservationSnapshot {
+    observation_id: String,
+    captured_at: i64,
+    generation: u64,
+    controls: Vec<AgentObservedControl>,
+}
+
+fn agent_click_role_is_allowlisted(control_type: &str) -> bool {
+    matches!(
+        control_type.trim().to_ascii_lowercase().as_str(),
+        "button"
+            | "checkbox"
+            | "check box"
+            | "radiobutton"
+            | "radio button"
+            | "menuitem"
+            | "menu item"
+            | "tabitem"
+            | "tab item"
+            | "hyperlink"
+    )
+}
+
+fn clipped_click_center(bounds: [i32; 4], desktop: (i32, i32, i32, i32)) -> Option<(i32, i32)> {
+    let (origin_x, origin_y, width, height) = desktop;
+    if width <= 0 || height <= 0 || bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
+        return None;
+    }
+    let left = i64::from(bounds[0]).max(i64::from(origin_x));
+    let top = i64::from(bounds[1]).max(i64::from(origin_y));
+    let right = i64::from(bounds[2]).min(i64::from(origin_x) + i64::from(width));
+    let bottom = i64::from(bounds[3]).min(i64::from(origin_y) + i64::from(height));
+    if right <= left || bottom <= top {
+        return None;
+    }
+    // Use Euclidean division so negative virtual-desktop coordinates round
+    // down exactly like the React viewer's Math.floor conversion.
+    Some((
+        ((left + right - 1).div_euclid(2)) as i32,
+        ((top + bottom - 1).div_euclid(2)) as i32,
+    ))
+}
+
+fn validate_observed_agent_click(
+    snapshot: &AgentObservationSnapshot,
+    expected_generation: u64,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+    x: i32,
+    y: i32,
+) -> Result<(), String> {
+    let observation_age_ms = now_ms().saturating_sub(snapshot.captured_at);
+    if snapshot.generation != expected_generation
+        || snapshot.observation_id != observation_id
+        || snapshot.captured_at != observation_captured_at
+        || observation_id.len() != 36
+        || observation_age_ms < 0
+        || observation_age_ms > AGENT_OBSERVATION_TTL.as_millis() as i64
+    {
+        return Err("The Agent desktop observation is stale or no longer valid. Request a fresh approved observation before proposing a click.".to_string());
+    }
+    let observed = snapshot.controls.iter().find(|control| control.target == *target)
+        .ok_or_else(|| "The click target was not one of the enabled interactive controls in the approved Agent observation.".to_string())?;
+    if observed.click_x != x || observed.click_y != y {
+        return Err(
+            "The Agent click coordinates must match the observed control's approved center point."
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
+fn agent_target_matches_current_item(
+    item: &UiElementSummary,
+    target: &AgentClickTarget,
+    x: i32,
+    y: i32,
+    desktop: (i32, i32, i32, i32),
+) -> bool {
+    if item.offscreen
+        || item.password
+        || item.value_hidden
+        || !item.enabled
+        || !agent_click_role_is_allowlisted(&item.automation_control_type)
+        || item.name.chars().take(160).collect::<String>() != target.name
+        || item
+            .automation_control_type
+            .chars()
+            .take(120)
+            .collect::<String>()
+            != target.control_type
+        || [item.left, item.top, item.right, item.bottom]
+            != [target.left, target.top, target.right, target.bottom]
+    {
+        return false;
+    }
+    clipped_click_center([item.left, item.top, item.right, item.bottom], desktop) == Some((x, y))
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -78,6 +259,18 @@ pub struct PreparedComputerAction {
     pub expires_at: i64,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayMonitor {
+    pub id: String,
+    pub name: String,
+    pub left: i32,
+    pub top: i32,
+    pub width: u32,
+    pub height: u32,
+    pub primary: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScreenCapture {
@@ -88,6 +281,7 @@ pub struct ScreenCapture {
     pub origin_y: i32,
     pub captured_at: i64,
     pub format: &'static str,
+    pub monitors: Vec<DisplayMonitor>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -96,6 +290,7 @@ pub struct UiElementSummary {
     pub depth: usize,
     pub name: String,
     pub control_type: String,
+    pub automation_control_type: String,
     pub class_name: String,
     pub automation_id: String,
     pub left: i32,
@@ -115,6 +310,14 @@ pub struct UiTreeSnapshot {
     pub item_count: usize,
     pub truncated: bool,
     pub items: Vec<UiElementSummary>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopObservation {
+    pub captured_at: i64,
+    pub screen: ScreenCapture,
+    pub ui_tree: UiTreeSnapshot,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -162,6 +365,11 @@ fn disable_and_clear_under_transition(
         .lock()
         .map_err(|_| "Computer action registry is unavailable.".to_string())?
         .clear();
+    state
+        .agent_observations
+        .lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?
+        .clear();
     Ok(())
 }
 
@@ -173,6 +381,11 @@ fn disable_and_clear(state: &ComputerState, emergency_stop: bool) -> Result<(), 
     disable_and_clear_under_transition(state, emergency_stop)
 }
 
+// Returns true only for the first caller; the shutdown latch never resets.
+fn latch_application_shutdown(shutting_down: &AtomicBool) -> bool {
+    !shutting_down.swap(true, Ordering::SeqCst)
+}
+
 /// Invalidates Computer Control as soon as Tauri accepts an application exit.
 ///
 /// This callback is intentionally non-blocking: UI Automation or screen capture
@@ -180,7 +393,7 @@ fn disable_and_clear(state: &ComputerState, emergency_stop: bool) -> Result<(), 
 /// the native-operation gate. An already-entered OS input call cannot be recalled,
 /// but the monotonic latch and generation prevent subsequent batches or requests.
 pub fn shutdown_for_exit(state: &ComputerState) {
-    if state.shutting_down.swap(true, Ordering::SeqCst) {
+    if !latch_application_shutdown(&state.shutting_down) {
         return;
     }
     state.generation.fetch_add(1, Ordering::SeqCst);
@@ -188,6 +401,14 @@ pub fn shutdown_for_exit(state: &ComputerState) {
     state.enabled.store(false, Ordering::SeqCst);
     if let Ok(mut pending) = state.pending.try_lock() {
         pending.clear();
+    }
+    if let Ok(mut observations) = state.agent_observations.try_lock() {
+        observations.clear();
+    }
+    if let Ok(runtime) = state.mouse_runtime.try_lock() {
+        if let Some(runtime) = runtime.as_ref() {
+            runtime.shutdown();
+        }
     }
 }
 
@@ -230,6 +451,11 @@ fn set_enabled(
             .pending
             .lock()
             .map_err(|_| "Computer action registry is unavailable.".to_string())?
+            .clear();
+        state
+            .agent_observations
+            .lock()
+            .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?
             .clear();
         state.stopped.store(false, Ordering::SeqCst);
         state.enabled.store(true, Ordering::SeqCst);
@@ -312,7 +538,7 @@ fn action_summary(action: &ComputerAction) -> Result<String, String> {
             let x = action.x.ok_or("A click requires an X coordinate.")?;
             let y = action.y.ok_or("A click requires a Y coordinate.")?;
             let button = action.button.as_deref().unwrap_or("left");
-            if !matches!(button, "left" | "right") {
+            if !agent_click_button_is_supported(button) {
                 return Err("Only left and right mouse clicks are supported.".to_string());
             }
             Ok(format!(
@@ -550,6 +776,36 @@ fn store_pending_action(
 }
 
 #[tauri::command]
+pub fn computer_get_mouse_runtime_status(
+    state: State<'_, ComputerState>,
+) -> crate::mouse_runtime::MouseRuntimeSnapshot {
+    state
+        .mouse_runtime
+        .lock()
+        .ok()
+        .and_then(|runtime| runtime.as_ref().map(|runtime| runtime.snapshot()))
+        .unwrap_or_else(crate::mouse_runtime::MouseRuntimeSnapshot::idle)
+}
+
+#[tauri::command]
+pub fn computer_cancel_mouse_job(
+    state: State<'_, ComputerState>,
+    job_id: u64,
+) -> Result<bool, String> {
+    if job_id == 0 {
+        return Err("Invalid mouse runtime job ID.".to_string());
+    }
+    let runtime = state
+        .mouse_runtime
+        .lock()
+        .map_err(|_| "The mouse runtime registry is unavailable.".to_string())?;
+    Ok(runtime
+        .as_ref()
+        .map(|runtime| runtime.cancel_job(job_id))
+        .unwrap_or(false))
+}
+
+#[tauri::command]
 pub fn computer_get_status(state: State<'_, ComputerState>) -> Result<ComputerStatus, String> {
     // Read a consistent state/generation tuple. An Enable command uses this
     // generation as a compare-and-set token, so mixed snapshots would create
@@ -583,6 +839,15 @@ pub fn computer_set_enabled(
 ) -> Result<ComputerStatus, String> {
     diagnostics.track_sync("computer", "control_toggle", || {
         set_enabled(&state, enabled, expected_generation)?;
+        #[cfg(windows)]
+        if enabled {
+            if let Err(error) = get_mouse_runtime(&state) {
+                let _ = disable_and_clear(&state, false);
+                return Err(error);
+            }
+        } else {
+            stop_mouse_runtime(&state);
+        }
         computer_get_status(state)
     })
 }
@@ -594,6 +859,7 @@ pub fn computer_emergency_stop(
 ) -> Result<ComputerStatus, String> {
     diagnostics.track_sync("computer", "emergency_stop", || {
         disable_and_clear(&state, true)?;
+        stop_mouse_runtime(&state);
         computer_get_status(state)
     })
 }
@@ -733,6 +999,1112 @@ pub async fn computer_inspect_ui_tree(
         .await
 }
 
+/// Captures the screen and accessibility tree under one operation lease.
+/// Stop/Disable waits for the complete observation, and a stale generation
+/// cannot return a partial desktop snapshot.
+#[tauri::command]
+pub async fn computer_observe_desktop(
+    state: State<'_, ComputerState>,
+    diagnostics: State<'_, DiagnosticsLogState>,
+    expected_generation: u64,
+) -> Result<DesktopObservation, String> {
+    diagnostics
+        .track_async("computer", "desktop_observation", async {
+            validate_control_generation(&state, expected_generation)?;
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            #[cfg(windows)]
+            {
+                let dispatch_gate = state.dispatch_gate.clone();
+                let observation = tauri::async_runtime::spawn_blocking(move || {
+                    let _operation_guard = acquire_dispatch_guard(
+                        &dispatch_gate,
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let screen = capture_screen_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let ui_tree = inspect_ui_tree_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    // The monitor topology must still match the captured image
+                    // after UI Automation returns, otherwise the paired bounds
+                    // could refer to a different display arrangement.
+                    ensure_capture_topology_current(&screen)?;
+                    Ok::<DesktopObservation, String>(DesktopObservation {
+                        captured_at: now_ms(),
+                        screen,
+                        ui_tree,
+                    })
+                })
+                .await
+                .map_err(|error| format!("Desktop observation worker failed: {error}"))??;
+                Ok(observation)
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    expected_generation,
+                );
+                Err(
+                    "Desktop observation is available only in the Windows desktop build."
+                        .to_string(),
+                )
+            }
+        })
+        .await
+}
+
+/// Returns whether the Agent may currently see the restricted Computer Control tools.
+/// The native command rechecks this state again when each approved tool executes.
+fn agent_control_state_is_active(
+    windows_supported: bool,
+    enabled: bool,
+    stopped: bool,
+    shutting_down: bool,
+) -> bool {
+    windows_supported && enabled && !stopped && !shutting_down
+}
+
+pub(crate) fn agent_control_generation(state: &ComputerState) -> Option<u64> {
+    if !agent_control_state_is_active(
+        cfg!(windows),
+        state.enabled.load(Ordering::SeqCst),
+        state.stopped.load(Ordering::SeqCst),
+        state.shutting_down.load(Ordering::SeqCst),
+    ) {
+        return None;
+    }
+    Some(state.generation.load(Ordering::SeqCst))
+}
+
+pub(crate) fn agent_control_is_enabled(state: &ComputerState) -> bool {
+    agent_control_generation(state).is_some()
+}
+
+fn agent_click_button_is_supported(button: &str) -> bool {
+    matches!(button, "left" | "right")
+}
+
+fn agent_observation_item_is_exposable(item: &UiElementSummary, screen: &ScreenCapture) -> bool {
+    !item.offscreen
+        && !item.password
+        && !item.value_hidden
+        && item.right > screen.origin_x
+        && item.bottom > screen.origin_y
+        && item.left < screen.origin_x.saturating_add(screen.width as i32)
+        && item.top < screen.origin_y.saturating_add(screen.height as i32)
+}
+
+pub(crate) fn validate_agent_click(
+    state: &ComputerState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    x: i32,
+    y: i32,
+    button: &str,
+    target: &AgentClickTarget,
+) -> Result<(), String> {
+    validate_control_generation(state, expected_generation)?;
+    if !agent_click_button_is_supported(button) {
+        return Err("Agent Computer Control supports only left or right click.".to_string());
+    }
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for Computer Control.".to_string());
+    }
+    if target.name.trim().is_empty()
+        || target.name.chars().count() > 160
+        || target.control_type.trim().is_empty()
+        || target.control_type.chars().count() > 120
+        || !agent_click_role_is_allowlisted(&target.control_type)
+        || target.right <= target.left
+        || target.bottom <= target.top
+    {
+        return Err(
+            "The Agent click target is empty, unsupported or has invalid bounds.".to_string(),
+        );
+    }
+    {
+        let observations = state
+            .agent_observations
+            .lock()
+            .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+        let snapshot = observations.get(task_id)
+            .ok_or_else(|| "No approved desktop observation is available for this Agent task. Request computer.observe first.".to_string())?;
+        validate_observed_agent_click(
+            snapshot,
+            expected_generation,
+            observation_id,
+            observation_captured_at,
+            target,
+            x,
+            y,
+        )?;
+    }
+    let action = ComputerAction {
+        kind: "click".to_string(),
+        x: Some(x),
+        y: Some(y),
+        button: Some(button.to_string()),
+        text: None,
+        key: None,
+        delta: None,
+    };
+    action_summary(&action)?;
+    #[cfg(windows)]
+    validate_action_coordinates(&action)?;
+    #[cfg(not(windows))]
+    return Err(
+        "Agent Computer Control is available only in the Windows desktop build.".to_string(),
+    );
+    #[cfg(windows)]
+    Ok(())
+}
+
+fn validate_observed_agent_invoke(
+    snapshot: &AgentObservationSnapshot,
+    expected_generation: u64,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+) -> Result<(), String> {
+    let age_ms = now_ms().saturating_sub(snapshot.captured_at);
+    if snapshot.generation != expected_generation
+        || snapshot.observation_id != observation_id
+        || snapshot.captured_at != observation_captured_at
+        || observation_id.len() != 36
+        || age_ms < 0
+        || age_ms > AGENT_OBSERVATION_TTL.as_millis() as i64
+    {
+        return Err("The Agent UI observation is stale or no longer valid. Observe the desktop again before invoking a control.".to_string());
+    }
+    let matches = snapshot
+        .controls
+        .iter()
+        .filter(|control| control.target == *target)
+        .count();
+    if matches != 1 {
+        return Err(
+            "The requested UI Automation target is not unique in the latest Agent observation."
+                .to_string(),
+        );
+    }
+    if !agent_click_role_is_allowlisted(&target.control_type)
+        || target.name.trim().is_empty()
+        || target.right <= target.left
+        || target.bottom <= target.top
+    {
+        return Err(
+            "The requested UI Automation target is empty, unsupported or has invalid bounds."
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn invoke_ui_automation_control_impl(target: &AgentClickTarget) -> Result<(), String> {
+    use uiautomation::{
+        patterns::{UIInvokePattern, UISelectionItemPattern, UITogglePattern},
+        UIAutomation,
+    };
+    ensure_interactive_input_desktop()?;
+    let automation = UIAutomation::new()
+        .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
+    let root = automation.get_root_element().map_err(|error| {
+        format!("Could not inspect the desktop for the approved control: {error}")
+    })?;
+    let walker = automation
+        .get_control_view_walker()
+        .map_err(|error| format!("Could not create the UI Automation walker: {error}"))?;
+    let mut matches = Vec::new();
+    fn collect_matches(
+        walker: &uiautomation::UITreeWalker,
+        element: &uiautomation::UIElement,
+        target: &AgentClickTarget,
+        depth: usize,
+        matches: &mut Vec<uiautomation::UIElement>,
+    ) -> Result<(), String> {
+        if depth > MAX_TREE_DEPTH || matches.len() > 1 {
+            return Ok(());
+        }
+        let password = element.is_password().unwrap_or(true);
+        let offscreen = element.is_offscreen().unwrap_or(true);
+        let enabled = element.is_enabled().unwrap_or(false);
+        let name = element
+            .get_name()
+            .unwrap_or_default()
+            .chars()
+            .take(160)
+            .collect::<String>();
+        let control_type = element
+            .get_control_type()
+            .map(|value| format!("{value:?}"))
+            .unwrap_or_default();
+        let bounds = element.get_bounding_rectangle().ok().map(|rect| {
+            [
+                rect.get_left(),
+                rect.get_top(),
+                rect.get_right(),
+                rect.get_bottom(),
+            ]
+        });
+        if !password
+            && !offscreen
+            && enabled
+            && name == target.name
+            && control_type.eq_ignore_ascii_case(&target.control_type)
+            && bounds == Some([target.left, target.top, target.right, target.bottom])
+        {
+            matches.push(element.clone());
+            if matches.len() > 1 {
+                return Ok(());
+            }
+        }
+        for child in walker.get_children(element).unwrap_or_default() {
+            collect_matches(walker, &child, target, depth + 1, matches)?;
+            if matches.len() > 1 {
+                break;
+            }
+        }
+        Ok(())
+    }
+    collect_matches(&walker, &root, target, 0, &mut matches)?;
+    if matches.len() != 1 {
+        return Err("The approved UI Automation control changed, disappeared or is ambiguous. Observe the desktop again.".to_string());
+    }
+    let element = &matches[0];
+    match target.control_type.trim().to_ascii_lowercase().as_str() {
+        "button" | "menuitem" | "menu item" | "hyperlink" => element
+            .get_pattern::<UIInvokePattern>()
+            .and_then(|pattern| pattern.invoke())
+            .map_err(|error| {
+                format!("The control does not expose a usable Invoke pattern: {error}")
+            })?,
+        "checkbox" | "check box" => element
+            .get_pattern::<UITogglePattern>()
+            .and_then(|pattern| pattern.toggle())
+            .map_err(|error| {
+                format!("The checkbox does not expose a usable Toggle pattern: {error}")
+            })?,
+        "radiobutton" | "radio button" | "tabitem" | "tab item" => element
+            .get_pattern::<UISelectionItemPattern>()
+            .and_then(|pattern| pattern.select())
+            .map_err(|error| {
+                format!("The control does not expose a usable SelectionItem pattern: {error}")
+            })?,
+        _ => {
+            return Err(
+                "This UI Automation control type is not supported for independent invocation."
+                    .to_string(),
+            )
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn invoke_ui_automation_control_impl(_target: &AgentClickTarget) -> Result<(), String> {
+    Err(
+        "Independent UI Automation actions are available only in the Windows desktop build."
+            .to_string(),
+    )
+}
+
+/// Invokes an observed UI Automation control without moving the user's pointer
+/// or injecting mouse/keyboard input into the interactive desktop.
+pub(crate) fn validate_agent_invoke_control(
+    state: &ComputerState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+) -> Result<(), String> {
+    validate_control_generation(state, expected_generation)?;
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for independent UI Automation.".to_string());
+    }
+    let observations = state
+        .agent_observations
+        .lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+    let snapshot = observations.get(task_id).ok_or_else(|| {
+        "No fresh Agent observation is available. Request computer.observe first.".to_string()
+    })?;
+    validate_observed_agent_invoke(
+        snapshot,
+        expected_generation,
+        observation_id,
+        observation_captured_at,
+        target,
+    )
+}
+
+fn validate_observed_agent_value(
+    snapshot: &AgentObservationSnapshot,
+    expected_generation: u64,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+) -> Result<(), String> {
+    let age_ms = now_ms().saturating_sub(snapshot.captured_at);
+    if snapshot.generation != expected_generation
+        || snapshot.observation_id != observation_id
+        || snapshot.captured_at != observation_captured_at
+        || observation_id.len() != 36
+        || age_ms < 0
+        || age_ms > AGENT_OBSERVATION_TTL.as_millis() as i64
+    {
+        return Err("The Agent edit-control observation is stale. Observe the desktop again before setting a value.".to_string());
+    }
+    if !target.control_type.eq_ignore_ascii_case("edit")
+        || target.name.trim().is_empty()
+        || target.right <= target.left
+        || target.bottom <= target.top
+        || snapshot
+            .controls
+            .iter()
+            .filter(|control| control.target == *target)
+            .count()
+            != 1
+    {
+        return Err("The requested edit control is not a unique, supported target in the latest observation.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn set_ui_automation_value_impl(target: &AgentClickTarget, value: &str) -> Result<(), String> {
+    use uiautomation::{patterns::UIValuePattern, types::ControlType, UIAutomation};
+    ensure_interactive_input_desktop()?;
+    let automation = UIAutomation::new()
+        .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
+    let root = automation.get_root_element().map_err(|error| {
+        format!("Could not inspect the desktop for the approved edit control: {error}")
+    })?;
+    let walker = automation
+        .get_control_view_walker()
+        .map_err(|error| format!("Could not create the UI Automation walker: {error}"))?;
+    fn find_matches(
+        walker: &uiautomation::UITreeWalker,
+        element: &uiautomation::UIElement,
+        target: &AgentClickTarget,
+        depth: usize,
+        matches: &mut Vec<uiautomation::UIElement>,
+    ) -> Result<(), String> {
+        if depth > MAX_TREE_DEPTH || matches.len() > 1 {
+            return Ok(());
+        }
+        let name = element
+            .get_name()
+            .unwrap_or_default()
+            .chars()
+            .take(160)
+            .collect::<String>();
+        let bounds = element.get_bounding_rectangle().ok().map(|rect| {
+            [
+                rect.get_left(),
+                rect.get_top(),
+                rect.get_right(),
+                rect.get_bottom(),
+            ]
+        });
+        if !element.is_password().unwrap_or(true)
+            && !element.is_offscreen().unwrap_or(true)
+            && element.is_enabled().unwrap_or(false)
+            && name == target.name
+            && element
+                .get_control_type()
+                .is_ok_and(|value| value == ControlType::Edit)
+            && bounds == Some([target.left, target.top, target.right, target.bottom])
+        {
+            matches.push(element.clone());
+            if matches.len() > 1 {
+                return Ok(());
+            }
+        }
+        for child in walker.get_children(element).unwrap_or_default() {
+            find_matches(walker, &child, target, depth + 1, matches)?;
+            if matches.len() > 1 {
+                break;
+            }
+        }
+        Ok(())
+    }
+    let mut matches = Vec::new();
+    find_matches(&walker, &root, target, 0, &mut matches)?;
+    if matches.len() != 1 {
+        return Err("The approved edit control changed, disappeared or is ambiguous. Observe the desktop again.".to_string());
+    }
+    let pattern = matches[0]
+        .get_pattern::<UIValuePattern>()
+        .map_err(|error| format!("The edit control does not expose a Value pattern: {error}"))?;
+    if pattern.is_readonly().unwrap_or(true) {
+        return Err("The selected edit control is read-only; no value was changed.".to_string());
+    }
+    pattern.set_value(value).map_err(|error| {
+        format!("Windows UI Automation could not set the approved value: {error}")
+    })?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn set_ui_automation_value_impl(_target: &AgentClickTarget, _value: &str) -> Result<(), String> {
+    Err(
+        "Independent UI Automation value entry is available only in the Windows desktop build."
+            .to_string(),
+    )
+}
+
+pub(crate) fn validate_agent_set_value(
+    state: &ComputerState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+    value: &str,
+) -> Result<(), String> {
+    validate_control_generation(state, expected_generation)?;
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for UI Automation value entry.".to_string());
+    }
+    if value.len() > 8_192 || value.contains('\0') {
+        return Err("The approved UI Automation value exceeds the 8 KiB limit or contains invalid characters.".to_string());
+    }
+    let observations = state
+        .agent_observations
+        .lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+    let snapshot = observations.get(task_id).ok_or_else(|| {
+        "No fresh Agent observation is available. Request computer.observe first.".to_string()
+    })?;
+    validate_observed_agent_value(
+        snapshot,
+        expected_generation,
+        observation_id,
+        observation_captured_at,
+        target,
+    )
+}
+
+pub(crate) async fn agent_set_value(
+    state: &ComputerState,
+    diagnostics: &DiagnosticsLogState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: AgentClickTarget,
+    value: String,
+) -> Result<serde_json::Value, String> {
+    validate_agent_set_value(
+        state,
+        expected_generation,
+        task_id,
+        observation_id,
+        observation_captured_at,
+        &target,
+        &value,
+    )?;
+    {
+        let mut observations = state
+            .agent_observations
+            .lock()
+            .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+        let snapshot = observations.get(task_id).ok_or_else(|| {
+            "The approved Agent observation is no longer available. Observe the desktop again."
+                .to_string()
+        })?;
+        validate_observed_agent_value(
+            snapshot,
+            expected_generation,
+            observation_id,
+            observation_captured_at,
+            &target,
+        )?;
+        observations.remove(task_id);
+    }
+    diagnostics.track_async("computer", "agent_uia_set_value", async {
+        let enabled = state.enabled.clone();
+        let stopped = state.stopped.clone();
+        let shutting_down = state.shutting_down.clone();
+        let generation = state.generation.clone();
+        let dispatch_gate = state.dispatch_gate.clone();
+        let action_target = target.clone();
+        let action_value = value.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let _operation_guard = acquire_dispatch_guard(
+                &dispatch_gate, &enabled, &stopped, &shutting_down, &generation, expected_generation,
+            )?;
+            set_ui_automation_value_impl(&action_target, &action_value)?;
+            ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
+            Ok::<(), String>(())
+        }).await.map_err(|error| format!("UI Automation value-entry worker failed: {error}"))??;
+        Ok(serde_json::json!({
+            "message": format!("Set the value of the observed edit control '{}'.", target.name),
+            "controlType": target.control_type,
+            "valueLength": value.chars().count(),
+            "pointerMoved": false,
+            "syntheticInputDispatched": false,
+            "verification": "Windows UI Automation ValuePattern set the value; no mouse or keyboard input was injected."
+        }))
+    }).await
+}
+
+pub(crate) async fn agent_invoke_control(
+    state: &ComputerState,
+    diagnostics: &DiagnosticsLogState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: AgentClickTarget,
+) -> Result<serde_json::Value, String> {
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for independent UI Automation.".to_string());
+    }
+    validate_control_generation(state, expected_generation)?;
+    {
+        let mut observations = state
+            .agent_observations
+            .lock()
+            .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+        let snapshot = observations.get(task_id).ok_or_else(|| {
+            "No fresh Agent observation is available. Request computer.observe first.".to_string()
+        })?;
+        validate_observed_agent_invoke(
+            snapshot,
+            expected_generation,
+            observation_id,
+            observation_captured_at,
+            &target,
+        )?;
+        observations.remove(task_id);
+    }
+    diagnostics.track_async("computer", "agent_uia_invoke", async {
+        let enabled = state.enabled.clone();
+        let stopped = state.stopped.clone();
+        let shutting_down = state.shutting_down.clone();
+        let generation = state.generation.clone();
+        let dispatch_gate = state.dispatch_gate.clone();
+        let result_target = target.clone();
+        let result = tauri::async_runtime::spawn_blocking(move || {
+            let _operation_guard = acquire_dispatch_guard(
+                &dispatch_gate, &enabled, &stopped, &shutting_down, &generation, expected_generation,
+            )?;
+            invoke_ui_automation_control_impl(&result_target)?;
+            ensure_active(&enabled, &stopped, &shutting_down, &generation, expected_generation)?;
+            Ok::<(), String>(())
+        }).await.map_err(|error| format!("Independent UI Automation worker failed: {error}"))??;
+        let _ = result;
+        Ok(serde_json::json!({
+            "message": format!("Invoked {} using Windows UI Automation.", target.name),
+            "controlType": target.control_type,
+            "pointerMoved": false,
+            "syntheticInputDispatched": false,
+            "verification": "UI Automation pattern invoked; no mouse or keyboard input was injected."
+        }))
+    }).await
+}
+
+fn consume_agent_observation_for_click(
+    state: &ComputerState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    target: &AgentClickTarget,
+    x: i32,
+    y: i32,
+) -> Result<(), String> {
+    let mut observations = state
+        .agent_observations
+        .lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+    let snapshot = observations.get(task_id).ok_or_else(|| {
+        "The approved Agent observation is no longer available. Observe the desktop again."
+            .to_string()
+    })?;
+    validate_observed_agent_click(
+        snapshot,
+        expected_generation,
+        observation_id,
+        observation_captured_at,
+        target,
+        x,
+        y,
+    )?;
+    observations.remove(task_id);
+    Ok(())
+}
+
+/// Captures a fresh screen image and UI tree for an explicitly approved Agent vision request.
+/// The caller must send the image to the selected provider only after the approval gate.
+pub(crate) async fn agent_capture_desktop_for_vision(
+    state: &ComputerState,
+    diagnostics: &DiagnosticsLogState,
+    task_id: &str,
+    expected_generation: u64,
+) -> Result<DesktopObservation, String> {
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for desktop vision capture.".to_string());
+    }
+    validate_control_generation(state, expected_generation)?;
+    diagnostics
+        .track_async("computer", "agent_vision_capture", async {
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            let dispatch_gate = state.dispatch_gate.clone();
+            #[cfg(windows)]
+            {
+                let observation = tauri::async_runtime::spawn_blocking(move || {
+                    let _operation_guard = acquire_dispatch_guard(
+                        &dispatch_gate,
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let screen = capture_screen_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let ui_tree = inspect_ui_tree_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    ensure_capture_topology_current(&screen)?;
+                    Ok::<DesktopObservation, String>(DesktopObservation {
+                        captured_at: now_ms(),
+                        screen,
+                        ui_tree,
+                    })
+                })
+                .await
+                .map_err(|error| format!("Agent vision capture worker failed: {error}"))??;
+                Ok(observation)
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    dispatch_gate,
+                    expected_generation,
+                );
+                Err(
+                    "Agent desktop vision capture is available only in the Windows desktop build."
+                        .to_string(),
+                )
+            }
+        })
+        .await
+}
+
+/// Captures one paired Windows observation for the Agent, but deliberately
+/// returns only bounded UI metadata. The screenshot data URL is never serialized
+/// into the Agent tool result or its execution journal.
+pub(crate) async fn agent_observe_desktop(
+    app: &AppHandle,
+    state: &ComputerState,
+    diagnostics: &DiagnosticsLogState,
+    task_id: &str,
+    expected_generation: u64,
+) -> Result<serde_json::Value, String> {
+    if task_id.trim().is_empty()
+        || task_id.len() > 80
+        || !task_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err("Invalid Agent task ID for Computer Control.".to_string());
+    }
+    validate_control_generation(state, expected_generation)?;
+    // A failed refresh must not leave a previous task observation usable.
+    state
+        .agent_observations
+        .lock()
+        .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?
+        .remove(task_id);
+
+    diagnostics
+        .track_async("computer", "agent_observe", async {
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            let dispatch_gate = state.dispatch_gate.clone();
+            let agent_observations = Arc::clone(&state.agent_observations);
+            let task_id = task_id.to_string();
+            let app_handle = app.clone();
+            #[cfg(windows)]
+            {
+                let observation = tauri::async_runtime::spawn_blocking(move || {
+                    let _operation_guard = acquire_dispatch_guard(
+                        &dispatch_gate,
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let screen = capture_screen_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    let ui_tree = inspect_ui_tree_impl()?;
+                    ensure_active(
+                        &enabled,
+                        &stopped,
+                        &shutting_down,
+                        &generation,
+                        expected_generation,
+                    )?;
+                    ensure_capture_topology_current(&screen)?;
+                    let _ = app_handle.emit("xyloraq-agent-screen-preview", serde_json::json!({
+                        "taskId": task_id.clone(),
+                        "dataUrl": screen.data_url.clone(),
+                        "capturedAt": screen.captured_at,
+                        "width": screen.width,
+                        "height": screen.height,
+                        "originX": screen.origin_x,
+                        "originY": screen.origin_y,
+                        "privacyNotice": "Captured locally after approval for Agent observation; screenshot pixels were not sent to the AI provider."
+                    }));
+
+                    let desktop = (
+                        screen.origin_x,
+                        screen.origin_y,
+                        i32::try_from(screen.width).unwrap_or(i32::MAX),
+                        i32::try_from(screen.height).unwrap_or(i32::MAX),
+                    );
+                    let mut visible_items = Vec::new();
+                    let mut observed_controls = Vec::new();
+                    for item in ui_tree.items.iter()
+                        .filter(|item| agent_observation_item_is_exposable(item, &screen))
+                        .take(MAX_AGENT_OBSERVED_CONTROLS)
+                    {
+                        let name = item.name.chars().take(160).collect::<String>();
+                        let control_type = item.automation_control_type.chars().take(120).collect::<String>();
+                        let localized_control_type = item.control_type.chars().take(120).collect::<String>();
+                        let bounds = [item.left, item.top, item.right, item.bottom];
+                        let click_point = if item.enabled && !name.trim().is_empty()
+                            && agent_click_role_is_allowlisted(&control_type)
+                        {
+                            clipped_click_center(bounds, desktop)
+                        } else {
+                            None
+                        };
+                        if let Some((click_x, click_y)) = click_point {
+                            let target = AgentClickTarget {
+                                name: name.clone(),
+                                control_type: control_type.clone(),
+                                left: item.left,
+                                top: item.top,
+                                right: item.right,
+                                bottom: item.bottom,
+                            };
+                            observed_controls.push(AgentObservedControl {
+                                target,
+                                click_x,
+                                click_y,
+                            });
+                        }
+                        let value_target = if item.enabled
+                            && !name.trim().is_empty()
+                            && control_type.eq_ignore_ascii_case("edit")
+                            && item.right > item.left
+                            && item.bottom > item.top
+                        {
+                            let target = AgentClickTarget {
+                                name: name.clone(),
+                                control_type: control_type.clone(),
+                                left: item.left,
+                                top: item.top,
+                                right: item.right,
+                                bottom: item.bottom,
+                            };
+                            observed_controls.push(AgentObservedControl {
+                                target: target.clone(),
+                                click_x: 0,
+                                click_y: 0,
+                            });
+                            Some(serde_json::json!({
+                                "name": target.name,
+                                "controlType": target.control_type,
+                                "left": target.left,
+                                "top": target.top,
+                                "right": target.right,
+                                "bottom": target.bottom
+                            }))
+                        } else {
+                            None
+                        };
+                        let invoke_target = click_point.map(|_| serde_json::json!({
+                            "name": name.clone(),
+                            "controlType": control_type.clone(),
+                            "left": item.left,
+                            "top": item.top,
+                            "right": item.right,
+                            "bottom": item.bottom
+                        }));
+                        visible_items.push(serde_json::json!({
+                            "depth": item.depth,
+                            "name": name,
+                            "controlType": control_type,
+                            "localizedControlType": localized_control_type,
+                            "bounds": {
+                                "left": item.left,
+                                "top": item.top,
+                                "right": item.right,
+                                "bottom": item.bottom
+                            },
+                            "enabled": item.enabled,
+                            "invokeTarget": invoke_target,
+                            "valueTarget": value_target
+                        }));
+                    }
+
+                    let captured_at = ui_tree.captured_at;
+                    let observation_id = Uuid::new_v4().to_string();
+                    let snapshot = AgentObservationSnapshot {
+                        observation_id: observation_id.clone(),
+                        captured_at,
+                        generation: expected_generation,
+                        controls: observed_controls,
+                    };
+                    {
+                        let mut observations = agent_observations.lock()
+                            .map_err(|_| "The Agent desktop observation registry is unavailable.".to_string())?;
+                        if !observations.contains_key(&task_id) && observations.len() >= MAX_AGENT_OBSERVATIONS {
+                            if let Some(oldest_task) = observations.iter()
+                                .min_by_key(|(_, snapshot)| snapshot.captured_at)
+                                .map(|(id, _)| id.clone())
+                            {
+                                observations.remove(&oldest_task);
+                            }
+                        }
+                        observations.insert(task_id.clone(), snapshot);
+                    }
+                    Ok::<serde_json::Value, String>(serde_json::json!({
+                        "observationId": observation_id,
+                        "capturedAt": captured_at,
+                        "desktop": {
+                            "width": screen.width,
+                            "height": screen.height,
+                            "originX": screen.origin_x,
+                            "originY": screen.origin_y,
+                            "monitors": screen.monitors.iter().map(|monitor| serde_json::json!({
+                                "name": monitor.name,
+                                "left": monitor.left,
+                                "top": monitor.top,
+                                "width": monitor.width,
+                                "height": monitor.height,
+                                "primary": monitor.primary
+                            })).collect::<Vec<_>>()
+                        },
+                        "itemCount": ui_tree.item_count,
+                        "visibleItems": visible_items,
+                        "truncated": ui_tree.truncated || ui_tree.items.iter().filter(|item| {
+                            !item.offscreen && !item.password && !item.value_hidden
+                        }).count() > MAX_AGENT_OBSERVED_CONTROLS,
+                        "sensitiveValuesIncluded": false,
+                        "screenshotIncluded": false,
+                        "transferNotice": "Visible UI labels, bounds and supported pointer-free UI Automation targets are included. No mouse coordinates or synthetic input instructions are returned. Password/hidden-value controls and screenshot pixels are excluded. This metadata is part of the Agent result and may be sent to the selected model on a later Agent turn."
+                    }))
+                })
+                .await
+                .map_err(|error| format!("Agent desktop observation worker failed: {error}"))??;
+                Ok(observation)
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    dispatch_gate,
+                    agent_observations,
+                    task_id,
+                    app_handle,
+                    expected_generation,
+                );
+                Err("Agent Computer Control is available only in the Windows desktop build.".to_string())
+            }
+        })
+        .await
+}
+
+/// Executes only one approved click on a control from the task's latest Agent
+/// observation. The observation is consumed once, then UI Automation verifies
+/// the exact control again inside the native dispatch gate.
+pub(crate) async fn agent_click(
+    state: &ComputerState,
+    diagnostics: &DiagnosticsLogState,
+    expected_generation: u64,
+    task_id: &str,
+    observation_id: &str,
+    observation_captured_at: i64,
+    x: i32,
+    y: i32,
+    button: &str,
+    target: AgentClickTarget,
+) -> Result<serde_json::Value, String> {
+    diagnostics
+        .track_async("computer", "agent_approved_click", async {
+            ensure_isolated_input_ready(state)?;
+            validate_agent_click(
+                state,
+                expected_generation,
+                task_id,
+                observation_id,
+                observation_captured_at,
+                x,
+                y,
+                button,
+                &target,
+            )?;
+            consume_agent_observation_for_click(
+                state,
+                expected_generation,
+                task_id,
+                observation_id,
+                observation_captured_at,
+                &target,
+                x,
+                y,
+            )?;
+            let action = ComputerAction {
+                kind: "click".to_string(),
+                x: Some(x),
+                y: Some(y),
+                button: Some(button.to_string()),
+                text: None,
+                key: None,
+                delta: None,
+            };
+            let enabled = state.enabled.clone();
+            let stopped = state.stopped.clone();
+            let shutting_down = state.shutting_down.clone();
+            let generation = state.generation.clone();
+            let dispatch_gate = state.dispatch_gate.clone();
+            #[cfg(windows)]
+            {
+                let runtime = get_mouse_runtime(state)?;
+                let deadline = Instant::now() + Duration::from_secs(10);
+                let result = tauri::async_runtime::spawn_blocking(move || {
+                    runtime.execute(move || {
+                        if Instant::now() > deadline {
+                            return Err("The approved Agent click expired while waiting in MouseRuntime. Observe the desktop again and review a fresh approval.".to_string());
+                        }
+                        ensure_active(
+                            &enabled,
+                            &stopped,
+                            &shutting_down,
+                            &generation,
+                            expected_generation,
+                        )?;
+                        execute_action_impl(
+                            action,
+                            &enabled,
+                            &stopped,
+                            &shutting_down,
+                            &generation,
+                            expected_generation,
+                            &dispatch_gate,
+                            Some(&target),
+                        )
+                    })
+                })
+                .await
+                .map_err(|error| format!("Agent click worker failed: {error}"))??;
+                serde_json::to_value(result)
+                    .map_err(|error| format!("Could not encode the Agent click result: {error}"))
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    dispatch_gate,
+                    expected_generation,
+                    action,
+                    target,
+                );
+                Err("Agent Computer Control is available only in the Windows desktop build.".to_string())
+            }
+        })
+        .await
+}
 #[tauri::command]
 pub fn computer_prepare_action(
     state: State<'_, ComputerState>,
@@ -768,6 +2140,7 @@ pub async fn computer_approve_action(
 ) -> Result<ComputerActionResult, String> {
     diagnostics
         .track_async("computer", "approved_input", async {
+            ensure_isolated_input_ready(&state)?;
             ensure_enabled(&state)?;
             if action_id.is_empty() || action_id.len() > 64 {
                 return Err("Invalid prepared action ID.".to_string());
@@ -782,46 +2155,49 @@ pub async fn computer_approve_action(
                 let action = take_pending_action(&mut pending, &action_id, expected_generation)?;
                 (action, expected_generation)
             };
-            let enabled = state.enabled.clone();
-            let stopped = state.stopped.clone();
-            let shutting_down = state.shutting_down.clone();
-            let generation = state.generation.clone();
-            let execution = state.execution.clone();
-            let dispatch_gate = state.dispatch_gate.clone();
-            tauri::async_runtime::spawn_blocking(move || {
-                let _execution_guard = execution
-                    .lock()
-                    .map_err(|_| "Computer action executor is unavailable.".to_string())?;
-                ensure_active(
-                    &enabled,
-                    &stopped,
-                    &shutting_down,
-                    &generation,
-                    expected_generation,
-                )?;
-                #[cfg(windows)]
-                {
-                    execute_action_impl(
-                        prepared,
-                        &enabled,
-                        &stopped,
-                        &shutting_down,
-                        &generation,
-                        expected_generation,
-                        &dispatch_gate,
-                    )
-                }
-                #[cfg(not(windows))]
-                {
-                    let _ = prepared;
-                    Err(
-                        "Computer control is supported only in the Windows desktop build."
-                            .to_string(),
-                    )
-                }
-            })
-            .await
-            .map_err(|error| format!("Computer action worker failed: {error}"))?
+            #[cfg(windows)]
+            {
+                let enabled = state.enabled.clone();
+                let stopped = state.stopped.clone();
+                let shutting_down = state.shutting_down.clone();
+                let generation = state.generation.clone();
+                let dispatch_gate = state.dispatch_gate.clone();
+                let runtime = get_mouse_runtime(&state)?;
+                // A queued approval must not execute much later just because the
+                // single-consumer runtime was busy with earlier native input.
+                let runtime_deadline = Instant::now() + Duration::from_secs(10);
+                tauri::async_runtime::spawn_blocking(move || {
+                    runtime.execute(move || {
+                        if Instant::now() > runtime_deadline {
+                            return Err("The approved action expired while waiting in the mouse runtime queue. Prepare and approve it again.".to_string());
+                        }
+                        ensure_active(
+                            &enabled,
+                            &stopped,
+                            &shutting_down,
+                            &generation,
+                            expected_generation,
+                        )?;
+                        execute_action_impl(
+                            prepared,
+                            &enabled,
+                            &stopped,
+                            &shutting_down,
+                            &generation,
+                            expected_generation,
+                            &dispatch_gate,
+                            None,
+                        )
+                    })
+                })
+                .await
+                .map_err(|error| format!("Mouse runtime submission worker failed: {error}"))??
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (prepared, expected_generation);
+                Err("Computer control is supported only in the Windows desktop build.".to_string())
+            }
         })
         .await
 }
@@ -842,6 +2218,171 @@ fn validate_action_coordinates(action: &ComputerAction) -> Result<(), String> {
 }
 
 #[cfg(windows)]
+pub fn desktop_bounds_contain(rect: [i32; 4]) -> bool {
+    let Ok((left, top, width, height)) = virtual_screen_bounds() else {
+        return false;
+    };
+    let right = left.saturating_add(width);
+    let bottom = top.saturating_add(height);
+    rect[0] >= left
+        && rect[1] >= top
+        && rect[2] <= right
+        && rect[3] <= bottom
+        && rect[2] > rect[0]
+        && rect[3] > rect[1]
+}
+
+#[cfg(not(windows))]
+pub fn desktop_bounds_contain(_rect: [i32; 4]) -> bool {
+    false
+}
+
+#[cfg(windows)]
+struct InputDesktopGuard(windows_sys::Win32::System::StationsAndDesktops::HDESK);
+
+#[cfg(windows)]
+impl Drop for InputDesktopGuard {
+    fn drop(&mut self) {
+        use windows_sys::Win32::System::StationsAndDesktops::CloseDesktop;
+        // SAFETY: OpenInputDesktop returned this uniquely-owned handle and this
+        // guard closes it exactly once after the input desktop name was read.
+        unsafe { CloseDesktop(self.0) };
+    }
+}
+
+#[cfg(windows)]
+fn read_windows_user_object_name(
+    handle: windows_sys::Win32::System::StationsAndDesktops::HDESK,
+) -> Result<String, String> {
+    use windows_sys::Win32::System::StationsAndDesktops::{GetUserObjectInformationW, UOI_NAME};
+
+    let mut name = [0u16; 128];
+    let mut required = 0u32;
+    // SAFETY: name is a writable fixed-size UTF-16 buffer and its byte
+    // capacity is passed exactly to GetUserObjectInformationW.
+    let read = unsafe {
+        GetUserObjectInformationW(
+            handle,
+            UOI_NAME,
+            name.as_mut_ptr().cast(),
+            (name.len() * std::mem::size_of::<u16>()) as u32,
+            &mut required,
+        )
+    };
+    if read == 0 || required == 0 || required as usize > name.len() * 2 {
+        return Err("Computer Control could not read a Windows desktop name. Capture and input are blocked.".to_string());
+    }
+    let end = name
+        .iter()
+        .position(|unit| *unit == 0)
+        .unwrap_or(name.len());
+    Ok(String::from_utf16_lossy(&name[..end]))
+}
+
+#[cfg(windows)]
+fn ensure_desktop_receives_user_input(
+    desktop: windows_sys::Win32::System::StationsAndDesktops::HDESK,
+) -> Result<(), String> {
+    use std::mem::size_of;
+    use windows_sys::Win32::System::StationsAndDesktops::{GetUserObjectInformationW, UOI_IO};
+
+    let mut receives_input = 0i32;
+    let mut required = 0u32;
+    // SAFETY: receives_input is a writable BOOL-sized output buffer and
+    // required receives the number of bytes written by GetUserObjectInformationW.
+    let read = unsafe {
+        GetUserObjectInformationW(
+            desktop,
+            UOI_IO,
+            (&mut receives_input as *mut i32).cast(),
+            size_of::<i32>() as u32,
+            &mut required,
+        )
+    };
+    if read == 0 || required < size_of::<i32>() as u32 {
+        return Err(
+            "Computer Control could not verify whether the desktop currently receives user input."
+                .to_string(),
+        );
+    }
+    if receives_input == 0 {
+        return Err("Computer Control is attached to a desktop that is not currently receiving user input. Capture and input are blocked.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn ensure_interactive_input_desktop() -> Result<(), String> {
+    use std::mem::{size_of, zeroed};
+    use windows_sys::Win32::System::StationsAndDesktops::{
+        GetProcessWindowStation, GetThreadDesktop, GetUserObjectInformationW, OpenInputDesktop,
+        DESKTOP_READOBJECTS, UOI_FLAGS, USEROBJECTFLAGS,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+
+    // A visible process window station is required for an interactive user
+    // desktop. GetProcessWindowStation returns a borrowed process-owned handle.
+    let station = unsafe { GetProcessWindowStation() };
+    if station.is_null() {
+        return Err("Computer Control cannot identify the process window station. Capture and input are blocked.".to_string());
+    }
+    // SAFETY: USEROBJECTFLAGS is an output structure and cb size is its exact
+    // size; the station handle is borrowed from GetProcessWindowStation.
+    let mut station_flags: USEROBJECTFLAGS = unsafe { zeroed() };
+    let mut station_bytes = 0u32;
+    let station_read = unsafe {
+        GetUserObjectInformationW(
+            station,
+            UOI_FLAGS,
+            (&mut station_flags as *mut USEROBJECTFLAGS).cast(),
+            size_of::<USEROBJECTFLAGS>() as u32,
+            &mut station_bytes,
+        )
+    };
+    if station_read == 0
+        || station_bytes < size_of::<USEROBJECTFLAGS>() as u32
+        || !window_station_is_interactive(station_flags.dwFlags)
+    {
+        return Err("Computer Control is not attached to a visible interactive Windows window station. Capture and input are blocked.".to_string());
+    }
+
+    // GetThreadDesktop returns a borrowed handle; Windows says this handle does
+    // not need CloseDesktop. Confirm the native worker thread is on Default too.
+    let thread_id = unsafe { GetCurrentThreadId() };
+    let thread_desktop = unsafe { GetThreadDesktop(thread_id) };
+    if thread_desktop.is_null() {
+        return Err("Computer Control cannot identify the native worker thread desktop. Capture and input are blocked.".to_string());
+    }
+    let thread_desktop_name = read_windows_user_object_name(thread_desktop)?;
+    if !is_default_input_desktop_name(&thread_desktop_name) {
+        return Err(format!(
+            "Computer Control worker thread is attached to the '{}' desktop, not Default. Capture and input are blocked.",
+            thread_desktop_name
+        ));
+    }
+    ensure_desktop_receives_user_input(thread_desktop)?;
+
+    // Open the active input desktop read-only. No cross-account hooks are
+    // enabled, and the unique handle is closed by InputDesktopGuard.
+    // SAFETY: the returned handle is owned by InputDesktopGuard and closed on
+    // every return path, including failed name checks.
+    let desktop = unsafe { OpenInputDesktop(0, 0, DESKTOP_READOBJECTS) };
+    if desktop.is_null() {
+        return Err("Computer Control cannot verify the active input desktop. Capture and input are blocked until the normal interactive desktop is available.".to_string());
+    }
+    let _desktop_guard = InputDesktopGuard(desktop);
+    let desktop_name = read_windows_user_object_name(desktop)?;
+    if !is_default_input_desktop_name(&desktop_name) {
+        return Err(format!(
+            "Computer Control is isolated from the '{}' input desktop. UAC, lock-screen and other non-default desktops cannot be captured or controlled.",
+            desktop_name
+        ));
+    }
+    ensure_desktop_receives_user_input(desktop)?;
+    Ok(())
+}
+
+#[cfg(windows)]
 fn virtual_screen_bounds() -> Result<(i32, i32, i32, i32), String> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
@@ -858,11 +2399,257 @@ fn virtual_screen_bounds() -> Result<(i32, i32, i32, i32), String> {
 }
 
 #[cfg(windows)]
+fn encode_bmp_capture_as_png(
+    bytes: &[u8],
+    expected_width: u32,
+    expected_height: u32,
+) -> Result<Vec<u8>, String> {
+    if bytes.len() < 54 || &bytes[0..2] != b"BM" {
+        return Err("Windows returned an invalid BMP desktop capture.".to_string());
+    }
+    let read_u16 = |offset: usize| -> Result<u16, String> {
+        let slice = bytes
+            .get(offset..offset + 2)
+            .ok_or_else(|| "Truncated BMP header.".to_string())?;
+        Ok(u16::from_le_bytes([slice[0], slice[1]]))
+    };
+    let read_u32 = |offset: usize| -> Result<u32, String> {
+        let slice = bytes
+            .get(offset..offset + 4)
+            .ok_or_else(|| "Truncated BMP header.".to_string())?;
+        Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
+    };
+    let declared_file_size = read_u32(2)? as usize;
+    let pixel_offset = read_u32(10)? as usize;
+    let dib_size = read_u32(14)?;
+    let dib_end = 14_usize
+        .checked_add(dib_size as usize)
+        .ok_or_else(|| "BMP header size overflow.".to_string())?;
+    let width = i32::from_le_bytes(read_u32(18)?.to_le_bytes());
+    let signed_height = i32::from_le_bytes(read_u32(22)?.to_le_bytes());
+    let planes = read_u16(26)?;
+    let bits_per_pixel = read_u16(28)?;
+    let compression = read_u32(30)?;
+    if dib_size < 40
+        || dib_end > bytes.len()
+        || pixel_offset < dib_end
+        || pixel_offset > bytes.len()
+        || width <= 0
+        || signed_height == 0
+        || planes != 1
+        || !matches!(bits_per_pixel, 24 | 32)
+        || compression != 0
+        || width as u32 != expected_width
+        || signed_height.unsigned_abs() != expected_height
+    {
+        return Err(
+            "The Windows BMP capture uses an unsupported or inconsistent pixel layout.".to_string(),
+        );
+    }
+    let bytes_per_pixel = usize::from(bits_per_pixel / 8);
+    let row_bytes = (expected_width as usize)
+        .checked_mul(bytes_per_pixel)
+        .ok_or_else(|| "Desktop capture row size overflow.".to_string())?;
+    let row_stride = row_bytes
+        .checked_add(3)
+        .map(|value| value & !3)
+        .ok_or_else(|| "Desktop capture stride overflow.".to_string())?;
+    let pixel_bytes = row_stride
+        .checked_mul(expected_height as usize)
+        .ok_or_else(|| "Desktop capture pixel size overflow.".to_string())?;
+    let pixel_end = pixel_offset
+        .checked_add(pixel_bytes)
+        .filter(|end| *end <= bytes.len())
+        .ok_or_else(|| "The Windows BMP capture pixel data is truncated.".to_string())?;
+    // Some capture libraries leave the BMP file-size field at zero. When it is
+    // populated, require it to cover the complete pixel array and stay in-bounds.
+    if declared_file_size != 0
+        && (declared_file_size < pixel_end || declared_file_size > bytes.len())
+    {
+        return Err("The Windows BMP capture declares an inconsistent file size.".to_string());
+    }
+    // Keep provider payloads bounded: vision gets a 1920px-long-edge preview.
+    let scale = (expected_width.max(expected_height) as f64 / 1920.0).max(1.0);
+    let output_width = ((expected_width as f64 / scale).round() as u32).max(1);
+    let output_height = ((expected_height as f64 / scale).round() as u32).max(1);
+    let output_len = (output_width as usize)
+        .checked_mul(output_height as usize)
+        .and_then(|pixels| pixels.checked_mul(3))
+        .filter(|length| *length <= 12 * 1024 * 1024)
+        .ok_or_else(|| {
+            "The resized desktop capture exceeds the PNG conversion memory limit.".to_string()
+        })?;
+    let mut rgb = vec![0_u8; output_len];
+    let top_down = signed_height < 0;
+    for y in 0..output_height as usize {
+        let source_y = ((y as u64 * expected_height as u64) / output_height as u64) as usize;
+        let source_y = if top_down {
+            source_y
+        } else {
+            expected_height as usize - 1 - source_y
+        };
+        let source_start = pixel_offset + source_y * row_stride;
+        let target_start = y * output_width as usize * 3;
+        for x in 0..output_width as usize {
+            let source_x = ((x as u64 * expected_width as u64) / output_width as u64) as usize;
+            let source = source_start + source_x * bytes_per_pixel;
+            let target = target_start + x * 3;
+            rgb[target] = bytes[source + 2];
+            rgb[target + 1] = bytes[source + 1];
+            rgb[target + 2] = bytes[source];
+        }
+    }
+    let mut png_bytes = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut png_bytes, output_width, output_height);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|error| format!("Could not encode desktop PNG header: {error}"))?;
+        writer
+            .write_image_data(&rgb)
+            .map_err(|error| format!("Could not encode desktop PNG pixels: {error}"))?;
+    }
+    Ok(png_bytes)
+}
+
+#[cfg(windows)]
+#[derive(Debug, Clone, Copy)]
+struct RawDisplayMonitor {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+    primary: bool,
+}
+
+#[cfg(windows)]
+fn enumerate_display_monitors(
+    virtual_bounds: (i32, i32, i32, i32),
+) -> Result<Vec<DisplayMonitor>, String> {
+    use std::mem::{size_of, zeroed};
+    use std::ptr::{null, null_mut};
+    use windows_sys::core::BOOL;
+    use windows_sys::Win32::Foundation::{LPARAM, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{
+        EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
+    };
+
+    const MONITORINFOF_PRIMARY_FLAG: u32 = 0x0000_0001;
+
+    unsafe extern "system" fn collect_monitor(
+        monitor: HMONITOR,
+        _dc: HDC,
+        _clip: *mut RECT,
+        data: LPARAM,
+    ) -> BOOL {
+        // SAFETY: data points to the vector owned by enumerate_display_monitors.
+        // EnumDisplayMonitors invokes this callback synchronously before returning.
+        let output = unsafe { &mut *(data as *mut Vec<RawDisplayMonitor>) };
+        // SAFETY: MONITORINFO is a plain Win32 output structure and cbSize is set
+        // to its exact size before GetMonitorInfoW writes into it.
+        let mut info: MONITORINFO = unsafe { zeroed() };
+        info.cbSize = size_of::<MONITORINFO>() as u32;
+        // SAFETY: the monitor handle is supplied by EnumDisplayMonitors and the
+        // output pointer refers to the initialized local structure above.
+        if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
+            let rect = info.rcMonitor;
+            if rect.right > rect.left && rect.bottom > rect.top {
+                output.push(RawDisplayMonitor {
+                    left: rect.left,
+                    top: rect.top,
+                    right: rect.right,
+                    bottom: rect.bottom,
+                    primary: info.dwFlags & MONITORINFOF_PRIMARY_FLAG != 0,
+                });
+            }
+        }
+        1
+    }
+
+    let mut raw = Vec::<RawDisplayMonitor>::new();
+    // SAFETY: null HDC and clip rectangle request the visible virtual screen;
+    // raw remains alive and exclusively borrowed for the synchronous callback.
+    let enumerated = unsafe {
+        EnumDisplayMonitors(
+            null_mut(),
+            null(),
+            Some(collect_monitor),
+            &mut raw as *mut Vec<RawDisplayMonitor> as LPARAM,
+        )
+    };
+    if enumerated == 0 {
+        return Err("Windows could not enumerate the connected display monitors.".to_string());
+    }
+
+    let (virtual_left, virtual_top, virtual_width, virtual_height) = virtual_bounds;
+    let virtual_right = virtual_left.saturating_add(virtual_width);
+    let virtual_bottom = virtual_top.saturating_add(virtual_height);
+    raw.retain(|monitor| {
+        monitor.left >= virtual_left
+            && monitor.top >= virtual_top
+            && monitor.right <= virtual_right
+            && monitor.bottom <= virtual_bottom
+    });
+    raw.sort_by_key(|monitor| (!monitor.primary, monitor.top, monitor.left));
+    // EnumDisplayMonitors may surface duplicate mirror-driver rectangles; keep
+    // one stable entry per physical virtual-desktop rectangle.
+    raw.dedup_by_key(|monitor| (monitor.left, monitor.top, monitor.right, monitor.bottom));
+    if raw.is_empty() {
+        return Err("Windows returned no usable monitors inside the virtual desktop.".to_string());
+    }
+
+    Ok(raw
+        .into_iter()
+        .enumerate()
+        .map(|(index, monitor)| {
+            let width = monitor.right.saturating_sub(monitor.left) as u32;
+            let height = monitor.bottom.saturating_sub(monitor.top) as u32;
+            DisplayMonitor {
+                id: format!("{}:{}:{}:{}", monitor.left, monitor.top, width, height),
+                name: format!("Display {}", index + 1),
+                left: monitor.left,
+                top: monitor.top,
+                width,
+                height,
+                primary: monitor.primary,
+            }
+        })
+        .collect())
+}
+
+#[cfg(windows)]
+fn ensure_capture_topology_current(capture: &ScreenCapture) -> Result<(), String> {
+    ensure_interactive_input_desktop()?;
+    let width = i32::try_from(capture.width).map_err(|_| {
+        "The captured virtual desktop width is outside the supported coordinate range.".to_string()
+    })?;
+    let height = i32::try_from(capture.height).map_err(|_| {
+        "The captured virtual desktop height is outside the supported coordinate range.".to_string()
+    })?;
+    let expected_bounds = (capture.origin_x, capture.origin_y, width, height);
+    let current_bounds = virtual_screen_bounds()?;
+    if current_bounds != expected_bounds {
+        return Err("The virtual desktop geometry changed while UI Automation was being inspected. Observe the desktop again.".to_string());
+    }
+    let current_monitors = enumerate_display_monitors(current_bounds)?;
+    if current_monitors != capture.monitors {
+        return Err("The monitor layout changed while UI Automation was being inspected. Observe the desktop again.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
 fn capture_screen_impl() -> Result<ScreenCapture, String> {
     use uiautomation::screenshots::Screenshot;
-    // Reject oversized virtual desktops before asking the capture library to
-    // allocate the full bitmap. The captured dimensions are checked again below.
-    let (_, _, virtual_width, virtual_height) = virtual_screen_bounds()?;
+    ensure_interactive_input_desktop()?;
+    // Record the monitor topology before capture. If Windows changes display
+    // geometry while the image is being taken, reject the snapshot instead of
+    // attaching monitor coordinates that may not describe its pixels.
+    let initial_bounds = virtual_screen_bounds()?;
+    let monitors = enumerate_display_monitors(initial_bounds)?;
+    let (_, _, virtual_width, virtual_height) = initial_bounds;
     let virtual_pixels = (virtual_width as u64).saturating_mul(virtual_height as u64);
     if virtual_pixels > MAX_SCREEN_PIXELS {
         return Err(
@@ -872,34 +2659,53 @@ fn capture_screen_impl() -> Result<ScreenCapture, String> {
     }
     let screenshot = Screenshot::capture_desktop()
         .map_err(|error| format!("Could not capture the desktop: {error}"))?;
+    ensure_interactive_input_desktop()?;
     let width = screenshot.width();
     let height = screenshot.height();
     let pixels = (width as u64).saturating_mul(height as u64);
     if width == 0 || height == 0 || pixels > MAX_SCREEN_PIXELS {
         return Err("The desktop capture exceeded the configured image size limit.".to_string());
     }
-    let bytes = screenshot.to_bmp_bytes();
-    if bytes.len() > 40 * 1024 * 1024 {
+    if width != virtual_width as u32 || height != virtual_height as u32 {
+        return Err(format!(
+            "Windows returned a {width}×{height} capture for a {virtual_width}×{virtual_height} virtual desktop. The viewer cannot safely align UI Automation coordinates with this image."
+        ));
+    }
+    let final_bounds = virtual_screen_bounds()?;
+    let final_monitors = enumerate_display_monitors(final_bounds)?;
+    if final_bounds != initial_bounds || final_monitors != monitors {
+        return Err("Display geometry changed while the desktop was captured. Observe the desktop again after the monitor layout settles.".to_string());
+    }
+    let bmp_bytes = screenshot.to_bmp_bytes();
+    if bmp_bytes.len() > 40 * 1024 * 1024 {
         return Err(
-            "The desktop capture is too large to send to the Xyloraq preview (40 MiB limit)."
-                .to_string(),
+            "The desktop capture is too large to convert safely (40 MiB BMP limit).".to_string(),
         );
     }
-    let (origin_x, origin_y, _, _) = virtual_screen_bounds()?;
+    let bytes = encode_bmp_capture_as_png(&bmp_bytes, width, height)?;
+    ensure_interactive_input_desktop()?;
+    let final_bounds = virtual_screen_bounds()?;
+    let final_monitors = enumerate_display_monitors(final_bounds)?;
+    if final_bounds != initial_bounds || final_monitors != monitors {
+        return Err("Display geometry changed while the desktop image was being encoded. Capture again after the monitor layout settles.".to_string());
+    }
+    let (origin_x, origin_y, _, _) = initial_bounds;
     Ok(ScreenCapture {
-        data_url: format!("data:image/bmp;base64,{}", STANDARD.encode(bytes)),
+        data_url: format!("data:image/png;base64,{}", STANDARD.encode(bytes)),
         width,
         height,
         origin_x,
         origin_y,
         captured_at: now_ms(),
-        format: "bmp",
+        format: "png",
+        monitors,
     })
 }
 
 #[cfg(windows)]
 fn inspect_ui_tree_impl() -> Result<UiTreeSnapshot, String> {
     use uiautomation::UIAutomation;
+    ensure_interactive_input_desktop()?;
     let automation = UIAutomation::new()
         .map_err(|error| format!("Could not initialize Windows UI Automation: {error}"))?;
     let root = automation
@@ -910,6 +2716,7 @@ fn inspect_ui_tree_impl() -> Result<UiTreeSnapshot, String> {
         .map_err(|error| format!("Could not create the UI tree walker: {error}"))?;
     let mut items = Vec::new();
     collect_ui_items(&walker, &root, 0, &mut items)?;
+    ensure_interactive_input_desktop()?;
     let truncated = items.len() >= MAX_TREE_ITEMS;
     Ok(UiTreeSnapshot {
         captured_at: now_ms(),
@@ -939,6 +2746,10 @@ fn collect_ui_items(
     let control_type = element
         .get_localized_control_type()
         .unwrap_or_else(|_| "Unknown".to_string());
+    let automation_control_type = element
+        .get_control_type()
+        .map(|value| format!("{value:?}"))
+        .unwrap_or_else(|_| "Unknown".to_string());
     let class_name: String = element
         .get_classname()
         .unwrap_or_default()
@@ -966,6 +2777,7 @@ fn collect_ui_items(
                 .collect()
         },
         control_type,
+        automation_control_type,
         class_name,
         automation_id: element
             .get_automation_id()
@@ -978,7 +2790,8 @@ fn collect_ui_items(
         right,
         bottom,
         enabled: element.is_enabled().unwrap_or(false),
-        offscreen: element.is_offscreen().unwrap_or(false),
+        // Fail closed: an unavailable visibility state must never make an AI click proposal eligible.
+        offscreen: element.is_offscreen().unwrap_or(true),
         password,
         value_hidden,
     });
@@ -995,7 +2808,148 @@ fn collect_ui_items(
 }
 
 #[cfg(windows)]
-fn ensure_external_foreground_window() -> Result<isize, String> {
+struct OwnedWindowsHandle(windows_sys::Win32::Foundation::HANDLE);
+
+#[cfg(windows)]
+impl Drop for OwnedWindowsHandle {
+    fn drop(&mut self) {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        // SAFETY: this wrapper is only constructed from a successful API call
+        // that transfers ownership of a unique process or token handle.
+        unsafe { CloseHandle(self.0) };
+    }
+}
+
+#[cfg(windows)]
+fn token_integrity_level(process: windows_sys::Win32::Foundation::HANDLE) -> Result<u32, String> {
+    use windows_sys::Win32::Security::{
+        GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, IsValidSid,
+        TokenIntegrityLevel, TOKEN_MANDATORY_LABEL, TOKEN_QUERY,
+    };
+    use windows_sys::Win32::System::Threading::OpenProcessToken;
+
+    let mut token = std::ptr::null_mut();
+    // SAFETY: process is either the current-process pseudo handle or an owned
+    // process handle opened with query access. token is a valid output pointer.
+    if unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) } == 0 || token.is_null() {
+        return Err("Windows denied access to the target process token; input is blocked because its integrity level cannot be verified.".to_string());
+    }
+    let _token_guard = OwnedWindowsHandle(token);
+
+    let mut required = 0u32;
+    // SAFETY: the null buffer and zero length are the documented size-query
+    // form for GetTokenInformation; required is a writable output parameter.
+    unsafe {
+        GetTokenInformation(
+            token,
+            TokenIntegrityLevel,
+            std::ptr::null_mut(),
+            0,
+            &mut required,
+        )
+    };
+    let minimum = std::mem::size_of::<TOKEN_MANDATORY_LABEL>() as u32;
+    if required < minimum || required > 16 * 1024 {
+        return Err(
+            "Windows returned an invalid token-integrity buffer size; input is blocked."
+                .to_string(),
+        );
+    }
+
+    // Use u64 storage so the raw TOKEN_MANDATORY_LABEL view is correctly
+    // aligned on both 32-bit and 64-bit Windows targets.
+    let word_count =
+        (required as usize + std::mem::size_of::<u64>() - 1) / std::mem::size_of::<u64>();
+    let mut buffer = vec![0u64; word_count];
+    let buffer_bytes = (buffer.len() * std::mem::size_of::<u64>()) as u32;
+    let mut returned = 0u32;
+    // SAFETY: the buffer is aligned, writable and at least the required byte
+    // count; GetTokenInformation writes the structure and returned byte count.
+    if unsafe {
+        GetTokenInformation(
+            token,
+            TokenIntegrityLevel,
+            buffer.as_mut_ptr().cast(),
+            buffer_bytes,
+            &mut returned,
+        )
+    } == 0
+        || returned < minimum
+        || returned > buffer_bytes
+    {
+        return Err(
+            "Windows could not retrieve the target token integrity level; input is blocked."
+                .to_string(),
+        );
+    }
+
+    // SAFETY: successful GetTokenInformation initialized a buffer large enough
+    // for TOKEN_MANDATORY_LABEL; the allocation above guarantees alignment.
+    let label = unsafe { &*buffer.as_ptr().cast::<TOKEN_MANDATORY_LABEL>() };
+    let sid = label.Label.Sid;
+    if sid.is_null() || unsafe { IsValidSid(sid) } == 0 {
+        return Err("Windows returned an invalid integrity SID; input is blocked.".to_string());
+    }
+    // SAFETY: IsValidSid accepted the SID returned inside the token buffer.
+    let count_ptr = unsafe { GetSidSubAuthorityCount(sid) };
+    if count_ptr.is_null() {
+        return Err(
+            "Windows could not read the token integrity SID; input is blocked.".to_string(),
+        );
+    }
+    // SAFETY: count_ptr refers to the sub-authority count of the validated SID.
+    let count = unsafe { *count_ptr };
+    if count == 0 || count > 15 {
+        return Err(
+            "Windows returned an invalid integrity SID structure; input is blocked.".to_string(),
+        );
+    }
+    // SAFETY: the validated SID contains count sub-authorities, so count - 1
+    // is a valid final index for GetSidSubAuthority.
+    let rid_ptr = unsafe { GetSidSubAuthority(sid, u32::from(count - 1)) };
+    if rid_ptr.is_null() {
+        return Err(
+            "Windows could not read the token integrity RID; input is blocked.".to_string(),
+        );
+    }
+    // SAFETY: rid_ptr is the final u32 sub-authority of the validated SID.
+    Ok(unsafe { *rid_ptr })
+}
+
+#[cfg(windows)]
+fn ensure_target_integrity_not_higher(target_process_id: u32) -> Result<(), String> {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    if target_process_id == 0 {
+        return Err("Windows did not identify the target process; input is blocked.".to_string());
+    }
+    // SAFETY: GetCurrentProcess returns a pseudo handle owned by the OS; it is
+    // borrowed by token_integrity_level and is not wrapped or closed.
+    let current_integrity = token_integrity_level(unsafe { GetCurrentProcess() })?;
+    // SAFETY: requesting query-only access cannot mutate the target process.
+    let target = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, target_process_id) };
+    if target.is_null() {
+        return Err("Windows would not open the target process for a read-only integrity check; input is blocked.".to_string());
+    }
+    let _target_guard = OwnedWindowsHandle(target);
+    let target_integrity = token_integrity_level(target)?;
+    if !input_integrity_level_allows(current_integrity, target_integrity) {
+        return Err("Input to a higher-integrity Windows process is blocked. Keep Xyloraq at the same or higher integrity level; Computer Control will not request elevation or bypass UAC.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct VerifiedWindowTarget {
+    window: isize,
+    process_id: u32,
+}
+
+#[cfg(windows)]
+fn ensure_external_foreground_window() -> Result<VerifiedWindowTarget, String> {
     use windows_sys::Win32::{
         System::Threading::GetCurrentProcessId,
         UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
@@ -1010,24 +2964,40 @@ fn ensure_external_foreground_window() -> Result<isize, String> {
     let mut foreground_process_id = 0u32;
     unsafe { GetWindowThreadProcessId(foreground, &mut foreground_process_id) };
     let current_process_id = unsafe { GetCurrentProcessId() };
-    if foreground_process_id == current_process_id {
-        return Err("No input was sent: focus is still on Xyloraq. Switch to the target application during the short handoff period, then prepare and approve again.".to_string());
+    if foreground_process_id == 0 || foreground_process_id == current_process_id {
+        return Err("No input was sent: focus is still on Xyloraq or Windows could not identify the target process. Switch to the target application during the short handoff period, then prepare and approve again.".to_string());
     }
-    Ok(foreground as isize)
+    ensure_target_integrity_not_higher(foreground_process_id)?;
+    Ok(VerifiedWindowTarget {
+        window: foreground as isize,
+        process_id: foreground_process_id,
+    })
 }
 
 #[cfg(windows)]
-fn ensure_same_foreground_window(expected_window: isize) -> Result<(), String> {
-    use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+fn ensure_same_foreground_window(expected: VerifiedWindowTarget) -> Result<(), String> {
+    use windows_sys::Win32::{
+        System::Threading::GetCurrentProcessId,
+        UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
+    };
     let current = unsafe { GetForegroundWindow() };
-    if current.is_null() || current as isize != expected_window {
+    if current.is_null() || current as isize != expected.window {
         return Err("The target window changed during input dispatch. Remaining input was stopped; inspect the target before retrying.".to_string());
     }
-    Ok(())
+    let mut process_id = 0u32;
+    unsafe { GetWindowThreadProcessId(current, &mut process_id) };
+    if !foreground_process_matches(expected.process_id, process_id)
+        || process_id == unsafe { GetCurrentProcessId() }
+    {
+        return Err("The foreground window no longer belongs to the approved target process. No further input was sent.".to_string());
+    }
+    // Re-read the foreground process token for each focus check, including
+    // every text batch, so a stale pre-handoff integrity result is not reused.
+    ensure_target_integrity_not_higher(process_id)
 }
 
 #[cfg(windows)]
-fn ensure_external_target_at(x: i32, y: i32) -> Result<(), String> {
+fn ensure_external_target_at(x: i32, y: i32) -> Result<VerifiedWindowTarget, String> {
     use windows_sys::Win32::{
         Foundation::POINT,
         System::Threading::GetCurrentProcessId,
@@ -1042,8 +3012,33 @@ fn ensure_external_target_at(x: i32, y: i32) -> Result<(), String> {
     let mut target_process_id = 0u32;
     unsafe { GetWindowThreadProcessId(target, &mut target_process_id) };
     let current_process_id = unsafe { GetCurrentProcessId() };
-    if target_process_id == current_process_id {
-        return Err("Pointer input inside Xyloraq is blocked. Choose a point in the external target application.".to_string());
+    if target_process_id == 0 || target_process_id == current_process_id {
+        return Err("Pointer input inside Xyloraq or an unidentified process is blocked. Choose a point in the external target application.".to_string());
+    }
+    ensure_target_integrity_not_higher(target_process_id)?;
+    Ok(VerifiedWindowTarget {
+        window: target as isize,
+        process_id: target_process_id,
+    })
+}
+
+#[cfg(windows)]
+fn ensure_same_external_target_at(
+    x: i32,
+    y: i32,
+    expected_target: VerifiedWindowTarget,
+) -> Result<(), String> {
+    let current_target = ensure_external_target_at(x, y)?;
+    if !window_target_identity_matches(
+        expected_target.window,
+        expected_target.process_id,
+        current_target.window,
+        current_target.process_id,
+    ) {
+        return Err(
+            "The window under the pointer changed after approval. No pointer input was sent."
+                .to_string(),
+        );
     }
     Ok(())
 }
@@ -1052,15 +3047,16 @@ fn ensure_external_target_at(x: i32, y: i32) -> Result<(), String> {
 fn ensure_scroll_target_matches_foreground(
     x: i32,
     y: i32,
-    expected_foreground: isize,
-) -> Result<(), String> {
+    expected_foreground: VerifiedWindowTarget,
+    expected_pointer_target: Option<VerifiedWindowTarget>,
+) -> Result<VerifiedWindowTarget, String> {
     use windows_sys::Win32::{
         Foundation::POINT,
         System::Threading::GetCurrentProcessId,
         UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, WindowFromPoint},
     };
     let foreground = unsafe { GetForegroundWindow() };
-    if foreground.is_null() || foreground as isize != expected_foreground {
+    if foreground.is_null() || foreground as isize != expected_foreground.window {
         return Err(
             "The active target window changed before scrolling. No wheel input was sent."
                 .to_string(),
@@ -1075,10 +3071,55 @@ fn ensure_scroll_target_matches_foreground(
     unsafe { GetWindowThreadProcessId(foreground, &mut foreground_process_id) };
     unsafe { GetWindowThreadProcessId(target, &mut target_process_id) };
     let current_process_id = unsafe { GetCurrentProcessId() };
-    if foreground_process_id == current_process_id || target_process_id != foreground_process_id {
+    if foreground_process_id == current_process_id
+        || !foreground_process_matches(expected_foreground.process_id, foreground_process_id)
+        || !foreground_process_matches(expected_foreground.process_id, target_process_id)
+    {
         return Err("Scroll was blocked because the pointer target is not in the active external application.".to_string());
     }
-    Ok(())
+    ensure_target_integrity_not_higher(foreground_process_id)?;
+    let current_target = VerifiedWindowTarget {
+        window: target as isize,
+        process_id: target_process_id,
+    };
+    if let Some(expected) = expected_pointer_target {
+        if !window_target_identity_matches(
+            expected.window,
+            expected.process_id,
+            current_target.window,
+            current_target.process_id,
+        ) {
+            return Err("The window under the scroll pointer changed after approval. No wheel input was sent.".to_string());
+        }
+    }
+    Ok(current_target)
+}
+
+fn is_default_input_desktop_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case("Default")
+}
+
+fn window_station_is_interactive(flags: u32) -> bool {
+    flags & 0x0001 != 0
+}
+
+fn input_integrity_level_allows(current_integrity: u32, target_integrity: u32) -> bool {
+    target_integrity <= current_integrity
+}
+
+fn foreground_process_matches(expected_process_id: u32, actual_process_id: u32) -> bool {
+    expected_process_id != 0 && expected_process_id == actual_process_id
+}
+
+fn window_target_identity_matches(
+    expected_window: isize,
+    expected_process_id: u32,
+    actual_window: isize,
+    actual_process_id: u32,
+) -> bool {
+    expected_window != 0
+        && foreground_process_matches(expected_process_id, actual_process_id)
+        && expected_window == actual_window
 }
 
 fn reject_password_focus(is_password: bool) -> Result<(), String> {
@@ -1111,11 +3152,16 @@ fn execute_action_impl(
     generation: &AtomicU64,
     expected_generation: u64,
     dispatch_gate: &RwLock<()>,
+    agent_click_target: Option<&AgentClickTarget>,
 ) -> Result<ComputerActionResult, String> {
+    if agent_click_target.is_some() && action.kind != "click" {
+        return Err("An Agent UI target can only authorize a single click.".to_string());
+    }
     use uiautomation::{
         inputs::{Keyboard, Mouse, MouseButton},
         types::Point,
     };
+    ensure_interactive_input_desktop()?;
     match action.kind.as_str() {
         "click" => {
             let x = action.x.ok_or("Missing X coordinate.")?;
@@ -1139,7 +3185,28 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
-            ensure_external_target_at(x, y)?;
+            if let Some(target) = agent_click_target {
+                let current_tree = inspect_ui_tree_impl()?;
+                ensure_active(
+                    enabled,
+                    stopped,
+                    shutting_down,
+                    generation,
+                    expected_generation,
+                )?;
+                let (desktop_x, desktop_y, desktop_width, desktop_height) =
+                    virtual_screen_bounds()?;
+                let desktop = (desktop_x, desktop_y, desktop_width, desktop_height);
+                let still_matches = current_tree
+                    .items
+                    .iter()
+                    .any(|item| agent_target_matches_current_item(item, target, x, y, desktop));
+                if !still_matches {
+                    return Err("The observed UI control changed or is no longer enabled and visible. Observe the desktop again before requesting another click.".to_string());
+                }
+                ensure_interactive_input_desktop()?;
+            }
+            let pointer_target = ensure_external_target_at(x, y)?;
             ensure_active(
                 enabled,
                 stopped,
@@ -1147,9 +3214,10 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            ensure_interactive_input_desktop()?;
             Mouse::set_cursor_pos(&Point::new(x, y))
                 .map_err(|error| format!("Could not move the pointer: {error}"))?;
-            ensure_external_target_at(x, y)?;
+            ensure_same_external_target_at(x, y, pointer_target)?;
             ensure_active(
                 enabled,
                 stopped,
@@ -1157,6 +3225,8 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            ensure_interactive_input_desktop()?;
+            ensure_same_external_target_at(x, y, pointer_target)?;
             let mouse = Mouse::new().interval(1);
             let button = action.button.as_deref().unwrap_or("left");
             mouse
@@ -1202,6 +3272,8 @@ fn execute_action_impl(
                     generation,
                     expected_generation,
                 )?;
+                ensure_interactive_input_desktop()?;
+                ensure_same_foreground_window(target_window)?;
                 let chunk = chunk.iter().collect::<String>();
                 keyboard
                     .send_text(&chunk)
@@ -1245,6 +3317,8 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            ensure_interactive_input_desktop()?;
+            ensure_same_foreground_window(target_window)?;
             Keyboard::new()
                 .interval(0)
                 .send_keys(&format!("{{{token}}}"))
@@ -1282,7 +3356,8 @@ fn execute_action_impl(
                 expected_generation,
             )?;
             ensure_same_foreground_window(target_window)?;
-            ensure_scroll_target_matches_foreground(x, y, target_window)?;
+            let pointer_target =
+                ensure_scroll_target_matches_foreground(x, y, target_window, None)?;
             ensure_active(
                 enabled,
                 stopped,
@@ -1290,10 +3365,11 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            ensure_interactive_input_desktop()?;
             Mouse::set_cursor_pos(&Point::new(x, y))
                 .map_err(|error| format!("Could not move the pointer: {error}"))?;
             ensure_same_foreground_window(target_window)?;
-            ensure_scroll_target_matches_foreground(x, y, target_window)?;
+            ensure_scroll_target_matches_foreground(x, y, target_window, Some(pointer_target))?;
             ensure_active(
                 enabled,
                 stopped,
@@ -1301,6 +3377,9 @@ fn execute_action_impl(
                 generation,
                 expected_generation,
             )?;
+            ensure_interactive_input_desktop()?;
+            ensure_same_foreground_window(target_window)?;
+            ensure_scroll_target_matches_foreground(x, y, target_window, Some(pointer_target))?;
             let input = INPUT {
                 r#type: INPUT_MOUSE,
                 Anonymous: INPUT_0 {
@@ -1349,6 +3428,334 @@ fn execute_action_impl(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn independent_uia_invoke_requires_the_exact_fresh_unique_observed_control() {
+        let target = AgentClickTarget {
+            name: "Save".to_string(),
+            control_type: "Button".to_string(),
+            left: -100,
+            top: 20,
+            right: -40,
+            bottom: 60,
+        };
+        let snapshot = AgentObservationSnapshot {
+            observation_id: "01234567-89ab-cdef-0123-456789abcdef".to_string(),
+            captured_at: now_ms(),
+            generation: 7,
+            controls: vec![AgentObservedControl {
+                target: target.clone(),
+                click_x: -70,
+                click_y: 40,
+            }],
+        };
+        assert!(validate_observed_agent_invoke(
+            &snapshot,
+            7,
+            &snapshot.observation_id,
+            snapshot.captured_at,
+            &target
+        )
+        .is_ok());
+        assert!(validate_observed_agent_invoke(
+            &snapshot,
+            8,
+            &snapshot.observation_id,
+            snapshot.captured_at,
+            &target
+        )
+        .is_err());
+        let duplicate = AgentObservationSnapshot {
+            controls: vec![snapshot.controls[0].clone(), snapshot.controls[0].clone()],
+            ..snapshot.clone()
+        };
+        assert!(validate_observed_agent_invoke(
+            &duplicate,
+            7,
+            &duplicate.observation_id,
+            duplicate.captured_at,
+            &target
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn independent_uia_value_entry_requires_a_fresh_unique_edit_target() {
+        let target = AgentClickTarget {
+            name: "Search".to_string(),
+            control_type: "Edit".to_string(),
+            left: 10,
+            top: 20,
+            right: 210,
+            bottom: 52,
+        };
+        let snapshot = AgentObservationSnapshot {
+            observation_id: "01234567-89ab-cdef-0123-456789abcdef".to_string(),
+            captured_at: now_ms(),
+            generation: 4,
+            controls: vec![AgentObservedControl {
+                target: target.clone(),
+                click_x: 0,
+                click_y: 0,
+            }],
+        };
+        assert!(validate_observed_agent_value(
+            &snapshot,
+            4,
+            &snapshot.observation_id,
+            snapshot.captured_at,
+            &target
+        )
+        .is_ok());
+        let mut unsupported = target.clone();
+        unsupported.control_type = "Button".to_string();
+        assert!(validate_observed_agent_value(
+            &snapshot,
+            4,
+            &snapshot.observation_id,
+            snapshot.captured_at,
+            &unsupported
+        )
+        .is_err());
+        let duplicate = AgentObservationSnapshot {
+            controls: vec![snapshot.controls[0].clone(), snapshot.controls[0].clone()],
+            ..snapshot.clone()
+        };
+        assert!(validate_observed_agent_value(
+            &duplicate,
+            4,
+            &duplicate.observation_id,
+            duplicate.captured_at,
+            &target
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn agent_click_center_matches_floor_rounding_for_negative_virtual_coordinates() {
+        assert_eq!(
+            clipped_click_center([-150, 0, -90, 20], (-100, 0, 100, 80)),
+            Some((-96, 9))
+        );
+        assert_eq!(
+            clipped_click_center([-95, 5, -85, 15], (-100, 0, 100, 80)),
+            Some((-91, 9))
+        );
+        assert_eq!(
+            clipped_click_center([200, 5, 220, 15], (-100, 0, 100, 80)),
+            None
+        );
+    }
+
+    #[test]
+    fn agent_click_target_allows_only_named_interactive_controls() {
+        assert!(agent_click_role_is_allowlisted("Button"));
+        assert!(agent_click_role_is_allowlisted("CheckBox"));
+        assert!(agent_click_role_is_allowlisted("RadioButton"));
+        assert!(agent_click_role_is_allowlisted("MenuItem"));
+        assert!(agent_click_role_is_allowlisted("TabItem"));
+        assert!(agent_click_role_is_allowlisted("Check Box"));
+        assert!(agent_click_role_is_allowlisted("Hyperlink"));
+        assert!(!agent_click_role_is_allowlisted("Text"));
+        assert!(!agent_click_role_is_allowlisted("Edit"));
+        assert!(!agent_click_role_is_allowlisted("Window"));
+    }
+
+    #[test]
+    fn agent_click_must_match_the_current_task_observation_and_center() {
+        let target = AgentClickTarget {
+            name: "Save".to_string(),
+            control_type: "Button".to_string(),
+            left: -150,
+            top: 0,
+            right: -90,
+            bottom: 20,
+        };
+        let captured_at = now_ms();
+        let snapshot = AgentObservationSnapshot {
+            observation_id: "01234567-89ab-cdef-0123-456789abcdef".to_string(),
+            captured_at,
+            generation: 7,
+            controls: vec![AgentObservedControl {
+                target: target.clone(),
+                click_x: -96,
+                click_y: 9,
+            }],
+        };
+
+        assert!(validate_observed_agent_click(
+            &snapshot,
+            7,
+            "01234567-89ab-cdef-0123-456789abcdef",
+            captured_at,
+            &target,
+            -96,
+            9,
+        )
+        .is_ok());
+        assert!(validate_observed_agent_click(
+            &snapshot,
+            8,
+            "01234567-89ab-cdef-0123-456789abcdef",
+            captured_at,
+            &target,
+            -96,
+            9,
+        )
+        .is_err());
+        assert!(validate_observed_agent_click(
+            &snapshot,
+            7,
+            "11234567-89ab-cdef-0123-456789abcdef",
+            captured_at,
+            &target,
+            -96,
+            9,
+        )
+        .is_err());
+        assert!(validate_observed_agent_click(
+            &snapshot,
+            7,
+            "01234567-89ab-cdef-0123-456789abcdef",
+            captured_at,
+            &target,
+            -95,
+            9,
+        )
+        .is_err());
+        let expired = AgentObservationSnapshot {
+            captured_at: captured_at - AGENT_OBSERVATION_TTL.as_millis() as i64 - 1,
+            ..snapshot
+        };
+        assert!(validate_observed_agent_click(
+            &expired,
+            7,
+            "01234567-89ab-cdef-0123-456789abcdef",
+            expired.captured_at,
+            &target,
+            -96,
+            9,
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn current_ui_automation_must_still_match_the_approved_control() {
+        let target = AgentClickTarget {
+            name: "Save".to_string(),
+            control_type: "Button".to_string(),
+            left: -150,
+            top: 0,
+            right: -90,
+            bottom: 20,
+        };
+        let item = UiElementSummary {
+            depth: 1,
+            name: "Save".to_string(),
+            control_type: "Button".to_string(),
+            automation_control_type: "Button".to_string(),
+            class_name: "Button".to_string(),
+            automation_id: "save".to_string(),
+            left: -150,
+            top: 0,
+            right: -90,
+            bottom: 20,
+            enabled: true,
+            offscreen: false,
+            password: false,
+            value_hidden: false,
+        };
+        let desktop = (-100, 0, 100, 80);
+        assert!(agent_target_matches_current_item(
+            &item, &target, -96, 9, desktop
+        ));
+        assert!(!agent_target_matches_current_item(
+            &item, &target, -95, 9, desktop
+        ));
+
+        let mut disabled = item.clone();
+        disabled.enabled = false;
+        assert!(!agent_target_matches_current_item(
+            &disabled, &target, -96, 9, desktop
+        ));
+
+        let mut password = item.clone();
+        password.password = true;
+        assert!(!agent_target_matches_current_item(
+            &password, &target, -96, 9, desktop
+        ));
+
+        let mut moved = item;
+        moved.left += 1;
+        assert!(!agent_target_matches_current_item(
+            &moved, &target, -96, 9, desktop
+        ));
+    }
+
+    #[test]
+    fn agent_click_accepts_only_one_left_or_right_click() {
+        assert!(agent_click_button_is_supported("left"));
+        assert!(agent_click_button_is_supported("right"));
+        assert!(!agent_click_button_is_supported("middle"));
+        assert!(!agent_click_button_is_supported("double"));
+        assert!(!agent_click_button_is_supported("CTRL+CLICK"));
+    }
+
+    #[test]
+    fn agent_observation_excludes_sensitive_offscreen_and_outside_bounds() {
+        let screen = ScreenCapture {
+            data_url: "data:image/png;base64,not-used".to_string(),
+            width: 100,
+            height: 80,
+            origin_x: -100,
+            origin_y: 0,
+            captured_at: 0,
+            format: "png",
+            monitors: Vec::new(),
+        };
+        let item = |left, top, right, bottom| UiElementSummary {
+            depth: 0,
+            name: "Save".to_string(),
+            control_type: "Button".to_string(),
+            automation_control_type: "Button".to_string(),
+            class_name: String::new(),
+            automation_id: String::new(),
+            left,
+            top,
+            right,
+            bottom,
+            enabled: true,
+            offscreen: false,
+            password: false,
+            value_hidden: false,
+        };
+        assert!(agent_observation_item_is_exposable(
+            &item(-90, 10, -40, 35),
+            &screen
+        ));
+        assert!(!agent_observation_item_is_exposable(
+            &item(1, 10, 20, 35),
+            &screen
+        ));
+        let mut password = item(-90, 10, -40, 35);
+        password.password = true;
+        assert!(!agent_observation_item_is_exposable(&password, &screen));
+        let mut hidden = item(-90, 10, -40, 35);
+        hidden.value_hidden = true;
+        assert!(!agent_observation_item_is_exposable(&hidden, &screen));
+        let mut offscreen = item(-90, 10, -40, 35);
+        offscreen.offscreen = true;
+        assert!(!agent_observation_item_is_exposable(&offscreen, &screen));
+    }
+
+    #[test]
+    fn agent_capability_is_available_only_for_live_windows_control() {
+        assert!(agent_control_state_is_active(true, true, false, false));
+        assert!(!agent_control_state_is_active(false, true, false, false));
+        assert!(!agent_control_state_is_active(true, false, false, false));
+        assert!(!agent_control_state_is_active(true, true, true, false));
+        assert!(!agent_control_state_is_active(true, true, false, true));
+    }
 
     #[test]
     fn key_allowlist_rejects_chords_and_system_keys() {
@@ -1499,6 +3906,69 @@ mod tests {
     fn password_focus_is_fail_closed() {
         assert!(reject_password_focus(false).is_ok());
         assert!(reject_password_focus(true).is_err());
+    }
+
+    #[test]
+    fn non_default_input_desktops_are_never_accepted() {
+        assert!(is_default_input_desktop_name("Default"));
+        assert!(is_default_input_desktop_name("default"));
+        assert!(!is_default_input_desktop_name("Winlogon"));
+        assert!(!is_default_input_desktop_name("ScreenSaver"));
+        assert!(!is_default_input_desktop_name(""));
+    }
+
+    #[test]
+    fn hidden_window_stations_are_not_treated_as_interactive() {
+        assert!(window_station_is_interactive(0x0001));
+        assert!(window_station_is_interactive(0x0005));
+        assert!(!window_station_is_interactive(0));
+        assert!(!window_station_is_interactive(0x0002));
+    }
+
+    #[test]
+    fn input_integrity_policy_never_targets_a_higher_integrity_process() {
+        const LOW: u32 = 0x1000;
+        const MEDIUM: u32 = 0x2000;
+        const HIGH: u32 = 0x3000;
+        const SYSTEM: u32 = 0x4000;
+        assert!(input_integrity_level_allows(MEDIUM, LOW));
+        assert!(input_integrity_level_allows(MEDIUM, MEDIUM));
+        assert!(!input_integrity_level_allows(MEDIUM, HIGH));
+        assert!(!input_integrity_level_allows(HIGH, SYSTEM));
+    }
+
+    #[test]
+    fn foreground_handoff_requires_the_exact_nonzero_process_id() {
+        assert!(foreground_process_matches(120, 120));
+        assert!(!foreground_process_matches(120, 121));
+        assert!(!foreground_process_matches(0, 0));
+        assert!(!foreground_process_matches(120, 0));
+    }
+
+    #[test]
+    fn old_stop_only_retires_the_runtime_while_control_is_inactive() {
+        assert!(computer_control_is_inactive(false, false, false));
+        assert!(computer_control_is_inactive(true, true, false));
+        assert!(computer_control_is_inactive(true, false, true));
+        assert!(!computer_control_is_inactive(true, false, false));
+    }
+
+    #[test]
+    fn shutdown_for_exit_latches_before_nonblocking_cleanup() {
+        let latch = AtomicBool::new(false);
+        assert!(latch_application_shutdown(&latch));
+        assert!(latch.load(Ordering::SeqCst));
+        assert!(!latch_application_shutdown(&latch));
+        assert!(latch.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn pointer_handoff_requires_the_exact_window_and_nonzero_process() {
+        assert!(window_target_identity_matches(0x100, 120, 0x100, 120));
+        assert!(!window_target_identity_matches(0x100, 120, 0x101, 120));
+        assert!(!window_target_identity_matches(0x100, 120, 0x100, 121));
+        assert!(!window_target_identity_matches(0, 120, 0, 120));
+        assert!(!window_target_identity_matches(0x100, 0, 0x100, 0));
     }
 
     #[test]
@@ -1800,11 +4270,21 @@ mod tests {
         assert!(state.pending.lock().unwrap().is_empty());
     }
     #[test]
+    fn host_input_cannot_be_enabled_by_a_readiness_flag() {
+        let state = ComputerState::default();
+        let error = ensure_isolated_input_ready(&state)
+            .expect_err("host input must remain blocked without a real isolated dispatcher");
+        assert!(error.contains("no isolated desktop provider"));
+        assert!(error.contains("interactive desktop"));
+    }
+
+    #[test]
     fn new_computer_runtime_starts_disabled_with_no_pending_approvals() {
         let state = ComputerState::default();
         assert!(!state.enabled.load(Ordering::SeqCst));
         assert!(!state.stopped.load(Ordering::SeqCst));
         assert!(!state.shutting_down.load(Ordering::SeqCst));
+        assert!(ensure_isolated_input_ready(&state).is_err());
         assert!(state.pending.lock().unwrap().is_empty());
         assert_eq!(state.generation.load(Ordering::SeqCst), 0);
     }

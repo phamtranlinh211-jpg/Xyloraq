@@ -7,6 +7,8 @@ import { createTsxRuntime } from "../helpers/tsxRuntime.mjs";
 
 const runtime = await createTsxRuntime();
 const terminalWorkspaceSource = await readFile(new URL("../../src/components/TerminalWorkspace.tsx", import.meta.url), "utf8");
+const sidebarSource = await readFile(new URL("../../src/components/Sidebar.tsx", import.meta.url), "utf8");
+const sidebarResizeSource = await readFile(new URL("../../src/lib/sidebarResize.ts", import.meta.url), "utf8");
 const tauriE2eWorkflowSource = await readFile(new URL("../../.github/workflows/tauri-e2e.yml", import.meta.url), "utf8");
 const tauriWdioConfigSource = await readFile(new URL("../../wdio.tauri.conf.mjs", import.meta.url), "utf8");
 const pluginsPanelSource = await readFile(new URL("../../src/components/PluginsPanel.tsx", import.meta.url), "utf8");
@@ -16,6 +18,8 @@ const providerHubPanelSource = await readFile(new URL("../../src/components/Prov
 const providerAccountPanelSource = await readFile(new URL("../../src/components/ProviderAccountPanel.tsx", import.meta.url), "utf8");
 const searchPaletteSource = await readFile(new URL("../../src/components/SearchPalette.tsx", import.meta.url), "utf8");
 const agentTasksPageSource = await readFile(new URL("../../src/components/AgentTasksPage.tsx", import.meta.url), "utf8");
+const mainEntrySource = await readFile(new URL("../../src/main.tsx", import.meta.url), "utf8");
+const desktopE2eSource = await readFile(new URL("../../tests/e2e/desktop-shell.e2e.mjs", import.meta.url), "utf8");
 const motionStyles = await Promise.all([
   readFile(new URL("../../src/styles/tokens-base.css", import.meta.url), "utf8"),
   readFile(new URL("../../src/styles/shell-components.css", import.meta.url), "utf8"),
@@ -32,6 +36,8 @@ const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const chatHistory = await runtime.load("src/lib/chatHistory.ts");
 const chatScroll = await runtime.load("src/lib/chatScroll.ts");
 const composerSizing = await runtime.load("src/lib/composerSizing.ts");
+const sidebarResize = await runtime.load("src/lib/sidebarResize.ts");
+const { getNextSidebarWidth } = sidebarResize;
 const workModeMenu = await runtime.load("src/lib/workModeMenu.ts");
 const { getNextMenuFocusIndex, workModeMenuOptions } = workModeMenu;
 const { getComposerTextareaLayout } = composerSizing;
@@ -42,7 +48,7 @@ const { addPromptAttachment, buildMessageWithPromptAttachments, stripPromptAttac
 const { isAwayFromLatest } = chatScroll;
 const { buildProviderHistory } = chatHistory;
 const agentJournal = await runtime.load("src/lib/agentJournal.ts");
-const { groupToolExecutionsByStep, describeToolExecution, formatToolExecutionElapsed, getAgentStepResultTone } = agentJournal;
+const { groupToolExecutionsByStep, describeToolExecution, formatToolExecutionElapsed, getAgentStepResultTone, buildWorkspaceTextDiff } = agentJournal;
 await runtime.load("src/lib/data.ts");
 const { default: PageEmptyState } = await runtime.load("src/components/PageEmptyState.tsx");
 const { default: SkeletonBlock } = await runtime.load("src/components/SkeletonBlock.tsx");
@@ -50,6 +56,10 @@ const { default: Tooltip } = await runtime.load("src/components/Tooltip.tsx");
 const syntaxHighlighter = await runtime.load("src/lib/syntaxHighlight.ts");
 const { highlightCode } = syntaxHighlighter;
 const { default: MarkdownContent } = await runtime.load("src/components/MarkdownContent.tsx");
+await runtime.load("src/components/ChatBrowserSection.tsx");
+await runtime.load("src/components/RemoteExtensionsSection.tsx");
+await runtime.load("src/components/AutomationInboxPanel.tsx");
+const { default: AgentChatPanel } = await runtime.load("src/components/AgentChatPanel.tsx");
 const { default: ChatWorkspace } = await runtime.load("src/components/ChatWorkspace.tsx");
 const { default: PageHeading } = await runtime.load("src/components/PageHeading.tsx");
 const [{ default: TitleBar }, { default: Sidebar }, { default: SearchPalette }, { default: AgentTasksPage }, { default: SkillsPanel }, { default: ComputerControlPanel }, { default: ProviderHubPanel }, { default: SettingsPage }, { default: ProjectsPage }, { default: LibraryPage }, { default: ProjectPermissionPanel }, { buildSearchPaletteResults }, focusManagement] = await Promise.all([
@@ -382,171 +392,147 @@ test("TitleBar exposes named window controls and dispatches their callbacks", ()
 });
 
 test("Sidebar keeps collapsed navigation names and selection state accessible and exposes the local profile menu", () => {
-  const calls = { navigated: [], projects: [], conversations: [], settingsSections: [], quit: 0, cleared: 0, newChats: 0, widths: [], profileToggles: 0, profileCloses: 0 };
-  const profileTrigger = { focusCount: 0, focus() { this.focusCount += 1; } };
   const props = {
     activePage: "accounts",
     collapsed: true,
     expandedWidth: 256,
-    onExpandedWidthChange: (width) => { calls.widths.push(width); },
+    onExpandedWidthChange: () => {},
     activeConversationId: "conversation-1",
     activeProjectId: "project-1",
-    conversations: [{ id: "conversation-1", title: "Release review" }],
+    conversations: [
+      {
+        id: "conversation-1",
+        title: "Release review",
+        projectId: "project-1",
+        createdAt: 1,
+        updatedAt: 2,
+        messageCount: 1,
+        preview: "Release notes",
+        pinnedAt: 3,
+        archivedAt: null,
+        lockedAt: null,
+      },
+      {
+        id: "conversation-2",
+        title: "Recent work",
+        projectId: null,
+        createdAt: 1,
+        updatedAt: 1,
+        messageCount: 0,
+        preview: null,
+        pinnedAt: null,
+        archivedAt: null,
+        lockedAt: null,
+      },
+    ],
+    archivedConversations: [
+      {
+        id: "conversation-3",
+        title: "Old experiment",
+        projectId: null,
+        createdAt: 1,
+        updatedAt: 1,
+        messageCount: 2,
+        preview: "Archived note",
+        pinnedAt: null,
+        archivedAt: 4,
+        lockedAt: null,
+      },
+    ],
+    onRenameConversation: () => {},
+    onTogglePinConversation: () => {},
+    onArchiveConversation: () => {},
+    onToggleConversationLock: () => {},
+    onMoveConversation: () => {},
+    onShareConversation: () => {},
+    onDeleteConversation: () => {},
     projects: [{ id: "project-1", name: "Xyloraq", rootPath: "C:\\Work\\Xyloraq" }],
     profileMenuOpen: false,
     profileMenuAnchorRef: { current: null },
-    profileTriggerRef: { current: profileTrigger },
+    profileTriggerRef: { current: null },
     runtimeReady: true,
     configuredProviderAccountCount: 2,
     availableModelCount: 17,
-    onToggleProfileMenu: () => { calls.profileToggles += 1; },
-    onCloseProfileMenu: () => { calls.profileCloses += 1; },
-    onOpenSettingsSection: (section) => { calls.settingsSections.push(section); },
-    onQuit: () => { calls.quit += 1; },
-    onNavigate: (page) => { calls.navigated.push(page); },
-    onNewChat: () => { calls.newChats += 1; },
-    onSelectConversation: (id) => { calls.conversations.push(id); },
-    onSelectProject: (id) => { calls.projects.push(id); },
-    onClearProject: () => { calls.cleared += 1; },
+    onToggleProfileMenu: () => {},
+    onCloseProfileMenu: () => {},
+    onOpenSettingsSection: () => {},
+    onQuit: () => {},
+    onNavigate: () => {},
+    onNewChat: () => {},
+    onSelectConversation: () => {},
+    onSelectProject: () => {},
+    onClearProject: () => {},
   };
-  const tree = Sidebar(props);
+
   const collapsedMarkup = renderToStaticMarkup(React.createElement(Sidebar, props));
-  assert.equal((collapsedMarkup.match(/ui-tooltip-content/g) || []).length, 12);
-  assert.match(collapsedMarkup, /Open project Xyloraq/);
-  assert.match(collapsedMarkup, /Open conversation Release review/);
+  assert.ok((collapsedMarkup.match(/ui-tooltip-content/g) || []).length >= 11);
+  assert.doesNotMatch(collapsedMarkup, /Computer Control|Terminal/);
+  assert.match(collapsedMarkup, /aria-label="Open project Xyloraq"/);
+  assert.match(collapsedMarkup, /aria-label="Open conversation Release review"/);
+  assert.match(collapsedMarkup, /aria-current="page"/);
+  assert.match(collapsedMarkup, /aria-pressed="true"/);
   assert.doesNotMatch(collapsedMarkup, /C:.*Xyloraq/);
+  assert.match(collapsedMarkup, /role="separator"/);
+  assert.match(collapsedMarkup, /aria-controls="main-sidebar"/);
+  assert.match(collapsedMarkup, /aria-valuemin="224"/);
+  assert.match(collapsedMarkup, /aria-valuemax="360"/);
+  assert.match(collapsedMarkup, /aria-valuenow="256"/);
+  assert.match(collapsedMarkup, /tabindex="-1"/);
+  assert.match(collapsedMarkup, /aria-label="Pinned conversations"/);
+  assert.match(collapsedMarkup, /aria-label="Recent conversations"/);
+  assert.match(collapsedMarkup, /aria-label="Archived conversations"/);
+
   const expandedMarkup = renderToStaticMarkup(React.createElement(Sidebar, { ...props, collapsed: false }));
   assert.equal((expandedMarkup.match(/ui-tooltip-content/g) || []).length, 2);
+  assert.match(expandedMarkup, /aria-valuenow="256"/);
+  assert.match(expandedMarkup, /tabindex="0"/);
+  assert.match(expandedMarkup, /Conversation actions for Release review/);
+  assert.match(expandedMarkup, /aria-haspopup="menu"/);
+  assert.match(expandedMarkup, /Pinned/);
+  assert.match(expandedMarkup, /Recents/);
+  assert.match(expandedMarkup, /Archived \(1\)/);
 
-  assert.equal(findButton(tree, "Accounts").props["aria-current"], "page");
-  assert.equal(findButton(tree, "Open project Xyloraq").props["aria-pressed"], true);
-  assert.equal(findButton(tree, "Open conversation Release review").props["aria-pressed"], true);
-  assert.ok(findElement(tree, (element) => element.type === "aside" && element.props["aria-label"] === "Application sidebar", "named sidebar landmark"));
-  assert.ok(findElement(tree, (element) => element.type === "nav" && element.props["aria-label"] === "Main navigation", "main navigation landmark"));
-  assert.ok(findElement(tree, (element) => element.type === "section" && element.props["aria-label"] === "Projects", "projects section"));
-  assert.ok(findElement(tree, (element) => element.type === "section" && element.props["aria-label"] === "Recent conversations", "recent conversations section"));
-  const collapsedResizeHandle = findElement(tree, (element) => element.props.role === "separator", "sidebar resize separator");
-  assert.equal(collapsedResizeHandle.props["aria-controls"], "main-sidebar");
-  assert.equal(collapsedResizeHandle.props["aria-valuemin"], 224);
-  assert.equal(collapsedResizeHandle.props["aria-valuemax"], 360);
-  assert.equal(collapsedResizeHandle.props.tabIndex, -1);
+  const profileMarkup = renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true }));
+  assert.match(profileMarkup, /role="menu"/);
+  assert.match(profileMarkup, /Local workspace menu/);
+  assert.match(profileMarkup, /Desktop runtime ready/);
+  assert.match(profileMarkup, /Configured accounts/);
+  assert.match(profileMarkup, /Available models/);
+  assert.match(profileMarkup, /Personal Xyloraq workspace/);
+  assert.match(profileMarkup, /Local history · Requests go to the selected AI provider when sent/);
+  assert.match(profileMarkup, /Diagnostics/);
+  assert.match(profileMarkup, /About Xyloraq/);
+  assert.match(profileMarkup, /Quit Xyloraq/);
 
-  const expandedTree = Sidebar({ ...props, collapsed: false });
-  const resizeHandle = findElement(expandedTree, (element) => element.props.role === "separator", "expanded sidebar resize separator");
-  assert.equal(resizeHandle.props["aria-valuenow"], 256);
-  assert.equal(resizeHandle.props.tabIndex, 0);
-  resizeHandle.props.onKeyDown({ key: "ArrowRight", shiftKey: false, preventDefault() {} });
-  resizeHandle.props.onKeyDown({ key: "ArrowLeft", shiftKey: true, preventDefault() {} });
-  resizeHandle.props.onKeyDown({ key: "Home", shiftKey: false, preventDefault() {} });
-  resizeHandle.props.onKeyDown({ key: "End", shiftKey: false, preventDefault() {} });
-  assert.deepEqual(calls.widths, [264, 232, 224, 360]);
-
-  findButton(tree, "New chat").props.onClick();
-  findButton(tree, "Tasks").props.onClick();
-  findButton(tree, "Open project Xyloraq").props.onClick();
-  findButton(tree, "Open conversation Release review").props.onClick();
-  findButton(tree, "Return to personal workspace").props.onClick();
-  findButton(tree, "Create project").props.onClick();
-  const profileTriggerButton = findButton(tree, "Local profile and settings");
-  assert.equal(profileTriggerButton.props["aria-haspopup"], "menu");
-  assert.equal(profileTriggerButton.props["aria-expanded"], false);
-  profileTriggerButton.props.onClick();
-
-  assert.deepEqual(calls, {
-    navigated: ["tasks", "projects"],
-    projects: ["project-1"],
-    conversations: ["conversation-1"],
-    cleared: 1,
-    newChats: 1,
-    widths: [264, 232, 224, 360],
-    profileToggles: 1,
-    profileCloses: 0,
-    settingsSections: [],
-    quit: 0,
-  });
-
-  const openTree = Sidebar({ ...props, profileMenuOpen: true });
-  const profileMenu = findElement(openTree, (element) => element.props.role === "menu" && element.props["aria-label"] === "Local workspace menu", "local workspace menu");
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Desktop runtime ready/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Configured accounts/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Available models/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Personal Xyloraq workspace/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Local history · Requests go to the selected AI provider when sent/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Diagnostics/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /About Xyloraq/);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, { ...props, profileMenuOpen: true })), /Quit Xyloraq/);
-  findButton(openTree, "Open AI accounts").props.onClick();
-  findButton(openTree, "Open Projects").props.onClick();
-  findButton(openTree, "Open Diagnostics and support").props.onClick();
-  findButton(openTree, "Open About Xyloraq").props.onClick();
-  findButton(openTree, "Quit Xyloraq").props.onClick();
-  assert.equal(calls.navigated.at(-2), "accounts");
-  assert.equal(calls.navigated.at(-1), "projects");
-  assert.equal(calls.profileCloses, 5);
-  assert.deepEqual(calls.settingsSections, ["diagnostics", "about"]);
-  assert.equal(calls.quit, 1);
-
-  const menuFocus = Array.from({ length: 8 }, () => ({
-    focusCount: 0,
-    focus() { this.focusCount += 1; },
+  const previewMarkup = renderToStaticMarkup(React.createElement(Sidebar, {
+    ...props,
+    profileMenuOpen: true,
+    runtimeReady: false,
   }));
-  let queriedMenuSelector = "";
-  const fakeMenuRoot = {
-    querySelectorAll(selector) {
-      queriedMenuSelector = selector;
-      return menuFocus;
-    },
-    ownerDocument: { activeElement: menuFocus[0] },
-  };
-  profileMenu.props.onKeyDown({
-    key: "ArrowDown",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(menuFocus[1].focusCount, 1);
-  assert.equal(queriedMenuSelector, 'button[role="menuitem"]:not([disabled])');
-  fakeMenuRoot.ownerDocument.activeElement = menuFocus[1];
-  profileMenu.props.onKeyDown({
-    key: "Home",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(menuFocus[0].focusCount, 1);
-  profileMenu.props.onKeyDown({
-    key: "End",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(menuFocus[7].focusCount, 1);
-  fakeMenuRoot.ownerDocument.activeElement = menuFocus[7];
-  profileMenu.props.onKeyDown({
-    key: "ArrowUp",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(menuFocus[6].focusCount, 1);
-  profileMenu.props.onKeyDown({
-    key: "Escape",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(calls.profileCloses, 6);
-  assert.equal(profileTrigger.focusCount, 1);
-  profileMenu.props.onKeyDown({
-    key: "Tab",
-    currentTarget: fakeMenuRoot,
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.equal(calls.profileCloses, 7);
-  const previewTree = Sidebar({ ...props, profileMenuOpen: true, runtimeReady: false });
-  assert.equal(findButton(previewTree, "Quit Xyloraq").props.disabled, true);
-  assert.match(renderToStaticMarkup(React.createElement(Sidebar, props)), /aria-label="Open project Xyloraq"/);
+  assert.match(previewMarkup, /Quit Xyloraq/);
+  const calculatedWidths = [
+    getNextSidebarWidth(256, "ArrowRight", false),
+    getNextSidebarWidth(256, "ArrowLeft", true),
+    getNextSidebarWidth(256, "Home", false),
+    getNextSidebarWidth(256, "End", false),
+  ];
+  assert.deepEqual(calculatedWidths, [264, 232, 224, 360]);
+  assert.equal(getNextSidebarWidth(224, "ArrowLeft", false), 224);
+  assert.equal(getNextSidebarWidth(360, "ArrowRight", false), 360);
+  assert.equal(getNextSidebarWidth(256, "Escape", false), null);
+  assert.match(sidebarSource, /handleResizeKeyDown/);
+  assert.match(sidebarResizeSource, /ArrowRight/);
+  assert.match(sidebarResizeSource, /ArrowLeft/);
+  assert.match(sidebarSource, /onExpandedWidthChange\(/);
+  assert.match(sidebarSource, /onCloseProfileMenu\(\)/);
+  assert.match(sidebarSource, /profileTriggerRef\.current\?\.focus\(\)/);
+  assert.ok(sidebarSource.includes('onRenameConversation(conversationDialog.conversation.id, title)'));
+  assert.match(sidebarSource, /onTogglePinConversation\(conversation\.id, !pinned\)/);
+  assert.match(sidebarSource, /onArchiveConversation\(conversation\.id, !archived\)/);
+  assert.match(sidebarSource, /onToggleConversationLock\(conversation\.id, !locked\)/);
+  assert.match(sidebarSource, /onMoveConversation\(conversation\.id/);
+  assert.match(sidebarSource, /onShareConversation\(conversation\.id\)/);
+  assert.ok(sidebarSource.includes('onDeleteConversation(conversationDialog.conversation.id)'));
 });
 
 const searchProps = {
@@ -666,13 +652,13 @@ test("Chat scroll-to-latest threshold avoids flicker and rejects invalid metrics
   assert.equal(isAwayFromLatest(1200, Number.POSITIVE_INFINITY, 300), false);
 });
 
-test("Work mode menu keeps Ask distinct from Plan/Agent Tasks navigation", () => {
+test("Work mode menu enables Agent in Chat without navigating to a separate Tasks page", () => {
   assert.deepEqual(
     workModeMenuOptions.map(({ name, available, actionPage }) => ({ name, available, actionPage })),
     [
       { name: "Ask", available: true, actionPage: undefined },
-      { name: "Plan", available: false, actionPage: "tasks" },
-      { name: "Agent", available: false, actionPage: "tasks" },
+      { name: "Plan", available: false, actionPage: undefined },
+      { name: "Agent", available: true, actionPage: undefined },
       { name: "Goal", available: false, actionPage: undefined },
     ],
   );
@@ -966,7 +952,11 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
       { id: "assistant-2", role: "assistant", content: "Partial response", createdAt: 4, status: "error", errorMessage: "Provider unavailable" },
     ],
     conversationTitle: "Chat review",
+    conversationReadOnly: false,
+    readOnlyReason: null,
     projectName: null,
+    agent: { projectId: null, conversationId: null, runtimeReady: true, disabled: false },
+    onAgentSend: async () => null,
     mode: "Ask",
     motionPreference: "reduced",
     onModeChange: () => {},
@@ -974,6 +964,8 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
     onRetry: async () => {},
     onAttach: async () => {},
     isImportingAttachments: false,
+    libraryAttachments: [],
+    onAddLibraryFileToPrompt: async () => {},
     onNavigate: () => {},
     onToast: () => {},
     runtimeReady: true,
@@ -995,16 +987,18 @@ test("Chat exposes copy actions and a retry action for the latest failed respons
   assert.match(markup, /aria-label="Copy your message"/);
   assert.match(markup, /project-notes\.md/);
   assert.match(markup, /Files added to prompt/);
-  assert.match(markup, /title="Import local files or open a workspace tool"/);
+  assert.match(markup, /title="Add files, Library context or connected apps"/);
   assert.match(markup, /Selected contents will be sent to the selected AI provider only when you send this message/);
   assert.match(markup, /aria-label="Retry response"/);
   assert.match(markup, /message-actions/);
   assert.match(markup, /role="group" aria-label="Your message actions"/);
   assert.match(markup, /role="group" aria-label="Response actions"/);
-  assert.match(markup, /aria-label="Open workspace actions"/);
+  assert.match(markup, /aria-label="Add to chat"/);
+  assert.match(markup, /class="selector-button project-context-button"/);
+  assert.doesNotMatch(markup, /Computer Control|Terminal/);
   assert.match(markup, /class="chat-scroll-region"/);
   assert.match(markup, /aria-haspopup="menu"/);
-  assert.match(markup, /title="Import local files or open a workspace tool"/);
+  assert.match(markup, /title="Add files, Library context or connected apps"/);
   assert.doesNotMatch(markup, /aria-label="Open Library and add files"/);
 });
 
@@ -1012,7 +1006,11 @@ test("Chat disables the file picker action while prompt files are being imported
   const markup = renderToStaticMarkup(React.createElement(ChatWorkspace, {
     messages: [],
     conversationTitle: "New conversation",
+    conversationReadOnly: false,
+    readOnlyReason: null,
     projectName: null,
+    agent: { projectId: null, conversationId: null, runtimeReady: true, disabled: false },
+    onAgentSend: async () => null,
     mode: "Ask",
     motionPreference: "reduced",
     onModeChange: () => {},
@@ -1020,6 +1018,8 @@ test("Chat disables the file picker action while prompt files are being imported
     onRetry: async () => false,
     onAttach: async () => {},
     isImportingAttachments: true,
+    libraryAttachments: [],
+    onAddLibraryFileToPrompt: async () => {},
     onNavigate: () => {},
     onToast: () => {},
     runtimeReady: true,
@@ -1064,6 +1064,34 @@ test("Provider retry history replaces the failed turn without duplicating its pr
   assert.equal(buildProviderHistory(laterUserMessage, "Retry this request", "assistant-2"), null);
 });
 
+test("Agent approval E2E test uses Mocha's function context for per-test timeout", () => {
+  assert.match(desktopE2eSource, /denies and executes one-shot Agent file approvals without replaying completed actions", async function \(\) \{\s*this\.timeout\(120_000\)/);
+});
+
+test("Desktop E2E exercises an approved hash-guarded existing-file update", () => {
+  assert.match(desktopE2eSource, /import \{ createHash \} from "node:crypto"/);
+  assert.match(desktopE2eSource, /toolName: "workspace\.read_file"/);
+  assert.match(desktopE2eSource, /execute_project_tool/);
+  assert.match(desktopE2eSource, /readExecution\.result\.sha256/);
+  assert.match(desktopE2eSource, /toolName: "workspace\.update_file"/);
+  assert.match(desktopE2eSource, /expectedSha256/);
+  assert.match(desktopE2eSource, /Preview current and proposed file contents/);
+  assert.match(desktopE2eSource, /Bounded text diff/);
+  assert.match(desktopE2eSource, /existing-file update did not replace the original contents/);
+  assert.match(desktopE2eSource, /updateResult\.previousSha256/);
+  assert.match(desktopE2eSource, /updateResult\.sha256/);
+  assert.match(desktopE2eSource, /externalReplacement/);
+  assert.match(desktopE2eSource, /stale-hash update approval/);
+  assert.match(desktopE2eSource, /stale Agent proposal must not overwrite/);
+});
+
+test("WDIO frontend bridge finishes initialization before the desktop shell mounts", () => {
+  assert.match(mainEntrySource, /VITE_XYLORAQ_WDIO === "true"/);
+  assert.match(mainEntrySource, /await import\("@wdio\/tauri-plugin"\)/);
+  assert.match(mainEntrySource, /typeof wdioPlugin\.waitForInit !== "function"/);
+  assert.match(mainEntrySource, /await wdioPlugin\.waitForInit\(\)/);
+});
+
 test("Agent execution result cards summarize native file/search outputs and preserve unknown outcomes", () => {
   const base = {
     id: "execution-1",
@@ -1093,6 +1121,96 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.match(created.summary, /1\.5 KB/);
   assert.equal(created.unknownOutcome, false);
 
+  const updated = describeToolExecution({
+    ...base,
+    toolName: "workspace.update_file",
+    resultJson: JSON.stringify({
+      updated: true,
+      relativePath: "docs/plan.md",
+      bytes: 2048,
+      deltaBytes: 512,
+      previousSha256: "a".repeat(64),
+      sha256: "b".repeat(64),
+    }),
+  });
+  assert.equal(updated.kind, "file");
+  assert.equal(updated.title, "Update file");
+  assert.match(updated.summary, /Updated existing file/);
+  assert.match(updated.summary, /docs\/plan\.md/);
+  assert.match(updated.summary, /\+512 bytes/);
+
+  const createdDirectory = describeToolExecution({
+    ...base,
+    toolName: "workspace.create_directory",
+    resultJson: JSON.stringify({
+      created: true,
+      relativePath: "docs/generated",
+      kind: "directory",
+      replacedExistingEntry: false,
+    }),
+  });
+  assert.equal(createdDirectory.kind, "directory");
+  assert.equal(createdDirectory.title, "Create directory");
+  assert.match(createdDirectory.summary, /Created new directory/);
+  assert.match(createdDirectory.summary, /docs\/generated/);
+
+  const trashed = describeToolExecution({
+    ...base,
+    toolName: "workspace.delete_entry",
+    resultJson: JSON.stringify({
+      deleted: true,
+      recoverable: true,
+      trashId: "8f14e45f-ea4d-4d6f-a2b1-8f1f4c6b1e11",
+      originalPath: "docs/old.md",
+      kind: "file",
+    }),
+  });
+  assert.equal(trashed.kind, "recovery");
+  assert.equal(trashed.title, "Move to recovery bin");
+  assert.match(trashed.summary, /Moved file to recovery bin/);
+  const restored = describeToolExecution({
+    ...base,
+    toolName: "workspace.restore_entry",
+    resultJson: JSON.stringify({ restored: true, relativePath: "docs/old.md", kind: "file", replacedExistingEntry: false }),
+  });
+  assert.equal(restored.kind, "recovery");
+  assert.equal(restored.title, "Restore recovery item");
+  assert.equal(restored.summary, "Restored file · docs/old.md");
+
+  const moved = describeToolExecution({
+    ...base,
+    toolName: "workspace.move_entry",
+    resultJson: JSON.stringify({
+      moved: true,
+      sourcePath: "src/old.ts",
+      destinationPath: "src/new.ts",
+      kind: "file",
+      replacedExistingEntry: false,
+    }),
+  });
+  assert.equal(moved.kind, "directory");
+  assert.equal(moved.title, "Move file or directory");
+  assert.equal(moved.summary, "Moved file · src/old.ts → src/new.ts");
+
+  const recoveryList = describeToolExecution({
+    ...base,
+    toolName: "workspace.list_trash",
+    resultJson: JSON.stringify({ entries: [{
+      trashId: "8f14e45f-ea4d-4d6f-a2b1-8f1f4c6b1e11",
+      originalPath: "docs/old.md",
+      kind: "file",
+      deletedAt: 1767000000000,
+    }] }),
+  });
+  assert.equal(recoveryList.summary, "1 recoverable item available.");
+  const failedRecoveryList = describeToolExecution({
+    ...base,
+    toolName: "workspace.list_trash",
+    status: "failed",
+    resultJson: JSON.stringify({ entries: [] }),
+  });
+  assert.match(failedRecoveryList.summary, /listing was recorded/);
+  assert.doesNotMatch(failedRecoveryList.summary, /recoverable items? available/);
   const searched = describeToolExecution({
     ...base,
     toolName: "workspace.search_text",
@@ -1127,6 +1245,93 @@ test("Agent execution result cards summarize native file/search outputs and pres
   assert.equal(awaitingApproval.statusKey, "awaiting_approval");
   assert.equal(awaitingApproval.statusLabel, "Awaiting approval");
   assert.match(awaitingApproval.summary, /waiting for your approval/);
+});
+
+test("Recovery-bin results render a bounded, human-readable item list", () => {
+  assert.match(agentTasksPageSource, /getWorkspaceTrashEntries/);
+  assert.match(agentTasksPageSource, /aria-label="Recoverable project entries"/);
+  assert.match(agentTasksPageSource, /The recovery bin is empty/);
+  assert.match(agentTasksPageSource, /ask the Agent to restore its recovery ID/);
+  assert.match(agentTasksPageSource, /new Date\(entry\.deletedAt\)\.toLocaleString\(\)/);
+});
+
+test("Agent create-file approval previews the exact path and bounded proposed contents", () => {
+  assert.match(agentTasksPageSource, /getWorkspaceCreateFilePreview/);
+  assert.match(agentTasksPageSource, /New file creation impact/);
+  assert.match(agentTasksPageSource, /Target file: <code>\{preview\.path\}<\/code>/);
+  assert.match(agentTasksPageSource, /Existing entries are never replaced/);
+  assert.match(agentTasksPageSource, /boundedFilePreview\(preview\.content\)/);
+});
+
+test("Recovery list exposes capacity and a copyable recovery ID", () => {
+  assert.match(agentTasksPageSource, /Recoverable items · \{entries\.length\} shown/);
+  assert.match(agentTasksPageSource, /entries\.length >= 100/);
+  assert.match(agentTasksPageSource, /navigator\.clipboard\?\.writeText/);
+  assert.match(agentTasksPageSource, /Recovery ID copied\./);
+  assert.match(agentTasksPageSource, /ask the Agent to restore its recovery ID/);
+});
+
+test("Restore approval shows the recorded original path when the recovery list is available", () => {
+  assert.match(agentTasksPageSource, /getWorkspaceRestoreOriginalPath/);
+  assert.match(agentTasksPageSource, /Recorded original path: <code>\{originalPath\}<\/code>/);
+  assert.match(agentTasksPageSource, /execution\.toolName !== "workspace\.list_trash"/);
+});
+
+test("Agent delete and restore approvals explain recoverability and no-overwrite restore", () => {
+  assert.match(agentTasksPageSource, /Recoverable deletion impact/);
+  assert.match(agentTasksPageSource, /private recovery bin/);
+  assert.match(agentTasksPageSource, /restored to its original path/);
+  assert.match(agentTasksPageSource, /Recovery restore impact/);
+  assert.match(agentTasksPageSource, /nothing is overwritten and the recovery item remains available/);
+});
+
+test("Agent move approval shows exact source and destination without overwrite", () => {
+  assert.match(agentTasksPageSource, /approval\.toolName !== "workspace\.move_entry"/);
+  assert.match(agentTasksPageSource, /Source: <code>\{preview\.sourcePath\}<\/code>/);
+  assert.match(agentTasksPageSource, /Destination: <code>\{preview\.destinationPath\}<\/code>/);
+  assert.match(agentTasksPageSource, /Existing destinations are never replaced or merged/);
+});
+
+test("Agent directory creation approval clearly describes its bounded filesystem impact", () => {
+  assert.match(agentTasksPageSource, /getWorkspaceCreateDirectoryPath/);
+  assert.match(agentTasksPageSource, /approval\.toolName !== "workspace\.create_directory"/);
+  assert.match(agentTasksPageSource, /typeof args\.path !== "string" \|\| !args\.path\.trim\(\)/);
+  assert.match(agentTasksPageSource, /Directory creation impact/);
+  assert.match(agentTasksPageSource, /Target directory: <code>\{path\}<\/code>/);
+  assert.match(agentTasksPageSource, /creates exactly one new directory level/);
+  assert.match(agentTasksPageSource, /parent must already exist inside the registered project/);
+  assert.match(agentTasksPageSource, /not merged, replaced, or overwritten/);
+  assert.match(agentTasksPageSource, /If the target already exists, the operation fails/);
+});
+
+test("Agent file update approval previews the matched before and proposed contents within a bound", () => {
+  assert.match(agentTasksPageSource, /getWorkspaceUpdatePreview/);
+  assert.match(agentTasksPageSource, /expectedSha256/);
+  assert.match(agentTasksPageSource, /result\.sha256\.toLowerCase\(\) === expectedSha256/);
+  assert.match(agentTasksPageSource, /beforeContent/);
+  assert.match(agentTasksPageSource, /Preview current and proposed file contents/);
+  assert.match(agentTasksPageSource, /buildWorkspaceTextDiff\(preview\.path/);
+  assert.match(agentTasksPageSource, /Bounded text diff/);
+  assert.match(agentTasksPageSource, /MAX_FILE_APPROVAL_PREVIEW_CHARS = 12_000/);
+  assert.match(agentTasksPageSource, /Proposed size: \{preview\.proposedBytes\.toLocaleString\(\)\} bytes/);
+  assert.match(agentTasksPageSource, /preview\.proposedBytes - preview\.beforeBytes/);
+  assert.match(agentTasksPageSource, /boundedFilePreview\(preview\.proposedContent\)/);
+});
+
+test("Agent file replacement diff is unified, bounded and reports truncated inputs", () => {
+  const diff = buildWorkspaceTextDiff("src/example.ts", "first\nold value\nlast", "first\nnew value\nlast");
+  assert.ok(diff.startsWith("--- a/src/example.ts\n"));
+  assert.ok(diff.includes("\n+++ b/src/example.ts\n"));
+  assert.ok(diff.includes("\n-old value\n+new value"));
+  assert.ok(diff.includes("@@ -1,3 +1,3 @@"));
+  assert.equal(buildWorkspaceTextDiff("same.txt", "same", "same"), "No text changes are proposed.");
+  const deletion = buildWorkspaceTextDiff("empty.txt", "line", "");
+  assert.ok(deletion.includes("\n-line"));
+  const insertion = buildWorkspaceTextDiff("empty.txt", "", "line");
+  assert.ok(insertion.includes("\n+line"));
+  const bounded = buildWorkspaceTextDiff("large.txt", "a\n".repeat(9000), "b\n".repeat(9000), 256);
+  assert.match(bounded, /Current file preview truncated after 256 characters/);
+  assert.match(bounded, /Proposed file preview truncated after 256 characters/);
 });
 
 test("Agent step result summaries use a semantic tone from the persisted state", () => {

@@ -4,6 +4,7 @@ import type { McpApprovalRecord, McpServerRecord, McpToolRecord } from "../lib/i
 import { invokeTyped } from "../lib/tauriCommands";
 import { errorText } from "../lib/errorText";
 import SkillsPanel from "./SkillsPanel";
+import RemoteExtensionsSection from "./RemoteExtensionsSection";
 import Tooltip from "./Tooltip";
 import { useSkillsCatalog } from "../lib/useSkillsCatalog";
 import { dismissDialogOnEscape, trapDialogTab } from "../lib/dialogKeyboard";
@@ -443,10 +444,10 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
               <div className="extension-form-title"><TerminalSquare size={16} /><div><strong>New local MCP server</strong><small>Stdio only in this release. Xyloraq calls a native executable (.exe) directly, such as node.exe with a server script path; it does not automatically invoke a shell for .cmd/.bat aliases.</small></div></div>
               <div className="extension-form-grid">
                 <label>Display name<input value={serverName} onChange={(event) => setServerName(event.target.value)} maxLength={80} placeholder="Filesystem tools" required /></label>
-                <label>Executable / command<input value={serverCommand} onChange={(event) => setServerCommand(event.target.value)} maxLength={512} placeholder="C:\\Program Files\\nodejs\\node.exe or C:\\Tools\\server.exe" required /></label>
+                <label>Executable / command<input value={serverCommand} onChange={(event) => setServerCommand(event.target.value)} maxLength={512} placeholder="C:\Program Files\nodejs\node.exe or C:\Tools\server.exe" required /></label>
               </div>
               <label>Arguments as JSON array<textarea rows={3} value={serverArgs} onChange={(event) => setServerArgs(event.target.value)} spellCheck={false} placeholder='["C:\\\\Path\\\\to\\\\server\\\\dist\\\\index.js"]' /></label>
-              <label>Working directory <span className="field-optional">(optional)</span><input value={serverWorkingDirectory} onChange={(event) => setServerWorkingDirectory(event.target.value)} placeholder="C:\\Projects" /></label>
+              <label>Working directory <span className="field-optional">(optional)</span><input value={serverWorkingDirectory} onChange={(event) => setServerWorkingDirectory(event.target.value)} placeholder="C:\Projects" /></label>
               <label>Environment variables <span className="field-optional">(optional; one KEY=value per line)</span><textarea rows={3} value={serverEnvironment} onChange={(event) => setServerEnvironment(event.target.value)} spellCheck={false} placeholder="GITHUB_TOKEN=your-token&#10;SERVICE_URL=https://example.invalid" /></label>
               <div className="extension-form-footnote"><ShieldCheck size={14} /> Environment values are stored in the Windows credential store. Only variable names are saved in SQLite.</div>
               <div className="extension-form-actions"><button type="button" className="secondary-button" onClick={() => setShowServerForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={savingServer}>{savingServer ? <LoaderCircle size={14} className="spinning" /> : <Plus size={14} />} Save configuration</button></div>
@@ -574,6 +575,7 @@ export default function PluginsPanel({ runtimeReady, activeProjectId, onToast }:
           onRemove={removeSkill}
           onClosePreview={closeSkillPreview}
         />
+        <RemoteExtensionsSection runtimeReady={runtimeReady} onToast={onToast} />
       </div>
 
       {pendingConnectServer && (

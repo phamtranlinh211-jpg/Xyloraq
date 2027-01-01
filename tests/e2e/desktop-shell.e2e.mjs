@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { execFileSync, spawn } from "node:child_process";
@@ -11,13 +12,11 @@ const { createProviderMockServer } = await import("../fixtures/provider-http-ser
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function invokeNativeCommand(command, args = {}) {
-  return browser.execute(async ({ command: commandName, payload }) => {
-    const bridge = window.__TAURI_INTERNALS__;
-    if (typeof bridge?.invoke !== "function") {
-      throw new Error("The native Tauri IPC bridge is unavailable.");
-    }
-    return bridge.invoke(commandName, payload);
-  }, { command, payload: args });
+  return browser.tauri.execute(
+    ({ core }, commandName, payload) => core.invoke(commandName, payload),
+    command,
+    args,
+  );
 }
 
 async function expectNoAxeViolations(selector, label) {
@@ -53,6 +52,270 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await sidebar.getAttribute("aria-label"), "Application sidebar");
     assert.equal(await newChat.getAttribute("aria-label"), "New chat");
     assert.equal(await settings.getAttribute("aria-label"), "Local profile and settings");
+  });
+
+  it("manages conversation pinning, read-only state, project movement, archive, export and deletion", async function () {
+    this.timeout(120_000);
+    const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-conversation-e2e-"));
+    const exportPath = path.join(projectRoot, "conversation-export.md");
+    const dialogHelper = path.resolve("tests/fixtures/complete-windows-file-dialog.ps1");
+    const uniqueTitle = `Conversation Management ${Date.now()}`;
+    const renamedTitle = `${uniqueTitle} Renamed`;
+    let projectId = null;
+    let conversationId = null;
+
+    const completeNativeFileDialog = (title, targetPath) => {
+      execFileSync("powershell.exe", [
+        "-NoProfile",
+        "-NoLogo",
+        "-STA",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        dialogHelper,
+        "-DialogTitle",
+        title,
+        "-FilePath",
+        targetPath,
+      ], {
+        windowsHide: true,
+        stdio: "pipe",
+        timeout: 25_000,
+      });
+    };
+
+    const findMenuItem = async (menu, label) => {
+      const items = await menu.$$('[role="menuitem"]');
+      for (const item of items) {
+        if ((await item.getText()).includes(label)) return item;
+      }
+      throw new Error(`Conversation menu item not found: ${label}`);
+    };
+
+    const openConversationMenu = async (title) => {
+      const trigger = await browser.$(`button[aria-label="Conversation actions for ${title}"]`);
+      await trigger.waitForClickable();
+      await trigger.click();
+      const menu = await browser.$(`[role="menu"][aria-label="Actions for ${title}"]`);
+      await menu.waitForDisplayed();
+      return { trigger, menu };
+    };
+
+    const waitForConversation = async (predicate, message) => {
+      await browser.waitUntil(async () => {
+        const data = await invokeNativeCommand("load_conversation", { conversationId });
+        return predicate(data.conversation);
+      }, { timeout: 10_000, timeoutMsg: message });
+    };
+
+    try {
+      const project = await invokeNativeCommand("create_project", {
+        name: `Xyloraq Conversation E2E ${Date.now()}`,
+        rootPath: projectRoot,
+        instructions: "Disposable project for conversation management UI acceptance.",
+      });
+      projectId = project.id;
+
+      const created = await invokeNativeCommand("create_conversation", { projectId: null });
+      conversationId = created.id;
+      await invokeNativeCommand("rename_conversation", {
+        conversationId,
+        title: uniqueTitle,
+      });
+      await browser.refresh();
+
+      const conversationButton = await browser.$(`button[aria-label="Open conversation ${uniqueTitle}"]`);
+      await conversationButton.waitForDisplayed({ timeout: 15_000 });
+      await conversationButton.click();
+
+      let { trigger, menu } = await openConversationMenu(uniqueTitle);
+      assert.equal(await menu.getAttribute("role"), "menu");
+      const copyLink = await findMenuItem(menu, "Copy link");
+      assert.equal(await copyLink.isEnabled(), false, "Copy link must stay disabled until deep-link support exists.");
+      assert.notEqual(await copyLink.getAttribute("disabled"), null);
+      await expectNoAxeViolations(".conversation-action-menu", "Conversation action menu");
+
+      await browser.waitUntil(async () => browser.execute(() => (
+        document.activeElement?.getAttribute("role") === "menuitem"
+        && (document.activeElement?.textContent ?? "").includes("Pin")
+      )), {
+        timeout: 5_000,
+        timeoutMsg: "Opening conversation actions did not focus the first available menu item.",
+      });
+      await browser.keys("Escape");
+      await menu.waitForDisplayed({ reverse: true });
+      await browser.waitUntil(async () => (
+        await browser.execute(() => document.activeElement?.getAttribute("aria-label"))
+      ) === `Conversation actions for ${uniqueTitle}`, {
+        timeout: 5_000,
+        timeoutMsg: "Closing conversation actions did not return focus to its trigger.",
+      });
+
+      ({ menu } = await openConversationMenu(uniqueTitle));
+      await (await findMenuItem(menu, "Pin")).click();
+      await browser.waitUntil(async () => {
+        const pinned = await $(".pinned-section").$$(".sidebar-conversation-title");
+        for (const item of pinned) if ((await item.getText()) === uniqueTitle) return true;
+        return false;
+      }, { timeout: 10_000, timeoutMsg: "Pin did not move the conversation into Pinned." });
+
+      ({ menu } = await openConversationMenu(uniqueTitle));
+      await (await findMenuItem(menu, "Rename")).click();
+      const renameDialog = await $('.conversation-dialog[role="dialog"]');
+      await renameDialog.waitForDisplayed();
+      await expectNoAxeViolations(".conversation-dialog", "Rename conversation dialog");
+      const renameInput = await $("#conversation-rename-input");
+      await browser.waitUntil(async () => browser.execute(() => (
+        document.activeElement?.id === "conversation-rename-input"
+      )), { timeout: 5_000, timeoutMsg: "Rename dialog did not focus its input." });
+      await renameInput.setValue(renamedTitle);
+      await renameDialog.$("button=Save name").click();
+      const renamedButton = await browser.$(`button[aria-label="Open conversation ${renamedTitle}"]`);
+      await renamedButton.waitForDisplayed();
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Lock (read-only)")).click();
+      const composer = await $('textarea[aria-label="Message Xyloraq"]');
+      await browser.waitUntil(async () => !(await composer.isEnabled()), {
+        timeout: 10_000,
+        timeoutMsg: "Lock did not make the active conversation composer read-only.",
+      });
+      await assert.rejects(
+        () => invokeNativeCommand("save_message", {
+          input: {
+            id: `e2e-locked-message-${Date.now()}`,
+            conversationId,
+            role: "user",
+            content: "This message must be rejected while the conversation is locked.",
+            status: "complete",
+            model: null,
+            createdAt: Date.now(),
+          },
+        }),
+        /locked read-only/i,
+        "The native persistence boundary must reject message writes while locked.",
+      );
+      const lockedConversation = await invokeNativeCommand("load_conversation", { conversationId });
+      assert.equal(lockedConversation.conversation.lockedAt != null, true);
+      assert.equal(lockedConversation.messages.length, 0);
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Unlock")).click();
+      await browser.waitUntil(async () => await composer.isEnabled(), {
+        timeout: 10_000,
+        timeoutMsg: "Unlock did not restore the active conversation composer.",
+      });
+      await waitForConversation(
+        (conversation) => conversation.lockedAt == null,
+        "The backend did not persist the unlocked state.",
+      );
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Move to project")).click();
+      const moveSubmenu = await menu.$(".conversation-move-submenu");
+      await moveSubmenu.waitForDisplayed();
+      await expectNoAxeViolations(".conversation-action-menu", "Conversation move-to-project submenu");
+      assert.ok(await moveSubmenu.$('button[role="menuitem"]').isExisting(), "Move destinations must be exposed as menu items.");
+      await browser.keys("ArrowDown");
+      await browser.waitUntil(async () => browser.execute(() => (
+        document.activeElement?.getAttribute("role") === "menuitem"
+        && (document.activeElement?.textContent ?? "").includes("Personal workspace")
+      )), {
+        timeout: 5_000,
+        timeoutMsg: "Arrow navigation did not enter the Move-to-project destination submenu.",
+      });
+      const moveTargets = await moveSubmenu.$$("button");
+      let projectTarget = null;
+      for (const item of moveTargets) {
+        if ((await item.getText()).includes(`Xyloraq Conversation E2E`)) {
+          projectTarget = item;
+          break;
+        }
+      }
+      assert.ok(projectTarget, "The temporary destination project must be available in the Move submenu.");
+      await projectTarget.click();
+      await waitForConversation(
+        (conversation) => conversation.projectId === projectId,
+        "Move to project did not update the conversation's project association.",
+      );
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Unpin")).click();
+      await browser.waitUntil(async () => {
+        const recent = await $(".recent-section").$$(".sidebar-conversation-title");
+        for (const item of recent) if ((await item.getText()) === renamedTitle) return true;
+        return false;
+      }, { timeout: 10_000, timeoutMsg: "Unpin did not return the conversation to Recents." });
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Export / Share")).click();
+      completeNativeFileDialog("Export Xyloraq conversation", exportPath);
+      await browser.waitUntil(async () => {
+        try {
+          return (await readFile(exportPath)).length > 0;
+        } catch {
+          return false;
+        }
+      }, { timeout: 10_000, timeoutMsg: "Conversation Markdown export did not create its selected file." });
+      const exportedMarkdown = await readFile(exportPath, "utf8");
+      assert.ok(exportedMarkdown.includes(`# ${renamedTitle}`), "The exported Markdown must contain the conversation title.");
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Archive")).click();
+      await waitForConversation(
+        (conversation) => conversation.archivedAt != null,
+        "Archive did not persist the conversation's archived state.",
+      );
+      await browser.waitUntil(async () => !(await composer.isEnabled()), {
+        timeout: 10_000,
+        timeoutMsg: "An archived conversation must become read-only.",
+      });
+
+      const archivedHeading = await $(".archived-heading");
+      await archivedHeading.click();
+      const archivedButton = await browser.$(`.archived-section button[aria-label="Open conversation ${renamedTitle}"]`);
+      await archivedButton.waitForDisplayed();
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Restore")).click();
+      await waitForConversation(
+        (conversation) => conversation.archivedAt == null,
+        "Restore did not clear the archived state.",
+      );
+      await browser.waitUntil(async () => await composer.isEnabled(), {
+        timeout: 10_000,
+        timeoutMsg: "Restoring an archived conversation did not restore its composer.",
+      });
+
+      ({ menu } = await openConversationMenu(renamedTitle));
+      await (await findMenuItem(menu, "Delete")).click();
+      const deleteDialog = await $('.conversation-dialog[role="dialog"]');
+      await deleteDialog.waitForDisplayed();
+      await expectNoAxeViolations(".conversation-dialog", "Delete conversation confirmation");
+      assert.match(await deleteDialog.getText(), /cannot be undone/i);
+      await deleteDialog.$("button=Delete permanently").click();
+      await browser.waitUntil(async () => !(await browser.$(`button[aria-label="Open conversation ${renamedTitle}"]`).isExisting()), {
+        timeout: 10_000,
+        timeoutMsg: "The deleted conversation is still present in the sidebar.",
+      });
+      await assert.rejects(
+        () => invokeNativeCommand("load_conversation", { conversationId }),
+        /not found|no rows returned/i,
+        "Delete must remove the conversation from persistent storage.",
+      );
+      conversationId = null;
+    } finally {
+      if (conversationId) {
+        await invokeNativeCommand("set_conversation_locked", { conversationId, locked: false }).catch(() => undefined);
+        await invokeNativeCommand("set_conversation_archived", { conversationId, archived: false }).catch(() => undefined);
+        await invokeNativeCommand("delete_conversation", { conversationId }).catch(() => undefined);
+      }
+      try {
+        if (projectId) await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
+      } finally {
+        await rm(projectRoot, { recursive: true, force: true });
+        await browser.refresh().catch(() => undefined);
+      }
+    }
   });
 
   it("routes Plan and Agent through the Work mode menu into Tasks without changing chat mode", async () => {
@@ -984,180 +1247,90 @@ describe("Xyloraq desktop shell", () => {
     assert.equal(await send.isEnabled(), false, "An empty composer must not allow submission.");
   });
 
-  it("resizes the Terminal panel with keyboard controls and persists height", async () => {
-    await $('button[aria-label="Terminal"]').click();
-    const separator = await $('[role="separator"][aria-label="Resize terminal panel"]');
-    await separator.waitForDisplayed();
+  it("keeps Terminal and Computer Control inside the Chat composer instead of standalone pages", async () => {
+    const sidebar = await $('aside[aria-label="Application sidebar"]');
+    assert.equal(await sidebar.$('button[aria-label="Terminal"]').isExisting(), false);
+    assert.equal(await sidebar.$('button[aria-label="Computer Control"]').isExisting(), false);
 
-    const originalHeight = Number(await separator.getAttribute("aria-valuenow"));
-    assert.ok(Number.isInteger(originalHeight) && originalHeight >= 260 && originalHeight <= 620);
-    assert.equal(await separator.getAttribute("aria-controls"), "terminal-panel");
-    assert.equal(await separator.getAttribute("aria-valuemin"), "260");
-    assert.equal(await separator.getAttribute("aria-valuemax"), "620");
-
-    const key = originalHeight <= 608 ? "ArrowDown" : "ArrowUp";
-    const inverseKey = key === "ArrowDown" ? "ArrowUp" : "ArrowDown";
-    const expectedHeight = originalHeight + (key === "ArrowDown" ? 12 : -12);
-    await browser.execute(() => {
-      document.querySelector('[role="separator"][aria-label="Resize terminal panel"]')?.focus();
-    });
-
-    try {
-      await browser.keys(key);
-      await browser.waitUntil(async () => Number(await separator.getAttribute("aria-valuenow")) === expectedHeight, {
-        timeout: 5_000,
-        timeoutMsg: "Terminal panel keyboard resizing did not update its accessible value.",
-      });
-      await browser.keys(inverseKey);
-      await browser.waitUntil(async () => {
-        const actual = Number(await separator.getAttribute("aria-valuenow"));
-        const persisted = Number(await browser.execute(() => window.localStorage.getItem("xyloraq.terminal-panel-height")));
-        return actual === originalHeight && persisted === originalHeight;
-      }, {
-        timeout: 5_000,
-        timeoutMsg: "Terminal panel height did not return to and persist its original value.",
-      });
-    } finally {
-      const actualHeight = Number(await separator.getAttribute("aria-valuenow"));
-      if (actualHeight !== originalHeight) {
-        await browser.execute(() => {
-          document.querySelector('[role="separator"][aria-label="Resize terminal panel"]')?.focus();
-        });
-        const correction = actualHeight > originalHeight ? "ArrowUp" : "ArrowDown";
-        const steps = Math.ceil(Math.abs(actualHeight - originalHeight) / 12);
-        for (let step = 0; step < steps; step += 1) await browser.keys(correction);
-      }
-    }
+    const addToChat = await $('button[aria-label="Add to chat"]');
+    await addToChat.waitForClickable();
+    await addToChat.click();
+    const menu = await $('[role="menu"][aria-label="Add to chat"]');
+    await menu.waitForDisplayed();
+    const menuText = await menu.getText();
+    assert.match(menuText, /Add files to prompt/);
+    assert.match(menuText, /Browse Library/);
+    assert.match(menuText, /Connect apps & Skills/);
+    assert.doesNotMatch(menuText, /Terminal|Computer Control/);
+    await expectNoAxeViolations('[role="menu"][aria-label="Add to chat"]', "Add to chat composer menu");
+    await browser.keys("Escape");
+    await menu.waitForDisplayed({ reverse: true });
   });
 
-  it("passes axe WCAG A/AA checks for the idle Terminal workspace", async () => {
-    const terminalNavigation = await $('button[aria-label="Terminal"]');
-    await terminalNavigation.waitForClickable();
-    await terminalNavigation.click();
-
-    const terminal = await $(".terminal-workspace");
-    await terminal.waitForDisplayed();
-    await expectNoAxeViolations(".terminal-workspace", "Idle Terminal workspace");
-
-    const terminalHost = await $('.terminal-xterm-host[role="region"]');
-    await terminalHost.waitForDisplayed();
-    assert.equal(await terminalHost.getAttribute("aria-label"), "Interactive terminal");
-  });
-
-  
-  it("starts, streams output from, stops and closes a disposable Terminal PTY session", async () => {
+  it("starts, streams output from, stops and closes a disposable Terminal PTY session through the native service", async () => {
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-terminal-e2e-"));
     const projectName = "Xyloraq Terminal E2E " + Date.now();
     let projectId = null;
+    let sessionId = null;
 
     try {
       const project = await invokeNativeCommand("create_project", {
         name: projectName,
         rootPath: projectRoot,
-        instructions: "Temporary project used only by the Terminal lifecycle E2E.",
+        instructions: "Temporary project used only by the native Terminal lifecycle E2E.",
       });
       projectId = project.id;
       assert.ok(projectId, "Native project creation must return a project ID.");
 
-      // Reload once so the normal workspace hydration path supplies the new
-      // temporary project to TerminalWorkspace; no production UI state is mocked.
-      await browser.refresh();
-      const terminalNavigation = await $('button[aria-label="Terminal"]');
-      await terminalNavigation.waitForClickable();
-      await terminalNavigation.click();
-
-      const projectSelect = await $(".terminal-toolbar .terminal-select-wrap select");
-      await projectSelect.waitForDisplayed();
-      await browser.waitUntil(async () => (
-        await projectSelect.$(`option[value="${projectId}"]`).isExisting()
-      ), {
-        timeout: 15_000,
-        timeoutMsg: "The freshly registered Terminal E2E project was not hydrated into the project selector.",
+      const session = await invokeNativeCommand("create_terminal_session", {
+        request: {
+          projectId,
+          shell: "cmd",
+          workingDirectory: null,
+          cols: 120,
+          rows: 36,
+          maxLifetimeSeconds: 90,
+        },
       });
-      await projectSelect.selectByAttribute("value", projectId);
+      sessionId = session.sessionId;
+      assert.ok(sessionId, "Native terminal creation must return a session ID.");
+      assert.equal(session.status, "running");
 
-      const shellSelect = await $(".terminal-shell-select select");
-      await shellSelect.selectByAttribute("value", "cmd");
-
-      const terminalTitle = await $(".terminal-card-title strong");
-      const startButton = await $(".terminal-toolbar").$("button=Start terminal");
-      await startButton.waitForClickable();
-      await startButton.click();
-
-      await browser.waitUntil(async () => (await terminalTitle.getText()).includes("Command Prompt · running"), {
-        timeout: 15_000,
-        timeoutMsg: "The native Command Prompt PTY session did not enter the running state.",
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await invokeNativeCommand("write_terminal_input", {
+        sessionId,
+        data: "echo XYLORAQ_TERMINAL_E2E_%RANDOM%\r\n",
       });
-
-      const terminalHost = await $('.terminal-xterm-host[role="region"]');
-      await terminalHost.click();
-      // %RANDOM% is expanded by cmd.exe. The full numeric marker is therefore
-      // produced by the child process rather than being present in typed input.
-      await browser.keys("echo XYLORAQ_TERMINAL_E2E_%RANDOM%");
-      await browser.keys("Enter");
-
-      await browser.waitUntil(async () => (
-        /XYLORAQ_TERMINAL_E2E_\d{1,5}/.test(await terminalHost.getText())
-      ), {
+      await browser.waitUntil(async () => {
+        const snapshot = await invokeNativeCommand("get_terminal_output_snapshot", { sessionId });
+        const output = Buffer.from(snapshot.dataBase64, "base64").toString("utf8");
+        return /XYLORAQ_TERMINAL_E2E_\d{1,5}/.test(output);
+      }, {
         timeout: 10_000,
-        timeoutMsg: "The PTY did not stream the deterministic echo output from cmd.exe.",
+        interval: 200,
+        timeoutMsg: "The native PTY did not retain the deterministic cmd.exe output marker.",
       });
 
-      const stopButton = await $(".terminal-toolbar").$("button=Stop");
-      await stopButton.waitForClickable();
-      await stopButton.click();
-      await browser.waitUntil(async () => (await terminalTitle.getText()).includes("Command Prompt · stopped"), {
+      assert.equal(await invokeNativeCommand("stop_terminal_session", { sessionId }), true);
+      await browser.waitUntil(async () => {
+        const sessions = await invokeNativeCommand("list_terminal_sessions", {});
+        return sessions.find((item) => item.sessionId === sessionId)?.status !== "running";
+      }, {
         timeout: 15_000,
-        timeoutMsg: "Stopping the Terminal session did not produce a stopped process state.",
+        timeoutMsg: "Stopping the native Terminal session did not end the shell process.",
       });
-
-      const closeButton = await $(".terminal-toolbar").$("button=Close");
-      await closeButton.waitForClickable();
-      await closeButton.click();
-      await browser.waitUntil(async () => (await terminalTitle.getText()) === "Terminal session", {
-        timeout: 5_000,
-        timeoutMsg: "Closing the stopped Terminal session did not clear the active session view.",
-      });
+      assert.equal(await invokeNativeCommand("close_terminal_session", { sessionId }), true);
+      sessionId = null;
     } finally {
-      try {
-        if (projectId) {
-          // Native fallback cleanup protects the runner if a WebDriver assertion
-          // fails after the shell starts or while the UI is changing pages.
-          try {
-            const sessions = await invokeNativeCommand("list_terminal_sessions", {});
-            const projectSessions = sessions.filter((session) => session.projectId === projectId);
-
-            for (const session of projectSessions) {
-              if (session.status === "running") {
-                await invokeNativeCommand("stop_terminal_session", { sessionId: session.sessionId });
-              }
-            }
-
-            if (projectSessions.some((session) => session.status === "running")) {
-              await browser.waitUntil(async () => {
-                const current = await invokeNativeCommand("list_terminal_sessions", {});
-                return current
-                  .filter((session) => session.projectId === projectId)
-                  .every((session) => session.status !== "running");
-              }, {
-                timeout: 15_000,
-                timeoutMsg: "The disposable Terminal PTY did not stop during fallback cleanup.",
-              });
-            }
-
-            const stoppedSessions = await invokeNativeCommand("list_terminal_sessions", {});
-            for (const session of stoppedSessions.filter((item) => item.projectId === projectId && item.status !== "running")) {
-              await invokeNativeCommand("close_terminal_session", { sessionId: session.sessionId });
-            }
-          } finally {
-            await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
-          }
-        }
-      } finally {
-        await rm(projectRoot, { recursive: true, force: true });
+      if (sessionId) {
+        await invokeNativeCommand("stop_terminal_session", { sessionId }).catch(() => undefined);
+        await invokeNativeCommand("close_terminal_session", { sessionId }).catch(() => undefined);
       }
+      if (projectId) await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
+      await rm(projectRoot, { recursive: true, force: true });
     }
   });
+
 
   it("passes axe WCAG A/AA checks for the Tasks page without creating a task", async () => {
     const tasksNavigation = await $('button[aria-label="Tasks"]');
@@ -1200,36 +1373,14 @@ describe("Xyloraq desktop shell", () => {
     }
   });
 
-  it("keeps Computer Control disabled by default and passes its axe audit", async () => {
-    const computerNavigation = await $('button[aria-label="Computer Control"]');
-    await computerNavigation.waitForClickable();
-    await computerNavigation.click();
-
-    const computerPage = await $(".computer-page");
-    await computerPage.waitForDisplayed();
-    await expectNoAxeViolations(".computer-page", "Computer Control default state");
-
-    const controlState = await $(".computer-control-state strong");
-    assert.equal(await controlState.getText(), "Control disabled");
-
-    const capture = await $(".computer-screen-card button");
-    const prepare = await $("button=Prepare for approval");
-    const inspect = await $("button=Inspect UI");
-    assert.equal(await capture.isEnabled(), false);
-    assert.equal(await prepare.isEnabled(), false);
-    assert.equal(await inspect.isEnabled(), false);
-    assert.equal(await $(".computer-empty-preview").isDisplayed(), true);
-  });
-
-  it("captures the desktop, redacts UIA values, approves one-time input and honors Emergency Stop", async function () {
-    this.timeout(90_000);
-    const fixtureRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-computer-control-e2e-"));
+  it("captures and scans the desktop through the internal Computer service without dispatching user input", async function () {
+    this.timeout(60_000);
+    const fixtureRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-computer-observe-e2e-"));
     const readyPath = path.join(fixtureRoot, "target-ready.txt");
     const outputPath = path.join(fixtureRoot, "target-output.txt");
     const focusSignalPath = path.join(fixtureRoot, "focus-target.txt");
     const targetScript = path.resolve("tests/fixtures/computer-control-target.ps1");
     const privateMarker = "XYLORAQ_PRIVATE_INPUT_SHOULD_REDACT";
-    const approvedMarker = "XYLORAQ_APPROVED_INPUT_" + Date.now();
     let fixtureProcess = null;
     let stopAttempted = false;
 
@@ -1259,44 +1410,35 @@ describe("Xyloraq desktop shell", () => {
       }, {
         timeout: 20_000,
         interval: 200,
-        timeoutMsg: "The disposable WinForms input target did not become ready.",
+        timeoutMsg: "The disposable WinForms observation target did not become ready.",
       });
-
-      const computerNavigation = await $('button[aria-label="Computer Control"]');
-      await computerNavigation.waitForClickable();
-      await computerNavigation.click();
-      const computerPage = await $(".computer-page");
-      await computerPage.waitForDisplayed();
 
       let status = await invokeNativeCommand("computer_get_status", {});
       assert.equal(status.supported, true, "The manual native E2E is expected to run on Windows.");
-      assert.equal(status.enabled, false, "Computer Control must start disabled.");
-      await $("button=Enable control").click();
-      await browser.waitUntil(async () => (
-        (await $(".computer-control-state strong").getText()) === "Control enabled"
-      ), {
-        timeout: 10_000,
-        timeoutMsg: "Computer Control did not enter its explicit enabled state.",
+      assert.equal(status.enabled, false, "Computer interaction must start disabled.");
+      const initialMouseRuntime = await invokeNativeCommand("computer_get_mouse_runtime_status", {});
+      assert.equal(initialMouseRuntime.running, false);
+      assert.equal(initialMouseRuntime.queued, 0);
+      assert.equal(initialMouseRuntime.active, 0);
+
+      status = await invokeNativeCommand("computer_set_enabled", {
+        enabled: true,
+        expectedGeneration: status.generation,
       });
-      status = await invokeNativeCommand("computer_get_status", {});
       assert.equal(status.enabled, true);
       assert.equal(status.stopped, false);
 
-      await $("button=Capture").click();
-      const capture = await $('img[alt="Manually captured Windows desktop preview"]');
-      await capture.waitForDisplayed({ timeout: 15_000 });
-      const captureSource = await capture.getAttribute("src");
-      assert.match(captureSource, /^data:image\/bmp;base64,/);
-
-      await $("button=Inspect UI").click();
-      await browser.waitUntil(async () => await $(".computer-tree-meta").isDisplayed(), {
-        timeout: 15_000,
-        timeoutMsg: "The Windows UI Automation tree did not appear.",
+      const capture = await invokeNativeCommand("computer_capture_screen", {
+        expectedGeneration: status.generation,
       });
+      assert.match(capture.dataUrl, /^data:image\/bmp;base64,/);
+      assert.ok(capture.width > 0 && capture.height > 0);
+      assert.ok(Array.isArray(capture.monitors));
+
       const snapshot = await invokeNativeCommand("computer_inspect_ui_tree", {
         expectedGeneration: status.generation,
       });
-      assert.ok(snapshot.itemCount > 0, "UI Automation should enumerate the isolated WinForms target.");
+      assert.ok(snapshot.itemCount > 0, "UI Automation should enumerate the disposable WinForms target.");
       const redactedEdit = snapshot.items.find((item) => (
         item.valueHidden
         && (
@@ -1311,60 +1453,20 @@ describe("Xyloraq desktop shell", () => {
         "The UI Automation snapshot must not reveal the disposable text box value.",
       );
 
-      const actionSelect = await $(".computer-action-form select");
-      await actionSelect.selectByAttribute("value", "typeText");
-      const textInput = await $(".computer-action-form textarea");
-      await textInput.setValue(approvedMarker);
-      await $("button=Prepare for approval").click();
-      const approvalCard = await $(".computer-approval-card");
-      await approvalCard.waitForDisplayed();
-      assert.equal(await approvalCard.$(".computer-approval-preview").getText(), approvedMarker);
-      const actionId = await approvalCard.getAttribute("data-action-id");
-      assert.ok(actionId, "The prepared action should expose its non-secret one-shot ID for E2E replay assertions.");
-
-      // The target only takes focus after this signal. The UI click starts the
-      // 2.5-second native handoff, allowing the disposable form to become the
-      // foreground application before any keyboard input is dispatched.
-      await writeFile(focusSignalPath, "focus", "utf8");
-      await approvalCard.$("button=Approve & run once").click();
-
-      await browser.waitUntil(async () => {
-        try {
-          return (await readFile(outputPath, "utf8")).endsWith(approvedMarker);
-        } catch {
-          return false;
-        }
-      }, {
-        timeout: 15_000,
-        interval: 200,
-        timeoutMsg: "The approved text was not delivered to the isolated WinForms target.",
-      });
-      const resultCard = await $(".computer-result");
-      await resultCard.waitForDisplayed();
-      assert.match(await resultCard.getText(), /Input dispatched/);
-      await assert.rejects(
-        () => invokeNativeCommand("computer_approve_action", { actionId }),
-        /no longer pending|not pending|not available/i,
-        "A consumed Computer Control approval must never be replayable.",
-      );
-
-      const statusBeforeStop = await invokeNativeCommand("computer_get_status", {});
       const pendingAction = await invokeNativeCommand("computer_prepare_action", {
-        action: { kind: "pressKey", key: "ENTER" },
-        expectedGeneration: statusBeforeStop.generation,
+        action: { kind: "typeText", text: "XYLORAQ_INPUT_MUST_NOT_DISPATCH" },
+        expectedGeneration: status.generation,
       });
       assert.ok(pendingAction.id);
       const pendingStatus = await invokeNativeCommand("computer_get_status", {});
       assert.equal(pendingStatus.pendingActions, 1);
+      await assert.rejects(
+        () => invokeNativeCommand("computer_approve_action", { actionId: pendingAction.id }),
+        /isolated input backend|interactive desktop will not receive synthetic input/i,
+        "No approved Agent action may dispatch to the user's interactive desktop before an isolated input backend exists.",
+      );
 
-      await $("button=Stop now").click();
-      await browser.waitUntil(async () => {
-        const next = await invokeNativeCommand("computer_get_status", {});
-        return next.stopped && !next.enabled && next.pendingActions === 0;
-      }, {
-        timeout: 10_000,
-        timeoutMsg: "Emergency Stop did not disable input and clear its pending approval.",
-      });
+      await invokeNativeCommand("computer_emergency_stop", {});
       stopAttempted = true;
       const stoppedStatus = await invokeNativeCommand("computer_get_status", {});
       assert.equal(stoppedStatus.stopped, true);
@@ -1373,27 +1475,17 @@ describe("Xyloraq desktop shell", () => {
       await assert.rejects(
         () => invokeNativeCommand("computer_approve_action", { actionId: pendingAction.id }),
         /no longer pending|not pending|emergency-stopped/i,
-        "Emergency Stop must invalidate every prepared input action.",
+        "Emergency Stop must invalidate a prepared action before any input is dispatched.",
       );
-      await assert.rejects(
-        () => invokeNativeCommand("computer_capture_screen", {
-          expectedGeneration: statusBeforeStop.generation,
-        }),
-        /changed state|emergency-stopped|disabled/i,
-        "A stale capture request must not run after Emergency Stop.",
-      );
-      await browser.waitUntil(async () => (
-        await $(".computer-empty-preview").isDisplayed()
-        && !(await $('img[alt="Manually captured Windows desktop preview"]').isExisting())
-      ), {
-        timeout: 5_000,
-        timeoutMsg: "Emergency Stop did not clear the in-memory desktop capture.",
-      });
+      const mouseRuntime = await invokeNativeCommand("computer_get_mouse_runtime_status", {});
+      assert.equal(mouseRuntime.running, false);
+      assert.equal(mouseRuntime.queued, 0);
+      assert.equal(mouseRuntime.active, 0);
+      assert.equal(await readFile(outputPath, "utf8"), privateMarker,
+        "The observation-only E2E must not type into or otherwise alter the user's target window.");
     } finally {
       try {
-        if (!stopAttempted) {
-          await invokeNativeCommand("computer_emergency_stop", {}).catch(() => undefined);
-        }
+        if (!stopAttempted) await invokeNativeCommand("computer_emergency_stop", {}).catch(() => undefined);
       } finally {
         if (fixtureProcess && fixtureProcess.exitCode === null) fixtureProcess.kill();
         await rm(fixtureRoot, { recursive: true, force: true });
@@ -1539,8 +1631,8 @@ describe("Xyloraq desktop shell", () => {
     }
   });
 
-  it("denies and executes one-shot Agent file approvals without replaying completed actions", async () => {
-    this.timeout(45_000);
+  it("denies and executes one-shot Agent file approvals without replaying completed actions", async function () {
+    this.timeout(120_000);
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-agent-approval-e2e-"));
     const projectName = "Xyloraq Agent Approval E2E " + Date.now();
     let projectId = null;
@@ -1572,11 +1664,58 @@ describe("Xyloraq desktop shell", () => {
     }
 
     async function findApprovalCard(fileName) {
-      const cards = await $$(".task-approval-card");
+      const cards = await $(".task-approval-card");
       for (const card of cards) {
         if ((await card.getText()).includes(fileName)) return card;
       }
       return null;
+    }
+
+    async function createFileUpdateApproval(title, fileName, content) {
+      const task = await invokeNativeCommand("create_agent_task", {
+        projectId,
+        conversationId: null,
+        title,
+        goal: "Read the current file, then exercise one explicitly approved, hash-guarded replacement of that exact snapshot.",
+        mode: "agent",
+      });
+      createdTaskIds.push(task.id);
+      const step = await invokeNativeCommand("add_agent_step", {
+        taskId: task.id,
+        title: "Read and review one existing-file replacement",
+        description: null,
+      });
+      const readProposal = await invokeNativeCommand("propose_project_tool", {
+        taskId: task.id,
+        toolName: "workspace.read_file",
+        argumentsJson: JSON.stringify({ path: fileName }),
+      });
+      assert.equal(readProposal.requiresApproval, false);
+      assert.equal(readProposal.status, "approved");
+      const readExecution = await invokeNativeCommand("execute_project_tool", {
+        executionId: readProposal.executionId,
+      });
+      assert.equal(readExecution.status, "succeeded");
+      assert.equal(readExecution.result.relativePath, fileName);
+      const expectedSha256 = readExecution.result.sha256;
+      assert.equal(
+        expectedSha256,
+        createHash("sha256").update(readExecution.result.content, "utf8").digest("hex"),
+        "The native read result must expose the SHA-256 of the exact UTF-8 file snapshot.",
+      );
+      const proposal = await invokeNativeCommand("propose_project_tool", {
+        taskId: task.id,
+        toolName: "workspace.update_file",
+        argumentsJson: JSON.stringify({
+          path: fileName,
+          expectedSha256,
+          content,
+        }),
+      });
+      assert.equal(proposal.requiresApproval, true);
+      assert.equal(proposal.status, "awaiting_approval");
+      assert.ok(proposal.approvalId);
+      return { taskId: task.id, stepId: step.id, expectedSha256, ...proposal };
     }
 
     try {
@@ -1666,6 +1805,98 @@ describe("Xyloraq desktop shell", () => {
       }, {
         timeout: 10_000,
         timeoutMsg: "The executed Agent approval remained pending.",
+      });
+
+      const originalContent = "Created exactly once after the E2E user approval.";
+      const proposedContent = "Updated exactly once after a separate E2E review.";
+      const updateApproval = await createFileUpdateApproval(
+        "E2E approved existing-file update",
+        "xyloraq-agent-approved.txt",
+        proposedContent,
+      );
+      const expectedSha256 = updateApproval.expectedSha256;
+      await $("button=Refresh").click();
+      await browser.waitUntil(async () => Boolean(await findApprovalCard("xyloraq-agent-approved.txt")), {
+        timeout: 10_000,
+        timeoutMsg: "The existing-file update approval was not shown in Tasks.",
+      });
+      const updateCard = await findApprovalCard("xyloraq-agent-approved.txt");
+      const previewToggle = await updateCard.$("summary=Preview current and proposed file contents");
+      await previewToggle.click();
+      const previewText = await updateCard.getText();
+      assert.match(previewText, /Expected current SHA-256/);
+      assert.match(previewText, /Bounded text diff/);
+      assert.ok(previewText.includes("-" + originalContent));
+      assert.ok(previewText.includes("+" + proposedContent));
+
+      await updateCard.$("button=Approve & run").click();
+      await browser.waitUntil(async () => {
+        try {
+          return (await readFile(approvedFile, "utf8")) === proposedContent;
+        } catch {
+          return false;
+        }
+      }, {
+        timeout: 15_000,
+        timeoutMsg: "The explicitly approved existing-file update did not replace the original contents.",
+      });
+
+      const updatedDetail = await invokeNativeCommand("load_agent_task", { taskId: updateApproval.taskId });
+      const updateExecution = updatedDetail.toolExecutions.find((item) => item.id === updateApproval.executionId);
+      assert.equal(updateExecution?.status, "succeeded");
+      const updateResult = JSON.parse(updateExecution.resultJson);
+      assert.equal(updateResult.updated, true);
+      assert.equal(updateResult.previousSha256, expectedSha256);
+      assert.equal(updateResult.sha256, createHash("sha256").update(proposedContent, "utf8").digest("hex"));
+      await assert.rejects(
+        () => invokeNativeCommand("execute_project_tool", { executionId: updateApproval.executionId }),
+        /Only an approved, not-yet-run tool execution can run/,
+        "A completed existing-file update must not be replayable.",
+      );
+      await browser.waitUntil(async () => {
+        const pending = await invokeNativeCommand("list_pending_tool_approvals", {});
+        return !pending.some((item) => item.id === updateApproval.approvalId);
+      }, {
+        timeout: 10_000,
+        timeoutMsg: "The executed existing-file update approval remained pending.",
+      });
+
+      const staleFileName = "xyloraq-agent-stale.txt";
+      const staleOriginalContent = "Snapshot read before a simulated external edit.";
+      const externalReplacement = "External writer changed this file while approval was pending.";
+      const staleProposedContent = "This Agent content must not replace the external writer's version.";
+      await writeFile(path.join(projectRoot, staleFileName), staleOriginalContent, "utf8");
+      const staleApproval = await createFileUpdateApproval(
+        "E2E stale existing-file update",
+        staleFileName,
+        staleProposedContent,
+      );
+      await $("button=Refresh").click();
+      await browser.waitUntil(async () => Boolean(await findApprovalCard(staleFileName)), {
+        timeout: 10_000,
+        timeoutMsg: "The stale-hash update approval was not shown in Tasks.",
+      });
+      await writeFile(path.join(projectRoot, staleFileName), externalReplacement, "utf8");
+      const staleCard = await findApprovalCard(staleFileName);
+      await staleCard.$("button=Approve & run").click();
+      await browser.waitUntil(async () => {
+        const detail = await invokeNativeCommand("load_agent_task", { taskId: staleApproval.taskId });
+        return detail.toolExecutions.find((item) => item.id === staleApproval.executionId)?.status === "failed";
+      }, {
+        timeout: 15_000,
+        timeoutMsg: "An update based on a stale SHA-256 was not rejected after the external file change.",
+      });
+      assert.equal(
+        await readFile(path.join(projectRoot, staleFileName), "utf8"),
+        externalReplacement,
+        "A stale Agent proposal must not overwrite the newer external file contents.",
+      );
+      await browser.waitUntil(async () => {
+        const pending = await invokeNativeCommand("list_pending_tool_approvals", {});
+        return !pending.some((item) => item.id === staleApproval.approvalId);
+      }, {
+        timeout: 10_000,
+        timeoutMsg: "The stale-hash approval was not removed after its failed execution.",
       });
     } finally {
       try {
@@ -1799,10 +2030,11 @@ describe("Xyloraq desktop shell", () => {
     }
   });
 
-  it("inspects a disposable Git project and approves a prepared project check explicitly", async () => {
+  it("inspects Git and runs a prepared project check through the internal developer tool service", async () => {
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), "xyloraq-terminal-checks-e2e-"));
-    const projectName = "Xyloraq Terminal Checks E2E " + Date.now();
+    const projectName = "Xyloraq Developer Checks E2E " + Date.now();
     let projectId = null;
+    let proposalId = null;
 
     try {
       await writeFile(path.join(projectRoot, "package.json"), JSON.stringify({
@@ -1810,7 +2042,7 @@ describe("Xyloraq desktop shell", () => {
         version: "1.0.0",
         private: true,
         scripts: {
-          test: "node -e \"console.log('XYLORAQ_PREPARED_CHECK_E2E')\"",
+          test: 'node -e "console.log(\'XYLORAQ_PREPARED_CHECK_E2E\')"',
         },
       }, null, 2), "utf8");
       const emptyGitTemplate = path.join(projectRoot, ".xyloraq-empty-git-template");
@@ -1826,69 +2058,40 @@ describe("Xyloraq desktop shell", () => {
       const project = await invokeNativeCommand("create_project", {
         name: projectName,
         rootPath: projectRoot,
-        instructions: "Disposable Terminal E2E project with a harmless, locally authored npm test script.",
+        instructions: "Disposable project for native developer-tool E2E.",
       });
       projectId = project.id;
-      await browser.refresh();
 
-      const terminalNavigation = await $('button[aria-label="Terminal"]');
-      await terminalNavigation.waitForClickable();
-      await terminalNavigation.click();
-      const projectSelect = await $(".terminal-toolbar .terminal-select-wrap select");
-      await browser.waitUntil(async () => await projectSelect.$(`option[value="${projectId}"]`).isExisting(), {
-        timeout: 15_000,
-        timeoutMsg: "The temporary Git project was not loaded by Terminal.",
-      });
-      await projectSelect.selectByAttribute("value", projectId);
+      const checks = await invokeNativeCommand("list_available_project_checks", { projectId });
+      assert.ok(checks.some((check) => check.id === "npm-test" && check.commandPreview === "npm test"));
 
-      const gitCard = (await $$(".developer-tool-card"))[0];
-      await gitCard.$("button=Status").click();
-      await browser.waitUntil(async () => (
-        await browser.execute(() => document.body.innerText.includes("git status"))
-      ), { timeout: 10_000, timeoutMsg: "Read-only Git status did not return." });
-      await gitCard.$("button=Diff").click();
-      await browser.waitUntil(async () => (
-        await browser.execute(() => document.body.innerText.includes("git diff"))
-      ), { timeout: 10_000, timeoutMsg: "Read-only Git diff did not return." });
-      await gitCard.$("button=Log").click();
-      await browser.waitUntil(async () => (
-        await browser.execute(() => document.body.innerText.includes("git log -8"))
-      ), { timeout: 10_000, timeoutMsg: "Read-only Git log did not return." });
+      const gitStatus = await invokeNativeCommand("inspect_project_git", { projectId, operation: "status" });
+      assert.equal(gitStatus.success, true);
+      assert.match(gitStatus.stdout + gitStatus.stderr, /git status|##/);
 
-      const checkRow = await $(".developer-check-row");
-      await checkRow.waitForDisplayed();
-      assert.match(await checkRow.getText(), /Node\.js tests/);
-      assert.match(await checkRow.getText(), /npm test/);
-      await checkRow.$("button=Review & run").click();
-      let approval = await $(".developer-approval-card");
-      await approval.waitForDisplayed();
-      assert.match(await approval.getText(), /npm test/);
-      assert.match(await approval.getText(), /project-defined code/);
-      await approval.$("button=Cancel").click();
-      await approval.waitForDisplayed({ reverse: true });
+      const proposal = await invokeNativeCommand("prepare_project_check", { projectId, action: "npm-test" });
+      proposalId = proposal.proposalId;
+      assert.ok(proposalId);
+      assert.equal(proposal.commandPreview, "npm test");
+      assert.match(proposal.warning, /scripts defined by this project's package\.json/);
 
-      await checkRow.$("button=Review & run").click();
-      approval = await $(".developer-approval-card");
-      await approval.waitForDisplayed();
-      await approval.$("button=Approve and run").click();
-      await browser.waitUntil(async () => (
-        await browser.execute(() => document.body.innerText.includes("XYLORAQ_PREPARED_CHECK_E2E"))
-      ), {
-        timeout: 60_000,
-        timeoutMsg: "The explicitly approved disposable npm test check did not return its output marker.",
-      });
-      const result = await $(".developer-result-card");
-      assert.match(await result.getText(), /Completed successfully/);
-      assert.match(await result.getText(), /XYLORAQ_PREPARED_CHECK_E2E/);
+      const result = await invokeNativeCommand("run_prepared_project_check", { proposalId });
+      proposalId = null;
+      assert.equal(result.success, true);
+      assert.match(result.stdout, /XYLORAQ_PREPARED_CHECK_E2E/);
+      await assert.rejects(
+        () => invokeNativeCommand("run_prepared_project_check", { proposalId: proposal.proposalId }),
+        /not found|already been used/i,
+        "A prepared project-check approval must be one-shot.",
+      );
     } finally {
-      try {
-        if (projectId) {
-          await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
-        }
-      } finally {
-        await rm(projectRoot, { recursive: true, force: true });
+      if (proposalId) {
+        // The native proposal expires automatically if it is not consumed.
       }
+      if (projectId) await invokeNativeCommand("delete_project", { projectId }).catch(() => undefined);
+      await rm(projectRoot, { recursive: true, force: true });
     }
   });
+
 
 });

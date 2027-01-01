@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowUp,
   ArrowDown,
@@ -9,6 +9,8 @@ import {
   ChevronDown,
   Code2,
   Layers,
+  FolderOpen,
+  Puzzle,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -21,23 +23,33 @@ import {
 } from "lucide-react";
 import { starterPrompts } from "../lib/data";
 import MarkdownContent from "./MarkdownContent";
+import AgentChatPanel from "./AgentChatPanel";
+import { invoke } from "@tauri-apps/api/core";
+import { invokeTyped } from "../lib/tauriCommands";
 import { isAwayFromLatest } from "../lib/chatScroll";
 import { getComposerTextareaLayout } from "../lib/composerSizing";
 import { getNextMenuFocusIndex, workModeMenuOptions } from "../lib/workModeMenu";
-import type { AiModel, AttachmentPreview, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
+import type { AiModel, AttachmentPreview, AttachmentRecord, ChatMessage, MotionPreference, Page, WorkMode } from "../lib/types";
+import type { AgentRunEvent, AgentTaskSummary } from "../lib/agentTypes";
+import type { McpServerRecord, SkillRecord } from "../lib/ipcTypes";
 import { stripPromptAttachmentMarkup } from "../lib/promptAttachments";
 
 interface ChatWorkspaceProps {
   messages: ChatMessage[];
   conversationTitle: string;
+  conversationReadOnly: boolean;
+  readOnlyReason: string | null;
   projectName: string | null;
+  projectRootPath: string | null;
   mode: WorkMode;
   motionPreference: MotionPreference;
   onModeChange: (mode: WorkMode) => void;
-  onSend: (message: string, model: string) => Promise<boolean>;
+  onSend: (message: string, model: string, workspaceScopeId?: string | null) => Promise<boolean>;
   onRetry: (message: string, assistantMessageId: string) => Promise<boolean>;
   onAttach: () => Promise<void>;
   isImportingAttachments: boolean;
+  libraryAttachments: AttachmentRecord[];
+  onAddLibraryFileToPrompt: (attachmentId: string) => Promise<void>;
   onNavigate: (page: Page) => void;
   onToast: (message: string) => void;
   runtimeReady: boolean;
@@ -47,7 +59,9 @@ interface ChatWorkspaceProps {
   isStreaming: boolean;
   promptAttachments: AttachmentPreview[];
   onRemovePromptAttachment: (attachmentId: string) => void;
-  onStop: () => void;
+  onStop: () => void | Promise<void>;
+  agent: { projectId: string | null; conversationId: string | null; runtimeReady: boolean; disabled: boolean };
+  onAgentSend: (goal: string, workspaceScopeId?: string | null) => Promise<string | null>;
 }
 
 const promptIcons: Record<string, LucideIcon> = {
@@ -62,7 +76,10 @@ const modes = workModeMenuOptions;
 export default function ChatWorkspace({
   messages,
   conversationTitle,
+  conversationReadOnly,
+  readOnlyReason,
   projectName,
+  projectRootPath,
   mode,
   motionPreference,
   onModeChange,
@@ -70,6 +87,8 @@ export default function ChatWorkspace({
   onRetry,
   onAttach,
   isImportingAttachments,
+  libraryAttachments,
+  onAddLibraryFileToPrompt,
   onNavigate,
   onToast,
   runtimeReady,
@@ -80,12 +99,106 @@ export default function ChatWorkspace({
   promptAttachments,
   onRemovePromptAttachment,
   onStop,
+  agent,
+  onAgentSend,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
+  const [agentTasks, setAgentTasks] = useState<AgentTaskSummary[]>([]);
+  const conversationIdRef = useRef(agent.conversationId);
+  conversationIdRef.current = agent.conversationId;
+  const hasActiveAgentTask = agentTasks.some((task) =>
+    task.conversationId === agent.conversationId
+    && ["queued", "planning", "ready", "running", "paused", "awaiting_approval"].includes(task.status)
+  );
+  useEffect(() => {
+    setAgentTasks([]);
+    if (!agent.conversationId || !agent.runtimeReady) return;
+    let cancelled = false;
+    void invokeTyped(invoke, "list_agent_tasks", {}).then((tasks) => {
+      if (cancelled) return;
+      setAgentTasks(tasks
+        .filter((task) => task.conversationId === agent.conversationId)
+        .sort((left, right) => left.createdAt - right.createdAt));
+    }).catch((error) => {
+      if (!cancelled) onToast("Could not restore Agent activity for this conversation: " + String(error));
+    });
+    return () => { cancelled = true; };
+  }, [agent.conversationId, agent.runtimeReady, onToast]);
+  useEffect(() => {
+    const conversationId = agent.conversationId;
+    if (!conversationId || !agent.runtimeReady) return;
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/event").then(({ listen }) =>
+      listen<AgentRunEvent>("xyloraq-agent-run", async () => {
+        if (disposed || conversationIdRef.current !== conversationId) return;
+        try {
+          const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+          if (disposed || conversationIdRef.current !== conversationId) return;
+          setAgentTasks(tasks
+            .filter((task) => task.conversationId === conversationId)
+            .sort((left, right) => left.createdAt - right.createdAt));
+        } catch (error) {
+          if (!disposed) onToast("Could not sync Agent status in Chat: " + String(error));
+        }
+      }),
+    ).then((handler) => {
+      if (disposed) handler();
+      else unlisten = handler;
+    }).catch((error) => {
+      if (!disposed) onToast("Could not subscribe to Agent status in Chat: " + String(error));
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [agent.conversationId, agent.runtimeReady, onToast]);
+
+  const agentTaskIdsByMessage = useMemo(() => {
+    const unmatched = messages
+      .filter((message) => message.role === "user")
+      .map((message) => ({ message, matched: false }));
+    const byMessage = new Map<string, string[]>();
+    for (const task of [...agentTasks].sort((left, right) => left.createdAt - right.createdAt)) {
+      const goal = task.goal.trim();
+      const directMatch = unmatched.find(({ message, matched }) =>
+        !matched && message.id === `agent-task-${task.id}`
+      );
+      const candidates = unmatched
+        .filter(({ message, matched }) => !matched && message.content.trim() === goal)
+        .sort((left, right) => {
+          const leftDelta = Math.abs(left.message.createdAt - task.createdAt);
+          const rightDelta = Math.abs(right.message.createdAt - task.createdAt);
+          return leftDelta - rightDelta;
+        });
+      const match = directMatch ?? candidates[0];
+      if (!match) continue;
+      match.matched = true;
+      byMessage.set(match.message.id, [...(byMessage.get(match.message.id) ?? []), task.id]);
+    }
+    return byMessage;
+  }, [agentTasks, messages]);
+  const attachedAgentTaskIds = useMemo(
+    () => new Set([...agentTaskIdsByMessage.values()].flat()),
+    [agentTaskIdsByMessage],
+  );
   const [showScrollToLatest, setShowScrollToLatest] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
+  const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [addingLibraryAttachmentId, setAddingLibraryAttachmentId] = useState<string | null>(null);
+  const [contextPickerTab, setContextPickerTab] = useState<"apps" | "skills">("apps");
+  const [contextPickerOpen, setContextPickerOpen] = useState(false);
+  const [contextApps, setContextApps] = useState<McpServerRecord[]>([]);
+  const [contextSkills, setContextSkills] = useState<SkillRecord[]>([]);
+  const [contextLoading, setContextLoading] = useState(false);
+  const [selectedFolderContext, setSelectedFolderContext] = useState<{ scopeId: string; path: string; folderName: string; writeAccess: boolean } | null>(null);
+  useEffect(() => {
+    setSelectedFolderContext(null);
+  }, [agent.projectId]);
+  const [contextMutationId, setContextMutationId] = useState<string | null>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
@@ -100,6 +213,127 @@ export default function ChatWorkspace({
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const modelSearchRef = useRef<HTMLInputElement>(null);
   const hasMessages = messages.length > 0;
+  const filteredLibraryAttachments = libraryAttachments
+    .filter((attachment) => !librarySearch.trim()
+      || attachment.displayName.toLowerCase().includes(librarySearch.trim().toLowerCase())
+      || (attachment.extension ?? "").toLowerCase().includes(librarySearch.trim().toLowerCase()))
+    .sort((left, right) => right.addedAt - left.addedAt)
+    .slice(0, 40);
+
+  async function openContextPicker(tab: "apps" | "skills" = "apps") {
+    setContextPickerTab(tab);
+    const nextOpen = !contextPickerOpen;
+    setContextPickerOpen(nextOpen);
+    setLibraryPickerOpen(false);
+    if (!nextOpen) return;
+    setContextLoading(true);
+    try {
+      const [apps, skills] = await Promise.all([
+        invokeTyped(invoke, "list_mcp_servers", {}),
+        invokeTyped(invoke, "list_skills", { projectId: agent.projectId }),
+      ]);
+      setContextApps(apps);
+      setContextSkills(skills);
+    } catch (error) {
+      onToast("Could not load apps and skills: " + String(error));
+    } finally {
+      setContextLoading(false);
+    }
+  }
+
+  async function chooseFolderContext() {
+    try {
+      if (!agent.projectId) {
+        onToast("Select a project before granting an Agent folder scope.");
+        return;
+      }
+      const scope = await invokeTyped(invoke, "choose_and_grant_workspace_scope", {
+        projectId: agent.projectId,
+        readAccess: true,
+        writeAccess: false,
+      });
+      if (scope) {
+        setSelectedFolderContext({
+          scopeId: scope.id,
+          path: scope.canonicalPath,
+          folderName: scope.displayName,
+          writeAccess: scope.writeAccess,
+        });
+        onToast(`Folder scope granted with read-only access: ${scope.displayName}. Enable file changes separately when needed.`);
+      }
+      setActionMenuOpen(false);
+    } catch (error) {
+      onToast("Could not choose a folder: " + String(error));
+    }
+  }
+
+  async function updateSelectedFolderScopeWriteAccess(writeAccess: boolean) {
+    const selected = selectedFolderContext;
+    if (!selected) return;
+    try {
+      const scope = await invokeTyped(invoke, "set_workspace_scope_permissions", {
+        scopeId: selected.scopeId,
+        readAccess: true,
+        writeAccess,
+      });
+      setSelectedFolderContext((current) => current?.scopeId === scope.id
+        ? { ...current, writeAccess: scope.writeAccess }
+        : current);
+      onToast(scope.writeAccess ? "Folder write access enabled. Mutating actions still require approval." : "Folder scope changed to read-only.");
+    } catch (error) {
+      onToast("Could not update folder permissions: " + String(error));
+    }
+  }
+
+  async function toggleContextApp(server: McpServerRecord) {
+    if (!server.trusted && !server.enabled) {
+      onToast("This app is not trusted yet. Review and trust it in Apps & Skills before enabling it.");
+      onNavigate("plugins");
+      setActionMenuOpen(false);
+      return;
+    }
+    setContextMutationId(server.id);
+    try {
+      await invokeTyped(invoke, "set_mcp_server_enabled", { serverId: server.id, enabled: !server.enabled });
+      setContextApps((current) => current.map((item) => item.id === server.id ? { ...item, enabled: !server.enabled } : item));
+    } catch (error) {
+      onToast("Could not update app availability: " + String(error));
+    } finally {
+      setContextMutationId(null);
+    }
+  }
+
+  async function toggleContextSkill(skill: SkillRecord) {
+    if (!skill.trusted) {
+      onToast("This skill is not trusted yet. Review and trust it in Apps & Skills before enabling it.");
+      onNavigate("plugins");
+      setActionMenuOpen(false);
+      return;
+    }
+    setContextMutationId(skill.id);
+    try {
+      const updated = await invokeTyped(invoke, "set_skill_state", { skillId: skill.id, trusted: skill.trusted, enabled: !skill.enabled });
+      setContextSkills((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (error) {
+      onToast("Could not update skill availability: " + String(error));
+    } finally {
+      setContextMutationId(null);
+    }
+  }
+
+  async function addLibraryAttachment(attachmentId: string) {
+    setAddingLibraryAttachmentId(attachmentId);
+    try {
+      await onAddLibraryFileToPrompt(attachmentId);
+      setActionMenuOpen(false);
+      setLibraryPickerOpen(false);
+      setLibrarySearch("");
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : String(error));
+    } finally {
+      setAddingLibraryAttachmentId(null);
+    }
+  }
   const filteredModels = models.filter((model) =>
     [model.id, model.name, model.providerName, model.accountLabel].some((value) => value.toLowerCase().includes(modelSearch.toLowerCase())),
   );
@@ -116,6 +350,10 @@ export default function ChatWorkspace({
   }
 
   async function retryMessage(content: string, assistantMessageId: string) {
+    if (conversationReadOnly) {
+      onToast(readOnlyReason ?? "This conversation is read-only. Unlock or restore it before retrying.");
+      return;
+    }
     if (!selectedModel || isStreaming || retryingMessageId) {
       if (!selectedModel) onToast("Choose a connected model before retrying this response.");
       return;
@@ -216,21 +454,70 @@ export default function ChatWorkspace({
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     const value = draft.trim();
+    if (conversationReadOnly) {
+      onToast(readOnlyReason ?? "This conversation is read-only. Unlock or restore it before sending a message.");
+      return;
+    }
     if (!value || isStreaming || isSubmitting) return;
     if (!selectedModel) {
       onToast("Choose an available model first. Connect a provider account or refresh its catalog in Accounts.");
       return;
     }
+    const message = selectedFolderContext
+      ? `${value}\n\n[Authorized workspace folder scope: ${selectedFolderContext.path}. Use this granted folder as the workspace root for file operations in this task.]`
+      : value;
     setIsSubmitting(true);
     setDraft("");
     try {
-      const accepted = await onSend(value, selectedModel);
-      if (!accepted) setDraft((current) => current || value);
+      if (mode === "Agent") {
+        const taskId = await onAgentSend(message, selectedFolderContext?.scopeId ?? null);
+        if (taskId && agent.conversationId) {
+          const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+          setAgentTasks(tasks
+            .filter((task) => task.conversationId === agent.conversationId)
+            .sort((left, right) => left.createdAt - right.createdAt));
+        } else if (!taskId) {
+          setDraft((current) => current || value);
+        }
+      } else {
+        const accepted = await onSend(message, selectedModel, selectedFolderContext?.scopeId ?? null);
+        if (!accepted) {
+          setDraft((current) => current || value);
+        } else if (agent.conversationId && agent.runtimeReady) {
+          // Ask mode can be routed into Agent execution by the native intent
+          // router, so refresh the timeline after every accepted Chat request.
+          const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+          setAgentTasks(tasks
+            .filter((task) => task.conversationId === agent.conversationId)
+            .sort((left, right) => left.createdAt - right.createdAt));
+        }
+      }
     } catch {
       setDraft((current) => current || value);
       onToast("The message could not be sent. Your draft has been kept.");
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function stopAndRefreshAgentWork() {
+    const conversationId = agent.conversationId;
+    try {
+      await onStop();
+    } catch (error) {
+      onToast("Could not finish stopping Chat or Agent work: " + String(error));
+    }
+    if (!conversationId || !agent.runtimeReady) return;
+    try {
+      const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+      // Do not let a delayed refresh from the previous conversation overwrite
+      // the timeline after the user has switched conversations.
+      if (conversationIdRef.current !== conversationId) return;
+      setAgentTasks(tasks
+        .filter((task) => task.conversationId === conversationId)
+        .sort((left, right) => left.createdAt - right.createdAt));
+    } catch (error) {
+      onToast("Could not refresh Agent activity after Stop: " + String(error));
     }
   }
 
@@ -330,7 +617,8 @@ export default function ChatWorkspace({
                 && !isStreaming;
 
               return (
-              <article key={message.id} className={`message-row ${message.role}`}>
+              <Fragment key={message.id}>
+              <article className={`message-row ${message.role}`}>
                 <div className={`message-avatar ${message.role}`}>
                   {message.role === "user" ? "B" : <Sparkles size={15} />}
                 </div>
@@ -355,10 +643,48 @@ export default function ChatWorkspace({
                   )}
                 </div>
               </article>
+              {agentTaskIdsByMessage.get(message.id)?.map((taskId) => (
+                <div className="agent-chat-message-activity" key={taskId} role="region" aria-label="Agent activity for this message">
+                  <AgentChatPanel
+                    taskId={taskId}
+                    projectRootPath={projectRootPath}
+                    runtimeReady={agent.runtimeReady}
+                    models={models}
+                    selectedModel={selectedModel}
+                    disabled={agent.disabled || isStreaming || isSubmitting}
+                    onToast={onToast}
+                    onFollowUp={() => {
+                        setDraft((current) => current.trim() || "Continue the work from the previous Agent task. Review its recorded steps and results, then proceed with the next unfinished work without repeating completed actions.");
+                        onModeChange("Agent");
+                        requestAnimationFrame(() => textareaRef.current?.focus());
+                      }}
+                  />
+                </div>
+              ))}
+              </Fragment>
               );
             })}
           </div>
         )}
+        {agentTasks.some((task) => !attachedAgentTaskIds.has(task.id)) && <div className="agent-chat-timeline" role="region" aria-label="Earlier Agent activity">
+          {agentTasks.filter((task) => !attachedAgentTaskIds.has(task.id)).map((task) => (
+            <AgentChatPanel
+              key={task.id}
+              taskId={task.id}
+              projectRootPath={projectRootPath}
+              runtimeReady={agent.runtimeReady}
+              models={models}
+              selectedModel={selectedModel}
+              disabled={agent.disabled || isStreaming || isSubmitting}
+              onToast={onToast}
+              onFollowUp={() => {
+                setDraft((current) => current.trim() || "Continue the work from the previous Agent task. Review its recorded steps and results, then proceed with the next unfinished work without repeating completed actions.");
+                onModeChange("Agent");
+                requestAnimationFrame(() => textareaRef.current?.focus());
+              }}
+            />
+          ))}
+        </div>}
         </div>
         {showScrollToLatest && (
           <button
@@ -373,9 +699,35 @@ export default function ChatWorkspace({
           </button>
         )}
       </div>
-
       <div className="composer-zone">
         <form className="composer" onSubmit={(event) => void submit(event)}>
+          {(selectedFolderContext || contextApps.some((app) => app.enabled) || contextSkills.some((skill) => skill.enabled && skill.trusted)) && (
+            <div className="composer-attachments composer-context-chips" role="group" aria-label="Active context">
+              <div className="composer-attachment-chip-list">
+                {selectedFolderContext && (
+                  <div className="composer-attachment-chip" key="folder-context">
+                    <span className="composer-attachment-chip-icon" aria-hidden="true"><FolderOpen size={13} /></span>
+                    <span className="composer-attachment-chip-copy"><strong title={selectedFolderContext.path}>{selectedFolderContext.folderName}</strong><small>Authorized folder scope · {selectedFolderContext.writeAccess ? "Read / Write" : "Read only"}</small><label className="composer-folder-write-toggle"><input type="checkbox" checked={selectedFolderContext.writeAccess} onChange={(event) => void updateSelectedFolderScopeWriteAccess(event.target.checked)} /> Allow file changes</label></span>
+                    <button type="button" aria-label="Remove folder context" onClick={() => setSelectedFolderContext(null)}><X size={14} aria-hidden="true" /></button>
+                  </div>
+                )}
+                {contextApps.filter((app) => app.enabled).map((app) => (
+                  <div className="composer-attachment-chip" key={`app-${app.id}`}>
+                    <span className="composer-attachment-chip-icon" aria-hidden="true"><ShieldCheck size={13} /></span>
+                    <span className="composer-attachment-chip-copy"><strong>{app.name}</strong><small>App available to Agent</small></span>
+                    <button type="button" aria-label={`Disable ${app.name}`} onClick={() => void toggleContextApp(app)} disabled={contextMutationId !== null}><X size={14} aria-hidden="true" /></button>
+                  </div>
+                ))}
+                {contextSkills.filter((skill) => skill.enabled && skill.trusted).map((skill) => (
+                  <div className="composer-attachment-chip" key={`skill-${skill.id}`}>
+                    <span className="composer-attachment-chip-icon" aria-hidden="true"><Puzzle size={13} /></span>
+                    <span className="composer-attachment-chip-copy"><strong>{skill.name}</strong><small>Skill available to Agent</small></span>
+                    <button type="button" aria-label={`Disable ${skill.name}`} onClick={() => void toggleContextSkill(skill)} disabled={contextMutationId !== null}><X size={14} aria-hidden="true" /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {promptAttachments.length > 0 && (
             <div className="composer-attachments" role="group" aria-label="Files added to prompt">
               <div className="composer-attachment-chip-list">
@@ -399,8 +751,9 @@ export default function ChatWorkspace({
             ref={textareaRef}
             value={draft}
             rows={1}
-            placeholder="Message Xyloraq..."
+            placeholder={conversationReadOnly ? "This conversation is read-only" : "Message Xyloraq..."}
             aria-label="Message Xyloraq"
+            disabled={conversationReadOnly || isStreaming || isSubmitting}
             onChange={(event) => {
               setDraft(event.target.value);
             }}
@@ -413,12 +766,12 @@ export default function ChatWorkspace({
                   ref={actionMenuButtonRef}
                   type="button"
                   className={`composer-icon-button ${actionMenuOpen ? "selector-open" : ""}`}
-                  aria-label="Open workspace actions"
+                  aria-label="Add to chat"
                   aria-haspopup="menu"
                   aria-expanded={actionMenuOpen}
-                  aria-controls="xyloraq-workspace-action-menu"
-                  title={isImportingAttachments ? "Adding files to prompt…" : "Import local files or open a workspace tool"}
-                  disabled={isImportingAttachments}
+                  aria-controls="xyloraq-add-to-chat-menu"
+                  title={isImportingAttachments ? "Adding files to prompt…" : "Add files, Library context or connected apps"}
+                  disabled={isImportingAttachments || conversationReadOnly}
                   onClick={() => {
                     setActionMenuOpen((open) => !open);
                     setModelMenuOpen(false);
@@ -430,10 +783,10 @@ export default function ChatWorkspace({
                 {actionMenuOpen && (
                   <div
                     ref={actionMenuRef}
-                    id="xyloraq-workspace-action-menu"
+                    id="xyloraq-add-to-chat-menu"
                     className="popover-menu composer-action-menu"
                     role="menu"
-                    aria-label="Workspace actions"
+                    aria-label="Add to chat"
                     onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
                       if (event.key === "Escape") {
                         event.preventDefault();
@@ -453,52 +806,95 @@ export default function ChatWorkspace({
                       items[nextIndex]?.focus();
                     }}
                   >
-                    <div className="popover-heading" role="presentation">Workspace actions</div>
+                    <div className="popover-heading" role="presentation">Add to chat</div>
                     <div className="composer-action-group" role="group" aria-label="Files and context">
                       <div className="model-list-heading" role="presentation">FILES &amp; CONTEXT</div>
                       <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" disabled={isImportingAttachments} onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); void onAttach(); }}>
                         <span className="option-icon">{isImportingAttachments ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}</span>
                         <span><strong>{isImportingAttachments ? "Adding selected files…" : "Add files to prompt"}</strong><small>Choose text or source files; supported files are saved to Library and added as removable chips</small></span>
                       </button>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("library"); }}>
+                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => void chooseFolderContext()}>
+                        <span className="option-icon"><FolderOpen size={15} /></span>
+                        <span><strong>Add folder context</strong><small>Choose a folder path to include with your next message</small></span>
+                      </button>
+                      <button type="button" role="menuitem" tabIndex={-1} className={`popover-option composer-action-option ${libraryPickerOpen ? "selected" : ""}`} aria-expanded={libraryPickerOpen} onClick={() => { setLibraryPickerOpen((open) => !open); setLibrarySearch(""); }}>
                         <span className="option-icon"><Layers size={15} /></span>
-                        <span><strong>Browse Library</strong><small>Review saved local file references</small></span>
+                        <span><strong>Browse Library</strong><small>Add an existing local file to this message</small></span>
+                        <ChevronDown size={13} />
                       </button>
+                      {libraryPickerOpen && (
+                        <div className="composer-library-picker" role="group" aria-label="Choose a Library file">
+                          <input className="model-search-input" value={librarySearch} onChange={(event) => setLibrarySearch(event.target.value)} placeholder="Search saved files..." aria-label="Search Library files" />
+                          <div className="composer-library-picker-list">
+                            {filteredLibraryAttachments.length > 0 ? filteredLibraryAttachments.map((attachment) => (
+                              <button type="button" className="composer-library-file" key={attachment.id} disabled={addingLibraryAttachmentId !== null} onClick={() => void addLibraryAttachment(attachment.id)}>
+                                <span className="option-icon"><Layers size={14} /></span>
+                                <span><strong>{attachment.displayName}</strong><small>{(attachment.sizeBytes / 1024).toFixed(1)} KB · {attachment.extension || "file"}</small></span>
+                                {addingLibraryAttachmentId === attachment.id ? <LoaderCircle size={14} className="spin" /> : <Plus size={14} />}
+                              </button>
+                            )) : (
+                              <div className="composer-library-empty">
+                                <span>{libraryAttachments.length ? "No matching files." : "Your Library is empty."}</span>
+                                {!libraryAttachments.length && <button type="button" onClick={() => { setActionMenuOpen(false); void onAttach(); }}>Import files</button>}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="composer-action-group" role="group" aria-label="Workspace">
-                      <div className="model-list-heading" role="presentation">WORKSPACE</div>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("projects"); }}>
-                        <span className="option-icon"><Layers size={15} /></span>
-                        <span><strong>Projects</strong><small>Open registered project workspaces</small></span>
+                    <div className="composer-action-group" role="group" aria-label="Apps and skills">
+                      <div className="model-list-heading" role="presentation">APPS &amp; SKILLS</div>
+                      <button type="button" role="menuitem" tabIndex={-1} className={`popover-option composer-action-option ${contextPickerOpen ? "selected" : ""}`} aria-expanded={contextPickerOpen} onClick={() => void openContextPicker("apps")}>
+                        <span className="option-icon"><Puzzle size={15} /></span>
+                        <span><strong>Choose apps &amp; Skills</strong><small>Enable trusted integrations and Agent Skills in this workspace</small></span>
+                        <ChevronDown size={13} />
                       </button>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("tasks"); }}>
-                        <span className="option-icon"><Workflow size={15} /></span>
-                        <span><strong>Tasks</strong><small>Review plans and approval-gated agent tasks</small></span>
-                      </button>
-                    </div>
-                    <div className="composer-action-group" role="group" aria-label="Tools and providers">
-                      <div className="model-list-heading" role="presentation">TOOLS &amp; PROVIDERS</div>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("terminal"); }}>
-                        <span className="option-icon"><Terminal size={15} /></span>
-                        <span><strong>Terminal</strong><small>Open the bounded local terminal</small></span>
-                      </button>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("computer"); }}>
-                        <span className="option-icon"><Zap size={15} /></span>
-                        <span><strong>Computer Control</strong><small>Open the user-operated desktop control panel</small></span>
-                      </button>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("plugins"); }}>
-                        <span className="option-icon"><ShieldCheck size={15} /></span>
-                        <span><strong>Integrations &amp; Skills</strong><small>Manage configured MCP servers and local Skills</small></span>
-                      </button>
-                      <button type="button" role="menuitem" tabIndex={-1} className="popover-option composer-action-option" onClick={() => { setActionMenuOpen(false); actionMenuButtonRef.current?.focus(); onNavigate("accounts"); }}>
-                        <span className="option-icon"><Bot size={15} /></span>
-                        <span><strong>AI providers</strong><small>Manage connected provider accounts and models</small></span>
-                      </button>
+                      {contextPickerOpen && (
+                        <div className="composer-library-picker" role="group" aria-label="Choose apps or skills">
+                          <div className="composer-action-tabs">
+                            <button type="button" className={contextPickerTab === "apps" ? "selected" : ""} onClick={() => setContextPickerTab("apps")}>Apps</button>
+                            <button type="button" className={contextPickerTab === "skills" ? "selected" : ""} onClick={() => setContextPickerTab("skills")}>Skills</button>
+                          </div>
+                          {contextLoading ? <div className="composer-library-empty"><LoaderCircle size={14} className="spin" /> Loading…</div> : contextPickerTab === "apps" ? (
+                            <div className="composer-library-picker-list">
+                              {contextApps.length ? contextApps.map((app) => (
+                                <button type="button" className="composer-library-file" key={app.id} disabled={contextMutationId !== null} onClick={() => void toggleContextApp(app)}>
+                                  <span className="option-icon"><ShieldCheck size={14} /></span>
+                                  <span><strong>{app.name}</strong><small>{app.connected ? `${app.toolCount} tools · connected` : "Not connected"} · {app.trusted ? "trusted" : "not trusted"}</small></span>
+                                  <span className={app.enabled ? "context-state-on" : "context-state-off"}>{app.enabled ? "On" : "Off"}</span>
+                                </button>
+                              )) : <div className="composer-library-empty">No apps configured. <button type="button" onClick={() => { setActionMenuOpen(false); onNavigate("plugins"); }}>Open Apps &amp; Skills</button></div>}
+                            </div>
+                          ) : (
+                            <div className="composer-library-picker-list">
+                              {contextSkills.length ? contextSkills.map((skill) => (
+                                <button type="button" className="composer-library-file" key={skill.id} disabled={contextMutationId !== null} onClick={() => void toggleContextSkill(skill)}>
+                                  <span className="option-icon"><Puzzle size={14} /></span>
+                                  <span><strong>{skill.name}</strong><small>{skill.scope} · {skill.trusted ? "trusted" : "needs review"}</small></span>
+                                  <span className={skill.enabled ? "context-state-on" : "context-state-off"}>{skill.enabled ? "On" : "Off"}</span>
+                                </button>
+                              )) : <div className="composer-library-empty">No skills found. <button type="button" onClick={() => { setActionMenuOpen(false); onNavigate("plugins"); }}>Manage skills</button></div>}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
               </div>
               <span className="toolbar-divider" />
+
+              <button
+                type="button"
+                className="selector-button project-context-button"
+                aria-label={`Project context: ${projectName ?? "No project selected"}`}
+                title={projectName ? `Project context · ${projectName}` : "Choose a project to enable Agent workspace tools"}
+                onClick={() => onNavigate("projects")}
+              >
+                <Layers size={13} />
+                <span>{projectName ?? "Select project"}</span>
+                <ChevronDown size={12} />
+              </button>
 
               <div className="popover-anchor">
                 <button
@@ -576,7 +972,7 @@ export default function ChatWorkspace({
                     id="xyloraq-mode-menu"
                     className="popover-menu mode-menu"
                     role="menu"
-                    aria-label="Work mode and Tasks navigation"
+                    aria-label="Work mode"
                     onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
                       if (event.key === "Escape") {
                         event.preventDefault();
@@ -596,21 +992,16 @@ export default function ChatWorkspace({
                       items[nextIndex]?.focus();
                     }}
                   >
-                    <div className="popover-heading" role="presentation">Work mode &amp; Tasks</div>
+                    <div className="popover-heading" role="presentation">Work mode</div>
                     {modes.map((item) => (
                       <button
                         key={item.name}
                         type="button"
                         role="menuitem"
                         tabIndex={-1}
-                        disabled={!item.available && !item.actionPage}
-                        className={`popover-option ${mode === item.name ? "selected" : ""} ${!item.available && !item.actionPage ? "disabled-option" : ""} ${item.actionPage ? "navigation-option" : ""}`}
+                        disabled={!item.available}
+                        className={`popover-option ${mode === item.name ? "selected" : ""} ${!item.available ? "disabled-option" : ""}`}
                         onClick={() => {
-                          if (item.actionPage) {
-                            onNavigate(item.actionPage);
-                            setModeMenuOpen(false);
-                            return;
-                          }
                           if (item.available) onModeChange(item.name);
                           setModeMenuOpen(false);
                           modeSelectorRef.current?.focus();
@@ -618,23 +1009,23 @@ export default function ChatWorkspace({
                       >
                         <span className="mode-option-icon">{item.name === "Ask" ? <Bot size={15} /> : item.name === "Plan" ? <Layers size={15} /> : item.name === "Agent" ? <Zap size={15} /> : <Workflow size={15} />}</span>
                         <span><strong>{item.name}</strong><small>{item.description}</small></span>
-                        {item.available ? mode === item.name && <span className="option-check">✓</span> : item.actionPage ? <span className="planned-tag">Open Tasks</span> : <span className="planned-tag">Planned</span>}
+                        {item.available ? mode === item.name && <span className="option-check">✓</span> : <span className="planned-tag">Planned</span>}
                       </button>
                     ))}
-                    <div className="mode-safety-note"><ShieldCheck size={14} /> Ask sends chat messages. Plan and Agent open Tasks.</div>
+                    <div className="mode-safety-note"><ShieldCheck size={14} /> Agent mode submits the composer message to the native task runtime; Plan and Goal remain unavailable until their own flows are implemented.</div>
                   </div>
                 )}
               </div>
             </div>
 
             <div className="composer-tools-right">
-              <span className="composer-hint">Enter to send · Shift + Enter for new line</span>
-              {isStreaming ? (
-                <button type="button" className="send-button stop-send-button" onClick={onStop} aria-label="Stop response" title="Stop response">
+              <span className="composer-hint">{conversationReadOnly ? (readOnlyReason ?? "Read-only conversation") : "Enter to send · Shift + Enter for new line"}</span>
+              {isStreaming || hasActiveAgentTask ? (
+                <button type="button" className="send-button stop-send-button" onClick={() => void stopAndRefreshAgentWork()} aria-label="Stop response and Agent work" title="Stop response and Agent work">
                   <Square size={13} fill="currentColor" />
                 </button>
               ) : (
-                <button type="submit" className="send-button" disabled={!draft.trim() || !selectedModel || isSubmitting} aria-label="Send message" title={selectedModel ? "Send message" : "Select a model first"}>
+                <button type="submit" className="send-button" disabled={conversationReadOnly || !draft.trim() || !selectedModel || isSubmitting} aria-label="Send message" title={selectedModel ? "Send message" : "Select a model first"}>
                   <ArrowUp size={18} strokeWidth={2.3} />
                 </button>
               )}

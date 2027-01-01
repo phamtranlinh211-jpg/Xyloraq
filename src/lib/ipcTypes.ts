@@ -6,6 +6,30 @@ export interface ComputerStatus {
   generation: number;
 }
 
+export interface MouseRuntimeSnapshot {
+  running: boolean;
+  queueCapacity: number;
+  queued: number;
+  active: number;
+  completed: number;
+  rejected: number;
+  cancelled: number;
+  queuedJobIds: number[];
+  activeJobId: number | null;
+  lastCompletedJobId: number | null;
+  lastSubmittedJobId: number | null;
+}
+
+export interface DisplayMonitor {
+  id: string;
+  name: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  primary: boolean;
+}
+
 export interface ScreenCapture {
   dataUrl: string;
   width: number;
@@ -14,12 +38,14 @@ export interface ScreenCapture {
   originY: number;
   capturedAt: number;
   format: string;
+  monitors: DisplayMonitor[];
 }
 
 export interface UiElementSummary {
   depth: number;
   name: string;
   controlType: string;
+  automationControlType?: string;
   className: string;
   automationId: string;
   left: number;
@@ -44,6 +70,12 @@ export interface ComputerPreparedAction {
   summary: string;
   preview: string | null;
   expiresAt: number;
+}
+
+export interface DesktopObservation {
+  capturedAt: number;
+  screen: ScreenCapture;
+  uiTree: UiTreeSnapshot;
 }
 
 export interface ComputerActionResult {
@@ -153,6 +185,15 @@ export interface TerminalEvent {
   dataBase64: string | null;
   message: string | null;
   exitCode: number | null;
+  sequenceStart: number | null;
+}
+
+export interface TerminalOutputSnapshot {
+  sessionId: string;
+  fromSequence: number;
+  throughSequence: number;
+  dataBase64: string;
+  truncated: boolean;
 }
 
 export interface CreateTerminalRequest {

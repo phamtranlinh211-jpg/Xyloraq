@@ -3,10 +3,14 @@ name: Windows build
 permissions:
   contents: read
 
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/agent-file-operations]
     tags: ["v*"]
   pull_request:
     branches: [main]
@@ -64,8 +68,8 @@ jobs:
 
       # Verify committed source and dependency locks before native build steps.
       # Rust and npm commands below consume those reviewed locks in locked mode.
-      - name: Verify v1.0.0 source gates before dependency bootstrap
-        run: npm run verify:v1-source
+      - name: Verify v1.0.0 source configuration and dependency locks before bootstrap
+        run: node scripts/verify-v1-source.mjs --configuration-only
       - name: Test v1.0.0 source verifier
         run: npm run test:v1-source
 
@@ -87,6 +91,12 @@ jobs:
         run: npm run check:ui-consistency
       - name: Test UI/source consistency rules
         run: npm run test:ui-consistency
+      - name: Check conversation management source contracts
+        run: npm run check:conversation-management
+      - name: Test conversation management safety invariants
+        run: npm run test:conversation-management
+      - name: Check desktop E2E JavaScript syntax
+        run: npm run check:e2e-syntax
       - name: Check provider credential rollback flow
         run: npm run check:provider-credential-flow
       - name: Test provider credential rollback guards
@@ -104,6 +114,14 @@ jobs:
         run: npm run check:tool-gateway
       - name: Test Unified Tool Gateway safety invariants
         run: npm run test:tool-gateway
+      - name: Check Computer Control security and isolation
+        run: npm run check:computer-security
+      - name: Test Computer Control security mutation fixtures
+        run: npm run test:computer-security
+      - name: Check Agent and Computer Control integration
+        run: npm run check:agent-computer-integration
+      - name: Test Agent and Computer Control integration fixtures
+        run: npm run test:agent-computer-integration
       - name: Check Agent Skills Runtime
         run: npm run check:skill-runtime
       - name: Test Agent Skills Runtime safety invariants
@@ -116,6 +134,14 @@ jobs:
         run: npm run check:agent-evaluations
       - name: Test Agent policy evaluation source guards
         run: npm run test:agent-evaluations
+      - name: Check P7 browser, remote MCP, and plugin ecosystem
+        run: npm run check:p7-ecosystem
+      - name: Test P7 ecosystem safety fixtures
+        run: npm run test:p7-ecosystem
+      - name: Check P8 automation, inbox, and task memory
+        run: npm run check:p8-automation
+      - name: Test P8 automation safety fixtures
+        run: npm run test:p8-automation
 
       - name: Check end-user installer configuration
         run: npm run check:windows-installer
@@ -149,6 +175,9 @@ jobs:
 
       - name: Run Rust unit and integration tests
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
+
+      - name: Verify dependency lockfiles in locked mode
+        run: npm run check:lockfiles
 
       - name: Run Rust Clippy
         run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets

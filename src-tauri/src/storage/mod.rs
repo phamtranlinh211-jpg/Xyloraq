@@ -18,7 +18,7 @@ use sqlx::{
 use tokio::sync::OnceCell;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
-const LATEST_SCHEMA_VERSION: i64 = 9;
+const LATEST_SCHEMA_VERSION: i64 = 21;
 const MAX_DATABASE_BACKUP_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize)]
@@ -112,6 +112,7 @@ impl DatabaseState {
                 // to any command. This closes the window where another UI action
                 // could observe stale approvals before the frontend startup hook.
                 let recovery_report = crate::agent::recover_agent_runtime_pool(&pool).await?;
+                let _ = crate::automation::recover_automation_runtime_pool(&pool).await?;
                 let mut stored_report = self
                     .startup_recovery_report
                     .lock()
@@ -401,6 +402,210 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
             "agent_skill_activations",
             "agent_skill_reference_loads",
         ],
+        10 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+        ],
+        11..=14 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+            "workspace_scopes",
+        ],
+        15 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+            "workspace_scopes",
+            "agent_task_dependencies",
+        ],
+        16 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+            "workspace_scopes",
+            "agent_task_dependencies",
+            "agent_task_shared_budgets",
+            "agent_task_budget_reservations",
+        ],
+        17 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+            "workspace_scopes",
+            "agent_task_dependencies",
+            "agent_task_shared_budgets",
+            "agent_task_budget_reservations",
+            "agent_task_summaries",
+        ],
+        18 | 19 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+            "workspace_scopes",
+            "agent_task_dependencies",
+            "agent_task_shared_budgets",
+            "agent_task_budget_reservations",
+            "agent_task_summaries",
+            "agent_task_aux_budget_reservations",
+        ],
+        20 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+            "workspace_scopes",
+            "agent_task_dependencies",
+            "agent_task_shared_budgets",
+            "agent_task_budget_reservations",
+            "agent_task_summaries",
+            "agent_task_aux_budget_reservations",
+            "mcp_remote_endpoints",
+            "browser_sessions",
+            "browser_navigations",
+            "skill_assets",
+            "plugin_manifests",
+        ],
+        21 => &[
+            "projects",
+            "conversations",
+            "messages",
+            "attachments",
+            "task_checkpoints",
+            "project_permissions",
+            "agent_tasks",
+            "agent_steps",
+            "tool_executions",
+            "tool_approvals",
+            "provider_accounts",
+            "mcp_servers",
+            "mcp_tools",
+            "mcp_tool_approvals",
+            "skills",
+            "agent_runs",
+            "agent_skill_activations",
+            "agent_skill_reference_loads",
+            "workspace_scopes",
+            "agent_task_dependencies",
+            "agent_task_shared_budgets",
+            "agent_task_budget_reservations",
+            "agent_task_summaries",
+            "agent_task_aux_budget_reservations",
+            "mcp_remote_endpoints",
+            "browser_sessions",
+            "browser_navigations",
+            "skill_assets",
+            "plugin_manifests",
+            "agent_automations",
+            "agent_automation_runs",
+            "agent_task_memory",
+            "agent_notifications",
+        ],
         _ => return Err("The backup uses an unsupported Xyloraq schema version.".to_string()),
     };
 
@@ -415,6 +620,56 @@ pub async fn inspect_database_file(path: &Path) -> Result<DatabaseIntegrityRepor
         if exists != 1 {
             let _ = connection.close().await;
             return Err(format!("The backup is missing required table '{table}'."));
+        }
+    }
+
+    if schema_version >= 11 {
+        let task_columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('agent_tasks')")
+                .fetch_all(&mut connection)
+                .await
+                .map_err(|error| format!("Could not verify Agent task scope schema: {error}"))?;
+        if !task_columns.iter().any(|name| name == "workspace_scope_id") {
+            let _ = connection.close().await;
+            return Err(
+                "The schema 11 backup is missing agent_tasks.workspace_scope_id.".to_string(),
+            );
+        }
+        let scope_columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('workspace_scopes')")
+                .fetch_all(&mut connection)
+                .await
+                .map_err(|error| format!("Could not verify workspace scope schema: {error}"))?;
+        for column in [
+            "id",
+            "project_id",
+            "canonical_path",
+            "read_access",
+            "write_access",
+            "revoked_at",
+        ] {
+            if !scope_columns.iter().any(|name| name == column) {
+                let _ = connection.close().await;
+                return Err(format!(
+                    "The schema 11 backup is missing workspace_scopes.{column}."
+                ));
+            }
+        }
+    }
+
+    if schema_version >= 10 {
+        let conversation_columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('conversations')")
+                .fetch_all(&mut connection)
+                .await
+                .map_err(|error| format!("Could not verify conversation schema: {error}"))?;
+        for column in ["pinned_at", "archived_at", "locked_at"] {
+            if !conversation_columns.iter().any(|name| name == column) {
+                let _ = connection.close().await;
+                return Err(format!(
+                    "The schema 10 backup is missing conversation column '{column}'."
+                ));
+            }
         }
     }
 
@@ -1316,6 +1571,31 @@ mod tests {
         assert!(tables.iter().any(|name| name == "messages"));
         assert!(tables.iter().any(|name| name == "attachments"));
         assert!(tables.iter().any(|name| name == "task_checkpoints"));
+
+        let conversation_columns: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('conversations')")
+                .fetch_all(pool)
+                .await
+                .expect("conversation columns should be readable");
+        for column in ["pinned_at", "archived_at", "locked_at"] {
+            assert!(
+                conversation_columns.iter().any(|name| name == column),
+                "conversation migration should add the {column} column"
+            );
+        }
+
+        let management_indexes: Vec<String> = sqlx::query_scalar(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_conversations_%' ORDER BY name",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("conversation management indexes should be readable");
+        assert!(management_indexes
+            .iter()
+            .any(|name| name == "idx_conversations_pinned"));
+        assert!(management_indexes
+            .iter()
+            .any(|name| name == "idx_conversations_archived"));
         pool.close().await;
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));

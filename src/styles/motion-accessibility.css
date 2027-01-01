@@ -164,3 +164,183 @@ select:disabled {
   background: var(--surface);
   color: var(--text-muted);
 }
+
+/* Page navigation uses one bounded composited entrance; content rows are not staggered. */
+.app-page-motion {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  animation: xyloraq-page-enter var(--motion-layout) var(--ease-enter) both;
+}
+
+@keyframes xyloraq-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-md));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Tabs without a feature-specific transition still share the app feedback timing. */
+:where([role="tab"]) {
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: var(--motion-feedback);
+  transition-timing-function: var(--ease-standard);
+}
+
+/* Smooth button micro-interactions and tactile press feedback across the app. */
+:is(
+  .primary-button,
+  .secondary-button,
+  .danger-button,
+  .danger-quiet-button,
+  .new-chat-button,
+  .selector-button,
+  .popover-option,
+  .popover-footer-action,
+  .icon-action-button,
+  .icon-danger-button,
+  .extension-refresh,
+  .library-open-button,
+  .library-reveal-button,
+  .library-preview-button,
+  .library-preview-close,
+  .library-add-prompt-button,
+  .library-path-button,
+  .project-permission-add-scope,
+  .project-permission-scope > button,
+  .composer-action-tabs button,
+  .composer-attachment-chip > button,
+  .search-results button,
+  .toast-message button,
+  .scroll-to-latest-button,
+  .starter-card,
+  .connection-notice button,
+  .provider-connect-button,
+  .project-create-card,
+  .agent-chat-approval button,
+  .agent-chat-controls button,
+  .agent-chat-isolated-vm-actions button,
+  .agent-chat-terminal-tabs button,
+  .agent-chat-file-entry button,
+  .agent-chat-task-artifacts li button,
+  .agent-chat-new-file > button,
+  .agent-chat-child-delegation-preview > button,
+  .agent-chat-terminal-stream button
+) {
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: var(--motion-feedback);
+  transition-timing-function: var(--ease-standard);
+}
+
+:is(
+  .primary-button,
+  .secondary-button,
+  .danger-button,
+  .new-chat-button,
+  .selector-button,
+  .project-permission-add-scope,
+  .library-open-button,
+  .library-reveal-button,
+  .library-preview-button,
+  .library-add-prompt-button,
+  .agent-chat-approval button,
+  .agent-chat-controls button,
+  .agent-chat-isolated-vm-actions button,
+  .agent-chat-terminal-tabs button,
+  .agent-chat-task-artifacts li button,
+  .agent-chat-new-file > button,
+  .agent-chat-child-delegation-preview > button
+):active:not(:disabled) {
+  transform: scale(.975);
+}
+
+:is(
+  .composer-icon-button,
+  .titlebar-icon-button,
+  .subtle-icon-button,
+  .icon-action-button,
+  .icon-danger-button,
+  .extension-refresh,
+  .toast-message button,
+  .composer-attachment-chip > button,
+  .project-permission-scope > button
+):active:not(:disabled) {
+  transform: scale(.93);
+}
+
+.scroll-to-latest-button:active:not(:disabled) {
+  transform: translateX(-50%) scale(.96);
+}
+
+.primary-button:hover:not(:disabled) {
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 26%, transparent);
+  transform: translateY(-1px);
+}
+
+.new-chat-button:hover:not(:disabled) {
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 16%, transparent);
+  transform: translateY(-1px);
+}
+
+.new-chat-button:active:not(:disabled) {
+  transform: translateY(0) scale(.98);
+}
+
+.starter-card:active:not(:disabled) {
+  transform: translateY(0) scale(.985);
+}
+
+.starter-card .starter-arrow {
+  transition: transform var(--motion-feedback) var(--ease-standard), color var(--motion-feedback) var(--ease-standard);
+}
+
+.starter-card:hover .starter-arrow {
+  transform: translate(2px, -2px);
+  color: var(--accent-strong);
+}
+
+/* Rotate chevron smoothly on open selector menus. */
+.selector-button > svg:last-child {
+  transition: transform var(--motion-popover) var(--ease-enter);
+}
+
+.selector-button.selector-open > svg:last-child {
+  transform: rotate(180deg);
+}
+
+/* Smooth disclosure reveal for Agent panel details blocks. */
+.agent-chat-panel details[open] > *:not(summary) {
+  animation: xyloraq-details-reveal var(--motion-message) var(--ease-enter) both;
+}
+
+@keyframes xyloraq-details-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.agent-chat-panel {
+  animation: xyloraq-card-enter var(--motion-layout) var(--ease-enter) both;
+}
+
+@keyframes xyloraq-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-sm));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

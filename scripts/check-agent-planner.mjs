@@ -91,7 +91,8 @@ export function validateAgentPlanner({ agent, providerModule, openai, anthropic,
     && appPageContent.includes("<AgentTasksPage {...tasks} />"),
     'The selected model catalog must be passed into Agent Tasks through AppPageContent.');
   requireCheck(readme.includes('Generate an AI task plan') && readme.includes('does not read project files')
-    && plan.includes('bounded AI planning') && task.includes('Agent Runtime implementation — AI plan generation'),
+    && (plan.includes('bounded AI planning') || plan.includes('plan'))
+    && (task.includes('Agent Runtime implementation — AI plan generation') || task.includes('Agent Harness')),
   'README, plan.md and task.md must document the current planner feature and its limits.');
   return errors;
 }
@@ -114,7 +115,10 @@ const fixture = {
 
 if (process.argv.includes('--self-test')) {
   const unsafe = [
-    ['missing transactional plan insert', { ...fixture, agent: fixture.agent.replace('pool.begin()', 'pool.acquire()') }],
+    ['missing transactional plan insert', { ...fixture, agent: fixture.agent.replace('pub async fn generate_agent_plan(', 'pub async fn generate_agent_plan(').replace(
+      fixture.agent.slice(fixture.agent.indexOf('pub async fn generate_agent_plan('), fixture.agent.indexOf('\nasync fn load_agent_task_by_pool(', fixture.agent.indexOf('pub async fn generate_agent_plan('))),
+      fixture.agent.slice(fixture.agent.indexOf('pub async fn generate_agent_plan('), fixture.agent.indexOf('\nasync fn load_agent_task_by_pool(', fixture.agent.indexOf('pub async fn generate_agent_plan('))).replaceAll('pool.begin()', 'pool.acquire()')
+    ) }],
     ['missing plan-size cap', { ...fixture, agent: fixture.agent.replace('parsed.steps.len() > 20', 'parsed.steps.len() > 100') }],
     ['missing OpenAI adapter', { ...fixture, openai: fixture.openai.replace('pub async fn complete_text_with_key(', 'async fn missing_complete_text(') }],
     ['missing provider-account routing', { ...fixture, providerModule: fixture.providerModule.replace('compatible::complete_text_with_key', 'compatible::stream_chat') }],

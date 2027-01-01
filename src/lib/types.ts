@@ -5,9 +5,7 @@ export type Page =
   | "plugins"
   | "accounts"
   | "settings"
-  | "tasks"
-  | "computer"
-  | "terminal";
+  | "tasks";
 
 export type WorkMode = "Ask" | "Plan" | "Agent" | "Goal";
 
@@ -127,6 +125,9 @@ export interface ConversationSummary {
   updatedAt: number;
   messageCount: number;
   preview: string | null;
+  pinnedAt: number | null;
+  archivedAt: number | null;
+  lockedAt: number | null;
 }
 
 export interface PersistedMessage extends ChatMessage {

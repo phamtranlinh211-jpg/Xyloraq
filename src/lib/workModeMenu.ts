@@ -1,25 +1,22 @@
-import type { Page, WorkMode } from "./types";
+import type { WorkMode } from "./types";
 
 export interface WorkModeMenuOption {
   name: WorkMode;
   description: string;
   available: boolean;
-  actionPage?: Page;
 }
 
 export const workModeMenuOptions: readonly WorkModeMenuOption[] = [
-  { name: "Ask", description: "Send a normal model conversation", available: true },
+  { name: "Ask", description: "Automatically answer questions or carry out requested work", available: true },
   {
     name: "Plan",
-    description: "Create a persistent task and generate a reviewable plan in Tasks",
+    description: "Planning is being moved into the Chat execution flow.",
     available: false,
-    actionPage: "tasks",
   },
   {
     name: "Agent",
-    description: "Run a bounded, approval-gated Agent task in Tasks",
-    available: false,
-    actionPage: "tasks",
+    description: "Start a new task in this conversation. Continue an existing task from its activity card.",
+    available: true,
   },
   {
     name: "Goal",

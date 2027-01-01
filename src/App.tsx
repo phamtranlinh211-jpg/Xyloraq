@@ -44,8 +44,6 @@ const pageLabels: Record<Page, string> = {
   accounts: "Accounts",
   settings: "Settings",
   tasks: "Tasks",
-  computer: "Computer Control",
-  terminal: "Terminal",
 };
 
 
@@ -111,9 +109,12 @@ export default function App() {
     setProjects,
     conversations,
     setConversations,
+    archivedConversations,
+    setArchivedConversations,
     attachments,
     setAttachments,
     refreshConversations,
+    refreshArchivedConversations,
     refreshProjects,
     refreshAttachments,
   } = useWorkspaceCollections();
@@ -179,7 +180,7 @@ export default function App() {
 
 
 
-  const { chooseProjectFolder, createProject, openProject, openProjectInTerminal } = useProjectActions({
+  const { chooseProjectFolder, createProject, openProject } = useProjectActions({
     activeRequestId,
     openConversation,
     refreshConversations,
@@ -219,13 +220,15 @@ export default function App() {
         showToast(`Agent recovery: ${recovery.interruptedTasks} interrupted tasks, ${recovery.unknownToolOutcomes} uncertain outcomes, ${recovery.unstartedActionsCancelled} unclaimed actions cancelled, ${recovery.pendingApprovalsCancelled} pending approvals cancelled. Review before continuing.`);
       }
 
-      const [projectList, conversationList, attachmentList] = await Promise.all([
+      const [projectList, conversationList, archivedConversationList, attachmentList] = await Promise.all([
         refreshProjects(),
         refreshConversations(),
+        refreshArchivedConversations(),
         refreshAttachments(),
       ]);
       setProjects(projectList);
       setConversations(conversationList);
+      setArchivedConversations(archivedConversationList);
       setAttachments(attachmentList);
 
       const { initialConversation, savedProject } = resolveInitialWorkspaceSelection(projectList, conversationList);
@@ -266,6 +269,7 @@ export default function App() {
     setWorkspaceLoadError,
     setProjects,
     setConversations,
+    setArchivedConversations,
     setAttachments,
     setActiveConversationId,
     setActiveProjectId,
@@ -316,10 +320,238 @@ export default function App() {
     recordUiEvent("new_chat");
     return startNewChat();
   };
-  const handleSendMessage = (message: string, model: string) => {
+
+  const refreshConversationLists = async () => {
+    await Promise.all([refreshConversations(), refreshArchivedConversations()]);
+  };
+
+  const handleRenameConversation = async (conversationId: string, title: string) => {
+    try {
+      await invokeTyped(invoke, "rename_conversation", { conversationId, title });
+      await refreshConversationLists();
+      showToast("Conversation renamed.");
+    } catch (error) {
+      showToast(`Could not rename conversation: ${errorText(error)}`);
+    }
+  };
+
+  const handleTogglePinConversation = async (conversationId: string, pinned: boolean) => {
+    try {
+      await invokeTyped(invoke, "set_conversation_pinned", { conversationId, pinned });
+      await refreshConversationLists();
+      showToast(pinned ? "Conversation pinned." : "Conversation unpinned.");
+    } catch (error) {
+      showToast(`Could not update pin: ${errorText(error)}`);
+    }
+  };
+
+  const handleArchiveConversation = async (conversationId: string, archived: boolean) => {
+    try {
+      await invokeTyped(invoke, "set_conversation_archived", { conversationId, archived });
+      await refreshConversationLists();
+      showToast(archived ? "Conversation archived." : "Conversation restored.");
+    } catch (error) {
+      showToast(`Could not ${archived ? "archive" : "restore"} conversation: ${errorText(error)}`);
+    }
+  };
+
+  const handleToggleConversationLock = async (conversationId: string, locked: boolean) => {
+    try {
+      await invokeTyped(invoke, "set_conversation_locked", { conversationId, locked });
+      await refreshConversationLists();
+      showToast(locked
+        ? "Conversation locked read-only. This does not encrypt or password-protect its contents."
+        : "Conversation unlocked.");
+    } catch (error) {
+      showToast(`Could not ${locked ? "lock" : "unlock"} conversation: ${errorText(error)}`);
+    }
+  };
+
+  const handleMoveConversation = async (conversationId: string, projectId: string | null) => {
+    try {
+      if (activeRequestId && activeConversationId === conversationId) {
+        throw new Error("Stop the active response before moving this conversation.");
+      }
+      await invokeTyped(invoke, "move_conversation_to_project", { conversationId, projectId });
+      await refreshConversationLists();
+      if (activeConversationId === conversationId) await openConversation(conversationId);
+      const destination = projects.find((project) => project.id === projectId)?.name ?? "Personal workspace";
+      showToast(`Conversation moved to ${destination}.`);
+    } catch (error) {
+      showToast(`Could not move conversation: ${errorText(error)}`);
+    }
+  };
+
+  const handleShareConversation = async (conversationId: string) => {
+    try {
+      const exportedPath = await invokeTyped(invoke, "export_conversation_markdown", { conversationId });
+      if (exportedPath) showToast(`Conversation exported to ${exportedPath}`);
+    } catch (error) {
+      showToast(`Could not export conversation: ${errorText(error)}`);
+    }
+  };
+
+  const handleDeleteConversation = async (conversationId: string) => {
+    try {
+      if (activeRequestId && activeConversationId === conversationId) {
+        throw new Error("Stop the active response before deleting this conversation.");
+      }
+      await invokeTyped(invoke, "delete_conversation", { conversationId });
+      await refreshConversationLists();
+      if (activeConversationId === conversationId) await startNewChat();
+      showToast("Conversation deleted.");
+    } catch (error) {
+      showToast(`Could not delete conversation: ${errorText(error)}`);
+    }
+  };
+  const handleAgentSend = async (goal: string, modelKey = selectedModel, workspaceScopeId: string | null = null): Promise<string | null> => {
+    if (runtimeInfo?.nativeRuntime !== true || storageStatus?.ready !== true) {
+      showToast("Agent execution requires the native desktop runtime and ready local storage.");
+      return null;
+    }
+    if (!activeProjectId) {
+      showToast("Create or select a project before using Agent. Agent tools are scoped to a project.");
+      return null;
+    }
+    const model = models.find((item) => item.key === modelKey);
+    if (!model) {
+      showToast("Select a connected model before using Agent.");
+      return null;
+    }
+    let taskId: string | null = null;
+    try {
+      let conversationId = activeConversationId;
+      if (!conversationId) {
+        const conversation = await invokeTyped(invoke, "create_conversation", { projectId: activeProjectId });
+        conversationId = conversation.id;
+        setActiveConversationId(conversationId);
+      }
+      const task = await invokeTyped(invoke, "create_agent_task", {
+        projectId: activeProjectId,
+        conversationId,
+        title: goal.trim().slice(0, 160),
+        goal: goal.trim(),
+        mode: "agent",
+        workspaceScopeId,
+      });
+      taskId = task.id;
+      const selectedProjectRoot = projects.find((project) => project.id === activeProjectId)?.rootPath ?? null;
+      if (selectedProjectRoot && !workspaceScopeId) {
+        const isGitRepository = await invokeTyped(invoke, "git_worktree_is_repository", {
+          repositoryPath: selectedProjectRoot,
+        });
+        if (isGitRepository) {
+          const worktree = await invokeTyped(invoke, "git_worktree_create", {
+            repositoryPath: selectedProjectRoot,
+            taskId: task.id,
+          });
+          try {
+            await invokeTyped(invoke, "bind_agent_task_to_git_worktree", {
+              taskId: task.id,
+              worktreePath: worktree.path,
+            });
+          } catch (bindingError) {
+            // No Agent tool has run yet. Remove only the clean worktree created
+            // in this request; if cleanup cannot be verified, preserve it.
+            await invokeTyped(invoke, "git_worktree_remove", {
+              repositoryPath: selectedProjectRoot,
+              taskId: task.id,
+              force: false,
+            }).catch(() => undefined);
+            throw bindingError;
+          }
+          showToast(`Agent isolated in ${worktree.branch}; its file operations will use the task-owned worktree.`);
+        }
+      }
+      const messageId = `agent-task-${task.id}`;
+      const createdAt = Date.now();
+      await invokeTyped(invoke, "save_message", {
+        input: {
+          id: messageId,
+          conversationId,
+          role: "user",
+          content: goal.trim(),
+          status: "complete",
+          model: modelKey,
+          createdAt,
+        },
+      });
+      setMessages((current) => [...current, {
+        id: messageId, role: "user", content: goal.trim(), createdAt, status: "complete",
+      }]);
+      const conversationList = await refreshConversations();
+      setConversations(conversationList);
+      try {
+        const desktop = await invokeTyped(invoke, "computer_get_status", {});
+        if (desktop.supported && desktop.stopped) {
+          showToast("Desktop control was emergency-stopped. Agent will continue without desktop tools.");
+        } else if (desktop.supported && !desktop.enabled) {
+          await invokeTyped(invoke, "computer_set_enabled", {
+            enabled: true,
+            expectedGeneration: desktop.generation,
+          });
+        }
+        await invokeTyped(invoke, "generate_agent_plan", {
+          taskId, provider: model.provider, accountId: model.accountId, model: model.id,
+        });
+        const run = await invokeTyped(invoke, "start_agent_run", {
+          taskId,
+          provider: model.provider,
+          accountId: model.accountId,
+          model: model.id,
+          maxActions: 10000,
+          maxDurationMs: 0,
+          maxTokens: 0,
+          maxCostMicrousd: 0,
+          promptPricePerToken: model.promptPrice ?? null,
+          completionPricePerToken: model.completionPrice ?? null,
+        });
+        showToast(`Agent started · ${run.maxActions} action limit. Activity will appear in this conversation.`);
+      } catch (error) {
+        showToast("The task was saved, but Agent could not start its plan/run: " + errorText(error));
+      }
+      return taskId;
+    } catch (error) {
+      showToast((taskId ? "The Agent task was created, but " : "Could not create Agent task: ") + errorText(error));
+      return taskId;
+    }
+  };
+  const handleSendMessage = async (message: string, modelKey: string, workspaceScopeId: string | null = null): Promise<boolean> => {
     recordUiEvent("chat_submit");
     const outboundMessage = buildMessageWithPromptAttachments(message, promptAttachments);
-    return sendMessage(outboundMessage, model);
+    const model = models.find((item) => item.key === modelKey);
+    if (!model) {
+      showToast("The selected model is no longer available. Refresh its provider catalog and try again.");
+      return false;
+    }
+
+    const recentContext = messages.slice(-8).map((item) =>
+      `${item.role.toUpperCase()}: ${item.content.slice(0, 1_200)}`
+    ).join("\n\n");
+    const routingContext = [
+      recentContext ? "RECENT CONVERSATION:\n" + recentContext : "",
+      "CURRENT USER REQUEST:\n" + message,
+    ].filter(Boolean).join("\n\n");
+
+    try {
+      const route = await invokeTyped(invoke, "route_chat_intent", {
+        provider: model.provider,
+        accountId: model.accountId,
+        model: model.id,
+        message: routingContext,
+      });
+      if (route === "execute") {
+        const taskId = await handleAgentSend(outboundMessage, modelKey, workspaceScopeId);
+        return taskId !== null;
+      }
+      if (route !== "conversation") {
+        throw new Error("The intent router returned an unsupported route.");
+      }
+      return await sendMessage(outboundMessage, modelKey);
+    } catch (error) {
+      showToast("Could not route this Chat request safely: " + errorText(error));
+      return false;
+    }
   };
   const handleAddLibraryFileToPrompt = async (attachmentId: string) => {
     if (runtimeInfo?.nativeRuntime !== true) {
@@ -399,9 +631,29 @@ export default function App() {
     recordUiEvent("chat_submit");
     return sendMessage(message, selectedModel, assistantMessageId);
   };
-  const handleStopMessage = () => {
+  const handleStopMessage = async () => {
     recordUiEvent("stop_generation");
-    return stopMessage();
+    const errors: string[] = [];
+    if (activeConversationId) {
+      try {
+        const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+        const activeStatuses = new Set(["queued", "planning", "ready", "running", "paused", "awaiting_approval"]);
+        const activeTasks = tasks.filter((task) =>
+          task.conversationId === activeConversationId && activeStatuses.has(task.status)
+        );
+        for (const task of activeTasks) {
+          try {
+            await invokeTyped(invoke, "update_agent_task_action", { taskId: task.id, action: "cancel" });
+          } catch (error) {
+            errors.push(task.title + ": " + errorText(error));
+          }
+        }
+      } catch (error) {
+        errors.push("Could not load Agent tasks: " + errorText(error));
+      }
+    }
+    await stopMessage();
+    if (errors.length) showToast("Some Agent work could not be stopped: " + errors.join(" · "));
   };
   const { handleWindowAction } = useWindowActions({ onToast: showToast });
 
@@ -421,7 +673,6 @@ export default function App() {
     startNewChat: handleStartNewChat,
     setSidebarCollapsed,
     stopMessage: handleStopMessage,
-    openProjectInTerminal,
     returnToPersonalWorkspace,
     navigate: handleNavigate,
     importLibraryFiles: async () => { await importLibraryFiles(); },
@@ -444,13 +695,25 @@ export default function App() {
     conversations,
     actions: searchActions,
   });
-  const activeConversationTitle = conversations.find((item) => item.id === activeConversationId)?.title ?? "New conversation";
+  const activeConversation = conversations.find((item) => item.id === activeConversationId)
+    ?? archivedConversations.find((item) => item.id === activeConversationId)
+    ?? null;
+  const activeConversationTitle = activeConversation?.title ?? "New conversation";
+  const conversationReadOnly = activeConversation?.lockedAt != null || activeConversation?.archivedAt != null;
+  const conversationReadOnlyReason = activeConversation?.archivedAt != null
+    ? "This conversation is archived. Restore it from Archived to continue."
+    : activeConversation?.lockedAt != null
+      ? "This conversation is locked read-only. Unlock it from the sidebar menu to continue."
+      : null;
   const activeProjectName = projects.find((item) => item.id === activeProjectId)?.name ?? null;
 
   const chatPageProps: AppPageContentProps["chat"] = {
     messages,
     conversationTitle: activeConversationTitle,
+    conversationReadOnly,
+    readOnlyReason: conversationReadOnlyReason,
     projectName: activeProjectName,
+    projectRootPath: projects.find((item) => item.id === activeProjectId)?.rootPath ?? null,
     mode,
     motionPreference,
     onModeChange: setMode,
@@ -460,6 +723,8 @@ export default function App() {
     onRemovePromptAttachment: handleRemovePromptAttachment,
     onRetry: handleRetryMessage,
     onAttach: handleImportFilesToPrompt,
+    libraryAttachments: attachments,
+    onAddLibraryFileToPrompt: handleAddLibraryFileToPrompt,
     onNavigate: handleNavigate,
     onToast: showToast,
     runtimeReady: runtimeInfo?.nativeRuntime === true,
@@ -468,10 +733,8 @@ export default function App() {
     onModelChange: setSelectedModel,
     isStreaming: activeRequestId !== null,
     onStop: handleStopMessage,
-  };
-  const computerPageProps: AppPageContentProps["computer"] = {
-    runtimeReady: runtimeInfo?.nativeRuntime === true,
-    onToast: showToast,
+    agent: { projectId: activeProjectId, conversationId: activeConversationId, runtimeReady: runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true, disabled: conversationReadOnly },
+    onAgentSend: (goal, workspaceScopeId) => handleAgentSend(goal, selectedModel, workspaceScopeId ?? null),
   };
   const tasksPageProps: AppPageContentProps["tasks"] = {
     projects,
@@ -548,15 +811,6 @@ export default function App() {
       onCancelDatabaseRestore: cancelDatabaseRestore,
     },
   };
-  const terminalPageProps: AppPageContentProps["terminal"] = {
-    projects,
-    activeProjectId,
-    onSelectProject: openProjectInTerminal,
-    dark,
-    visible: activePage === "terminal",
-    runtimeReady: runtimeInfo?.nativeRuntime === true && storageStatus?.ready === true,
-    onToast: showToast,
-  };
 
   return (
     <div className="app-shell" style={{ "--sidebar-expanded-width": `${sidebarWidth}px` } as CSSProperties}>
@@ -583,6 +837,14 @@ export default function App() {
           activeConversationId={activeConversationId}
           activeProjectId={activeProjectId}
           conversations={conversations}
+          archivedConversations={archivedConversations}
+          onRenameConversation={handleRenameConversation}
+          onTogglePinConversation={handleTogglePinConversation}
+          onArchiveConversation={handleArchiveConversation}
+          onToggleConversationLock={handleToggleConversationLock}
+          onMoveConversation={handleMoveConversation}
+          onShareConversation={handleShareConversation}
+          onDeleteConversation={handleDeleteConversation}
           projects={projects}
           profileMenuOpen={profileMenuOpen}
           profileMenuAnchorRef={profileMenuAnchorRef}
@@ -599,10 +861,8 @@ export default function App() {
         <AppPageContent
           activePage={activePage}
           chat={chatPageProps}
-          computer={computerPageProps}
           tasks={tasksPageProps}
           secondary={secondaryPageProps}
-          terminal={terminalPageProps}
         />
       </div>
 

@@ -95,8 +95,8 @@ const errors = validateSnapshot({
 for (const required of [
   'README.md', 'plan.md', 'task.md', 'SECURITY.md',
   'scripts/check-lockfiles.mjs', 'scripts/check-release-readiness.mjs',
-  'scripts/check-ui-consistency.mjs', 'scripts/check-provider-credential-flow.mjs', 'scripts/check-agent-planner.mjs', 'scripts/check-agent-tool-calling.mjs', 'scripts/check-tool-gateway.mjs', 'scripts/check-skill-runtime.mjs',
-  'scripts/check-skill-reference-runtime.mjs', 'scripts/check-agent-evaluations.mjs', 'tests/agent-evaluation-cases.json', 'scripts/check-github-actions-pinning.mjs', 'scripts/verify-release-artifacts.mjs',
+  'scripts/check-ui-consistency.mjs', 'scripts/check-conversation-management.mjs', 'scripts/check-provider-credential-flow.mjs', 'scripts/check-agent-planner.mjs', 'scripts/check-agent-tool-calling.mjs', 'scripts/check-tool-gateway.mjs', 'scripts/check-skill-runtime.mjs',
+  'scripts/check-skill-reference-runtime.mjs', 'scripts/check-agent-evaluations.mjs', 'scripts/check-computer-security.mjs', 'scripts/check-agent-computer-integration.mjs', 'scripts/check-qemu-isolation.mjs', 'tests/agent-evaluation-cases.json', 'scripts/check-github-actions-pinning.mjs', 'scripts/verify-release-artifacts.mjs',
   'scripts/build-release.ps1', 'scripts/package-windows-installers.ps1', 'scripts/check-windows-installer.mjs',
   'src-tauri/src/diagnostics.rs', '.syft.yaml', 'scripts/finalize-installer-checksums.mjs', 'scripts/check-diagnostics-logging.mjs',
 ]) {
@@ -109,6 +109,20 @@ if (errors.length) {
   process.exit(1);
 }
 
+// The Windows workflow runs every individual source guard below as its own
+// named step. Keep its pre-bootstrap gate fast while retaining the complete
+// verifier for the quality workflow and local release checks.
+if (process.argv.includes('--configuration-only')) {
+  for (const relative of ['package-lock.json', 'src-tauri/Cargo.lock']) {
+    if (!fs.existsSync(path.join(root, relative))) {
+      console.error(`Required dependency lockfile is missing: ${relative}`);
+      process.exit(1);
+    }
+  }
+  console.log('v1.0.0 source configuration and dependency lockfile presence verified.');
+  process.exit(0);
+}
+
 const checks = [
   'check-diagnostics-logging.mjs',
   'check-diagnostics-logging.mjs --self-test',
@@ -116,6 +130,9 @@ const checks = [
   'check-security-config.mjs',
   'check-ui-consistency.mjs',
   'check-ui-consistency.mjs --self-test',
+  'check-conversation-management.mjs',
+  'check-conversation-management.mjs --self-test',
+
   'check-provider-credential-flow.mjs',
   'check-provider-credential-flow.mjs --self-test',
   'check-agent-planner.mjs',
@@ -124,6 +141,12 @@ const checks = [
   'check-agent-tool-calling.mjs --self-test',
   'check-tool-gateway.mjs',
   'check-tool-gateway.mjs --self-test',
+  'check-computer-security.mjs',
+  'check-computer-security.mjs --self-test',
+  'check-agent-computer-integration.mjs',
+  'check-agent-computer-integration.mjs --self-test',
+  'check-qemu-isolation.mjs',
+  'check-qemu-isolation.mjs --self-test',
   'check-skill-runtime.mjs',
   'check-skill-runtime.mjs --self-test',
   'check-skill-reference-runtime.mjs',

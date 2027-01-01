@@ -48,7 +48,7 @@ export function groupToolExecutionsByStep(
 }
 
 
-export type ToolExecutionKind = "file" | "directory" | "search" | "integration" | "tool";
+export type ToolExecutionKind = "file" | "directory" | "search" | "recovery" | "integration" | "tool";
 export type ToolExecutionStatusKey =
   | "awaiting_approval"
   | "approved"
@@ -98,8 +98,9 @@ function formatResultBytes(value: unknown): string | null {
 }
 
 function toolExecutionKind(toolName: string): ToolExecutionKind {
-  if (toolName === "workspace.create_file" || toolName === "workspace.read_file") return "file";
-  if (toolName === "workspace.list_directory") return "directory";
+  if (toolName === "workspace.create_file" || toolName === "workspace.update_file" || toolName === "workspace.read_file") return "file";
+  if (toolName === "workspace.create_directory" || toolName === "workspace.list_directory" || toolName === "workspace.move_entry") return "directory";
+  if (toolName === "workspace.list_trash" || toolName === "workspace.delete_entry" || toolName === "workspace.restore_entry") return "recovery";
   if (toolName === "workspace.search_text") return "search";
   if (toolName === "mcp.call") return "integration";
   return "tool";
@@ -108,7 +109,13 @@ function toolExecutionKind(toolName: string): ToolExecutionKind {
 function toolExecutionTitle(toolName: string): string {
   switch (toolName) {
     case "workspace.create_file": return "Create file";
+    case "workspace.update_file": return "Update file";
     case "workspace.read_file": return "Read file";
+    case "workspace.create_directory": return "Create directory";
+    case "workspace.move_entry": return "Move file or directory";
+    case "workspace.list_trash": return "List recoverable items";
+    case "workspace.delete_entry": return "Move to recovery bin";
+    case "workspace.restore_entry": return "Restore recovery item";
     case "workspace.list_directory": return "List directory";
     case "workspace.search_text": return "Search project";
     case "mcp.call": return "MCP tool call";
@@ -142,6 +149,66 @@ function toolExecutionStatus(status: string): { key: ToolExecutionStatusKey; lab
 }
 
 /**
+ * Build one bounded unified-diff hunk for an approval preview.
+ * Only the first maxChars of each input are considered; truncation is explicit.
+ */
+export function buildWorkspaceTextDiff(
+  relativePath: string,
+  before: string,
+  after: string,
+  maxChars = 12_000,
+): string {
+  if (before === after) return "No text changes are proposed.";
+  const limit = Number.isFinite(maxChars) ? Math.max(256, Math.min(24_000, Math.floor(maxChars))) : 12_000;
+  const beforeTruncated = before.length > limit;
+  const afterTruncated = after.length > limit;
+  const oldSample = before.slice(0, limit);
+  const newSample = after.slice(0, limit);
+  const oldLines = oldSample.length > 0 ? oldSample.split("\n") : [];
+  const newLines = newSample.length > 0 ? newSample.split("\n") : [];
+
+  let prefix = 0;
+  while (
+    prefix < oldLines.length
+    && prefix < newLines.length
+    && oldLines[prefix] === newLines[prefix]
+  ) prefix += 1;
+
+  let suffix = 0;
+  while (
+    suffix < oldLines.length - prefix
+    && suffix < newLines.length - prefix
+    && oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]
+  ) suffix += 1;
+
+  const contextBefore = Math.min(3, prefix);
+  const oldStart = prefix - contextBefore;
+  const newStart = oldStart;
+  const contextAfter = Math.min(3, suffix);
+  const oldChangeEnd = oldLines.length - suffix;
+  const newChangeEnd = newLines.length - suffix;
+  const oldEnd = oldLines.length - suffix + contextAfter;
+  const newEnd = newLines.length - suffix + contextAfter;
+  const oldCount = oldEnd - oldStart;
+  const newCount = newEnd - newStart;
+  const oldRangeStart = oldCount === 0 ? oldStart : oldStart + 1;
+  const newRangeStart = newCount === 0 ? newStart : newStart + 1;
+
+  const diffLines = [
+    `--- a/${relativePath}`,
+    `+++ b/${relativePath}`,
+    `@@ -${oldRangeStart},${oldCount} +${newRangeStart},${newCount} @@`,
+    ...oldLines.slice(oldStart, prefix).map((line) => " " + line),
+    ...oldLines.slice(prefix, oldChangeEnd).map((line) => "-" + line),
+    ...newLines.slice(prefix, newChangeEnd).map((line) => "+" + line),
+    ...oldLines.slice(oldChangeEnd, oldEnd).map((line) => " " + line),
+  ];
+  if (beforeTruncated) diffLines.push("… Current file preview truncated after " + limit + " characters.");
+  if (afterTruncated) diffLines.push("… Proposed file preview truncated after " + limit + " characters.");
+  return diffLines.join("\n");
+}
+
+/**
  * Convert the native SQLite journal record into a truthful, bounded summary.
  * This is presentation only: it never infers success from a result payload or creates actions.
  */
@@ -163,6 +230,66 @@ export function describeToolExecution(execution: ToolExecutionRecord): ToolExecu
       summary = "Created new file · " + path + (bytes ? " · " + bytes : "");
     } else {
       summary = "A file result was recorded. Open details to inspect the native output.";
+    }
+  } else if (result && execution.toolName === "workspace.update_file") {
+    const path = boundedPath(result.relativePath);
+    const bytes = formatResultBytes(result.bytes);
+    const delta = typeof result.deltaBytes === "number" && Number.isFinite(result.deltaBytes)
+      ? result.deltaBytes
+      : null;
+    if (status.key === "succeeded" && result.updated === true && path) {
+      const sizeChange = delta === null ? "" : delta === 0
+        ? " · same size"
+        : " · " + (delta > 0 ? "+" : "") + delta + " bytes";
+      summary = "Updated existing file · " + path + (bytes ? " · " + bytes : "") + sizeChange;
+    } else {
+      summary = "A file-update result was recorded. Open details to inspect the native output.";
+    }
+  } else if (result && execution.toolName === "workspace.delete_entry") {
+    const path = boundedPath(result.originalPath);
+    const kind = result.kind === "file" || result.kind === "directory" ? result.kind : null;
+    const trashId = boundedPath(result.trashId);
+    if (status.key === "succeeded" && result.deleted === true && result.recoverable === true && path && trashId && kind) {
+      summary = `Moved ${kind} to recovery bin · ${path} · ID ${trashId}`;
+    } else {
+      summary = "A recovery-bin move was recorded. Open details to inspect the native output.";
+    }
+  } else if (result && execution.toolName === "workspace.restore_entry") {
+    const path = boundedPath(result.relativePath);
+    const kind = result.kind === "file" || result.kind === "directory" ? result.kind : null;
+    if (status.key === "succeeded" && result.restored === true && result.replacedExistingEntry === false && path && kind) {
+      summary = `Restored ${kind} · ${path}`;
+    } else {
+      summary = "A recovery restore was recorded. Open details to inspect the native output.";
+    }
+  } else if (result && execution.toolName === "workspace.list_trash") {
+    const entries = Array.isArray(result.entries) ? result.entries : null;
+    const validEntries = entries?.filter((entry) =>
+      isJsonObject(entry)
+      && typeof entry.trashId === "string"
+      && typeof entry.originalPath === "string"
+      && (entry.kind === "file" || entry.kind === "directory")
+      && typeof entry.deletedAt === "number"
+      && Number.isFinite(entry.deletedAt),
+    ) ?? [];
+    summary = status.key === "succeeded" && entries && validEntries.length === entries.length
+      ? `${validEntries.length} recoverable ${validEntries.length === 1 ? "item" : "items"} available.`
+      : "A recovery-bin listing was recorded. Open details to inspect the native output.";
+  } else if (result && execution.toolName === "workspace.move_entry") {
+    const sourcePath = boundedPath(result.sourcePath);
+    const destinationPath = boundedPath(result.destinationPath);
+    const kind = result.kind === "file" || result.kind === "directory" ? result.kind : null;
+    if (status.key === "succeeded" && result.moved === true && result.replacedExistingEntry === false && sourcePath && destinationPath && kind) {
+      summary = `Moved ${kind} · ${sourcePath} → ${destinationPath}`;
+    } else {
+      summary = "A move result was recorded. Open details to inspect the native output.";
+    }
+  } else if (result && execution.toolName === "workspace.create_directory") {
+    const path = boundedPath(result.relativePath);
+    if (status.key === "succeeded" && result.created === true && result.kind === "directory" && result.replacedExistingEntry === false && path) {
+      summary = "Created new directory · " + path;
+    } else {
+      summary = "A directory-creation result was recorded. Open details to inspect the native output.";
     }
   } else if (result && execution.toolName === "workspace.read_file") {
     const path = boundedPath(result.relativePath);

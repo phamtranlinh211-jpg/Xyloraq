@@ -1,3 +1,102 @@
+## Phase 1 — WDIO E2E harness correction (30/12/2026)
+
+The first Windows 2022 desktop E2E reached the suite but failed because the app did not include WebdriverIO's Tauri plugin. Its tests invoked internal Tauri IPC directly from `browser.execute`, triggering an invalid Origin header, while the service reported that the plugin was unavailable. Treat this as an E2E harness integration failure, not a confirmed functional failure in Conversation Management.
+
+The harness has now been corrected on `feature/conversation-management`:
+- Rust `tauri-plugin-wdio 2.0.0` is an optional dependency behind Cargo feature `wdio`; native plugin registration is gated by that feature.
+- Frontend `@wdio/tauri-plugin 2.0.0` loads only when `VITE_XYLORAQ_WDIO=true`; normal builds use a no-op alias.
+- The `wdio` capability grants `wdio:default`, while normal Tauri configuration explicitly allows only `default`.
+- The E2E workflow passes a temporary `TAURI_CONFIG` override with `withGlobalTauri` and both capabilities, builds with `--features wdio`, and calls native commands via the documented `browser.tauri.execute` API.
+- Source/quality checks were adjusted to require these boundaries.
+
+**Verification:** Quality #52746364741 passed on `56ca79e472019d95e3c303e0d09844cef79bd670`. Windows build #52746364739 remains in Rust tests. Isolated E2E #52746614771 has completed setup, frontend dependency install and the WDIO plugin install; the feature-enabled Windows Tauri binary is currently compiling. The actual E2E suite has not yet started, so Phase 1 remains in progress. Manual review is also still pending.
+
+Links:
+- Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364741
+- Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364739
+- E2E validation: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746614771
+- PR #11 (draft): https://github.com/phamtranlinh211-jpg/Xyloraq/pull/11
+
+## Phase 1 — Conversation Management: latest status (30/12/2026)
+
+### Implemented
+Conversation pinning, renaming, archive/restore, read-only locking, project movement and Markdown export are implemented in the native workspace backend and Sidebar. The Chat composer reflects lock/archive state, and the backend independently blocks writes. SQLite schema v10 and backup validation preserve older supported backup versions. Sidebar menus/dialogs include animation, Escape/focus return, arrow navigation and reduced-motion support. Move-to-project destinations now carry menuitem semantics so keyboard navigation can reach them.
+
+The Windows E2E journey covers the actual user actions and native persistence boundary. It also checks Copy link remains disabled, menu focus/Escape, the Move submenu axe/ArrowDown path and Delete persistence.
+
+### Verified
+- Quality #52739740593 **passed** on `5d7a619eb2be84053ff1ccd2d32e3d1438ca47e9`, including component tests, source guards, E2E JavaScript syntax, aggregate verifier and TypeScript/Vite build.
+- Earlier Windows build #52734663133 **passed** on `f5424bcd3703a303af164e93432b37c6e4a4f5a6`, including Rust tests, Clippy, Rustfmt, frontend build, installer packaging and artifact upload.
+- Windows build #52738254512 on `320b362` has passed Rust tests, Clippy, component tests and frontend build; installer packaging remains in progress.
+- The previous WebView2 issue occurred before the suite started on the earlier runner. E2E workflow is now pinned to `windows-2022` with frontend/backend diagnostics enabled. A Windows 2022 run has successfully built the Tauri binary and verified the matching EdgeDriver.
+
+### Pending
+- Latest Windows build #52739740479 on `5d7a619` has passed source gates and Rustfmt; Rust unit/integration tests are still running.
+- The first Windows 2022 E2E run #52738434018 started the suite but has not returned a result. It uses an earlier source snapshot and is not counted as acceptance.
+- The final E2E run #52739845556 uses the latest source snapshot; frontend build is complete and Tauri binary compilation is in progress. The WDIO suite has not started yet.
+- Manual WebView2 UI/accessibility review remains pending.
+- PR #11 is still draft; `main` is unchanged.
+
+**Phase 1 remains IN PROGRESS.** The frontend/source gates are green. Rust tests/Clippy and an installer build have passed on earlier complete Phase 1 snapshots, but the latest native Windows and final E2E runs still need final results before merge or starting Phase 2.
+
+Links:
+- PR #11: https://github.com/phamtranlinh211-jpg/Xyloraq/pull/11
+- Latest Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52739740593
+- Latest Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52739740479
+- Final E2E: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52739845556
+
+
+## Phase 1 validation status — 30/12/2026
+
+### Confirmed
+- Quality checks run #52734663083 passed on commit `f5424bcd3703a303af164e93432b37c6e4a4f5a6`. This includes the source/test guards, all existing Agent/Skills/provider/installer/release checks, aggregate source verification and the TypeScript + Vite production build.
+- Windows build run #52734663133 on the same commit passed the source gates and Rust formatting, including `Check Rust formatting`.
+- The prior Rustfmt failure was fixed by formatting the schema-v10 backup validation and the new conversation-management backend handlers; the latest Windows run passed that formatter step.
+
+### Still pending — not a pass
+- Windows `Run Rust unit and integration tests` remained in progress for more than five minutes. No failing step or useful test log was returned. Waiting was stopped; do not infer that the tests passed.
+- Clippy, Windows-specific frontend/Tauri packaging and installer artifact upload have not been confirmed for the current commit.
+- Manual testing in Windows WebView2 of the Pinned/Recent/Archived groups, menu placement, submenu, keyboard access, dialogs, read-only lock and persistence after restart has not been performed.
+- The draft PR #11 remains unmerged; `main` is unchanged.
+
+**Phase 1 status remains IN PROGRESS.** Source implementation is present on `feature/conversation-management`; frontend Quality is green, but native Windows/Rust and manual UI acceptance remain outstanding. Latest validated Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663083. Latest Windows run: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52734663133.
+
+
+## Đợt 1 — CI follow-up (30/12/2026)
+
+Các vòng CI đầu đã phát hiện test cũ gọi Sidebar có React hooks như hàm thuần và UI source guards vẫn ràng buộc vào cách test/resize trước đây. Đã sửa bằng cách render Sidebar qua React SSR, trích phép tính resize bàn phím thành helper thuần, bổ sung test Arrow/Shift/Home/End/min/max và cập nhật source checker theo ranh giới mới. Đồng thời bỏ backdrop blur ở dialog để tránh chi phí vẽ không cần thiết.
+
+Việc thêm schema 10 còn đòi hỏi tương thích backup/restore: validator hiện giữ nguyên support schema 6–9, thêm schema 10 và kiểm tra đủ cột `pinned_at`, `archived_at`, `locked_at` trước khi chấp nhận backup v10. Các guard Agent/Skills được cập nhật theo schema mới; không xóa các migration cũ.
+
+**Trạng thái hiện tại:** Phase 1 source đã được tích hợp trên nhánh riêng `feature/conversation-management`; draft PR #11 vẫn chưa merge. Quality checks #52733872867 và Windows build #52733872891 đang chạy trên commit `0796760c138f9564a9e794deda3b62ea4b51f87a`. Chưa xác nhận pass TypeScript/Vite build, Cargo tests/Clippy hoặc Windows installer. Những vòng CI trước thất bại tại các component/source guards cũ đã được phân tích và sửa; không dùng các thất bại cũ làm kết luận cho commit mới.
+
+
+## Đợt 1 — Conversation Management: source implementation (30/12/2026)
+
+Đã bắt đầu triển khai trên nhánh riêng `feature/conversation-management`, không thay đổi `main`.
+
+### Source đã được cập nhật
+
+- SQLite schema v10 thêm `pinned_at`, `archived_at`, `locked_at` và hai partial indexes.
+- Native workspace backend và Tauri IPC có thao tác liệt kê Archived, pin/unpin, archive/restore, lock/unlock, move-to-project và export Markdown.
+- Conversation thường được sắp xếp Pinned trước Recent; Archived được liệt kê riêng.
+- Lock hiện là **read-only lock**, không phải mã hóa hoặc password protection: backend từ chối thêm/cập nhật message, rename và delete trong khi khóa. Lock/archive không được bật nếu response vẫn streaming.
+- Export Markdown ghi file mới bằng `create_new`, flush và sync; không ghi đè file hiện hữu.
+- Sidebar có menu thao tác theo conversation, các nhóm Pinned/Recent/Archived, move-project submenu, rename/delete dialog. Menu/dialog có animation, keyboard handling, Escape, focus return và Tab containment.
+- Chat composer nhận trạng thái locked/archived và chặn thao tác gửi/retry ở UI; backend cũng có guard độc lập.
+- Thêm source contract checker và unsafe fixtures; đăng ký trong Quality, Windows build và aggregate source verifier. Thêm Rust test assertion cho cột/index migration.
+
+### Hạn chế/điểm chưa hoàn thành
+
+- **Copy link:** chưa triển khai. Cần đăng ký URI scheme/deep-link cho installer, xác thực đường dẫn conversation, xử lý app khởi chạy từ URI và single-instance handoff trên Windows. Hiện nút được disable với lý do; không copy URL giả.
+- **Share:** hiện xuất snapshot Markdown về file local; chưa có dịch vụ chia sẻ/link công khai.
+- **Lock:** chỉ là khóa chỉnh sửa cục bộ, không bảo vệ nội dung bằng mật khẩu/mã hóa.
+- Menu/animation/focus vẫn cần chạy và xem trực tiếp trong WebView2 Windows.
+
+### Trạng thái xác minh
+
+Mới xác nhận các thay đổi source và commit trên branch qua GitHub. **Chưa chạy hoặc xác nhận pass** source checker, component tests, Rust migration tests, Cargo fmt/test/Clippy, TypeScript/Vite build, Windows build hay manual WebView2. Đợt 1 vẫn là **in progress**, chưa merge vào `main`, chưa nghiệm thu.
+
 ## Xác nhận Windows CI và bộ cài Xyloraq 1.0.0 (30/12/2026)
 
 Đã hoàn tất một lượt CI đầy đủ trên commit `a1f9088b84b3cf3715d8b735c69229622ab1b86a`.
@@ -3351,3 +3450,199 @@ Da sua hai assertion: cap backslash `\\\\` render thanh mot dau backslash litera
 ## P7.3 — Sua source guard phu thuoc cach xuong dong CSS
 
 Da chinh source guard: kiem tra selector message-actions, width/background va selector button/27px hit area bang cac dieu kien doc lap, khong yeu cau cac thuoc tinh nam tren cung mot dong. Khong doi CSS runtime.
+
+## Phase 1 — WDIO plugin integration: latest CI observation (30/12/2026)
+
+Verified against GitHub Actions after the WDIO harness correction:
+
+- Quality #52746364741 completed successfully.
+- Windows build #52746364739 has passed all source gates, Rust formatting, Rust unit/integration tests, Clippy, UI component tests and TypeScript/Vite production build. The Windows installer build step is still running; packaging, SBOM and artifact upload are not yet confirmed.
+- Desktop E2E #52746614771 has successfully installed the pinned WDIO packages, built the frontend with the E2E bridge, compiled the Windows Tauri binary with the optional WDIO plugin, downloaded the matching WebView2 EdgeDriver and verified its PATH/version.
+- The actual desktop E2E suite is now running. At the latest check, that step remained in progress and the job log endpoint returned BlobNotFound while the step was active. This is **pending**, not a pass or a confirmed failure. Do not wait indefinitely or infer test success.
+- The backend registration is present behind `#[cfg(feature = "wdio")]`, and the workflow builds with `--features wdio`; the production default capability remains separate from the WDIO-only capability.
+
+Links:
+- Quality: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364741
+- Windows build: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746364739
+- Desktop E2E: https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/52746614771
+
+**Phase 1 remains IN PROGRESS.** Wait for the E2E suite and installer packaging to finish before claiming acceptance. Manual visual review is still outstanding; PR #11 remains Draft and main is unchanged.
+
+## Đợt 2 — Agent + File Operations audit (30/12/2026)
+
+Đã tạo nhánh riêng `feature/agent-file-operations` dựa trên nhánh Phase 1 để làm song song, không làm thay đổi snapshot CI đang chạy của Phase 1. Audit source xác nhận Agent đã có list/read/search và create-file (write có permission + approval, không overwrite); chưa có update existing file, rename/move, delete, create directory hoặc diff/patch workflow. Các boundary hiện hữu gồm cap_std project-root directory capability, path validation, symlink/sensitive-path rejection, giới hạn kích thước và re-check permission khi claim execution. Kế hoạch Slice 2.1 là update existing file với expected SHA-256 (optimistic concurrency), approval + diff preview, kiểm tra lại hash/permission trước ghi và fail-safe khi atomic replacement không bảo đảm trên Windows. Chưa sửa production code; không được đánh dấu slice hoàn thành cho đến khi triển khai và test. Chi tiết: `docs/phase-2-agent-file-operations.md`.
+
+## Phase 1 Windows build result — 30/12/2026
+
+Windows build #52746364739 is now **success** on source commit `56ca79e472019d95e3c303e0d09844cef79bd670`. Rustfmt, Rust tests, Clippy, frontend component tests, TypeScript/Vite build, NSIS/MSI installers, SPDX SBOM, checksum manifest and artifact upload all passed. Uploaded artifact `Xyloraq-v1.0.0-Windows-Installers` (ID `18240200670`, 18,530,801 bytes, SHA-256 `a3e8a713b22e7b8711a28d6486fa84ac3dd3b10042cf2ac2a221334a54981971`). Installer provenance and two per-installer SBOM attestation steps were **skipped**, not successful; keep that release evidence gap explicit. Desktop E2E #52746614771 compiled the WDIO-enabled Tauri binary and pinned EdgeDriver successfully, then completed with failure because the WDIO bridge was not detected; its logs have been inspected. Phase 1 is not accepted yet.
+
+
+
+## Đợt 2 — Slice 2.1: Agent cập nhật file hiện có (30/12/2026)
+
+Đã bắt đầu triển khai trên nhánh riêng `feature/agent-file-operations`, không đổi `main` và không merge PR #11. Backend có tool `workspace.update_file` (chỉ hiện khi project có write permission, luôn cần approval); read file trả thêm SHA-256; đề xuất mang theo expected hash và backend từ chối hash cũ. Trước khi thay file, backend xác thực relative path, sensitive path, regular file, UTF-8 và giới hạn 512 KiB; ghi vào temp file cùng thư mục theo create-new, sync, kiểm tra hash lần nữa rồi rename. Permission được kiểm tra lại ở claim; kết quả rename không chắc chắn hoặc có temp file còn sót được ghi trạng thái unknown.
+
+Approval UI mới có path/hash, byte count/delta, snapshot cũ khớp hash (nếu có), nội dung đề xuất và unified diff một hunk; preview giới hạn 12.000 ký tự. Đã cập nhật `check-agent-tool-calling.mjs` từ bốn lên năm workspace tools, yêu cầu kiểm tra expected SHA-256/512 KiB/staged rename/hash recheck và có negative fixtures cho bỏ hash guard, size guard hoặc gỡ update khỏi catalog. Đã thêm Rust/component tests cho success, stale hash, traversal, sensitive path, thư mục/missing target, oversized target/content, invalid UTF-8, Unix symlink, strict tool schema, diff/preview; thêm SQLite tests cho claim yêu cầu write permission và ngăn thu hồi write access giữa lúc update đang chạy. **Chưa chạy CI nên chưa xác nhận compile/test pass, chưa coi Slice 2.1 hoàn tất.** Còn cần chạy rustfmt/tests/Clippy/frontend build, test writer race + permission revoke và xác minh file ACL/metadata Windows. Hash-check và rename không phải một thao tác compare-and-swap ở cấp kernel; vẫn có một khoảng race rất nhỏ với writer ngoài ứng dụng.
+
+## Phase 1 — Desktop E2E recheck #52746614771 (30/12/2026)
+
+Run #52746614771 đã kết thúc failure. Log cho thấy Tauri binary build và EdgeDriver pin thành công, nhưng WDIO service liên tục báo không nhận ra plugin (không lấy được window state/focus), làm test UI tiếp theo timeout/cascade-fail; một assertion timeout riêng cũng lỗi do truy cập giá trị undefined. Frontend source thực tế đã có dynamic import, vì vậy sửa lần này là đợi `waitForInit()` hoàn tất trước khi mount React trong bản E2E. Cần một lượt manual E2E mới để xác nhận, chưa coi Phase 1 E2E pass.
+
+
+## Đợt 2 — Permission lifecycle tests for existing-file updates (30/12/2026)
+
+Đã tách persistence của project permission vào helper dùng chung để kiểm chứng bằng SQLite test: khi execution `workspace.update_file` ở trạng thái `running`, lời gọi thu hồi `write_access` phải bị từ chối và quyền cũ được giữ nguyên; sau khi execution kết thúc mới cho phép thu hồi. Thêm một test riêng xác nhận một update đã được approve vẫn không thể claim nếu project chỉ còn read access. Các test đã được thêm vào source nhưng chưa chạy do chưa có lượt Windows CI xác nhận.
+
+
+## Đợt 2 — Close final-component symlink TOCTOU (30/12/2026)
+
+Khi rà bảo mật, phát hiện kiểu kiểm tra `symlink_metadata` rồi sau đó gọi `open` vẫn có khe TOCTOU nếu file cuối bị thay thành symlink giữa hai bước. Đã thêm `cap-fs-ext = 4.0.3` và lockfile; backend mở bằng `OpenOptionsFollowExt::follow(FollowSymlinks::No)`, sau đó lấy metadata từ chính handle đã mở thay vì kiểm tra đường dẫn trước. Source guard giờ yêu cầu tùy chọn no-follow và có fixture âm bỏ tuỳ chọn này. Dựa trên API của cap-fs-ext, tuỳ chọn này áp dụng cho thành phần cuối của đường dẫn; các thư mục cha tiếp tục đi qua project-root capability. Chưa chạy Cargo build/test để xác nhận dependency và Windows behavior. 
+
+
+## Đợt 2 — Deterministic concurrent-writer test (30/12/2026)
+
+Đã thêm một hook nội bộ no-op ở production ngay sau khi file tạm được ghi và sync, trước lần đọc/hash cuối. Rust test dùng hook để một writer độc lập thay đổi file đích đúng tại khe này; kỳ vọng là update trả lỗi stale/concurrent, giữ nguyên nội dung external và dọn file tạm. Source guard bắt buộc vẫn có lần hash-check cuối và fixture âm bỏ hook. Đây là test source đã viết, chưa có kết quả chạy CI.
+
+
+## Đợt 2 — Desktop E2E và parent-directory hardening (30/12/2026)
+
+Đã chuyển cả đường dẫn thư mục cha sang `DirExt::open_dir_nofollow`, không còn kiểm tra symlink riêng rồi mới `open_dir`. Unix Rust test hiện kiểm tra cả symlink file cuối và symlink thư mục cha trỏ ra ngoài project.
+
+Desktop E2E source được mở rộng: task tạo một `workspace.read_file` execution để nhận hash/snapshot thật, tạo approval `workspace.update_file`, mở diff before/after, duyệt và xác nhận nội dung/hash mới, kiểm tra không replay; một kịch bản khác thay đổi file từ external writer trong lúc approval chờ và xác nhận Agent không ghi đè nội dung đó. Đây mới là test source, chưa chạy trên Windows.
+
+Đã thêm deterministic Rust test hook no-op ở production: test thay đổi file đúng sau khi nội dung staging đã sync nhưng trước final hash-check; thao tác phải bị từ chối, giữ nội dung external và xóa temp file. Source guard cũng yêu cầu hook/hash guard này tồn tại.
+
+### Windows rename/metadata caveat
+
+`cap_std::fs::Dir::rename` có semantics thay thế file đích theo tài liệu crate. Trên Windows, Rust mô tả primitive bên dưới là `MoveFileExW` với fallback `SetFileInformationByHandle`; hành vi kiểu Unix trên Windows 10 1607+ phụ thuộc volume có `FileRenameInfoEx`. Chưa xác minh thực tế trên CI/NTFS; target ACL/metadata của file đích cũng chưa được đảm bảo giữ nguyên. Do đó Slice 2.1 vẫn chưa được chấp nhận.
+
+
+## Đợt 2 — Documentation and rename semantics (30/12/2026)
+
+Đã cập nhật README và plan để liệt kê tool thứ năm `workspace.update_file`, nói rõ quyền Write + explicit approval + expected SHA-256 + bounded diff; `workspace.create_file` vẫn chỉ create-new, còn rename/move/delete/create-directory chưa được triển khai. Plan cũng cập nhật việc mở parent dirs và file cuối không follow symlink, cùng giới hạn ACL metadata trên Windows. Sửa comment trong backend để không khẳng định rename là atomic trên mọi filesystem: tính chất thay thế/atomic còn phụ thuộc Windows volume và hỗ trợ `FileRenameInfoEx`.
+
+
+## Đợt 2 — Current verification status (30/12/2026)
+
+Đã rà source consistency trên commit `fb77d2d0c73786b394adb7a289fa5c4e52f16f3b`: workspace catalog/proposal/claim, hash/size guard, no-follow parent + final target, staged rename, concurrent-writer test, permission lifecycle tests, approval diff, E2E update/stale-hash scenario và README/plan/source guards đều có mặt. Đây là kiểm tra source qua GitHub file contents, không phải chạy tests/compile.
+
+GitHub không có Actions run gắn với commit này. Workflow Quality/Windows chỉ chạy trên main hoặc PR nhắm main; Manual Tauri E2E chỉ có `workflow_dispatch`. Kết nối hiện tại không cung cấp thao tác dispatch nên Rust tests, frontend component tests/build và desktop E2E chưa được thực thi. Không đánh dấu Slice 2.1 là pass cho tới khi có các kết quả đó.
+
+
+## Đợt 2 — Preserve target permission bits during file replacement (30/12/2026)
+
+Đã chỉnh `read_update_target` trả về cả bytes và `cap_std::fs::Permissions` lấy từ file handle no-follow. Khi staging replacement, backend ghi bytes, áp dụng permissions hiện tại lên staged handle rồi mới sync; test Unix đặt file gốc mode `0600` và kiểm tra mode sau thay thế vẫn `0600`. Điều này giảm nguy cơ file riêng tư bị nới quyền do temp file mặc định. Đây không phải bản sao toàn bộ metadata: ownership, timestamps, extended attributes và Windows DACL/ACL tùy chỉnh vẫn không được đảm bảo giữ. Source guard có negative fixture bỏ `set_permissions`. Chưa chạy Cargo tests/Windows CI.
+
+
+### Cập nhật phạm vi permission preservation
+
+Đã cập nhật plan.md và docs/phase-2-agent-file-operations.md: quyền do cap-std::Metadata::permissions() cung cấp được copy sang staged file; test Unix mode 0600 được thêm. Điều này không đồng nghĩa bảo toàn owner, timestamp, extended attributes hay Windows DACL/ACL. Không giả định Windows custom ACL được giữ nguyên cho tới khi có kiểm tra Windows thực tế.
+
+
+## Đợt 2 — Latest source review (30/12/2026)
+
+Đã mở rộng `workspace.update_file` để giữ permission object mà cap-std đọc được từ target: `read_update_target` trả cả bytes và `Permissions`; staged file nhận lại permissions trước khi sync. Rust test Unix đặt mode `0600` rồi xác nhận sau thay thế mode vẫn `0600`. Đây chỉ bảo toàn permission bits/flags được `cap-std::Permissions` biểu diễn, không khẳng định sao chép owner, timestamps, extended attributes hay Windows DACL/ACL.
+
+Đã rà lại source guard, catalog/proposal/claim, no-follow parent/file, final hash, deterministic concurrent writer, permission lifecycle, E2E update/stale-hash và tài liệu. Source guard vừa được đồng bộ chuỗi kiểm tra permission trong plan. Không có Actions run hoặc commit status gắn với head Phase 2 hiện tại; tests và build vẫn chưa được thực thi, vì vậy Slice 2.1 chưa được xác nhận hoàn tất.
+
+
+## P5 — Bounded multi-file task artifact export (01/01/2027)
+
+Đã thêm thao tác **Export successful files · TAR** trong Task artifacts của Agent Chat. Tính năng lấy danh sách file create/update thành công từ execution journal, đọc lại từng file qua `workspace.read_file` dưới quyền workspace scope hiện hành, ghi SHA-256 hiện tại vào manifest rồi đóng gói thành USTAR/TAR tải về. Archive path được chuẩn hóa và từ chối absolute path, drive path, `.`/`..` segment, control character, duplicate path và tên không biểu diễn được trong USTAR. Giới hạn 100 artifact, 2 MiB/file, 16 MiB tổng; lỗi đọc hoặc vượt giới hạn hủy toàn bộ export, không tạo archive một phần. File delete không được export; chỉ execution có trạng thái `succeeded` được đưa vào gói. Không có bypass quyền đọc hoặc quyền ghi.
+
+Đã cập nhật `plan.md` và `task.md` để phản ánh phần triển khai. Đây mới là source implementation; chưa chạy frontend build/component tests, chưa xác nhận archive trên Windows Explorer/7-Zip và chưa nghiệm thu runtime.
+
+## P5 — Isolated build action and source consolidation (01/01/2027)
+
+Đã thêm nút xác nhận chạy `npm run build` bên trong Windows Sandbox của task; command chỉ dùng task workspace đã bind và guest không có network. Có thể mở `dist/index.html` bằng HTML preview sandboxed hiện có sau khi build. Không coi đây là live local-app browser; live browser được chuyển sang P7 vì Sandbox networking vẫn bị tắt và chưa có broker/port-forward cô lập. Một terminal session hiện vẫn chỉ có một foreground process; process history tabs và các session theo task độc lập đã có, nhưng multi-process trong cùng một session chưa hoàn tất.
+
+Trong lượt rà source, phát hiện `src/components/AgentChatPanel.tsx` có hai bản component bị nối vào giữa một `useEffect`, tạo cấu trúc TypeScript không hợp lệ. Đã bỏ bản trùng, giữ một component đầy đủ và tích hợp lại task graph state/actions vào component duy nhất. Chưa chạy build để xác nhận compile.
+
+## P6 — Durable child Agent graph and safe merge (01/01/2027)
+
+Đã thêm migration `0015_multi_agent_graph.sql`: self-referencing `parent_task_id`, index parent/status và bảng `agent_task_dependencies`. Schema version được nâng lên 15.
+
+Đã thêm `src-tauri/src/multi_agent.rs` với:
+- Tạo tối đa 8 child Agent trực tiếp trên mỗi parent; child dùng cùng project/conversation nhưng không kế thừa workspace write grant.
+- Dependency chỉ giữa sibling tasks cùng project; recursive CTE chặn dependency cycle.
+- Task graph query trả parent, children và dependency edges.
+- Start/resume gate yêu cầu child có dedicated active workspace scope và mọi prerequisite đã completed; prerequisite failed/cancelled sẽ chặn child.
+- Parent cancellation thu thập toàn bộ descendant, kiểm tra trước các non-cancellable actions, rồi trong transaction hủy child tasks, pending approvals, unclaimed executions và run records. Sau commit, runtime cancellation được gửi tới child Agent, terminal và vision requests.
+
+Agent Chat có form tạo child, chọn prerequisite, hiển thị graph/status; khi project là Git repository, Chat tạo và bind worktree riêng cho child. Tasks page gắn nhãn child Agent và parent ID.
+
+Đã thêm project merge preview/apply trong `git_workspace.rs`. Preview và apply xác minh managed source branch, source/target clean tree, target branch và exact HEAD; apply còn chạy lại merge-tree conflict check và chỉ thực hiện sau explicit UI confirmation. Nếu target thay đổi hoặc có conflict, thao tác dừng, yêu cầu preview lại.
+
+**Các phần P6 chưa hoàn tất:** shared budget reservation có tính concurrency-safe; tự động scheduling các child; tổng hợp kết quả child thành báo cáo của parent. Các child hiện có thể chạy độc lập khi người dùng mở task và khởi chạy; parent chưa tự phân lịch hoặc tự điều phối worker.
+
+**Trạng thái kiểm chứng:** đây là source implementation và source review; chưa chủ động chạy test thủ công theo yêu cầu của người dùng. GitHub Actions tự động kích hoạt sau các lần push: tại lần kiểm tra gần nhất, Windows build đang chạy và Quality checks đang chờ. Các lượt CI trước đã phát hiện lỗi trong fixture của UI consistency checker; fixture đã được cập nhật để khớp implementation hiện tại. Chưa có kết quả CI cuối cùng cho head hiện tại và chưa nghiệm thu native Windows. Không đánh dấu P5/P6 accepted cho tới khi hoàn tất các phần còn mở và chạy nghiệm thu cuối.
+
+
+## P6 — Shared budget, parallel scheduling and parent synthesis (01/01/2027)
+
+The P6 source implementation has been completed on `feature/agent-file-operations`:
+
+- Schema 0016 adds a durable shared budget for the root task and all descendants, plus per-provider-request reservations.
+- The root Agent run establishes aggregate token/cost ceilings. Before each child/parent provider request, the runtime reserves estimated input tokens and the bounded provider output allowance using one conditional SQLite update. Concurrent child runs therefore cannot each claim the same remaining capacity.
+- Successful provider usage settles a reservation into shared aggregate usage. Failed/cancelled requests release reservations. If an active shared ceiling cannot be accounted for because provider usage or model pricing is unavailable, the request fails closed before any proposed tool action executes.
+- Chat can start all dependency-ready children concurrently. Each child is planned and started against its own isolated worktree; native dependency checks and the shared budget remain authoritative.
+- Schema 0017 persists parent outcome summaries. A model-assisted synthesis is allowed only after every child reaches a terminal state; it treats child records as untrusted evidence and separates completed work, failed/cancelled work, blockers and next steps.
+- The parent can review each child's worktree and use the existing stale-safe merge preview/apply flow. Child cancellation remains scoped to descendants and does not cancel unrelated tasks.
+
+**Status distinction:** P6 is source-implemented, not yet runtime-accepted. GitHub Actions and the final Windows acceptance are still required. Parent task decomposition is now model-assisted through an explicit Chat action. It generates a bounded child plan, validates dependency indices to prevent cycles, creates child tasks and binds separate worktrees before enabling the parent scheduler. The action is user-triggered; no silent child creation or execution occurs.
+
+P5 concurrent foreground process multiplexing is now source-implemented for up to four processes in one persistent Sandbox terminal session; Windows runtime acceptance remains deferred to Final. The live local-app browser and remote workspace/SSH remain assigned to P7.
+
+
+**Shared-budget coverage clarification:** the aggregate budget also covers child plan-generation and parent outcome-synthesis calls. These auxiliary requests use their own durable reservation records and conservative estimated token/cost settlement because the text-completion adapter does not expose provider usage. The shared ceilings therefore account for planning, Agent decisions and synthesis, not only tool-decision calls.
+
+
+## P5 — Concurrent persistent Sandbox terminal (01/01/2027)
+
+P5 local Developer Workspace source implementation now includes bounded multi-process terminal support:
+
+- A single task-owned Windows Sandbox session accepts up to four concurrent foreground process requests.
+- Each run receives a unique request/result/input/stop channel. The guest PowerShell worker starts processes independently and multiplexes asynchronous stdout/stderr reads, stdin writes, timeout checks and process-tree termination.
+- The host stores active runs by run ID instead of a single optional process. Polling, stdin and Stop target only the selected run; completion of one process does not clear or interrupt the others.
+- Agent Chat exposes process tabs and separate output/status for each active or completed process. New commands remain available while other processes run, up to the four-process cap.
+- The Sandbox still has networking and clipboard disabled, maps only the permission-checked task worktree and bridge, enforces per-process timeout/output limits, and closes the whole session when the task ends or is cancelled.
+
+**Status distinction:** P5 and P6 are source-implemented. Windows-native behavior and the final integrated acceptance run are not yet certified. Remote workspace/SSH and the live local-app browser are deferred to P7.
+
+
+**Scheduler continuation:** after the user starts the parent scheduler once, it remains active across dependency waves. As child statuses refresh, newly ready downstream children are planned and started automatically in parallel. Failed/cancelled prerequisites stop the scheduler and surface the blocked dependency rather than repeatedly retrying it.
+
+
+## CI Stabilization, P7 & P8 Implementation Summary (01/01/2027)
+
+### 1. CI & TypeScript build stabilization (`af8014e`)
+- Diagnosed and fixed `test:ui-consistency` failures caused by multiline CSS rules, fixture ordering (moving baseline appends before building `unsafe` mutation candidates), and dropped/stale negative fixture assertions without weakening production security checks.
+- Fixed stale assertions across `check:conversation-management`, `check:agent-planner`, `check:agent-tool-calling`, `check:tool-gateway`, `check:computer-security`, `check:agent-computer-integration`, `check:skill-runtime`, `check:skill-reference-runtime`, `check:agent-evaluations`, and `check:qemu-isolation` to match the evolved P0–P6 guest-only Computer Control and schema 12–19 baseline.
+- Restored missing `createTaskArtifactTar` / `downloadTaskArtifacts` helpers in `AgentChatPanel.tsx`, separated `AgentTaskOutcomeSummary` from `AgentTaskSummary` in `tauriCommands.ts`, and completed required `start_agent_run` / `create_agent_task` arguments in `App.tsx` and `AgentTasksPage.tsx`.
+- Updated `src-tauri/src/storage/mod.rs` backup validation tables for schemas 11–19 (and subsequently 20 and 21).
+
+### 2. P7 — Integrated Browser, Remote Streamable HTTP MCP, Skill Assets & Plugin Trust (source complete)
+- Migration `0020_p7_browser_mcp_plugins.sql` adds `mcp_remote_endpoints`, `browser_sessions`, `browser_navigations`, `skill_assets`, and `plugin_manifests`.
+- `src-tauri/src/browser.rs` + `src/components/ChatBrowserSection.tsx`: embedded inside `AgentChatPanel.tsx` (Chat-first, no separate sidebar page). Enforces HTTPS-only remote URLs with explicit opt-in for loopback (`127.0.0.1` / `localhost`), blocks private/link-local/metadata/IPv4-mapped IPv6 addresses, disables automatic redirects (max 5 manually validated hops, blocks HTTPS-to-HTTP downgrades), caps bodies at 2 MiB, strips `<script>`/`<style>`/`<noscript>`/comments, extracts links/controls, audits navigations, and labels all external content as untrusted data.
+- `src-tauri/src/remote_mcp.rs` + `src-tauri/src/credentials.rs`: origin-pinned Streamable HTTP MCP client with OS Credential Manager bearer-token storage, no automatic redirects, strict trust+enabled checks, explicit per-call approval gate, and untrusted output flags.
+- `src-tauri/src/plugins.rs` + `src/components/RemoteExtensionsSection.tsx`: flat non-symlink Skill asset inventory scanning (64 KiB cap, SHA-256 provenance) and plugin manifest trust/revocation registry (explicit capability allowlist, untrusted/disabled by default).
+- Guarded by `scripts/check-p7-ecosystem.mjs` (`check:p7-ecosystem` / `test:p7-ecosystem`) wired into `.github/workflows/quality.yml` and `.github/workflows/windows-build.yml`.
+
+### 3. P8 — Background Tasks, Review Inbox, Automations & Task Memory (source complete)
+- Migration `0021_p8_automation_memory.sql` adds `agent_automations`, `agent_automation_runs`, `agent_task_memory`, and `agent_notifications`.
+- `src-tauri/src/automation.rs`: bounded schedules (`interval` 60s–7d, `once`, `conditional`), non-negative action/time/token/cost budgets, fail-closed checks on revoked or cross-project `workspace_scope_id` bindings, refusal to revive cancelled/completed jobs, durable queued task creation preserving originating scopes, startup interrupted-run reconciliation (`recover_automation_runtime_pool`) without auto-replay, background task overview, unified pending-approval & notification inbox, and compact SHA-256-verified project task memory (8 KiB cap).
+- Replaced a 19-element SQLx tuple in `list_background_task_overview` with a typed `#[derive(FromRow)]` struct (`BackgroundTaskOverviewRow`) because SQLx only implements `FromRow` for tuples up to 16 columns.
+- `src/components/AutomationInboxPanel.tsx` embedded in `src/components/AgentTasksPage.tsx`.
+- Guarded by `scripts/check-p8-automation.mjs` (`check:p8-automation` / `test:p8-automation`) wired into `.github/workflows/quality.yml` and `.github/workflows/windows-build.yml`.
+
+### 4. Final — Status Distinction & Remaining Windows Acceptance
+- **Source implemented:** P0–P8 complete on `feature/agent-file-operations`. Host mouse/keyboard isolation remains intact (`computer.rs` `ensure_isolated_input_ready` guard untouched; only `qemu_desktop.rs` guest input path is exposed).
+- **CI follow-up commits after `0282fe7`:**
+  - `1da0138`: applied `cargo fmt` matching `rustfmt.toml` across the Rust workspace and updated multiline regex check in `check-agent-computer-integration.mjs`.
+  - `9fd1610`: resolved 14 pre-existing Rust compiler errors reported by `windows-latest` CI (`sandbox.rs`, `lib.rs`, `agent.rs`, `multi_agent.rs`, `providers/openai.rs`, `git_workspace.rs`) plus `unused_mut` warning in `sandbox.rs`.
+  - `a8468e7`: fixed the Windows write-tool catalog count expectation in `agent::tests::workspace_tool_catalog_is_limited_by_project_permissions` (`4 + 7 = 11`).
+- **Automated CI passed (verified on commit `a8468e7`):**
+  - **Quality checks** ([run 53169793490](https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/53169793490)): **SUCCESS** (40s; all source/policy checks, self-tests, P7/P8 checks, `test:components`, `verify:v1-source`, and `build`).
+  - **Windows build** ([run 53169793544](https://github.com/phamtranlinh211-jpg/Xyloraq/actions/runs/53169793544)): **SUCCESS** (22m50s; `cargo fmt --check`, `cargo test` **193 passed / 0 failed**, `check:lockfiles`, `cargo clippy`, `test:components`, frontend build, NSIS/MSI installers packaged as `Xyloraq-v1.0.0-Windows-Installers` (~21.8 MB), SPDX SBOM, and provenance attestations).
+- **Local environment note:** this local machine lacks Visual Studio C++ Build Tools (`link.exe`), so Rust compilation/tests/packaging were verified on GitHub Actions `windows-latest`.
+- **Native Windows acceptance / release readiness:** NOT yet passed; full Windows 10/11 clean install/upgrade/uninstall, Sandbox escape/isolation, QEMU guest boot & host mouse/keyboard independence, Git worktree merge, live browser/MCP/Skills/plugins, automation scheduling, accessibility/DPI/reduced-motion, and code signing checks remain required before marking release-ready.

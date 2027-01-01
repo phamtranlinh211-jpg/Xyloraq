@@ -450,6 +450,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cap-fs-ext"
+version = "4.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "56ff379b70af8e08307a8f65e7040c7301cb4a572538ade16b4984f0da77847f"
+dependencies = [
+ "cap-primitives",
+ "cap-std",
+ "io-lifetimes 3.0.2",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "cap-primitives"
 version = "4.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4678,6 +4690,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-wdio"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0948d515d6de9f6573dd4029bd44f4671f2f6df16e4b3ab32464785737b5305d"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 1.0.69",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "tauri-runtime"
 version = "2.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6195,12 +6223,15 @@ name = "xyloraq"
 version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
+ "cap-fs-ext",
  "cap-std",
  "futures-util",
  "keyring",
  "portable-pty",
+ "png 0.18.1",
  "reqwest",
  "rfd",
+ "rustix",
  "rmcp",
  "serde",
  "serde_json",
@@ -6210,6 +6241,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-updater",
+ "tauri-plugin-wdio",
  "tokio",
  "tokio-util",
  "uiautomation",
