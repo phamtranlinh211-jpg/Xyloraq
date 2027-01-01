@@ -869,12 +869,15 @@ pub(crate) fn run_terminal_command(
 }
 
 #[cfg(windows)]
-pub(crate) fn poll_terminal_command(task_id: &str, run_id: &str) -> Result<Value, String> {
+pub(crate) fn poll_terminal_command(task_id: &str, workspace: &Path, run_id: &str) -> Result<Value, String> {
     let session = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
         .lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
         .get(task_id).cloned()
         .ok_or_else(|| "No persistent Sandbox terminal is open for this Agent task.".to_string())?;
     let mut session = session.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
+    if &session.workspace != workspace {
+        return Err("The Agent task workspace changed while the terminal was open; close and reopen the Sandbox terminal.".into());
+    }
     let active = session.active.as_ref()
         .filter(|active| active.id == run_id)
         .ok_or_else(|| "The requested Sandbox terminal run is not active.".to_string())?;
@@ -1001,7 +1004,7 @@ pub(crate) fn run_terminal_command(_task_id: &str, _workspace: &Path, _command: 
     Err("Persistent Sandbox terminals are available only on Windows.".into())
 }
 #[cfg(not(windows))]
-pub(crate) fn poll_terminal_command(_task_id: &str, _run_id: &str) -> Result<Value, String> {
+pub(crate) fn poll_terminal_command(_task_id: &str, _workspace: &Path, _run_id: &str) -> Result<Value, String> {
     Err("Persistent Sandbox terminals are available only on Windows.".into())
 }
 #[cfg(not(windows))]
