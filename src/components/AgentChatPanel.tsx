@@ -504,6 +504,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     setTerminalSessionId(null);
     setTerminalSessionBusy(false);
     setTerminalActiveRunId(null);
+      terminalLiveProcessesRef.current = [];
+      setTerminalLiveProcesses([]);
     setTerminalActiveCommand("");
     setTerminalLiveOutput("");
     setTerminalLiveStatus("idle");
@@ -1106,6 +1108,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       await invokeTyped(invoke, "sandbox_terminal_close", { taskId });
       setTerminalSessionId(null);
       setTerminalActiveRunId(null);
+      terminalLiveProcessesRef.current = [];
+      setTerminalLiveProcesses([]);
       setTerminalSessionBusy(false);
       setTerminalLiveStatus("closed");
       onToast("Persistent Sandbox terminal closed and its guest session was destroyed.");
@@ -1128,6 +1132,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         if (!disposed) {
           setTerminalSessionId(null);
           setTerminalActiveRunId(null);
+      terminalLiveProcessesRef.current = [];
+      setTerminalLiveProcesses([]);
           setTerminalSessionBusy(false);
           setTerminalLiveStatus("closed");
           onToast("Persistent terminal closed because its task workspace is no longer valid: " + errorText(error));
@@ -1211,6 +1217,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     void invokeTyped(invoke, "sandbox_terminal_close", { taskId }).then(() => {
       setTerminalSessionId(null);
       setTerminalActiveRunId(null);
+      terminalLiveProcessesRef.current = [];
+      setTerminalLiveProcesses([]);
       setTerminalSessionBusy(false);
       setTerminalLiveStatus("closed");
     }).catch((error) => onToast("Could not close terminal after task completion: " + errorText(error)));
@@ -1457,6 +1465,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         if (!disposed) {
           setTerminalSessionId(null);
           setTerminalActiveRunId(null);
+      terminalLiveProcessesRef.current = [];
+      setTerminalLiveProcesses([]);
           setTerminalSessionBusy(false);
         }
         const status = await invokeTyped(invoke, "git_worktree_status", {
@@ -1499,6 +1509,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       await invokeTyped(invoke, "sandbox_terminal_close", { taskId });
       setTerminalSessionId(null);
       setTerminalActiveRunId(null);
+      terminalLiveProcessesRef.current = [];
+      setTerminalLiveProcesses([]);
       setTerminalSessionBusy(false);
       await invokeTyped(invoke, "git_worktree_remove", { repositoryPath: gitRepositoryPath.trim(), taskId, force: false });
       if (gitWorktreeBound && gitWorktree) {
