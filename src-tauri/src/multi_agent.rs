@@ -357,6 +357,9 @@ pub(crate) async fn reserve_shared_agent_budget(
         }
         return Ok(false);
     };
+    if max_tokens == 0 && max_cost == 0 {
+        return Ok(false);
+    }
 
     let input_tokens = estimated_input_tokens.max(0);
     let output_tokens = reserved_output_tokens.max(0);
@@ -477,7 +480,7 @@ pub(crate) async fn settle_latest_shared_agent_budget(
 pub(crate) async fn release_latest_shared_agent_budget(
     pool: &sqlx::SqlitePool,
     run_id: &str,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let mut tx = pool.begin().await.map_err(|error| error.to_string())?;
     let reservation = sqlx::query_as::<_, (String, String, i64, i64)>(
         "SELECT id, root_task_id, reserved_tokens, reserved_cost_microusd FROM agent_task_budget_reservations WHERE run_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1",
@@ -486,6 +489,7 @@ pub(crate) async fn release_latest_shared_agent_budget(
     .fetch_optional(&mut *tx)
     .await
     .map_err(|error| error.to_string())?;
+    let had_reservation = reservation.is_some();
     if let Some((id, root_task_id, tokens, cost)) = reservation {
         sqlx::query("UPDATE agent_task_shared_budgets SET reserved_tokens = MAX(0, reserved_tokens - ?), reserved_cost_microusd = MAX(0, reserved_cost_microusd - ?), updated_at = ? WHERE root_task_id = ?")
             .bind(tokens).bind(cost).bind(now_ms()).bind(root_task_id)
@@ -493,5 +497,6 @@ pub(crate) async fn release_latest_shared_agent_budget(
         sqlx::query("UPDATE agent_task_budget_reservations SET status = 'released', updated_at = ? WHERE id = ? AND status = 'pending'")
             .bind(now_ms()).bind(id).execute(&mut *tx).await.map_err(|error| error.to_string())?;
     }
-    tx.commit().await.map_err(|error| error.to_string())
+    tx.commit().await.map_err(|error| error.to_string())?;
+    Ok(had_reservation)
 }
