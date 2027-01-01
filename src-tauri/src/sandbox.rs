@@ -304,9 +304,18 @@ pub(crate) fn stop_task(task_id: &str) -> Result<bool, String> {
     let child = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
         .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?
         .remove(task_id);
+    let terminal = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
+        .remove(task_id);
     drop(starting);
     drop(cancelled);
-    if let Some(child) = child {
+    if let Some(terminal) = terminal {
+        if let Ok(terminal) = terminal.lock() {
+            stop_sandbox(&terminal.child);
+            let _ = fs::remove_dir_all(&terminal.session_root);
+        }
+        Ok(true)
+    } else if let Some(child) = child {
         stop_sandbox(&child);
         Ok(true)
     } else {
