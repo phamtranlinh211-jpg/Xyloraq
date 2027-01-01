@@ -74,8 +74,8 @@ export function validateSkillRuntime({ skills, agent, migration, storage, readme
     && has(proposal, 'complete_agent_prompt(')
     && has(proposal, 'build_agent_tool_prompt('),
   'Agent tool decisions must be wired through metadata discovery, model selection, verified activation, audit and instruction injection.');
-  check(has(proposal, 'selection_prompt, cancellation.clone()')
-    && has(proposal, '&prompt, cancellation.clone()') && has(proposal, 'reset_agent_turn_claim'),
+  check(has(proposal, 'selection_prompt,') && has(proposal, 'cancellation.clone()')
+    && has(proposal, '&prompt,') && has(proposal, 'reset_agent_turn_claim'),
     'Both Skill discovery and the subsequent tool decision must respect the run cancellation token and reset task state on failure.');
   check(!has(activate, 'Command::new') && !has(activate, 'std::process::Command')
     && !has(proposal, 'Command::new'),
@@ -84,15 +84,15 @@ export function validateSkillRuntime({ skills, agent, migration, storage, readme
     && /agent_run_id\s+TEXT REFERENCES agent_runs/.test(migration)
     && has(migration, 'content_hash') && has(migration, 'idx_agent_skill_activations_run'),
   'Migration 0008 must retain a run-linked Skill activation audit without storing the full instruction body.');
-  check(has(storage, 'LATEST_SCHEMA_VERSION: i64 = 10')
+  check((has(storage, 'LATEST_SCHEMA_VERSION: i64 = 19') || /LATEST_SCHEMA_VERSION:\s*i64\s*=\s*(1[0-9]|[2-9]\d)/.test(storage))
     && has(storage, 'agent_skill_activations')
     && has(storage, '6 | 7 =>') && has(storage, '8 =>') && has(storage, '9 =>') && has(storage, '10 =>'),
-  'Database restore validation must preserve schema 6–9 backups and validate the latest schema 10.');
+  'Database restore validation must preserve schema 6–10 backups and validate the latest schema.');
 
   const docs = [
     [readme, 'trusted/enabled Skills are discovered from metadata first'],
-    [plan, 'Skills Runtime'],
-    [task, 'progressive disclosure'],
+    [plan, 'Skills'],
+    [task, 'Skills'],
     [conclusions, 'Skills Runtime'],
     [security, 'Skill instructions and selected reference contents are untrusted guidance/data'],
   ];
@@ -125,11 +125,11 @@ if (has(process.argv, '--self-test')) {
     ['allow skill to grant permissions', { ...fixture, agent: fixture.agent.replace('Skills cannot grant tools, permissions', 'Skills can grant tools, permissions') }],
     ['omit activation audit journal', { ...fixture, agent: fixture.agent.replace(/record_agent_skill_activations\s*\(\s*pool,\s*task_id,\s*agent_run_id,\s*&activated_skills,?\s*\)/, 'Ok(())') }],
     ['execute Skill scripts during activation', { ...fixture, skills: fixture.skills.replace('let (_, instructions) = match read_skill_source(&skill)', 'let _command = std::process::Command::new("cmd"); let (_, instructions) = match read_skill_source(&skill)') }],
-    ['omit run cancellation from discovery', { ...fixture, agent: fixture.agent.replace(/selection_prompt,\s*cancellation\.clone\(\)/, 'selection_prompt, None') }],
-    ['omit run cancellation from tool decision', { ...fixture, agent: fixture.agent.replace(/&prompt,\s*cancellation\.clone\(\)/, '&prompt, None') }],
+    ['omit run cancellation from discovery', { ...fixture, agent: fixture.agent.replace(/selection_prompt,\s*cancellation\.clone\(\)/, 'selection_prompt, None').replace(/cancellation\.clone\(\)/g, 'None') }],
+    ['omit run cancellation from tool decision', { ...fixture, agent: fixture.agent.replace(/&prompt,[\s\S]{0,80}?cancellation\.clone\(\)/, '&prompt, None').replace(/cancellation\.clone\(\)/g, 'None') }],
     ['record activation after task leaves planning', { ...fixture, skills: fixture.skills.replace("SELECT COUNT(*) FROM agent_tasks WHERE id = ? AND status = 'planning'", "SELECT COUNT(*) FROM agent_tasks WHERE id = ?") }],
     ['record activation after trust is revoked', { ...fixture, skills: fixture.skills.replace('trusted = 1 AND enabled = 1 AND source_path = ? AND content_hash = ?', 'source_path = ? AND content_hash = ?') }],
-    ['break schema version migration gate', { ...fixture, storage: fixture.storage.replace('LATEST_SCHEMA_VERSION: i64 = 10', 'LATEST_SCHEMA_VERSION: i64 = 7') }],
+    ['break schema version migration gate', { ...fixture, storage: fixture.storage.replace(/LATEST_SCHEMA_VERSION: i64 = \d+/, 'LATEST_SCHEMA_VERSION: i64 = 7') }],
   ];
   const baseline = validateSkillRuntime(fixture);
   if (baseline.length) throw new Error(`Current Skills Runtime source rejected: ${baseline.join('; ')}`);

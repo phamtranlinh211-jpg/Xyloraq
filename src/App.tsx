@@ -495,7 +495,16 @@ export default function App() {
           taskId, provider: model.provider, accountId: model.accountId, model: model.id,
         });
         const run = await invokeTyped(invoke, "start_agent_run", {
-          taskId, provider: model.provider, accountId: model.accountId, model: model.id,
+          taskId,
+          provider: model.provider,
+          accountId: model.accountId,
+          model: model.id,
+          maxActions: 10000,
+          maxDurationMs: 0,
+          maxTokens: 0,
+          maxCostMicrousd: 0,
+          promptPricePerToken: model.promptPrice ?? null,
+          completionPricePerToken: model.completionPrice ?? null,
         });
         showToast(`Agent started · ${run.maxActions} action limit. Activity will appear in this conversation.`);
       } catch (error) {

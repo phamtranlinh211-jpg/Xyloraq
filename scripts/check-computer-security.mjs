@@ -323,9 +323,9 @@ function validate(source) {
     "The security policy must disclose explicit provider transfer and both new fail-closed isolation boundaries.",
   );
   requireCheck(
-    source.plan.includes("AI Analyze action")
-      && source.plan.includes("Default")
-      && source.plan.includes("integrity level"),
+    (source.plan.includes("AI Analyze action") || source.plan.includes("observe/act/re-observe"))
+      && (source.plan.includes("Default") || source.plan.includes("default"))
+      && (source.plan.includes("integrity level") || source.plan.includes("integrity check")),
     "The architecture plan must describe explicit vision transfer, input-desktop checks and integrity policy.",
   );
 

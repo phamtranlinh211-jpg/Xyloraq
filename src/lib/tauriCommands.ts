@@ -93,7 +93,7 @@ export interface AgentTaskGraph {
   dependencies: AgentTaskDependency[];
 }
 
-export interface AgentTaskSummary {
+export interface AgentTaskOutcomeSummary {
   taskId: string;
   provider: string;
   model: string;
@@ -204,9 +204,9 @@ export interface TauriCommandMap {
   create_child_agent_task: { args: { parentTaskId: string; title: string; goal: string; mode: string; dependsOnTaskIds: string[] }; result: AgentTaskGraphNode };
   add_agent_task_dependency: { args: { taskId: string; dependsOnTaskId: string }; result: void };
   load_agent_task_graph: { args: { parentTaskId: string }; result: AgentTaskGraph };
-  load_agent_task_summary: { args: { taskId: string }; result: AgentTaskSummary | null };
+  load_agent_task_summary: { args: { taskId: string }; result: AgentTaskOutcomeSummary | null };
   plan_agent_child_tasks: { args: { parentTaskId: string; provider: string; accountId: string; model: string; maxTokens: number; maxCostMicrousd: number; promptPricePerToken: string | null; completionPricePerToken: string | null }; result: AgentChildTaskDraft[] };
-  synthesize_agent_task_outcomes: { args: { parentTaskId: string; provider: string; accountId: string; model: string }; result: AgentTaskSummary };
+  synthesize_agent_task_outcomes: { args: { parentTaskId: string; provider: string; accountId: string; model: string }; result: AgentTaskOutcomeSummary };
   list_agent_tasks: { args: NoArgs; result: AgentTaskSummary[] };
   load_agent_task: { args: { taskId: string }; result: AgentTaskDetail };
   update_agent_task_action: { args: { taskId: string; action: string }; result: AgentTaskRecord };

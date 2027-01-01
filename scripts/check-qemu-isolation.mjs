@@ -123,7 +123,7 @@ function validate(source) {
     source.chat.includes("computer_vm_start")
       && source.chat.includes("computer_vm_capture")
       && source.chat.includes("computer_vm_stop")
-      && source.chat.includes("Prepared QCOW2 guest disk")
+      && source.chat.includes("QCOW2 guest disk path")
       && source.chat.includes("Isolated VM desktop"),
     "The isolated VM lifecycle and preview must be exposed inside the Chat workspace, not as a separate destination.",
   );

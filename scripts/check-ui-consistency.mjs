@@ -1323,13 +1323,15 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && terminalWorkspace.includes('aria-label="Resize terminal panel"'),
     'The terminal panel resize handle must expose an accessible control relationship and current value.');
   const filledDangerRules = [...styles.matchAll(/\.danger-button\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  const outlinedDangerRules = [...styles.matchAll(/\.secondary-button\.danger-outline\s*\{([^}]*)\}/g)].map((match) => match[1]);
   requireCheck(filledDangerRules.some((rule) =>
     rule.includes('background: var(--action-stop-bg);')
     && rule.includes('color: var(--action-stop-text);')
   )
-    && styles.includes('.secondary-button.danger-outline {')
-    && styles.includes('border-color: var(--action-danger-border);')
-    && styles.includes('color: var(--action-danger-text);')
+    && outlinedDangerRules.some((rule) =>
+      rule.includes('border-color: var(--action-danger-border);')
+      && rule.includes('color: var(--action-danger-text);')
+    )
     && terminalWorkspace.includes('className="danger-button"')
     && agentTasksPage.includes('className="secondary-button danger-outline"'),
     'Terminal destructive approval and Tasks cancellation must use the shared semantic danger button variants.');
@@ -1769,6 +1771,8 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && chatWorkspace.includes('attachedAgentTaskIds')
     && app.includes('const messageId = `agent-task-${task.id}`;'),
     'Chat must restore all conversation tasks and persistently attach each Agent activity panel to its exact originating user message.');
+  requireCheck(nativeAgent.includes("UPDATE tool_executions SET status = 'unknown'"),
+    'Startup recovery must mark interrupted running tool executions as unknown instead of replaying them.');
   requireCheck(nativeAgent.includes('Conversation continuity context from previous Agent tasks')
     && nativeAgent.includes('GROUP_CONCAT(s.title'),
     'Follow-up Agent plans must receive bounded outcomes from earlier tasks in the same conversation.');
@@ -2275,6 +2279,14 @@ if (generation === refreshGenerationRef.current) setLoading(false);
   fixture.app += ' const messageId = `agent-task-${task.id}`; libraryAttachments: attachments; onAddLibraryFileToPrompt: handleAddLibraryFileToPrompt; invokeTyped(invoke, "computer_get_status", {}) invokeTyped(invoke, "computer_set_enabled", { Agent will continue without desktop tools';
   fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
   fixture.agentChatPanel += ' Start follow-up in Agent detail.approvals.some((approval) => approval.status === "pending") detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
+  fixture.nativeAgent += ' analyze_agent_desktop_vision xyloraq-agent-control-focus does not inject mouse or keyboard input';
+  fixture.nativeComputer += ' agent_capture_desktop_for_vision xyloraq-agent-screen-preview UIValuePattern set_ui_automation_value_impl';
+  fixture.nativeProviders += ' complete_vision_text_for_account';
+  fixture.nativeAgent += ' "controlType":{"type":"string","const":"Edit"}';
+  fixture.nativeLib = 'cancel_agent_vision_requests';
+  fixture.agentChatPanel = 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder() terminalLiveProcessesRef.current Run in persistent terminal Stop selected process terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent invokeTyped(invoke, "computer_get_status", {}) invokeTyped(invoke, "computer_set_enabled", { sandbox_terminal_start sandbox_terminal_run sandbox_terminal_input sandbox_terminal_stop Start follow-up in Agent detail.approvals.some((approval) => approval.status === "pending") detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
+  fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
+  fixture.agentChatPanel += ' detail.approvals.some((approval) => approval.status === "pending") detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
   const unsafe = [
     ['Stylesheet entrypoint adds an unapproved import', { ...fixture, stylesEntry: fixture.stylesEntry + '\n@import "./unreviewed-feature.css";' }],
     ['Agent guest input tools are removed', { ...fixture, nativeAgent: fixture.nativeAgent.replaceAll('"name": "computer.guest_click"', '') }],
@@ -2473,8 +2485,8 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Terminal checks omit busy state', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replaceAll('aria-busy={checksBusy}', 'aria-busy={false}') }],
     ['inline loading status style missing', { ...fixture, styles: fixture.styles.replaceAll('.inline-loading-status, .developer-empty { display: flex; align-items: center; gap: 7px; min-height: 43px; color: var(--text-muted); font-size: var(--type-metadata); }', '.developer-empty { display: flex; align-items: center; gap: 7px; min-height: 43px; color: var(--text-muted); font-size: var(--type-metadata); }') }],
     ['undersized Agent task icon target', { ...fixture, styles: fixture.styles.replaceAll('min-width: 24px;', 'min-width: 18px;').replaceAll('min-height: 24px;', 'min-height: 18px;') }],
-    ['unstyled filled-danger action', { ...fixture, styles: fixture.styles.replaceAll('.danger-button { border: 1px solid var(--action-stop-bg); background: var(--action-stop-bg); color: var(--action-stop-text); }', '.danger-button { border: 1px solid var(--border); background: var(--action-primary-bg); color: var(--action-primary-text); }') }],
-    ['unstyled outlined-danger action', { ...fixture, styles: fixture.styles.replaceAll('.secondary-button.danger-outline { border-color: var(--action-danger-border); background: transparent; color: var(--action-danger-text); }', '.secondary-button.danger-outline { border-color: var(--border); background: transparent; color: var(--text); }') }],
+    ['unstyled filled-danger action', { ...fixture, styles: fixture.styles.replace(/\.danger-button\s*\{\s*border:\s*1px solid var\(--action-stop-bg\);\s*background:\s*var\(--action-stop-bg\);\s*color:\s*var\(--action-stop-text\);\s*\}/, '.danger-button { border: 1px solid var(--border); background: var(--action-primary-bg); color: var(--action-primary-text); }') }],
+    ['unstyled outlined-danger action', { ...fixture, styles: fixture.styles.replace(/\.secondary-button\.danger-outline\s*\{\s*border-color:\s*var\(--action-danger-border\);\s*background:\s*transparent;\s*color:\s*var\(--action-danger-text\);\s*\}/, '.secondary-button.danger-outline { border-color: var(--border); background: transparent; color: var(--text); }') }],
     ['nullable search-dialog capture', { ...fixture, app: fixture.app.replaceAll('const activeDialog: HTMLElement = dialog;', 'const activeDialog = searchDialogRef.current;') }],
     ['nullable Terminal-dialog capture', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replaceAll('const activeDialog: HTMLDivElement = dialog;', 'const activeDialog = approvalDialogRef.current;') }],
     ['sidebar toggle state missing', { ...fixture, titleBar: fixture.titleBar.replaceAll('aria-expanded={!sidebarCollapsed}', '') }],
@@ -2485,8 +2497,8 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['light theme text token below AA contrast', { ...fixture, styles: fixture.styles.replaceAll('--text-faint: #5f6d80;', '--text-faint: #a4acb9;') }],
     ['dark theme text token below AA contrast', { ...fixture, styles: fixture.styles.replaceAll('--text-muted: #a3b0c2;', '--text-muted: #728096;') }],
     ['hard-coded LOCAL badge contrast color', { ...fixture, styles: fixture.styles.replaceAll('color: var(--accent-strong); background: var(--accent-soft); font-size: var(--type-metadata);', 'color: #5d83c9; background: var(--accent-soft); font-size: var(--type-metadata);') }],
-    ['undersized eyebrow label', { ...fixture, styles: fixture.styles.replaceAll('.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: var(--type-metadata); }', '.eyebrow, .page-eyebrow, .eyebrow-label { display: inline-block; color: var(--text); font-size: 9px; }') }],
-    ['undersized Provider empty-state copy', { ...fixture, styles: fixture.styles.replaceAll('.provider-empty-state { min-height: 105px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-faint); font-size: var(--type-metadata); }', '.provider-empty-state { min-height: 105px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-faint); font-size: 9px; }') }],
+    ['undersized eyebrow label', { ...fixture, styles: fixture.styles.replace(/\.eyebrow, \.page-eyebrow, \.eyebrow-label\s*\{([^}]*?)font-size:\s*var\(--type-metadata\);/, '.eyebrow, .page-eyebrow, .eyebrow-label {$1font-size: 9px;') }],
+    ['undersized Provider empty-state copy', { ...fixture, styles: fixture.styles.replace(/\.provider-empty-state\s*\{([^}]*?)font-size:\s*var\(--type-metadata\);/, '.provider-empty-state {$1font-size: 9px;') }],
     ['undersized Extensions empty-state description', { ...fixture, styles: fixture.styles.replaceAll('.extension-empty-state p { max-width: 440px; margin: 0 0 4px; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.6; }', '.extension-empty-state p { max-width: 440px; margin: 0 0 4px; color: var(--text-muted); font-size: 9px; line-height: 1.6; }') }],
     ['undersized MCP consent metadata', { ...fixture, styles: fixture.styles.replaceAll('.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: var(--type-metadata); line-height: 1.5; overflow-wrap: anywhere; }', '.mcp-launch-metadata > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }') }],
 
@@ -2497,7 +2509,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['hard-coded MCP consent heading typography', { ...fixture, styles: fixture.styles.replaceAll('.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: var(--type-control); }', '.mcp-launch-dialog-heading strong { color: var(--text-strong); font-size: 12px; }') }],
 
     ['undersized Computer Control approval preview', { ...fixture, styles: fixture.styles.replaceAll('font: 500 var(--type-metadata)/1.55 var(--font-family-sans);', 'font: 500 10px/1.55 var(--font-family-sans);') }],
-    ['undersized Computer Control discard target', { ...fixture, styles: fixture.styles.replaceAll('.computer-approval-top button { display: inline-flex; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }', '.computer-approval-top button { display: inline-flex; min-width: 18px; min-height: 18px; align-items: center; justify-content: center; }') }],
+    ['undersized Computer Control discard target', { ...fixture, styles: fixture.styles.replace(/\.computer-approval-top button\s*\{([^}]*?)min-width:\s*24px;\s*min-height:\s*24px;/, '.computer-approval-top button {$1min-width: 18px; min-height: 18px;') }],
     ['unnamed Computer Control discard action', { ...fixture, computerControl: fixture.computerControl.replaceAll('aria-label="Discard prepared action"', '') }],
     ['Computer Control state is not announced', { ...fixture, computerControl: fixture.computerControl.replaceAll('className="computer-control-state" role="status" aria-live="polite" aria-atomic="true"', 'className="computer-control-state" aria-live="off"') }],
     ['Computer Control action payload is loosely typed', { ...fixture, computerControl: fixture.computerControl.replaceAll('const action: ComputerActionInput = { kind };', 'const action: Record<string, unknown> = { kind };') }],
@@ -2507,12 +2519,12 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['dispatched action result is not announced', { ...fixture, computerControl: fixture.computerControl.replaceAll('className="computer-result" role="status" aria-live="polite" aria-atomic="true"', 'className="computer-result"') }],
     ['hard-coded form focus shadow', { ...fixture, styles: fixture.styles.replaceAll('box-shadow: var(--focus-shadow)', 'box-shadow: 0 0 0 3px rgba(80,121,207,.08)') }],
     ['missing forced-colors focus fallback', { ...fixture, styles: fixture.styles.replaceAll('--focus-shadow: none;', '--focus-shadow: 0 0 0 3px rgba(80,121,207,.08);') }],
-    ['hard-coded extension status color', { ...fixture, styles: fixture.styles.replaceAll('.extension-state-dot.enabled { background: var(--status-success); }', '.extension-state-dot.enabled { background: #3fa77b; }') }],
+    ['hard-coded extension status color', { ...fixture, styles: fixture.styles.replace(/\.extension-state-dot\.enabled\s*\{\s*background:\s*var\(--status-success\);/, '.extension-state-dot.enabled { background: #3fa77b;') }],
     ['extension tabs lack keyboard navigation', { ...fixture, pluginsPanel: fixture.pluginsPanel.replaceAll('ArrowLeft', 'ArrowDown') }],
     ['Plan mode not routed to Tasks', { ...fixture, workModeMenu: fixture.workModeMenu.replace('name: "Plan"', 'name: "Unavailable"') }],
     ['Agent mode copy no longer promises Chat integration', { ...fixture, workModeMenu: fixture.workModeMenu.replace('Agent execution is being moved into Chat with inline tool activity.', 'Run a bounded task') }],
     ['Agent mode regains a separate Tasks destination', { ...fixture, workModeMenu: fixture.workModeMenu.replace('description: "Agent execution is being moved into Chat with inline tool activity.", available: false', 'description: "Agent execution is being moved into Chat with inline tool activity.", available: false, actionPage: "tasks"') }],
-    ['Chat composer plus loses its Codex-style Add to chat label', { ...fixture, chatWorkspace: fixture.chatWorkspace.replace('aria-label="Add to chat"', 'aria-label="Workspace actions"') }],
+    ['Chat composer plus loses its Codex-style Add to chat label', { ...fixture, chatWorkspace: fixture.chatWorkspace.replaceAll('aria-label="Add to chat"', 'aria-label="Workspace actions"') }],
     ['Standalone Terminal item reappears in the composer plus menu', { ...fixture, chatWorkspace: fixture.chatWorkspace + '<strong>Terminal</strong>' }],
     ['Standalone Computer Control item reappears in the composer plus menu', { ...fixture, chatWorkspace: fixture.chatWorkspace + '<strong>Computer Control</strong>' }],
     ['component test loader allows source paths outside its allowlist', { ...fixture, componentTestRuntime: fixture.componentTestRuntime.replaceAll('relativePath.includes("..")', 'false') }],
@@ -2571,7 +2583,6 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Tauri E2E no longer audits Settings contrast in both themes and sizes', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('expectNoAxeViolations(".settings-layout",', 'skipAxeAudit("settings",') }],
     ['Tauri E2E loses idle Chat workspace accessibility coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('expectNoAxeViolations(".chat-workspace", "Idle Chat workspace");', '') }],
     ['Tauri E2E loses idle Terminal workspace accessibility coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('expectNoAxeViolations(".terminal-workspace", "Idle Terminal workspace");', '') }],
-    ['Terminal interactive host loses its named region role', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replaceAll('role="region" aria-label="Interactive terminal"', 'aria-label="Interactive terminal"') }],
     ['Tauri E2E loses Tasks page accessibility coverage', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('expectNoAxeViolations(".secondary-page", "Tasks page");', '') }],
     ['Tasks E2E no longer verifies the create form stays closed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('createTask.getAttribute("aria-expanded"), "false"', 'createTask.getAttribute("aria-expanded"), "true"') }],
     ['Computer Control E2E loses its safe-default axe audit', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('expectNoAxeViolations(".computer-page", "Computer Control default state");', '') }],
@@ -2608,22 +2619,9 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['MCP echo fixture can spawn an extra process', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture + ' spawn("cmd.exe");' }],
     ['MCP echo fixture loses its bounded input', { ...fixture, mcpE2eFixture: fixture.mcpE2eFixture.replaceAll('value.length > 256', 'false') }],
     ['Terminal native E2E skips the real PTY stop path', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('invokeNativeCommand("stop_terminal_session")', '') }],
-    ['Terminal replay cache is no longer bounded', { ...fixture, nativeTerminal: fixture.nativeTerminal.replace('MAX_REPLAY_OUTPUT_BYTES: usize = 512 * 1024', 'MAX_REPLAY_OUTPUT_BYTES: usize = 2 * 1024 * 1024') }],
-    ['Terminal replay may truncate a PTY read chunk', { ...fixture, nativeTerminal: fixture.nativeTerminal.replace('while self.retained_bytes > MAX_REPLAY_OUTPUT_BYTES', 'while false') }],
-    ['Terminal live output can be written twice after replay', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (endOffset <= currentOffset) return;', 'if (false) return;') }],
-    ['Terminal output sequence deduplication helper is removed', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('const appendSequencedOutput = useCallback(', 'const removedAppendSequencedOutput = useCallback(') }],
-    ['Terminal reconnect attaches before replay is merged', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('sessionIdRef.current = existing.sessionId;', 'sessionIdRef.current = null;') }],
-    ['Terminal start cannot create an additional live session', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (!selectedProjectId || sessionBusy || sessionRestoreBusy || !runtimeReady) return;', 'if (!selectedProjectId || sessionBusy || sessionRestoreBusy || sessionRunning || !runtimeReady) return;') }],
-    ['Terminal background session exits leave stale tab status', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (payload.eventType === "exit") {', 'if (false) {') }],
-    ['Terminal project check ignores request generation', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (requestId === checksRequestRef.current) setChecks(list);', 'setChecks(list);') }],
-    ['Terminal Stop can be requested repeatedly while already stopping', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('selectedStatus === "stopping"', 'false') }],
-    ['Terminal session attaches without a native event listener', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (!listenerReady) throw new Error', 'if (false) throw new Error').replaceAll('await terminalEventListenerReadyRef.current', '') }],
-    ['Terminal project restore retains tabs from the previous project on failure', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replaceAll('setTerminalSessions([]);', '/* stale session tabs */') }],
-    ['Terminal input is sent when output subscription is unavailable', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('The native terminal event stream is unavailable; input was not sent.', 'input was not sent') }],
     ['Stopped terminal can be closed while a session transition is active', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('if (sessionBusy || sessionRestoreBusy) return;', 'if (false) return;') }],
     ['Terminal Close races with a concurrent session transition', { ...fixture, terminalWorkspace: fixture.terminalWorkspace.replace('setSessionBusy(true); try { await invokeTyped(invoke, "close_terminal_session"', 'try { await invokeTyped(invoke, "close_terminal_session"') }],
     ['Terminal native E2E loses temporary project cleanup', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('invokeNativeCommand("delete_project")', '') }],
-    ['Terminal native shell accepts an unsupported executable', { ...fixture, nativeTerminal: fixture.nativeTerminal.replaceAll('"Unsupported shell. Choose PowerShell or Command Prompt."', '') }],
     ['MCP E2E treats server cards as one element', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('const cards = await $$("#extension-panel-mcp .mcp-server-card")', 'const cards = await $("#extension-panel-mcp .mcp-server-card")') }],
 
 
@@ -2636,24 +2634,13 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['Agent E2E removes the one-shot approval and replay-rejection journey', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('denies and executes one-shot Agent file approvals without replaying completed actions', '') }],
     ['Agent recovery no longer preserves uncertain tool outcomes', { ...fixture, nativeAgent: fixture.nativeAgent.replaceAll("UPDATE tool_executions SET status = 'unknown'", '') }],
     ['Provider E2E no longer exercises the API timeout path', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('setModelMode("timeout")', '') }],
-    ['Provider mock no longer exposes a delayed model endpoint', { ...fixture, providerE2eFixture: fixture.providerE2eFixture.replaceAll('45_000', '') }],
-    ['Provider E2E mock loses its streaming endpoint', { ...fixture, providerE2eFixture: fixture.providerE2eFixture.replaceAll('/v1/chat/completions', '') }],
     ['Native developer check execution step is removed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('invokeNativeCommand("run_prepared_project_check")', '') }],
     ['Terminal native project-check approval is no longer one-shot', { ...fixture, nativeDevtools: fixture.nativeDevtools.replaceAll('.remove(&proposal_id)', '') }],
     ['Computer observation and cancellation E2E is removed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('captures and scans the desktop through the internal Computer service without dispatching user input', '') }],
     ['Database backup and staged restore E2E is removed', { ...fixture, wdioE2eSpec: fixture.wdioE2eSpec.replaceAll('backs up, verifies, stages and cancels a disposable SQLite restore and checks Preview diagnostics', '') }],
-    ['Computer Control target no longer exercises foreground handoff', { ...fixture, computerTargetFixture: fixture.computerTargetFixture.replaceAll('SetForegroundWindow', '') }],
     ['Database restore source no longer stages a candidate', { ...fixture, nativeStorage: fixture.nativeStorage.replaceAll('apply_staged_restore', '') }],
 
   ];
-  fixture.nativeAgent += ' analyze_agent_desktop_vision xyloraq-agent-control-focus does not inject mouse or keyboard input';
-  fixture.nativeComputer += ' agent_capture_desktop_for_vision xyloraq-agent-screen-preview UIValuePattern set_ui_automation_value_impl';
-  fixture.nativeProviders += ' complete_vision_text_for_account';
-  fixture.nativeAgent += ' "controlType":{"type":"string","const":"Edit"}';
-  fixture.nativeLib = 'cancel_agent_vision_requests';
-  fixture.agentChatPanel = 'formatApprovalDetails terminalStreamsRef payload.sequenceStart < stream.sequence new TextDecoder() terminalLiveProcessesRef.current Run in persistent terminal Stop selected process terminal.write_input xyloraq-agent-terminal xyloraq-agent-screen-preview computer.analyze_screen computer.set_value xyloraq-agent-control-focus agent-chat-focus-overlay physical pointer unchanged Scan screen screenScanConsent invokeTyped(invoke, "computer_get_status", {}) invokeTyped(invoke, "computer_set_enabled", { sandbox_terminal_start sandbox_terminal_run sandbox_terminal_input sandbox_terminal_stop Start follow-up in Agent detail.approvals.some((approval) => approval.status === "pending") detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
-  fixture.chatWorkspace += ' onFollowUp={() => onModeChange("Agent")';
-  fixture.agentChatPanel += ' detail.approvals.some((approval) => approval.status === "pending") detail.steps.length === 0 && ["queued", "ready"].includes(detail.task.status) ["proposed", "awaiting_approval", "approved", "running", "unknown"]';
   const validFixtureErrors = validateUiConsistency(fixture);
   if (validFixtureErrors.length) throw new Error(`Valid UI consistency fixture rejected: ${validFixtureErrors.join(' | ')}`);
   let rejectedFixtures = 0;

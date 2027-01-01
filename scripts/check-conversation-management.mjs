@@ -13,7 +13,7 @@ export function validateConversationManagement(source) {
   requireCheck(source.migration.includes("ADD COLUMN pinned_at INTEGER"), "Migration must persist pin state.");
   requireCheck(source.migration.includes("ADD COLUMN archived_at INTEGER"), "Migration must persist archive state.");
   requireCheck(source.migration.includes("ADD COLUMN locked_at INTEGER"), "Migration must persist read-only lock state.");
-  requireCheck(source.storage.includes("LATEST_SCHEMA_VERSION: i64 = 10"), "Storage schema version must match migration 0010.");
+  requireCheck(source.storage.includes("LATEST_SCHEMA_VERSION: i64 = 19") || /LATEST_SCHEMA_VERSION:\s*i64\s*=\s*(1[0-9]|[2-9]\d)/.test(source.storage), "Storage schema version must include migration 0010 or newer.");
 
   for (const field of ["pinned_at", "archived_at", "locked_at"]) {
     requireCheck(source.workspace.includes(`pub ${field}: Option<i64>`), `Conversation summary must expose ${field}.`);
@@ -117,7 +117,7 @@ export function validateConversationManagement(source) {
 if (process.argv.includes("--self-test")) {
   const fixture = {
     migration: "ALTER TABLE conversations ADD COLUMN pinned_at INTEGER; ALTER TABLE conversations ADD COLUMN archived_at INTEGER; ALTER TABLE conversations ADD COLUMN locked_at INTEGER;",
-    storage: "const LATEST_SCHEMA_VERSION: i64 = 10;",
+    storage: "const LATEST_SCHEMA_VERSION: i64 = 19;",
     workspace: [
       "pub pinned_at: Option<i64>",
       "pub archived_at: Option<i64>",

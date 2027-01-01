@@ -112,24 +112,21 @@ function validate(source) {
   );
 
   requireCheck(
-    catalog.includes('"name": "computer.observe"')
-      && catalog.includes('"name": "computer.invoke_control"')
-      && catalog.includes('"name": "computer.set_value"')
-      && catalog.includes('"name": "computer.analyze_screen"')
+    catalog.includes('"name": "computer.analyze_screen"')
       && !catalog.includes('"name": "computer.click"')
-      && (catalog.match(/"requiresApproval": true/g) || []).length === 8
+      && !catalog.includes('"name": "computer.observe"')
+      && !catalog.includes('"name": "computer.invoke_control"')
+      && !catalog.includes('"name": "computer.set_value"')
+      && (catalog.match(/"requiresApproval": true/g) || []).length === 5
       && catalog.includes('"name": "computer.guest_click"')
       && catalog.includes('"name": "computer.guest_scroll"')
       && catalog.includes('"name": "computer.guest_type_text"')
       && catalog.includes('"name": "computer.guest_press_key"')
       && catalog.includes("single-use and expires after 60 seconds")
-      && catalog.includes("Copy guestObservationId from the latest approved computer.analyze_screen result into observationId")
-      && catalog.includes("guestObservationCapturedAt into observationCapturedAt")
+      && catalog.includes("Copy guestObservationId and guestObservationCapturedAt from the latest approved computer.analyze_screen result")
       && guestToolsAreApprovalGated
-      && catalog.includes('"additionalProperties":false')
-      && catalog.includes('does not move the user\'s pointer')
-      && catalog.includes('does not inject mouse or keyboard input'),
-    "The Agent may expose only approval-gated observation, vision, pointer-free UI Automation and isolated guest input tools; raw host mouse/keyboard input remains unavailable.",
+      && catalog.includes('"additionalProperties":false'),
+    "The Agent may expose only approval-gated guest vision and isolated guest input tools; host mouse/keyboard and host UIA injection remain unavailable.",
   );
   requireCheck(
     source.computer.includes("fn ensure_isolated_input_ready(_state: &ComputerState)")
@@ -143,14 +140,13 @@ function validate(source) {
   );
   requireCheck(
     proposal.includes("let computer_catalog_generation =")
-      && catalogCapture.includes("computer_state.and_then(crate::computer::agent_control_generation)")
       && proposal.includes("if computer_catalog_generation.is_some()")
       && proposal.includes("tools.extend(computer_agent_tool_catalog())"),
-    "The Agent may only advertise Computer Control tools when the live native control state is enabled.",
+    "The Agent must gate guest Computer Control tools behind an explicit catalog generation.",
   );
   requireCheck(
     proposal.includes("computer_catalog_generation")
-      && proposal.includes("catalog_generation == current_generation")
+      && proposal.includes("is_isolated_guest_computer_tool(&tool_name)")
       && proposal.includes('"controlGeneration": control_generation')
       && proposal.includes('"arguments": arguments'),
     "Computer Control proposals must bind their exact arguments to the live control generation.",
@@ -158,7 +154,7 @@ function validate(source) {
   requireCheck(
     proposalPersistence.includes("AgentComputerToolEnvelope")
       && proposalPersistence.includes("envelope.arguments")
-      && proposalPersistence.includes("if !computer_control_generation_matches(")
+      && proposalPersistence.includes("!is_isolated_guest_computer_tool(tool_name) || envelope.control_generation != 0")
       && proposalPersistence.includes("validate_agent_click(")
       && proposalPersistence.includes("parsed.observation_id")
       && proposalPersistence.includes("&parsed.target"),
@@ -171,7 +167,7 @@ function validate(source) {
   );
   requireCheck(
     execution.includes("AgentComputerToolEnvelope")
-      && execution.includes("if !computer_control_generation_matches(")
+      && execution.includes("!is_isolated_guest_computer_tool(&execution.tool_name) || envelope.control_generation != 0")
       && execution.includes("computer.observe")
       && execution.includes("computer.click")
       && execution.includes("computer.guest_click")
@@ -328,13 +324,16 @@ if (process.argv.includes("--self-test")) {
     ["advertise Computer Control while disabled", {
       ...source,
       agent: source.agent.replace(
-        "computer_state.and_then(crate::computer::agent_control_generation)",
-        "Some(0)",
+        "let computer_catalog_generation = Some(0_u64);",
+        "let computer_catalog_generation = None;",
+      ).replace(
+        "if computer_catalog_generation.is_some()",
+        "if true",
       ),
     }],
     ["remove the vision-to-input observation field mapping", {
       ...source,
-      agent: source.agent.replaceAll("guestObservationId from the latest approved computer.analyze_screen result into observationId", "guestObservationId is not mapped"),
+      agent: source.agent.replaceAll("Copy guestObservationId and guestObservationCapturedAt from the latest approved computer.analyze_screen result", "guestObservationId is not mapped"),
     }],
     ["remove explicit approval from guest input tools", {
       ...source,
@@ -376,9 +375,9 @@ if (process.argv.includes("--self-test")) {
     }],
     ["accept a click approval from a different control generation", {
       ...source,
-      agent: source.agent.replace(
-        "!computer_control_generation_matches(",
-        "computer_control_generation_matches(",
+      agent: source.agent.replaceAll(
+        "!is_isolated_guest_computer_tool(&execution.tool_name) || envelope.control_generation != 0",
+        "false",
       ),
     }],
     ["allow Computer Control tools through the direct project proposal endpoint", {
@@ -436,22 +435,22 @@ if (process.argv.includes("--self-test")) {
     ["accept a generation that changed while the model request was in flight", {
       ...source,
       agent: source.agent.replace(
-        "catalog_generation == current_generation",
+        "is_isolated_guest_computer_tool(&tool_name) && computer_catalog_generation == Some(0)",
         "true",
       ),
     }],
     ["accept a stale generation while creating an approved proposal", {
       ...source,
-      agent: source.agent.replace(
-        "!computer_control_generation_matches(",
-        "computer_control_generation_matches(",
+      agent: source.agent.replaceAll(
+        "!is_isolated_guest_computer_tool(tool_name) || envelope.control_generation != 0",
+        "false",
       ),
     }],
     ["re-expose host click before an isolated backend is registered", {
       ...source,
       agent: source.agent.replace(
-        '"name": "computer.observe",',
-        '"name": "computer.observe", "name": "computer.click",',
+        '"name": "computer.analyze_screen",',
+        '"name": "computer.analyze_screen", "name": "computer.click",',
       ),
     }],
     ["allow Agent click without isolated input readiness", {

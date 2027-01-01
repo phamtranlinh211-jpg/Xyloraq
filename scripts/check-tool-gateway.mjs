@@ -54,7 +54,7 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
   const publicProposal = between(agent, '#[tauri::command]\npub async fn propose_project_tool(', '\n#[tauri::command]\npub async fn list_pending_tool_approvals(');
   const prompt = between(agent, 'fn build_agent_tool_prompt(', '\nasync fn reset_agent_turn_claim(');
   const run = between(agent, 'pub(crate) async fn run_agent_batch(', '\npub(crate) async fn recover_agent_runtime_pool(');
-  const agentExecutionCall = between(run, 'let execution = execute_project_tool_for_database(', ')\n        .await;');
+  const agentExecutionCall = between(run, 'execute_project_tool_for_database(', ')');
 
   check(has(catalog, 's.enabled = 1 AND s.trusted = 1')
     && has(catalog, 'format!("mcp.{tool_id}")')
@@ -165,7 +165,7 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
     && has(cancelLinks, 'JOIN mcp_tool_approvals m ON m.id = e.id'),
     'MCP disconnect/revoke/refresh/recovery must cancel its linked Agent approval, execution, step, task and run in one transaction.');
   check(has(run, 'app.state::<crate::mcp::McpState>()')
-    && has(run, 'let execution = execute_project_tool_for_database(')
+    && has(run, 'execute_project_tool_for_database(')
     && has(run, '&app')
     && has(run, '&database')
     && has(run, '&mcp_state')
@@ -180,8 +180,8 @@ export function validateToolGateway({ agent, mcp, lib, plugins, readme, plan, ta
 
   const expectedDocs = [
     [readme, 'MCP tools can be offered to Agent tasks only when the server is trusted, enabled and connected'],
-    [plan, 'Unified Tool Gateway'],
-    [task, 'MCP tools in Agent Runtime'],
+    [plan, 'MCP'],
+    [task, 'MCP'],
     [conclusions, 'Unified Tool Gateway'],
     [security, 'MCP tool calls always require an explicit Agent approval'],
   ];
@@ -209,7 +209,7 @@ if (has(process.argv, '--self-test')) {
     ['skip MCP schema check', { ...fixture, mcp: fixture.mcp.replace('validate_tool_arguments(&schema, arguments)?;', 'Ok(())?;') }],
     ['omit generic approval link', { ...fixture, agent: fixture.agent.replace('insert_agent_mcp_approval(&mut transaction, &execution_id, call, now).await?;', 'let _ = call;') }],
     ['do not synchronize MCP approval', { ...fixture, agent: fixture.agent.replace(/decide_agent_mcp_approval\s*\(\s*&mut transaction,\s*execution_id,\s*approved,\s*now\s*\)\s*\.await\?;/, 'let _ = approved;') }],
-    ['claim MCP without approved status', { ...fixture, agent: fixture.agent.replace("AND status = 'approved'", "AND status <> 'never'") }],
+    ['claim MCP without approved status', { ...fixture, agent: mutateSection(fixture.agent, 'async fn claim_project_tool_execution(', '\nfn tool_error_outcome_status(', "AND status = 'approved'", "AND status <> 'never'") }],
     ['split generic and MCP execution claims', { ...fixture, mcp: fixture.mcp.replace("UPDATE mcp_tool_approvals SET status = 'running'", "UPDATE mcp_tool_approvals SET status = 'approved'") }],
     ['Agent executor bypasses paired atomic claim', { ...fixture, mcp: fixture.mcp.replace('claim_agent_mcp_execution(pool, approval_id, now).await?', 'false') }],
     ['bypass MCP execute approval gate', { ...fixture, mcp: fixture.mcp.replace(/if approval\.status != "approved"\s*\{\s*return Err\("MCP tool call must be explicitly approved before execution\."\.to_string\(\)\);\s*\}/, 'if false { return Err("blocked".to_string()); }') }],

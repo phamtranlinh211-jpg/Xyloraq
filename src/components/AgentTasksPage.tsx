@@ -494,6 +494,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
         title: title.trim(),
         goal: goal.trim(),
         mode: "plan",
+        workspaceScopeId: null,
       });
       const detail = await invokeTyped(invoke, "load_agent_task", { taskId: task.id });
       setSelectedTask(detail);
@@ -599,6 +600,12 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
         provider: plannerModel.provider,
         accountId: plannerModel.accountId,
         model: plannerModel.id,
+        maxActions: 10000,
+        maxDurationMs: 0,
+        maxTokens: 0,
+        maxCostMicrousd: 0,
+        promptPricePerToken: plannerModel.promptPrice ?? null,
+        completionPricePerToken: plannerModel.completionPrice ?? null,
       });
       setLatestRun({ id: run.runId, taskId, status: run.status, currentTurn: 0, actionsCompleted: 0, maxActions: run.maxActions, message: "Agent run started.", updatedAt: Date.now() });
       onToast(`Agent run started (${run.maxActions} action limit) with ${plannerModel.name}. The Rust runtime now owns the run; you can navigate away from this page.`);
