@@ -156,7 +156,7 @@ Exit criteria:
 - The host pointer and keyboard are unaffected throughout.
 - No guest content or file reaches the host except through an explicit transfer action.
 
-P4 implementation progress (not complete):
+P4 implementation status (source complete; Windows runtime acceptance deferred to Final):
 - QEMU supports explicit persistent QCOW2 writes; snapshot/discard remains the safe default and Chat exposes the opt-in.
 - Added bounded QCOW2 disk creation through the matching qemu-img binary without overwriting existing files; setup accepts an optional read-only installer ISO and boots from it.
 - QMP pause/resume/reset are registered and surfaced in Agent Chat. QMP process run state remains explicitly separate from guest OS readiness; guest input is rejected while paused and observations are invalidated across pause/resume/reset/exit.
@@ -167,7 +167,7 @@ P4 implementation progress (not complete):
 - VM setup paths, disk/ISO/firmware choices and persistence preference are stored locally across app restarts. This is configuration persistence, not automatic VM resume.
 - Added an explicit stopped-VM QCOW2 integrity check (qemu-img check, no repair) and non-overwriting disk backup. VM start and disk maintenance are serialized so they cannot operate on the same image concurrently. Persistent disk startup is gated on a clean integrity check; after stop, unexpected exit, app restart or disk-path change, the check must be repeated. Inconsistent disks are never auto-repaired or auto-resumed.
 - Chat polls QEMU process health and reports unexpected process exit; it does not automatically restart a possibly damaged guest. Installer reboot is allowed and boot order falls back from ISO to disk.
-- Still open: guided QEMU Guest Agent/VirtIO driver installation, a richer crash-recovery decision flow for damaged persistent disks, and Windows runtime acceptance of guest readiness, guest-native clipboard shortcuts and bidirectional transfer. Host clipboard redirection remains intentionally disabled.
+- Remaining for Final acceptance: boot a Windows guest with the supplied VirtIO driver ISO, verify QEMU Guest Agent readiness and guest-native clipboard shortcuts, exercise bidirectional file transfer, confirm persistent-disk recovery behavior, and prove host pointer/keyboard independence. Host clipboard redirection remains intentionally disabled; damaged disks are never auto-repaired.
 - No end-to-end guest boot or host-input independence claim until Windows runtime acceptance.
 
 ### P5 — Developer Workspace
