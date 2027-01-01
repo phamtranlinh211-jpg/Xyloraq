@@ -47,7 +47,6 @@ struct SandboxTerminalSession {
     id: String,
     child: Arc<Mutex<Child>>,
     session_root: PathBuf,
-    bridge: PathBuf,
     workspace: PathBuf,
     next_sequence: u64,
     active: Option<ActiveTerminalRun>,
@@ -671,7 +670,10 @@ while ($true) {{
     fs::write(&config_path, config)
         .map_err(|error| format!("Could not write persistent terminal Sandbox configuration: {error}"))?;
 
-    begin_task_sandbox(Some(task_id))?;
+    if let Err(error) = begin_task_sandbox(Some(task_id)) {
+        let _ = fs::remove_dir_all(&session_root);
+        return Err(error);
+    }
     let child = match Command::new(executable).arg(&config_path).spawn() {
         Ok(child) => Arc::new(Mutex::new(child)),
         Err(error) => {
