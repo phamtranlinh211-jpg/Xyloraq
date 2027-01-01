@@ -65,7 +65,7 @@ export default function ProjectPermissionPanel({ projectId, runtimeReady, onToas
       });
       if (!scope) return;
       setScopes(await invokeTyped(invoke, "list_workspace_scopes", { projectId }));
-      onToast(`Folder grant added: ${scope.displayName}. Agent task binding is the next workspace integration step.`);
+      onToast(`Folder grant added: ${scope.displayName}. Select a folder from the Chat + menu to bind it to an Agent task.`);
     } catch (error) {
       onToast(error instanceof Error ? error.message : String(error));
     } finally {
