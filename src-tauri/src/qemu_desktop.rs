@@ -1011,7 +1011,7 @@ pub(crate) async fn computer_vm_backup_disk(
             }
         }
     }).await.map_err(|error| format!("Guest disk backup worker failed: {error}"))??;
-    Ok(json!({ "path": destination.to_string_lossy(), "bytes": bytes, "verifiedCopy": true }))
+    Ok(json!({ "path": destination.to_string_lossy(), "bytes": bytes, "copyCompleted": true }))
 }
 
 #[tauri::command]
