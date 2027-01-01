@@ -1,0 +1,230 @@
+//! Task-owned Git worktrees for isolated Agent editing.
+//!
+//! Worktrees are stored under the repository's common Git directory, never
+//! inside the user's project tree. Task IDs are validated before being used
+//! in paths or branch names. This module does not merge or delete user work.
+use serde::Serialize;
+use std::{
+    path::{Path, PathBuf},
+    process::{Command, Output},
+};
+use tauri::State;
+
+#[derive(Default)]
+pub(crate) struct GitWorkspaceState;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct GitWorktreeRecord {
+    task_id: String,
+    path: String,
+    branch: String,
+    repository: String,
+}
+
+fn validate_task_id(task_id: &str) -> Result<(), String> {
+    if task_id.is_empty()
+        || task_id.len() > 64
+        || !task_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return Err("Task ID must contain 1–64 ASCII letters, digits, '-' or '_'.".into());
+    }
+    Ok(())
+}
+
+fn run_git(repository: &Path, args: &[&str]) -> Result<Output, String> {
+    Command::new("git")
+        .arg("-C")
+        .arg(repository)
+        .args(args)
+        .output()
+        .map_err(|error| format!("Could not start Git: {error}"))
+}
+
+fn git_text(repository: &Path, args: &[&str]) -> Result<String, String> {
+    let output = run_git(repository, args)?;
+    if !output.status.success() {
+        return Err(format!(
+            "Git {} failed: {}",
+            args.first().copied().unwrap_or("command"),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    String::from_utf8(output.stdout)
+        .map(|value| value.trim().to_string())
+        .map_err(|_| "Git returned non-UTF-8 output.".into())
+}
+
+fn resolve_repository(path: &str) -> Result<(PathBuf, PathBuf), String> {
+    if path.trim().is_empty() || path.len() > 4096 {
+        return Err("Repository path is empty or too long.".into());
+    }
+    let supplied = PathBuf::from(path);
+    let repository = supplied
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve repository path: {error}"))?;
+    if !repository.is_dir() {
+        return Err("Repository path must be a directory.".into());
+    }
+    let top = PathBuf::from(git_text(&repository, &["rev-parse", "--show-toplevel"])?)
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve Git root: {error}"))?;
+    let common = PathBuf::from(git_text(
+        &repository,
+        &["rev-parse", "--git-common-dir"],
+    )?);
+    let common = if common.is_absolute() {
+        common
+    } else {
+        repository.join(common)
+    }
+    .canonicalize()
+    .map_err(|error| format!("Could not resolve Git metadata directory: {error}"))?;
+    Ok((top, common))
+}
+
+fn worktree_path(common: &Path, task_id: &str) -> PathBuf {
+    common.join("xyloraq-worktrees").join(task_id)
+}
+
+#[tauri::command]
+pub(crate) fn git_worktree_create(
+    _state: State<'_, GitWorkspaceState>,
+    repository_path: String,
+    task_id: String,
+) -> Result<GitWorktreeRecord, String> {
+    validate_task_id(&task_id)?;
+    let (repository, common) = resolve_repository(&repository_path)?;
+    let root = common.join("xyloraq-worktrees");
+    std::fs::create_dir_all(&root)
+        .map_err(|error| format!("Could not create task worktree directory: {error}"))?;
+    let root = root
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve task worktree directory: {error}"))?;
+    if !root.starts_with(&common) {
+        return Err("Task worktree directory escaped Git metadata scope.".into());
+    }
+    let path = worktree_path(&common, &task_id);
+    if path.exists() {
+        return Err("A worktree already exists for this task; refusing to reuse it.".into());
+    }
+    let branch = format!("xyloraq/task-{task_id}");
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(&repository)
+        .arg("worktree")
+        .arg("add")
+        .arg("-b")
+        .arg(&branch)
+        .arg(&path)
+        .arg("HEAD")
+        .output()
+        .map_err(|error| format!("Could not start Git worktree creation: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "Git worktree creation failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let resolved = path
+        .canonicalize()
+        .map_err(|error| format!("Created worktree could not be resolved: {error}"))?;
+    if !resolved.starts_with(&root) {
+        return Err("Created worktree resolved outside its task-owned directory.".into());
+    }
+    Ok(GitWorktreeRecord {
+        task_id,
+        path: resolved.to_string_lossy().into_owned(),
+        branch,
+        repository: repository.to_string_lossy().into_owned(),
+    })
+}
+
+#[tauri::command]
+pub(crate) fn git_worktree_status(
+    _state: State<'_, GitWorkspaceState>,
+    repository_path: String,
+    task_id: String,
+) -> Result<serde_json::Value, String> {
+    validate_task_id(&task_id)?;
+    let (_repository, common) = resolve_repository(&repository_path)?;
+    let path = worktree_path(&common, &task_id);
+    let path = path
+        .canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    let root = common.join("xyloraq-worktrees").canonicalize()
+        .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
+    if !path.starts_with(root) {
+        return Err("Task worktree escaped its managed directory.".into());
+    }
+    let status = git_text(&path, &["status", "--short", "--branch"])?;
+    let diff_stat = git_text(&path, &["diff", "--stat"])?;
+    let branch = git_text(&path, &["branch", "--show-current"])?;
+    Ok(serde_json::json!({
+        "taskId": task_id,
+        "path": path.to_string_lossy(),
+        "branch": branch,
+        "status": status,
+        "diffStat": diff_stat
+    }))
+}
+
+#[tauri::command]
+pub(crate) fn git_worktree_diff(
+    _state: State<'_, GitWorkspaceState>,
+    repository_path: String,
+    task_id: String,
+) -> Result<String, String> {
+    validate_task_id(&task_id)?;
+    let (_repository, common) = resolve_repository(&repository_path)?;
+    let path = worktree_path(&common, &task_id)
+        .canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    let root = common.join("xyloraq-worktrees").canonicalize()
+        .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
+    if !path.starts_with(root) {
+        return Err("Task worktree escaped its managed directory.".into());
+    }
+    git_text(&path, &["diff", "--no-ext-diff", "--"])
+}
+
+#[tauri::command]
+pub(crate) fn git_worktree_remove(
+    _state: State<'_, GitWorkspaceState>,
+    repository_path: String,
+    task_id: String,
+    force: bool,
+) -> Result<(), String> {
+    validate_task_id(&task_id)?;
+    let (repository, common) = resolve_repository(&repository_path)?;
+    let path = worktree_path(&common, &task_id)
+        .canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    let root = common.join("xyloraq-worktrees").canonicalize()
+        .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
+    if !path.starts_with(root) {
+        return Err("Task worktree escaped its managed directory.".into());
+    }
+    if !force {
+        let status = git_text(&path, &["status", "--porcelain"])?;
+        if !status.is_empty() {
+            return Err("Task worktree contains uncommitted changes. Review or preserve them before removal.".into());
+        }
+    }
+    let mut command = Command::new("git");
+    command.arg("-C").arg(repository).arg("worktree").arg("remove");
+    if force {
+        command.arg("--force");
+    }
+    let output = command.arg(&path).output()
+        .map_err(|error| format!("Could not start Git worktree removal: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "Git worktree removal failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(())
+}
