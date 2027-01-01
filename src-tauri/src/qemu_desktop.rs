@@ -1218,7 +1218,11 @@ pub(crate) async fn computer_vm_check_disk(
         if !report.is_empty() && !report.ends_with('\n') { report.push('\n'); }
         report.push_str(&stderr);
     }
-    report.truncate(64 * 1024);
+    if report.len() > 64 * 1024 {
+        let mut end = 64 * 1024;
+        while !report.is_char_boundary(end) { end -= 1; }
+        report.truncate(end);
+    }
     Ok(json!({
         "path": display_path,
         "consistent": output.status.success(),
