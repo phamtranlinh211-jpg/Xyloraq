@@ -205,7 +205,7 @@ export interface TauriCommandMap {
   add_agent_task_dependency: { args: { taskId: string; dependsOnTaskId: string }; result: void };
   load_agent_task_graph: { args: { parentTaskId: string }; result: AgentTaskGraph };
   load_agent_task_summary: { args: { taskId: string }; result: AgentTaskSummary | null };
-  plan_agent_child_tasks: { args: { parentTaskId: string; provider: string; accountId: string; model: string; maxTokens: number; maxCostMicrousd: number }; result: AgentChildTaskDraft[] };
+  plan_agent_child_tasks: { args: { parentTaskId: string; provider: string; accountId: string; model: string; maxTokens: number; maxCostMicrousd: number; promptPricePerToken: string | null; completionPricePerToken: string | null }; result: AgentChildTaskDraft[] };
   synthesize_agent_task_outcomes: { args: { parentTaskId: string; provider: string; accountId: string; model: string }; result: AgentTaskSummary };
   list_agent_tasks: { args: NoArgs; result: AgentTaskSummary[] };
   load_agent_task: { args: { taskId: string }; result: AgentTaskDetail };
