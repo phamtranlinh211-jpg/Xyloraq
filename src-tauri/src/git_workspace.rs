@@ -229,13 +229,12 @@ pub(crate) fn git_worktree_diff(
     task_id: String,
 ) -> Result<String, String> {
     validate_task_id(&task_id)?;
-    let (_repository, common) = resolve_repository(&repository_path)?;
-    let path = worktree_path(&common, &task_id)
-        .canonicalize()
-        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
-    let root = common.join("xyloraq-worktrees").canonicalize()
+    let (repository, common) = resolve_repository(&repository_path)?;
+    let root = managed_worktree_root(&repository, &common)?.canonicalize()
         .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
-    if !path.starts_with(root) {
+    let path = worktree_path(&root, &task_id).canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    if !path.starts_with(&root) {
         return Err("Task worktree escaped its managed directory.".into());
     }
     let output = run_git(&path, &["diff", "--no-ext-diff", "--no-color", "HEAD", "--"])?;
