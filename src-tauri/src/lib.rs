@@ -309,6 +309,25 @@ async fn generate_agent_tool_proposal(
 }
 
 #[tauri::command]
+async fn synthesize_agent_task_outcomes(
+    database: State<'_, storage::DatabaseState>,
+    provider_state: State<'_, ProviderState>,
+    parent_task_id: String,
+    provider: String,
+    account_id: String,
+    model: String,
+) -> Result<multi_agent::AgentTaskSummary, String> {
+    multi_agent::synthesize_agent_task_outcomes(
+        &database,
+        &provider_state.http,
+        &parent_task_id,
+        &provider,
+        &account_id,
+        &model,
+    ).await
+}
+
+#[tauri::command]
 async fn start_agent_run(
     app: tauri::AppHandle,
     database: State<'_, storage::DatabaseState>,
@@ -1541,6 +1560,8 @@ pub fn run() {
             multi_agent::create_child_agent_task,
             multi_agent::add_agent_task_dependency,
             multi_agent::load_agent_task_graph,
+            multi_agent::load_agent_task_summary,
+            synthesize_agent_task_outcomes,
             generate_agent_plan,
             generate_agent_tool_proposal,
             start_agent_run,
