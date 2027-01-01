@@ -482,6 +482,15 @@ export default function App() {
       const conversationList = await refreshConversations();
       setConversations(conversationList);
       try {
+        const desktop = await invokeTyped(invoke, "computer_get_status", {});
+        if (desktop.supported && desktop.stopped) {
+          showToast("Desktop control was emergency-stopped. Agent will continue without desktop tools.");
+        } else if (desktop.supported && !desktop.enabled) {
+          await invokeTyped(invoke, "computer_set_enabled", {
+            enabled: true,
+            expectedGeneration: desktop.generation,
+          });
+        }
         await invokeTyped(invoke, "generate_agent_plan", {
           taskId, provider: model.provider, accountId: model.accountId, model: model.id,
         });
