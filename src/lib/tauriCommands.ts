@@ -77,6 +77,9 @@ export interface AgentTaskGraphNode {
   status: string;
   createdAt: number;
   updatedAt: number;
+  stepCount: number;
+  completedSteps: number;
+  latestRunMessage: string | null;
 }
 
 export interface AgentTaskDependency {
