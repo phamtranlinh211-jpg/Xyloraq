@@ -450,10 +450,17 @@ pub(crate) async fn dispatch_remote_mcp_tool_call(
     tool_name: &str,
     arguments_json: &str,
 ) -> Result<String, (&'static str, String)> {
-    let arguments: Value = serde_json::from_str(arguments_json)
-        .map_err(|error| ("failed", format!("Remote MCP tool arguments must be valid JSON: {error}")))?;
+    let arguments: Value = serde_json::from_str(arguments_json).map_err(|error| {
+        (
+            "failed",
+            format!("Remote MCP tool arguments must be valid JSON: {error}"),
+        )
+    })?;
     if !arguments.is_object() {
-        return Err(("failed", "Remote MCP tool arguments must be a JSON object.".to_string()));
+        return Err((
+            "failed",
+            "Remote MCP tool arguments must be a JSON object.".to_string(),
+        ));
     }
     let row = sqlx::query_as::<_, (String, String, i64, Option<String>, i64, i64, Option<String>)>(
         "SELECT r.endpoint_url, r.allowed_origin, r.allow_loopback, r.credential_key, s.trusted, s.enabled, r.last_session_id
@@ -502,8 +509,12 @@ pub(crate) async fn dispatch_remote_mcp_tool_call(
         };
         (status, error)
     })?;
-    let result_json = serde_json::to_string_pretty(&result)
-        .map_err(|error| ("unknown", format!("Could not serialize remote MCP result: {error}")))?;
+    let result_json = serde_json::to_string_pretty(&result).map_err(|error| {
+        (
+            "unknown",
+            format!("Could not serialize remote MCP result: {error}"),
+        )
+    })?;
     if result_json.len() > MAX_REMOTE_MCP_BODY_BYTES {
         return Err((
             "failed",
@@ -541,7 +552,10 @@ pub async fn prepare_remote_mcp_tool_approval(
         return Err("Remote MCP endpoint was not found.".to_string());
     };
     if trusted != 1 || enabled != 1 {
-        return Err("Trust and enable the remote MCP endpoint before preparing a tool approval.".to_string());
+        return Err(
+            "Trust and enable the remote MCP endpoint before preparing a tool approval."
+                .to_string(),
+        );
     }
     let tool_exists: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM mcp_tools WHERE server_id = ? AND tool_name = ?")
@@ -605,8 +619,14 @@ async fn claim_single_use_remote_approval(
     }
     let stored_args: Value = serde_json::from_str(&stored_args_raw)
         .map_err(|_| "Stored approval arguments are invalid JSON.".to_string())?;
-    if stored_server != server_id.trim() || stored_tool != tool_name.trim() || stored_args != expected_args {
-        return Err("Remote MCP approval does not match the exact server, tool, and arguments requested.".to_string());
+    if stored_server != server_id.trim()
+        || stored_tool != tool_name.trim()
+        || stored_args != expected_args
+    {
+        return Err(
+            "Remote MCP approval does not match the exact server, tool, and arguments requested."
+                .to_string(),
+        );
     }
     let claimed = sqlx::query(
         "UPDATE mcp_tool_approvals SET status = 'running', started_at = ?, updated_at = ?
@@ -657,8 +677,23 @@ pub async fn call_remote_mcp_tool(
         ));
     }
     let now = now_ms();
-    claim_single_use_remote_approval(pool, &approval_id, &server_id, tool_name, &arguments_json, now).await?;
-    let result_json = match dispatch_remote_mcp_tool_call(pool, &server_id, tool_name, &arguments_json).await {
+    claim_single_use_remote_approval(
+        pool,
+        &approval_id,
+        &server_id,
+        tool_name,
+        &arguments_json,
+        now,
+    )
+    .await?;
+    let result_json = match dispatch_remote_mcp_tool_call(
+        pool,
+        &server_id,
+        tool_name,
+        &arguments_json,
+    )
+    .await
+    {
         Ok(json) => json,
         Err((status, error)) => {
             let finished = now_ms();
@@ -768,12 +803,48 @@ mod tests {
         .unwrap();
 
         // Mismatched arguments must fail.
-        assert!(claim_single_use_remote_approval(&pool, "appr-1", "srv-1", "echo", r#"{"msg":"evil"}"#, now).await.is_err());
+        assert!(claim_single_use_remote_approval(
+            &pool,
+            "appr-1",
+            "srv-1",
+            "echo",
+            r#"{"msg":"evil"}"#,
+            now
+        )
+        .await
+        .is_err());
         // Mismatched tool name must fail.
-        assert!(claim_single_use_remote_approval(&pool, "appr-1", "srv-1", "other", r#"{"msg":"hi"}"#, now).await.is_err());
+        assert!(claim_single_use_remote_approval(
+            &pool,
+            "appr-1",
+            "srv-1",
+            "other",
+            r#"{"msg":"hi"}"#,
+            now
+        )
+        .await
+        .is_err());
         // Exact match claims once.
-        assert!(claim_single_use_remote_approval(&pool, "appr-1", "srv-1", "echo", r#"{"msg":"hi"}"#, now).await.is_ok());
+        assert!(claim_single_use_remote_approval(
+            &pool,
+            "appr-1",
+            "srv-1",
+            "echo",
+            r#"{"msg":"hi"}"#,
+            now
+        )
+        .await
+        .is_ok());
         // Replay attempt must fail!
-        assert!(claim_single_use_remote_approval(&pool, "appr-1", "srv-1", "echo", r#"{"msg":"hi"}"#, now).await.is_err());
+        assert!(claim_single_use_remote_approval(
+            &pool,
+            "appr-1",
+            "srv-1",
+            "echo",
+            r#"{"msg":"hi"}"#,
+            now
+        )
+        .await
+        .is_err());
     }
 }

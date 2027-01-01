@@ -1373,7 +1373,10 @@ async fn generate_agent_tool_proposal_inner(
         &tools_json,
         &skills_json,
     );
-    let memory_query = format!("{title} {goal} {} {}", current_step.title, current_step.description);
+    let memory_query = format!(
+        "{title} {goal} {} {}",
+        current_step.title, current_step.description
+    );
     if let Ok(memory_context) =
         crate::automation::build_project_memory_context(pool, &project_id, &memory_query).await
     {

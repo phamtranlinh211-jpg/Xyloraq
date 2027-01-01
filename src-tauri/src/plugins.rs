@@ -550,9 +550,13 @@ mod tests {
         .unwrap();
 
         // Matching hash succeeds and keeps trust.
-        assert!(verify_plugin_hash_pool(&pool, "p1", &good_hash).await.unwrap());
+        assert!(verify_plugin_hash_pool(&pool, "p1", &good_hash)
+            .await
+            .unwrap());
         // Mismatched hash fails closed and revokes trust/enabled.
-        assert!(verify_plugin_hash_pool(&pool, "p1", &bad_hash).await.is_err());
+        assert!(verify_plugin_hash_pool(&pool, "p1", &bad_hash)
+            .await
+            .is_err());
         let (trusted, enabled): (i64, i64) =
             sqlx::query_as("SELECT trusted, enabled FROM plugin_manifests WHERE id = 'p1'")
                 .fetch_one(&pool)
@@ -580,8 +584,10 @@ mod tests {
         assert_eq!((trusted_after, enabled_after), (0, 0));
 
         // Unsupported capability rejected.
-        assert!(update_plugin_capabilities_pool(&pool, "p1", &["host_shell".to_string()])
-            .await
-            .is_err());
+        assert!(
+            update_plugin_capabilities_pool(&pool, "p1", &["host_shell".to_string()])
+                .await
+                .is_err()
+        );
     }
 }

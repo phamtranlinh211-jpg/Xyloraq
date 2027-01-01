@@ -83,9 +83,7 @@ mod tests {
         let caps = browser_get_capabilities();
         assert!(caps.snapshot_mode);
         assert!(!caps.interactive_automation_ready);
-        assert!(caps
-            .unsupported_features
-            .contains(&"javascript_execution"));
+        assert!(caps.unsupported_features.contains(&"javascript_execution"));
         assert!(caps
             .supported_features
             .contains(&"dns_pinned_ssrf_blocking"));

@@ -218,10 +218,7 @@ fn validate_schedule_and_budgets(input: &CreateAutomationInput) -> Result<(), St
     if goal.is_empty() || goal.chars().count() > 12_000 {
         return Err("Automation goal must be 1 to 12,000 characters.".to_string());
     }
-    if !matches!(
-        input.schedule_kind.as_str(),
-        "interval" | "once"
-    ) {
+    if !matches!(input.schedule_kind.as_str(), "interval" | "once") {
         return Err(
             "Unsupported schedule kind. Choose interval or once; conditional event evaluation is not implemented yet.".to_string(),
         );
@@ -368,7 +365,8 @@ pub(crate) async fn sync_automation_run_status(
     .fetch_optional(pool)
     .await
     .map_err(|error| format!("Could not locate automation run for task: {error}"))?;
-    let Some((run_record_id, automation_id, schedule_kind, consecutive_failures, max_retries)) = row
+    let Some((run_record_id, automation_id, schedule_kind, consecutive_failures, max_retries)) =
+        row
     else {
         return Ok(());
     };
@@ -464,8 +462,8 @@ pub(crate) async fn sync_automation_run_status(
         }
         "failed" => {
             let next_failures = consecutive_failures.saturating_add(1);
-            let retryable = next_failures <= max_retries
-                && !is_non_retryable_automation_error(&bounded_msg);
+            let retryable =
+                next_failures <= max_retries && !is_non_retryable_automation_error(&bounded_msg);
             let next_status = if schedule_kind == "once" && !retryable {
                 "error"
             } else {
@@ -479,13 +477,12 @@ pub(crate) async fn sync_automation_run_status(
                 None
             };
             if retry_at.is_some() {
-                let _ = sqlx::query(
-                    "UPDATE agent_automation_runs SET next_retry_at = ? WHERE id = ?",
-                )
-                .bind(retry_at)
-                .bind(&run_record_id)
-                .execute(pool)
-                .await;
+                let _ =
+                    sqlx::query("UPDATE agent_automation_runs SET next_retry_at = ? WHERE id = ?")
+                        .bind(retry_at)
+                        .bind(&run_record_id)
+                        .execute(pool)
+                        .await;
                 let _ = sqlx::query(
                     "UPDATE agent_automations SET status = ?, consecutive_failures = ?, last_error = ?, next_run_at = ?, updated_at = ? WHERE id = ?",
                 )
@@ -532,9 +529,8 @@ pub(crate) async fn claim_and_queue_due_automations(
     automation_id: Option<&str>,
 ) -> Result<(AutomationTriggerReport, Vec<QueuedAutomationRun>), String> {
     let now = now_ms();
-    let due: Vec<AgentAutomationRecord> = if let Some(id) = automation_id
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
+    let due: Vec<AgentAutomationRecord> = if let Some(id) =
+        automation_id.map(str::trim).filter(|v| !v.is_empty())
     {
         sqlx::query_as::<_, AgentAutomationRecord>(
             "SELECT id, project_id, conversation_id, source_task_id, workspace_scope_id,
@@ -748,7 +744,10 @@ async fn execute_queued_automation_run(
         pool,
         &queued.task_id,
         "running",
-        &format!("Generating plan for '{}' with {}/{}.", queued.automation_name, queued.provider, queued.model),
+        &format!(
+            "Generating plan for '{}' with {}/{}.",
+            queued.automation_name, queued.provider, queued.model
+        ),
     )
     .await;
 
@@ -906,7 +905,8 @@ pub(crate) async fn build_project_memory_context(
     let mut scored: Vec<(usize, i64, TaskMemoryRecord)> = entries
         .into_iter()
         .map(|entry| {
-            let haystack = format!("{} {}", entry.memory_key, entry.summary_text).to_ascii_lowercase();
+            let haystack =
+                format!("{} {}", entry.memory_key, entry.summary_text).to_ascii_lowercase();
             let hits = query_terms
                 .iter()
                 .filter(|term| haystack.contains(term.as_str()))
@@ -1593,9 +1593,14 @@ mod tests {
         assert!(queued2.is_empty());
 
         // Transitioning awaiting_approval -> completed promotes the one-time automation.
-        sync_automation_run_status(&pool, &queued1[0].task_id, "awaiting_approval", "Approval needed")
-            .await
-            .unwrap();
+        sync_automation_run_status(
+            &pool,
+            &queued1[0].task_id,
+            "awaiting_approval",
+            "Approval needed",
+        )
+        .await
+        .unwrap();
         let run_status_wait: String =
             sqlx::query_scalar("SELECT status FROM agent_automation_runs WHERE task_id = ?")
                 .bind(&queued1[0].task_id)

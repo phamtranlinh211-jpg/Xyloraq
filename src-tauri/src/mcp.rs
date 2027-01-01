@@ -1455,7 +1455,9 @@ pub(crate) async fn agent_tool_catalog(
     .map_err(|error| format!("Could not load trusted MCP tools for the Agent: {error}"))?;
 
     let mut catalog = Vec::new();
-    for (tool_id, server_id, server_name, description, schema_json, remote_last_connected_at) in rows {
+    for (tool_id, server_id, server_name, description, schema_json, remote_last_connected_at) in
+        rows
+    {
         let is_remote = remote_last_connected_at.is_some();
         if !is_remote {
             let session = state.sessions.lock().await.get(&server_id).cloned();
@@ -1466,8 +1468,9 @@ pub(crate) async fn agent_tool_catalog(
                 continue;
             }
             let client = session.client.lock().await;
-            let connected =
-                !session.is_retired() && !client.is_closed() && !client.peer().is_transport_closed();
+            let connected = !session.is_retired()
+                && !client.is_closed()
+                && !client.peer().is_transport_closed();
             drop(client);
             if !connected {
                 continue;
@@ -1515,7 +1518,16 @@ pub(crate) async fn validate_agent_tool_call(
     .await
     .map_err(|error| format!("Could not validate the selected MCP tool: {error}"))?
     .ok_or_else(|| "The selected MCP tool is no longer in the catalog.".to_string())?;
-    let (server_id, server_name, enabled, trusted, tool_name, _description, schema_json, remote_last_connected_at) = row;
+    let (
+        server_id,
+        server_name,
+        enabled,
+        trusted,
+        tool_name,
+        _description,
+        schema_json,
+        remote_last_connected_at,
+    ) = row;
     if !enabled || !trusted {
         return Err(
             "The MCP server must remain trusted and enabled before the Agent can propose its tool."
@@ -1536,7 +1548,8 @@ pub(crate) async fn validate_agent_tool_call(
         state.ensure_active()?;
         if session.is_retired() || client.is_closed() || client.peer().is_transport_closed() {
             return Err(
-                "The MCP server is no longer connected; refresh the Agent tool catalog.".to_string(),
+                "The MCP server is no longer connected; refresh the Agent tool catalog."
+                    .to_string(),
             );
         }
         drop(client);
@@ -1855,17 +1868,18 @@ async fn execute_approved_mcp_tool_inner(
             .commit()
             .await
             .map_err(|error| format!("Could not commit remote MCP claim transaction: {error}"))?;
-        let (status, result_json, error_message) = match crate::remote_mcp::dispatch_remote_mcp_tool_call(
-            pool,
-            &approval.server_id,
-            &approval.tool_name,
-            &approval.arguments_json,
-        )
-        .await
-        {
-            Ok(encoded) => ("succeeded", Some(encoded), None),
-            Err((err_status, message)) => (err_status, None, Some(message)),
-        };
+        let (status, result_json, error_message) =
+            match crate::remote_mcp::dispatch_remote_mcp_tool_call(
+                pool,
+                &approval.server_id,
+                &approval.tool_name,
+                &approval.arguments_json,
+            )
+            .await
+            {
+                Ok(encoded) => ("succeeded", Some(encoded), None),
+                Err((err_status, message)) => (err_status, None, Some(message)),
+            };
         let finished_at = now_ms();
         let finalized = sqlx::query("UPDATE mcp_tool_approvals SET status = ?, result_json = ?, error_message = ?, finished_at = ?, updated_at = ? WHERE id = ? AND status = 'running'")
             .bind(status).bind(&result_json).bind(&error_message).bind(finished_at).bind(finished_at).bind(approval_id)
