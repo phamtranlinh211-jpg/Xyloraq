@@ -321,6 +321,19 @@ pub async fn choose_and_grant_workspace_scope(
 }
 
 #[tauri::command]
+pub async fn get_agent_task_workspace_scope(
+    db: State<'_, DatabaseState>,
+    task_id: String,
+) -> Result<Option<WorkspaceScope>, String> {
+    if task_id.is_empty() || task_id.len() > 80 {
+        return Err("Invalid Agent task ID.".into());
+    }
+    sqlx::query_as::<_, WorkspaceScope>(
+        "SELECT ws.id, ws.project_id, ws.canonical_path, ws.display_name, ws.read_access, ws.write_access, ws.created_at, ws.updated_at, ws.revoked_at FROM workspace_scopes ws JOIN agent_tasks t ON t.workspace_scope_id = ws.id WHERE t.id = ? AND ws.revoked_at IS NULL"
+    ).bind(task_id).fetch_optional(db.pool().await?).await.map_err(db_error)
+}
+
+#[tauri::command]
 pub async fn bind_agent_task_to_git_worktree(
     db: State<'_, DatabaseState>,
     task_id: String,
