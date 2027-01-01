@@ -317,6 +317,10 @@ async fn start_agent_run(
     model: String,
     max_actions: i64,
     max_duration_ms: i64,
+    max_tokens: i64,
+    max_cost_microusd: i64,
+    prompt_price_per_token: Option<String>,
+    completion_price_per_token: Option<String>,
 ) -> Result<agent::AgentRunStartResult, String> {
     let run_id = Uuid::new_v4().to_string();
     let started_at = Instant::now();
@@ -343,6 +347,10 @@ async fn start_agent_run(
         &model,
         max_actions,
         max_duration_ms,
+        max_tokens,
+        max_cost_microusd,
+        prompt_price_per_token.as_deref(),
+        completion_price_per_token.as_deref(),
     )
     .await
     {
@@ -417,7 +425,7 @@ async fn resume_agent_run(
         return Err("Invalid Agent run ID.".to_string());
     }
     let run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms FROM agent_runs WHERE id = ?",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, prompt_price_per_token, completion_price_per_token FROM agent_runs WHERE id = ?",
     )
     .bind(&run_id)
     .fetch_optional(database.pool().await?)
@@ -508,7 +516,7 @@ async fn execute_approved_project_tool_and_continue(
     }
 
     let previous_run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, prompt_price_per_token, completion_price_per_token FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
     )
     .bind(&task_id)
     .fetch_optional(database.pool().await?)
@@ -539,6 +547,10 @@ async fn execute_approved_project_tool_and_continue(
         &previous_run.model,
         previous_run.max_actions,
         previous_run.max_duration_ms,
+        previous_run.max_tokens,
+        previous_run.max_cost_microusd,
+        previous_run.prompt_price_per_token.as_deref(),
+        previous_run.completion_price_per_token.as_deref(),
     ).await {
         run_manager.remove(&task_id, &run_id);
         diagnostics.record(&run_id, "agent", "run_start", "failed",
@@ -1239,7 +1251,7 @@ async fn resume_safe_agent_runs_on_startup(app: tauri::AppHandle) {
         }
     };
     let interrupted = match sqlx::query_as::<_, agent::AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms FROM agent_runs WHERE status = 'interrupted' ORDER BY updated_at ASC",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, prompt_price_per_token, completion_price_per_token FROM agent_runs WHERE status = 'interrupted' ORDER BY updated_at ASC",
     )
     .fetch_all(pool)
     .await {
