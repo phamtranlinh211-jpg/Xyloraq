@@ -12,6 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 use serde::Deserialize;
+use serde_json::json;
 use uuid::Uuid;
 #[cfg(windows)]
 use std::sync::{Arc, Mutex, OnceLock};
@@ -29,6 +30,31 @@ static ACTIVE_SANDBOXES: OnceLock<Mutex<HashMap<String, Arc<Mutex<Child>>>>> = O
 static CANCELLED_TASKS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 #[cfg(windows)]
 static STARTING_SANDBOXES: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+
+#[cfg(windows)]
+struct ActiveTerminalRun {
+    id: String,
+    command: String,
+    stdout_path: PathBuf,
+    stderr_path: PathBuf,
+    result_path: PathBuf,
+    stop_path: PathBuf,
+    started_at: Instant,
+}
+
+#[cfg(windows)]
+struct SandboxTerminalSession {
+    id: String,
+    child: Arc<Mutex<Child>>,
+    session_root: PathBuf,
+    bridge: PathBuf,
+    workspace: PathBuf,
+    next_sequence: u64,
+    active: Option<ActiveTerminalRun>,
+}
+
+#[cfg(windows)]
+static TERMINAL_SESSIONS: OnceLock<Mutex<HashMap<String, Arc<Mutex<SandboxTerminalSession>>>>> = OnceLock::new();
 
 #[derive(Debug)]
 pub(crate) struct SandboxCommandResult {
@@ -192,6 +218,12 @@ fn begin_task_sandbox(task_id: Option<&str>) -> Result<(), String> {
     let Some(task_id) = task_id else { return Ok(()) };
     if task_id.trim().is_empty() || task_id.len() > 80 {
         return Err("Invalid Agent task ID for sandbox process tracking.".to_string());
+    }
+    if ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?
+        .contains_key(task_id)
+    {
+        return Err("This Agent task already owns an active Windows Sandbox session.".into());
     }
     let cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()));
     let mut cancelled = cancelled.lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?;
