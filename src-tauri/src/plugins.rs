@@ -393,6 +393,124 @@ pub async fn remove_plugin_manifest(
     Ok(())
 }
 
+async fn verify_plugin_hash_pool(
+    pool: &sqlx::SqlitePool,
+    plugin_id: &str,
+    observed_hash: &str,
+) -> Result<bool, String> {
+    let observed = observed_hash.trim().to_ascii_lowercase();
+    if observed.len() != 64 || !observed.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return Err("Observed hash must be a 64-character SHA-256 hex digest.".to_string());
+    }
+    let stored_hash: Option<String> =
+        sqlx::query_scalar("SELECT content_hash FROM plugin_manifests WHERE id = ?")
+            .bind(plugin_id.trim())
+            .fetch_optional(pool)
+            .await
+            .map_err(|error| format!("Could not load plugin manifest hash: {error}"))?;
+    let Some(stored_hash) = stored_hash else {
+        return Err("Plugin manifest was not found.".to_string());
+    };
+    let now = now_ms();
+    if stored_hash.to_ascii_lowercase() != observed {
+        // Fail closed: hash mismatch immediately revokes trust and disables plugin.
+        sqlx::query(
+            "UPDATE plugin_manifests SET trusted = 0, enabled = 0, updated_at = ? WHERE id = ?",
+        )
+        .bind(now)
+        .bind(plugin_id.trim())
+        .execute(pool)
+        .await
+        .map_err(|error| format!("Could not revoke mismatched plugin: {error}"))?;
+        return Err("SHA-256 hash mismatch detected! Plugin trust has been revoked and the plugin was disabled.".to_string());
+    }
+    sqlx::query(
+        "UPDATE plugin_manifests SET last_verified_hash = ?, last_verified_at = ?, updated_at = ? WHERE id = ?",
+    )
+    .bind(&observed)
+    .bind(now)
+    .bind(now)
+    .bind(plugin_id.trim())
+    .execute(pool)
+    .await
+    .map_err(|error| format!("Could not record plugin hash verification: {error}"))?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub async fn verify_plugin_manifest_hash(
+    database: State<'_, DatabaseState>,
+    plugin_id: String,
+    observed_hash: String,
+) -> Result<bool, String> {
+    let pool = database.pool().await?;
+    verify_plugin_hash_pool(pool, &plugin_id, &observed_hash).await
+}
+
+async fn update_plugin_capabilities_pool(
+    pool: &sqlx::SqlitePool,
+    plugin_id: &str,
+    capabilities: &[String],
+) -> Result<(), String> {
+    let mut caps = Vec::new();
+    for cap in capabilities {
+        let cap = cap.trim();
+        if !ALLOWED_PLUGIN_CAPABILITIES.contains(&cap) {
+            return Err(format!("Unsupported plugin capability '{cap}'."));
+        }
+        if !caps.contains(&cap.to_string()) {
+            caps.push(cap.to_string());
+        }
+    }
+    let existing_json: Option<String> =
+        sqlx::query_scalar("SELECT capabilities_json FROM plugin_manifests WHERE id = ?")
+            .bind(plugin_id.trim())
+            .fetch_optional(pool)
+            .await
+            .map_err(|error| format!("Could not load existing plugin capabilities: {error}"))?;
+    let Some(existing_json) = existing_json else {
+        return Err("Plugin manifest was not found.".to_string());
+    };
+    let existing: Vec<String> = serde_json::from_str(&existing_json).unwrap_or_default();
+    let escalated = caps.iter().any(|cap| !existing.contains(cap));
+    let new_json = serde_json::to_string(&caps)
+        .map_err(|error| format!("Could not serialize plugin capabilities: {error}"))?;
+    let now = now_ms();
+    if escalated {
+        // Capability escalation always revokes trust and requires fresh review.
+        sqlx::query(
+            "UPDATE plugin_manifests SET capabilities_json = ?, trusted = 0, enabled = 0, updated_at = ? WHERE id = ?",
+        )
+        .bind(&new_json)
+        .bind(now)
+        .bind(plugin_id.trim())
+        .execute(pool)
+        .await
+        .map_err(|error| format!("Could not update plugin capabilities: {error}"))?;
+    } else {
+        sqlx::query(
+            "UPDATE plugin_manifests SET capabilities_json = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(&new_json)
+        .bind(now)
+        .bind(plugin_id.trim())
+        .execute(pool)
+        .await
+        .map_err(|error| format!("Could not update plugin capabilities: {error}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn update_plugin_capabilities(
+    database: State<'_, DatabaseState>,
+    plugin_id: String,
+    capabilities: Vec<String>,
+) -> Result<(), String> {
+    let pool = database.pool().await?;
+    update_plugin_capabilities_pool(pool, &plugin_id, &capabilities).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -407,5 +525,63 @@ mod tests {
         assert!(!is_safe_flat_asset_name("CON.txt"));
         assert!(!is_safe_flat_asset_name("nul.md"));
         assert!(!is_safe_flat_asset_name("COM1.json"));
+    }
+
+    #[tokio::test]
+    async fn hash_mismatch_and_capability_escalation_revoke_trust() {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+        let good_hash = "a".repeat(64);
+        let bad_hash = "b".repeat(64);
+        let now = now_ms();
+        sqlx::query(
+            "INSERT INTO plugin_manifests (id, name, version, source_kind, source_origin, content_hash, capabilities_json, trusted, enabled, installed_at, updated_at)
+             VALUES ('p1', 'demo', '1.0.0', 'local_manifest', 'local', ?, '[\"workspace_read\"]', 1, 1, ?, ?)",
+        )
+        .bind(&good_hash)
+        .bind(now)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        // Matching hash succeeds and keeps trust.
+        assert!(verify_plugin_hash_pool(&pool, "p1", &good_hash).await.unwrap());
+        // Mismatched hash fails closed and revokes trust/enabled.
+        assert!(verify_plugin_hash_pool(&pool, "p1", &bad_hash).await.is_err());
+        let (trusted, enabled): (i64, i64) =
+            sqlx::query_as("SELECT trusted, enabled FROM plugin_manifests WHERE id = 'p1'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!((trusted, enabled), (0, 0));
+
+        // Re-trust, then escalate capability -> trust must reset to 0!
+        sqlx::query("UPDATE plugin_manifests SET trusted = 1, enabled = 1 WHERE id = 'p1'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        update_plugin_capabilities_pool(
+            &pool,
+            "p1",
+            &["workspace_read".to_string(), "mcp_tools".to_string()],
+        )
+        .await
+        .unwrap();
+        let (trusted_after, enabled_after): (i64, i64) =
+            sqlx::query_as("SELECT trusted, enabled FROM plugin_manifests WHERE id = 'p1'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!((trusted_after, enabled_after), (0, 0));
+
+        // Unsupported capability rejected.
+        assert!(update_plugin_capabilities_pool(&pool, "p1", &["host_shell".to_string()])
+            .await
+            .is_err());
     }
 }

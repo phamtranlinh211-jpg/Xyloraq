@@ -154,6 +154,26 @@ export default function RemoteExtensionsSection({ runtimeReady, onToast }: Remot
     }
   }
 
+  async function verifyPluginHash(pluginId: string, expectedHash: string) {
+    if (!runtimeReady || busy) return;
+    const observedHash = window.prompt(
+      "Enter the observed 64-character SHA-256 hex digest to verify this plugin manifest (mismatch immediately revokes trust and disables it):",
+      expectedHash,
+    );
+    if (!observedHash) return;
+    setBusy(true);
+    try {
+      await invokeTyped(invoke, "verify_plugin_manifest_hash", { pluginId, observedHash });
+      await refreshAll();
+      onToast("Plugin SHA-256 digest verified successfully.");
+    } catch (error) {
+      await refreshAll();
+      onToast(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removePlugin(pluginId: string) {
     if (!runtimeReady || busy) return;
     setBusy(true);
@@ -232,8 +252,8 @@ export default function RemoteExtensionsSection({ runtimeReady, onToast }: Remot
       <section className="extension-form-card" aria-label="Plugin manifest trust registry">
         <div className="extension-subsection-heading">
           <div>
-            <h4><PackageCheck size={15} /> Plugin manifests &amp; provenance</h4>
-            <small>Explicit SHA-256 provenance and scoped capabilities. Every plugin starts untrusted and disabled.</small>
+            <h4><PackageCheck size={15} /> Plugin manifest registry (no native code execution)</h4>
+            <small>Xyloraq separates the <strong>Skill Loader</strong> (Markdown guidance + unexecuted flat assets), this <strong>Plugin Manifest Registry</strong> (SHA-256 provenance, trust/revoke, capability grants), and a future sandboxed plugin runtime (not implemented in this release). Every plugin starts untrusted and disabled; adding capabilities or failing hash verification revokes trust automatically.</small>
           </div>
         </div>
         <div className="extension-form-grid">
@@ -278,6 +298,9 @@ export default function RemoteExtensionsSection({ runtimeReady, onToast }: Remot
                       <ShieldOff size={14} /> Revoke
                     </button>
                   )}
+                  <button type="button" className="secondary-button" disabled={busy} onClick={() => void verifyPluginHash(plugin.id, plugin.contentHash)}>
+                    <ShieldCheck size={14} /> Verify SHA-256
+                  </button>
                   <button type="button" className="secondary-button danger-outline" disabled={busy} onClick={() => void removePlugin(plugin.id)}>
                     <Trash2 size={14} /> Remove
                   </button>

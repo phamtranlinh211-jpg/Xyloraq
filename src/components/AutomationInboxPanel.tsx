@@ -328,7 +328,7 @@ export default function AutomationInboxPanel({
                 <div>
                   <strong>{auto.name}</strong>
                   <small>
-                    {auto.status} · {auto.scheduleKind} · {auto.runCount} run(s) · {formatBudgetSummary(auto)}
+                    {auto.status} · {auto.scheduleKind} · {auto.runCount} run(s) · {formatAgentBudgetSummary(auto)}
                   </small>
                   <small>
                     Model: {auto.provider}/{auto.model}

@@ -520,6 +520,7 @@ export interface TauriCommandMap {
   load_task_checkpoint: { args: { taskId: string }; result: string | null };
   delete_task_checkpoint: { args: { taskId: string }; result: void };
   get_workspace_tool_catalog: { args: { projectId: string }; result: WorkspaceToolCatalogEntry[] };
+  browser_get_capabilities: { args: Record<string, never>; result: { snapshotMode: boolean; interactiveAutomationReady: boolean; detectedBrowser: string | null; detectedExecutablePath: string | null; supportedFeatures: string[]; unsupportedFeatures: string[]; notice: string } };
   browser_navigate: { args: { input: { taskId: string | null; sessionId: string | null; url: string; allowLoopback: boolean } }; result: BrowserPageSnapshot };
   browser_list_history: { args: { taskId: string | null }; result: BrowserNavigationRecord[] };
   browser_close_session: { args: { sessionId: string }; result: void };
@@ -533,6 +534,8 @@ export interface TauriCommandMap {
   register_plugin_manifest: { args: { input: { name: string; version: string; sourceKind: string; sourceOrigin: string; contentHash: string; capabilities: string[] } }; result: PluginManifestRecord };
   list_plugin_manifests: { args: NoArgs; result: PluginManifestRecord[] };
   set_plugin_trust: { args: { pluginId: string; trusted: boolean; enabled: boolean }; result: void };
+  verify_plugin_manifest_hash: { args: { pluginId: string; observedHash: string }; result: boolean };
+  update_plugin_capabilities: { args: { pluginId: string; capabilities: string[] }; result: void };
   remove_plugin_manifest: { args: { pluginId: string }; result: void };
   create_agent_automation: {
     args: {

@@ -313,7 +313,7 @@ export function validateAgentToolCalling({ agent, lib, mcp, ui, types, migration
     && has(approvalPanel, 'Deny'),
   'The approval panel must display exact arguments, bounded update before/after diff and explicit approve/deny controls.');
   requireCheck(has(ui, 'recent tool results (which can include file text)')
-    && has(ui, 'selected provider') && has(ui, 'Run Agent (up to 5 actions)'),
+    && has(ui, 'selected provider') && has(ui, 'Run Agent (${DEFAULT_RUN_ACTIONS_BUDGET} actions)'),
   'The UI must disclose that task/project/tool-history data, including file content, is sent to the selected provider.');
   requireCheck(has(types, 'interface AgentRunEvent') && has(types, 'interface AgentRunSnapshot')
     && has(types, 'resultJson: string | null'),

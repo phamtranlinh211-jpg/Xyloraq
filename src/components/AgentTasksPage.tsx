@@ -25,6 +25,7 @@ import PageEmptyState from "./PageEmptyState";
 import Tooltip from "./Tooltip";
 import { buildWorkspaceTextDiff, describeToolExecution, formatToolExecutionElapsed, getAgentStepResultTone, groupToolExecutionsByStep } from "../lib/agentJournal";
 import { invokeTyped } from "../lib/tauriCommands";
+import { DEFAULT_AGENT_BUDGET } from "../lib/agentBudgets";
 import { errorText } from "../lib/errorText";
 import AutomationInboxPanel from "./AutomationInboxPanel";
 import type { AgentRunEvent, AgentRunSnapshot } from "../lib/agentTypes";
@@ -36,7 +37,7 @@ import type {
   ToolExecutionRecord,
 } from "../lib/agentTypes";
 
-const MAX_AGENT_ACTIONS_PER_RUN = 5;
+const DEFAULT_RUN_ACTIONS_BUDGET = DEFAULT_AGENT_BUDGET.maxActions;
 const MAX_FILE_APPROVAL_PREVIEW_CHARS = 12_000;
 
 interface WorkspaceUpdatePreview {
@@ -601,10 +602,10 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
         provider: plannerModel.provider,
         accountId: plannerModel.accountId,
         model: plannerModel.id,
-        maxActions: 10000,
-        maxDurationMs: 0,
-        maxTokens: 0,
-        maxCostMicrousd: 0,
+        maxActions: DEFAULT_AGENT_BUDGET.maxActions,
+        maxDurationMs: DEFAULT_AGENT_BUDGET.timeMinutes * 60_000,
+        maxTokens: DEFAULT_AGENT_BUDGET.maxTokens,
+        maxCostMicrousd: Math.ceil(DEFAULT_AGENT_BUDGET.costUsd * 1_000_000),
         promptPricePerToken: plannerModel.promptPrice ?? null,
         completionPricePerToken: plannerModel.completionPrice ?? null,
       });
@@ -642,7 +643,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
       setLatestRun({ ...latestRun, status: run.status, message: run.status === "limit_reached" ? "The prior run reached its turn limit; the task is ready for a new run." : "Resumed after checking the execution journal.", updatedAt: Date.now() });
       if (run.status === "limit_reached") {
         setToolTurnInFlight(false);
-        onToast("The previous run had reached its five-turn limit. The task is ready; start a new Agent run to continue.");
+        onToast(`The previous run had reached its configured ${latestRun.maxActions}-action limit. The task is ready; start a new Agent run to continue.`);
       } else {
         setToolTurnInFlight(true);
         onToast(`Resumed the previous Agent run at turn ${latestRun.currentTurn + 1}/${run.maxActions}. No uncertain or unstarted tool action was replayed.`);
@@ -848,9 +849,9 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
                   </button>
                 )}
                 {selectedTask.steps.some((step) => ["pending", "running"].includes(step.status)) && ["ready", "running"].includes(selectedTask.task.status) && (
-                  <button className="primary-button" type="button" disabled={!!busyAction || planInFlight || toolTurnInFlight || !plannerModel || selectedTask.approvals.some((approval) => approval.status === "pending") || selectedTask.toolExecutions.some((tool) => ["proposed", "awaiting_approval", "approved", "running", "unknown"].includes(tool.status))} onClick={() => void askNextAction()} title={plannerModel ? `Run up to ${MAX_AGENT_ACTIONS_PER_RUN} bounded Agent tool turns with ${plannerModel.name}; Computer Control tools require separate approval` : "Select a model in the chat composer first"}>
+                  <button className="primary-button" type="button" disabled={!!busyAction || planInFlight || toolTurnInFlight || !plannerModel || selectedTask.approvals.some((approval) => approval.status === "pending") || selectedTask.toolExecutions.some((tool) => ["proposed", "awaiting_approval", "approved", "running", "unknown"].includes(tool.status))} onClick={() => void askNextAction()} title={plannerModel ? `Run up to ${DEFAULT_RUN_ACTIONS_BUDGET} bounded Agent tool turns (${DEFAULT_AGENT_BUDGET.timeMinutes}m / ${DEFAULT_AGENT_BUDGET.maxTokens.toLocaleString()} tokens default budget) with ${plannerModel.name}` : "Select a model in the chat composer first"}>
                     {toolTurnInFlight ? <RefreshCw size={13} className="spin" /> : <ShieldCheck size={14} />}
-                    {toolTurnInFlight ? `Agent turn ${toolRunProgress}/${MAX_AGENT_ACTIONS_PER_RUN}...` : "Run Agent (up to 5 actions)"}
+                    {toolTurnInFlight ? `Agent turn ${toolRunProgress}/${latestRun?.maxActions ?? DEFAULT_RUN_ACTIONS_BUDGET}...` : `Run Agent (${DEFAULT_RUN_ACTIONS_BUDGET} actions)`}
                   </button>
                 )}
                 {selectedTask.task.status === "interrupted" && latestRun?.status === "interrupted" && (
@@ -897,7 +898,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
               <div className="task-recovery-warning" role="alert"><AlertTriangle size={16} /><div><strong>Uncertain action outcome</strong><p>An action was running when Xyloraq closed. Verify whether its side effect occurred before proposing or running another action. Xyloraq will not replay it automatically.</p></div></div>
             )}
 
-            {toolTurnInFlight && <div className="task-inline-warning"><RefreshCw size={14} className="spin" /> The Rust Agent runtime is running up to five bounded model/tool turns (turn {toolRunProgress}/{MAX_AGENT_ACTIONS_PER_RUN}). Workspace read tools follow project permissions; workspace writes and each Computer Control observation/click pause for explicit approval. Computer Control is available only while enabled and never provides shell, typing, hotkey or autonomous repeated-input access.</div>}
+            {toolTurnInFlight && <div className="task-inline-warning"><RefreshCw size={14} className="spin" /> The Rust Agent runtime is running within your configured budget (turn {toolRunProgress}/{latestRun?.maxActions ?? DEFAULT_RUN_ACTIONS_BUDGET}). Workspace read tools follow project permissions; mutations and external MCP calls pause for explicit approval. AI Computer Use runs only inside the isolated QEMU guest — never on the Windows host.</div>}
 
             {selectedTask.approvals.some((approval) => approval.status === "pending") && (
               <section className="task-approval-section">
@@ -1016,7 +1017,7 @@ export default function AgentTasksPage({ projects, models, selectedModel, runtim
             {selectedTask.task.status === "interrupted" && !selectedTask.toolExecutions.some((tool) => tool.status === "unknown") && <div className="task-recovery-warning" role="alert"><AlertTriangle size={15} /><div><strong>Manual recovery required</strong><p>This task cannot be resumed automatically. Resolve any uncertain tool outcomes and create a reviewed continuation rather than replaying prior actions.</p></div></div>}
 
             <section className="task-steps-section">
-              <div className="section-subheading"><div><h2>Plan steps</h2><p>Steps are persistent and reviewed manually. A Run Agent request is managed by the Rust runtime and may execute up to five bounded workspace actions for the current step; it pauses for file-write approval and never runs a shell command or grants itself access.</p></div></div>
+              <div className="section-subheading"><div><h2>Plan steps</h2><p>Steps are persistent and reviewed manually. A Run Agent request is managed by the Rust runtime using the shared default budget ({DEFAULT_RUN_ACTIONS_BUDGET} actions · {DEFAULT_AGENT_BUDGET.timeMinutes}m · {DEFAULT_AGENT_BUDGET.maxTokens.toLocaleString()} tokens; configurable in Chat). State-changing actions always require explicit approval.</p></div></div>
               {selectedTask.steps.length > 0 ? selectedTask.steps.map((step) => (
                 <article className="task-step-row" key={step.id}>
                   <span className={`task-step-number step-${step.status}`}>{step.status === "completed" ? <Check size={13} /> : step.position}</span>

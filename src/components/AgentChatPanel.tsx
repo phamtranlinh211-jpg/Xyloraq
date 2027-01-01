@@ -5,6 +5,7 @@ import { Check, CircleStop, GitBranch, FolderGit2, LoaderCircle, Pause, Play, Sc
 import { invokeTyped } from "../lib/tauriCommands";
 import type { AgentTaskGraph } from "../lib/tauriCommands";
 import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/agentTypes";
+import { DEFAULT_AGENT_BUDGET, validateAndBuildAgentBudget } from "../lib/agentBudgets";
 import { errorText } from "../lib/errorText";
 import type { AiModel } from "../lib/types";
 import ChatBrowserSection from "./ChatBrowserSection";
@@ -298,10 +299,10 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [childTaskBusy, setChildTaskBusy] = useState(false);
   const [run, setRun] = useState<AgentRunSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
-  const [actionBudget, setActionBudget] = useState("10000");
-  const [timeBudgetMinutes, setTimeBudgetMinutes] = useState("0");
-  const [tokenBudget, setTokenBudget] = useState("0");
-  const [costBudgetUsd, setCostBudgetUsd] = useState("0");
+  const [actionBudget, setActionBudget] = useState(String(DEFAULT_AGENT_BUDGET.maxActions));
+  const [timeBudgetMinutes, setTimeBudgetMinutes] = useState(String(DEFAULT_AGENT_BUDGET.timeMinutes));
+  const [tokenBudget, setTokenBudget] = useState(String(DEFAULT_AGENT_BUDGET.maxTokens));
+  const [costBudgetUsd, setCostBudgetUsd] = useState(String(DEFAULT_AGENT_BUDGET.costUsd));
   const [emergencyStopping, setEmergencyStopping] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [visionResult, setVisionResult] = useState<string | null>(null);
@@ -392,30 +393,15 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     promptPricePerToken: string | null;
     completionPricePerToken: string | null;
   } {
-    const maxActions = Number(actionBudget);
-    const timeMinutes = Number(timeBudgetMinutes);
-    const maxTokens = Number(tokenBudget);
-    const costUsd = Number(costBudgetUsd);
-    if (!Number.isInteger(maxActions) || maxActions < 1 || maxActions > 10_000) {
-      throw new Error("Maximum actions must be an integer from 1 to 10,000.");
-    }
-    if (!Number.isInteger(timeMinutes) || timeMinutes < 0 || timeMinutes > 10_080) {
-      throw new Error("Time limit must be 0 (unlimited) or an integer up to 10,080 minutes.");
-    }
-    if (!Number.isInteger(maxTokens) || maxTokens < 0 || maxTokens > 1_000_000_000) {
-      throw new Error("Token limit must be 0 (unlimited) or an integer up to 1,000,000,000.");
-    }
-    if (!Number.isFinite(costUsd) || costUsd < 0 || costUsd > 1_000_000) {
-      throw new Error("Cost limit must be 0 (unlimited) or at most 1,000,000 USD.");
-    }
-    if (costUsd > 0 && (!model.promptPrice || !model.completionPrice)) {
-      throw new Error("This model does not provide both input and output token prices, so a cost limit cannot be enforced.");
-    }
+    const parsed = validateAndBuildAgentBudget({
+      actionBudget,
+      timeBudgetMinutes,
+      tokenBudget,
+      costBudgetUsd,
+      hasModelPricing: Boolean(model.promptPrice && model.completionPrice),
+    });
     return {
-      maxActions,
-      maxDurationMs: timeMinutes * 60_000,
-      maxTokens,
-      maxCostMicrousd: Math.ceil(costUsd * 1_000_000),
+      ...parsed,
       promptPricePerToken: model.promptPrice,
       completionPricePerToken: model.completionPrice,
     };
@@ -1837,7 +1823,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
             <input type="number" min="0" max="1000000" step="0.01" value={costBudgetUsd}
               onChange={(event) => setCostBudgetUsd(event.target.value)} disabled={busy || disabled} />
           </label>
-          <small>Limits are saved with each run. Time includes provider and approval waits; an already-running tool is allowed to finish safely rather than being force-killed. Token usage uses provider data plus conservative estimates for internal Skill-selection requests. Cost uses provider-reported charges or model input/output pricing; a cost limit requires both model prices.</small>
+          <small>Safe defaults: {DEFAULT_AGENT_BUDGET.maxActions} actions · {DEFAULT_AGENT_BUDGET.timeMinutes}m · {DEFAULT_AGENT_BUDGET.maxTokens.toLocaleString()} tokens. Setting time, token, or cost limit to 0 explicitly opts into Unlimited for that limit. Limits are saved with each run; time includes provider and approval waits. An already-running tool finishes safely rather than being force-killed. Cost limits require model input/output prices.</small>
         </div>}
         {terminalSessionLost && <div className="agent-chat-recovery-notice" role="alert">
           <strong>Terminal session was lost</strong>
@@ -1997,7 +1983,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           {aiFocus && <div className="agent-chat-focus-label">AI focus · {aiFocus.controlType}: {aiFocus.name} · physical pointer unchanged</div>}
         </div>}
         {visionResult && <div className="agent-chat-vision-result"><strong>Desktop scan</strong><pre>{visionResult}</pre></div>}
-        <label className="agent-chat-screen-consent"><input type="checkbox" checked={screenScanConsent} onChange={(event) => setScreenScanConsent(event.target.checked)} disabled={scanning || disabled} /> I understand that the captured screen image and visible UI context will be sent to the selected AI provider for analysis.</label>
+        <label className="agent-chat-screen-consent"><input type="checkbox" checked={screenScanConsent} onChange={(event) => setScreenScanConsent(event.target.checked)} disabled={scanning || disabled} /> <span><strong>Host screen analysis (read-only, user-consented only):</strong> I understand that capturing my Windows desktop sends the screenshot and visible UI context to the selected AI provider. Automated AI mouse/keyboard actions NEVER run on the Windows host — they are restricted to the isolated QEMU guest desktop above.</span></label>
         <div className="agent-chat-controls">
           <button type="button" disabled={busy || scanning || disabled} onClick={() => void scanDesktop()}>{scanning ? <LoaderCircle size={14} className="spin" /> : <ScanEye size={14} />} Scan screen</button>
           {detail.task.status === "paused" && <button type="button" disabled={busy || disabled} onClick={() => void resumeTask()}>Resume task</button>}

@@ -32,6 +32,8 @@ after(() => runtime.dispose());
 await runtime.copy("src/lib/paletteSearch.mjs");
 await runtime.load("src/lib/tauriCommands.ts");
 await runtime.load("src/lib/errorText.ts");
+const agentBudgets = await runtime.load("src/lib/agentBudgets.ts");
+const { DEFAULT_AGENT_BUDGET, validateAndBuildAgentBudget } = agentBudgets;
 const dialogKeyboard = await runtime.load("src/lib/dialogKeyboard.ts");
 const chatHistory = await runtime.load("src/lib/chatHistory.ts");
 const chatScroll = await runtime.load("src/lib/chatScroll.ts");

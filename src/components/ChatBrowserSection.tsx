@@ -16,6 +16,8 @@ export default function ChatBrowserSection({ taskId, runtimeReady, onToast }: Ch
   const [busy, setBusy] = useState(false);
   const [snapshot, setSnapshot] = useState<BrowserPageSnapshot | null>(null);
   const [history, setHistory] = useState<BrowserNavigationRecord[]>([]);
+  const [capabilitiesNotice, setCapabilitiesNotice] = useState<string | null>(null);
+  const [detectedBrowser, setDetectedBrowser] = useState<string | null>(null);
 
   async function refreshHistory(targetTaskId: string | null) {
     if (!runtimeReady) return;
@@ -30,6 +32,16 @@ export default function ChatBrowserSection({ taskId, runtimeReady, onToast }: Ch
   useEffect(() => {
     setSnapshot(null);
     void refreshHistory(taskId);
+    if (!runtimeReady) return;
+    void invokeTyped(invoke, "browser_get_capabilities", {})
+      .then((caps) => {
+        setCapabilitiesNotice(caps.notice);
+        setDetectedBrowser(caps.detectedBrowser);
+      })
+      .catch(() => {
+        setCapabilitiesNotice(null);
+        setDetectedBrowser(null);
+      });
   }, [taskId, runtimeReady]);
 
   async function navigate(targetUrl?: string) {
@@ -73,10 +85,16 @@ export default function ChatBrowserSection({ taskId, runtimeReady, onToast }: Ch
   return (
     <section className="agent-chat-browser" aria-label="Integrated browser">
       <div className="agent-chat-isolated-vm-heading">
-        <strong><Globe size={15} /> Integrated browser</strong>
-        <span>{snapshot ? `${snapshot.origin} · HTTP ${snapshot.statusCode}` : "Ready"}</span>
+        <strong><Globe size={15} /> Integrated browser · Read-only HTTP snapshot</strong>
+        <span>{snapshot ? `${snapshot.origin} · HTTP ${snapshot.statusCode}` : detectedBrowser ? `Snapshot mode · ${detectedBrowser} detected` : "Snapshot mode"}</span>
       </div>
       <p>Inspect HTTPS pages or explicit loopback local apps inside this conversation. Redirects, private/metadata IPs, and non-HTTP schemes fail closed.</p>
+      {capabilitiesNotice && (
+        <div className="agent-chat-browser-untrusted">
+          <ShieldAlert size={14} />
+          <small>{capabilitiesNotice}</small>
+        </div>
+      )}
       <label>
         URL
         <input

@@ -1,6 +1,7 @@
 mod agent;
 mod automation;
 mod browser;
+mod browser_runtime;
 mod computer;
 mod credentials;
 mod devtools;
@@ -1672,6 +1673,7 @@ pub fn run() {
             browser::browser_navigate,
             browser::browser_list_history,
             browser::browser_close_session,
+            browser_runtime::browser_get_capabilities,
             remote_mcp::save_remote_mcp_server,
             remote_mcp::list_remote_mcp_endpoints,
             remote_mcp::refresh_remote_mcp_tools,
@@ -1682,6 +1684,8 @@ pub fn run() {
             plugins::register_plugin_manifest,
             plugins::list_plugin_manifests,
             plugins::set_plugin_trust,
+            plugins::verify_plugin_manifest_hash,
+            plugins::update_plugin_capabilities,
             plugins::remove_plugin_manifest,
             automation::create_agent_automation,
             automation::list_agent_automations,
