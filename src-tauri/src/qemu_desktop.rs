@@ -1353,11 +1353,13 @@ pub(crate) async fn computer_vm_guest_read_file(
         .filter(|desktop| desktop.is_running())
         .cloned()
         .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    let display_path = guest_path.clone();
     let (content_base64, bytes_read) = tauri::async_runtime::spawn_blocking(move || desktop.guest_read_file(&guest_path))
         .await
         .map_err(|error| format!("Guest file download worker failed: {error}"))??;
+    let file_name = display_path.rsplit('\\').next().unwrap_or("guest-transfer.bin");
     Ok(json!({
-        "fileName": "guest-transfer.bin",
+        "fileName": file_name,
         "contentBase64": content_base64,
         "bytesRead": bytes_read,
         "sourceScope": "Xyloraq transfer files in Windows Public Documents"
