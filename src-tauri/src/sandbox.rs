@@ -108,7 +108,7 @@ impl Drop for SandboxTerminalJob {
 struct SandboxTerminalSession {
     id: String,
     child: Arc<Mutex<Child>>,
-    job: SandboxTerminalJob,
+    _job: SandboxTerminalJob,
     session_root: PathBuf,
     workspace: PathBuf,
     next_sequence: u64,
@@ -778,7 +778,7 @@ while ($true) {{
     let session = Arc::new(Mutex::new(SandboxTerminalSession {
         id: session_id.clone(),
         child: child.clone(),
-        job,
+        _job: job,
         session_root: session_root.clone(),
         workspace: canonical.clone(),
         next_sequence: 1,
