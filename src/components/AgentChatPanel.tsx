@@ -267,6 +267,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [gitWorktreeDiff, setGitWorktreeDiff] = useState("");
   const [gitWorktreeBound, setGitWorktreeBound] = useState(false);
   const [gitMergePreview, setGitMergePreview] = useState<{ clean: boolean; conflictCount: number; output: string; stderr: string } | null>(null);
+  const [projectMergePreview, setProjectMergePreview] = useState<{ clean: boolean; conflictCount: number; targetBranch: string; targetHead: string; sourceBranch: string; output: string; stderr: string } | null>(null);
   const [gitBusy, setGitBusy] = useState(false);
   const [explorerPath, setExplorerPath] = useState(".");
   const [explorerEntries, setExplorerEntries] = useState<Array<{ name: string; relativePath: string; kind: string; sizeBytes: number | null }>>([]);
@@ -1295,6 +1296,49 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     finally { setGitBusy(false); }
   }
 
+  async function previewMergeIntoProject() {
+    if (!taskId || !gitRepositoryPath.trim() || gitBusy) return;
+    setGitBusy(true);
+    try {
+      const preview = await invokeTyped(invoke, "git_worktree_project_merge_preview", {
+        repositoryPath: gitRepositoryPath.trim(),
+        taskId,
+      });
+      setProjectMergePreview(preview);
+      onToast(preview.clean
+        ? "Project merge preview is clean. Review the diff, then explicitly confirm the merge."
+        : "Project merge preview found " + preview.conflictCount + " conflict(s). Nothing was changed.");
+    } catch (error) {
+      setProjectMergePreview(null);
+      onToast("Could not preview task merge into the project: " + errorText(error));
+    } finally {
+      setGitBusy(false);
+    }
+  }
+
+  async function applyReviewedProjectMerge() {
+    if (!taskId || !projectMergePreview?.clean || gitBusy) return;
+    const preview = projectMergePreview;
+    if (!window.confirm("Merge " + preview.sourceBranch + " into " + preview.targetBranch + "? This creates a merge commit in the main project repository. The target commit and clean working tree will be rechecked before applying.")) return;
+    setGitBusy(true);
+    try {
+      const result = await invokeTyped(invoke, "git_worktree_merge_into_project", {
+        repositoryPath: gitRepositoryPath.trim(),
+        taskId,
+        expectedTargetBranch: preview.targetBranch,
+        expectedTargetHead: preview.targetHead,
+      });
+      setProjectMergePreview(null);
+      await refreshTaskWorktree();
+      onToast("Merged " + result.sourceBranch + " into " + result.targetBranch + " · " + result.mergeCommit.slice(0, 12));
+    } catch (error) {
+      setProjectMergePreview(null);
+      onToast("Reviewed merge was not applied: " + errorText(error) + ". Preview again before retrying.");
+    } finally {
+      setGitBusy(false);
+    }
+  }
+
   async function checkoutTaskBranch(branch: string) {
     if (!taskId || !gitRepositoryPath.trim() || !branch || gitBusy) return;
     setGitBusy(true);
@@ -1558,9 +1602,10 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
             <button type="button" disabled={gitBusy || !gitRepositoryPath.trim()} onClick={() => void createTaskWorktree()}><GitBranch size={14} /> Create task worktree</button>
             {gitWorktree && <button type="button" disabled={gitBusy || gitWorktreeBound} onClick={() => void bindTaskToWorktree()}>{gitWorktreeBound ? "Bound to Agent task" : "Use as Agent workspace"}</button>}
             <button type="button" disabled={gitBusy || !gitRepositoryPath.trim()} onClick={() => void refreshTaskWorktree()}>Refresh status &amp; diff</button>
+            <button type="button" disabled={gitBusy || !gitWorktree || !gitWorktreeBound || !["completed", "failed", "cancelled"].includes(detail?.task.status ?? "")} onClick={() => void previewMergeIntoProject()}>Preview merge into project</button>
             <button type="button" disabled={gitBusy || !gitWorktree || (gitWorktreeBound && !["completed", "cancelled", "failed"].includes(detail?.task.status ?? ""))} onClick={() => void removeTaskWorktree()}>Remove clean worktree</button>
           </div>
-          {gitWorktree && <div className="agent-chat-git-worktree-details"><small>{gitWorktree.path}</small><small>Branches: {gitWorktree.branches.join(", ") || "none"}{gitWorktree.aheadBehind ? ` · ahead ${gitWorktree.aheadBehind.ahead} / behind ${gitWorktree.aheadBehind.behind}` : ""}</small><label>Switch task branch<select value={gitWorktree.branch} onChange={(event) => void checkoutTaskBranch(event.target.value)} disabled={gitBusy}>{gitWorktree.branches.map((branch) => <option key={branch} value={branch}>{branch}</option>)}</select></label><label>Preview merge from branch<select defaultValue="" onChange={(event) => { if (event.target.value) void previewTaskMerge(event.target.value); }} disabled={gitBusy}><option value="" disabled>Select source branch…</option>{gitWorktree.branches.filter((branch) => branch !== gitWorktree.branch).map((branch) => <option key={branch} value={branch}>{branch}</option>)}</select></label><pre>{gitWorktree.status || "Working tree clean"}{gitWorktree.diffStat ? "\n\n" + gitWorktree.diffStat : ""}</pre>{gitWorktreeDiff && <details><summary>Review working-tree diff</summary><pre>{gitWorktreeDiff.slice(0, 40000)}</pre></details>}{gitMergePreview && <details open><summary>{gitMergePreview.clean ? "Merge preview · clean" : `Merge preview · ${gitMergePreview.conflictCount} conflict(s)`}</summary><pre>{gitMergePreview.output.slice(0, 40000)}{gitMergePreview.stderr ? "\n" + gitMergePreview.stderr : ""}</pre><small>Read-only preview; no merge or checkout was performed.</small></details>}</div>}
+          {gitWorktree && <div className="agent-chat-git-worktree-details"><small>{gitWorktree.path}</small><small>Branches: {gitWorktree.branches.join(", ") || "none"}{gitWorktree.aheadBehind ? ` · ahead ${gitWorktree.aheadBehind.ahead} / behind ${gitWorktree.aheadBehind.behind}` : ""}</small><label>Switch task branch<select value={gitWorktree.branch} onChange={(event) => void checkoutTaskBranch(event.target.value)} disabled={gitBusy}>{gitWorktree.branches.map((branch) => <option key={branch} value={branch}>{branch}</option>)}</select></label><label>Preview merge from branch<select defaultValue="" onChange={(event) => { if (event.target.value) void previewTaskMerge(event.target.value); }} disabled={gitBusy}><option value="" disabled>Select source branch…</option>{gitWorktree.branches.filter((branch) => branch !== gitWorktree.branch).map((branch) => <option key={branch} value={branch}>{branch}</option>)}</select></label><pre>{gitWorktree.status || "Working tree clean"}{gitWorktree.diffStat ? "\n\n" + gitWorktree.diffStat : ""}</pre>{gitWorktreeDiff && <details><summary>Review working-tree diff</summary><pre>{gitWorktreeDiff.slice(0, 40000)}</pre></details>}{gitMergePreview && <details open><summary>{gitMergePreview.clean ? "Merge preview · clean" : `Merge preview · ${gitMergePreview.conflictCount} conflict(s)`}</summary><pre>{gitMergePreview.output.slice(0, 40000)}{gitMergePreview.stderr ? "\n" + gitMergePreview.stderr : ""}</pre><small>Read-only preview; no merge or checkout was performed.</small></details>}{projectMergePreview && <details open><summary>{projectMergePreview.clean ? "Project merge preview · clean" : `Project merge preview · ${projectMergePreview.conflictCount} conflict(s)`}</summary><small>{projectMergePreview.sourceBranch} → {projectMergePreview.targetBranch} · target {projectMergePreview.targetHead.slice(0, 12)}</small><pre>{projectMergePreview.output.slice(0, 40000)}{projectMergePreview.stderr ? "\n" + projectMergePreview.stderr : ""}</pre><div className="agent-chat-isolated-vm-actions"><button type="button" disabled={!projectMergePreview.clean || gitBusy} onClick={() => void applyReviewedProjectMerge()}>Confirm reviewed merge</button><button type="button" disabled={gitBusy} onClick={() => setProjectMergePreview(null)}>Discard preview</button></div><small>Merge rechecks the target branch, exact target commit, task branch identity, and clean source/target trees before creating a merge commit.</small></details>}</div>}
         </section>
         <div className="agent-chat-isolated-vm">
           <div className="agent-chat-isolated-vm-heading">
