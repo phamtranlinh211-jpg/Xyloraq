@@ -516,7 +516,7 @@ pub async fn complete_text_for_account(
 pub async fn complete_agent_tool_call_for_account(
     database:&DatabaseState, client:&reqwest::Client, provider_name:&str, account_id:&str,
     model:&str, prompt:&str, tools:&[serde_json::Value],
-)->Result<String,String>{
+)->Result<types::AgentToolCallResponse,String>{
     if model.trim().is_empty()||model.len()>300||prompt.trim().is_empty()||prompt.len()>48*1024{
         return Err("The Agent tool-call request is invalid or exceeds its context limit.".to_string());
     }
