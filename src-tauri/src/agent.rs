@@ -1821,6 +1821,10 @@ struct StoredToolExecution {
     task_status: String,
     project_id: String,
     root_path: String,
+    workspace_scope_id: Option<String>,
+    active_scope_id: Option<String>,
+    scope_read_access: Option<bool>,
+    scope_write_access: Option<bool>,
 }
 
 #[derive(Debug, FromRow)]
@@ -1839,6 +1843,7 @@ pub async fn create_agent_task(
     title: String,
     goal: String,
     mode: String,
+    workspace_scope_id: Option<String>,
 ) -> Result<AgentTaskRecord, String> {
     validate_id(&project_id, "project ID")?;
     if let Some(id) = conversation_id.as_deref() {
@@ -1872,10 +1877,25 @@ pub async fn create_agent_task(
         }
     }
 
+    if let Some(scope_id) = workspace_scope_id.as_deref() {
+        validate_id(scope_id, "workspace scope ID")?;
+        let scope_exists: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM workspace_scopes WHERE id = ? AND project_id = ? AND revoked_at IS NULL AND read_access = 1",
+        )
+        .bind(scope_id)
+        .bind(&project_id)
+        .fetch_one(pool)
+        .await
+        .map_err(db_error)?;
+        if scope_exists != 1 {
+            return Err("The selected folder scope is not active, does not belong to this project, or has no read permission.".to_string());
+        }
+    }
+
     let id = Uuid::new_v4().to_string();
     let now = now_ms();
     sqlx::query(
-        "INSERT INTO agent_tasks (id, project_id, conversation_id, title, goal, mode, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?)",
+        "INSERT INTO agent_tasks (id, project_id, conversation_id, title, goal, mode, workspace_scope_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)",
     )
     .bind(&id)
     .bind(&project_id)
@@ -1883,6 +1903,7 @@ pub async fn create_agent_task(
     .bind(&title)
     .bind(&goal)
     .bind(&mode)
+    .bind(&workspace_scope_id)
     .bind(now)
     .bind(now)
     .execute(pool)
