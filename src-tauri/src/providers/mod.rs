@@ -510,27 +510,55 @@ pub async fn complete_text_for_account(
     result.map_err(|error| format_provider_error(&error))
 }
 
-
 /// Generate one native provider function/tool call for the Agent. This returns only
 /// model output; all authorization, schema validation, approval and execution stay in agent.rs.
 pub async fn complete_agent_tool_call_for_account(
-    database:&DatabaseState, client:&reqwest::Client, provider_name:&str, account_id:&str,
-    model:&str, prompt:&str, tools:&[serde_json::Value],
-)->Result<types::AgentToolCallResponse,String>{
-    if model.trim().is_empty()||model.len()>300||prompt.trim().is_empty()||prompt.len()>48*1024{
-        return Err("The Agent tool-call request is invalid or exceeds its context limit.".to_string());
+    database: &DatabaseState,
+    client: &reqwest::Client,
+    provider_name: &str,
+    account_id: &str,
+    model: &str,
+    prompt: &str,
+    tools: &[serde_json::Value],
+) -> Result<types::AgentToolCallResponse, String> {
+    if model.trim().is_empty()
+        || model.len() > 300
+        || prompt.trim().is_empty()
+        || prompt.len() > 48 * 1024
+    {
+        return Err(
+            "The Agent tool-call request is invalid or exceeds its context limit.".to_string(),
+        );
     }
-    let provider=ProviderId::parse(provider_name)?;
-    let pool=database.pool().await?;
-    let account=find_account(pool,provider,account_id).await?;
-    let api_key=load_key(&account).await?;
-    let result=match provider{
-        ProviderId::Openai=>openai::complete_agent_tool_call_with_key(client,model,prompt,tools,api_key).await,
-        ProviderId::Anthropic=>anthropic::complete_agent_tool_call_with_key(client,model,prompt,tools,api_key).await,
-        ProviderId::Gemini=>gemini::complete_agent_tool_call_with_key(client,model,prompt,tools,api_key).await,
-        ProviderId::Groq|ProviderId::Openrouter|ProviderId::Custom=>compatible::complete_agent_tool_call_with_key(client,provider,&account.base_url,model,prompt,tools,api_key).await,
+    let provider = ProviderId::parse(provider_name)?;
+    let pool = database.pool().await?;
+    let account = find_account(pool, provider, account_id).await?;
+    let api_key = load_key(&account).await?;
+    let result = match provider {
+        ProviderId::Openai => {
+            openai::complete_agent_tool_call_with_key(client, model, prompt, tools, api_key).await
+        }
+        ProviderId::Anthropic => {
+            anthropic::complete_agent_tool_call_with_key(client, model, prompt, tools, api_key)
+                .await
+        }
+        ProviderId::Gemini => {
+            gemini::complete_agent_tool_call_with_key(client, model, prompt, tools, api_key).await
+        }
+        ProviderId::Groq | ProviderId::Openrouter | ProviderId::Custom => {
+            compatible::complete_agent_tool_call_with_key(
+                client,
+                provider,
+                &account.base_url,
+                model,
+                prompt,
+                tools,
+                api_key,
+            )
+            .await
+        }
     };
-    result.map_err(|error|format_provider_error(&error))
+    result.map_err(|error| format_provider_error(&error))
 }
 
 pub async fn complete_vision_text_for_account(

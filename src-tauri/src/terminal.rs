@@ -618,7 +618,6 @@ fn create_session_sync(
     root: PathBuf,
     agent_task_id: Option<String>,
 ) -> Result<TerminalSessionInfo, String> {
-
     #[cfg(windows)]
     {
         let _ = (app, state, request, root, agent_task_id);

@@ -7,8 +7,8 @@ mod devtools;
 mod diagnostics;
 mod git_workspace;
 mod mcp;
-mod multi_agent;
 mod mouse_runtime;
+mod multi_agent;
 mod plugins;
 mod providers;
 mod qemu_desktop;
@@ -328,7 +328,8 @@ async fn synthesize_agent_task_outcomes(
         &provider,
         &account_id,
         &model,
-    ).await
+    )
+    .await
 }
 
 #[tauri::command]
@@ -568,12 +569,18 @@ async fn execute_approved_project_tool_and_continue(
         return Err("The approved execution is not linked to the latest completed Agent approval segment. Refresh the task before continuing.".to_string());
     }
     if previous_run.max_duration_ms > 0
-        && agent::now_ms().saturating_sub(previous_run.started_at).max(0) >= previous_run.max_duration_ms
+        && agent::now_ms()
+            .saturating_sub(previous_run.started_at)
+            .max(0)
+            >= previous_run.max_duration_ms
     {
         let pool = database.pool().await?;
         let now = agent::now_ms();
         let reason = "Approval expired because the Agent wall-clock budget was reached. The approved action was cancelled before execution.";
-        let mut transaction = pool.begin().await.map_err(|error| format!("Could not expire the overdue Agent approval: {error}"))?;
+        let mut transaction = pool
+            .begin()
+            .await
+            .map_err(|error| format!("Could not expire the overdue Agent approval: {error}"))?;
         sqlx::query("UPDATE tool_approvals SET status = 'expired', decided_at = ? WHERE tool_execution_id = ? AND status = 'approved'")
             .bind(now)
             .bind(&execution_id)
@@ -589,7 +596,9 @@ async fn execute_approved_project_tool_and_continue(
             .await
             .map_err(|error| format!("Could not cancel the overdue approved action: {error}"))?;
         if cancelled.rows_affected() != 1 {
-            transaction.rollback().await.map_err(|error| format!("Could not roll back expired approval handling: {error}"))?;
+            transaction.rollback().await.map_err(|error| {
+                format!("Could not roll back expired approval handling: {error}")
+            })?;
             return Err("The Agent time budget expired, but the approved action was no longer safely cancellable. Review its execution journal before retrying.".to_string());
         }
         sqlx::query("UPDATE agent_steps SET status = 'running', updated_at = ? WHERE id = (SELECT step_id FROM tool_executions WHERE id = ?) AND status = 'awaiting_approval'")
@@ -612,16 +621,28 @@ async fn execute_approved_project_tool_and_continue(
             .execute(&mut *transaction)
             .await
             .map_err(|error| format!("Could not release the Agent task after approval expiry: {error}"))?;
-        transaction.commit().await.map_err(|error| format!("Could not commit expired Agent approval handling: {error}"))?;
+        transaction.commit().await.map_err(|error| {
+            format!("Could not commit expired Agent approval handling: {error}")
+        })?;
         return Err(reason.to_string());
     }
 
     let execution = agent::execute_project_tool_for_database(
-        &app, &database, &mcp_state, &computer_state, &terminal_state, &diagnostics, execution_id,
-    ).await?;
+        &app,
+        &database,
+        &mcp_state,
+        &computer_state,
+        &terminal_state,
+        &diagnostics,
+        execution_id,
+    )
+    .await?;
     if execution.status != "succeeded" {
         return Err(execution.error_message.unwrap_or_else(|| {
-            format!("Approved action ended with status '{}'; Agent was not resumed.", execution.status)
+            format!(
+                "Approved action ended with status '{}'; Agent was not resumed.",
+                execution.status
+            )
         }));
     }
     // Native runtime owns continuation so a React navigation/unmount cannot strand the task.
@@ -648,10 +669,17 @@ async fn execute_approved_project_tool_and_continue(
         previous_run.used_cost_microusd,
         &previous_run.usage_status,
         Some(previous_run.started_at),
-    ).await {
+    )
+    .await
+    {
         run_manager.remove(&task_id, &run_id);
-        diagnostics.record(&run_id, "agent", "run_start", "failed",
-            Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64));
+        diagnostics.record(
+            &run_id,
+            "agent",
+            "run_start",
+            "failed",
+            Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64),
+        );
         return Err(error);
     }
     let database = database.inner().clone();
@@ -667,14 +695,34 @@ async fn execute_approved_project_tool_and_continue(
     let worker_model = previous_run.model;
     tauri::async_runtime::spawn(async move {
         agent::run_agent_batch(
-            app, database, client, manager, worker_cancellation,
-            worker_run_id, worker_task_id, worker_provider, worker_account_id, worker_model,
-            initial_turn, initial_actions_completed,
-        ).await;
+            app,
+            database,
+            client,
+            manager,
+            worker_cancellation,
+            worker_run_id,
+            worker_task_id,
+            worker_provider,
+            worker_account_id,
+            worker_model,
+            initial_turn,
+            initial_actions_completed,
+        )
+        .await;
     });
-    diagnostics.record(&run_id, "agent", "run_start", "succeeded",
-        Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64));
-    Ok(agent::AgentRunStartResult { run_id, task_id, max_actions: previous_run.max_actions, status: "running".to_string() })
+    diagnostics.record(
+        &run_id,
+        "agent",
+        "run_start",
+        "succeeded",
+        Some(started_at.elapsed().as_millis().min(u64::MAX as u128) as u64),
+    );
+    Ok(agent::AgentRunStartResult {
+        run_id,
+        task_id,
+        max_actions: previous_run.max_actions,
+        status: "running".to_string(),
+    })
 }
 
 #[tauri::command]
@@ -1138,7 +1186,8 @@ async fn route_chat_intent(
     .await?;
     let trimmed = raw.trim();
     let start = trimmed.find('{').ok_or_else(|| {
-        "The selected model returned no valid Chat routing decision. Your message was not sent.".to_string()
+        "The selected model returned no valid Chat routing decision. Your message was not sent."
+            .to_string()
     })?;
     let end = trimmed.rfind('}').ok_or_else(|| {
         "The selected model returned an incomplete Chat routing decision. Your message was not sent.".to_string()
@@ -1337,7 +1386,6 @@ fn cancel_openai_request(
     }
 }
 
-
 /// Resume only interrupted runs whose execution journals are fully reconciled.
 /// Any unknown side effect, pending approval or unclaimed proposal causes
 /// prepare_agent_run_resume to fail closed; those tasks remain for manual review.
@@ -1375,7 +1423,10 @@ async fn resume_safe_agent_runs_on_startup(app: tauri::AppHandle) {
             }
             Err(error) => {
                 manager.remove(&candidate.task_id, &candidate.id);
-                eprintln!("Xyloraq left Agent run {} for manual review: {error}", candidate.id);
+                eprintln!(
+                    "Xyloraq left Agent run {} for manual review: {error}",
+                    candidate.id
+                );
                 continue;
             }
         };
@@ -1398,7 +1449,8 @@ async fn resume_safe_agent_runs_on_startup(app: tauri::AppHandle) {
                 run.model,
                 run.current_turn,
                 run.actions_completed,
-            ).await;
+            )
+            .await;
         });
     }
 }

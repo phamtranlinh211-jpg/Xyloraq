@@ -2,8 +2,8 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
     process::Command,
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
@@ -275,13 +275,15 @@ pub async fn choose_and_grant_workspace_scope(
     if !canonical.is_dir() {
         return Err("The selected workspace scope is not a directory.".to_string());
     }
-    let canonical_path = canonical.to_str()
+    let canonical_path = canonical
+        .to_str()
         .ok_or_else(|| "The selected folder path is not valid Unicode.".to_string())?
         .to_string();
     if canonical_path.len() > 32_768 {
         return Err("The selected folder path exceeds the supported length.".to_string());
     }
-    let display_name = canonical.file_name()
+    let display_name = canonical
+        .file_name()
         .and_then(|name| name.to_str())
         .filter(|name| !name.trim().is_empty())
         .unwrap_or("Selected folder")
@@ -346,64 +348,133 @@ pub async fn bind_agent_task_to_git_worktree(
     if worktree_path.is_empty() || worktree_path.len() > 32_768 {
         return Err("Invalid task worktree path.".into());
     }
-    let canonical = PathBuf::from(&worktree_path).canonicalize()
+    let canonical = PathBuf::from(&worktree_path)
+        .canonicalize()
         .map_err(|error| format!("Could not resolve task worktree: {error}"))?;
     if !canonical.is_dir()
         || canonical.file_name().and_then(|name| name.to_str()) != Some(task_id.as_str())
-        || canonical.parent().and_then(Path::parent).and_then(Path::file_name).and_then(|name| name.to_str()) != Some(".xyloraq-worktrees")
+        || canonical
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::file_name)
+            .and_then(|name| name.to_str())
+            != Some(".xyloraq-worktrees")
     {
         return Err("Only the managed task-owned Git worktree can be bound to this Agent.".into());
     }
-    let top = Command::new("git").arg("-C").arg(&canonical).args(["rev-parse", "--show-toplevel"]).output()
+    let top = Command::new("git")
+        .arg("-C")
+        .arg(&canonical)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
         .map_err(|error| format!("Could not inspect task worktree: {error}"))?;
-    if !top.status.success() || PathBuf::from(String::from_utf8_lossy(&top.stdout).trim()).canonicalize().ok().as_deref() != Some(canonical.as_path()) {
+    if !top.status.success()
+        || PathBuf::from(String::from_utf8_lossy(&top.stdout).trim())
+            .canonicalize()
+            .ok()
+            .as_deref()
+            != Some(canonical.as_path())
+    {
         return Err("The selected directory is not the root of a Git worktree.".into());
     }
-    let branch_output = Command::new("git").arg("-C").arg(&canonical).args(["branch", "--show-current"]).output()
+    let branch_output = Command::new("git")
+        .arg("-C")
+        .arg(&canonical)
+        .args(["branch", "--show-current"])
+        .output()
         .map_err(|error| format!("Could not inspect task branch: {error}"))?;
     if !branch_output.status.success() {
         return Err("Could not verify the task worktree branch.".into());
     }
-    let branch = String::from_utf8_lossy(&branch_output.stdout).trim().to_string();
+    let branch = String::from_utf8_lossy(&branch_output.stdout)
+        .trim()
+        .to_string();
     let expected_branch = format!("xyloraq/task-{task_id}");
     if branch != expected_branch {
         return Err("The Git worktree branch does not belong to this Agent task.".into());
     }
-    let canonical_path = canonical.to_str().ok_or_else(|| "Task worktree path is not valid Unicode.".to_string())?.to_string();
+    let canonical_path = canonical
+        .to_str()
+        .ok_or_else(|| "Task worktree path is not valid Unicode.".to_string())?
+        .to_string();
     let display_name = format!("Agent task {task_id}");
     let pool = db.pool().await?;
     let project_id: String = sqlx::query_scalar("SELECT project_id FROM agent_tasks WHERE id = ?")
-        .bind(&task_id).fetch_optional(pool).await.map_err(db_error)?
+        .bind(&task_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(db_error)?
         .ok_or_else(|| "Agent task does not exist.".to_string())?;
     let project_root: String = sqlx::query_scalar("SELECT root_path FROM projects WHERE id = ?")
-        .bind(&project_id).fetch_one(pool).await.map_err(db_error)?;
-    let project_root = PathBuf::from(project_root).canonicalize()
+        .bind(&project_id)
+        .fetch_one(pool)
+        .await
+        .map_err(db_error)?;
+    let project_root = PathBuf::from(project_root)
+        .canonicalize()
         .map_err(|error| format!("Could not resolve the Agent project's Git root: {error}"))?;
     let common_dir = |path: &Path| -> Result<PathBuf, String> {
-        let output = Command::new("git").arg("-C").arg(path).args(["rev-parse", "--git-common-dir"]).output()
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(path)
+            .args(["rev-parse", "--git-common-dir"])
+            .output()
             .map_err(|error| format!("Could not inspect Git metadata: {error}"))?;
-        if !output.status.success() { return Err("The project and task worktree must belong to the same Git repository.".into()); }
+        if !output.status.success() {
+            return Err(
+                "The project and task worktree must belong to the same Git repository.".into(),
+            );
+        }
         let raw = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
-        let resolved = if raw.is_absolute() { raw } else { path.join(raw) };
-        resolved.canonicalize().map_err(|error| format!("Could not resolve Git common directory: {error}"))
+        let resolved = if raw.is_absolute() {
+            raw
+        } else {
+            path.join(raw)
+        };
+        resolved
+            .canonicalize()
+            .map_err(|error| format!("Could not resolve Git common directory: {error}"))
     };
     let project_common = common_dir(&project_root)?;
     let worktree_common = common_dir(&canonical)?;
     if project_common != worktree_common {
-        return Err("The task worktree belongs to a different Git repository than the selected project.".into());
+        return Err(
+            "The task worktree belongs to a different Git repository than the selected project."
+                .into(),
+        );
     }
     let digest = Sha256::digest(worktree_common.to_string_lossy().as_bytes());
     let expected_root_name = format!("{:x}", digest);
-    if canonical.parent().and_then(Path::file_name).and_then(|name| name.to_str()) != Some(expected_root_name.as_str()) {
-        return Err("The task worktree path does not match Xyloraq's managed repository root.".into());
+    if canonical
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|name| name.to_str())
+        != Some(expected_root_name.as_str())
+    {
+        return Err(
+            "The task worktree path does not match Xyloraq's managed repository root.".into(),
+        );
     }
     let task_status: String = sqlx::query_scalar("SELECT status FROM agent_tasks WHERE id = ?")
-        .bind(&task_id).fetch_one(pool).await.map_err(db_error)?;
-    if !matches!(task_status.as_str(), "queued" | "planning" | "ready" | "paused" | "interrupted") {
-        return Err("Bind the task worktree before execution begins or while the task is safely paused.".into());
+        .bind(&task_id)
+        .fetch_one(pool)
+        .await
+        .map_err(db_error)?;
+    if !matches!(
+        task_status.as_str(),
+        "queued" | "planning" | "ready" | "paused" | "interrupted"
+    ) {
+        return Err(
+            "Bind the task worktree before execution begins or while the task is safely paused."
+                .into(),
+        );
     }
-    let existing_actions: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tool_executions WHERE task_id = ?")
-        .bind(&task_id).fetch_one(pool).await.map_err(db_error)?;
+    let existing_actions: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM tool_executions WHERE task_id = ?")
+            .bind(&task_id)
+            .fetch_one(pool)
+            .await
+            .map_err(db_error)?;
     if existing_actions > 0 {
         return Err("This Agent task already has tool history. Its workspace cannot be switched safely after actions have begun.".into());
     }
@@ -416,7 +487,9 @@ pub async fn bind_agent_task_to_git_worktree(
         .execute(&mut *transaction).await.map_err(db_error)?;
     if inserted.rows_affected() != 1 {
         transaction.rollback().await.map_err(db_error)?;
-        return Err("This worktree scope is already in use by a pending or uncertain Agent action.".into());
+        return Err(
+            "This worktree scope is already in use by a pending or uncertain Agent action.".into(),
+        );
     }
     let scope = sqlx::query_as::<_, WorkspaceScope>(
         "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE project_id = ? AND canonical_path = ? AND revoked_at IS NULL"
@@ -427,7 +500,10 @@ pub async fn bind_agent_task_to_git_worktree(
         .execute(&mut *transaction).await.map_err(db_error)?;
     if updated.rows_affected() != 1 {
         transaction.rollback().await.map_err(db_error)?;
-        return Err("Agent task changed while binding its worktree; no workspace change was committed.".into());
+        return Err(
+            "Agent task changed while binding its worktree; no workspace change was committed."
+                .into(),
+        );
     }
     transaction.commit().await.map_err(db_error)?;
     Ok(scope)
@@ -439,7 +515,11 @@ pub async fn release_agent_task_workspace_scope(
     task_id: String,
     expected_path: String,
 ) -> Result<(), String> {
-    if task_id.is_empty() || task_id.len() > 80 || expected_path.is_empty() || expected_path.len() > 32_768 {
+    if task_id.is_empty()
+        || task_id.len() > 80
+        || expected_path.is_empty()
+        || expected_path.len() > 32_768
+    {
         return Err("Invalid Agent task workspace release request.".into());
     }
     let pool = db.pool().await?;

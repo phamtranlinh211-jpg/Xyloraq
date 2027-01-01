@@ -487,8 +487,16 @@ fn run_bounded_command(
     let invocation = if args.is_empty() {
         format!("& {}; exit $LASTEXITCODE", powershell_quote(&program))
     } else {
-        let arguments = args.iter().map(|value| powershell_quote(value)).collect::<Vec<_>>().join(" ");
-        format!("& {} {}; exit $LASTEXITCODE", powershell_quote(&program), arguments)
+        let arguments = args
+            .iter()
+            .map(|value| powershell_quote(value))
+            .collect::<Vec<_>>()
+            .join(" ");
+        format!(
+            "& {} {}; exit $LASTEXITCODE",
+            powershell_quote(&program),
+            arguments
+        )
     };
     let result = crate::sandbox::run_command(root, &invocation, timeout_seconds, None)?;
     Ok(DeveloperCommandResult {
@@ -691,7 +699,8 @@ pub(crate) fn run_agent_terminal_command(
     }
     #[cfg(windows)]
     {
-        let result = crate::sandbox::run_command(current_root, &command, timeout_seconds, Some(&task_id))?;
+        let result =
+            crate::sandbox::run_command(current_root, &command, timeout_seconds, Some(&task_id))?;
         return Ok(DeveloperCommandResult {
             project_id,
             action: "terminal.run_command".to_string(),
@@ -726,19 +735,31 @@ async fn agent_task_terminal_workspace(
     .fetch_optional(pool)
     .await
     .map_err(db_error)?;
-    let Some((project_root, scope_id, scoped_path, scoped_write_access, status, project_id)) = row else {
+    let Some((project_root, scope_id, scoped_path, scoped_write_access, status, project_id)) = row
+    else {
         return Err("Agent task was not found.".into());
     };
-    if !matches!(status.as_str(), "queued" | "planning" | "ready" | "running" | "paused" | "interrupted") {
+    if !matches!(
+        status.as_str(),
+        "queued" | "planning" | "ready" | "running" | "paused" | "interrupted"
+    ) {
         return Err("Persistent Sandbox terminal can only start for an active Agent task.".into());
     }
     let selected = match (scope_id, scoped_path, scoped_write_access) {
         (Some(_), Some(path), Some(true)) => PathBuf::from(path),
-        (Some(_), Some(_), _) => return Err("The Agent task workspace is read-only; persistent terminal startup is refused.".into()),
-        (Some(_), None, _) => return Err("The Agent task workspace permission was revoked; Sandbox terminal startup is refused.".into()),
+        (Some(_), Some(_), _) => {
+            return Err(
+                "The Agent task workspace is read-only; persistent terminal startup is refused."
+                    .into(),
+            )
+        }
+        (Some(_), None, _) => return Err(
+            "The Agent task workspace permission was revoked; Sandbox terminal startup is refused."
+                .into(),
+        ),
         (None, _, _) => {
             let write_access: Option<bool> = sqlx::query_scalar(
-                "SELECT write_access FROM project_permissions WHERE project_id = ?"
+                "SELECT write_access FROM project_permissions WHERE project_id = ?",
             )
             .bind(&project_id)
             .fetch_optional(pool)
@@ -750,7 +771,8 @@ async fn agent_task_terminal_workspace(
             PathBuf::from(project_root)
         }
     };
-    let canonical = selected.canonicalize()
+    let canonical = selected
+        .canonicalize()
         .map_err(|error| format!("Agent task workspace is unavailable: {error}"))?;
     if canonical != selected || !canonical.is_dir() {
         return Err("Agent task workspace changed or is not a directory.".into());
@@ -765,9 +787,11 @@ pub async fn sandbox_terminal_start(
 ) -> Result<Value, String> {
     let pool = db.pool().await?;
     let workspace = agent_task_terminal_workspace(pool, &task_id).await?;
-    tauri::async_runtime::spawn_blocking(move || crate::sandbox::start_terminal_session(&task_id, workspace))
-        .await
-        .map_err(|error| format!("Sandbox terminal startup worker failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::sandbox::start_terminal_session(&task_id, workspace)
+    })
+    .await
+    .map_err(|error| format!("Sandbox terminal startup worker failed: {error}"))?
 }
 
 #[tauri::command]
@@ -782,7 +806,8 @@ pub async fn sandbox_terminal_validate(
             let _ = tauri::async_runtime::spawn_blocking({
                 let task_id = task_id.clone();
                 move || crate::sandbox::close_terminal_session(&task_id)
-            }).await;
+            })
+            .await;
             return Err(error);
         }
     };
@@ -790,13 +815,14 @@ pub async fn sandbox_terminal_validate(
     let matches = tauri::async_runtime::spawn_blocking(move || {
         crate::sandbox::terminal_session_matches(&validate_task_id, &workspace)
     })
-        .await
-        .map_err(|error| format!("Sandbox terminal validation worker failed: {error}"))??;
+    .await
+    .map_err(|error| format!("Sandbox terminal validation worker failed: {error}"))??;
     if !matches {
         let _ = tauri::async_runtime::spawn_blocking({
             let task_id = task_id.clone();
             move || crate::sandbox::close_terminal_session(&task_id)
-        }).await;
+        })
+        .await;
         return Err("Persistent Sandbox terminal no longer matches the active task workspace and was closed.".into());
     }
     Ok(serde_json::json!({ "status": "ready" }))
@@ -816,19 +842,27 @@ pub async fn sandbox_terminal_run(
             let _ = tauri::async_runtime::spawn_blocking({
                 let task_id = task_id.clone();
                 move || crate::sandbox::close_terminal_session(&task_id)
-            }).await;
+            })
+            .await;
             return Err(error);
         }
     };
     let run_task_id = task_id.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || crate::sandbox::run_terminal_command(&run_task_id, &workspace, &command, timeout_seconds))
-        .await
-        .map_err(|error| format!("Sandbox terminal command worker failed: {error}"))?;
-    if result.as_ref().err().is_some_and(|error| error.contains("workspace changed")) {
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        crate::sandbox::run_terminal_command(&run_task_id, &workspace, &command, timeout_seconds)
+    })
+    .await
+    .map_err(|error| format!("Sandbox terminal command worker failed: {error}"))?;
+    if result
+        .as_ref()
+        .err()
+        .is_some_and(|error| error.contains("workspace changed"))
+    {
         let _ = tauri::async_runtime::spawn_blocking({
             let task_id = task_id.clone();
             move || crate::sandbox::close_terminal_session(&task_id)
-        }).await;
+        })
+        .await;
     }
     result
 }
@@ -846,19 +880,23 @@ pub async fn sandbox_terminal_poll(
             let _ = tauri::async_runtime::spawn_blocking({
                 let task_id = task_id.clone();
                 move || crate::sandbox::close_terminal_session(&task_id)
-            }).await;
+            })
+            .await;
             return Err("The Agent task ended or its write workspace was revoked; the persistent Sandbox terminal was closed.".into());
         }
     };
     let poll_task_id = task_id.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || crate::sandbox::poll_terminal_command(&poll_task_id, &workspace, &run_id))
-        .await
-        .map_err(|error| format!("Sandbox terminal poll worker failed: {error}"))?;
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        crate::sandbox::poll_terminal_command(&poll_task_id, &workspace, &run_id)
+    })
+    .await
+    .map_err(|error| format!("Sandbox terminal poll worker failed: {error}"))?;
     if result.is_err() {
         let _ = tauri::async_runtime::spawn_blocking({
             let task_id = task_id.clone();
             move || crate::sandbox::close_terminal_session(&task_id)
-        }).await;
+        })
+        .await;
     }
     result
 }
@@ -877,7 +915,8 @@ pub async fn sandbox_terminal_input(
             let _ = tauri::async_runtime::spawn_blocking({
                 let task_id = task_id.clone();
                 move || crate::sandbox::close_terminal_session(&task_id)
-            }).await;
+            })
+            .await;
             return Err(error);
         }
     };
@@ -885,25 +924,29 @@ pub async fn sandbox_terminal_input(
     let result = tauri::async_runtime::spawn_blocking(move || {
         crate::sandbox::write_terminal_input(&input_task_id, &workspace, &run_id, &data)
     })
-        .await
-        .map_err(|error| format!("Sandbox terminal input worker failed: {error}"))?;
-    if result.as_ref().err().is_some_and(|error| error.contains("workspace changed")) {
+    .await
+    .map_err(|error| format!("Sandbox terminal input worker failed: {error}"))?;
+    if result
+        .as_ref()
+        .err()
+        .is_some_and(|error| error.contains("workspace changed"))
+    {
         let _ = tauri::async_runtime::spawn_blocking({
             let task_id = task_id.clone();
             move || crate::sandbox::close_terminal_session(&task_id)
-        }).await;
+        })
+        .await;
     }
     result
 }
 
 #[tauri::command]
-pub async fn sandbox_terminal_stop(
-    task_id: String,
-    run_id: String,
-) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || crate::sandbox::stop_terminal_command(&task_id, &run_id))
-        .await
-        .map_err(|error| format!("Sandbox terminal Stop worker failed: {error}"))?
+pub async fn sandbox_terminal_stop(task_id: String, run_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::sandbox::stop_terminal_command(&task_id, &run_id)
+    })
+    .await
+    .map_err(|error| format!("Sandbox terminal Stop worker failed: {error}"))?
 }
 
 #[tauri::command]

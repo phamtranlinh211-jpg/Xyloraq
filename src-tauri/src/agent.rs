@@ -165,7 +165,11 @@ fn db_error(error: sqlx::Error) -> String {
 }
 
 fn estimate_agent_tokens(text: &str) -> i64 {
-    text.len().saturating_add(2).checked_div(3).unwrap_or(0).min(i64::MAX as usize) as i64
+    text.len()
+        .saturating_add(2)
+        .checked_div(3)
+        .unwrap_or(0)
+        .min(i64::MAX as usize) as i64
 }
 
 fn parse_model_token_price(value: Option<&str>) -> Option<f64> {
@@ -195,9 +199,18 @@ async fn record_agent_usage(
     .map_err(db_error)?
     .ok_or_else(|| "The active Agent run disappeared before usage could be recorded.".to_string())?;
 
-    let (max_tokens, max_cost, used_tokens, used_cost, prompt_price, completion_price, previous_usage_status) = budgets;
+    let (
+        max_tokens,
+        max_cost,
+        used_tokens,
+        used_cost,
+        prompt_price,
+        completion_price,
+        previous_usage_status,
+    ) = budgets;
     if !usage_available {
-        let shared_reservation = crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await?;
+        let shared_reservation =
+            crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await?;
         if shared_reservation {
             return Err("AGENT_BUDGET_LIMIT: The provider did not report usage for a reserved parent/child budget request. The reservation was released and no tool action was executed.".to_string());
         }
@@ -215,7 +228,10 @@ async fn record_agent_usage(
 
     let added_tokens = input_tokens.max(0).saturating_add(output_tokens.max(0));
     let next_tokens = used_tokens.saturating_add(added_tokens);
-    let estimated_cost = match (parse_model_token_price(prompt_price.as_deref()), parse_model_token_price(completion_price.as_deref())) {
+    let estimated_cost = match (
+        parse_model_token_price(prompt_price.as_deref()),
+        parse_model_token_price(completion_price.as_deref()),
+    ) {
         (Some(input_rate), Some(output_rate)) => {
             let usd = (input_tokens.max(0) as f64 * input_rate)
                 + (output_tokens.max(0) as f64 * output_rate);
@@ -250,14 +266,12 @@ async fn record_agent_usage(
     .await
     .map_err(db_error)?;
     if update.rows_affected() != 1 {
-        return Err("The Agent run changed before usage accounting could be committed.".to_string());
+        return Err(
+            "The Agent run changed before usage accounting could be committed.".to_string(),
+        );
     }
-    crate::multi_agent::settle_latest_shared_agent_budget(
-        pool,
-        run_id,
-        added_tokens,
-        added_cost,
-    ).await?;
+    crate::multi_agent::settle_latest_shared_agent_budget(pool, run_id, added_tokens, added_cost)
+        .await?;
     if max_tokens > 0 && next_tokens > max_tokens {
         return Err(format!("AGENT_BUDGET_LIMIT: The configured token budget of {max_tokens} was exceeded ({next_tokens} tokens). No tool action was executed."));
     }
@@ -266,7 +280,6 @@ async fn record_agent_usage(
     }
     Ok(())
 }
-
 
 fn validate_id(value: &str, label: &str) -> Result<(), String> {
     if !value.is_empty()
@@ -580,7 +593,11 @@ fn validate_parallel_read_tool_call(call: &GeneratedToolCall) -> Result<(), Stri
             }
         }
         "workspace.list_trash" => {
-            if !call.arguments.as_object().is_some_and(|object| object.is_empty()) {
+            if !call
+                .arguments
+                .as_object()
+                .is_some_and(|object| object.is_empty())
+            {
                 return Err("Recovery-bin listing does not accept arguments.".to_string());
             }
         }
@@ -592,7 +609,12 @@ fn validate_parallel_read_tool_call(call: &GeneratedToolCall) -> Result<(), Stri
             }
             validate_text(&parsed.session_id, "Terminal session ID", 80)?;
         }
-        _ => return Err("Only explicitly classified read-only tools may enter a parallel batch.".to_string()),
+        _ => {
+            return Err(
+                "Only explicitly classified read-only tools may enter a parallel batch."
+                    .to_string(),
+            )
+        }
     }
     Ok(())
 }
@@ -607,13 +629,19 @@ fn validate_one_generated_tool_call(
     let allowed_tool = allowed_tools
         .iter()
         .find(|tool| tool.get("name").and_then(Value::as_str) == Some(call.tool_name.as_str()))
-        .ok_or_else(|| "The model selected a tool that is not available under the current project permissions.".to_string())?;
+        .ok_or_else(|| {
+            "The model selected a tool that is not available under the current project permissions."
+                .to_string()
+        })?;
     let schema = allowed_tool
         .get("inputSchema")
         .ok_or_else(|| "The selected tool did not provide an input schema.".to_string())?;
     validate_generated_tool_arguments_schema(&call.arguments, schema)?;
     if call.reason.trim().is_empty() || call.reason.chars().count() > 1_000 {
-        return Err("Every tool call must include a concise reason of at most 1,000 characters.".to_string());
+        return Err(
+            "Every tool call must include a concise reason of at most 1,000 characters."
+                .to_string(),
+        );
     }
     Ok(())
 }
@@ -648,8 +676,16 @@ fn parse_generated_tool_decision(
 
     match parsed.action.as_str() {
         "no_tool" => {
-            if parsed.message.as_deref().unwrap_or_default().trim().is_empty()
-                || parsed.message.as_ref().is_some_and(|value| value.chars().count() > 2_000)
+            if parsed
+                .message
+                .as_deref()
+                .unwrap_or_default()
+                .trim()
+                .is_empty()
+                || parsed
+                    .message
+                    .as_ref()
+                    .is_some_and(|value| value.chars().count() > 2_000)
                 || parsed.tool_name.is_some()
                 || parsed.arguments.is_some()
                 || parsed.reason.is_some()
@@ -660,7 +696,10 @@ fn parse_generated_tool_decision(
         }
         "tool_call" => {
             if !parsed.tool_calls.is_empty() || parsed.message.is_some() {
-                return Err("A single tool-call response cannot include a batch or no-tool message.".to_string());
+                return Err(
+                    "A single tool-call response cannot include a batch or no-tool message."
+                        .to_string(),
+                );
             }
             let call = GeneratedToolCall {
                 tool_name: parsed.tool_name.clone().unwrap_or_default(),
@@ -669,7 +708,9 @@ fn parse_generated_tool_decision(
             };
             validate_one_generated_tool_call(&call, allowed_tools)?;
             if parsed.tool_name.is_none() || parsed.arguments.is_none() || parsed.reason.is_none() {
-                return Err("The generated tool call is missing its name, arguments or reason.".to_string());
+                return Err(
+                    "The generated tool call is missing its name, arguments or reason.".to_string(),
+                );
             }
         }
         "tool_calls" => {
@@ -1103,8 +1144,13 @@ async fn generate_agent_tool_proposal_inner(
     let selected_skill_names = if let Some(selection_prompt) = skill_selection_prompt.as_deref() {
         if let Some(run_id) = agent_run_id {
             if let Err(error) = crate::multi_agent::reserve_shared_agent_budget(
-                pool, run_id, estimate_agent_tokens(selection_prompt), 8_192,
-            ).await {
+                pool,
+                run_id,
+                estimate_agent_tokens(selection_prompt),
+                8_192,
+            )
+            .await
+            {
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                     Ok(()) => Err(error),
                     Err(reset_error) => Err(format!("{error} {reset_error}")),
@@ -1125,7 +1171,8 @@ async fn generate_agent_tool_proposal_inner(
             Ok(value) => value,
             Err(error) => {
                 if let Some(run_id) = agent_run_id {
-                    let _ = crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await;
+                    let _ =
+                        crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await;
                 }
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                     Ok(()) => Err(error),
@@ -1142,7 +1189,9 @@ async fn generate_agent_tool_proposal_inner(
                 true,
                 None,
                 true,
-            ).await {
+            )
+            .await
+            {
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                     Ok(()) => Err(error),
                     Err(reset_error) => Err(format!("{error} {reset_error}")),
@@ -1197,8 +1246,13 @@ async fn generate_agent_tool_proposal_inner(
         }
         if let Some(run_id) = agent_run_id {
             if let Err(error) = crate::multi_agent::reserve_shared_agent_budget(
-                pool, run_id, estimate_agent_tokens(&reference_prompt), 8_192,
-            ).await {
+                pool,
+                run_id,
+                estimate_agent_tokens(&reference_prompt),
+                8_192,
+            )
+            .await
+            {
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                     Ok(()) => Err(error),
                     Err(reset_error) => Err(format!("{error} {reset_error}")),
@@ -1219,12 +1273,13 @@ async fn generate_agent_tool_proposal_inner(
             Ok(value) => value,
             Err(error) => {
                 if let Some(run_id) = agent_run_id {
-                    let _ = crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await;
+                    let _ =
+                        crate::multi_agent::release_latest_shared_agent_budget(pool, run_id).await;
                 }
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                     Ok(()) => Err(error),
                     Err(reset_error) => Err(format!("{error} {reset_error}")),
-                }
+                };
             }
         };
         if let Some(run_id) = agent_run_id {
@@ -1236,7 +1291,9 @@ async fn generate_agent_tool_proposal_inner(
                 true,
                 None,
                 true,
-            ).await {
+            )
+            .await
+            {
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                     Ok(()) => Err(error),
                     Err(reset_error) => Err(format!("{error} {reset_error}")),
@@ -1324,8 +1381,13 @@ async fn generate_agent_tool_proposal_inner(
 
     if let Some(run_id) = agent_run_id {
         if let Err(error) = crate::multi_agent::reserve_shared_agent_budget(
-            pool, run_id, estimate_agent_tokens(&prompt), 8_192,
-        ).await {
+            pool,
+            run_id,
+            estimate_agent_tokens(&prompt),
+            8_192,
+        )
+        .await
+        {
             return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                 Ok(()) => Err(error),
                 Err(reset_error) => Err(format!("{error} {reset_error}")),
@@ -1338,7 +1400,10 @@ async fn generate_agent_tool_proposal_inner(
             result = crate::providers::complete_agent_tool_call_for_account(database, client, provider, account_id, model, &prompt, &tools) => result,
         }
     } else {
-        crate::providers::complete_agent_tool_call_for_account(database, client, provider, account_id, model, &prompt, &tools).await
+        crate::providers::complete_agent_tool_call_for_account(
+            database, client, provider, account_id, model, &prompt, &tools,
+        )
+        .await
     };
     let provider_response = match generated {
         Ok(value) => value,
@@ -1361,7 +1426,9 @@ async fn generate_agent_tool_proposal_inner(
             provider_response.usage_available,
             provider_response.provider_cost_microusd,
             false,
-        ).await {
+        )
+        .await
+        {
             return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
                 Ok(()) => Err(error),
                 Err(reset_error) => Err(format!("{error} {reset_error}")),
@@ -1430,7 +1497,8 @@ async fn generate_agent_tool_proposal_inner(
         let arguments = call.arguments;
         let reason = call.reason;
         let computer_generation = if tool_name.starts_with("computer.") {
-            if is_isolated_guest_computer_tool(&tool_name) && computer_catalog_generation == Some(0) {
+            if is_isolated_guest_computer_tool(&tool_name) && computer_catalog_generation == Some(0)
+            {
                 Some(0)
             } else {
                 let error = "Only isolated QEMU guest Computer Use tools are available to the Agent; host desktop actions are disabled.".to_string();
@@ -1477,7 +1545,8 @@ async fn generate_agent_tool_proposal_inner(
             Ok(value) => value,
             Err(error) => {
                 let cleanup_reason = format!("The read-only Agent batch was cancelled before execution because a proposal could not be journaled: {error}");
-                let cleanup = cancel_unstarted_agent_batch_proposals(pool, &proposals, &cleanup_reason).await;
+                let cleanup =
+                    cancel_unstarted_agent_batch_proposals(pool, &proposals, &cleanup_reason).await;
                 let message = match cleanup {
                     Ok(()) => error,
                     Err(cleanup_error) => format!("{error}. Earlier batch proposals could not all be cancelled safely: {cleanup_error}"),
@@ -1636,7 +1705,9 @@ pub async fn generate_agent_plan(
     }
     let shared_reservation = match crate::multi_agent::reserve_shared_aux_agent_budget(
         pool, task_id, "plan", &prompt, 8_192,
-    ).await {
+    )
+    .await
+    {
         Ok(reservation) => reservation,
         Err(error) => {
             return match reset_failed_plan_claim(pool, task_id).await {
@@ -1653,7 +1724,8 @@ pub async fn generate_agent_plan(
         Ok(raw) => raw,
         Err(error) => {
             if let Some(reservation_id) = shared_reservation.as_deref() {
-                let _ = crate::multi_agent::release_shared_aux_agent_budget(pool, reservation_id).await;
+                let _ =
+                    crate::multi_agent::release_shared_aux_agent_budget(pool, reservation_id).await;
             }
             return match reset_failed_plan_claim(pool, task_id).await {
                 Ok(()) => Err(error),
@@ -1662,9 +1734,10 @@ pub async fn generate_agent_plan(
         }
     };
     if let Some(reservation_id) = shared_reservation.as_deref() {
-        if let Err(error) = crate::multi_agent::settle_shared_aux_agent_budget(
-            pool, reservation_id, &prompt, &raw,
-        ).await {
+        if let Err(error) =
+            crate::multi_agent::settle_shared_aux_agent_budget(pool, reservation_id, &prompt, &raw)
+                .await
+        {
             return match reset_failed_plan_claim(pool, task_id).await {
                 Ok(()) => Err(error),
                 Err(reset_error) => Err(format!("{error} {reset_error}")),
@@ -1758,7 +1831,10 @@ async fn load_agent_task_by_pool(
     // events. The event stream is reconstructed from persisted rows, so navigating
     // away or restarting the app cannot erase the Agent's observable tool history.
     let mut harness_events = Vec::with_capacity(
-        tool_executions.len().saturating_mul(2).saturating_add(approvals.len()),
+        tool_executions
+            .len()
+            .saturating_mul(2)
+            .saturating_add(approvals.len()),
     );
     for execution in &tool_executions {
         harness_events.push(AgentHarnessEvent {
@@ -2278,7 +2354,9 @@ fn compact_agent_history_value(value: &mut Value, key: Option<&str>, depth: usiz
                 fields.retain(|field, _| retained.iter().any(|keep| keep == field));
                 fields.insert(
                     "_xyloraqOmittedFields".to_string(),
-                    Value::String(format!("{omitted} additional fields omitted by context budget")),
+                    Value::String(format!(
+                        "{omitted} additional fields omitted by context budget"
+                    )),
                 );
             }
         }
@@ -3008,25 +3086,50 @@ fn computer_agent_tool_catalog() -> Vec<Value> {
             "description": "Click a point in the active isolated QEMU guest and press one supported key. This never sends keyboard input to the Windows host. Copy guestObservationId and guestObservationCapturedAt from computer.analyze_screen; requires explicit user approval.",
             "requiresApproval": true,
             "inputSchema": {"type":"object","properties":{"observationId":{"type":"string","minLength":36,"maxLength":36},"observationCapturedAt":{"type":"integer"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"key":{"type":"string","enum":["enter","tab","escape","backspace","delete","up","down","left","right","home","end","pageup","pagedown","space","ctrl+a","ctrl+c","ctrl+v","ctrl+x","ctrl+z","ctrl+y","ctrl+s","ctrl+shift+s","ctrl+tab","ctrl+w","ctrl+l","ctrl+enter","ctrl+backspace","alt+f4","shift+tab"]}},"required":["observationId","observationCapturedAt","x","y","key"],"additionalProperties":false}
-        })
+        }),
     ]
 }
 
 fn is_low_risk_sandbox_command(command: &str) -> bool {
-    let normalized = command.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase();
+    let normalized = command
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
     if normalized.is_empty()
-        || command.chars().any(|ch| matches!(ch, ';' | '&' | '|' | '>' | '<' | '`' | '$' | '(' | ')' | '{' | '}' | '\n' | '\r'))
+        || command.chars().any(|ch| {
+            matches!(
+                ch,
+                ';' | '&' | '|' | '>' | '<' | '`' | '$' | '(' | ')' | '{' | '}' | '\n' | '\r'
+            )
+        })
     {
         return false;
     }
     matches!(
         normalized.as_str(),
-        "pwd" | "get-location" | "ls" | "dir" | "get-childitem"
-            | "git status" | "git status --short" | "git status --short --branch"
-            | "git diff" | "git diff --stat" | "git log -5 --oneline" | "git log -8 --oneline"
-            | "node --version" | "node -v" | "npm --version" | "npm -v"
-            | "python --version" | "python -v" | "py --version"
-            | "cargo --version" | "rustc --version" | "git --version"
+        "pwd"
+            | "get-location"
+            | "ls"
+            | "dir"
+            | "get-childitem"
+            | "git status"
+            | "git status --short"
+            | "git status --short --branch"
+            | "git diff"
+            | "git diff --stat"
+            | "git log -5 --oneline"
+            | "git log -8 --oneline"
+            | "node --version"
+            | "node -v"
+            | "npm --version"
+            | "npm -v"
+            | "python --version"
+            | "python -v"
+            | "py --version"
+            | "cargo --version"
+            | "rustc --version"
+            | "git --version"
     )
 }
 
@@ -3126,7 +3229,11 @@ async fn propose_project_tool_with_pool(
                 requires_approval,
                 format!(
                     "{} PowerShell command in the disposable Windows Sandbox: {}",
-                    if requires_approval { "Approve" } else { "Run automatically" },
+                    if requires_approval {
+                        "Approve"
+                    } else {
+                        "Run automatically"
+                    },
                     command.chars().take(400).collect::<String>()
                 ),
             )
@@ -3396,7 +3503,10 @@ async fn propose_project_tool_with_pool(
                 .map_err(|error| format!("Invalid desktop vision arguments: {error}"))?;
             validate_text(&parsed.objective, "Desktop vision objective", 2_000)?;
             if computer_generation != Some(0) {
-                return Err("Guest vision is available only through the isolated QEMU capability.".to_string());
+                return Err(
+                    "Guest vision is available only through the isolated QEMU capability."
+                        .to_string(),
+                );
             }
             (true, format!(
                 "PRIVACY: Capture only the active isolated QEMU guest screenshot and send its pixels to the selected AI provider for vision analysis. The Windows host desktop is never captured by this Agent tool. Guest screen content may include private information. Objective: {}",
@@ -3451,11 +3561,35 @@ async fn propose_project_tool_with_pool(
             let parsed: AgentGuestPressKeyArgs = serde_json::from_value(arguments.clone())
                 .map_err(|error| format!("Invalid isolated guest key arguments: {error}"))?;
             let allowed = [
-                "enter", "tab", "escape", "backspace", "delete", "up", "down", "left", "right",
-                "home", "end", "pageup", "pagedown", "space",
-                "ctrl+a", "ctrl+c", "ctrl+v", "ctrl+x", "ctrl+z", "ctrl+y", "ctrl+s",
-                "ctrl+shift+s", "ctrl+tab", "ctrl+w", "ctrl+l", "ctrl+enter",
-                "ctrl+backspace", "alt+f4", "shift+tab",
+                "enter",
+                "tab",
+                "escape",
+                "backspace",
+                "delete",
+                "up",
+                "down",
+                "left",
+                "right",
+                "home",
+                "end",
+                "pageup",
+                "pagedown",
+                "space",
+                "ctrl+a",
+                "ctrl+c",
+                "ctrl+v",
+                "ctrl+x",
+                "ctrl+z",
+                "ctrl+y",
+                "ctrl+s",
+                "ctrl+shift+s",
+                "ctrl+tab",
+                "ctrl+w",
+                "ctrl+l",
+                "ctrl+enter",
+                "ctrl+backspace",
+                "alt+f4",
+                "shift+tab",
             ];
             if !allowed.contains(&parsed.key.as_str()) || parsed.observation_id.len() != 36 {
                 return Err(
@@ -4145,13 +4279,17 @@ pub(crate) async fn execute_project_tool_for_database(
         let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
         return Err(reason.to_string());
     }
-    if execution.tool_name.starts_with("computer.") && !is_isolated_guest_computer_tool(&execution.tool_name) {
+    if execution.tool_name.starts_with("computer.")
+        && !is_isolated_guest_computer_tool(&execution.tool_name)
+    {
         let reason = "Windows host Computer Control is disabled for Agent tasks. Use the isolated QEMU guest tools instead.";
         let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
         return Err(reason.to_string());
     }
     if let Some(envelope) = computer_envelope.as_ref() {
-        if !is_isolated_guest_computer_tool(&execution.tool_name) || envelope.control_generation != 0 {
+        if !is_isolated_guest_computer_tool(&execution.tool_name)
+            || envelope.control_generation != 0
+        {
             let reason = "The approved isolated guest capability envelope is invalid or stale. The action was cancelled without dispatch.";
             let _ = cancel_unstarted_approved_tool(pool, &execution_id, reason).await?;
             return Err(reason.to_string());
@@ -4796,7 +4934,13 @@ pub(crate) async fn execute_project_tool_for_database(
     let tool_name = execution.tool_name.clone();
     let arguments_json = execution.arguments_json.clone();
     let worker_result = tauri::async_runtime::spawn_blocking(move || {
-        execute_tool_sync_with_project(&root_path, &task_id, &project_id, &tool_name, &arguments_json)
+        execute_tool_sync_with_project(
+            &root_path,
+            &task_id,
+            &project_id,
+            &tool_name,
+            &arguments_json,
+        )
     })
     .await;
     let result = match worker_result {
@@ -4925,23 +5069,42 @@ pub(crate) async fn prepare_agent_run_for_command(
         return Err("Choose a valid model before running the Agent.".to_string());
     }
     if !(1..=MAX_AGENT_ACTIONS_PER_RUN).contains(&max_actions) {
-        return Err(format!("Agent action budget must be between 1 and {MAX_AGENT_ACTIONS_PER_RUN}."));
+        return Err(format!(
+            "Agent action budget must be between 1 and {MAX_AGENT_ACTIONS_PER_RUN}."
+        ));
     }
     if !(0..=604_800_000).contains(&max_duration_ms) {
         return Err("Agent time budget must be 0 (unlimited) or at most 7 days.".to_string());
     }
     if !(0..=1_000_000_000).contains(&max_tokens) {
-        return Err("Agent token budget must be 0 (unlimited) or at most 1,000,000,000 tokens.".to_string());
+        return Err(
+            "Agent token budget must be 0 (unlimited) or at most 1,000,000,000 tokens.".to_string(),
+        );
     }
     if !(0..=1_000_000_000_000).contains(&max_cost_microusd) {
-        return Err("Agent cost budget must be 0 (unlimited) or at most 1,000,000 USD.".to_string());
+        return Err(
+            "Agent cost budget must be 0 (unlimited) or at most 1,000,000 USD.".to_string(),
+        );
     }
-    let prompt_price = prompt_price_per_token.map(str::trim).filter(|value| !value.is_empty()).map(ToString::to_string);
-    let completion_price = completion_price_per_token.map(str::trim).filter(|value| !value.is_empty()).map(ToString::to_string);
-    if prompt_price.as_deref().is_some_and(|value| parse_model_token_price(Some(value)).is_none())
-        || completion_price.as_deref().is_some_and(|value| parse_model_token_price(Some(value)).is_none())
+    let prompt_price = prompt_price_per_token
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToString::to_string);
+    let completion_price = completion_price_per_token
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToString::to_string);
+    if prompt_price
+        .as_deref()
+        .is_some_and(|value| parse_model_token_price(Some(value)).is_none())
+        || completion_price
+            .as_deref()
+            .is_some_and(|value| parse_model_token_price(Some(value)).is_none())
     {
-        return Err("The selected model's token pricing metadata is invalid; cost estimation is disabled.".to_string());
+        return Err(
+            "The selected model's token pricing metadata is invalid; cost estimation is disabled."
+                .to_string(),
+        );
     }
     if max_cost_microusd > 0 && (prompt_price.is_none() || completion_price.is_none()) {
         return Err("A cost budget requires known input and output token prices for the selected model. Choose a model with pricing metadata or set the cost limit to 0.".to_string());
@@ -4952,9 +5115,14 @@ pub(crate) async fn prepare_agent_run_for_command(
         || initial_actions_completed > max_actions
         || initial_used_tokens < 0
         || initial_used_cost_microusd < 0
-        || !matches!(initial_usage_status, "unavailable" | "measured" | "estimated" | "partial")
+        || !matches!(
+            initial_usage_status,
+            "unavailable" | "measured" | "estimated" | "partial"
+        )
     {
-        return Err("The inherited Agent run checkpoint or usage counters are invalid.".to_string());
+        return Err(
+            "The inherited Agent run checkpoint or usage counters are invalid.".to_string(),
+        );
     }
     if !matches!(
         provider,
@@ -5166,7 +5334,9 @@ pub(crate) async fn prepare_agent_run_resume(
     .fetch_one(&mut *transaction)
     .await
     .map_err(db_error)?;
-    let actions_completed = run.base_actions_completed.saturating_add(actions_completed_in_this_run);
+    let actions_completed = run
+        .base_actions_completed
+        .saturating_add(actions_completed_in_this_run);
     if actions_completed > run.max_actions {
         return Err("The execution journal contains more completed actions than this run's configured limit. Review the journal manually; safe resume is blocked.".to_string());
     }
@@ -5397,33 +5567,40 @@ pub(crate) async fn run_agent_batch(
     .bind(&run_id)
     .fetch_optional(pool)
     .await;
-    let (max_actions, max_duration_ms, run_started_at, max_tokens, max_cost_microusd) = match persisted_run {
-        Ok(Some((
-            budget,
-            duration_budget_ms,
-            run_started_at,
-            stored_task,
-            stored_provider,
-            stored_account,
-            stored_model,
-            status,
-            stored_turn,
-            stored_actions_completed,
-            token_budget,
-            cost_budget_microusd,
-        ))) if budget > 0
-            && stored_task == task_id
-            && stored_provider == provider
-            && stored_account == account_id
-            && stored_model == model
-            && status == "running"
-            && stored_turn == initial_turn
-            && stored_actions_completed == initial_actions_completed =>
-        {
-            (budget, duration_budget_ms, run_started_at, token_budget, cost_budget_microusd)
-        }
-        Ok(Some(_)) => {
-            emit_agent_run_event(
+    let (max_actions, max_duration_ms, run_started_at, max_tokens, max_cost_microusd) =
+        match persisted_run {
+            Ok(Some((
+                budget,
+                duration_budget_ms,
+                run_started_at,
+                stored_task,
+                stored_provider,
+                stored_account,
+                stored_model,
+                status,
+                stored_turn,
+                stored_actions_completed,
+                token_budget,
+                cost_budget_microusd,
+            ))) if budget > 0
+                && stored_task == task_id
+                && stored_provider == provider
+                && stored_account == account_id
+                && stored_model == model
+                && status == "running"
+                && stored_turn == initial_turn
+                && stored_actions_completed == initial_actions_completed =>
+            {
+                (
+                    budget,
+                    duration_budget_ms,
+                    run_started_at,
+                    token_budget,
+                    cost_budget_microusd,
+                )
+            }
+            Ok(Some(_)) => {
+                emit_agent_run_event(
                 &app,
                 &run_id,
                 &task_id,
@@ -5433,11 +5610,11 @@ pub(crate) async fn run_agent_batch(
                 "The persisted Agent run does not match this worker's task/provider/account/model, active status or checkpoint counters. Execution was blocked.",
                 MAX_AGENT_ACTIONS_PER_RUN,
             );
-            manager.remove(&task_id, &run_id);
-            return;
-        }
-        Ok(None) => {
-            emit_agent_run_event(
+                manager.remove(&task_id, &run_id);
+                return;
+            }
+            Ok(None) => {
+                emit_agent_run_event(
                 &app,
                 &run_id,
                 &task_id,
@@ -5447,24 +5624,24 @@ pub(crate) async fn run_agent_batch(
                 "The persisted Agent run record is missing. Execution was blocked instead of using a fallback budget.",
                 MAX_AGENT_ACTIONS_PER_RUN,
             );
-            manager.remove(&task_id, &run_id);
-            return;
-        }
-        Err(error) => {
-            emit_agent_run_event(
-                &app,
-                &run_id,
-                &task_id,
-                "failed",
-                initial_turn,
-                initial_actions_completed,
-                &format!("Could not load the persisted Agent run budget: {error}"),
-                MAX_AGENT_ACTIONS_PER_RUN,
-            );
-            manager.remove(&task_id, &run_id);
-            return;
-        }
-    };
+                manager.remove(&task_id, &run_id);
+                return;
+            }
+            Err(error) => {
+                emit_agent_run_event(
+                    &app,
+                    &run_id,
+                    &task_id,
+                    "failed",
+                    initial_turn,
+                    initial_actions_completed,
+                    &format!("Could not load the persisted Agent run budget: {error}"),
+                    MAX_AGENT_ACTIONS_PER_RUN,
+                );
+                manager.remove(&task_id, &run_id);
+                return;
+            }
+        };
     let mcp_state = app.state::<crate::mcp::McpState>();
     let computer_state = app.state::<crate::computer::ComputerState>();
     let terminal_state = app.state::<crate::terminal::TerminalState>();
@@ -5514,7 +5691,9 @@ pub(crate) async fn run_agent_batch(
             Ok(Some(values)) => values,
             Ok(None) => {
                 final_status = "failed".to_string();
-                final_message = "The active Agent run disappeared while checking its token/cost budget.".to_string();
+                final_message =
+                    "The active Agent run disappeared while checking its token/cost budget."
+                        .to_string();
                 break;
             }
             Err(error) => {
@@ -5550,8 +5729,7 @@ pub(crate) async fn run_agent_batch(
         }
 
         current_turn = turn;
-        let progress_message =
-            format!("Requesting Agent decision {turn}/{max_actions}.");
+        let progress_message = format!("Requesting Agent decision {turn}/{max_actions}.");
         if let Err(error) =
             update_agent_run_progress(pool, &run_id, turn, actions_completed, &progress_message)
                 .await
@@ -5593,9 +5771,18 @@ pub(crate) async fn run_agent_batch(
             }
         } else {
             generate_agent_tool_proposal_cancellable(
-                &database, &mcp_state, &computer_state, &client, &task_id,
-                &provider, &account_id, &model, &run_id, cancellation.clone(),
-            ).await
+                &database,
+                &mcp_state,
+                &computer_state,
+                &client,
+                &task_id,
+                &provider,
+                &account_id,
+                &model,
+                &run_id,
+                cancellation.clone(),
+            )
+            .await
         };
 
         let turn_result = match proposal {
@@ -5621,7 +5808,10 @@ pub(crate) async fn run_agent_batch(
                         format!("Agent run {}. No further tool was executed.", final_status);
                 } else if error.starts_with("AGENT_BUDGET_LIMIT:") {
                     final_status = "limit_reached".to_string();
-                    final_message = error.trim_start_matches("AGENT_BUDGET_LIMIT:").trim().to_string();
+                    final_message = error
+                        .trim_start_matches("AGENT_BUDGET_LIMIT:")
+                        .trim()
+                        .to_string();
                 } else {
                     final_status = "failed".to_string();
                     final_message = error;
@@ -5645,13 +5835,15 @@ pub(crate) async fn run_agent_batch(
             final_message = "The Agent returned a tool decision without a durable proposal. No action was executed.".to_string();
             break;
         }
-        if max_duration_ms > 0
-            && now_ms().saturating_sub(run_started_at).max(0) >= max_duration_ms
+        if max_duration_ms > 0 && now_ms().saturating_sub(run_started_at).max(0) >= max_duration_ms
         {
             let reason = "The configured Agent wall-clock budget expired before the proposed tool action began; the unstarted proposal was cancelled.".to_string();
-            if let Err(error) = cancel_unstarted_agent_batch_proposals(pool, &proposals, &reason).await {
+            if let Err(error) =
+                cancel_unstarted_agent_batch_proposals(pool, &proposals, &reason).await
+            {
                 final_status = "failed".to_string();
-                final_message = format!("{reason} The runtime could not safely cancel the proposal: {error}");
+                final_message =
+                    format!("{reason} The runtime could not safely cancel the proposal: {error}");
             } else {
                 final_status = "limit_reached".to_string();
                 final_message = reason;
@@ -5662,7 +5854,9 @@ pub(crate) async fn run_agent_batch(
         let remaining_actions = max_actions.saturating_sub(actions_completed).max(0) as usize;
         if proposals.len() > remaining_actions {
             let reason = format!("The Agent action budget has only {remaining_actions} actions remaining; this unstarted batch was cancelled.");
-            if let Err(error) = cancel_unstarted_agent_batch_proposals(pool, &proposals, &reason).await {
+            if let Err(error) =
+                cancel_unstarted_agent_batch_proposals(pool, &proposals, &reason).await
+            {
                 final_status = "failed".to_string();
                 final_message = format!("{reason} The runtime could not safely cancel every unstarted proposal: {error}");
             } else {
@@ -5675,12 +5869,20 @@ pub(crate) async fn run_agent_batch(
             final_status = "awaiting_approval".to_string();
             final_message = format!(
                 "The Agent paused for explicit approval: {}.",
-                proposals.iter().filter(|proposal| proposal.requires_approval)
-                    .map(|proposal| proposal.tool_name.as_str()).collect::<Vec<_>>().join(", ")
+                proposals
+                    .iter()
+                    .filter(|proposal| proposal.requires_approval)
+                    .map(|proposal| proposal.tool_name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             );
             break;
         }
-        if proposals.len() > 1 && !proposals.iter().all(|proposal| is_parallel_read_tool(&proposal.tool_name)) {
+        if proposals.len() > 1
+            && !proposals
+                .iter()
+                .all(|proposal| is_parallel_read_tool(&proposal.tool_name))
+        {
             final_status = "failed".to_string();
             final_message = "A multi-tool batch contained a state-changing or non-read-only tool. The batch was blocked before execution.".to_string();
             break;
@@ -5699,17 +5901,21 @@ pub(crate) async fn run_agent_batch(
                     &diagnostics,
                     proposal.execution_id.clone(),
                 )
-            })).await
+            }))
+            .await
         } else {
-            vec![execute_project_tool_for_database(
-                &app,
-                &database,
-                &mcp_state,
-                &computer_state,
-                &terminal_state,
-                &diagnostics,
-                proposals[0].execution_id.clone(),
-            ).await]
+            vec![
+                execute_project_tool_for_database(
+                    &app,
+                    &database,
+                    &mcp_state,
+                    &computer_state,
+                    &terminal_state,
+                    &diagnostics,
+                    proposals[0].execution_id.clone(),
+                )
+                .await,
+            ]
         };
 
         let mut batch_failure: Option<(String, String)> = None;
@@ -5720,9 +5926,16 @@ pub(crate) async fn run_agent_batch(
                     final_message = format!("Completed workspace action {}.", proposal.tool_name);
                 }
                 Ok(result) => {
-                    let status = if result.status == "unknown" { "interrupted" } else { "failed" };
+                    let status = if result.status == "unknown" {
+                        "interrupted"
+                    } else {
+                        "failed"
+                    };
                     let message = result.error_message.unwrap_or_else(|| {
-                        format!("Workspace action {} ended with status {}.", proposal.tool_name, result.status)
+                        format!(
+                            "Workspace action {} ended with status {}.",
+                            proposal.tool_name, result.status
+                        )
                     });
                     if batch_failure.is_none() {
                         batch_failure = Some((status.to_string(), message));
@@ -5735,13 +5948,9 @@ pub(crate) async fn run_agent_batch(
                 }
             }
         }
-        if let Err(error) = update_agent_run_progress(
-            pool,
-            &run_id,
-            turn,
-            actions_completed,
-            &final_message,
-        ).await {
+        if let Err(error) =
+            update_agent_run_progress(pool, &run_id, turn, actions_completed, &final_message).await
+        {
             final_status = "failed".to_string();
             final_message = format!("Tool action(s) finished, but Agent progress could not be recorded: {error}. Review the execution journal.");
             break;
@@ -5884,7 +6093,11 @@ pub(crate) async fn run_agent_batch(
             (status.as_str(), message.as_str(), *turn, *actions)
         })
         .unwrap_or((
-            if run_state_persisted { &final_status } else { "failed" },
+            if run_state_persisted {
+                &final_status
+            } else {
+                "failed"
+            },
             &final_message,
             current_turn,
             actions_completed,
@@ -7199,7 +7412,8 @@ where
         .chars()
         .take(MAX_CHANGE_PREVIEW_BYTES)
         .collect::<String>();
-    let updated_preview = args.content
+    let updated_preview = args
+        .content
         .chars()
         .take(MAX_CHANGE_PREVIEW_BYTES)
         .collect::<String>();
@@ -7605,7 +7819,8 @@ fn execute_tool_sync_with_project(
             let verified_metadata = verified_file.metadata().map_err(|error| {
                 format!("The new file was written but its metadata could not be verified; its outcome may be uncertain: {error}")
             })?;
-            if !verified_metadata.is_file() || verified_metadata.len() != args.content.len() as u64 {
+            if !verified_metadata.is_file() || verified_metadata.len() != args.content.len() as u64
+            {
                 return Err("The new file was written but its type or size did not match the requested content; its outcome may be uncertain.".to_string());
             }
             let mut verified_bytes = Vec::with_capacity(args.content.len());
@@ -8520,7 +8735,10 @@ mod tests {
             "wide": (0..40).map(|index| (format!("field{index}"), serde_json::json!({"value": index}))).collect::<serde_json::Map<String, Value>>()
         });
         compact_agent_history_value(&mut value, None, 0);
-        let fields = value.get("wide").and_then(Value::as_object).expect("wide object");
+        let fields = value
+            .get("wide")
+            .and_then(Value::as_object)
+            .expect("wide object");
         assert!(fields.len() <= 21);
         assert!(fields.contains_key("_xyloraqOmittedFields"));
     }
@@ -8584,7 +8802,10 @@ mod tests {
         let reads = r#"{"action":"tool_calls","toolCalls":[{"toolName":"workspace.read_file","arguments":{"path":"README.md"},"reason":"Read project overview."},{"toolName":"workspace.list_directory","arguments":{"path":"src"},"reason":"Inspect source tree."}]}"#;
         let parsed = parse_generated_tool_decision(reads, &tools).expect("independent read batch");
         assert_eq!(parsed.tool_calls.len(), 2);
-        assert!(parsed.tool_calls.iter().all(|call| is_parallel_read_tool(&call.tool_name)));
+        assert!(parsed
+            .tool_calls
+            .iter()
+            .all(|call| is_parallel_read_tool(&call.tool_name)));
 
         let mixed_write = r#"{"action":"tool_calls","toolCalls":[{"toolName":"workspace.read_file","arguments":{"path":"README.md"},"reason":"Read project overview."},{"toolName":"workspace.create_file","arguments":{"path":"notes.txt","content":"hello"},"reason":"Create a file."}]}"#;
         assert!(parse_generated_tool_decision(mixed_write, &tools).is_err());

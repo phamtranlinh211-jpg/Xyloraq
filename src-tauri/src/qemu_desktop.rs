@@ -8,8 +8,8 @@ use std::{
     collections::HashMap,
     fs,
     io::{BufRead, BufReader, Read, Write},
-    path::PathBuf,
     net::{TcpListener, TcpStream},
+    path::PathBuf,
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -68,16 +68,32 @@ impl QemuDesktopConfig {
         {
             return Err("The isolated VM disk must be a QCOW2 image.".into());
         }
-        if self.installation_iso.as_ref().is_some_and(|path| !path.is_file()) {
+        if self
+            .installation_iso
+            .as_ref()
+            .is_some_and(|path| !path.is_file())
+        {
             return Err("The configured guest installation ISO does not exist.".into());
         }
-        if self.installation_iso.as_ref().is_some_and(|path| path.to_string_lossy().contains(',')) {
+        if self
+            .installation_iso
+            .as_ref()
+            .is_some_and(|path| path.to_string_lossy().contains(','))
+        {
             return Err("The guest installation ISO path cannot contain a comma.".into());
         }
-        if self.virtio_driver_iso.as_ref().is_some_and(|path| !path.is_file()) {
+        if self
+            .virtio_driver_iso
+            .as_ref()
+            .is_some_and(|path| !path.is_file())
+        {
             return Err("The configured VirtIO driver ISO does not exist.".into());
         }
-        if self.virtio_driver_iso.as_ref().is_some_and(|path| path.to_string_lossy().contains(',')) {
+        if self
+            .virtio_driver_iso
+            .as_ref()
+            .is_some_and(|path| path.to_string_lossy().contains(','))
+        {
             return Err("The VirtIO driver ISO path cannot contain a comma.".into());
         }
         if self.firmware.as_ref().is_some_and(|path| !path.is_file()) {
@@ -141,13 +157,15 @@ impl GuestAgentChannel {
     }
 
     fn request(stream: &mut TcpStream, command: &str, arguments: Value) -> Result<Value, String> {
-        stream.set_read_timeout(Some(Duration::from_millis(1500)))
+        stream
+            .set_read_timeout(Some(Duration::from_millis(1500)))
             .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(1500))))
             .map_err(|error| format!("Could not configure guest-agent request timeout: {error}"))?;
         let request = json!({ "execute": command, "arguments": arguments });
         serde_json::to_writer(&mut *stream, &request)
             .map_err(|error| format!("Could not encode guest-agent request: {error}"))?;
-        stream.write_all(b"\n")
+        stream
+            .write_all(b"\n")
             .and_then(|_| stream.flush())
             .map_err(|error| format!("Could not send guest-agent request: {error}"))?;
         let value = Self::read_response(stream, 64 * 1024)
@@ -159,59 +177,96 @@ impl GuestAgentChannel {
     }
 
     fn bind() -> Result<Self, String> {
-        let listener = TcpListener::bind(("127.0.0.1", 0))
-            .map_err(|error| format!("Could not reserve the isolated guest-agent loopback channel: {error}"))?;
-        listener.set_nonblocking(true)
+        let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|error| {
+            format!("Could not reserve the isolated guest-agent loopback channel: {error}")
+        })?;
+        listener
+            .set_nonblocking(true)
             .map_err(|error| format!("Could not configure the guest-agent listener: {error}"))?;
-        Ok(Self { listener, stream: None })
+        Ok(Self {
+            listener,
+            stream: None,
+        })
     }
 
     fn port(&self) -> Result<u16, String> {
-        self.listener.local_addr()
+        self.listener
+            .local_addr()
             .map(|address| address.port())
             .map_err(|error| format!("Could not read the guest-agent channel port: {error}"))
     }
 
     fn ping(stream: &mut TcpStream) -> Result<Value, (String, bool)> {
-        stream.set_read_timeout(Some(Duration::from_millis(400)))
+        stream
+            .set_read_timeout(Some(Duration::from_millis(400)))
             .and_then(|_| stream.set_write_timeout(Some(Duration::from_millis(400))))
             .and_then(|_| stream.write_all(b"{\"execute\":\"guest-ping\"}\n"))
             .and_then(|_| stream.flush())
             .map_err(|error| (format!("Guest-agent ping transport failed: {error}"), false))?;
         Self::read_response(stream, 4096).map_err(|error| {
             let timed_out = error.contains("timed out") || error.contains("WouldBlock");
-            (if timed_out { format!("Guest agent has not answered yet: {error}") } else { error }, timed_out)
+            (
+                if timed_out {
+                    format!("Guest agent has not answered yet: {error}")
+                } else {
+                    error
+                },
+                timed_out,
+            )
         })
     }
 
     fn read_file(&mut self, guest_path: &str) -> Result<(String, usize), String> {
         const TRANSFER_ROOT: &str = "C:\\Users\\Public\\Documents\\Xyloraq-";
-        let file_name = guest_path.strip_prefix(TRANSFER_ROOT)
-            .ok_or_else(|| "Guest-to-host transfer is restricted to Xyloraq files in Public Documents.".to_string())?;
-        if file_name.is_empty() || file_name.len() > 220
-            || !file_name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+        let file_name = guest_path.strip_prefix(TRANSFER_ROOT).ok_or_else(|| {
+            "Guest-to-host transfer is restricted to Xyloraq files in Public Documents.".to_string()
+        })?;
+        if file_name.is_empty()
+            || file_name.len() > 220
+            || !file_name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
         {
-            return Err("The guest transfer path is invalid or outside the managed transfer namespace.".into());
+            return Err(
+                "The guest transfer path is invalid or outside the managed transfer namespace."
+                    .into(),
+            );
         }
-        let stream = self.stream.as_mut()
-            .ok_or_else(|| "Windows guest agent is not connected; install and start QEMU Guest Agent first.".to_string())?;
-        let opened = Self::request(stream, "guest-file-open", json!({ "path": guest_path, "mode": "rb" }))?;
-        let handle = opened.get("return").and_then(Value::as_u64)
+        let stream = self.stream.as_mut().ok_or_else(|| {
+            "Windows guest agent is not connected; install and start QEMU Guest Agent first."
+                .to_string()
+        })?;
+        let opened = Self::request(
+            stream,
+            "guest-file-open",
+            json!({ "path": guest_path, "mode": "rb" }),
+        )?;
+        let handle = opened
+            .get("return")
+            .and_then(Value::as_u64)
             .ok_or_else(|| "Guest agent did not return a valid file handle.".to_string())?;
         let read_result = (|| {
             let mut bytes = Vec::new();
             loop {
-                let response = Self::request(stream, "guest-file-read", json!({
-                    "handle": handle,
-                    "count": 48 * 1024
-                }))?;
-                let result = response.get("return")
+                let response = Self::request(
+                    stream,
+                    "guest-file-read",
+                    json!({
+                        "handle": handle,
+                        "count": 48 * 1024
+                    }),
+                )?;
+                let result = response
+                    .get("return")
                     .ok_or_else(|| "Guest agent returned no file-read result.".to_string())?;
                 let encoded = result.get("buf-b64").and_then(Value::as_str).unwrap_or("");
                 if !encoded.is_empty() {
                     use base64::Engine as _;
-                    let chunk = base64::engine::general_purpose::STANDARD.decode(encoded)
-                        .map_err(|error| format!("Guest file data contained invalid Base64: {error}"))?;
+                    let chunk = base64::engine::general_purpose::STANDARD
+                        .decode(encoded)
+                        .map_err(|error| {
+                            format!("Guest file data contained invalid Base64: {error}")
+                        })?;
                     if bytes.len().saturating_add(chunk.len()) > 2 * 1024 * 1024 {
                         return Err("Guest-to-host transfer is limited to 2 MiB.".into());
                     }
@@ -228,7 +283,10 @@ impl GuestAgentChannel {
                 return Err("The selected guest transfer file is empty.".into());
             }
             use base64::Engine as _;
-            Ok((base64::engine::general_purpose::STANDARD.encode(&bytes), bytes.len()))
+            Ok((
+                base64::engine::general_purpose::STANDARD.encode(&bytes),
+                bytes.len(),
+            ))
         })();
         let close_result = Self::request(stream, "guest-file-close", json!({ "handle": handle }));
         read_result.and_then(|result| close_result.map(|_| result))
@@ -241,8 +299,15 @@ impl GuestAgentChannel {
         if file_name.is_empty() || file_name.len() > 120 {
             return Err("Guest transfer file name must contain 1–120 characters.".into());
         }
-        let safe_name: String = file_name.chars()
-            .map(|character| if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-') { character } else { '_' })
+        let safe_name: String = file_name
+            .chars()
+            .map(|character| {
+                if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-') {
+                    character
+                } else {
+                    '_'
+                }
+            })
             .collect();
         let safe_name = safe_name.trim_matches(|character| character == '_' || character == '.');
         if safe_name.is_empty() || safe_name == "." || safe_name == ".." {
@@ -253,20 +318,33 @@ impl GuestAgentChannel {
             uuid::Uuid::new_v4(),
             safe_name
         );
-        let stream = self.stream.as_mut()
-            .ok_or_else(|| "Windows guest agent is not connected; install and start QEMU Guest Agent first.".to_string())?;
-        let opened = Self::request(stream, "guest-file-open", json!({ "path": guest_path, "mode": "wb" }))?;
-        let handle = opened.get("return").and_then(Value::as_u64)
+        let stream = self.stream.as_mut().ok_or_else(|| {
+            "Windows guest agent is not connected; install and start QEMU Guest Agent first."
+                .to_string()
+        })?;
+        let opened = Self::request(
+            stream,
+            "guest-file-open",
+            json!({ "path": guest_path, "mode": "wb" }),
+        )?;
+        let handle = opened
+            .get("return")
+            .and_then(Value::as_u64)
             .ok_or_else(|| "Guest agent did not return a valid file handle.".to_string())?;
         let write_result = (|| {
             for chunk in content.chunks(48 * 1024) {
                 use base64::Engine as _;
                 let encoded = base64::engine::general_purpose::STANDARD.encode(chunk);
-                let response = Self::request(stream, "guest-file-write", json!({
-                    "handle": handle,
-                    "buf-b64": encoded
-                }))?;
-                let written = response.get("return")
+                let response = Self::request(
+                    stream,
+                    "guest-file-write",
+                    json!({
+                        "handle": handle,
+                        "buf-b64": encoded
+                    }),
+                )?;
+                let written = response
+                    .get("return")
                     .and_then(|value| value.get("count"))
                     .and_then(Value::as_u64)
                     .unwrap_or(0);
@@ -317,7 +395,9 @@ impl GuestAgentChannel {
 
         let response = match self.stream.as_mut() {
             Some(stream) => Self::ping(stream),
-            None => return json!({ "guestOsReady": false, "guestAgentConnected": false, "guestAgentStatus": "disconnected" }),
+            None => {
+                return json!({ "guestOsReady": false, "guestAgentConnected": false, "guestAgentStatus": "disconnected" })
+            }
         };
         match response {
             Ok(value) if value.get("return").is_some() => json!({
@@ -413,13 +493,24 @@ impl QmpSession {
             command.arg("-snapshot");
         }
         if let Some(iso) = &config.installation_iso {
-            command.arg("-drive").arg(format!("if=none,id=installiso,file={},media=cdrom,readonly=on", iso.to_string_lossy()))
-                .arg("-device").arg("ide-cd,drive=installiso,bus=sata.1")
-                .arg("-boot").arg("order=dc");
+            command
+                .arg("-drive")
+                .arg(format!(
+                    "if=none,id=installiso,file={},media=cdrom,readonly=on",
+                    iso.to_string_lossy()
+                ))
+                .arg("-device")
+                .arg("ide-cd,drive=installiso,bus=sata.1")
+                .arg("-boot")
+                .arg("order=dc");
         }
         if let Some(virtio_iso) = &config.virtio_driver_iso {
-            command.arg("-drive")
-                .arg(format!("if=none,id=virtioiso,file={},media=cdrom,readonly=on", virtio_iso.to_string_lossy()))
+            command
+                .arg("-drive")
+                .arg(format!(
+                    "if=none,id=virtioiso,file={},media=cdrom,readonly=on",
+                    virtio_iso.to_string_lossy()
+                ))
                 .arg("-device")
                 .arg("ide-cd,drive=virtioiso,bus=sata.2");
         }
@@ -693,32 +784,77 @@ impl QmpSession {
         for part in parts {
             match part {
                 "ctrl" | "alt" | "shift" | "meta" if target.is_none() => {
-                    let qcode = match part { "ctrl" => "ctrl", "alt" => "alt", "shift" => "shift", _ => "meta" };
-                    if modifiers.contains(&qcode) { return Err("Duplicate modifier in guest key chord.".into()); }
+                    let qcode = match part {
+                        "ctrl" => "ctrl",
+                        "alt" => "alt",
+                        "shift" => "shift",
+                        _ => "meta",
+                    };
+                    if modifiers.contains(&qcode) {
+                        return Err("Duplicate modifier in guest key chord.".into());
+                    }
                     modifiers.push(qcode);
                 }
-                _ if target.is_none() => target = Some(match part {
-                    "enter" => "ret", "tab" => "tab", "escape" => "esc",
-                    "backspace" => "backspace", "delete" => "delete",
-                    "up" => "up", "down" => "down", "left" => "left", "right" => "right",
-                    "home" => "home", "end" => "end", "pageup" => "page_up",
-                    "pagedown" => "page_down", "space" => "spc", "f4" => "f4",
-                    "a" => "a", "b" => "b", "c" => "c", "d" => "d", "e" => "e",
-                    "f" => "f", "g" => "g", "h" => "h", "i" => "i", "j" => "j",
-                    "k" => "k", "l" => "l", "m" => "m", "n" => "n", "o" => "o",
-                    "p" => "p", "q" => "q", "r" => "r", "s" => "s", "t" => "t",
-                    "u" => "u", "v" => "v", "w" => "w", "x" => "x", "y" => "y", "z" => "z",
-                    _ => return Err("Unsupported guest key or chord target.".into()),
-                }),
+                _ if target.is_none() => {
+                    target = Some(match part {
+                        "enter" => "ret",
+                        "tab" => "tab",
+                        "escape" => "esc",
+                        "backspace" => "backspace",
+                        "delete" => "delete",
+                        "up" => "up",
+                        "down" => "down",
+                        "left" => "left",
+                        "right" => "right",
+                        "home" => "home",
+                        "end" => "end",
+                        "pageup" => "page_up",
+                        "pagedown" => "page_down",
+                        "space" => "spc",
+                        "f4" => "f4",
+                        "a" => "a",
+                        "b" => "b",
+                        "c" => "c",
+                        "d" => "d",
+                        "e" => "e",
+                        "f" => "f",
+                        "g" => "g",
+                        "h" => "h",
+                        "i" => "i",
+                        "j" => "j",
+                        "k" => "k",
+                        "l" => "l",
+                        "m" => "m",
+                        "n" => "n",
+                        "o" => "o",
+                        "p" => "p",
+                        "q" => "q",
+                        "r" => "r",
+                        "s" => "s",
+                        "t" => "t",
+                        "u" => "u",
+                        "v" => "v",
+                        "w" => "w",
+                        "x" => "x",
+                        "y" => "y",
+                        "z" => "z",
+                        _ => return Err("Unsupported guest key or chord target.".into()),
+                    })
+                }
                 _ => return Err("Invalid guest key chord.".into()),
             }
         }
-        let target = target.ok_or_else(|| "Guest key chord is missing its target key.".to_string())?;
+        let target =
+            target.ok_or_else(|| "Guest key chord is missing its target key.".to_string())?;
         let mut events = Vec::with_capacity((modifiers.len() + 1) * 2);
-        for modifier in &modifiers { events.push(key_event(modifier, true)); }
+        for modifier in &modifiers {
+            events.push(key_event(modifier, true));
+        }
         events.push(key_event(target, true));
         events.push(key_event(target, false));
-        for modifier in modifiers.iter().rev() { events.push(key_event(modifier, false)); }
+        for modifier in modifiers.iter().rev() {
+            events.push(key_event(modifier, false));
+        }
         self.send_key_events(events)
     }
 
@@ -749,7 +885,10 @@ impl QmpSession {
 
     fn query_status(&mut self) -> Result<String, String> {
         let response = self.execute("query-status", json!({}))?;
-        response.get("status").and_then(Value::as_str).map(str::to_string)
+        response
+            .get("status")
+            .and_then(Value::as_str)
+            .map(str::to_string)
             .ok_or_else(|| "QEMU did not report its virtual machine run state.".to_string())
     }
 
@@ -815,24 +954,37 @@ impl Drop for DiskMaintenanceGuard<'_> {
     }
 }
 
-fn begin_exclusive_vm_operation(state: &QemuDesktopState) -> Result<DiskMaintenanceGuard<'_>, String> {
-    let mut active = state.disk_maintenance.lock()
+fn begin_exclusive_vm_operation(
+    state: &QemuDesktopState,
+) -> Result<DiskMaintenanceGuard<'_>, String> {
+    let mut active = state
+        .disk_maintenance
+        .lock()
         .map_err(|_| "The isolated VM operation lock is unavailable.".to_string())?;
     if *active {
-        return Err("Another isolated VM start or disk recovery operation is already in progress.".into());
+        return Err(
+            "Another isolated VM start or disk recovery operation is already in progress.".into(),
+        );
     }
     *active = true;
     drop(active);
     let current = match state.desktop.lock() {
         Ok(current) => current,
         Err(_) => {
-            if let Ok(mut active) = state.disk_maintenance.lock() { *active = false; }
+            if let Ok(mut active) = state.disk_maintenance.lock() {
+                *active = false;
+            }
             return Err("The isolated desktop registry is unavailable.".into());
         }
     };
     if current.as_ref().is_some_and(|desktop| desktop.is_running()) {
-        if let Ok(mut active) = state.disk_maintenance.lock() { *active = false; }
-        return Err("Stop the isolated VM before starting another VM operation or accessing its disk.".into());
+        if let Ok(mut active) = state.disk_maintenance.lock() {
+            *active = false;
+        }
+        return Err(
+            "Stop the isolated VM before starting another VM operation or accessing its disk."
+                .into(),
+        );
     }
     drop(current);
     Ok(DiskMaintenanceGuard { state })
@@ -1004,10 +1156,7 @@ impl QemuDesktopState {
         y: u32,
         value: String,
     ) -> Result<(), String> {
-        if value.is_empty()
-            || value.len() > 2000
-            || !value.chars().all(is_supported_guest_text)
-        {
+        if value.is_empty() || value.len() > 2000 || !value.chars().all(is_supported_guest_text) {
             return Err(
                 "Guest text must contain 1–2000 supported characters. BMP Unicode requires EnableHexNumpad=1 in the Windows guest; supplementary-plane characters are not supported yet. Unsupported text was not sent."
                     .into(),
@@ -1032,11 +1181,35 @@ impl QemuDesktopState {
         key: String,
     ) -> Result<(), String> {
         let allowed = [
-            "enter", "tab", "escape", "backspace", "delete", "up", "down", "left", "right",
-            "home", "end", "pageup", "pagedown", "space",
-            "ctrl+a", "ctrl+c", "ctrl+v", "ctrl+x", "ctrl+z", "ctrl+y", "ctrl+s",
-            "ctrl+shift+s", "ctrl+tab", "ctrl+w", "ctrl+l", "ctrl+enter",
-            "ctrl+backspace", "alt+f4", "shift+tab",
+            "enter",
+            "tab",
+            "escape",
+            "backspace",
+            "delete",
+            "up",
+            "down",
+            "left",
+            "right",
+            "home",
+            "end",
+            "pageup",
+            "pagedown",
+            "space",
+            "ctrl+a",
+            "ctrl+c",
+            "ctrl+v",
+            "ctrl+x",
+            "ctrl+z",
+            "ctrl+y",
+            "ctrl+s",
+            "ctrl+shift+s",
+            "ctrl+tab",
+            "ctrl+w",
+            "ctrl+l",
+            "ctrl+enter",
+            "ctrl+backspace",
+            "alt+f4",
+            "shift+tab",
         ];
         if !allowed.contains(&key.as_str()) {
             return Err("Unsupported guest key or key chord.".into());
@@ -1074,8 +1247,8 @@ impl QemuDesktopState {
             desktop.ensure_guest_ready()?;
             desktop.capture()
         })
-            .await
-            .map_err(|error| format!("Isolated frame capture worker failed: {error}"))??;
+        .await
+        .map_err(|error| format!("Isolated frame capture worker failed: {error}"))??;
         let captured_at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -1134,7 +1307,8 @@ pub(crate) async fn computer_vm_create_disk(
     if !(32..=512).contains(&size_gib) {
         return Err("New guest disk size must be between 32 and 512 GiB.".into());
     }
-    let executable = PathBuf::from(executable_path).canonicalize()
+    let executable = PathBuf::from(executable_path)
+        .canonicalize()
         .map_err(|error| format!("Could not resolve QEMU executable: {error}"))?;
     if !executable.is_file() {
         return Err("QEMU executable path must point to a file.".into());
@@ -1143,43 +1317,74 @@ pub(crate) async fn computer_vm_create_disk(
     if !requested_image.is_absolute() {
         return Err("New QCOW2 disk destination must be an absolute path.".into());
     }
-    if requested_image.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("qcow2")) {
+    if requested_image
+        .extension()
+        .and_then(|value| value.to_str())
+        .is_none_or(|value| !value.eq_ignore_ascii_case("qcow2"))
+    {
         return Err("New isolated disk must use the .qcow2 extension.".into());
     }
-    if requested_image.to_string_lossy().contains(',') || std::fs::symlink_metadata(&requested_image).is_ok() {
+    if requested_image.to_string_lossy().contains(',')
+        || std::fs::symlink_metadata(&requested_image).is_ok()
+    {
         return Err("Disk path contains an unsupported comma or already exists; existing images are never overwritten.".into());
     }
-    let parent = requested_image.parent().ok_or_else(|| "Disk path must include a parent directory.".to_string())?
-        .canonicalize().map_err(|error| format!("Could not resolve disk destination directory: {error}"))?;
-    let file_name = requested_image.file_name().ok_or_else(|| "Disk path must include a file name.".to_string())?;
+    let parent = requested_image
+        .parent()
+        .ok_or_else(|| "Disk path must include a parent directory.".to_string())?
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve disk destination directory: {error}"))?;
+    let file_name = requested_image
+        .file_name()
+        .ok_or_else(|| "Disk path must include a file name.".to_string())?;
     let image = parent.join(file_name);
     if std::fs::symlink_metadata(&image).is_ok() {
         return Err("A file already exists at the canonical disk destination; existing images are never overwritten.".into());
     }
-    let tool = executable.parent().ok_or_else(|| "Could not locate the QEMU tools directory.".to_string())?
-        .join(if cfg!(windows) { "qemu-img.exe" } else { "qemu-img" });
+    let tool = executable
+        .parent()
+        .ok_or_else(|| "Could not locate the QEMU tools directory.".to_string())?
+        .join(if cfg!(windows) {
+            "qemu-img.exe"
+        } else {
+            "qemu-img"
+        });
     if !tool.is_file() {
         return Err("qemu-img was not found beside the configured QEMU executable.".into());
     }
     let display_path = image.to_string_lossy().into_owned();
     let cleanup_image = image.clone();
     let output = tauri::async_runtime::spawn_blocking(move || {
-        Command::new(tool).arg("create").arg("-f").arg("qcow2")
-            .arg(&image).arg(format!("{size_gib}G")).output()
+        Command::new(tool)
+            .arg("create")
+            .arg("-f")
+            .arg("qcow2")
+            .arg(&image)
+            .arg(format!("{size_gib}G"))
+            .output()
             .map_err(|error| format!("Could not start qemu-img: {error}"))
-    }).await.map_err(|error| format!("Disk creation worker failed: {error}"))??;
+    })
+    .await
+    .map_err(|error| format!("Disk creation worker failed: {error}"))??;
     if !output.status.success() {
         let _ = fs::remove_file(&cleanup_image);
-        return Err(format!("qemu-img could not create the guest disk: {}", String::from_utf8_lossy(&output.stderr).trim()));
+        return Err(format!(
+            "qemu-img could not create the guest disk: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
     }
     Ok(json!({ "path": display_path, "sizeGiB": size_gib, "format": "qcow2" }))
 }
 
-fn resolve_qemu_image_tools(executable_path: &str, disk_image_path: &str) -> Result<(PathBuf, PathBuf), String> {
+fn resolve_qemu_image_tools(
+    executable_path: &str,
+    disk_image_path: &str,
+) -> Result<(PathBuf, PathBuf), String> {
     if executable_path.trim().is_empty() || executable_path.len() > 4096 {
         return Err("QEMU executable path is empty or too long.".into());
     }
-    let executable = PathBuf::from(executable_path).canonicalize()
+    let executable = PathBuf::from(executable_path)
+        .canonicalize()
         .map_err(|error| format!("Could not resolve QEMU executable: {error}"))?;
     if !executable.is_file() {
         return Err("QEMU executable path must point to a file.".into());
@@ -1190,13 +1395,25 @@ fn resolve_qemu_image_tools(executable_path: &str, disk_image_path: &str) -> Res
     if image_metadata.file_type().is_symlink() {
         return Err("Guest disk recovery refuses symbolic-link disk images.".into());
     }
-    let image = supplied_image.canonicalize()
+    let image = supplied_image
+        .canonicalize()
         .map_err(|error| format!("Could not resolve guest disk image: {error}"))?;
-    if !image.is_file() || image.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("qcow2")) {
+    if !image.is_file()
+        || image
+            .extension()
+            .and_then(|value| value.to_str())
+            .is_none_or(|value| !value.eq_ignore_ascii_case("qcow2"))
+    {
         return Err("Recovery operations require an existing QCOW2 guest disk file.".into());
     }
-    let qemu_img = executable.parent().ok_or_else(|| "Could not locate the QEMU tools directory.".to_string())?
-        .join(if cfg!(windows) { "qemu-img.exe" } else { "qemu-img" });
+    let qemu_img = executable
+        .parent()
+        .ok_or_else(|| "Could not locate the QEMU tools directory.".to_string())?
+        .join(if cfg!(windows) {
+            "qemu-img.exe"
+        } else {
+            "qemu-img"
+        });
     if !qemu_img.is_file() {
         return Err("qemu-img was not found beside the configured QEMU executable.".into());
     }
@@ -1217,18 +1434,29 @@ pub(crate) async fn computer_vm_check_disk(
     let (qemu_img, image) = resolve_qemu_image_tools(&executable_path, &disk_image_path)?;
     let display_path = image.to_string_lossy().into_owned();
     let output = tauri::async_runtime::spawn_blocking(move || {
-        Command::new(qemu_img).arg("check").arg("-f").arg("qcow2").arg(&image).output()
+        Command::new(qemu_img)
+            .arg("check")
+            .arg("-f")
+            .arg("qcow2")
+            .arg(&image)
+            .output()
             .map_err(|error| format!("Could not start qemu-img check: {error}"))
-    }).await.map_err(|error| format!("Guest disk check worker failed: {error}"))??;
+    })
+    .await
+    .map_err(|error| format!("Guest disk check worker failed: {error}"))??;
     let mut report = String::from_utf8_lossy(&output.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&output.stderr);
     if !stderr.is_empty() {
-        if !report.is_empty() && !report.ends_with('\n') { report.push('\n'); }
+        if !report.is_empty() && !report.ends_with('\n') {
+            report.push('\n');
+        }
         report.push_str(&stderr);
     }
     if report.len() > 64 * 1024 {
         let mut end = 64 * 1024;
-        while !report.is_char_boundary(end) { end -= 1; }
+        while !report.is_char_boundary(end) {
+            end -= 1;
+        }
         report.truncate(end);
     }
     Ok(json!({
@@ -1253,15 +1481,29 @@ pub(crate) async fn computer_vm_backup_disk(
         return Err("Guest disk backup destination is empty or too long.".into());
     }
     let requested = PathBuf::from(&backup_path);
-    if !requested.is_absolute() || requested.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("qcow2")) {
+    if !requested.is_absolute()
+        || requested
+            .extension()
+            .and_then(|value| value.to_str())
+            .is_none_or(|value| !value.eq_ignore_ascii_case("qcow2"))
+    {
         return Err("Guest disk backup destination must be an absolute .qcow2 path.".into());
     }
     if std::fs::symlink_metadata(&requested).is_ok() {
-        return Err("Guest disk backup destination already exists; backups are never overwritten.".into());
+        return Err(
+            "Guest disk backup destination already exists; backups are never overwritten.".into(),
+        );
     }
-    let parent = requested.parent().ok_or_else(|| "Backup destination must include a parent directory.".to_string())?
-        .canonicalize().map_err(|error| format!("Could not resolve backup destination directory: {error}"))?;
-    let destination = parent.join(requested.file_name().ok_or_else(|| "Backup destination must include a file name.".to_string())?);
+    let parent = requested
+        .parent()
+        .ok_or_else(|| "Backup destination must include a parent directory.".to_string())?
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve backup destination directory: {error}"))?;
+    let destination = parent.join(
+        requested
+            .file_name()
+            .ok_or_else(|| "Backup destination must include a file name.".to_string())?,
+    );
     if destination == image || std::fs::symlink_metadata(&destination).is_ok() {
         return Err("Backup destination is the source image or already exists.".into());
     }
@@ -1270,16 +1512,25 @@ pub(crate) async fn computer_vm_backup_disk(
     let bytes = tauri::async_runtime::spawn_blocking(move || {
         let mut input = fs::File::open(&source)
             .map_err(|error| format!("Could not open guest disk for backup: {error}"))?;
-        let expected_bytes = input.metadata()
-            .map_err(|error| format!("Could not inspect source guest disk size: {error}"))?.len();
-        let mut output = fs::OpenOptions::new().write(true).create_new(true).open(&copied)
-            .map_err(|error| format!("Could not create guest disk backup without overwriting: {error}"))?;
+        let expected_bytes = input
+            .metadata()
+            .map_err(|error| format!("Could not inspect source guest disk size: {error}"))?
+            .len();
+        let mut output = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&copied)
+            .map_err(|error| {
+                format!("Could not create guest disk backup without overwriting: {error}")
+            })?;
         match std::io::copy(&mut input, &mut output) {
             Ok(bytes) if bytes == expected_bytes => {
                 if let Err(error) = output.sync_all() {
                     drop(output);
                     let _ = fs::remove_file(&copied);
-                    return Err(format!("Could not flush guest disk backup; the partial file was removed: {error}"));
+                    return Err(format!(
+                        "Could not flush guest disk backup; the partial file was removed: {error}"
+                    ));
                 }
                 Ok(bytes)
             }
@@ -1291,10 +1542,14 @@ pub(crate) async fn computer_vm_backup_disk(
             Err(error) => {
                 drop(output);
                 let _ = fs::remove_file(&copied);
-                Err(format!("Guest disk backup failed and the partial file was removed: {error}"))
+                Err(format!(
+                    "Guest disk backup failed and the partial file was removed: {error}"
+                ))
             }
         }
-    }).await.map_err(|error| format!("Guest disk backup worker failed: {error}"))??;
+    })
+    .await
+    .map_err(|error| format!("Guest disk backup worker failed: {error}"))??;
     Ok(json!({ "path": destination.to_string_lossy(), "bytes": bytes, "copyCompleted": true }))
 }
 
@@ -1393,17 +1648,23 @@ pub(crate) async fn computer_vm_guest_read_file(
     if guest_path.len() > 300 {
         return Err("Guest transfer path is too long.".into());
     }
-    let desktop = state.desktop.lock()
+    let desktop = state
+        .desktop
+        .lock()
         .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
         .as_ref()
         .filter(|desktop| desktop.is_running())
         .cloned()
         .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
     let display_path = guest_path.clone();
-    let (content_base64, bytes_read) = tauri::async_runtime::spawn_blocking(move || desktop.guest_read_file(&guest_path))
-        .await
-        .map_err(|error| format!("Guest file download worker failed: {error}"))??;
-    let file_name = display_path.rsplit('\\').next().unwrap_or("guest-transfer.bin");
+    let (content_base64, bytes_read) =
+        tauri::async_runtime::spawn_blocking(move || desktop.guest_read_file(&guest_path))
+            .await
+            .map_err(|error| format!("Guest file download worker failed: {error}"))??;
+    let file_name = display_path
+        .rsplit('\\')
+        .next()
+        .unwrap_or("guest-transfer.bin");
     Ok(json!({
         "fileName": file_name,
         "contentBase64": content_base64,
@@ -1418,49 +1679,93 @@ pub(crate) async fn computer_vm_guest_write_file(
     file_name: String,
     content_base64: String,
 ) -> Result<serde_json::Value, String> {
-    if content_base64.is_empty() || content_base64.len() > 3 * 1024 * 1024 || file_name.len() > 120 {
+    if content_base64.is_empty() || content_base64.len() > 3 * 1024 * 1024 || file_name.len() > 120
+    {
         return Err("Guest file transfer payload exceeds the allowed size.".into());
     }
     use base64::Engine as _;
-    let content = base64::engine::general_purpose::STANDARD.decode(&content_base64)
+    let content = base64::engine::general_purpose::STANDARD
+        .decode(&content_base64)
         .map_err(|error| format!("Guest file transfer payload is not valid Base64: {error}"))?;
     if content.is_empty() || content.len() > 2 * 1024 * 1024 {
         return Err("Guest file transfer accepts files from 1 byte to 2 MiB.".into());
     }
-    let desktop = state.desktop.lock()
+    let desktop = state
+        .desktop
+        .lock()
         .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
         .as_ref()
         .filter(|desktop| desktop.is_running())
         .cloned()
         .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
     let bytes = content.len();
-    let guest_path = tauri::async_runtime::spawn_blocking(move || desktop.guest_write_file(&file_name, &content))
-        .await
-        .map_err(|error| format!("Guest file transfer worker failed: {error}"))??;
-    Ok(json!({ "guestPath": guest_path, "bytesWritten": bytes, "destinationScope": "Windows Public Documents" }))
+    let guest_path = tauri::async_runtime::spawn_blocking(move || {
+        desktop.guest_write_file(&file_name, &content)
+    })
+    .await
+    .map_err(|error| format!("Guest file transfer worker failed: {error}"))??;
+    Ok(
+        json!({ "guestPath": guest_path, "bytesWritten": bytes, "destinationScope": "Windows Public Documents" }),
+    )
 }
 
 #[tauri::command]
-pub(crate) async fn computer_vm_pause(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
-    let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?.as_ref().filter(|desktop| desktop.is_running()).cloned().ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
-    if let Ok(mut observations) = state.observations.lock() { observations.clear(); }
-    tauri::async_runtime::spawn_blocking(move || desktop.pause()).await.map_err(|error| format!("Isolated VM pause worker failed: {error}"))?
-}
-
-#[tauri::command]
-pub(crate) async fn computer_vm_resume(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
-    let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?.as_ref().filter(|desktop| desktop.is_running()).cloned().ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
-    if let Ok(mut observations) = state.observations.lock() { observations.clear(); }
-    tauri::async_runtime::spawn_blocking(move || desktop.resume()).await.map_err(|error| format!("Isolated VM resume worker failed: {error}"))?
-}
-
-#[tauri::command]
-pub(crate) async fn computer_vm_reset(state: tauri::State<'_, QemuDesktopState>) -> Result<(), String> {
-    let desktop = state.desktop.lock().map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
-        .as_ref().filter(|desktop| desktop.is_running()).cloned()
+pub(crate) async fn computer_vm_pause(
+    state: tauri::State<'_, QemuDesktopState>,
+) -> Result<(), String> {
+    let desktop = state
+        .desktop
+        .lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+        .as_ref()
+        .filter(|desktop| desktop.is_running())
+        .cloned()
         .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
-    if let Ok(mut observations) = state.observations.lock() { observations.clear(); }
-    tauri::async_runtime::spawn_blocking(move || desktop.reset()).await
+    if let Ok(mut observations) = state.observations.lock() {
+        observations.clear();
+    }
+    tauri::async_runtime::spawn_blocking(move || desktop.pause())
+        .await
+        .map_err(|error| format!("Isolated VM pause worker failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn computer_vm_resume(
+    state: tauri::State<'_, QemuDesktopState>,
+) -> Result<(), String> {
+    let desktop = state
+        .desktop
+        .lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+        .as_ref()
+        .filter(|desktop| desktop.is_running())
+        .cloned()
+        .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    if let Ok(mut observations) = state.observations.lock() {
+        observations.clear();
+    }
+    tauri::async_runtime::spawn_blocking(move || desktop.resume())
+        .await
+        .map_err(|error| format!("Isolated VM resume worker failed: {error}"))?
+}
+
+#[tauri::command]
+pub(crate) async fn computer_vm_reset(
+    state: tauri::State<'_, QemuDesktopState>,
+) -> Result<(), String> {
+    let desktop = state
+        .desktop
+        .lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+        .as_ref()
+        .filter(|desktop| desktop.is_running())
+        .cloned()
+        .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    if let Ok(mut observations) = state.observations.lock() {
+        observations.clear();
+    }
+    tauri::async_runtime::spawn_blocking(move || desktop.reset())
+        .await
         .map_err(|error| format!("Isolated VM reset worker failed: {error}"))?
 }
 
@@ -1494,14 +1799,22 @@ pub(crate) fn computer_vm_status(
         .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
     let desktop = current.as_ref().filter(|desktop| desktop.is_running());
     let running = desktop.is_some();
-    if !running { if let Ok(mut observations) = state.observations.lock() { observations.clear(); } }
-    let guest_status = desktop.map(|desktop| desktop.guest_status()).transpose()?
-        .unwrap_or_else(|| json!({
-            "guestOsReady": false,
-            "guestAgentConnected": false,
-            "guestAgentStatus": "vm-stopped",
-            "message": "The isolated VM is stopped."
-        }));
+    if !running {
+        if let Ok(mut observations) = state.observations.lock() {
+            observations.clear();
+        }
+    }
+    let guest_status = desktop
+        .map(|desktop| desktop.guest_status())
+        .transpose()?
+        .unwrap_or_else(|| {
+            json!({
+                "guestOsReady": false,
+                "guestAgentConnected": false,
+                "guestAgentStatus": "vm-stopped",
+                "message": "The isolated VM is stopped."
+            })
+        });
     let vm_state = guest_status.get("vmState").cloned().unwrap_or(Value::Null);
     Ok(json!({
         "running": running,
@@ -1524,14 +1837,20 @@ pub(crate) struct QemuDesktop {
 
 impl QemuDesktop {
     fn ensure_guest_ready(&self) -> Result<(), String> {
-        let mut session = self.session.lock()
+        let mut session = self
+            .session
+            .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         if session.query_status()? != "running" {
-            return Err("The isolated VM is not running. Resume it before Agent guest actions.".into());
+            return Err(
+                "The isolated VM is not running. Resume it before Agent guest actions.".into(),
+            );
         }
         let status = session.guest_agent_status();
         if status.get("guestOsReady").and_then(Value::as_bool) != Some(true) {
-            return Err(status.get("message").and_then(Value::as_str)
+            return Err(status
+                .get("message")
+                .and_then(Value::as_str)
                 .unwrap_or("Windows guest is not ready; install and start QEMU Guest Agent.")
                 .to_string());
         }
@@ -1561,7 +1880,10 @@ impl QemuDesktop {
         expected_height: u32,
     ) -> Result<(), String> {
         self.ensure_guest_ready()?;
-        let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        let mut session = self
+            .session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         session.ensure_guest_running()?;
         session.click(x, y, button, expected_width, expected_height)
     }
@@ -1576,7 +1898,10 @@ impl QemuDesktop {
         expected_height: u32,
     ) -> Result<(), String> {
         self.ensure_guest_ready()?;
-        let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        let mut session = self
+            .session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         session.ensure_guest_running()?;
         session.scroll(x, y, delta_x, delta_y, expected_width, expected_height)
     }
@@ -1590,7 +1915,10 @@ impl QemuDesktop {
         expected_height: u32,
     ) -> Result<(), String> {
         self.ensure_guest_ready()?;
-        let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        let mut session = self
+            .session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         session.ensure_guest_running()?;
         session.click_and_type(x, y, value, expected_width, expected_height)
     }
@@ -1604,17 +1932,25 @@ impl QemuDesktop {
         expected_height: u32,
     ) -> Result<(), String> {
         self.ensure_guest_ready()?;
-        let mut session = self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        let mut session = self
+            .session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         session.ensure_guest_running()?;
         session.click_and_press_key(x, y, key, expected_width, expected_height)
     }
 
     pub(crate) fn run_state(&self) -> Result<String, String> {
-        self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.query_status()
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .query_status()
     }
 
     pub(crate) fn guest_read_file(&self, guest_path: &str) -> Result<(String, usize), String> {
-        let mut session = self.session.lock()
+        let mut session = self
+            .session
+            .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         if session.query_status()? != "running" {
             return Err("Resume the isolated VM before transferring a file.".into());
@@ -1626,8 +1962,14 @@ impl QemuDesktop {
         session.guest_agent.read_file(guest_path)
     }
 
-    pub(crate) fn guest_write_file(&self, file_name: &str, content: &[u8]) -> Result<String, String> {
-        let mut session = self.session.lock()
+    pub(crate) fn guest_write_file(
+        &self,
+        file_name: &str,
+        content: &[u8],
+    ) -> Result<String, String> {
+        let mut session = self
+            .session
+            .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         if session.query_status()? != "running" {
             return Err("Resume the isolated VM before transferring a file.".into());
@@ -1640,7 +1982,9 @@ impl QemuDesktop {
     }
 
     pub(crate) fn guest_status(&self) -> Result<Value, String> {
-        let mut session = self.session.lock()
+        let mut session = self
+            .session
+            .lock()
             .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
         let vm_state = session.query_status()?;
         if vm_state != "running" {
@@ -1660,15 +2004,24 @@ impl QemuDesktop {
     }
 
     pub(crate) fn pause(&self) -> Result<(), String> {
-        self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.pause()
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .pause()
     }
 
     pub(crate) fn resume(&self) -> Result<(), String> {
-        self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.resume()
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .resume()
     }
 
     pub(crate) fn reset(&self) -> Result<(), String> {
-        self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.reset()
+        self.session
+            .lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?
+            .reset()
     }
 
     pub(crate) fn is_running(&self) -> bool {
@@ -1883,7 +2236,10 @@ fn encode_png(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ascii_qcode, ensure_observed_geometry, is_supported_guest_text, parse_guest_agent_frame, parse_ppm, GuestFrame, QemuDesktopConfig};
+    use super::{
+        ascii_qcode, ensure_observed_geometry, is_supported_guest_text, parse_guest_agent_frame,
+        parse_ppm, GuestFrame, QemuDesktopConfig,
+    };
     use std::path::PathBuf;
 
     #[test]
@@ -1901,7 +2257,10 @@ mod tests {
         assert!(parse_guest_agent_frame(greeting).unwrap().is_none());
 
         let response = br#"{"return":{} }"#;
-        assert_eq!(parse_guest_agent_frame(response).unwrap(), Some(serde_json::json!({"return":{}})));
+        assert_eq!(
+            parse_guest_agent_frame(response).unwrap(),
+            Some(serde_json::json!({"return":{}}))
+        );
         assert!(parse_guest_agent_frame(b"not-json").is_err());
     }
 

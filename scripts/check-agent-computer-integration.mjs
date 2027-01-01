@@ -167,7 +167,7 @@ function validate(source) {
   );
   requireCheck(
     execution.includes("AgentComputerToolEnvelope")
-      && execution.includes("!is_isolated_guest_computer_tool(&execution.tool_name) || envelope.control_generation != 0")
+      && /!is_isolated_guest_computer_tool\(&execution\.tool_name\)\s*\|\|\s*envelope\.control_generation != 0/.test(execution)
       && execution.includes("computer.observe")
       && execution.includes("computer.click")
       && execution.includes("computer.guest_click")
@@ -376,7 +376,7 @@ if (process.argv.includes("--self-test")) {
     ["accept a click approval from a different control generation", {
       ...source,
       agent: source.agent.replaceAll(
-        "!is_isolated_guest_computer_tool(&execution.tool_name) || envelope.control_generation != 0",
+        /!is_isolated_guest_computer_tool\(&execution\.tool_name\)\s*\|\|\s*envelope\.control_generation != 0/g,
         "false",
       ),
     }],
