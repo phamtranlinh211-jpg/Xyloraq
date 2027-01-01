@@ -811,7 +811,7 @@ pub async fn plan_agent_child_tasks(
         sqlx::query(
             "INSERT OR IGNORE INTO agent_task_shared_budgets (root_task_id, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, reserved_tokens, reserved_cost_microusd, updated_at, prompt_price_per_token, completion_price_per_token) VALUES (?, ?, ?, 0, 0, 0, 0, ?, ?, ?)",
         ).bind(&root_task_id).bind(max_tokens).bind(max_cost_microusd).bind(now_ms())
-          .bind(prompt_price_per_token).bind(completion_price_per_token)
+          .bind(prompt_price_per_token.clone()).bind(completion_price_per_token.clone())
           .execute(pool).await.map_err(|error| error.to_string())?;
         sqlx::query(
             "UPDATE agent_task_shared_budgets SET prompt_price_per_token = COALESCE(prompt_price_per_token, ?), completion_price_per_token = COALESCE(completion_price_per_token, ?), updated_at = ? WHERE root_task_id = ? AND used_tokens = 0 AND reserved_tokens = 0",
