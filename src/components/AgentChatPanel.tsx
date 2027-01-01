@@ -253,6 +253,13 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     setRun(null);
     setGitWorktree(null);
     setGitWorktreeDiff("");
+    setGitMergePreview(null);
+    setExplorerPath(".");
+    setExplorerEntries([]);
+    setExplorerFile(null);
+    setExplorerDraft("");
+    setTerminalRuns([]);
+    setActiveTerminalRun(null);
     setScreenScanConsent(false);
     setScreenPreview(null);
     setScreenDimensions(null);
