@@ -419,6 +419,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       const drafts = await invokeTyped(invoke, "plan_agent_child_tasks", {
         parentTaskId: taskId, provider: model.provider, accountId: model.accountId, model: model.id,
         maxTokens: budget.maxTokens, maxCostMicrousd: budget.maxCostMicrousd,
+        promptPricePerToken: budget.promptPricePerToken, completionPricePerToken: budget.completionPricePerToken,
       });
       const repositoryPath = gitRepositoryPath.trim() || projectRootPath?.trim() || "";
       let repositoryAvailable = false;
