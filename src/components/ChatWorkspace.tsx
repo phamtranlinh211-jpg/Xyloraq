@@ -102,6 +102,8 @@ export default function ChatWorkspace({
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState("");
   const [agentTasks, setAgentTasks] = useState<AgentTaskSummary[]>([]);
+  const conversationIdRef = useRef(agent.conversationId);
+  conversationIdRef.current = agent.conversationId;
   const hasActiveAgentTask = agentTasks.some((task) =>
     task.conversationId === agent.conversationId
     && ["queued", "planning", "ready", "running", "paused", "awaiting_approval"].includes(task.status)
@@ -439,7 +441,7 @@ export default function ChatWorkspace({
         const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
         // Do not let a delayed refresh from the previous conversation overwrite
         // the timeline after the user has switched conversations.
-        if (agent.conversationId !== conversationId) return;
+        if (conversationIdRef.current !== conversationId) return;
         setAgentTasks(tasks
           .filter((task) => task.conversationId === conversationId)
           .sort((left, right) => left.createdAt - right.createdAt));
