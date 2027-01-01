@@ -186,7 +186,12 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [explorerBusy, setExplorerBusy] = useState(false);
   const [explorerFile, setExplorerFile] = useState<{ path: string; content: string; sha256: string } | null>(null);
   const [explorerDraft, setExplorerDraft] = useState("");
-  useEffect(() => { if (projectRootPath) setGitRepositoryPath(projectRootPath); }, [projectRootPath]);
+  useEffect(() => {
+    setGitRepositoryPath(projectRootPath ?? "");
+    setGitWorktree(null);
+    setGitWorktreeDiff("");
+    setGitWorktreeBound(false);
+  }, [projectRootPath]);
   const [vmExecutablePath, setVmExecutablePath] = useState("");
   const [vmDiskImagePath, setVmDiskImagePath] = useState("");
   const [vmDiskSizeGiB, setVmDiskSizeGiB] = useState("80");
