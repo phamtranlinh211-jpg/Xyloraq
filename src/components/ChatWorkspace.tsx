@@ -43,7 +43,7 @@ interface ChatWorkspaceProps {
   mode: WorkMode;
   motionPreference: MotionPreference;
   onModeChange: (mode: WorkMode) => void;
-  onSend: (message: string, model: string) => Promise<boolean>;
+  onSend: (message: string, model: string, workspaceScopeId?: string | null) => Promise<boolean>;
   onRetry: (message: string, assistantMessageId: string) => Promise<boolean>;
   onAttach: () => Promise<void>;
   isImportingAttachments: boolean;
@@ -60,7 +60,7 @@ interface ChatWorkspaceProps {
   onRemovePromptAttachment: (attachmentId: string) => void;
   onStop: () => void | Promise<void>;
   agent: { projectId: string | null; conversationId: string | null; runtimeReady: boolean; disabled: boolean };
-  onAgentSend: (goal: string) => Promise<string | null>;
+  onAgentSend: (goal: string, workspaceScopeId?: string | null) => Promise<string | null>;
 }
 
 const promptIcons: Record<string, LucideIcon> = {
@@ -192,7 +192,7 @@ export default function ChatWorkspace({
   const [contextApps, setContextApps] = useState<McpServerRecord[]>([]);
   const [contextSkills, setContextSkills] = useState<SkillRecord[]>([]);
   const [contextLoading, setContextLoading] = useState(false);
-  const [selectedFolderContext, setSelectedFolderContext] = useState<{ path: string; folderName: string } | null>(null);
+  const [selectedFolderContext, setSelectedFolderContext] = useState<{ scopeId: string; path: string; folderName: string } | null>(null);
   const [contextMutationId, setContextMutationId] = useState<string | null>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
@@ -238,8 +238,23 @@ export default function ChatWorkspace({
 
   async function chooseFolderContext() {
     try {
-      const folder = await invokeTyped(invoke, "choose_project_folder", {});
-      if (folder) setSelectedFolderContext(folder);
+      if (!agent.projectId) {
+        onToast("Select a project before granting an Agent folder scope.");
+        return;
+      }
+      const scope = await invokeTyped(invoke, "choose_and_grant_workspace_scope", {
+        projectId: agent.projectId,
+        readAccess: true,
+        writeAccess: true,
+      });
+      if (scope) {
+        setSelectedFolderContext({
+          scopeId: scope.id,
+          path: scope.canonicalPath,
+          folderName: scope.displayName,
+        });
+        onToast(`Folder scope granted with Read / Write access: ${scope.displayName}. File changes will still require the configured tool approval.`);
+      }
       setActionMenuOpen(false);
     } catch (error) {
       onToast("Could not choose a folder: " + String(error));
@@ -425,13 +440,13 @@ export default function ChatWorkspace({
       return;
     }
     const message = selectedFolderContext
-      ? `${value}\n\n[Additional folder context: ${selectedFolderContext.path}. This is a path hint only; project file access remains limited to the selected project workspace.]`
+      ? `${value}\n\n[Authorized workspace folder scope: ${selectedFolderContext.path}. Use this granted folder as the workspace root for file operations in this task.]`
       : value;
     setIsSubmitting(true);
     setDraft("");
     try {
       if (mode === "Agent") {
-        const taskId = await onAgentSend(message);
+        const taskId = await onAgentSend(message, selectedFolderContext?.scopeId ?? null);
         if (taskId && agent.conversationId) {
           const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
           setAgentTasks(tasks
@@ -441,7 +456,7 @@ export default function ChatWorkspace({
           setDraft((current) => current || value);
         }
       } else {
-        const accepted = await onSend(message, selectedModel);
+        const accepted = await onSend(message, selectedModel, selectedFolderContext?.scopeId ?? null);
         if (!accepted) {
           setDraft((current) => current || value);
         } else if (agent.conversationId && agent.runtimeReady) {
