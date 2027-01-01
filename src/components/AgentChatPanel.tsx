@@ -478,6 +478,20 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     } finally { setVmBusy(false); }
   }
 
+  async function resetIsolatedVm() {
+    if (vmBusy || !window.confirm("Restart the isolated guest now? Unsaved guest work may be lost.")) return;
+    setVmBusy(true);
+    try {
+      await invokeTyped(invoke, "computer_vm_reset", {});
+      setVmPaused(false);
+      setVmRunState("running");
+      setVmPreview(null);
+      setVmDimensions(null);
+      onToast("Sent a reset to the isolated guest. Wait for its display to return; guest OS readiness is not yet detected.");
+    } catch (error) { onToast("Could not reset isolated guest: " + errorText(error)); }
+    finally { setVmBusy(false); }
+  }
+
   async function stopIsolatedVm() {
     setVmBusy(true);
     try {
@@ -928,7 +942,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <div className="agent-chat-isolated-vm-actions">
             {!vmRunning
               ? <button type="button" disabled={vmBusy || disabled} onClick={() => void startIsolatedVm()}>{vmBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />} Start isolated VM</button>
-              : <><button type="button" disabled={vmBusy || disabled} onClick={() => void captureIsolatedVm()}><ScanEye size={14} /> Refresh guest screen</button><button type="button" disabled={vmBusy} onClick={() => void setIsolatedVmPaused(!vmPaused)}>{vmPaused ? <Play size={14} /> : <Pause size={14} />}{vmPaused ? " Resume VM" : " Pause VM"}</button><button type="button" disabled={vmBusy} onClick={() => void stopIsolatedVm()}><CircleStop size={14} /> Stop VM</button></>}
+              : <><button type="button" disabled={vmBusy || disabled} onClick={() => void captureIsolatedVm()}><ScanEye size={14} /> Refresh guest screen</button><button type="button" disabled={vmBusy} onClick={() => void setIsolatedVmPaused(!vmPaused)}>{vmPaused ? <Play size={14} /> : <Pause size={14} />}{vmPaused ? " Resume VM" : " Pause VM"}</button><button type="button" disabled={vmBusy} onClick={() => void resetIsolatedVm()}>Restart guest</button><button type="button" disabled={vmBusy} onClick={() => void stopIsolatedVm()}><CircleStop size={14} /> Stop VM</button></>}
           </div>
           {vmPreview && <div className="agent-chat-isolated-vm-preview" style={vmDimensions ? { aspectRatio: `${vmDimensions.width} / ${vmDimensions.height}` } : undefined}>
             <img src={vmPreview} alt="Isolated QEMU guest screen preview" />
