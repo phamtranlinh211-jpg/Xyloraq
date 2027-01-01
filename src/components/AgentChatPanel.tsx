@@ -288,6 +288,11 @@ interface AgentChatPanelProps {
 
 export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, models, selectedModel, disabled, onToast, onFollowUp }: AgentChatPanelProps) {
   const [detail, setDetail] = useState<AgentTaskDetail | null>(null);
+  const [taskGraph, setTaskGraph] = useState<AgentTaskGraph | null>(null);
+  const [childTaskTitle, setChildTaskTitle] = useState("");
+  const [childTaskGoal, setChildTaskGoal] = useState("");
+  const [childTaskDependency, setChildTaskDependency] = useState("");
+  const [childTaskBusy, setChildTaskBusy] = useState(false);
   const [run, setRun] = useState<AgentRunSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionBudget, setActionBudget] = useState("10000");
@@ -408,18 +413,47 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     };
   }
 
+  async function createChildAgentTask() {
+    if (!taskId || !childTaskTitle.trim() || !childTaskGoal.trim() || childTaskBusy) return;
+    setChildTaskBusy(true);
+    try {
+      const child = await invokeTyped(invoke, "create_child_agent_task", {
+        parentTaskId: taskId,
+        title: childTaskTitle.trim(),
+        goal: childTaskGoal.trim(),
+        mode: "agent",
+        dependsOnTaskIds: childTaskDependency ? [childTaskDependency] : [],
+      });
+      setChildTaskTitle("");
+      setChildTaskGoal("");
+      setChildTaskDependency("");
+      await refresh(taskId);
+      onToast("Created child Agent task: " + child.title + ". Open it from the task list to review its own worktree and run.");
+    } catch (error) {
+      onToast("Could not create child Agent task: " + errorText(error));
+    } finally {
+      setChildTaskBusy(false);
+    }
+  }
+
   async function refresh(id: string) {
-    const [nextDetail, nextRun] = await Promise.all([
+    const [nextDetail, nextRun, nextGraph] = await Promise.all([
       invokeTyped(invoke, "load_agent_task", { taskId: id }),
       invokeTyped(invoke, "load_latest_agent_run", { taskId: id }),
+      invokeTyped(invoke, "load_agent_task_graph", { parentTaskId: id }),
     ]);
     setDetail(nextDetail);
     setRun(nextRun);
+    setTaskGraph(nextGraph);
   }
 
   useEffect(() => {
     setDetail(null);
     setRun(null);
+    setTaskGraph(null);
+    setChildTaskTitle("");
+    setChildTaskGoal("");
+    setChildTaskDependency("");
     setGitWorktree(null);
     setGitWorktreeDiff("");
     setGitWorktreeBound(false);
@@ -2844,6 +2878,23 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           {!projectRootPath && <small>Select a project to browse its files. File access follows the project read permission.</small>}
           {explorerEntries.map((entry) => <div key={entry.relativePath} className="agent-chat-file-entry"><button type="button" disabled={explorerBusy} onClick={() => entry.kind === "directory" ? void browseWorkspace(entry.relativePath) : entry.kind === "file" ? void openWorkspaceFile(entry.relativePath) : undefined}>{entry.kind === "directory" ? "📁" : "📄"} {entry.name}</button><small>{entry.kind}{entry.sizeBytes !== null ? ` · ${entry.sizeBytes.toLocaleString()} bytes` : ""}</small></div>)}
           {explorerFile && <details open className="agent-chat-file-preview"><summary>{explorerFile.path} · SHA-256 {explorerFile.sha256.slice(0, 12)}</summary><textarea value={explorerDraft} onChange={(event) => setExplorerDraft(event.target.value)} rows={14} spellCheck={false} disabled={explorerBusy || explorerFile.content.length > 100000} /><div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || explorerDraft === explorerFile.content || explorerDraft.length > 524288} onClick={() => void proposeWorkspaceFileSave()}>Prepare save · approval required</button><button type="button" disabled={explorerBusy || !explorerFile} onClick={downloadWorkspaceFile}>Download file</button><button type="button" disabled={explorerBusy} onClick={() => void openWorkspaceFile(explorerFile.path)}>Discard edits / reload</button><button type="button" disabled={explorerBusy} onClick={() => void proposeWorkspaceFileDelete()}>Move to recovery bin</button></div><small>SHA-256 {explorerFile.sha256}. Saving checks this exact version and requires explicit approval; files over 100 KB are preview-only.</small>{/\.(html?)$/i.test(explorerFile.path) && <details className="agent-chat-html-preview"><summary>Isolated interactive HTML preview · external scripts and network disabled</summary><iframe title={`Isolated preview of ${explorerFile.path}`} sandbox="allow-scripts" srcDoc={buildSandboxedHtmlPreview(explorerDraft)} style={{ width: "100%", minHeight: 360, border: "1px solid var(--border)" }} /></details>}</details>}
+        </section>
+        <section className="agent-chat-subagents" aria-label="Multi-Agent task graph">
+          <div className="agent-chat-isolated-vm-heading"><strong>Multi-Agent · child tasks</strong><span>{taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length ?? 0}/8 children</span></div>
+          <p>Each child is a separate durable Agent task with its own execution history. Dependencies are enforced before a child run starts; child tasks must use their own scoped workspace/worktree.</p>
+          <label>Child task title<input value={childTaskTitle} onChange={(event) => setChildTaskTitle(event.target.value)} maxLength={160} placeholder="e.g. Implement settings screen" disabled={childTaskBusy} /></label>
+          <label>Child task goal<textarea value={childTaskGoal} onChange={(event) => setChildTaskGoal(event.target.value)} rows={3} maxLength={12000} placeholder="Describe the independent deliverable and acceptance criteria..." disabled={childTaskBusy} /></label>
+          <label>Wait for prerequisite child<select value={childTaskDependency} onChange={(event) => setChildTaskDependency(event.target.value)} disabled={childTaskBusy || !(taskGraph?.nodes.some((node) => node.parentTaskId === taskId) ?? false)}><option value="">No dependency · can start independently</option>{taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).map((node) => <option key={node.id} value={node.id}>{node.title} · {node.status}</option>)}</select></label>
+          <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={childTaskBusy || disabled || !childTaskTitle.trim() || !childTaskGoal.trim() || (taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).length ?? 0) >= 8} onClick={() => void createChildAgentTask()}>{childTaskBusy ? "Creating…" : "Create child Agent task"}</button></div>
+          {taskGraph?.nodes.filter((node) => node.parentTaskId === taskId).map((node) => {
+            const prerequisites = taskGraph.dependencies.filter((edge) => edge.taskId === node.id);
+            return <div className="agent-chat-subagent-row" key={node.id} data-status={node.status}>
+              <div><strong>{node.title}</strong><small>{node.status} · {node.mode} · {node.id.slice(0, 8)}</small></div>
+              {prerequisites.length > 0 && <small>Waits for: {prerequisites.map((edge) => taskGraph.nodes.find((candidate) => candidate.id === edge.dependsOnTaskId)?.title ?? edge.dependsOnTaskId.slice(0, 8)).join(", ")}</small>}
+              <p>{node.goal}</p>
+            </div>;
+          })}
+          {taskGraph && taskGraph.nodes.filter((node) => node.parentTaskId === taskId).length === 0 && <small>No child tasks yet.</small>}
         </section>
         <section className="agent-chat-task-artifacts" aria-label="Task artifact summary">
           <div className="agent-chat-isolated-vm-heading"><strong>Task artifacts</strong><span>{taskArtifactSummary(detail).length} file change(s)</span></div>
