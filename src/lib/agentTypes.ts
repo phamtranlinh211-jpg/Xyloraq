@@ -99,6 +99,7 @@ export interface AgentToolTurnResult {
   outcome: "no_tool" | "tool_proposed" | "awaiting_approval" | string;
   message: string;
   proposal: ToolProposalResult | null;
+  proposals: ToolProposalResult[];
 }
 
 export interface ToolExecutionResult {
