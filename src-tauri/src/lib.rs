@@ -1493,6 +1493,7 @@ pub fn run() {
             workspace::choose_and_grant_workspace_scope,
             workspace::get_agent_task_workspace_scope,
             workspace::bind_agent_task_to_git_worktree,
+            workspace::release_agent_task_workspace_scope,
             workspace::set_workspace_scope_permissions,
             workspace::revoke_workspace_scope,
             workspace::choose_project_folder,
