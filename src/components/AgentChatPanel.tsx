@@ -237,6 +237,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   useEffect(() => {
     setDetail(null);
     setRun(null);
+    setGitWorktree(null);
+    setGitWorktreeDiff("");
     setScreenScanConsent(false);
     setScreenPreview(null);
     setScreenDimensions(null);
@@ -385,6 +387,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         persistDisk: vmPersistDisk,
       });
       setVmRunning(true);
+      setVmPaused(false);
+      setVmRunState("running");
       const capture = await captureIsolatedVm();
       if (capture.captured) {
         onToast(capture.agentReady
@@ -415,6 +419,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     try {
       await invokeTyped(invoke, "computer_vm_stop", {});
       setVmRunning(false);
+      setVmPaused(false);
+      setVmRunState(null);
       setVmAgentReady(false);
       setVmPreview(null);
       setVmDimensions(null);
