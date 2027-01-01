@@ -579,7 +579,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       for (let index = 0; index < binary.length; index += 1) {
         bytes[index] = binary.charCodeAt(index);
       }
-      const objectUrl = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+      const objectUrl = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: "application/octet-stream" }));
       const anchor = document.createElement("a");
       anchor.href = objectUrl;
       anchor.download = result.fileName || "guest-transfer.bin";
