@@ -750,7 +750,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
 
   async function bindTaskToWorktree() {
     if (!taskId || !gitWorktree || gitBusy || gitWorktreeBound) return;
-    if (!window.confirm("Use this isolated Git worktree as the Agent task workspace? This is allowed only before the task has executed any tools.")) return;
+    if (!window.confirm("Grant this Agent task read/write access to the isolated Git worktree? This changes the task workspace and is allowed only before the task has executed any tools.")) return;
     setGitBusy(true);
     try {
       await invokeTyped(invoke, "bind_agent_task_to_git_worktree", { taskId, worktreePath: gitWorktree.path });
