@@ -290,8 +290,8 @@ pub async fn choose_and_grant_workspace_scope(
     let write_access = write_access;
     let now = now_ms();
     let id = Uuid::new_v4().to_string();
-    sqlx::query(
-        "INSERT INTO workspace_scopes (id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT DO NOTHING",
+    let grant_update = sqlx::query(
+        "INSERT INTO workspace_scopes (id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(project_id, canonical_path) WHERE revoked_at IS NULL DO UPDATE SET read_access = excluded.read_access, write_access = excluded.write_access, updated_at = excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM agent_tasks t JOIN tool_executions e ON e.task_id = t.id WHERE t.workspace_scope_id = workspace_scopes.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown'))",
     )
     .bind(&id)
     .bind(&project_id)
@@ -304,6 +304,9 @@ pub async fn choose_and_grant_workspace_scope(
     .execute(pool)
     .await
     .map_err(db_error)?;
+    if grant_update.rows_affected() != 1 {
+        return Err("This folder scope is in use by a pending or uncertain Agent action. Resolve that action before changing its permissions.".to_string());
+    }
 
     let scope = sqlx::query_as::<_, WorkspaceScope>(
         "SELECT id, project_id, canonical_path, display_name, read_access, write_access, created_at, updated_at, revoked_at FROM workspace_scopes WHERE project_id = ? AND canonical_path = ? AND revoked_at IS NULL",
@@ -313,9 +316,6 @@ pub async fn choose_and_grant_workspace_scope(
     .fetch_one(pool)
     .await
     .map_err(db_error)?;
-    if scope.read_access != read_access || scope.write_access != write_access {
-        return Err("This folder already has a grant with different permissions. Revoke the existing grant before changing its access.".to_string());
-    }
     Ok(Some(scope))
 }
 
