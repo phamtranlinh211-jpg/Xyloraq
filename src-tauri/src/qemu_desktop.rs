@@ -528,6 +528,37 @@ impl Drop for QmpSession {
 pub(crate) struct QemuDesktopState {
     desktop: Mutex<Option<Arc<QemuDesktop>>>,
     observations: Mutex<HashMap<String, GuestObservation>>,
+    disk_maintenance: Mutex<bool>,
+}
+
+struct DiskMaintenanceGuard<'a> {
+    state: &'a QemuDesktopState,
+}
+
+impl Drop for DiskMaintenanceGuard<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut active) = self.state.disk_maintenance.lock() {
+            *active = false;
+        }
+    }
+}
+
+fn begin_exclusive_vm_operation(state: &QemuDesktopState) -> Result<DiskMaintenanceGuard<'_>, String> {
+    let mut active = state.disk_maintenance.lock()
+        .map_err(|_| "The isolated VM operation lock is unavailable.".to_string())?;
+    if *active {
+        return Err("Another isolated VM start or disk recovery operation is already in progress.".into());
+    }
+    *active = true;
+    drop(active);
+    let current = state.desktop.lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
+    if current.as_ref().is_some_and(|desktop| desktop.is_running()) {
+        if let Ok(mut active) = state.disk_maintenance.lock() { *active = false; }
+        return Err("Stop the isolated VM before starting another VM operation or accessing its disk.".into());
+    }
+    drop(current);
+    Ok(DiskMaintenanceGuard { state })
 }
 
 struct GuestObservation {
@@ -886,13 +917,8 @@ fn resolve_qemu_image_tools(executable_path: &str, disk_image_path: &str) -> Res
     Ok((qemu_img, image))
 }
 
-fn ensure_guest_vm_stopped(state: &QemuDesktopState) -> Result<(), String> {
-    let current = state.desktop.lock()
-        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
-    if current.as_ref().is_some_and(|desktop| desktop.is_running()) {
-        return Err("Stop the isolated VM before checking or backing up its disk.".into());
-    }
-    Ok(())
+fn ensure_guest_vm_stopped(state: &QemuDesktopState) -> Result<DiskMaintenanceGuard<'_>, String> {
+    begin_exclusive_vm_operation(state)
 }
 
 #[tauri::command]
@@ -901,7 +927,7 @@ pub(crate) async fn computer_vm_check_disk(
     executable_path: String,
     disk_image_path: String,
 ) -> Result<serde_json::Value, String> {
-    ensure_guest_vm_stopped(&state)?;
+    let _maintenance = ensure_guest_vm_stopped(&state)?;
     let (qemu_img, image) = resolve_qemu_image_tools(&executable_path, &disk_image_path)?;
     let display_path = image.to_string_lossy().into_owned();
     let output = tauri::async_runtime::spawn_blocking(move || {
@@ -931,7 +957,7 @@ pub(crate) async fn computer_vm_backup_disk(
     disk_image_path: String,
     backup_path: String,
 ) -> Result<serde_json::Value, String> {
-    ensure_guest_vm_stopped(&state)?;
+    let _maintenance = ensure_guest_vm_stopped(&state)?;
     let (_qemu_img, image) = resolve_qemu_image_tools(&executable_path, &disk_image_path)?;
     if backup_path.trim().is_empty() || backup_path.len() > 4096 {
         return Err("Guest disk backup destination is empty or too long.".into());
@@ -996,15 +1022,7 @@ pub(crate) async fn computer_vm_start(
         persist_disk,
     };
     config.validate()?;
-    {
-        let current = state
-            .desktop
-            .lock()
-            .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?;
-        if current.as_ref().is_some_and(|desktop| desktop.is_running()) {
-            return Err("An isolated QEMU desktop is already running.".into());
-        }
-    }
+    let _exclusive_operation = begin_exclusive_vm_operation(&state)?;
     let persist_disk = config.persist_disk;
     let desktop = tauri::async_runtime::spawn_blocking(move || QemuDesktop::launch(&config))
         .await
