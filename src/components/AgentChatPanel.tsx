@@ -178,6 +178,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   useEffect(() => { if (projectRootPath) setGitRepositoryPath(projectRootPath); }, [projectRootPath]);
   const [vmExecutablePath, setVmExecutablePath] = useState("");
   const [vmDiskImagePath, setVmDiskImagePath] = useState("");
+  const [vmDiskSizeGiB, setVmDiskSizeGiB] = useState("80");
   const [vmInstallationIsoPath, setVmInstallationIsoPath] = useState("");
   const [vmFirmwarePath, setVmFirmwarePath] = useState("");
   const [vmPersistDisk, setVmPersistDisk] = useState(false);
@@ -372,6 +373,21 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     }
     setVmAgentReady(true);
     return true;
+  }
+
+  async function createIsolatedDisk() {
+    const sizeGiB = Number(vmDiskSizeGiB);
+    if (!vmExecutablePath.trim() || !vmDiskImagePath.trim() || !Number.isInteger(sizeGiB) || sizeGiB < 32 || sizeGiB > 512) {
+      onToast("Enter QEMU executable, a new .qcow2 destination and a disk size from 32 to 512 GiB.");
+      return;
+    }
+    setVmBusy(true);
+    try {
+      const created = await invokeTyped(invoke, "computer_vm_create_disk", { executablePath: vmExecutablePath.trim(), diskImagePath: vmDiskImagePath.trim(), sizeGiB });
+      setVmDiskImagePath(created.path);
+      onToast(`Created ${created.format} guest disk (${created.sizeGiB} GiB). Attach an installation ISO to install an operating system.`);
+    } catch (error) { onToast("Could not create guest disk: " + errorText(error)); }
+    finally { setVmBusy(false); }
   }
 
   async function startIsolatedVm() {
@@ -760,7 +776,8 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           </div>
           <p>Separate QEMU guest display and input channel. Requires QEMU built with WHPX and a prepared QCOW2 guest disk; Xyloraq checks accelerator support before launch. Network is disabled and the physical Windows mouse/keyboard are never used. Snapshot mode discards guest disk changes on stop; persistent mode writes directly to the selected QCOW2 image and should be enabled only when you intentionally want to keep changes. Guest text entry currently supports ASCII.</p>
           <label>QEMU executable path<input value={vmExecutablePath} onChange={(event) => setVmExecutablePath(event.target.value)} placeholder="C:\\Program Files\\qemu\\qemu-system-x86_64.exe" disabled={vmRunning || vmBusy} /></label>
-          <label>Prepared QCOW2 guest disk<input value={vmDiskImagePath} onChange={(event) => setVmDiskImagePath(event.target.value)} placeholder="D:\VMs\Windows-guest.qcow2" disabled={vmRunning || vmBusy} /></label>
+          <label>QCOW2 guest disk path<input value={vmDiskImagePath} onChange={(event) => setVmDiskImagePath(event.target.value)} placeholder="D:\VMs\Windows-guest.qcow2" disabled={vmRunning || vmBusy} /></label>
+          <div className="agent-chat-isolated-vm-actions"><label>New disk size (GiB)<input type="number" min={32} max={512} step={1} value={vmDiskSizeGiB} onChange={(event) => setVmDiskSizeGiB(event.target.value)} disabled={vmRunning || vmBusy} /></label><button type="button" disabled={vmRunning || vmBusy || !vmExecutablePath.trim() || !vmDiskImagePath.trim()} onClick={() => void createIsolatedDisk()}>Create new QCOW2 disk</button></div>
           <label>Optional guest installation ISO (read-only)<input value={vmInstallationIsoPath} onChange={(event) => setVmInstallationIsoPath(event.target.value)} placeholder="D:\\Installers\\Windows.iso" disabled={vmRunning || vmBusy} /></label>
           <label>Optional UEFI firmware (OVMF)<input value={vmFirmwarePath} onChange={(event) => setVmFirmwarePath(event.target.value)} placeholder="C:\Program Files\qemu\share\edk2-x86_64-code.fd" disabled={vmRunning || vmBusy} /></label>
           <label className="agent-chat-vm-persistence"><input type="checkbox" checked={vmPersistDisk} onChange={(event) => setVmPersistDisk(event.target.checked)} disabled={vmRunning || vmBusy} /> Keep guest disk changes after VM stops (persistent QCOW2)</label>
