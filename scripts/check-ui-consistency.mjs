@@ -834,6 +834,7 @@ export function validateUiConsistency({ version, rustLib, app, appPageContent, f
     && searchPalette.includes('No matching pages, projects, conversations or actions.'),
     'The Ctrl+K palette must use the shared Vietnamese-aware matcher for page/project/conversation/action ranking.');
   requireCheck(searchPaletteModel.includes('const searchResultCount = filteredSearchActions.length')
+    && searchPaletteModel.includes('+ filteredSearchConversations.length')
     && searchPaletteModel.includes('No results for " + query + ".')
     && searchPaletteModel.includes('"Search ready. " + filteredSearchPages.length + " pages available.')
     && searchPalette.includes('className="search-result-announcement" role="status" aria-live="polite" aria-atomic="true">')
