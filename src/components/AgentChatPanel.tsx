@@ -174,6 +174,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [gitRepositoryPath, setGitRepositoryPath] = useState(projectRootPath ?? "");
   const [gitWorktree, setGitWorktree] = useState<{ path: string; branch: string; branches: string[]; status: string; diffStat: string; aheadBehind: { behind: number; ahead: number } | null } | null>(null);
   const [gitWorktreeDiff, setGitWorktreeDiff] = useState("");
+  const [gitMergePreview, setGitMergePreview] = useState<{ clean: boolean; conflictCount: number; output: string; stderr: string } | null>(null);
   const [gitBusy, setGitBusy] = useState(false);
   const [explorerPath, setExplorerPath] = useState(".");
   const [explorerEntries, setExplorerEntries] = useState<Array<{ name: string; relativePath: string; kind: string; sizeBytes: number | null }>>([]);
@@ -645,6 +646,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       const result = await invokeTyped(invoke, "git_worktree_create", { repositoryPath: gitRepositoryPath.trim(), taskId });
       setGitWorktree({ path: result.path, branch: result.branch, branches: [result.branch], status: "## " + result.branch, diffStat: "", aheadBehind: null });
       setGitWorktreeDiff("");
+      setGitMergePreview(null);
       onToast("Created isolated task worktree: " + result.branch);
     } catch (error) { onToast("Could not create task worktree: " + errorText(error)); }
     finally { setGitBusy(false); }
@@ -661,6 +663,17 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       setGitWorktree(status);
       setGitWorktreeDiff(diff);
     } catch (error) { onToast("Could not inspect task worktree: " + errorText(error)); }
+    finally { setGitBusy(false); }
+  }
+
+  async function previewTaskMerge(sourceBranch: string) {
+    if (!taskId || !gitRepositoryPath.trim() || !sourceBranch || gitBusy) return;
+    setGitBusy(true);
+    try {
+      const preview = await invokeTyped(invoke, "git_worktree_merge_preview", { repositoryPath: gitRepositoryPath.trim(), taskId, sourceBranch });
+      setGitMergePreview(preview);
+      onToast(preview.clean ? "Merge preview is clean. No files were changed." : `Merge preview found ${preview.conflictCount} conflict marker(s). No files were changed.`);
+    } catch (error) { onToast("Could not preview branch merge: " + errorText(error)); }
     finally { setGitBusy(false); }
   }
 
@@ -829,7 +842,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
             <button type="button" disabled={gitBusy || !gitRepositoryPath.trim()} onClick={() => void refreshTaskWorktree()}>Refresh status &amp; diff</button>
             <button type="button" disabled={gitBusy || !gitWorktree} onClick={() => void removeTaskWorktree()}>Remove clean worktree</button>
           </div>
-          {gitWorktree && <div className="agent-chat-git-worktree-details"><small>{gitWorktree.path}</small><small>Branches: {gitWorktree.branches.join(", ") || "none"}{gitWorktree.aheadBehind ? ` · ahead ${gitWorktree.aheadBehind.ahead} / behind ${gitWorktree.aheadBehind.behind}` : ""}</small><label>Switch task branch<select value={gitWorktree.branch} onChange={(event) => void checkoutTaskBranch(event.target.value)} disabled={gitBusy}>{gitWorktree.branches.map((branch) => <option key={branch} value={branch}>{branch}</option>)}</select></label><pre>{gitWorktree.status || "Working tree clean"}{gitWorktree.diffStat ? "\n\n" + gitWorktree.diffStat : ""}</pre>{gitWorktreeDiff && <details><summary>Review unstaged diff</summary><pre>{gitWorktreeDiff.slice(0, 40000)}</pre></details>}</div>}
+          {gitWorktree && <div className="agent-chat-git-worktree-details"><small>{gitWorktree.path}</small><small>Branches: {gitWorktree.branches.join(", ") || "none"}{gitWorktree.aheadBehind ? ` · ahead ${gitWorktree.aheadBehind.ahead} / behind ${gitWorktree.aheadBehind.behind}` : ""}</small><label>Switch task branch<select value={gitWorktree.branch} onChange={(event) => void checkoutTaskBranch(event.target.value)} disabled={gitBusy}>{gitWorktree.branches.map((branch) => <option key={branch} value={branch}>{branch}</option>)}</select></label><label>Preview merge from branch<select defaultValue="" onChange={(event) => { if (event.target.value) void previewTaskMerge(event.target.value); }} disabled={gitBusy}><option value="" disabled>Select source branch…</option>{gitWorktree.branches.filter((branch) => branch !== gitWorktree.branch).map((branch) => <option key={branch} value={branch}>{branch}</option>)}</select></label><pre>{gitWorktree.status || "Working tree clean"}{gitWorktree.diffStat ? "\n\n" + gitWorktree.diffStat : ""}</pre>{gitWorktreeDiff && <details><summary>Review working-tree diff</summary><pre>{gitWorktreeDiff.slice(0, 40000)}</pre></details>}{gitMergePreview && <details open><summary>{gitMergePreview.clean ? "Merge preview · clean" : `Merge preview · ${gitMergePreview.conflictCount} conflict(s)`}</summary><pre>{gitMergePreview.output.slice(0, 40000)}{gitMergePreview.stderr ? "\n" + gitMergePreview.stderr : ""}</pre><small>Read-only preview; no merge or checkout was performed.</small></details>}</div>}
         </section>
         <div className="agent-chat-isolated-vm">
           <div className="agent-chat-isolated-vm-heading">
