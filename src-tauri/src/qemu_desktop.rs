@@ -822,12 +822,14 @@ pub(crate) async fn computer_vm_create_disk(
         return Err("qemu-img was not found beside the configured QEMU executable.".into());
     }
     let display_path = image.to_string_lossy().into_owned();
+    let cleanup_image = image.clone();
     let output = tauri::async_runtime::spawn_blocking(move || {
         Command::new(tool).arg("create").arg("-f").arg("qcow2")
             .arg(&image).arg(format!("{size_gib}G")).output()
             .map_err(|error| format!("Could not start qemu-img: {error}"))
     }).await.map_err(|error| format!("Disk creation worker failed: {error}"))??;
     if !output.status.success() {
+        let _ = fs::remove_file(&cleanup_image);
         return Err(format!("qemu-img could not create the guest disk: {}", String::from_utf8_lossy(&output.stderr).trim()));
     }
     Ok(json!({ "path": display_path, "sizeGiB": size_gib, "format": "qcow2" }))
