@@ -548,7 +548,7 @@ fn format_network_error(error: &reqwest::Error) -> String {
 /// the Rust journal/approval layer; this adapter only returns a validated proposal payload.
 pub async fn complete_agent_tool_call_with_key(
     client: &Client, model: &str, prompt: &str, tools: &[Value], api_key: Zeroizing<String>,
-) -> Result<String, super::types::ProviderError> {
+) -> Result<super::types::AgentToolCallResponse, super::types::ProviderError> {
     use super::types::{ProviderError, ProviderErrorKind, ProviderId};
     if tools.is_empty() || tools.len() > 128 {
         return Err(ProviderError::new(ProviderId::Openai, ProviderErrorKind::InvalidRequest, "The Agent tool catalog is empty or exceeds 128 tools."));
