@@ -55,6 +55,18 @@ import type {
 
 type NoArgs = Record<string, never>;
 
+export interface WorkspaceScopeRecord {
+  id: string;
+  projectId: string;
+  canonicalPath: string;
+  displayName: string;
+  readAccess: boolean;
+  writeAccess: boolean;
+  createdAt: number;
+  updatedAt: number;
+  revokedAt: number | null;
+}
+
 export interface AgentRecoveryReport {
   interruptedTasks: number;
   interruptedSteps: number;
@@ -94,6 +106,9 @@ export interface TauriCommandMap {
   remove_provider_account: { args: { provider: string; accountId: string }; result: void };
   set_default_provider_account: { args: { provider: string; accountId: string }; result: void };
   list_projects: { args: NoArgs; result: ProjectRecord[] };
+  list_workspace_scopes: { args: { projectId: string }; result: WorkspaceScopeRecord[] };
+  choose_and_grant_workspace_scope: { args: { projectId: string; readAccess: boolean; writeAccess: boolean }; result: WorkspaceScopeRecord | null };
+  revoke_workspace_scope: { args: { scopeId: string }; result: WorkspaceScopeRecord };
   list_conversations: { args: { projectId: string | null }; result: ConversationSummary[] };
   list_archived_conversations: { args: { projectId: string | null }; result: ConversationSummary[] };
   set_conversation_pinned: { args: { conversationId: string; pinned: boolean }; result: void };
