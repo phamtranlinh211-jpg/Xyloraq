@@ -409,6 +409,8 @@ Start-Process -FilePath (Join-Path $env:WINDIR 'System32\shutdown.exe') -Argumen
     let child = Arc::new(Mutex::new(child));
     if let Some(task_id) = task_id {
         if let Err(error) = register_task_sandbox(task_id, child.clone()) {
+            stop_sandbox(&child);
+            finish_task_sandbox_start(Some(task_id));
             let _ = fs::remove_dir_all(&session);
             return Err(error);
         }
@@ -426,8 +428,23 @@ Start-Process -FilePath (Join-Path $env:WINDIR 'System32\shutdown.exe') -Argumen
             stop_sandbox(&child);
             break None;
         }
-        let child_status = child.lock().map_err(|_| "Sandbox process handle is unavailable.".to_string())?
-            .try_wait().map_err(|error| format!("Could not monitor Windows Sandbox: {error}"))?;
+        let child_status = match child.lock() {
+            Ok(mut child) => match child.try_wait() {
+                Ok(status) => status,
+                Err(error) => {
+                    drop(child);
+                    stop_sandbox(&child);
+                    unregister_task_sandbox(task_id, &child);
+                    let _ = fs::remove_dir_all(&session);
+                    return Err(format!("Could not monitor Windows Sandbox: {error}"));
+                }
+            },
+            Err(_) => {
+                unregister_task_sandbox(task_id, &child);
+                let _ = fs::remove_dir_all(&session);
+                return Err("Sandbox process handle is unavailable.".to_string());
+            }
+        };
         if let Some(status) = child_status {
             if !result_path.is_file() {
                 unregister_task_sandbox(task_id, &child);
