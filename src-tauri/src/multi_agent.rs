@@ -270,8 +270,21 @@ pub(crate) async fn ensure_dependencies_completed(
     let Some((parent_task_id, workspace_scope_id)) = child_workspace else {
         return Err("Agent task was not found.".into());
     };
-    if parent_task_id.is_some() && workspace_scope_id.is_none() {
-        return Err("This child Agent is not allowed to start until its own isolated Git worktree has been created and bound as its workspace.".into());
+    if parent_task_id.is_some() {
+        let Some(scope_id) = workspace_scope_id else {
+            return Err("This child Agent is not allowed to start until its own isolated Git worktree has been created and bound as its workspace.".into());
+        };
+        let active_scope: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM workspace_scopes s JOIN agent_tasks t ON t.id = ? WHERE s.id = ? AND s.project_id = t.project_id AND s.revoked_at IS NULL AND s.read_access = 1",
+        )
+        .bind(task_id)
+        .bind(scope_id)
+        .fetch_one(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+        if active_scope != 1 {
+            return Err("This child Agent's isolated workspace grant is missing or revoked. Rebind its dedicated Git worktree before starting.".into());
+        }
     }
     let blocked: Vec<(String, String, String)> = sqlx::query_as(
         "SELECT d.depends_on_task_id, t.title, t.status FROM agent_task_dependencies d JOIN agent_tasks t ON t.id = d.depends_on_task_id WHERE d.task_id = ? AND t.status <> 'completed' ORDER BY d.created_at ASC",
