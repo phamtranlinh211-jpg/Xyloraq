@@ -775,6 +775,8 @@ pub async fn plan_agent_child_tasks(
     provider: String,
     account_id: String,
     model: String,
+    max_tokens: i64,
+    max_cost_microusd: i64,
 ) -> Result<Vec<AgentChildTaskDraft>, String> {
     validate_id(&parent_task_id, "parent task ID")?;
     validate_id(&account_id, "provider account ID")?;
@@ -791,6 +793,25 @@ pub async fn plan_agent_child_tasks(
         .ok_or_else(|| "Parent Agent task was not found.".to_string())?;
     if matches!(parent.2.as_str(), "completed" | "failed" | "cancelled") {
         return Err("Cannot delegate a terminal parent task.".into());
+    }
+    if max_tokens < 0 || max_cost_microusd < 0 {
+        return Err("Shared Agent budget limits cannot be negative.".into());
+    }
+    let root_task_id: Option<String> = sqlx::query_scalar(
+        "WITH RECURSIVE ancestors(id, parent_task_id) AS (SELECT id, parent_task_id FROM agent_tasks WHERE id = ? UNION ALL SELECT p.id, p.parent_task_id FROM agent_tasks p JOIN ancestors a ON a.parent_task_id = p.id) SELECT id FROM ancestors WHERE parent_task_id IS NULL LIMIT 1",
+    ).bind(&parent_task_id).fetch_optional(pool).await.map_err(|error| error.to_string())?;
+    let root_task_id = root_task_id.ok_or_else(|| "Parent Agent hierarchy is missing.".to_string())?;
+    if root_task_id == parent_task_id {
+        sqlx::query(
+            "INSERT OR IGNORE INTO agent_task_shared_budgets (root_task_id, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, reserved_tokens, reserved_cost_microusd, updated_at) VALUES (?, ?, ?, 0, 0, 0, 0, ?)",
+        ).bind(&root_task_id).bind(max_tokens).bind(max_cost_microusd).bind(now_ms())
+          .execute(pool).await.map_err(|error| error.to_string())?;
+    } else {
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_task_shared_budgets WHERE root_task_id = ?")
+            .bind(&root_task_id).fetch_one(pool).await.map_err(|error| error.to_string())?;
+        if exists != 1 {
+            return Err("The root Agent must establish its shared budget before a child can delegate further work.".into());
+        }
     }
     let existing: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_tasks WHERE parent_task_id = ?")
         .bind(&parent_task_id).fetch_one(pool).await.map_err(|error| error.to_string())?;
