@@ -491,6 +491,18 @@ async fn execute_approved_project_tool_and_continue(
     task_id: String,
     execution_id: String,
 ) -> Result<agent::AgentRunStartResult, String> {
+    let execution_task_id: String = sqlx::query_scalar(
+        "SELECT task_id FROM tool_executions WHERE id = ?",
+    )
+    .bind(&execution_id)
+    .fetch_optional(database.pool().await?)
+    .await
+    .map_err(|error| format!("Could not verify approved tool ownership: {error}"))?
+    .ok_or_else(|| "Approved tool execution was not found.".to_string())?;
+    if execution_task_id != task_id {
+        return Err("The approved tool execution does not belong to the active Agent task.".to_string());
+    }
+
     let previous_run = sqlx::query_as::<_, agent::AgentRunResumeRecord>(
         "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions FROM agent_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1",
     )
