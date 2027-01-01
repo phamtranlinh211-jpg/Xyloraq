@@ -3544,3 +3544,10 @@ GitHub không có Actions run gắn với commit này. Workflow Quality/Windows 
 Đã mở rộng `workspace.update_file` để giữ permission object mà cap-std đọc được từ target: `read_update_target` trả cả bytes và `Permissions`; staged file nhận lại permissions trước khi sync. Rust test Unix đặt mode `0600` rồi xác nhận sau thay thế mode vẫn `0600`. Đây chỉ bảo toàn permission bits/flags được `cap-std::Permissions` biểu diễn, không khẳng định sao chép owner, timestamps, extended attributes hay Windows DACL/ACL.
 
 Đã rà lại source guard, catalog/proposal/claim, no-follow parent/file, final hash, deterministic concurrent writer, permission lifecycle, E2E update/stale-hash và tài liệu. Source guard vừa được đồng bộ chuỗi kiểm tra permission trong plan. Không có Actions run hoặc commit status gắn với head Phase 2 hiện tại; tests và build vẫn chưa được thực thi, vì vậy Slice 2.1 chưa được xác nhận hoàn tất.
+
+
+## P5 — Bounded multi-file task artifact export (01/01/2027)
+
+Đã thêm thao tác **Export successful files · TAR** trong Task artifacts của Agent Chat. Tính năng lấy danh sách file create/update thành công từ execution journal, đọc lại từng file qua `workspace.read_file` dưới quyền workspace scope hiện hành, ghi SHA-256 hiện tại vào manifest rồi đóng gói thành USTAR/TAR tải về. Archive path được chuẩn hóa và từ chối absolute path, drive path, `.`/`..` segment, control character, duplicate path và tên không biểu diễn được trong USTAR. Giới hạn 100 artifact, 2 MiB/file, 16 MiB tổng; lỗi đọc hoặc vượt giới hạn hủy toàn bộ export, không tạo archive một phần. File delete không được export; chỉ execution có trạng thái `succeeded` được đưa vào gói. Không có bypass quyền đọc hoặc quyền ghi.
+
+Đã cập nhật `plan.md` và `task.md` để phản ánh phần triển khai. Đây mới là source implementation; chưa chạy frontend build/component tests, chưa xác nhận archive trên Windows Explorer/7-Zip và chưa nghiệm thu runtime.
