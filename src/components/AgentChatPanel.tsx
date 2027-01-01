@@ -212,7 +212,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       maxActions,
       maxDurationMs: timeMinutes * 60_000,
       maxTokens,
-      maxCostMicrousd: Math.round(costUsd * 1_000_000),
+      maxCostMicrousd: Math.ceil(costUsd * 1_000_000),
       promptPricePerToken: model.promptPrice,
       completionPricePerToken: model.completionPrice,
     };
@@ -599,7 +599,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
           {run?.message ?? detail.task.status}
           {run ? ` · Turn ${run.currentTurn}/${run.maxActions}` : ""}
           {run?.usedTokens !== undefined ? ` · ${run.usedTokens.toLocaleString()} tokens${run.maxTokens ? `/${run.maxTokens.toLocaleString()}` : ""}` : ""}
-          {run?.usedCostMicrousd !== undefined && run.usedCostMicrousd > 0 ? ` · ~$ ${(run.usedCostMicrousd / 1_000_000).toFixed(4)} USD` : ""}
+          {run?.usedCostMicrousd !== undefined && run.usedCostMicrousd > 0 ? ` · ~${(run.usedCostMicrousd / 1_000_000).toFixed(4)} USD` : ""}
           {run?.usageStatus ? ` · usage ${run.usageStatus}` : ""}
         </div>
         {!active && <div className="agent-chat-run-budgets" aria-label="Agent run budgets">
