@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Check, CircleStop, GitBranch, FolderGit2, LoaderCircle, Play, ScanEye, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, CircleStop, GitBranch, FolderGit2, LoaderCircle, Pause, Play, ScanEye, ShieldAlert, ShieldCheck } from "lucide-react";
 import { invokeTyped } from "../lib/tauriCommands";
 import type { AgentRunEvent, AgentRunSnapshot, AgentTaskDetail } from "../lib/agentTypes";
 import { errorText } from "../lib/errorText";
@@ -928,7 +928,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <div className="agent-chat-isolated-vm-actions">
             {!vmRunning
               ? <button type="button" disabled={vmBusy || disabled} onClick={() => void startIsolatedVm()}>{vmBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />} Start isolated VM</button>
-              : <><button type="button" disabled={vmBusy || disabled} onClick={() => void captureIsolatedVm()}><ScanEye size={14} /> Refresh guest screen</button><button type="button" disabled={vmBusy} onClick={() => void setIsolatedVmPaused(!vmPaused)}>{vmPaused ? <Play size={14} /> : <CircleStop size={14} />}{vmPaused ? " Resume VM" : " Pause VM"}</button><button type="button" disabled={vmBusy} onClick={() => void stopIsolatedVm()}><CircleStop size={14} /> Stop VM</button></>}
+              : <><button type="button" disabled={vmBusy || disabled} onClick={() => void captureIsolatedVm()}><ScanEye size={14} /> Refresh guest screen</button><button type="button" disabled={vmBusy} onClick={() => void setIsolatedVmPaused(!vmPaused)}>{vmPaused ? <Play size={14} /> : <Pause size={14} />}{vmPaused ? " Resume VM" : " Pause VM"}</button><button type="button" disabled={vmBusy} onClick={() => void stopIsolatedVm()}><CircleStop size={14} /> Stop VM</button></>}
           </div>
           {vmPreview && <div className="agent-chat-isolated-vm-preview" style={vmDimensions ? { aspectRatio: `${vmDimensions.width} / ${vmDimensions.height}` } : undefined}>
             <img src={vmPreview} alt="Isolated QEMU guest screen preview" />
