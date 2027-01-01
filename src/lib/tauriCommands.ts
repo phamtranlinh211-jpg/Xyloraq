@@ -195,6 +195,10 @@ export interface TauriCommandMap {
   computer_vm_capture: { args: NoArgs; result: { width: number; height: number; dataUrl: string; source: string } };
   computer_vm_stop: { args: NoArgs; result: void };
   computer_vm_status: { args: NoArgs; result: { running: boolean; provider: string; hostInputFallback: false } };
+  git_worktree_create: { args: { repositoryPath: string; taskId: string }; result: { taskId: string; path: string; branch: string; repository: string } };
+  git_worktree_status: { args: { repositoryPath: string; taskId: string }; result: { taskId: string; path: string; branch: string; status: string; diffStat: string } };
+  git_worktree_diff: { args: { repositoryPath: string; taskId: string }; result: string };
+  git_worktree_remove: { args: { repositoryPath: string; taskId: string; force: boolean }; result: void };
 
   // MCP servers, catalog, trust and approvals.
   save_mcp_server: { args: { input: SaveMcpServerInput }; result: McpServerRecord };
