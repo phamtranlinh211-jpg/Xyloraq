@@ -197,7 +197,7 @@ export interface TauriCommandMap {
   computer_vm_backup_disk: { args: { executablePath: string; diskImagePath: string; backupPath: string }; result: { path: string; bytes: number; copyCompleted: true } };
   computer_vm_guest_read_file: { args: { guestPath: string }; result: { fileName: string; contentBase64: string; bytesRead: number; sourceScope: string } };
   computer_vm_guest_write_file: { args: { fileName: string; contentBase64: string }; result: { guestPath: string; bytesWritten: number; destinationScope: string } };
-  computer_vm_start: { args: { executablePath: string; diskImagePath: string; firmwarePath: string | null; installationIsoPath: string | null; memoryMib: number; cpuCount: number; persistDisk: boolean }; result: { running: boolean; provider: string; isolation: string; inputTransport: string; hostInputFallback: false; networkAttached: false; diskWritesPersist: boolean } };
+  computer_vm_start: { args: { executablePath: string; diskImagePath: string; firmwarePath: string | null; installationIsoPath: string | null; virtioDriverIsoPath: string | null; memoryMib: number; cpuCount: number; persistDisk: boolean }; result: { running: boolean; provider: string; isolation: string; inputTransport: string; hostInputFallback: false; networkAttached: false; diskWritesPersist: boolean } };
   computer_vm_pause: { args: NoArgs; result: void };
   computer_vm_resume: { args: NoArgs; result: void };
   computer_vm_reset: { args: NoArgs; result: void };
