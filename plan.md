@@ -247,7 +247,7 @@ Important known limits at this baseline:
 ## 6. Current phase status
 
 - **P0 — Unified Chat Execution Engine:** source implementation complete. Normal Ask intent routing, continuous native approval continuation, shared Stop, persisted run events, task completion gates and guarded terminal-state reconciliation are in place. No runtime acceptance is claimed before the final consolidated test phase.
-- **P1 — File Workspace & Permission Scope:** in progress. Schema 11 introduces durable per-project folder grants; Chat can select a folder and bind its scope ID to the Agent task; the Rust tool broker uses the granted canonical path and current scope permissions, rejects revoked scopes without project-root fallback, and reopens/verifies file create/update results. Chat displays bounded directory listings and before/after previews. Remaining work is complete verification/recovery coverage for every mutation and a richer reviewable file-change surface.
+- **P1 — File Workspace & Permission Scope:** source implementation complete. Schema 11 introduces durable per-project folder grants; Chat binds the selected canonical folder to each Agent task, defaults to read-only and exposes an explicit Write toggle; the Rust tool broker uses the granted path and current permissions, rejects revoked scopes without project-root fallback, and reopens/verifies file, directory, move, delete-to-recovery and restore destinations. Chat displays bounded directory listings, file previews, mutation summaries and before/after diffs. Runtime acceptance remains for Final.
 
 ## 7. Change management
 
