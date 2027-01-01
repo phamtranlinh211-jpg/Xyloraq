@@ -791,14 +791,18 @@ pub async fn sandbox_terminal_poll(
     run_id: String,
 ) -> Result<Value, String> {
     let pool = db.pool().await?;
-    if agent_task_terminal_workspace(pool, &task_id).await.is_err() {
-        let _ = tauri::async_runtime::spawn_blocking({
-            let task_id = task_id.clone();
-            move || crate::sandbox::close_terminal_session(&task_id)
-        }).await;
-        return Err("The Agent task ended or its write workspace was revoked; the persistent Sandbox terminal was closed.".into());
-    }
-    tauri::async_runtime::spawn_blocking(move || crate::sandbox::poll_terminal_command(&task_id, &run_id))
+    let workspace = match agent_task_terminal_workspace(pool, &task_id).await {
+        Ok(workspace) => workspace,
+        Err(_) => {
+            let _ = tauri::async_runtime::spawn_blocking({
+                let task_id = task_id.clone();
+                move || crate::sandbox::close_terminal_session(&task_id)
+            }).await;
+            return Err("The Agent task ended or its write workspace was revoked; the persistent Sandbox terminal was closed.".into());
+        }
+    };
+    let poll_task_id = task_id.clone();
+    tauri::async_runtime::spawn_blocking(move || crate::sandbox::poll_terminal_command(&poll_task_id, &workspace, &run_id))
         .await
         .map_err(|error| format!("Sandbox terminal poll worker failed: {error}"))?
 }
