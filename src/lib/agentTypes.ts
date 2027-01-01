@@ -136,6 +136,12 @@ export interface AgentRunSnapshot {
   currentTurn: number;
   actionsCompleted: number;
   maxActions: number;
+  maxDurationMs?: number;
+  maxTokens?: number;
+  maxCostMicrousd?: number;
+  usedTokens?: number;
+  usedCostMicrousd?: number;
+  usageStatus?: "unavailable" | "measured" | "estimated" | "partial" | string;
   message: string;
   updatedAt: number;
 }
