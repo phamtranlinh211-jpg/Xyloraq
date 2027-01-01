@@ -204,6 +204,11 @@ export interface TauriCommandMap {
   computer_vm_capture: { args: NoArgs; result: { width: number; height: number; dataUrl: string; source: string } };
   computer_vm_stop: { args: NoArgs; result: void };
   computer_vm_status: { args: NoArgs; result: { running: boolean; provider: string; vmState: string | null; guestOsReady: boolean; guestAgentConnected: boolean; guestAgentStatus: string; guestMessage: string; hostInputFallback: false } };
+  sandbox_terminal_start: { args: { taskId: string }; result: { sessionId: string; workspace: string; status: string } };
+  sandbox_terminal_run: { args: { taskId: string; command: string; timeoutSeconds: number }; result: { runId: string; command: string; status: string } };
+  sandbox_terminal_poll: { args: { taskId: string; runId: string }; result: { runId: string; command: string; status: string; exitCode: number | null; timedOut: boolean; stopped: boolean; truncated: boolean; stdout: string; stderr: string; durationMs: number; currentDirectory: string | null } };
+  sandbox_terminal_stop: { args: { taskId: string; runId: string }; result: void };
+  sandbox_terminal_close: { args: { taskId: string }; result: boolean };
   git_worktree_is_repository: { args: { repositoryPath: string }; result: boolean };
   git_worktree_create: { args: { repositoryPath: string; taskId: string }; result: { taskId: string; path: string; branch: string; repository: string } };
   git_worktree_status: { args: { repositoryPath: string; taskId: string }; result: { taskId: string; path: string; branch: string; branches: string[]; aheadBehind: { behind: number; ahead: number } | null; status: string; diffStat: string } };
