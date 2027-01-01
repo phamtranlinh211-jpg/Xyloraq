@@ -899,7 +899,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   }
 
   useEffect(() => {
-    if (!taskId || !projectRootPath || !gitWorktreeBound || !detail) return;
+    if (!taskId || !projectRootPath || !gitWorktreeBound || !gitWorktree || !detail) return;
     if (!["completed", "cancelled", "failed"].includes(detail.task.status)) return;
     let disposed = false;
     void (async () => {
@@ -930,7 +930,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       }
     })();
     return () => { disposed = true; };
-  }, [taskId, projectRootPath, gitWorktreeBound, detail?.task.status, onToast]);
+  }, [taskId, projectRootPath, gitWorktreeBound, gitWorktree?.path, detail?.task.status, onToast]);
 
   async function removeTaskWorktree() {
     if (!taskId || !gitRepositoryPath.trim() || gitBusy) return;
@@ -940,6 +940,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
       await invokeTyped(invoke, "git_worktree_remove", { repositoryPath: gitRepositoryPath.trim(), taskId, force: false });
       setGitWorktree(null);
       setGitWorktreeDiff("");
+      setGitWorktreeBound(false);
       onToast("Removed clean task worktree.");
     } catch (error) { onToast("Could not remove task worktree: " + errorText(error)); }
     finally { setGitBusy(false); }
