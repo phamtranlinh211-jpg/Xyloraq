@@ -118,6 +118,7 @@ pub struct AgentRunSnapshot {
     pub status: String,
     pub current_turn: i64,
     pub actions_completed: i64,
+    pub base_actions_completed: i64,
     pub max_actions: i64,
     pub max_duration_ms: i64,
     pub max_tokens: i64,
@@ -4927,7 +4928,7 @@ pub(crate) async fn prepare_agent_run_for_command(
     let now = now_ms();
     let run_started_at = original_started_at.unwrap_or(now);
     sqlx::query(
-        "INSERT INTO agent_runs (id, task_id, provider, account_id, model, status, max_actions, max_duration_ms, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, usage_status, prompt_price_per_token, completion_price_per_token, current_turn, actions_completed, message, created_at, updated_at, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Agent run started.', ?, ?, ?)",
+        "INSERT INTO agent_runs (id, task_id, provider, account_id, model, status, max_actions, max_duration_ms, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, usage_status, prompt_price_per_token, completion_price_per_token, current_turn, actions_completed, base_actions_completed, message, created_at, updated_at, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Agent run started.', ?, ?, ?)",
     )
     .bind(run_id)
     .bind(task_id)
@@ -4944,6 +4945,7 @@ pub(crate) async fn prepare_agent_run_for_command(
     .bind(prompt_price)
     .bind(completion_price)
     .bind(initial_turn)
+    .bind(initial_actions_completed)
     .bind(initial_actions_completed)
     .bind(now)
     .bind(now)
@@ -4980,7 +4982,7 @@ pub(crate) async fn prepare_agent_run_resume(
     let mut transaction = pool.begin().await.map_err(db_error)?;
 
     let run = sqlx::query_as::<_, AgentRunResumeRecord>(
-        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, usage_status, prompt_price_per_token, completion_price_per_token, started_at FROM agent_runs WHERE id = ?",
+        "SELECT id, task_id, provider, account_id, model, status, current_turn, actions_completed, base_actions_completed, max_actions, max_duration_ms, max_tokens, max_cost_microusd, used_tokens, used_cost_microusd, usage_status, prompt_price_per_token, completion_price_per_token, started_at FROM agent_runs WHERE id = ?",
     )
     .bind(run_id)
     .fetch_optional(&mut *transaction)
@@ -5045,7 +5047,7 @@ pub(crate) async fn prepare_agent_run_resume(
     // Reconcile the action counter from the durable execution journal. Each Agent
     // proposal stores its owning run ID, so unrelated/manual task actions and
     // timestamp collisions cannot inflate this run's completed-action count.
-    let actions_completed: i64 = sqlx::query_scalar(
+    let actions_completed_in_this_run: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM tool_executions WHERE agent_run_id = ? AND task_id = ? AND status = 'succeeded'",
     )
     .bind(run_id)
@@ -5053,6 +5055,7 @@ pub(crate) async fn prepare_agent_run_resume(
     .fetch_one(&mut *transaction)
     .await
     .map_err(db_error)?;
+    let actions_completed = run.base_actions_completed.saturating_add(actions_completed_in_this_run);
     if actions_completed > run.max_actions {
         return Err("The execution journal contains more completed actions than this run's configured limit. Review the journal manually; safe resume is blocked.".to_string());
     }
