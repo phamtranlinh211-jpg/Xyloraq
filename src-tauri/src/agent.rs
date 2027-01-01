@@ -1842,8 +1842,26 @@ fn compact_agent_history_value(value: &mut Value, key: Option<&str>, depth: usiz
             }
         }
         Value::Object(fields) => {
-            for (field, item) in fields.iter_mut() {
-                compact_agent_history_value(item, Some(field), depth + 1);
+            // Provider outputs may contain wide JSON objects (for example, UI
+            // metadata or API responses). Bound both nesting and breadth before
+            // serializing history into the next model request.
+            let omitted = fields.len().saturating_sub(20);
+            let retained = fields
+                .iter()
+                .take(20)
+                .map(|(field, _)| field.clone())
+                .collect::<Vec<_>>();
+            for field in retained {
+                if let Some(item) = fields.get_mut(&field) {
+                    compact_agent_history_value(item, Some(&field), depth + 1);
+                }
+            }
+            if omitted > 0 {
+                fields.retain(|field, _| retained.iter().any(|keep| keep == field));
+                fields.insert(
+                    "_xyloraqOmittedFields".to_string(),
+                    Value::String(format!("{omitted} additional fields omitted by context budget")),
+                );
             }
         }
         _ => {}
@@ -7797,6 +7815,17 @@ mod tests {
                 .len(),
             2
         );
+    }
+
+    #[test]
+    fn agent_history_compaction_bounds_object_breadth_and_nested_payloads() {
+        let mut value = serde_json::json!({
+            "wide": (0..40).map(|index| (format!("field{index}"), serde_json::json!({"value": index}))).collect::<serde_json::Map<String, Value>>()
+        });
+        compact_agent_history_value(&mut value, None, 0);
+        let fields = value.get("wide").and_then(Value::as_object).expect("wide object");
+        assert!(fields.len() <= 21);
+        assert!(fields.contains_key("_xyloraqOmittedFields"));
     }
 
     #[test]
