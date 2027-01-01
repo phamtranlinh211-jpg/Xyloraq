@@ -533,6 +533,54 @@ async fn execute_approved_project_tool_and_continue(
     if previous_run.status != "awaiting_approval" {
         return Err("The latest Agent run is not waiting for this approval. Refresh the task before continuing.".to_string());
     }
+    if previous_run.max_duration_ms > 0
+        && agent::now_ms().saturating_sub(previous_run.started_at).max(0) >= previous_run.max_duration_ms
+    {
+        let pool = database.pool().await?;
+        let now = agent::now_ms();
+        let reason = "Approval expired because the Agent wall-clock budget was reached. The approved action was cancelled before execution.";
+        let mut transaction = pool.begin().await.map_err(|error| format!("Could not expire the overdue Agent approval: {error}"))?;
+        sqlx::query("UPDATE tool_approvals SET status = 'expired', decided_at = ? WHERE tool_execution_id = ? AND status = 'approved'")
+            .bind(now)
+            .bind(&execution_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| format!("Could not expire the overdue approval record: {error}"))?;
+        let cancelled = sqlx::query("UPDATE tool_executions SET status = 'cancelled', error_message = ?, updated_at = ?, finished_at = ? WHERE id = ? AND status = 'approved' AND started_at IS NULL")
+            .bind(reason)
+            .bind(now)
+            .bind(now)
+            .bind(&execution_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| format!("Could not cancel the overdue approved action: {error}"))?;
+        if cancelled.rows_affected() != 1 {
+            transaction.rollback().await.map_err(|error| format!("Could not roll back expired approval handling: {error}"))?;
+            return Err("The Agent time budget expired, but the approved action was no longer safely cancellable. Review its execution journal before retrying.".to_string());
+        }
+        sqlx::query("UPDATE agent_steps SET status = 'running', updated_at = ? WHERE id = (SELECT step_id FROM tool_executions WHERE id = ?) AND status = 'awaiting_approval'")
+            .bind(now)
+            .bind(&execution_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| format!("Could not restore the Agent step after approval expiry: {error}"))?;
+        sqlx::query("UPDATE agent_runs SET status = 'limit_reached', message = ?, updated_at = ?, finished_at = ? WHERE id = ? AND status = 'awaiting_approval'")
+            .bind(reason)
+            .bind(now)
+            .bind(now)
+            .bind(&previous_run.id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| format!("Could not close the expired Agent run: {error}"))?;
+        sqlx::query("UPDATE agent_tasks SET status = 'ready', updated_at = ? WHERE id = ? AND status IN ('running', 'awaiting_approval') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')) AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.task_id = agent_tasks.id AND a.status = 'pending')")
+            .bind(now)
+            .bind(&task_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| format!("Could not release the Agent task after approval expiry: {error}"))?;
+        transaction.commit().await.map_err(|error| format!("Could not commit expired Agent approval handling: {error}"))?;
+        return Err(reason.to_string());
+    }
 
     let execution = agent::execute_project_tool_for_database(
         &app, &database, &mcp_state, &computer_state, &terminal_state, &diagnostics, execution_id,
