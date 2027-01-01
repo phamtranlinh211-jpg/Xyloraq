@@ -4971,6 +4971,21 @@ pub(crate) async fn run_agent_batch(
         &final_message,
     )
     .await;
+
+    // A model saying "done" is not sufficient evidence that the persisted task
+    // is complete. Promote it only when every planned step and tool journal
+    // entry is terminal; otherwise leave it ready for an explicit follow-up.
+    if final_status == "completed" {
+        let now = now_ms();
+        let _ = sqlx::query(
+            "UPDATE agent_tasks SET status = CASE WHEN EXISTS (SELECT 1 FROM agent_steps s WHERE s.task_id = agent_tasks.id) AND NOT EXISTS (SELECT 1 FROM agent_steps s WHERE s.task_id = agent_tasks.id AND s.status NOT IN ('completed', 'skipped')) AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.task_id = agent_tasks.id AND a.status = 'pending') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')) THEN 'completed' ELSE 'ready' END, updated_at = ?, finished_at = CASE WHEN EXISTS (SELECT 1 FROM agent_steps s WHERE s.task_id = agent_tasks.id) AND NOT EXISTS (SELECT 1 FROM agent_steps s WHERE s.task_id = agent_tasks.id AND s.status NOT IN ('completed', 'skipped')) AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.task_id = agent_tasks.id AND a.status = 'pending') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')) THEN ? ELSE NULL END WHERE id = ? AND status = 'running'",
+        )
+        .bind(now)
+        .bind(now)
+        .bind(&task_id)
+        .execute(pool)
+        .await;
+    }
     // Pause/cancel may have committed the terminal run state while this worker
     // was returning from model inference. Emit the durable state, not the stale
     // local branch selected before that concurrent transition.
