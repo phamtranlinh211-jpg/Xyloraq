@@ -3626,8 +3626,11 @@ pub(crate) async fn execute_project_tool_for_database(
                 let status = result.status;
                 let error = result.error_message;
                 let result_json = result.result_json;
+                // An MCP call is one Agent action, not proof that the whole
+                // plan step is complete. Keep successful steps actionable so
+                // the resumed Agent can inspect the result and decide what is next.
                 let step_status = if status == "succeeded" {
-                    "completed"
+                    "running"
                 } else if status == "unknown" {
                     "interrupted"
                 } else {
