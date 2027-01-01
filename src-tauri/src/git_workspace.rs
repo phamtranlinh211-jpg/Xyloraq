@@ -181,6 +181,40 @@ pub(crate) fn git_worktree_status(
 }
 
 #[tauri::command]
+pub(crate) fn git_worktree_checkout(
+    _state: State<'_, GitWorkspaceState>,
+    repository_path: String,
+    task_id: String,
+    branch: String,
+) -> Result<String, String> {
+    validate_task_id(&task_id)?;
+    if branch.trim().is_empty() || branch.len() > 240 || branch.starts_with('-') {
+        return Err("Branch name is empty, too long or invalid.".into());
+    }
+    let (_repository, common) = resolve_repository(&repository_path)?;
+    let path = worktree_path(&common, &task_id).canonicalize()
+        .map_err(|error| format!("Task worktree does not exist: {error}"))?;
+    let root = common.join("xyloraq-worktrees").canonicalize()
+        .map_err(|error| format!("Task worktree root is unavailable: {error}"))?;
+    if !path.starts_with(root) {
+        return Err("Task worktree escaped its managed directory.".into());
+    }
+    let checked = run_git(&path, &["check-ref-format", "--branch", &branch])?;
+    if !checked.status.success() {
+        return Err("Git rejected the requested branch name.".into());
+    }
+    let exists = run_git(&path, &["show-ref", "--verify", "--quiet", &format!("refs/heads/{branch}")])?;
+    if !exists.status.success() {
+        return Err("Only an existing local branch can be selected; create or fetch it first.".into());
+    }
+    let output = run_git(&path, &["switch", "--", &branch])?;
+    if !output.status.success() {
+        return Err(format!("Git could not switch branches without overwriting changes: {}", String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    git_text(&path, &["branch", "--show-current"])
+}
+
+#[tauri::command]
 pub(crate) fn git_worktree_diff(
     _state: State<'_, GitWorkspaceState>,
     repository_path: String,
