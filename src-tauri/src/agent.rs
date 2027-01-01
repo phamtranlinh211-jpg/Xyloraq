@@ -741,7 +741,7 @@ async fn reset_agent_turn_claim(
         "ready"
     };
     let update = sqlx::query(
-        "UPDATE agent_tasks SET status = ?, updated_at = ? WHERE id = ? AND status = 'planning'",
+        "UPDATE agent_tasks SET status = ?, updated_at = ? WHERE id = ? AND status IN ('planning', 'running') AND NOT EXISTS (SELECT 1 FROM tool_executions e WHERE e.task_id = agent_tasks.id AND e.status IN ('proposed', 'awaiting_approval', 'approved', 'running', 'unknown')) AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.task_id = agent_tasks.id AND a.status = 'pending')",
     )
     .bind(target)
     .bind(now_ms())
@@ -754,6 +754,34 @@ async fn reset_agent_turn_claim(
     } else {
         Err("The task state changed while the model was choosing a tool; Xyloraq preserved the newer state.".to_string())
     }
+}
+
+async fn cancel_unstarted_agent_batch_proposals(
+    pool: &sqlx::SqlitePool,
+    proposals: &[ToolProposalResult],
+    reason: &str,
+) -> Result<(), String> {
+    if proposals.is_empty() {
+        return Ok(());
+    }
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+    let now = now_ms();
+    for proposal in proposals {
+        if proposal.requires_approval {
+            continue;
+        }
+        sqlx::query(
+            "UPDATE tool_executions SET status = 'cancelled', error_message = ?, updated_at = ?, finished_at = ? WHERE id = ? AND status = 'approved' AND started_at IS NULL",
+        )
+        .bind(reason.chars().take(1_000).collect::<String>())
+        .bind(now)
+        .bind(now)
+        .bind(&proposal.execution_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+    }
+    transaction.commit().await.map_err(db_error)
 }
 
 /// Ask the selected model for one constrained workspace-tool proposal. This command never executes a tool.
@@ -1218,9 +1246,15 @@ async fn generate_agent_tool_proposal_inner(
         {
             Ok(value) => value,
             Err(error) => {
+                let cleanup_reason = format!("The read-only Agent batch was cancelled before execution because a proposal could not be journaled: {error}");
+                let cleanup = cancel_unstarted_agent_batch_proposals(pool, &proposals, &cleanup_reason).await;
+                let message = match cleanup {
+                    Ok(()) => error,
+                    Err(cleanup_error) => format!("{error}. Earlier batch proposals could not all be cancelled safely: {cleanup_error}"),
+                };
                 return match reset_agent_turn_claim(pool, task_id, &previous_status).await {
-                    Ok(()) => Err(error),
-                    Err(reset_error) => Err(format!("{error} {reset_error}")),
+                    Ok(()) => Err(message),
+                    Err(reset_error) => Err(format!("{message} {reset_error}")),
                 };
             }
         };
