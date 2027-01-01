@@ -67,6 +67,29 @@ export interface WorkspaceScopeRecord {
   revokedAt: number | null;
 }
 
+export interface AgentTaskGraphNode {
+  id: string;
+  parentTaskId: string | null;
+  projectId: string;
+  title: string;
+  goal: string;
+  mode: string;
+  status: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AgentTaskDependency {
+  taskId: string;
+  dependsOnTaskId: string;
+  createdAt: number;
+}
+
+export interface AgentTaskGraph {
+  nodes: AgentTaskGraphNode[];
+  dependencies: AgentTaskDependency[];
+}
+
 export interface AgentRecoveryReport {
   interruptedTasks: number;
   interruptedSteps: number;
@@ -160,6 +183,9 @@ export interface TauriCommandMap {
 
   // Agent task and approval lifecycle.
   create_agent_task: { args: { projectId: string; conversationId: string | null; title: string; goal: string; mode: string; workspaceScopeId: string | null }; result: AgentTaskRecord };
+  create_child_agent_task: { args: { parentTaskId: string; title: string; goal: string; mode: string; dependsOnTaskIds: string[] }; result: AgentTaskGraphNode };
+  add_agent_task_dependency: { args: { taskId: string; dependsOnTaskId: string }; result: void };
+  load_agent_task_graph: { args: { parentTaskId: string }; result: AgentTaskGraph };
   list_agent_tasks: { args: NoArgs; result: AgentTaskSummary[] };
   load_agent_task: { args: { taskId: string }; result: AgentTaskDetail };
   update_agent_task_action: { args: { taskId: string; action: string }; result: AgentTaskRecord };
