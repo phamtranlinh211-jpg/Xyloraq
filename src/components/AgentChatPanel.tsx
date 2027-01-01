@@ -1058,9 +1058,9 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         setTerminalCurrentDirectory(session.workspace);
       }
       const result = await invokeTyped(invoke, "sandbox_terminal_run", { taskId, command, timeoutSeconds: 600 });
-      const next = [...terminalLiveProcessesRef.current.filter((item) => item.id !== result.runId), {
-        id: result.runId, command, status: "running", output: "",
-      }].slice(-12);
+      const running = terminalLiveProcessesRef.current.filter((item) => item.status === "running" && item.id !== result.runId);
+      const recent = terminalLiveProcessesRef.current.filter((item) => item.status !== "running" && item.id !== result.runId).slice(-7);
+      const next = [...running, ...recent, { id: result.runId, command, status: "running", output: "" }];
       terminalLiveProcessesRef.current = next;
       setTerminalLiveProcesses(next);
       setTerminalActiveRunId(result.runId);
