@@ -268,12 +268,10 @@ pub(crate) fn stop_task(task_id: &str) -> Result<bool, String> {
         .lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?;
     let mut starting = STARTING_SANDBOXES.get_or_init(|| Mutex::new(HashSet::new()))
         .lock().map_err(|_| "Sandbox startup registry is unavailable.".to_string())?;
+    cancelled.insert(task_id.to_string());
     let child = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
         .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?
         .remove(task_id);
-    if starting.contains(task_id) {
-        cancelled.insert(task_id.to_string());
-    }
     drop(starting);
     drop(cancelled);
     if let Some(child) = child {
@@ -286,6 +284,20 @@ pub(crate) fn stop_task(task_id: &str) -> Result<bool, String> {
 
 #[cfg(not(windows))]
 pub(crate) fn stop_task(_task_id: &str) -> Result<bool, String> { Ok(false) }
+
+#[cfg(windows)]
+pub(crate) fn clear_task_stop(task_id: &str) -> Result<(), String> {
+    if task_id.trim().is_empty() || task_id.len() > 80 {
+        return Err("Invalid Agent task ID.".to_string());
+    }
+    CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()))
+        .lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?
+        .remove(task_id);
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub(crate) fn clear_task_stop(_task_id: &str) -> Result<(), String> { Ok(()) }
 
 #[cfg(windows)]
 pub(crate) fn run_command(
