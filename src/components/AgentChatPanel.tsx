@@ -995,7 +995,6 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           }
           if (result.timedOut) onToast("Persistent Sandbox command reached its time limit and was terminated.");
           else if (result.truncated) onToast("Persistent Sandbox command output reached the safety limit.");
-          await refresh(taskId).catch(() => undefined);
         }
       } catch (error) {
         if (!disposed) {
