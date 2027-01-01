@@ -1458,6 +1458,7 @@ pub fn run() {
             qemu_desktop::computer_vm_capture,
             qemu_desktop::computer_vm_stop,
             qemu_desktop::computer_vm_status,
+            git_workspace::git_worktree_is_repository,
             git_workspace::git_worktree_create,
             git_workspace::git_worktree_status,
             git_workspace::git_worktree_checkout,
