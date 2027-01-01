@@ -173,7 +173,10 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
   const [vmExecutablePath, setVmExecutablePath] = useState("");
   const [vmDiskImagePath, setVmDiskImagePath] = useState("");
   const [vmFirmwarePath, setVmFirmwarePath] = useState("");
+  const [vmPersistDisk, setVmPersistDisk] = useState(false);
   const [vmRunning, setVmRunning] = useState(false);
+  const [vmPaused, setVmPaused] = useState(false);
+  const [vmRunState, setVmRunState] = useState<string | null>(null);
   const [vmAgentReady, setVmAgentReady] = useState(false);
   const [vmEnabledAgentControl, setVmEnabledAgentControl] = useState(false);
   const [vmPreview, setVmPreview] = useState<string | null>(null);
@@ -332,6 +335,8 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
     void invokeTyped(invoke, "computer_vm_status", {}).then(async (status) => {
       if (!current) return;
       setVmRunning(status.running);
+      setVmPaused(status.vmState === "paused");
+      setVmRunState(status.vmState);
       if (status.running) {
         await captureIsolatedVm();
         if (!current) return;
@@ -373,6 +378,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         firmwarePath: vmFirmwarePath.trim() || null,
         memoryMib: 4096,
         cpuCount: 4,
+        persistDisk: vmPersistDisk,
       });
       setVmRunning(true);
       const capture = await captureIsolatedVm();
@@ -385,6 +391,18 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
       onToast("Could not start isolated QEMU desktop: " + errorText(error));
       const status = await invokeTyped(invoke, "computer_vm_status", {}).catch(() => null);
       setVmRunning(status?.running ?? false);
+    } finally { setVmBusy(false); }
+  }
+
+  async function setIsolatedVmPaused(paused: boolean) {
+    setVmBusy(true);
+    try {
+      await invokeTyped(invoke, paused ? "computer_vm_pause" : "computer_vm_resume", {});
+      setVmPaused(paused);
+      setVmRunState(paused ? "paused" : "running");
+      onToast(paused ? "Isolated VM paused. Guest input is suspended." : "Isolated VM resumed.");
+    } catch (error) {
+      onToast(`Could not ${paused ? "pause" : "resume"} isolated VM: ${errorText(error)}`);
     } finally { setVmBusy(false); }
   }
 
@@ -658,16 +676,17 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
         <div className="agent-chat-isolated-vm">
           <div className="agent-chat-isolated-vm-heading">
             <strong>Isolated VM desktop</strong>
-            <span data-running={vmRunning}>{vmRunning ? (vmAgentReady ? "Guest running · Agent ready" : "Guest running · Agent unavailable") : "Not started"}</span>
+            <span data-running={vmRunning}>{vmRunning ? `${vmPaused ? "Paused" : "VM " + (vmRunState ?? "running")} · ${vmAgentReady ? "Agent ready" : "Agent unavailable"}` : "Not started"}</span>
           </div>
-          <p>Separate QEMU guest display and input channel. Requires QEMU built with WHPX and a prepared QCOW2 guest disk; Xyloraq checks accelerator support before launch. No virtual network is attached; disk writes use a temporary snapshot and are discarded when the VM stops. Agent guest actions require individual approval; text entry currently supports ASCII.</p>
+          <p>Separate QEMU guest display and input channel. Requires QEMU built with WHPX and a prepared QCOW2 guest disk; Xyloraq checks accelerator support before launch. Network is disabled and the physical Windows mouse/keyboard are never used. Snapshot mode discards guest disk changes on stop; persistent mode writes directly to the selected QCOW2 image and should be enabled only when you intentionally want to keep changes. Guest text entry currently supports ASCII.</p>
           <label>QEMU executable path<input value={vmExecutablePath} onChange={(event) => setVmExecutablePath(event.target.value)} placeholder="C:\\Program Files\\qemu\\qemu-system-x86_64.exe" disabled={vmRunning || vmBusy} /></label>
           <label>Prepared QCOW2 guest disk<input value={vmDiskImagePath} onChange={(event) => setVmDiskImagePath(event.target.value)} placeholder="D:\VMs\Windows-guest.qcow2" disabled={vmRunning || vmBusy} /></label>
           <label>Optional UEFI firmware (OVMF)<input value={vmFirmwarePath} onChange={(event) => setVmFirmwarePath(event.target.value)} placeholder="C:\Program Files\qemu\share\edk2-x86_64-code.fd" disabled={vmRunning || vmBusy} /></label>
+          <div className="agent-chat-vm-persistence"><input type="checkbox" checked={vmPersistDisk} onChange={(event) => setVmPersistDisk(event.target.checked)} disabled={vmRunning || vmBusy} /> Keep guest disk changes after VM stops (persistent QCOW2)</label>
           <div className="agent-chat-isolated-vm-actions">
             {!vmRunning
               ? <button type="button" disabled={vmBusy || disabled} onClick={() => void startIsolatedVm()}>{vmBusy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />} Start isolated VM</button>
-              : <><button type="button" disabled={vmBusy || disabled} onClick={() => void captureIsolatedVm()}><ScanEye size={14} /> Refresh guest screen</button><button type="button" disabled={vmBusy} onClick={() => void stopIsolatedVm()}><CircleStop size={14} /> Stop VM</button></>}
+              : <><button type="button" disabled={vmBusy || disabled} onClick={() => void captureIsolatedVm()}><ScanEye size={14} /> Refresh guest screen</button><button type="button" disabled={vmBusy} onClick={() => void setIsolatedVmPaused(!vmPaused)}>{vmPaused ? <Play size={14} /> : <CircleStop size={14} />}{vmPaused ? " Resume VM" : " Pause VM"}</button><button type="button" disabled={vmBusy} onClick={() => void stopIsolatedVm()}><CircleStop size={14} /> Stop VM</button></>}
           </div>
           {vmPreview && <div className="agent-chat-isolated-vm-preview" style={vmDimensions ? { aspectRatio: `${vmDimensions.width} / ${vmDimensions.height}` } : undefined}>
             <img src={vmPreview} alt="Isolated QEMU guest screen preview" />
