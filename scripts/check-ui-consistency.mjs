@@ -2340,7 +2340,7 @@ if (generation === refreshGenerationRef.current) setLoading(false);
     ['theme action does not persist preference', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('setThemePreference("dark")', 'setThemePreference("system")') }],
     ['Project action exposes a standalone Terminal route', { ...fixture, projectActions: fixture.projectActions + ' openProjectInTerminal(projectId)' }],
     ['Library import command cannot navigate to Library', { ...fixture, searchPaletteActionsHook: fixture.searchPaletteActionsHook.replaceAll('navigate("library")', 'navigate("chat")') }],
-    ['action result cannot run', { ...fixture, searchPalette: fixture.searchPalette.replaceAll('onClick={() => runSearchAction(action.id)}', 'onClick={() => navigate("chat")}') }],
+    ['action result cannot run', { ...fixture, searchPalette: fixture.searchPalette.replaceAll('onRunAction(action.id)', 'onNavigate("chat")') }],
     ['search shortcut not disclosed', { ...fixture, titleBar: fixture.titleBar.replaceAll('title="Search (Ctrl+K / ⌘K)"', 'title="Search"') }],
     ['theme preference not restored', { ...fixture, appPreferences: fixture.appPreferences.replaceAll('function readThemePreference(): ThemePreference', 'function missingThemePreference(): ThemePreference') }],
     ['sidebar preference not restored', { ...fixture, appPreferences: fixture.appPreferences.replaceAll('function readSidebarCollapsed(): boolean', 'function missingSidebarPreference(): boolean') }],
