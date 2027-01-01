@@ -625,7 +625,7 @@ export default function AgentChatPanel({ taskId, runtimeReady, models, selectedM
             <input type="number" min="0" max="1000000" step="0.01" value={costBudgetUsd}
               onChange={(event) => setCostBudgetUsd(event.target.value)} disabled={busy || disabled} />
           </label>
-          <small>Limits are saved with each run. Token usage comes from provider usage data, with estimates for internal Skill-selection requests. Cost uses provider-reported charges when available or the selected model's input/output pricing. Cost limits require both model prices.</small>
+          <small>Limits are saved with each run. Time includes provider and approval waits; an already-running tool is allowed to finish safely rather than being force-killed. Token usage uses provider data plus conservative estimates for internal Skill-selection requests. Cost uses provider-reported charges or model input/output pricing; a cost limit requires both model prices.</small>
         </div>}
         {terminalSessionLost && <div className="agent-chat-recovery-notice" role="alert">
           <strong>Terminal session was lost</strong>
