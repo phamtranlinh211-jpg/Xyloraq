@@ -1366,9 +1366,22 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
         </div>)}
         <section className="agent-chat-integrated-terminal" aria-label="Task sandbox terminal">
           <div className="agent-chat-isolated-vm-heading"><strong>Integrated terminal · Windows Sandbox</strong><span>{terminalRuns.length} recent runs</span></div>
-          <textarea value={terminalCommand} onChange={(event) => setTerminalCommand(event.target.value)} rows={2} placeholder="Enter a PowerShell command (max 120 seconds)..." disabled={terminalBusy || !taskId} />
-          <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={terminalBusy || !terminalCommand.trim() || !taskId} onClick={() => void runSandboxCommand()}>{terminalBusy ? "Running…" : "Run in isolated Sandbox"}</button><small>Commands run in disposable Windows Sandbox, not an interactive host PowerShell session. Higher-risk commands require approval.</small></div>
-          {terminalRuns.length > 0 && <><div className="agent-chat-terminal-tabs" role="tablist" aria-label="Terminal run history">{terminalRuns.map((item, index) => <button key={item.id} type="button" role="tab" aria-selected={activeTerminalRun === item.id} onClick={() => setActiveTerminalRun(item.id)}>Run {index + 1}</button>)}</div>{terminalRuns.filter((item) => item.id === activeTerminalRun).map((item) => <div key={item.id} className="agent-chat-terminal-stream"><strong>{item.command}</strong><pre>{item.output || "(no output)"}</pre></div>)}</>}
+          <textarea value={terminalCommand} onChange={(event) => setTerminalCommand(event.target.value)} rows={2} placeholder="Enter a PowerShell command (max 600 seconds)..." disabled={terminalBusy || terminalSessionBusy || !taskId} />
+          <div className="agent-chat-isolated-vm-actions">
+            <button type="button" disabled={terminalSessionBusy || !taskId || Boolean(terminalSessionId)} onClick={() => void openPersistentTerminal()}>Open persistent terminal</button>
+            <button type="button" disabled={terminalSessionBusy || !terminalCommand.trim() || !taskId || Boolean(terminalActiveRunId)} onClick={() => void runPersistentTerminalCommand()}>Run in persistent terminal</button>
+            <button type="button" disabled={terminalBusy || terminalSessionBusy || !terminalCommand.trim() || !taskId} onClick={() => void runSandboxCommand()}>{terminalBusy ? "Running…" : "Run once · disposable Sandbox"}</button>
+            {terminalActiveRunId && <button type="button" disabled={terminalSessionBusy} onClick={() => void stopPersistentTerminalCommand()}>Stop active process</button>}
+            {terminalSessionId && <button type="button" disabled={terminalSessionBusy} onClick={() => void closePersistentTerminal()}>Close terminal session</button>}
+          </div>
+          <small>Persistent terminal commands run in a task-owned Windows Sandbox with live output, a 600-second limit, output caps and process-tree Stop. Working directory changes via <code>cd</code> persist within the session. Network, host clipboard and host devices remain disabled. AI-proposed one-shot commands still use the approval-gated tool broker.</small>
+          {terminalSessionId && <div className="agent-chat-terminal-stream">
+            <strong>Process panel · {terminalLiveStatus}</strong>
+            <small>{terminalCurrentDirectory || "Resolving task workspace…"}</small>
+            {terminalActiveRunId && <small>Running: {terminalActiveCommand}</small>}
+            <pre>{terminalLiveOutput || (terminalActiveRunId ? "Waiting for process output…" : "Persistent Sandbox terminal is idle.")}</pre>
+          </div>}
+          {terminalRuns.length > 0 && <><div className="agent-chat-terminal-tabs" role="tablist" aria-label="Terminal run history">{terminalRuns.map((item, index) => <button key={item.id} type="button" role="tab" aria-selected={activeTerminalRun === item.id} onClick={() => setActiveTerminalRun(item.id)}>Run {index + 1}</button>)}</div>{terminalRuns.filter((item) => item.id === activeTerminalRun).map((item) => <div key={item.id} className="agent-chat-terminal-stream"><strong>{item.command} · {item.status}</strong><pre>{item.output || "(no output)"}</pre></div>)}</>}
         </section>
         <section className="agent-chat-file-explorer" aria-label="Project file explorer">
           <div className="agent-chat-isolated-vm-heading"><strong>Project files</strong><span>{explorerPath}</span></div>
