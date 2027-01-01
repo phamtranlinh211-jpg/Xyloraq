@@ -4739,7 +4739,7 @@ pub(crate) async fn prepare_agent_run_resume(
     }
 
     let run_update = sqlx::query(
-        "UPDATE agent_runs SET status = 'running', actions_completed = ?, message = 'User explicitly resumed this run after checking the execution journal.', updated_at = ?, finished_at = NULL WHERE id = ? AND status = 'interrupted' AND current_turn < max_actions",
+        "UPDATE agent_runs SET status = 'running', actions_completed = ?, message = 'Runtime resumed this interrupted run after reconciling the execution journal.', updated_at = ?, finished_at = NULL WHERE id = ? AND status = 'interrupted' AND current_turn < max_actions",
     )
     .bind(actions_completed)
     .bind(now)
