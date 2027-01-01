@@ -941,7 +941,7 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
 
   async function sendPersistentTerminalInput() {
     if (!taskId || !terminalActiveRunId || !terminalInput.trim()) return;
-    const data = terminalInput.endsWith("\\n") ? terminalInput : terminalInput + "\\r\\n";
+    const data = terminalInput.endsWith("\n") ? terminalInput : terminalInput + "\r\n";
     try {
       await invokeTyped(invoke, "sandbox_terminal_input", {
         taskId,
