@@ -5091,7 +5091,7 @@ pub(crate) async fn run_agent_batch(
             (status.as_str(), message.as_str(), *turn, *actions)
         })
         .unwrap_or((
-            &final_status,
+            if run_state_persisted { &final_status } else { "failed" },
             &final_message,
             current_turn,
             actions_completed,
