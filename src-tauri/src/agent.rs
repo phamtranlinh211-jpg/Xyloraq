@@ -6341,7 +6341,26 @@ where
             ),
         })?;
 
-    let updated_sha256 = sha256_hex(args.content.as_bytes());
+    let mut verify_options = OpenOptions::new();
+    verify_options.read(true).follow(FollowSymlinks::No);
+    let mut verified_file = parent_dir.open_with(file_name, &verify_options).map_err(|error| {
+        format!("The updated file was replaced but could not be reopened for verification; its outcome may be uncertain: {error}")
+    })?;
+    let verified_metadata = verified_file.metadata().map_err(|error| {
+        format!("The updated file was replaced but its metadata could not be verified; its outcome may be uncertain: {error}")
+    })?;
+    if !verified_metadata.is_file() || verified_metadata.len() != args.content.len() as u64 {
+        return Err("The updated file was replaced but its type or size did not match the requested content; its outcome may be uncertain.".to_string());
+    }
+    let mut verified_bytes = Vec::with_capacity(args.content.len());
+    verified_file.read_to_end(&mut verified_bytes).map_err(|error| {
+        format!("The updated file was replaced but its contents could not be verified; its outcome may be uncertain: {error}")
+    })?;
+    if verified_bytes != args.content.as_bytes() {
+        return Err("The updated file was replaced but its reopened contents do not match the requested content; its outcome may be uncertain.".to_string());
+    }
+
+    let updated_sha256 = sha256_hex(&verified_bytes);
     let delta_bytes = args.content.len() as i64 - current_bytes.len() as i64;
     const MAX_CHANGE_PREVIEW_BYTES: usize = 8 * 1024;
     let previous_preview = String::from_utf8_lossy(&current_bytes)
@@ -6739,8 +6758,27 @@ fn execute_tool_sync_with_project(
                 drop(file);
                 return Err(format!("The new file could not be fully written. A partial file may remain at '{}'; inspect it before retrying: {error}", path.to_string_lossy()));
             }
+            drop(file);
+            let mut verify_options = OpenOptions::new();
+            verify_options.read(true).follow(FollowSymlinks::No);
+            let mut verified_file = parent_dir.open_with(file_name, &verify_options).map_err(|error| {
+                format!("The new file was written but could not be reopened for verification; its outcome may be uncertain: {error}")
+            })?;
+            let verified_metadata = verified_file.metadata().map_err(|error| {
+                format!("The new file was written but its metadata could not be verified; its outcome may be uncertain: {error}")
+            })?;
+            if !verified_metadata.is_file() || verified_metadata.len() != args.content.len() as u64 {
+                return Err("The new file was written but its type or size did not match the requested content; its outcome may be uncertain.".to_string());
+            }
+            let mut verified_bytes = Vec::with_capacity(args.content.len());
+            verified_file.read_to_end(&mut verified_bytes).map_err(|error| {
+                format!("The new file was written but its contents could not be verified; its outcome may be uncertain: {error}")
+            })?;
+            if verified_bytes != args.content.as_bytes() {
+                return Err("The new file was written but its reopened contents do not match the requested content; its outcome may be uncertain.".to_string());
+            }
             Ok(
-                json!({ "created": true, "relativePath": path.to_string_lossy(), "bytes": args.content.len(), "overwroteExistingFile": false }),
+                json!({ "created": true, "relativePath": path.to_string_lossy(), "bytes": verified_bytes.len(), "sha256": sha256_hex(&verified_bytes), "verified": true, "overwroteExistingFile": false }),
             )
         }
         "workspace.update_file" => {
