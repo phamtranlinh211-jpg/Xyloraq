@@ -148,25 +148,26 @@ fn register_task_sandbox(task_id: &str, child: Arc<Mutex<Child>>) -> Result<(), 
         stop_sandbox(&child);
         return Err("The Agent task was stopped before its sandbox command could start.".to_string());
     }
+    let mut active = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?;
+    active.insert(task_id.to_string(), child);
+    drop(active);
     drop(cancelled);
-    ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
-        .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?
-        .insert(task_id.to_string(), child);
     Ok(())
 }
 
 #[cfg(windows)]
 fn unregister_task_sandbox(task_id: Option<&str>, child: &Arc<Mutex<Child>>) {
     if let Some(task_id) = task_id {
-        if let Some(active) = ACTIVE_SANDBOXES.get() {
+        let cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()));
+        if let Ok(mut cancelled) = cancelled.lock() {
+            let active = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()));
             if let Ok(mut active) = active.lock() {
                 if active.get(task_id).is_some_and(|registered| Arc::ptr_eq(registered, child)) {
                     active.remove(task_id);
                 }
             }
-        }
-        if let Some(cancelled) = CANCELLED_TASKS.get() {
-            if let Ok(mut cancelled) = cancelled.lock() { cancelled.remove(task_id); }
+            cancelled.remove(task_id);
         }
     }
 }
@@ -174,12 +175,13 @@ fn unregister_task_sandbox(task_id: Option<&str>, child: &Arc<Mutex<Child>>) {
 #[cfg(windows)]
 pub(crate) fn stop_task(task_id: &str) -> Result<bool, String> {
     if task_id.trim().is_empty() || task_id.len() > 80 { return Err("Invalid Agent task ID.".to_string()); }
-    CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()))
-        .lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?
-        .insert(task_id.to_string());
+    let mut cancelled = CANCELLED_TASKS.get_or_init(|| Mutex::new(HashSet::new()))
+        .lock().map_err(|_| "Sandbox cancellation registry is unavailable.".to_string())?;
+    cancelled.insert(task_id.to_string());
     let child = ACTIVE_SANDBOXES.get_or_init(|| Mutex::new(HashMap::new()))
         .lock().map_err(|_| "Sandbox process registry is unavailable.".to_string())?
         .remove(task_id);
+    drop(cancelled);
     if let Some(child) = child {
         stop_sandbox(&child);
         Ok(true)
@@ -314,6 +316,7 @@ Start-Process -FilePath (Join-Path $env:WINDIR 'System32\shutdown.exe') -Argumen
             .try_wait().map_err(|error| format!("Could not monitor Windows Sandbox: {error}"))?;
         if let Some(status) = child_status {
             if !result_path.is_file() {
+                unregister_task_sandbox(task_id, &child);
                 let _ = fs::remove_dir_all(&session);
                 return Err(format!("Windows Sandbox exited ({status}) before returning a command result. The command was not retried."));
             }
@@ -321,6 +324,7 @@ Start-Process -FilePath (Join-Path $env:WINDIR 'System32\shutdown.exe') -Argumen
         thread::sleep(Duration::from_millis(100));
     };
     let Some(guest) = guest else {
+        unregister_task_sandbox(task_id, &child);
         let _ = fs::remove_dir_all(&session);
         return Ok(SandboxCommandResult {
             exit_code: None, timed_out: true, truncated: false, stdout: String::new(),
