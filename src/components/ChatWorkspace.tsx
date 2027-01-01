@@ -429,6 +429,26 @@ export default function ChatWorkspace({
     }
   }
 
+  async function stopAndRefreshAgentWork() {
+    const conversationId = agent.conversationId;
+    try {
+      await onStop();
+    } finally {
+      if (!conversationId || !agent.runtimeReady) return;
+      try {
+        const tasks = await invokeTyped(invoke, "list_agent_tasks", {});
+        // Do not let a delayed refresh from the previous conversation overwrite
+        // the timeline after the user has switched conversations.
+        if (agent.conversationId !== conversationId) return;
+        setAgentTasks(tasks
+          .filter((task) => task.conversationId === conversationId)
+          .sort((left, right) => left.createdAt - right.createdAt));
+      } catch (error) {
+        onToast("Could not refresh Agent activity after Stop: " + String(error));
+      }
+    }
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -927,7 +947,7 @@ export default function ChatWorkspace({
             <div className="composer-tools-right">
               <span className="composer-hint">{conversationReadOnly ? (readOnlyReason ?? "Read-only conversation") : "Enter to send · Shift + Enter for new line"}</span>
               {isStreaming || hasActiveAgentTask ? (
-                <button type="button" className="send-button stop-send-button" onClick={() => void onStop()} aria-label="Stop response and Agent work" title="Stop response and Agent work">
+                <button type="button" className="send-button stop-send-button" onClick={() => void stopAndRefreshAgentWork()} aria-label="Stop response and Agent work" title="Stop response and Agent work">
                   <Square size={13} fill="currentColor" />
                 </button>
               ) : (
