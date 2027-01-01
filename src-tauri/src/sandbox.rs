@@ -815,6 +815,23 @@ while ($true) {{
 }
 
 #[cfg(windows)]
+pub(crate) fn terminal_session_matches(task_id: &str, workspace: &Path) -> Result<bool, String> {
+    let session = TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock().map_err(|_| "Sandbox terminal registry is unavailable.".to_string())?
+        .get(task_id).cloned();
+    let Some(session) = session else { return Ok(false) };
+    let session = session.lock().map_err(|_| "Sandbox terminal session is unavailable.".to_string())?;
+    if &session.workspace != workspace {
+        return Ok(false);
+    }
+    let exited = session.child.lock()
+        .map_err(|_| "Sandbox process handle is unavailable.".to_string())?
+        .try_wait().map_err(|error| format!("Could not inspect persistent Sandbox terminal: {error}"))?
+        .is_some();
+    Ok(!exited)
+}
+
+#[cfg(windows)]
 pub(crate) fn run_terminal_command(
     task_id: &str,
     workspace: &Path,
@@ -1006,6 +1023,8 @@ pub(crate) fn shutdown_all_terminal_sessions() {
 pub(crate) fn start_terminal_session(_task_id: &str, _workspace: PathBuf) -> Result<Value, String> {
     Err("Persistent Sandbox terminals are available only on Windows.".into())
 }
+#[cfg(not(windows))]
+pub(crate) fn terminal_session_matches(_task_id: &str, _workspace: &Path) -> Result<bool, String> { Ok(false) }
 #[cfg(not(windows))]
 pub(crate) fn run_terminal_command(_task_id: &str, _workspace: &Path, _command: &str, _timeout_seconds: u64) -> Result<Value, String> {
     Err("Persistent Sandbox terminals are available only on Windows.".into())
