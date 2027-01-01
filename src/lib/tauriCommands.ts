@@ -171,7 +171,7 @@ export interface TauriCommandMap {
   load_latest_agent_run: { args: { taskId: string }; result: AgentRunSnapshot | null };
   generate_agent_plan: { args: { taskId: string; provider: string; accountId: string; model: string }; result: AgentTaskDetail };
   generate_agent_tool_proposal: { args: { taskId: string; provider: string; accountId: string; model: string }; result: AgentToolTurnResult };
-  start_agent_run: { args: { taskId: string; provider: string; accountId: string; model: string }; result: AgentRunStartResult };
+  start_agent_run: { args: { taskId: string; provider: string; accountId: string; model: string; maxActions: number; maxDurationMs: number }; result: AgentRunStartResult };
   resume_agent_run: { args: { runId: string }; result: AgentRunStartResult };
   propose_project_tool: { args: { taskId: string; toolName: string; argumentsJson: string }; result: { executionId: string; toolName: string; status: string; requiresApproval: boolean; approvalId: string | null } };
 
