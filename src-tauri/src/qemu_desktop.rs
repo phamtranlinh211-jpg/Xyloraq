@@ -202,6 +202,56 @@ impl GuestAgentChannel {
         Ok(guest_path)
     }
 
+    fn read_file(&mut self, guest_path: &str) -> Result<(String, usize), String> {
+        const TRANSFER_ROOT: &str = "C:\\Users\\Public\\Documents\\Xyloraq-";
+        let file_name = guest_path.strip_prefix(TRANSFER_ROOT)
+            .ok_or_else(|| "Guest-to-host transfer is restricted to Xyloraq files in Public Documents.".to_string())?;
+        if file_name.is_empty() || file_name.len() > 220
+            || !file_name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+        {
+            return Err("The guest transfer path is invalid or outside the managed transfer namespace.".into());
+        }
+        let stream = self.stream.as_mut()
+            .ok_or_else(|| "Windows guest agent is not connected; install and start QEMU Guest Agent first.".to_string())?;
+        let opened = Self::request(stream, "guest-file-open", json!({ "path": guest_path, "mode": "rb" }))?;
+        let handle = opened.get("return").and_then(Value::as_u64)
+            .ok_or_else(|| "Guest agent did not return a valid file handle.".to_string())?;
+        let read_result = (|| {
+            let mut bytes = Vec::new();
+            loop {
+                let response = Self::request(stream, "guest-file-read", json!({
+                    "handle": handle,
+                    "count": 48 * 1024
+                }))?;
+                let result = response.get("return")
+                    .ok_or_else(|| "Guest agent returned no file-read result.".to_string())?;
+                let encoded = result.get("buf-b64").and_then(Value::as_str).unwrap_or("");
+                if !encoded.is_empty() {
+                    use base64::Engine as _;
+                    let chunk = base64::engine::general_purpose::STANDARD.decode(encoded)
+                        .map_err(|error| format!("Guest file data contained invalid Base64: {error}"))?;
+                    if bytes.len().saturating_add(chunk.len()) > 2 * 1024 * 1024 {
+                        return Err("Guest-to-host transfer is limited to 2 MiB.".into());
+                    }
+                    bytes.extend_from_slice(&chunk);
+                }
+                if result.get("eof").and_then(Value::as_bool) == Some(true) {
+                    break;
+                }
+                if encoded.is_empty() {
+                    return Err("Guest file read returned no data before end-of-file.".into());
+                }
+            }
+            if bytes.is_empty() {
+                return Err("The selected guest transfer file is empty.".into());
+            }
+            use base64::Engine as _;
+            Ok((base64::engine::general_purpose::STANDARD.encode(&bytes), bytes.len()))
+        })();
+        let close_result = Self::request(stream, "guest-file-close", json!({ "handle": handle }));
+        read_result.and_then(|result| close_result.map(|_| result))
+    }
+
     fn probe(&mut self) -> Value {
         if self.stream.is_none() {
             match self.listener.accept() {
@@ -1290,6 +1340,31 @@ pub(crate) async fn computer_vm_capture(
 }
 
 #[tauri::command]
+pub(crate) async fn computer_vm_guest_read_file(
+    state: tauri::State<'_, QemuDesktopState>,
+    guest_path: String,
+) -> Result<serde_json::Value, String> {
+    if guest_path.len() > 300 {
+        return Err("Guest transfer path is too long.".into());
+    }
+    let desktop = state.desktop.lock()
+        .map_err(|_| "The isolated desktop registry is unavailable.".to_string())?
+        .as_ref()
+        .filter(|desktop| desktop.is_running())
+        .cloned()
+        .ok_or_else(|| "No isolated QEMU desktop is running.".to_string())?;
+    let (content_base64, bytes_read) = tauri::async_runtime::spawn_blocking(move || desktop.guest_read_file(&guest_path))
+        .await
+        .map_err(|error| format!("Guest file download worker failed: {error}"))??;
+    Ok(json!({
+        "fileName": "guest-transfer.bin",
+        "contentBase64": content_base64,
+        "bytesRead": bytes_read,
+        "sourceScope": "Xyloraq transfer files in Windows Public Documents"
+    }))
+}
+
+#[tauri::command]
 pub(crate) async fn computer_vm_guest_write_file(
     state: tauri::State<'_, QemuDesktopState>,
     file_name: String,
@@ -1469,6 +1544,19 @@ impl QemuDesktop {
 
     pub(crate) fn run_state(&self) -> Result<String, String> {
         self.session.lock().map_err(|_| "The isolated QEMU session is unavailable.".to_string())?.query_status()
+    }
+
+    pub(crate) fn guest_read_file(&self, guest_path: &str) -> Result<(String, usize), String> {
+        let mut session = self.session.lock()
+            .map_err(|_| "The isolated QEMU session is unavailable.".to_string())?;
+        if session.query_status()? != "running" {
+            return Err("Resume the isolated VM before transferring a file.".into());
+        }
+        let status = session.guest_agent_status();
+        if status.get("guestOsReady").and_then(Value::as_bool) != Some(true) {
+            return Err("Windows guest is not ready. Install and start QEMU Guest Agent before transferring files.".into());
+        }
+        session.guest_agent.read_file(guest_path)
     }
 
     pub(crate) fn guest_write_file(&self, file_name: &str, content: &[u8]) -> Result<String, String> {
