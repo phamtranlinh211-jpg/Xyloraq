@@ -196,7 +196,7 @@ export interface TauriCommandMap {
   computer_vm_stop: { args: NoArgs; result: void };
   computer_vm_status: { args: NoArgs; result: { running: boolean; provider: string; vmState: string | null; guestOsReady: false; hostInputFallback: false } };
   git_worktree_create: { args: { repositoryPath: string; taskId: string }; result: { taskId: string; path: string; branch: string; repository: string } };
-  git_worktree_status: { args: { repositoryPath: string; taskId: string }; result: { taskId: string; path: string; branch: string; status: string; diffStat: string } };
+  git_worktree_status: { args: { repositoryPath: string; taskId: string }; result: { taskId: string; path: string; branch: string; branches: string[]; aheadBehind: { behind: number; ahead: number } | null; status: string; diffStat: string } };
   git_worktree_diff: { args: { repositoryPath: string; taskId: string }; result: string };
   git_worktree_remove: { args: { repositoryPath: string; taskId: string; force: boolean }; result: void };
 
