@@ -415,7 +415,7 @@ impl QmpSession {
                     "backspace" => "backspace", "delete" => "delete",
                     "up" => "up", "down" => "down", "left" => "left", "right" => "right",
                     "home" => "home", "end" => "end", "pageup" => "page_up",
-                    "pagedown" => "page_down", "space" => "spc",
+                    "pagedown" => "page_down", "space" => "spc", "f4" => "f4",
                     "a" => "a", "b" => "b", "c" => "c", "d" => "d", "e" => "e",
                     "f" => "f", "g" => "g", "h" => "h", "i" => "i", "j" => "j",
                     "k" => "k", "l" => "l", "m" => "m", "n" => "n", "o" => "o",
