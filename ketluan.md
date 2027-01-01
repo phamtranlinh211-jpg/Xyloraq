@@ -3592,3 +3592,6 @@ The P6 source implementation has been completed on `feature/agent-file-operation
 **Status distinction:** P6 is source-implemented, not yet runtime-accepted. GitHub Actions and the final Windows acceptance are still required. Parent task decomposition remains a Chat-created child-task workflow; fully autonomous model-generated decomposition is not claimed.
 
 P5 remains open for simultaneous foreground process multiplexing in one persistent Sandbox terminal session. The live local-app browser remains assigned to P7.
+
+
+**Shared-budget coverage clarification:** the aggregate budget also covers child plan-generation and parent outcome-synthesis calls. These auxiliary requests use their own durable reservation records and conservative estimated token/cost settlement because the text-completion adapter does not expose provider usage. The shared ceilings therefore account for planning, Agent decisions and synthesis, not only tool-decision calls.
