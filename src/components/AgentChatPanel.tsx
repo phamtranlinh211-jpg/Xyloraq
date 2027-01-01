@@ -171,6 +171,10 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
   const [aiFocus, setAiFocus] = useState<{ name: string; controlType: string; left: number; top: number; right: number; bottom: number } | null>(null);
   const [screenScanConsent, setScreenScanConsent] = useState(false);
   const [terminalOutput, setTerminalOutput] = useState("");
+  const [terminalCommand, setTerminalCommand] = useState("");
+  const [terminalRuns, setTerminalRuns] = useState<Array<{ id: string; command: string; status: string; output: string }>>([]);
+  const [activeTerminalRun, setActiveTerminalRun] = useState<string | null>(null);
+  const [terminalBusy, setTerminalBusy] = useState(false);
   const [gitRepositoryPath, setGitRepositoryPath] = useState(projectRootPath ?? "");
   const [gitWorktree, setGitWorktree] = useState<{ path: string; branch: string; branches: string[]; status: string; diffStat: string; aheadBehind: { behind: number; ahead: number } | null } | null>(null);
   const [gitWorktreeDiff, setGitWorktreeDiff] = useState("");
@@ -616,6 +620,31 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
     } finally { setBusy(false); }
   }
 
+  async function runSandboxCommand() {
+    if (!taskId || !terminalCommand.trim() || terminalBusy) return;
+    setTerminalBusy(true);
+    try {
+      const proposed = await invokeTyped(invoke, "propose_project_tool", {
+        taskId, toolName: "terminal.run_command",
+        argumentsJson: JSON.stringify({ command: terminalCommand.trim(), timeoutSeconds: 120 }),
+      });
+      if (proposed.requiresApproval) {
+        await refresh(taskId);
+        onToast("This terminal command requires approval. Review the exact command in the Agent approval panel.");
+        return;
+      }
+      const result = await invokeTyped(invoke, "execute_project_tool", { executionId: proposed.executionId });
+      const payload = result.result && typeof result.result === "object" ? result.result as Record<string, unknown> : {};
+      const output = [typeof payload.stdout === "string" ? payload.stdout : "", typeof payload.stderr === "string" && payload.stderr ? "STDERR:\n" + payload.stderr : "", "Exit code: " + String(payload.exitCode ?? "unknown")].filter(Boolean).join("\n");
+      const id = proposed.executionId;
+      setTerminalRuns((previous) => [...previous, { id, command: terminalCommand.trim(), status: result.status, output: output.slice(-120000) }].slice(-12));
+      setActiveTerminalRun(id);
+      setTerminalCommand("");
+      await refresh(taskId);
+    } catch (error) { onToast("Sandbox command failed: " + errorText(error)); }
+    finally { setTerminalBusy(false); }
+  }
+
   async function runWorkspaceRead(toolName: "workspace.list_directory" | "workspace.read_file", args: Record<string, string>) {
     if (!taskId) return null;
     const proposed = await invokeTyped(invoke, "propose_project_tool", { taskId, toolName, argumentsJson: JSON.stringify(args) });
@@ -853,6 +882,12 @@ export default function AgentChatPanel({ taskId, projectRootPath, runtimeReady, 
           <div><button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, true, approval.toolExecutionId)}>Approve</button>
             <button type="button" disabled={busy || disabled} onClick={() => void decideApproval(approval.id, false, approval.toolExecutionId)}>Reject</button></div>
         </div>)}
+        <section className="agent-chat-integrated-terminal" aria-label="Task sandbox terminal">
+          <div className="agent-chat-isolated-vm-heading"><strong>Integrated terminal · Windows Sandbox</strong><span>{terminalRuns.length} recent runs</span></div>
+          <textarea value={terminalCommand} onChange={(event) => setTerminalCommand(event.target.value)} rows={2} placeholder="Enter a PowerShell command (max 120 seconds)..." disabled={terminalBusy || !taskId} />
+          <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={terminalBusy || !terminalCommand.trim() || !taskId} onClick={() => void runSandboxCommand()}>{terminalBusy ? "Running…" : "Run in isolated Sandbox"}</button><small>Commands run in disposable Windows Sandbox, not an interactive host PowerShell session. Higher-risk commands require approval.</small></div>
+          {terminalRuns.length > 0 && <><div className="agent-chat-terminal-tabs" role="tablist" aria-label="Terminal run history">{terminalRuns.map((item, index) => <button key={item.id} type="button" role="tab" aria-selected={activeTerminalRun === item.id} onClick={() => setActiveTerminalRun(item.id)}>Run {index + 1}</button>)}</div>{terminalRuns.filter((item) => item.id === activeTerminalRun).map((item) => <div key={item.id} className="agent-chat-terminal-stream"><strong>{item.command}</strong><pre>{item.output || "(no output)"}</pre></div>)}</>}
+        </section>
         <section className="agent-chat-file-explorer" aria-label="Project file explorer">
           <div className="agent-chat-isolated-vm-heading"><strong>Project files</strong><span>{explorerPath}</span></div>
           <div className="agent-chat-isolated-vm-actions"><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(".")}>Open project root</button><button type="button" disabled={explorerBusy || !projectRootPath} onClick={() => void browseWorkspace(explorerPath)}>Refresh folder</button><button type="button" disabled={explorerBusy || explorerPath === "."} onClick={() => void browseWorkspace(explorerPath.includes("/") ? explorerPath.slice(0, explorerPath.lastIndexOf("/")) : ".")}>Up one folder</button></div>
