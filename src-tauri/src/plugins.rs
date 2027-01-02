@@ -511,6 +511,44 @@ pub async fn update_plugin_capabilities(
     update_plugin_capabilities_pool(pool, &plugin_id, &capabilities).await
 }
 
+/// Fail-closed runtime capability check for any future plugin consumer.
+/// Xyloraq intentionally does not execute arbitrary native plugin code.
+#[allow(dead_code)]
+pub(crate) async fn require_plugin_capability(
+    pool: &sqlx::SqlitePool,
+    plugin_id: &str,
+    capability: &str,
+    observed_hash: &str,
+) -> Result<(), String> {
+    if !ALLOWED_PLUGIN_CAPABILITIES.contains(&capability.trim()) {
+        return Err(format!("Unsupported plugin capability '{capability}'."));
+    }
+    let row: Option<(String, String, i64, i64)> = sqlx::query_as(
+        "SELECT content_hash, capabilities_json, trusted, enabled FROM plugin_manifests WHERE id = ?",
+    )
+    .bind(plugin_id.trim())
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| format!("Could not check plugin capability: {error}"))?;
+    let Some((stored_hash, caps_json, trusted, enabled)) = row else {
+        return Err("Plugin manifest was not found.".to_string());
+    };
+    if trusted != 1 || enabled != 1 {
+        return Err("Plugin must be explicitly trusted and enabled.".to_string());
+    }
+    if stored_hash.to_ascii_lowercase() != observed_hash.trim().to_ascii_lowercase() {
+        let _ = verify_plugin_hash_pool(pool, plugin_id, observed_hash).await;
+        return Err("Plugin hash mismatch; trust was revoked.".to_string());
+    }
+    let caps: Vec<String> = serde_json::from_str(&caps_json).unwrap_or_default();
+    if !caps.iter().any(|c| c == capability.trim()) {
+        return Err(format!(
+            "Plugin does not hold explicit capability '{capability}'."
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -586,6 +624,32 @@ mod tests {
         // Unsupported capability rejected.
         assert!(
             update_plugin_capabilities_pool(&pool, "p1", &["host_shell".to_string()])
+                .await
+                .is_err()
+        );
+
+        // Runtime capability gate rejects untrusted, missing capability, and hash mismatch.
+        assert!(
+            require_plugin_capability(&pool, "p1", "workspace_read", &good_hash)
+                .await
+                .is_err()
+        );
+        sqlx::query("UPDATE plugin_manifests SET trusted = 1, enabled = 1 WHERE id = 'p1'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(
+            require_plugin_capability(&pool, "p1", "workspace_read", &good_hash)
+                .await
+                .is_ok()
+        );
+        assert!(
+            require_plugin_capability(&pool, "p1", "browser_read", &good_hash)
+                .await
+                .is_err()
+        );
+        assert!(
+            require_plugin_capability(&pool, "p1", "workspace_read", &bad_hash)
                 .await
                 .is_err()
         );

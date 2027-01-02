@@ -294,10 +294,10 @@ Regular Windows builds are labelled **Preview**. The protected v1.0.0 signed-tag
 
 - **Integrated Chat-first Agent:** Unified Chat composer/timeline with durable Agent tasks, typed tool journal, task-owned Git worktrees, persistent Windows Sandbox terminal tabs, and Multi-Agent child task graph.
 - **Shared Safe Budgets:** `src/lib/agentBudgets.ts` defaults to `50` actions, `30` minutes, `200,000` tokens, and `0` cost cap (explicit opt-in for `Unlimited` via `0` on time/token/cost).
-- **Background Automation Scheduler:** 30s Tokio scheduler automatically claims and runs due `interval` and `once` automations using saved provider/account/model/budgets with atomic claiming, restart recovery, and bounded retry backoff. Conditional event-driven automations are disabled until an evaluator is implemented.
-- **Project-Scoped Task Memory:** Bounded, untrusted project notes (`agent_task_memory`) injected into Agent planning and decision prompts only within the originating project.
+- **Background Automation Scheduler & Conditional Rules:** 30s Tokio scheduler automatically claims and runs due `interval`, `once`, and `conditional` automations using saved provider/account/model/budgets (including model pricing lookup when cost limits are set) with atomic claiming, restart recovery, bounded retry backoff, and a per-automation **History** log. Safe conditional predicates: `file_exists:<rel-path>`, `pending_approvals>=<N>`, `task_failed:<N>`, and `memory_key_exists:<key>` (60s cooldown).
+- **Project-Scoped Task Memory:** Bounded, SHA-256 verified, untrusted project notes (`agent_task_memory`) injected into Agent planning and decision prompts only within the originating project.
 - **Local & Remote MCP Gateway:** Local stdio MCP and origin-pinned Streamable HTTP remote MCP share the Agent tool catalog and require single-use server-side approval IDs and explicit trust/enablement.
-- **Browser & Plugins (Honest Limits):**
-  - Integrated browser currently provides **read-only SSRF-hardened HTTP document snapshots** (no JS execution, DOM click/fill/submit, screenshot, or CDP profile yet).
-  - Plugins provide a **SHA-256 manifest trust/revocation registry** with anti-escalation capability checks (no arbitrary native code execution or sandboxed plugin runtime yet).
+- **Browser & Plugins:**
+  - Integrated browser supports both **read-only SSRF-hardened HTTP snapshots** (`browser.rs`) and an **isolated Chromium/Edge CDP runtime** (`browser_runtime.rs`) with separate temp/persistent profiles, denied downloads, DOM/element/console/network inspection, PNG screenshots, and single-use server-side approval IDs for `click`, `fill`, `submit`, and `eval_js`. Autonomous Agent tool-calling into CDP actions is not wired yet.
+  - Plugins provide a **SHA-256 manifest trust/revocation registry** with anti-escalation capability checks and a fail-closed `require_plugin_capability` gate (no arbitrary native code execution or sandboxed plugin runtime yet).
 - **Computer Use Boundary:** AI Computer Use actions run only inside the isolated QEMU guest desktop. Host screen analysis is read-only and user-consented; legacy host input remains fail-closed.

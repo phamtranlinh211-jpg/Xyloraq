@@ -51,8 +51,9 @@ export default function AutomationInboxPanel({
 
   const [name, setName] = useState("");
   const [goal, setGoal] = useState("");
-  const [scheduleKind, setScheduleKind] = useState<"interval" | "once">("interval");
+  const [scheduleKind, setScheduleKind] = useState<"interval" | "once" | "conditional">("interval");
   const [intervalSeconds, setIntervalSeconds] = useState("3600");
+  const [conditionExpr, setConditionExpr] = useState("pending_approvals>=1");
   const [maxActions, setMaxActions] = useState(String(DEFAULT_AGENT_BUDGET.maxActions));
   const [maxDurationMinutes, setMaxDurationMinutes] = useState(String(DEFAULT_AGENT_BUDGET.timeMinutes));
   const [maxTokens, setMaxTokens] = useState(String(DEFAULT_AGENT_BUDGET.maxTokens));
@@ -110,7 +111,7 @@ export default function AutomationInboxPanel({
           goal: goal.trim(),
           scheduleKind,
           intervalSeconds: scheduleKind === "interval" ? Math.max(60, Number(intervalSeconds) || 3600) : 0,
-          conditionExpr: null,
+          conditionExpr: scheduleKind === "conditional" ? conditionExpr.trim() : null,
           nextRunAt: null,
           provider: plannerModel.provider,
           accountId: plannerModel.accountId,
@@ -315,18 +316,21 @@ export default function AutomationInboxPanel({
             Run due now
           </button>
         </div>
-        <small>Safe defaults apply. Set time, token, or cost limit to 0 only when you explicitly want Unlimited for that cap. Event/conditional triggers are not implemented yet and remain disabled.</small>
+        <small>Safe defaults apply. Set time, token, or cost limit to 0 only when you explicitly want Unlimited. Conditional rules: <code>file_exists:path</code>, <code>pending_approvals&gt;=1</code>, <code>task_failed:1</code>, or <code>memory_key_exists:key</code> (60s cooldown).</small>
         <div className="extension-form-grid">
           <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Daily repository health check" disabled={busy || !runtimeReady} /></label>
           <label>Schedule
-            <select value={scheduleKind} onChange={(e) => setScheduleKind(e.target.value as "interval" | "once")} disabled={busy || !runtimeReady}>
+            <select value={scheduleKind} onChange={(e) => setScheduleKind(e.target.value as "interval" | "once" | "conditional")} disabled={busy || !runtimeReady}>
               <option value="interval">Interval (automatic)</option>
               <option value="once">One-time (automatic)</option>
-              <option value="conditional" disabled>Conditional (event evaluator unavailable)</option>
+              <option value="conditional">Conditional (evaluated every 30s)</option>
             </select>
           </label>
           {scheduleKind === "interval" && (
             <label>Interval (seconds, 60–604800)<input type="number" min={60} max={604800} value={intervalSeconds} onChange={(e) => setIntervalSeconds(e.target.value)} disabled={busy || !runtimeReady} /></label>
+          )}
+          {scheduleKind === "conditional" && (
+            <label>Condition expression<input value={conditionExpr} onChange={(e) => setConditionExpr(e.target.value)} placeholder="pending_approvals>=1" disabled={busy || !runtimeReady} /></label>
           )}
           <label>Action budget<input type="number" min={1} max={10000} value={maxActions} onChange={(e) => setMaxActions(e.target.value)} disabled={busy || !runtimeReady} /></label>
           <label>Time limit (min; 0 = Unlimited)<input type="number" min={0} max={10080} value={maxDurationMinutes} onChange={(e) => setMaxDurationMinutes(e.target.value)} disabled={busy || !runtimeReady} /></label>

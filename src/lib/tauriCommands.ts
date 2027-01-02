@@ -232,6 +232,32 @@ export interface BrowserNavigationRecord {
   createdAt: number;
 }
 
+export interface CdpSessionInfo {
+  sessionId: string;
+  browserName: string;
+  headless: boolean;
+  persistProfile: boolean;
+  allowLoopback: boolean;
+  currentUrl: string;
+  origin: string;
+  title: string;
+  untrustedContent: boolean;
+  securityNotice: string;
+}
+
+export interface CdpInspectionResult {
+  sessionId: string;
+  url: string;
+  origin: string;
+  title: string;
+  textExcerpt: string;
+  elements: Array<{ tag: string; roleOrType: string; text: string; selector: string }>;
+  consoleLogs: string[];
+  networkEvents: string[];
+  untrustedContent: boolean;
+  securityNotice: string;
+}
+
 export interface BrowserPageSnapshot {
   session: BrowserSessionRecord;
   navigation: BrowserNavigationRecord;
@@ -523,6 +549,14 @@ export interface TauriCommandMap {
   delete_task_checkpoint: { args: { taskId: string }; result: void };
   get_workspace_tool_catalog: { args: { projectId: string }; result: WorkspaceToolCatalogEntry[] };
   browser_get_capabilities: { args: Record<string, never>; result: { snapshotMode: boolean; interactiveAutomationReady: boolean; detectedBrowser: string | null; detectedExecutablePath: string | null; supportedFeatures: string[]; unsupportedFeatures: string[]; notice: string } };
+  browser_cdp_start_session: { args: { input: { url: string; allowLoopback?: boolean; headless?: boolean; persistProfile?: boolean } }; result: CdpSessionInfo };
+  browser_cdp_navigate: { args: { sessionId: string; url: string; allowLoopback: boolean }; result: CdpSessionInfo };
+  browser_cdp_inspect: { args: { sessionId: string }; result: CdpInspectionResult };
+  browser_cdp_screenshot: { args: { sessionId: string }; result: { sessionId: string; mimeType: string; base64Data: string; bytesLen: number } };
+  browser_cdp_prepare_action: { args: { input: { sessionId: string; actionKind: "click" | "fill" | "submit" | "eval_js"; selector?: string; value?: string } }; result: string };
+  browser_cdp_approve_action: { args: { approvalId: string; approved: boolean }; result: void };
+  browser_cdp_execute_action: { args: { approvalId: string; sessionId: string; actionKind: "click" | "fill" | "submit" | "eval_js"; selector: string; value: string }; result: { approvalId: string; sessionId: string; actionKind: string; status: string; outputJson: string; untrustedContent: boolean } };
+  browser_cdp_close_session: { args: { sessionId: string }; result: void };
   browser_navigate: { args: { input: { taskId: string | null; sessionId: string | null; url: string; allowLoopback: boolean } }; result: BrowserPageSnapshot };
   browser_list_history: { args: { taskId: string | null }; result: BrowserNavigationRecord[] };
   browser_close_session: { args: { sessionId: string }; result: void };

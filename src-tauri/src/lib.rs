@@ -51,6 +51,9 @@ fn shutdown_native_resources(app_handle: &tauri::AppHandle) {
     if let Some(state) = app_handle.try_state::<terminal::TerminalState>() {
         state.shutdown_for_exit();
     }
+    if let Some(state) = app_handle.try_state::<browser_runtime::BrowserRuntimeState>() {
+        state.shutdown_for_exit();
+    }
 }
 
 struct ProviderState {
@@ -1473,6 +1476,7 @@ pub fn run() {
         .manage(terminal::TerminalState::default())
         .manage(devtools::DeveloperState::default())
         .manage(mcp::McpState::default())
+        .manage(browser_runtime::BrowserRuntimeState::default())
         .setup(|app| {
             #[cfg(windows)]
             app.handle().plugin(
@@ -1674,6 +1678,14 @@ pub fn run() {
             browser::browser_list_history,
             browser::browser_close_session,
             browser_runtime::browser_get_capabilities,
+            browser_runtime::browser_cdp_start_session,
+            browser_runtime::browser_cdp_navigate,
+            browser_runtime::browser_cdp_inspect,
+            browser_runtime::browser_cdp_screenshot,
+            browser_runtime::browser_cdp_prepare_action,
+            browser_runtime::browser_cdp_approve_action,
+            browser_runtime::browser_cdp_execute_action,
+            browser_runtime::browser_cdp_close_session,
             remote_mcp::save_remote_mcp_server,
             remote_mcp::list_remote_mcp_endpoints,
             remote_mcp::refresh_remote_mcp_tools,

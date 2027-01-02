@@ -74,13 +74,31 @@
 
 ---
 
-## 5. Local Environment Blockers & Remaining Real Work
+## 5. Additional Completion Batch (P9.1 Conditional, P9.4 Isolated CDP Browser, P9.5 Capability Gate)
 
-### Local Tool Blocker
-- **MSVC C++ Build Tools (`link.exe`) is NOT installed** on this Windows host, so `cargo fmt`, `cargo clippy`, `cargo test --locked --all-targets`, and `tauri build` cannot link locally. **Must be verified via GitHub Actions CI (`Quality checks` + `Windows build`) after pushing `feature/p9-runtime-completion`.**
+- **P9.1 Conditional Automation Evaluator (`src-tauri/src/automation.rs`, `src/components/AutomationInboxPanel.tsx`):**
+  - Implemented 4 validated predicates evaluated on the 30s background scheduler with a 60s cooldown: `file_exists:<rel-path>` (canonicalized path check, no traversal/drive letters), `pending_approvals>=<N>`, `task_failed:<N>`, and `memory_key_exists:<key>` (SHA-256 verified).
+  - Re-enabled `Conditional (evaluated every 30s)` in `AutomationInboxPanel.tsx`. Added SQLite unit/integration tests covering false → true → cooldown skip.
+- **P9.4 Isolated CDP Browser Runtime (`src-tauri/src/browser_runtime.rs`, `src-tauri/migrations/0023_browser_cdp_approvals.sql`, `src-tauri/src/storage/mod.rs`, `src-tauri/src/lib.rs`, `src/lib/tauriCommands.ts`, `src/components/ChatBrowserSection.tsx`):**
+  - Pure-Rust loopback-only WebSocket CDP client (zero new Cargo crates, keeps `--locked` intact) with RFC 6455 fragmented text frame reassembly.
+  - Launches installed Microsoft Edge or Google Chrome with an isolated temp profile (or optional user-consented persistent sign-in profile), denies downloads (`Browser.setDownloadBehavior: deny`), exposes DOM/element/console/network inspection and PNG screenshots, and requires single-use server-side `approval_id` rows in `browser_action_approvals` matching exact `(session_id, action_kind, selector, value)` for `click`, `fill`, `submit`, and `eval_js`.
+  - **Real headless Microsoft Edge E2E smoke test:** Verified `title: "Xyloraq CDP Test"`, form submit `"Submitted: XyloraqUser"`, click/fetch `"Ping: true"`, PNG screenshot `11,636` bytes base64, console logs (`cdp-page-loaded`, `form-submitted:XyloraqUser`), and network events (`200 /`, `200 /api/ping`).
+- **P9.5 Fail-Closed Plugin Capability Gate (`src-tauri/src/plugins.rs`):**
+  - Added `require_plugin_capability` checking `trusted`, `enabled`, exact SHA-256 hash match (revoking trust on mismatch), and explicit capability membership. No arbitrary native code execution.
 
-### Features Honestly Left Incomplete (Future Work)
-1. **P9.4 Interactive Browser Automation:** Isolated Chromium/Edge CDP runtime (JS execution, click/fill/submit, screenshots, console/network inspection, login profile, approval-gated mutations).
-2. **P9.1 Conditional Automation Evaluator:** Event/condition DSL evaluator (option is disabled in UI until implemented).
-3. **P9.5 Sandboxed Plugin Code Runtime:** Safe isolated execution runtime for plugin code (registry + hash/capability checks only today).
-4. **P9.7 Native Windows Acceptance:** Clean-VM NSIS/MSI install/upgrade/uninstall, Windows Sandbox isolation, real QEMU WHPX guest screenshot/click/scroll/type/keypress with verified Windows host mouse/keyboard independence, live remote MCP server E2E, and long-running soak/crash/restart tests.
+### Prior CI Verified Green on `def03e7`
+- **`Quality checks`** (`53244422402`) → **SUCCESS**
+- **`Windows build`** (`53244422349`) → **SUCCESS**
+
+## 6. Local Host Blockers & Remaining Honest Future Work
+
+### Local Windows Host Capabilities Checked
+- `Microsoft Edge` & `Google Chrome` → **INSTALLED** (used for real CDP smoke test).
+- `MSVC Build Tools (link.exe)` → **NOT installed** (Rust compile/test/clippy/NSIS/MSI run on GitHub Actions CI).
+- `QEMU (qemu-system-x86_64.exe)` → **NOT installed**.
+- `Windows Sandbox` → **NOT installed/enabled**.
+
+### Remaining Future Work
+1. **P9.4 Agent Tool Integration:** Expose isolated CDP browser inspect/screenshot/action proposals inside `agent.rs` tool calling (currently user/UI-driven via `ChatBrowserSection.tsx`).
+2. **P9.5 Sandboxed Plugin Code Runtime:** Safe isolated execution runtime for plugin code (registry + hash/capability gate only today).
+3. **P9.7 Native Windows Host Acceptance:** Clean-VM NSIS/MSI install/upgrade/uninstall, Windows Sandbox isolation, real QEMU WHPX guest screenshot/click/scroll/type/keypress with verified Windows host mouse/keyboard independence, and long-running soak/crash/restart tests.

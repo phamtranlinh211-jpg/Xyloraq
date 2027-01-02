@@ -9,12 +9,13 @@
 - PR #12 (`feature/agent-file-operations`) is not merged into `main`. Do not base work on old `main` (`688ea59f`).
 - Key P9 modules added/updated:
   - `src-tauri/migrations/0022_p9_runtime_completion.sql` (`awaiting_approval` run status, retry metadata, plugin verification columns)
-  - `src-tauri/src/automation.rs` (30s background scheduler, real plan+run dispatch, one-time completion sync, retry backoff, project-scoped `build_project_memory_context`)
+  - `src-tauri/migrations/0023_browser_cdp_approvals.sql` (single-use approval journal for isolated CDP browser actions)
+  - `src-tauri/src/automation.rs` (30s background scheduler, real plan+run dispatch with cost-pricing lookup, conditional evaluator with 4 safe predicates + 60s cooldown, one-time completion sync, retry backoff, SHA-256-verified project-scoped `build_project_memory_context`)
   - `src-tauri/src/remote_mcp.rs` & `src-tauri/src/mcp.rs` (unified local+remote MCP Agent gateway, single-use server-side `approval_id` replacing boolean `approved: bool`)
-  - `src-tauri/src/browser_runtime.rs` (honest read-only snapshot capabilities + Edge/Chrome detection)
-  - `src-tauri/src/plugins.rs` (SHA-256 mismatch revocation + anti-escalation capability reset)
+  - `src-tauri/src/browser_runtime.rs` (pure-Rust loopback WebSocket CDP runtime with fragmented frame reassembly, isolated Edge/Chrome profiles, denied downloads, DOM/console/network inspection, PNG screenshots, and approval-gated `click`/`fill`/`submit`/`eval_js`)
+  - `src-tauri/src/plugins.rs` (SHA-256 mismatch revocation, anti-escalation capability reset, and fail-closed `require_plugin_capability`)
   - `src/lib/agentBudgets.ts` (single shared source of truth for Agent budgets across Chat, Tasks, and Automation)
-- Honest current limits: Interactive CDP browser automation (JS/DOM click/fill/submit/screenshot/console/network), conditional automation evaluator, and sandboxed plugin code runtime are **not implemented yet**. Native Windows QEMU WHPX / Sandbox / NSIS+MSI acceptance remains pending on a Windows host with WHPX/MSVC.
+- Honest current limits: Autonomous Agent tool-calling into CDP browser actions and a sandboxed plugin code execution runtime are **not implemented yet**. Native Windows QEMU WHPX / Sandbox / NSIS+MSI acceptance remains pending on a Windows host with QEMU/WHPX/Sandbox/MSVC.
 
 Before editing, run:
 ```powershell

@@ -220,9 +220,12 @@ fn validate_schedule_and_budgets(input: &CreateAutomationInput) -> Result<(), St
     if goal.is_empty() || goal.chars().count() > 12_000 {
         return Err("Automation goal must be 1 to 12,000 characters.".to_string());
     }
-    if !matches!(input.schedule_kind.as_str(), "interval" | "once") {
+    if !matches!(
+        input.schedule_kind.as_str(),
+        "interval" | "once" | "conditional"
+    ) {
         return Err(
-            "Unsupported schedule kind. Choose interval or once; conditional event evaluation is not implemented yet.".to_string(),
+            "Unsupported schedule kind. Choose interval, once, or conditional.".to_string(),
         );
     }
     if input.schedule_kind == "interval" {
@@ -231,6 +234,14 @@ fn validate_schedule_and_budgets(input: &CreateAutomationInput) -> Result<(), St
         }
     } else if input.interval_seconds != 0 {
         return Err("Only interval automations may set a non-zero interval.".to_string());
+    }
+    if input.schedule_kind == "conditional" {
+        let expr = input
+            .condition_expr
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or_default();
+        parse_condition_expr(expr)?;
     }
     if input
         .condition_expr
@@ -526,6 +537,178 @@ pub(crate) async fn sync_automation_run_status(
     Ok(())
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum AutomationCondition {
+    FileExists(String),
+    PendingApprovalsAtLeast(i64),
+    TaskFailedAtLeast(i64),
+    MemoryKeyExists(String),
+}
+
+fn is_safe_condition_relpath(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 260 || trimmed.contains(':') || trimmed.contains('\0')
+    {
+        return false;
+    }
+    let path = std::path::Path::new(trimmed);
+    if path.is_absolute() {
+        return false;
+    }
+    path.components()
+        .all(|comp| matches!(comp, std::path::Component::Normal(_)))
+}
+
+fn parse_condition_expr(raw: &str) -> Result<AutomationCondition, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 512 {
+        return Err("Condition expression must be 1 to 512 characters.".to_string());
+    }
+    if let Some(rel) = trimmed.strip_prefix("file_exists:") {
+        if !is_safe_condition_relpath(rel) {
+            return Err(
+                "file_exists:<path> requires a safe relative path without '..' or drive letters."
+                    .to_string(),
+            );
+        }
+        return Ok(AutomationCondition::FileExists(rel.trim().to_string()));
+    }
+    if let Some(num) = trimmed.strip_prefix("pending_approvals>=") {
+        let threshold = num
+            .trim()
+            .parse::<i64>()
+            .map_err(|_| "pending_approvals>=<N> requires a positive integer.".to_string())?;
+        if !(1..=10_000).contains(&threshold) {
+            return Err("pending_approvals threshold must be between 1 and 10,000.".to_string());
+        }
+        return Ok(AutomationCondition::PendingApprovalsAtLeast(threshold));
+    }
+    if let Some(num) = trimmed.strip_prefix("task_failed:") {
+        let threshold = num
+            .trim()
+            .parse::<i64>()
+            .map_err(|_| "task_failed:<N> requires a positive integer.".to_string())?;
+        if !(1..=10_000).contains(&threshold) {
+            return Err("task_failed threshold must be between 1 and 10,000.".to_string());
+        }
+        return Ok(AutomationCondition::TaskFailedAtLeast(threshold));
+    }
+    if let Some(key) = trimmed.strip_prefix("memory_key_exists:") {
+        let key = key.trim();
+        if key.is_empty() || key.chars().count() > 100 {
+            return Err("memory_key_exists:<key> requires a 1–100 character key.".to_string());
+        }
+        return Ok(AutomationCondition::MemoryKeyExists(key.to_string()));
+    }
+    Err("Unsupported condition. Allowed forms: file_exists:<rel-path>, pending_approvals>=<N>, task_failed:<N>, memory_key_exists:<key>.".to_string())
+}
+
+async fn evaluate_automation_condition(
+    pool: &SqlitePool,
+    item: &AgentAutomationRecord,
+    now: i64,
+) -> Result<(bool, String), String> {
+    let expr = item.condition_expr.as_deref().unwrap_or_default();
+    let condition = parse_condition_expr(expr)?;
+    // Enforce a minimum 60s cooldown so a persistently true condition cannot spam runs.
+    if let Some(last_run_at) = item.last_run_at {
+        if now.saturating_sub(last_run_at) < MIN_INTERVAL_SECONDS * 1000 {
+            return Ok((
+                false,
+                "Condition cooldown active (60s minimum).".to_string(),
+            ));
+        }
+    }
+    match condition {
+        AutomationCondition::FileExists(rel) => {
+            let root: Option<String> = if let Some(scope_id) = item
+                .workspace_scope_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+            {
+                sqlx::query_scalar(
+                    "SELECT canonical_path FROM workspace_scopes WHERE id = ? AND project_id = ? AND revoked_at IS NULL",
+                )
+                .bind(scope_id)
+                .bind(&item.project_id)
+                .fetch_optional(pool)
+                .await
+                .map_err(|error| format!("Could not resolve scoped root for condition: {error}"))?
+            } else {
+                sqlx::query_scalar("SELECT root_path FROM projects WHERE id = ?")
+                    .bind(&item.project_id)
+                    .fetch_optional(pool)
+                    .await
+                    .map_err(|error| {
+                        format!("Could not resolve project root for condition: {error}")
+                    })?
+            };
+            let Some(root_path) = root else {
+                return Ok((false, "Project/scope root not found.".to_string()));
+            };
+            let base = std::path::PathBuf::from(root_path);
+            let candidate = base.join(&rel);
+            let matched = match (base.canonicalize(), candidate.canonicalize()) {
+                (Ok(canon_base), Ok(canon_target)) => {
+                    canon_target.starts_with(&canon_base) && canon_target.exists()
+                }
+                _ => false,
+            };
+            Ok((
+                matched,
+                format!("file_exists:{rel} evaluated to {matched}."),
+            ))
+        }
+        AutomationCondition::PendingApprovalsAtLeast(threshold) => {
+            let count: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM tool_approvals a JOIN agent_tasks t ON t.id = a.task_id WHERE t.project_id = ? AND a.status = 'pending'",
+            )
+            .bind(&item.project_id)
+            .fetch_one(pool)
+            .await
+            .map_err(|error| format!("Could not evaluate pending approvals condition: {error}"))?;
+            Ok((
+                count >= threshold,
+                format!("pending_approvals={count} (threshold {threshold})."),
+            ))
+        }
+        AutomationCondition::TaskFailedAtLeast(threshold) => {
+            let since = item
+                .last_run_at
+                .unwrap_or_else(|| now.saturating_sub(86_400_000));
+            let count: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM agent_tasks WHERE project_id = ? AND status = 'failed' AND updated_at > ?",
+            )
+            .bind(&item.project_id)
+            .bind(since)
+            .fetch_one(pool)
+            .await
+            .map_err(|error| format!("Could not evaluate failed tasks condition: {error}"))?;
+            Ok((
+                count >= threshold,
+                format!("failed_tasks_since_last_run={count} (threshold {threshold})."),
+            ))
+        }
+        AutomationCondition::MemoryKeyExists(key) => {
+            let row: Option<(String, String)> = sqlx::query_as(
+                "SELECT summary_text, content_hash FROM agent_task_memory WHERE project_id = ? AND memory_key = ?",
+            )
+            .bind(&item.project_id)
+            .bind(&key)
+            .fetch_optional(pool)
+            .await
+            .map_err(|error| format!("Could not evaluate memory_key_exists condition: {error}"))?;
+            let matched =
+                row.is_some_and(|(text, hash)| sha256_hex(&text) == hash.to_ascii_lowercase());
+            Ok((
+                matched,
+                format!("memory_key_exists:{key} evaluated to {matched}."),
+            ))
+        }
+    }
+}
+
 pub(crate) async fn claim_and_queue_due_automations(
     pool: &SqlitePool,
     automation_id: Option<&str>,
@@ -540,7 +723,7 @@ pub(crate) async fn claim_and_queue_due_automations(
                     status, provider, account_id, model,
                     max_actions, max_duration_ms, max_tokens, max_cost_microusd,
                     last_run_at, last_task_id, last_error, run_count, created_at, updated_at
-             FROM agent_automations WHERE id = ? AND status = 'active' AND schedule_kind IN ('interval', 'once')",
+             FROM agent_automations WHERE id = ? AND status = 'active' AND schedule_kind IN ('interval', 'once', 'conditional')",
         )
         .bind(id)
         .fetch_all(pool)
@@ -553,9 +736,15 @@ pub(crate) async fn claim_and_queue_due_automations(
                     status, provider, account_id, model,
                     max_actions, max_duration_ms, max_tokens, max_cost_microusd,
                     last_run_at, last_task_id, last_error, run_count, created_at, updated_at
-             FROM agent_automations WHERE status = 'active' AND schedule_kind IN ('interval', 'once') AND next_run_at IS NOT NULL AND next_run_at <= ?
-             ORDER BY next_run_at ASC LIMIT 20",
+             FROM agent_automations
+             WHERE status = 'active'
+               AND (
+                 (schedule_kind IN ('interval', 'once') AND next_run_at IS NOT NULL AND next_run_at <= ?)
+                 OR (schedule_kind = 'conditional' AND condition_expr IS NOT NULL)
+               )
+             ORDER BY COALESCE(next_run_at, ?) ASC LIMIT 20",
         )
+        .bind(now)
         .bind(now)
         .fetch_all(pool)
         .await
@@ -607,6 +796,21 @@ pub(crate) async fn claim_and_queue_due_automations(
             report.skipped += 1;
             report.errors.push(format!("{}: {reason}", item.name));
             continue;
+        }
+
+        if item.schedule_kind == "conditional" {
+            match evaluate_automation_condition(pool, &item, now).await {
+                Ok((true, _reason)) => {}
+                Ok((false, _reason)) => {
+                    report.skipped += 1;
+                    continue;
+                }
+                Err(error) => {
+                    report.skipped += 1;
+                    report.errors.push(format!("{}: {error}", item.name));
+                    continue;
+                }
+            }
         }
 
         let task_id = Uuid::new_v4().to_string();
@@ -1558,6 +1762,18 @@ mod tests {
         cond_empty.interval_seconds = 0;
         assert!(validate_schedule_and_budgets(&cond_empty).is_err());
 
+        let mut cond_bad = sample_input();
+        cond_bad.schedule_kind = "conditional".into();
+        cond_bad.interval_seconds = 0;
+        cond_bad.condition_expr = Some("file_exists:../secret.txt".into());
+        assert!(validate_schedule_and_budgets(&cond_bad).is_err());
+
+        let mut cond_ok = sample_input();
+        cond_ok.schedule_kind = "conditional".into();
+        cond_ok.interval_seconds = 0;
+        cond_ok.condition_expr = Some("memory_key_exists:deploy-ready".into());
+        assert!(validate_schedule_and_budgets(&cond_ok).is_ok());
+
         let mut neg_budget = sample_input();
         neg_budget.max_tokens = -1;
         assert!(validate_schedule_and_budgets(&neg_budget).is_err());
@@ -1756,5 +1972,49 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(status, "interrupted");
+    }
+
+    #[tokio::test]
+    async fn conditional_automation_evaluates_real_state_and_enforces_cooldown() {
+        let pool = setup_test_pool().await;
+        let now = now_ms();
+        sqlx::query(
+            "INSERT INTO agent_automations (
+                id, project_id, name, goal, schedule_kind, interval_seconds, condition_expr, next_run_at,
+                status, provider, account_id, model, max_actions, max_duration_ms, max_tokens, max_cost_microusd,
+                run_count, created_at, updated_at
+             ) VALUES ('auto-c', 'proj-a', 'Cond trigger', 'Run when key exists', 'conditional', 0, 'memory_key_exists:ready-flag', NULL, 'active', 'openai', 'default', 'gpt-4.1', 10, 0, 0, 0, 0, ?, ?)",
+        )
+        .bind(now)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        // Condition false -> skipped, zero runs queued.
+        let (r_false, q_false) = claim_and_queue_due_automations(&pool, None).await.unwrap();
+        assert_eq!(r_false.triggered, 0);
+        assert!(q_false.is_empty());
+
+        // Set matching memory with valid SHA-256 -> condition true -> queued!
+        sqlx::query(
+            "INSERT INTO agent_task_memory (id, project_id, memory_key, summary_text, content_hash, created_at, updated_at)
+             VALUES ('m-cond', 'proj-a', 'ready-flag', 'yes', ?, ?, ?)",
+        )
+        .bind(sha256_hex("yes"))
+        .bind(now)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let (r_true, q_true) = claim_and_queue_due_automations(&pool, None).await.unwrap();
+        assert_eq!(r_true.triggered, 1);
+        assert_eq!(q_true.len(), 1);
+
+        // Immediately re-evaluating must skip due to 60s cooldown.
+        let (r_cool, q_cool) = claim_and_queue_due_automations(&pool, None).await.unwrap();
+        assert_eq!(r_cool.triggered, 0);
+        assert!(q_cool.is_empty());
     }
 }
