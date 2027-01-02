@@ -10,12 +10,13 @@
 - Key P9 modules added/updated:
   - `src-tauri/migrations/0022_p9_runtime_completion.sql` (`awaiting_approval` run status, retry metadata, plugin verification columns)
   - `src-tauri/migrations/0023_browser_cdp_approvals.sql` (single-use approval journal for isolated CDP browser actions)
+  - `src-tauri/migrations/0024_plugin_runtime.sql` (`plugin_executions` audit journal for declarative plugin actions; schema v24)
   - `src-tauri/src/automation.rs` (30s background scheduler, real plan+run dispatch with cost-pricing lookup, conditional evaluator with 4 safe predicates + 60s cooldown, one-time completion sync, retry backoff, SHA-256-verified project-scoped `build_project_memory_context`)
   - `src-tauri/src/remote_mcp.rs` & `src-tauri/src/mcp.rs` (unified local+remote MCP Agent gateway, single-use server-side `approval_id` replacing boolean `approved: bool`)
-  - `src-tauri/src/browser_runtime.rs` (pure-Rust loopback WebSocket CDP runtime with fragmented frame reassembly, isolated Edge/Chrome profiles, denied downloads, DOM/console/network inspection, PNG screenshots, and approval-gated `click`/`fill`/`submit`/`eval_js`)
-  - `src-tauri/src/plugins.rs` (SHA-256 mismatch revocation, anti-escalation capability reset, and fail-closed `require_plugin_capability`)
+  - `src-tauri/src/browser_runtime.rs` & `src-tauri/src/agent.rs` (pure-Rust loopback WebSocket CDP runtime with fragmented frame reassembly, isolated Edge/Chrome profiles, denied downloads, DOM/console/network inspection, PNG screenshots, approval-gated `click`/`fill`/`submit`/`eval_js`, and Agent tool-calling via `browser_agent_tool_catalog()`: `browser.navigate`, `browser.inspect`, `browser.screenshot`, `browser.action`)
+  - `src-tauri/src/plugins.rs` (SHA-256 mismatch revocation, anti-escalation capability reset, fail-closed `require_plugin_capability`, and declarative capability-scoped action runtime `execute_plugin_declarative_action` / `list_plugin_executions`)
   - `src/lib/agentBudgets.ts` (single shared source of truth for Agent budgets across Chat, Tasks, and Automation)
-- Honest current limits: Autonomous Agent tool-calling into CDP browser actions and a sandboxed plugin code execution runtime are **not implemented yet**. Native Windows QEMU WHPX / Sandbox / NSIS+MSI acceptance remains pending on a Windows host with QEMU/WHPX/Sandbox/MSVC.
+- Honest current limits: Arbitrary native plugin code execution is intentionally **not implemented** (plugins run only bounded declarative actions with audit logs). Native Windows QEMU WHPX / Sandbox / NSIS+MSI acceptance remains pending on an elevated Windows host with QEMU/WHPX/Sandbox/MSVC.
 
 Before editing, run:
 ```powershell

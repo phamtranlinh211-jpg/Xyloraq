@@ -27,7 +27,11 @@
 1. `2b8f328` — `feat(p9.1,p9.2): add background automation scheduler and wire project-scoped task memory`
 2. `a1ef78b` — `feat(p9.3): unify remote MCP into Agent tool gateway with single-use approval IDs`
 3. `d11dfee` — `feat(p9.4-p9.6): honest browser capabilities, plugin hash/escalation guards, and unified agent budgets`
-4. Documentation commit (this commit) — `docs(p9.7): update task, plan, README, Claude handoff, and ANTIGRAVITY_REPORT`
+4. `a197aab` — `docs(p9.7): update task, plan, README, Claude handoff, and ANTIGRAVITY_REPORT`
+5. `e0369f0` / `7e6c97d` — CI workflow trigger on `feature/p9-runtime-completion` + `cargo fmt`
+6. `def03e7` — `feat(p9): resolve automation pricing, verify memory hashes, add run history and remote MCP loopback test`
+7. `c95b24b` — `feat(p9.1,p9.4,p9.5): conditional automation evaluator, isolated CDP browser runtime, and plugin capability gate`
+8. Schema v24 commit (this commit) — `feat(p9.4,p9.5): wire CDP browser tools into Agent and add declarative plugin runtime`
 
 *(Note: `acd0b39` on `feature/agent-file-operations` already contained the UI polish, Agent panel CSS, layout clipping fix, tooltip fix, regex fix, and smooth button animations.)*
 
@@ -86,19 +90,35 @@
 - **P9.5 Fail-Closed Plugin Capability Gate (`src-tauri/src/plugins.rs`):**
   - Added `require_plugin_capability` checking `trusted`, `enabled`, exact SHA-256 hash match (revoking trust on mismatch), and explicit capability membership. No arbitrary native code execution.
 
-### Prior CI Verified Green on `def03e7`
-- **`Quality checks`** (`53244422402`) → **SUCCESS**
-- **`Windows build`** (`53244422349`) → **SUCCESS**
+### Prior CI Verified Green on `c95b24b`
+- **`Quality checks`** (`53250750013`) → **SUCCESS**
+- **`Windows build`** (`53250750085`) → **SUCCESS**
 
-## 6. Local Host Blockers & Remaining Honest Future Work
+## 6. Final P9.4 & P9.5 Completion Batch (Agent CDP Tool-Calling + Declarative Plugin Runtime, Schema v24)
+
+- **P9.4 Agent CDP Browser Tool Integration (`src-tauri/src/browser_runtime.rs`, `src-tauri/src/agent.rs`):**
+  - Added `agent_start_or_navigate`, `agent_inspect`, `agent_screenshot`, and `agent_run_action` on `BrowserRuntimeState`.
+  - Exposed `browser_agent_tool_catalog()` (`browser.navigate`, `browser.inspect`, `browser.screenshot`, `browser.action` — all `requiresApproval: true`) inside `generate_agent_tool_proposal_inner`, placed outside `computer_agent_tool_catalog()` / `workspace_tool_catalog_for_permissions()` checker slices so existing Computer Control and Tool Calling contracts stay strict and unmodified.
+  - Failed `browser.action` calls are recorded as `unknown` to prevent unsafe automatic replay.
+- **P9.5 Capability-Scoped Declarative Plugin Runtime (`src-tauri/migrations/0024_plugin_runtime.sql`, `src-tauri/src/storage/mod.rs`, `src-tauri/src/plugins.rs`, `src-tauri/src/lib.rs`, `src/lib/tauriCommands.ts`, `src/components/RemoteExtensionsSection.tsx`):**
+  - Added `plugin_executions` audit journal (schema v24) and Tauri commands `execute_plugin_declarative_action` and `list_plugin_executions` supporting only safe declarative actions (`read_workspace_file`, `fetch_browser_snapshot`, `list_skill_assets`).
+  - Added SQLite unit test `declarative_plugin_runtime_enforces_capabilities_and_audits`.
+  - Added inline "Run action" runner and per-plugin execution audit history in `RemoteExtensionsSection.tsx`.
+  - Arbitrary native plugin code execution remains intentionally disabled.
+- **Local Verification (Schema v24 batch):**
+  - `cargo +stable fmt --manifest-path src-tauri/Cargo.toml -- --check` → **PASS**
+  - `npm run build` → **PASS**
+  - `npm run test:components` (`60/60`) → **PASS**
+  - `check:agent-computer-integration` / `test:agent-computer-integration` (28 unsafe fixtures rejected), `check:agent-tool-calling` / `test:agent-tool-calling` (44 unsafe fixtures rejected), `check:agent-evaluations`, `check:skill-reference-runtime`, `check:lockfiles`, `check:p7-ecosystem` / `test:p7-ecosystem` (8 rejected), `check:p8-automation` / `test:p8-automation` (5 rejected), `check:tool-gateway` / `test:tool-gateway` (22 rejected), `check:ui-consistency` / `test:ui-consistency` (317 rejected) → **ALL PASS**.
+
+## 7. Local Host Blockers & Remaining Honest Future Work
 
 ### Local Windows Host Capabilities Checked
 - `Microsoft Edge` & `Google Chrome` → **INSTALLED** (used for real CDP smoke test).
 - `MSVC Build Tools (link.exe)` → **NOT installed** (Rust compile/test/clippy/NSIS/MSI run on GitHub Actions CI).
 - `QEMU (qemu-system-x86_64.exe)` → **NOT installed**.
-- `Windows Sandbox` → **NOT installed/enabled**.
+- `Windows Sandbox` → **NOT installed/enabled** (shell is also non-elevated: `ADMIN = False`).
 
 ### Remaining Future Work
-1. **P9.4 Agent Tool Integration:** Expose isolated CDP browser inspect/screenshot/action proposals inside `agent.rs` tool calling (currently user/UI-driven via `ChatBrowserSection.tsx`).
-2. **P9.5 Sandboxed Plugin Code Runtime:** Safe isolated execution runtime for plugin code (registry + hash/capability gate only today).
-3. **P9.7 Native Windows Host Acceptance:** Clean-VM NSIS/MSI install/upgrade/uninstall, Windows Sandbox isolation, real QEMU WHPX guest screenshot/click/scroll/type/keypress with verified Windows host mouse/keyboard independence, and long-running soak/crash/restart tests.
+1. **P9.5 Arbitrary/Sandboxed Plugin Code Runtime (intentionally out of scope):** Safe isolated sandbox if third-party executable plugin code is ever desired (only declarative capability-scoped actions + audit journal are supported).
+2. **P9.7 Native Windows Host Acceptance:** Clean-VM NSIS/MSI install/upgrade/uninstall, Windows Sandbox isolation, real QEMU WHPX guest screenshot/click/scroll/type/keypress with verified Windows host mouse/keyboard independence, and long-running soak/crash/restart tests on an elevated Windows machine with QEMU/WHPX/Sandbox/MSVC.

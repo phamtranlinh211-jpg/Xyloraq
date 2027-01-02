@@ -1698,6 +1698,8 @@ pub fn run() {
             plugins::set_plugin_trust,
             plugins::verify_plugin_manifest_hash,
             plugins::update_plugin_capabilities,
+            plugins::execute_plugin_declarative_action,
+            plugins::list_plugin_executions,
             plugins::remove_plugin_manifest,
             automation::create_agent_automation,
             automation::list_agent_automations,

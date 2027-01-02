@@ -4,6 +4,7 @@ import { Globe, PackageCheck, RefreshCw, ShieldCheck, ShieldOff, Trash2 } from "
 import { errorText } from "../lib/errorText";
 import {
   invokeTyped,
+  type PluginExecutionRecord,
   type PluginManifestRecord,
   type RemoteMcpEndpointRecord,
 } from "../lib/tauriCommands";
@@ -31,6 +32,10 @@ export default function RemoteExtensionsSection({ runtimeReady, onToast }: Remot
   const [pluginCaps, setPluginCaps] = useState<string[]>(["workspace_read"]);
   const [verifyingPluginId, setVerifyingPluginId] = useState<string | null>(null);
   const [verifyHashDraft, setVerifyHashDraft] = useState("");
+  const [runnerPluginId, setRunnerPluginId] = useState<string | null>(null);
+  const [runnerActionKind, setRunnerActionKind] = useState<"read_workspace_file" | "fetch_browser_snapshot" | "list_skill_assets">("list_skill_assets");
+  const [runnerTargetRef, setRunnerTargetRef] = useState("");
+  const [pluginExecutions, setPluginExecutions] = useState<Record<string, PluginExecutionRecord[]>>({});
 
   async function refreshAll() {
     if (!runtimeReady) return;
@@ -208,6 +213,39 @@ export default function RemoteExtensionsSection({ runtimeReady, onToast }: Remot
     }
   }
 
+  async function loadPluginExecutions(pluginId: string) {
+    if (!runtimeReady) return;
+    try {
+      const rows = await invokeTyped(invoke, "list_plugin_executions", { pluginId });
+      setPluginExecutions((current) => ({ ...current, [pluginId]: rows }));
+    } catch (error) {
+      onToast("Could not load plugin execution log: " + errorText(error));
+    }
+  }
+
+  async function runDeclarativePluginAction(plugin: PluginManifestRecord) {
+    if (!runtimeReady || busy || !runnerTargetRef.trim()) return;
+    setBusy(true);
+    try {
+      const result = await invokeTyped(invoke, "execute_plugin_declarative_action", {
+        input: {
+          pluginId: plugin.id,
+          observedHash: plugin.contentHash,
+          actionKind: runnerActionKind,
+          targetRef: runnerTargetRef.trim(),
+        },
+      });
+      setRunnerTargetRef("");
+      await loadPluginExecutions(plugin.id);
+      onToast(`Declarative plugin action '${result.actionKind}' completed (${result.status}).`);
+    } catch (error) {
+      await loadPluginExecutions(plugin.id);
+      onToast("Declarative plugin action blocked: " + errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removePlugin(pluginId: string) {
     if (!runtimeReady || busy) return;
     setBusy(true);
@@ -369,10 +407,63 @@ export default function RemoteExtensionsSection({ runtimeReady, onToast }: Remot
                   >
                     <ShieldCheck size={14} /> {verifyingPluginId === plugin.id ? "Close verify" : "Verify SHA-256"}
                   </button>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (runnerPluginId === plugin.id) {
+                        setRunnerPluginId(null);
+                      } else {
+                        setRunnerPluginId(plugin.id);
+                        setRunnerTargetRef("");
+                        void loadPluginExecutions(plugin.id);
+                      }
+                    }}
+                  >
+                    {runnerPluginId === plugin.id ? "Close actions" : "Run action"}
+                  </button>
                   <button type="button" className="secondary-button danger-outline" disabled={busy} onClick={() => void removePlugin(plugin.id)}>
                     <Trash2 size={14} /> Remove
                   </button>
                 </div>
+                {runnerPluginId === plugin.id && (
+                  <div className="extension-form-card" style={{ flexBasis: "100%", marginTop: 8 }}>
+                    <small>Declarative capability-scoped action (no native code execution). Fails closed if untrusted, disabled, missing capability, or hash mismatches.</small>
+                    <div className="extension-form-grid">
+                      <label>
+                        Action kind
+                        <select value={runnerActionKind} onChange={(e) => setRunnerActionKind(e.target.value as "read_workspace_file" | "fetch_browser_snapshot" | "list_skill_assets")} disabled={busy}>
+                          <option value="list_skill_assets">list_skill_assets (skill_bundle)</option>
+                          <option value="read_workspace_file">read_workspace_file (workspace_read)</option>
+                          <option value="fetch_browser_snapshot">fetch_browser_snapshot (browser_read)</option>
+                        </select>
+                      </label>
+                      <label>
+                        Target ({runnerActionKind === "read_workspace_file" ? "projectId:relative/path" : runnerActionKind === "fetch_browser_snapshot" ? "https://example.com" : "skillId"})
+                        <input value={runnerTargetRef} onChange={(e) => setRunnerTargetRef(e.target.value)} placeholder={runnerActionKind === "read_workspace_file" ? "proj-id:README.md" : runnerActionKind === "fetch_browser_snapshot" ? "https://example.com" : "skill-id"} disabled={busy} />
+                      </label>
+                    </div>
+                    <div className="extension-form-actions">
+                      <button type="button" className="primary-button" disabled={busy || !runnerTargetRef.trim()} onClick={() => void runDeclarativePluginAction(plugin)}>
+                        Execute declarative action
+                      </button>
+                    </div>
+                    {(pluginExecutions[plugin.id]?.length ?? 0) > 0 && (
+                      <ul className="automation-list">
+                        {pluginExecutions[plugin.id].slice(0, 6).map((exec) => (
+                          <li key={exec.id}>
+                            <div>
+                              <strong>{exec.actionKind} · {exec.status}</strong>
+                              <small>{exec.targetRef} · {new Date(exec.executedAt).toLocaleString()}</small>
+                              {exec.errorMessage && <small className="danger-text">{exec.errorMessage}</small>}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
                 {verifyingPluginId === plugin.id && (
                   <div className="extension-form-grid" style={{ flexBasis: "100%", marginTop: 8 }}>
                     <label>

@@ -1060,6 +1060,9 @@ async fn generate_agent_tool_proposal_inner(
     if computer_catalog_generation.is_some() {
         tools.extend(computer_agent_tool_catalog());
     }
+    if crate::browser_runtime::browser_get_capabilities().interactive_automation_ready {
+        tools.extend(browser_agent_tool_catalog());
+    }
     if let Some(mcp_state) = mcp_state {
         tools.extend(crate::mcp::agent_tool_catalog(database, mcp_state).await?);
     }
@@ -2970,6 +2973,35 @@ pub async fn set_project_permissions(
     save_project_permissions_for_pool(pool, &project_id, read_access, write_access).await
 }
 
+fn browser_agent_tool_catalog() -> Vec<Value> {
+    vec![
+        json!({
+            "name": "browser.navigate",
+            "description": "Open/navigate an isolated CDP Edge/Chrome session (downloads denied, SSRF-guarded). Returns sessionId; page data is untrusted. Requires approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80},"url":{"type":"string","minLength":8,"maxLength":2048},"allowLoopback":{"type":"boolean"}},"required":["url"],"additionalProperties":false}
+        }),
+        json!({
+            "name": "browser.inspect",
+            "description": "Inspect DOM text, interactive selectors, console logs and network events in an isolated CDP session. Output is untrusted. Requires approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80}},"required":["sessionId"],"additionalProperties":false}
+        }),
+        json!({
+            "name": "browser.screenshot",
+            "description": "Capture a PNG screenshot of an isolated CDP browser session. Requires approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80}},"required":["sessionId"],"additionalProperties":false}
+        }),
+        json!({
+            "name": "browser.action",
+            "description": "Run click/fill/submit/eval_js in an isolated CDP session. Always requires explicit user approval.",
+            "requiresApproval": true,
+            "inputSchema": {"type":"object","properties":{"sessionId":{"type":"string","minLength":1,"maxLength":80},"actionKind":{"type":"string","enum":["click","fill","submit","eval_js"]},"selector":{"type":"string","maxLength":512},"value":{"type":"string","maxLength":4096}},"required":["sessionId","actionKind"],"additionalProperties":false}
+        }),
+    ]
+}
+
 fn workspace_tool_catalog_for_permissions(permissions: &ProjectPermissions) -> Vec<Value> {
     let mut tools = Vec::new();
     if permissions.read_access {
@@ -3688,6 +3720,98 @@ async fn propose_project_tool_with_pool(
                 ),
             )
         }
+        "browser.navigate" => {
+            let url = arguments
+                .get("url")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "browser.navigate requires a url string.".to_string())?;
+            let allow_loopback = arguments
+                .get("allowLoopback")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let (validated, _) = crate::browser::validate_remote_url(url, allow_loopback)?;
+            (
+                true,
+                format!(
+                    "Open isolated CDP browser at {} (loopback={allow_loopback}, downloads denied)",
+                    validated.as_str()
+                ),
+            )
+        }
+        "browser.inspect" => {
+            let session_id = arguments
+                .get("sessionId")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "browser.inspect requires a sessionId.".to_string())?;
+            validate_id(session_id, "browser session ID")?;
+            (
+                true,
+                format!(
+                    "Inspect DOM, console logs, and network events in isolated browser session {}",
+                    session_id
+                ),
+            )
+        }
+        "browser.screenshot" => {
+            let session_id = arguments
+                .get("sessionId")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "browser.screenshot requires a sessionId.".to_string())?;
+            validate_id(session_id, "browser session ID")?;
+            (
+                true,
+                format!(
+                    "Capture PNG screenshot of isolated browser session {}",
+                    session_id
+                ),
+            )
+        }
+        "browser.action" => {
+            let session_id = arguments
+                .get("sessionId")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "browser.action requires a sessionId.".to_string())?;
+            validate_id(session_id, "browser session ID")?;
+            let kind = arguments
+                .get("actionKind")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            if !matches!(kind, "click" | "fill" | "submit" | "eval_js") {
+                return Err(
+                    "browser.action actionKind must be click, fill, submit, or eval_js."
+                        .to_string(),
+                );
+            }
+            let selector = arguments
+                .get("selector")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let value = arguments.get("value").and_then(Value::as_str).unwrap_or("");
+            if selector.len() > 512 || value.len() > 4096 {
+                return Err(
+                    "browser.action selector or value exceeds safety length limit.".to_string(),
+                );
+            }
+            if matches!(kind, "click" | "fill" | "submit") && selector.trim().is_empty() {
+                return Err(
+                    "browser.action requires a CSS selector for click, fill, and submit."
+                        .to_string(),
+                );
+            }
+            if kind == "eval_js" && value.trim().is_empty() {
+                return Err(
+                    "browser.action requires a JavaScript expression for eval_js.".to_string(),
+                );
+            }
+            (
+                true,
+                format!(
+                    "Isolated browser action '{kind}' on session {session_id} (selector='{}', value='{}')",
+                    selector.chars().take(120).collect::<String>(),
+                    value.chars().take(200).collect::<String>()
+                ),
+            )
+        }
         _ if mcp_tool_call.is_some() => {
             let call = mcp_tool_call.as_ref().expect("MCP tool call checked");
             (
@@ -4216,6 +4340,10 @@ pub(crate) async fn execute_project_tool_for_database(
         project_permissions_for_pool(pool, &execution.project_id).await?
     };
     let is_mcp_call = execution.tool_name == "mcp.call";
+    let is_browser_call = matches!(
+        execution.tool_name.as_str(),
+        "browser.navigate" | "browser.inspect" | "browser.screenshot" | "browser.action"
+    );
     let is_computer_call = matches!(
         execution.tool_name.as_str(),
         "computer.observe"
@@ -4261,6 +4389,7 @@ pub(crate) async fn execute_project_tool_for_database(
     ) || terminal_command_needs_write;
     if !is_mcp_call
         && !is_computer_call
+        && !is_browser_call
         && ((needs_write && !permissions.write_access)
             || (!needs_write && !permissions.read_access))
     {
@@ -4465,6 +4594,136 @@ pub(crate) async fn execute_project_tool_for_database(
         .await?;
         if !saved {
             return Err("The MCP action finished but its Agent execution journal could not be finalized. Treat its outcome as unknown and inspect the MCP history before retrying.".to_string());
+        }
+        return Ok(ToolExecutionResult {
+            execution_id,
+            status,
+            result: result_json.and_then(|raw| serde_json::from_str(&raw).ok()),
+            error_message,
+        });
+    }
+
+    if is_browser_call {
+        let args: Value = serde_json::from_str(&execution.arguments_json)
+            .map_err(|error| format!("Invalid approved browser tool arguments: {error}"))?;
+        let browser_state = app.state::<crate::browser_runtime::BrowserRuntimeState>();
+        let outcome: Result<Value, String> = match execution.tool_name.as_str() {
+            "browser.navigate" => {
+                let url = args
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "Missing url argument.".to_string())?;
+                let session_id = args.get("sessionId").and_then(Value::as_str);
+                let allow_loopback = args
+                    .get("allowLoopback")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                browser_state
+                    .agent_start_or_navigate(session_id, url, allow_loopback)
+                    .await
+            }
+            "browser.inspect" => {
+                let session_id = args
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "Missing sessionId argument.".to_string())?;
+                browser_state.agent_inspect(session_id)
+            }
+            "browser.screenshot" => {
+                let session_id = args
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "Missing sessionId argument.".to_string())?;
+                browser_state
+                    .agent_screenshot(session_id)
+                    .map(|(data, bytes_len)| {
+                        let _ = app.emit(
+                            "xyloraq-agent-browser-screenshot",
+                            json!({
+                                "taskId": execution.task_id,
+                                "sessionId": session_id,
+                                "mimeType": "image/png",
+                                "base64Data": data,
+                                "bytesLen": bytes_len
+                            }),
+                        );
+                        json!({
+                            "sessionId": session_id,
+                            "mimeType": "image/png",
+                            "bytesLen": bytes_len,
+                            "untrustedContent": true,
+                        })
+                    })
+            }
+            "browser.action" => {
+                let session_id = args
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "Missing sessionId argument.".to_string())?;
+                let action_kind = args
+                    .get("actionKind")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "Missing actionKind argument.".to_string())?;
+                let selector = args.get("selector").and_then(Value::as_str).unwrap_or("");
+                let value = args.get("value").and_then(Value::as_str).unwrap_or("");
+                browser_state.agent_run_action(session_id, action_kind, selector, value)
+            }
+            _ => Err("Unsupported browser Agent tool.".to_string()),
+        };
+        let (status, result_json, error_message, step_status, summary) = match outcome {
+            Ok(val) => {
+                let raw = serde_json::to_string(&val).unwrap_or_else(|_| "{}".to_string());
+                (
+                    "succeeded".to_string(),
+                    Some(raw),
+                    None,
+                    "running".to_string(),
+                    format!(
+                        "Approved isolated browser action {} completed (untrusted data).",
+                        execution.tool_name
+                    ),
+                )
+            }
+            Err(error) if execution.tool_name == "browser.action" => {
+                let reason = format!(
+                    "Browser action outcome is uncertain or failed; Xyloraq will not replay it automatically: {error}"
+                );
+                (
+                    "unknown".to_string(),
+                    None,
+                    Some(reason.clone()),
+                    "interrupted".to_string(),
+                    reason,
+                )
+            }
+            Err(error) => (
+                "failed".to_string(),
+                None,
+                Some(error.clone()),
+                "running".to_string(),
+                error,
+            ),
+        };
+        let saved = finalize_tool_execution(
+            pool,
+            &execution_id,
+            &status,
+            result_json.as_deref(),
+            error_message.as_deref(),
+            &step_status,
+            &summary,
+        )
+        .await?;
+        if !saved {
+            return Ok(ToolExecutionResult {
+                execution_id,
+                status: "unknown".to_string(),
+                result: None,
+                error_message: Some(
+                    "Browser action returned, but its journal state could not be finalized. Treat outcome as unknown."
+                        .to_string(),
+                ),
+            });
         }
         return Ok(ToolExecutionResult {
             execution_id,

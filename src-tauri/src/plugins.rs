@@ -549,6 +549,301 @@ pub(crate) async fn require_plugin_capability(
     Ok(())
 }
 
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginExecutionRecord {
+    pub id: String,
+    pub plugin_id: String,
+    pub action_kind: String,
+    pub target_ref: String,
+    pub status: String,
+    pub result_json: Option<String>,
+    pub error_message: Option<String>,
+    pub executed_at: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExecutePluginActionInput {
+    pub plugin_id: String,
+    pub observed_hash: String,
+    pub action_kind: String,
+    pub target_ref: String,
+}
+
+fn required_capability_for_action(action_kind: &str) -> Result<&'static str, String> {
+    match action_kind {
+        "read_workspace_file" => Ok("workspace_read"),
+        "fetch_browser_snapshot" => Ok("browser_read"),
+        "list_skill_assets" => Ok("skill_bundle"),
+        _ => Err(format!(
+            "Unsupported declarative plugin action '{action_kind}'. Arbitrary native code execution is disabled."
+        )),
+    }
+}
+
+async fn record_plugin_execution(
+    pool: &sqlx::SqlitePool,
+    plugin_id: &str,
+    action_kind: &str,
+    target_ref: &str,
+    status: &str,
+    result_json: Option<&str>,
+    error_message: Option<&str>,
+) -> Result<PluginExecutionRecord, String> {
+    let id = Uuid::new_v4().to_string();
+    let now = now_ms();
+    let bounded_target: String = target_ref.chars().take(2048).collect();
+    let bounded_err = error_message.map(|e| e.chars().take(1000).collect::<String>());
+    sqlx::query(
+        "INSERT INTO plugin_executions (id, plugin_id, action_kind, target_ref, status, result_json, error_message, executed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(&id)
+    .bind(plugin_id.trim())
+    .bind(action_kind)
+    .bind(&bounded_target)
+    .bind(status)
+    .bind(result_json)
+    .bind(&bounded_err)
+    .bind(now)
+    .execute(pool)
+    .await
+    .map_err(|error| format!("Could not record plugin execution journal: {error}"))?;
+    Ok(PluginExecutionRecord {
+        id,
+        plugin_id: plugin_id.trim().to_string(),
+        action_kind: action_kind.to_string(),
+        target_ref: bounded_target,
+        status: status.to_string(),
+        result_json: result_json.map(ToOwned::to_owned),
+        error_message: bounded_err,
+        executed_at: now,
+    })
+}
+
+async fn execute_plugin_declarative_action_pool(
+    pool: &sqlx::SqlitePool,
+    input: ExecutePluginActionInput,
+) -> Result<PluginExecutionRecord, String> {
+    let action_kind = input.action_kind.trim();
+    let target_ref = input.target_ref.trim();
+    let required_cap = required_capability_for_action(action_kind)?;
+    if let Err(reason) =
+        require_plugin_capability(pool, &input.plugin_id, required_cap, &input.observed_hash).await
+    {
+        let _ = record_plugin_execution(
+            pool,
+            &input.plugin_id,
+            action_kind,
+            target_ref,
+            "denied",
+            None,
+            Some(&reason),
+        )
+        .await;
+        return Err(reason);
+    }
+
+    let action_result: Result<String, String> = match action_kind {
+        "list_skill_assets" => {
+            let rows = sqlx::query_as::<_, SkillAssetRecord>(
+                "SELECT id, skill_id, relative_path, asset_kind, size_bytes, content_hash, provenance, discovered_at
+                 FROM skill_assets WHERE skill_id = ? ORDER BY relative_path ASC LIMIT 32",
+            )
+            .bind(target_ref)
+            .fetch_all(pool)
+            .await
+            .map_err(|error| format!("Could not read Skill assets: {error}"))?;
+            serde_json::to_string(&rows)
+                .map_err(|error| format!("Could not serialize Skill assets: {error}"))
+        }
+        "read_workspace_file" => {
+            let Some((project_id, rel_path)) = target_ref.split_once(':') else {
+                return Err(
+                    "read_workspace_file target must use format '<project_id>:<relative_path>'."
+                        .to_string(),
+                );
+            };
+            let perm: Option<(String, i64)> = sqlx::query_as(
+                "SELECT p.root_path, COALESCE(pp.read_access, 0)
+                 FROM projects p
+                 LEFT JOIN project_permissions pp ON pp.project_id = p.id
+                 WHERE p.id = ?",
+            )
+            .bind(project_id.trim())
+            .fetch_optional(pool)
+            .await
+            .map_err(|error| format!("Could not verify project read permission: {error}"))?;
+            let Some((root_path, read_access)) = perm else {
+                let err = "Target project was not found.".to_string();
+                let _ = record_plugin_execution(
+                    pool,
+                    &input.plugin_id,
+                    action_kind,
+                    target_ref,
+                    "denied",
+                    None,
+                    Some(&err),
+                )
+                .await;
+                return Err(err);
+            };
+            if read_access != 1 {
+                let err =
+                    "Project read permission is not enabled; declarative plugin action denied."
+                        .to_string();
+                let _ = record_plugin_execution(
+                    pool,
+                    &input.plugin_id,
+                    action_kind,
+                    target_ref,
+                    "denied",
+                    None,
+                    Some(&err),
+                )
+                .await;
+                return Err(err);
+            }
+            let rel = Path::new(rel_path.trim());
+            if rel.is_absolute() || rel.components().any(|c| !matches!(c, Component::Normal(_))) {
+                let err = "Path traversal or absolute paths are blocked.".to_string();
+                let _ = record_plugin_execution(
+                    pool,
+                    &input.plugin_id,
+                    action_kind,
+                    target_ref,
+                    "denied",
+                    None,
+                    Some(&err),
+                )
+                .await;
+                return Err(err);
+            }
+            let base = Path::new(&root_path)
+                .canonicalize()
+                .map_err(|error| format!("Could not resolve project root: {error}"))?;
+            let target = base.join(rel);
+            let meta = fs::symlink_metadata(&target)
+                .map_err(|error| format!("Could not inspect target file: {error}"))?;
+            if meta.file_type().is_symlink() || !meta.is_file() || meta.len() > MAX_ASSET_FILE_BYTES
+            {
+                return Err(
+                    "Target must be a regular non-symlink file no larger than 64 KiB.".to_string(),
+                );
+            }
+            let canonical_target = target
+                .canonicalize()
+                .map_err(|error| format!("Could not resolve target file: {error}"))?;
+            if !canonical_target.starts_with(&base) {
+                return Err("Target resolves outside the project root.".to_string());
+            }
+            let mut bytes = Vec::new();
+            fs::File::open(&canonical_target)
+                .map_err(|error| format!("Could not open target file: {error}"))?
+                .take(MAX_ASSET_FILE_BYTES + 1)
+                .read_to_end(&mut bytes)
+                .map_err(|error| format!("Could not read target file: {error}"))?;
+            let hash = sha256_hex(&bytes);
+            let content = String::from_utf8_lossy(&bytes).into_owned();
+            serde_json::to_string(&serde_json::json!({
+                "relativePath": rel_path.trim(),
+                "sizeBytes": bytes.len(),
+                "sha256": hash,
+                "content": content,
+                "untrustedData": true,
+            }))
+            .map_err(|error| format!("Could not encode file result: {error}"))
+        }
+        "fetch_browser_snapshot" => {
+            let (url, origin) = crate::browser::validate_remote_url(target_ref, false)?;
+            let client = crate::browser::build_pinned_http_client(
+                &url,
+                false,
+                std::time::Duration::from_secs(10),
+                "Xyloraq-DeclarativePlugin/1.0",
+            )
+            .await?;
+            let resp = client
+                .get(url.clone())
+                .send()
+                .await
+                .map_err(|error| format!("Plugin HTTP snapshot failed: {error}"))?;
+            if resp.status().is_redirection() {
+                return Err("Plugin HTTP snapshot refused redirect.".to_string());
+            }
+            let status_code = resp.status().as_u16();
+            let bytes =
+                crate::browser::read_body_bounded(resp, 128 * 1024, "Plugin snapshot").await?;
+            let excerpt: String = String::from_utf8_lossy(&bytes).chars().take(4000).collect();
+            serde_json::to_string(&serde_json::json!({
+                "url": url.as_str(),
+                "origin": origin,
+                "statusCode": status_code,
+                "bytes": bytes.len(),
+                "sha256": sha256_hex(&bytes),
+                "excerpt": excerpt,
+                "untrustedData": true,
+            }))
+            .map_err(|error| format!("Could not encode snapshot result: {error}"))
+        }
+        _ => Err("Unsupported declarative plugin action.".to_string()),
+    };
+
+    match action_result {
+        Ok(json) => {
+            record_plugin_execution(
+                pool,
+                &input.plugin_id,
+                action_kind,
+                target_ref,
+                "succeeded",
+                Some(&json),
+                None,
+            )
+            .await
+        }
+        Err(error) => {
+            let _ = record_plugin_execution(
+                pool,
+                &input.plugin_id,
+                action_kind,
+                target_ref,
+                "failed",
+                None,
+                Some(&error),
+            )
+            .await;
+            Err(error)
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn execute_plugin_declarative_action(
+    database: State<'_, DatabaseState>,
+    input: ExecutePluginActionInput,
+) -> Result<PluginExecutionRecord, String> {
+    let pool = database.pool().await?;
+    execute_plugin_declarative_action_pool(pool, input).await
+}
+
+#[tauri::command]
+pub async fn list_plugin_executions(
+    database: State<'_, DatabaseState>,
+    plugin_id: String,
+) -> Result<Vec<PluginExecutionRecord>, String> {
+    let pool = database.pool().await?;
+    sqlx::query_as::<_, PluginExecutionRecord>(
+        "SELECT id, plugin_id, action_kind, target_ref, status, result_json, error_message, executed_at
+         FROM plugin_executions WHERE plugin_id = ? ORDER BY executed_at DESC LIMIT 30",
+    )
+    .bind(plugin_id.trim())
+    .fetch_all(pool)
+    .await
+    .map_err(|error| format!("Could not list plugin executions: {error}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -653,5 +948,60 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+
+    #[tokio::test]
+    async fn declarative_plugin_runtime_enforces_capabilities_and_audits() {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+        let good_hash = "c".repeat(64);
+        let now = now_ms();
+        sqlx::query(
+            "INSERT INTO plugin_manifests (id, name, version, source_kind, source_origin, content_hash, capabilities_json, trusted, enabled, installed_at, updated_at)
+             VALUES ('p-run', 'assets-reader', '1.0.0', 'local_manifest', 'local', ?, '[\"skill_bundle\"]', 1, 1, ?, ?)",
+        )
+        .bind(&good_hash)
+        .bind(now)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        // Missing capability -> denied & audited.
+        let denied = execute_plugin_declarative_action_pool(
+            &pool,
+            ExecutePluginActionInput {
+                plugin_id: "p-run".into(),
+                observed_hash: good_hash.clone(),
+                action_kind: "fetch_browser_snapshot".into(),
+                target_ref: "https://example.com".into(),
+            },
+        )
+        .await;
+        assert!(denied.is_err());
+
+        // Allowed declarative action -> succeeded & audited.
+        let ok = execute_plugin_declarative_action_pool(
+            &pool,
+            ExecutePluginActionInput {
+                plugin_id: "p-run".into(),
+                observed_hash: good_hash.clone(),
+                action_kind: "list_skill_assets".into(),
+                target_ref: "skill-missing".into(),
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(ok.status, "succeeded");
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM plugin_executions WHERE plugin_id = 'p-run'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(count, 2);
     }
 }

@@ -418,6 +418,229 @@ impl BrowserRuntimeState {
             guard.clear();
         }
     }
+
+    pub(crate) async fn agent_start_or_navigate(
+        &self,
+        session_id: Option<&str>,
+        url: &str,
+        allow_loopback: bool,
+    ) -> Result<Value, String> {
+        let (validated_url, origin) = validate_remote_url(url, allow_loopback)?;
+        if let Some(existing_id) = session_id.map(str::trim).filter(|s| !s.is_empty()) {
+            let mut guard = self
+                .sessions
+                .lock()
+                .map_err(|_| "Browser runtime registry unavailable.".to_string())?;
+            if let Some(session) = guard.get_mut(existing_id) {
+                session
+                    .ws
+                    .call("Page.navigate", json!({ "url": validated_url.as_str() }))?;
+                session.current_url = validated_url.to_string();
+                session.origin = origin.clone();
+                session.allow_loopback = allow_loopback;
+                std::thread::sleep(Duration::from_millis(450));
+                let title =
+                    eval_string_expression(&mut session.ws, "document.title || '(untitled)'")
+                        .ok()
+                        .and_then(|v| v.as_str().map(ToOwned::to_owned))
+                        .unwrap_or_else(|| "(untitled)".to_string());
+                return Ok(json!({
+                    "sessionId": existing_id,
+                    "url": validated_url.as_str(),
+                    "origin": origin,
+                    "title": title,
+                    "untrustedContent": true,
+                }));
+            }
+        }
+        let (browser_name, executable) = find_chromium_binary().ok_or_else(|| {
+            "No Microsoft Edge or Google Chrome binary was found for isolated CDP automation."
+                .to_string()
+        })?;
+        let port = reserve_loopback_port()?;
+        let new_session_id = Uuid::new_v4().to_string();
+        let profile_dir = std::env::temp_dir().join(format!("xyloraq-cdp-{new_session_id}"));
+        fs::create_dir_all(&profile_dir)
+            .map_err(|error| format!("Could not create isolated browser profile dir: {error}"))?;
+        let mut cmd = Command::new(&executable);
+        cmd.arg("--remote-debugging-address=127.0.0.1")
+            .arg(format!("--remote-debugging-port={port}"))
+            .arg(format!("--user-data-dir={}", profile_dir.display()))
+            .arg("--no-first-run")
+            .arg("--no-default-browser-check")
+            .arg("--disable-extensions")
+            .arg("--disable-background-networking")
+            .arg("--disable-sync")
+            .arg("--disable-component-update")
+            .arg("--window-size=1280,800")
+            .arg("--headless=new")
+            .arg("about:blank")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let mut child = cmd
+            .spawn()
+            .map_err(|error| format!("Could not launch isolated {browser_name}: {error}"))?;
+        let ws_path = match discover_page_ws_path(port).await {
+            Ok(path) => path,
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = fs::remove_dir_all(&profile_dir);
+                return Err(error);
+            }
+        };
+        let mut ws = match CdpWsClient::connect_loopback(port, &ws_path) {
+            Ok(client) => client,
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = fs::remove_dir_all(&profile_dir);
+                return Err(error);
+            }
+        };
+        let _ = ws.call("Page.enable", json!({}));
+        let _ = ws.call("Runtime.enable", json!({}));
+        let _ = ws.call("Network.enable", json!({}));
+        let _ = ws.call("Log.enable", json!({}));
+        let _ = ws.call("Browser.setDownloadBehavior", json!({ "behavior": "deny" }));
+        ws.call("Page.navigate", json!({ "url": validated_url.as_str() }))?;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let title = eval_string_expression(&mut ws, "document.title || '(untitled)'")
+            .ok()
+            .and_then(|v| v.as_str().map(ToOwned::to_owned))
+            .unwrap_or_else(|| "(untitled)".to_string());
+        let session = ManagedCdpSession {
+            browser_name: browser_name.to_string(),
+            headless: true,
+            persist_profile: false,
+            allow_loopback,
+            profile_dir,
+            current_url: validated_url.to_string(),
+            origin: origin.clone(),
+            child,
+            ws,
+        };
+        self.sessions
+            .lock()
+            .map_err(|_| "Browser runtime registry unavailable.".to_string())?
+            .insert(new_session_id.clone(), session);
+        Ok(json!({
+            "sessionId": new_session_id,
+            "browserName": browser_name,
+            "url": validated_url.as_str(),
+            "origin": origin,
+            "title": title,
+            "downloadsDenied": true,
+            "untrustedContent": true,
+        }))
+    }
+
+    pub(crate) fn agent_inspect(&self, session_id: &str) -> Result<Value, String> {
+        let mut guard = self
+            .sessions
+            .lock()
+            .map_err(|_| "Browser runtime registry unavailable.".to_string())?;
+        let session = guard
+            .get_mut(session_id.trim())
+            .ok_or_else(|| "Isolated browser session was not found.".to_string())?;
+        let val = eval_string_expression(&mut session.ws, &build_inspection_script())?;
+        let url = val
+            .get("url")
+            .and_then(Value::as_str)
+            .unwrap_or(&session.current_url)
+            .to_string();
+        let title = val
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or("(untitled)")
+            .to_string();
+        let text_excerpt: String = val
+            .get("text")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .chars()
+            .take(4000)
+            .collect();
+        let elements: Vec<Value> = val
+            .get("elements")
+            .and_then(Value::as_array)
+            .map(|arr| arr.iter().take(25).cloned().collect())
+            .unwrap_or_default();
+        let console_logs: Vec<String> = session
+            .ws
+            .console_logs
+            .iter()
+            .rev()
+            .take(15)
+            .cloned()
+            .collect();
+        let network_events: Vec<String> = session
+            .ws
+            .network_events
+            .iter()
+            .rev()
+            .take(15)
+            .cloned()
+            .collect();
+        Ok(json!({
+            "sessionId": session_id.trim(),
+            "url": url,
+            "title": title,
+            "textExcerpt": text_excerpt,
+            "elements": elements,
+            "consoleLogs": console_logs,
+            "networkEvents": network_events,
+            "untrustedContent": true,
+        }))
+    }
+
+    pub(crate) fn agent_screenshot(&self, session_id: &str) -> Result<(String, usize), String> {
+        let mut guard = self
+            .sessions
+            .lock()
+            .map_err(|_| "Browser runtime registry unavailable.".to_string())?;
+        let session = guard
+            .get_mut(session_id.trim())
+            .ok_or_else(|| "Isolated browser session was not found.".to_string())?;
+        let res = session
+            .ws
+            .call("Page.captureScreenshot", json!({ "format": "png" }))?;
+        let data = res
+            .get("data")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "Browser screenshot returned no PNG data.".to_string())?
+            .to_string();
+        let bytes_len = data.len();
+        if bytes_len > MAX_WS_FRAME_BYTES {
+            return Err("Screenshot exceeded the 8 MiB safety cap.".to_string());
+        }
+        Ok((data, bytes_len))
+    }
+
+    pub(crate) fn agent_run_action(
+        &self,
+        session_id: &str,
+        action_kind: &str,
+        selector: &str,
+        value: &str,
+    ) -> Result<Value, String> {
+        let script = build_action_script(action_kind, selector, value)?;
+        let mut guard = self
+            .sessions
+            .lock()
+            .map_err(|_| "Browser runtime registry unavailable.".to_string())?;
+        let session = guard
+            .get_mut(session_id.trim())
+            .ok_or_else(|| "Isolated browser session was not found.".to_string())?;
+        let output = eval_string_expression(&mut session.ws, &script)?;
+        Ok(json!({
+            "sessionId": session_id.trim(),
+            "actionKind": action_kind,
+            "output": output,
+            "untrustedContent": true,
+        }))
+    }
 }
 
 fn find_chromium_binary() -> Option<(&'static str, PathBuf)> {

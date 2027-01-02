@@ -290,6 +290,17 @@ export interface RemoteMcpEndpointRecord {
   updatedAt: number;
 }
 
+export interface PluginExecutionRecord {
+  id: string;
+  pluginId: string;
+  actionKind: "read_workspace_file" | "fetch_browser_snapshot" | "list_skill_assets";
+  targetRef: string;
+  status: "succeeded" | "failed" | "denied";
+  resultJson: string | null;
+  errorMessage: string | null;
+  executedAt: number;
+}
+
 export interface PluginManifestRecord {
   id: string;
   name: string;
@@ -572,6 +583,8 @@ export interface TauriCommandMap {
   set_plugin_trust: { args: { pluginId: string; trusted: boolean; enabled: boolean }; result: void };
   verify_plugin_manifest_hash: { args: { pluginId: string; observedHash: string }; result: boolean };
   update_plugin_capabilities: { args: { pluginId: string; capabilities: string[] }; result: void };
+  execute_plugin_declarative_action: { args: { input: { pluginId: string; observedHash: string; actionKind: "read_workspace_file" | "fetch_browser_snapshot" | "list_skill_assets"; targetRef: string } }; result: PluginExecutionRecord };
+  list_plugin_executions: { args: { pluginId: string }; result: PluginExecutionRecord[] };
   remove_plugin_manifest: { args: { pluginId: string }; result: void };
   create_agent_automation: {
     args: {
