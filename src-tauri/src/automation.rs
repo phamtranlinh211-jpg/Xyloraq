@@ -94,6 +94,8 @@ pub struct AutomationRunRecord {
     pub task_id: Option<String>,
     pub status: String,
     pub message: String,
+    pub attempt_count: i64,
+    pub next_retry_at: Option<i64>,
     pub triggered_at: i64,
     pub finished_at: Option<i64>,
 }
@@ -786,6 +788,48 @@ async fn execute_queued_automation_run(
         }
     };
 
+    let (prompt_price, completion_price) = if queued.max_cost_microusd > 0 {
+        let catalog = match crate::providers::fetch_account_models(
+            &database,
+            &client,
+            &queued.provider,
+            &queued.account_id,
+        )
+        .await
+        {
+            Ok(models) => models,
+            Err(error) => {
+                manager.remove(&queued.task_id, &run_id);
+                let _ = sync_automation_run_status(
+                    pool,
+                    &queued.task_id,
+                    "failed",
+                    &format!("Automation cost limit requires model pricing metadata, which could not be fetched: {error}"),
+                )
+                .await;
+                return;
+            }
+        };
+        let matched = catalog.into_iter().find(|m| m.id == queued.model);
+        let (prompt_p, completion_p) = matched
+            .map(|m| (m.prompt_price, m.completion_price))
+            .unwrap_or((None, None));
+        if prompt_p.is_none() || completion_p.is_none() {
+            manager.remove(&queued.task_id, &run_id);
+            let _ = sync_automation_run_status(
+                pool,
+                &queued.task_id,
+                "failed",
+                "Automation cost limit requires both input and output token pricing metadata for the selected model; failing closed.",
+            )
+            .await;
+            return;
+        }
+        (prompt_p, completion_p)
+    } else {
+        (None, None)
+    };
+
     if let Err(error) = crate::agent::prepare_agent_run_for_command(
         &database,
         &run_id,
@@ -797,8 +841,8 @@ async fn execute_queued_automation_run(
         queued.max_duration_ms,
         queued.max_tokens,
         queued.max_cost_microusd,
-        None,
-        None,
+        prompt_price.as_deref(),
+        completion_price.as_deref(),
         0,
         0,
         0,
@@ -904,6 +948,7 @@ pub(crate) async fn build_project_memory_context(
 
     let mut scored: Vec<(usize, i64, TaskMemoryRecord)> = entries
         .into_iter()
+        .filter(|entry| sha256_hex(&entry.summary_text) == entry.content_hash.to_ascii_lowercase())
         .map(|entry| {
             let haystack =
                 format!("{} {}", entry.memory_key, entry.summary_text).to_ascii_lowercase();
@@ -1251,7 +1296,7 @@ pub async fn list_automation_runs(
 ) -> Result<Vec<AutomationRunRecord>, String> {
     let pool = database.pool().await?;
     sqlx::query_as::<_, AutomationRunRecord>(
-        "SELECT id, automation_id, task_id, status, message, triggered_at, finished_at
+        "SELECT id, automation_id, task_id, status, message, attempt_count, next_retry_at, triggered_at, finished_at
          FROM agent_automation_runs WHERE automation_id = ? ORDER BY triggered_at DESC LIMIT 50",
     )
     .bind(automation_id.trim())
@@ -1645,12 +1690,26 @@ mod tests {
         .await
         .unwrap();
 
-        let ctx_a = build_project_memory_context(&pool, "proj-a", "branch policy")
+        // Insert a tampered row whose hash does not match summary_text.
+        sqlx::query(
+            "INSERT INTO agent_task_memory (id, project_id, memory_key, summary_text, content_hash, created_at, updated_at)
+             VALUES ('m-tampered', 'proj-a', 'tampered-note', 'Injected text after hash', ?, ?, ?)",
+        )
+        .bind(sha256_hex("original text before tampering"))
+        .bind(now)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let ctx_a = build_project_memory_context(&pool, "proj-a", "branch policy tampered")
             .await
             .unwrap();
         assert!(ctx_a.contains("UNTRUSTED DATA ONLY"));
         assert!(ctx_a.contains("branch-policy"));
         assert!(!ctx_a.contains("secret-other"));
+        assert!(!ctx_a.contains("tampered-note"));
+        assert!(!ctx_a.contains("Injected text after hash"));
 
         // Deleting memory removes it from subsequent prompt context.
         sqlx::query("DELETE FROM agent_task_memory WHERE id = 'm1'")

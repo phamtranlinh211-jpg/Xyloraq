@@ -29,6 +29,8 @@ export default function RemoteExtensionsSection({ runtimeReady, onToast }: Remot
   const [pluginOrigin, setPluginOrigin] = useState("");
   const [pluginHash, setPluginHash] = useState("");
   const [pluginCaps, setPluginCaps] = useState<string[]>(["workspace_read"]);
+  const [verifyingPluginId, setVerifyingPluginId] = useState<string | null>(null);
+  const [verifyHashDraft, setVerifyHashDraft] = useState("");
 
   async function refreshAll() {
     if (!runtimeReady) return;
@@ -154,21 +156,53 @@ export default function RemoteExtensionsSection({ runtimeReady, onToast }: Remot
     }
   }
 
-  async function verifyPluginHash(pluginId: string, expectedHash: string) {
-    if (!runtimeReady || busy) return;
-    const observedHash = window.prompt(
-      "Enter the observed 64-character SHA-256 hex digest to verify this plugin manifest (mismatch immediately revokes trust and disables it):",
-      expectedHash,
-    );
-    if (!observedHash) return;
+  async function submitPluginHashVerification(pluginId: string) {
+    if (!runtimeReady || busy || verifyHashDraft.trim().length !== 64) return;
     setBusy(true);
     try {
-      await invokeTyped(invoke, "verify_plugin_manifest_hash", { pluginId, observedHash });
+      await invokeTyped(invoke, "verify_plugin_manifest_hash", {
+        pluginId,
+        observedHash: verifyHashDraft.trim(),
+      });
+      setVerifyingPluginId(null);
+      setVerifyHashDraft("");
       await refreshAll();
       onToast("Plugin SHA-256 digest verified successfully.");
     } catch (error) {
       await refreshAll();
       onToast(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleExistingPluginCap(plugin: PluginManifestRecord, cap: string) {
+    if (!runtimeReady || busy) return;
+    let currentCaps: string[] = [];
+    try {
+      const parsed = JSON.parse(plugin.capabilitiesJson);
+      if (Array.isArray(parsed)) currentCaps = parsed.filter((item): item is string => typeof item === "string");
+    } catch {
+      currentCaps = [];
+    }
+    const adding = !currentCaps.includes(cap);
+    const nextCaps = adding
+      ? [...currentCaps, cap]
+      : currentCaps.filter((item) => item !== cap);
+    setBusy(true);
+    try {
+      await invokeTyped(invoke, "update_plugin_capabilities", {
+        pluginId: plugin.id,
+        capabilities: nextCaps,
+      });
+      await refreshAll();
+      onToast(
+        adding
+          ? `Added capability '${cap}'. Trust was automatically revoked and the plugin disabled until re-reviewed.`
+          : `Revoked capability '${cap}' from '${plugin.name}'.`,
+      );
+    } catch (error) {
+      onToast("Could not update plugin capabilities: " + errorText(error));
     } finally {
       setBusy(false);
     }
@@ -281,12 +315,33 @@ export default function RemoteExtensionsSection({ runtimeReady, onToast }: Remot
         </div>
         {plugins.length > 0 && (
           <div className="mcp-server-list">
-            {plugins.map((plugin) => (
-              <div className="mcp-server-card" key={plugin.id}>
+            {plugins.map((plugin) => {
+              let grantedCaps: string[] = [];
+              try {
+                const parsed = JSON.parse(plugin.capabilitiesJson);
+                if (Array.isArray(parsed)) grantedCaps = parsed.filter((item): item is string => typeof item === "string");
+              } catch {
+                grantedCaps = [];
+              }
+              return (
+              <div className="mcp-server-card" key={plugin.id} style={{ flexWrap: "wrap" }}>
                 <div>
                   <strong>{plugin.name} v{plugin.version}</strong>
                   <small>{plugin.sourceKind} · {plugin.sourceOrigin}</small>
-                  <small>SHA-256: <code>{plugin.contentHash.slice(0, 16)}…</code> · Caps: <code>{plugin.capabilitiesJson}</code></small>
+                  <small>SHA-256: <code>{plugin.contentHash.slice(0, 16)}…</code> · Status: {plugin.trusted ? "trusted" : "untrusted"} / {plugin.enabled ? "enabled" : "disabled"}</small>
+                  <div className="extension-form-actions" style={{ marginTop: 6 }}>
+                    {["workspace_read", "browser_read", "mcp_tools", "skill_bundle"].map((cap) => (
+                      <label key={cap} className="extension-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={grantedCaps.includes(cap)}
+                          disabled={busy || !runtimeReady}
+                          onChange={() => void toggleExistingPluginCap(plugin, cap)}
+                        />
+                        <code>{cap}</code>
+                      </label>
+                    ))}
+                  </div>
                 </div>
                 <div className="extension-form-actions">
                   {!plugin.trusted ? (
@@ -298,15 +353,52 @@ export default function RemoteExtensionsSection({ runtimeReady, onToast }: Remot
                       <ShieldOff size={14} /> Revoke
                     </button>
                   )}
-                  <button type="button" className="secondary-button" disabled={busy} onClick={() => void verifyPluginHash(plugin.id, plugin.contentHash)}>
-                    <ShieldCheck size={14} /> Verify SHA-256
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (verifyingPluginId === plugin.id) {
+                        setVerifyingPluginId(null);
+                        setVerifyHashDraft("");
+                      } else {
+                        setVerifyingPluginId(plugin.id);
+                        setVerifyHashDraft(plugin.contentHash);
+                      }
+                    }}
+                  >
+                    <ShieldCheck size={14} /> {verifyingPluginId === plugin.id ? "Close verify" : "Verify SHA-256"}
                   </button>
                   <button type="button" className="secondary-button danger-outline" disabled={busy} onClick={() => void removePlugin(plugin.id)}>
                     <Trash2 size={14} /> Remove
                   </button>
                 </div>
+                {verifyingPluginId === plugin.id && (
+                  <div className="extension-form-grid" style={{ flexBasis: "100%", marginTop: 8 }}>
+                    <label>
+                      Observed SHA-256 hex digest (mismatch revokes trust &amp; disables)
+                      <input
+                        value={verifyHashDraft}
+                        onChange={(event) => setVerifyHashDraft(event.target.value)}
+                        placeholder="64-character hex SHA-256 digest"
+                        disabled={busy}
+                      />
+                    </label>
+                    <div className="extension-form-actions" style={{ alignSelf: "end" }}>
+                      <button
+                        type="button"
+                        className="primary-button"
+                        disabled={busy || verifyHashDraft.trim().length !== 64}
+                        onClick={() => void submitPluginHashVerification(plugin.id)}
+                      >
+                        Verify digest
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

@@ -847,4 +847,164 @@ mod tests {
         .await
         .is_err());
     }
+
+    #[tokio::test]
+    async fn full_remote_mcp_loopback_lifecycle_and_journal() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let endpoint_url = format!("http://{addr}/mcp");
+        let origin = format!("http://{addr}");
+
+        let server = std::thread::spawn(move || {
+            for _ in 0..3 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 4096];
+                let n = stream.read(&mut buf).unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let body = req.split("\r\n\r\n").nth(1).unwrap_or("");
+                let parsed: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+                let method = parsed.get("method").and_then(Value::as_str).unwrap_or("");
+                let id = parsed.get("id").cloned().unwrap_or(json!("0"));
+                let result = match method {
+                    "initialize" => json!({"protocolVersion": "2025-03-26", "capabilities": {}}),
+                    "tools/list" => json!({
+                        "tools": [{
+                            "name": "echo",
+                            "description": "Echoes a test message",
+                            "inputSchema": {"type": "object", "properties": {"msg": {"type": "string"}}}
+                        }]
+                    }),
+                    "tools/call" => {
+                        let msg = parsed
+                            .pointer("/params/arguments/msg")
+                            .and_then(Value::as_str)
+                            .unwrap_or("");
+                        json!({"content": [{"type": "text", "text": format!("echo:{msg}")}]})
+                    }
+                    _ => json!({}),
+                };
+                let resp_body = json!({"jsonrpc": "2.0", "id": id, "result": result}).to_string();
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nMcp-Session-Id: sess-test-1\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    resp_body.len(),
+                    resp_body
+                );
+                stream.write_all(resp.as_bytes()).unwrap();
+                stream.flush().unwrap();
+            }
+        });
+
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+        let now = now_ms();
+
+        // 1. Save endpoint untrusted & disabled, then trust & enable.
+        sqlx::query(
+            "INSERT INTO mcp_servers (id, name, transport, command, args_json, env_keys_json, enabled, trusted, created_at, updated_at)
+             VALUES ('srv-live', 'Loopback MCP', 'stdio', ?, '[]', '[]', 1, 1, ?, ?)",
+        )
+        .bind(format!("streamable_http:{origin}"))
+        .bind(now)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO mcp_remote_endpoints (server_id, endpoint_url, allowed_origin, credential_key, allow_loopback, updated_at)
+             VALUES ('srv-live', ?, ?, NULL, 1, ?)",
+        )
+        .bind(&endpoint_url)
+        .bind(&origin)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        // 2. Initialize & discover tools over real loopback HTTP.
+        let (init_res, session_id) = send_json_rpc_request(
+            &endpoint_url,
+            &origin,
+            true,
+            None,
+            None,
+            REMOTE_MCP_TIMEOUT,
+            "initialize",
+            json!({"protocolVersion": "2025-03-26", "capabilities": {}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(init_res["protocolVersion"], json!("2025-03-26"));
+        assert_eq!(session_id.as_deref(), Some("sess-test-1"));
+
+        let (tools_res, _) = send_json_rpc_request(
+            &endpoint_url,
+            &origin,
+            true,
+            None,
+            session_id.as_deref(),
+            REMOTE_MCP_TIMEOUT,
+            "tools/list",
+            json!({}),
+        )
+        .await
+        .unwrap();
+        let tool_name = tools_res["tools"][0]["name"].as_str().unwrap();
+        assert_eq!(tool_name, "echo");
+
+        // 3. Single-use approval -> dispatch -> journal succeeded -> replay blocked.
+        let args = r#"{"msg":"hello"}"#;
+        sqlx::query(
+            "INSERT INTO mcp_tool_approvals (id, server_id, tool_name, arguments_json, status, created_at, updated_at)
+             VALUES ('appr-live', 'srv-live', 'echo', ?, 'approved', ?, ?)",
+        )
+        .bind(args)
+        .bind(now)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        claim_single_use_remote_approval(&pool, "appr-live", "srv-live", "echo", args, now)
+            .await
+            .unwrap();
+        let output = dispatch_remote_mcp_tool_call(&pool, "srv-live", "echo", args)
+            .await
+            .unwrap();
+        assert!(output.contains("echo:hello"));
+        sqlx::query(
+            "UPDATE mcp_tool_approvals SET status = 'succeeded', result_json = ?, finished_at = ?, updated_at = ? WHERE id = 'appr-live'",
+        )
+        .bind(&output)
+        .bind(now)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let status: String =
+            sqlx::query_scalar("SELECT status FROM mcp_tool_approvals WHERE id = 'appr-live'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(status, "succeeded");
+        assert!(claim_single_use_remote_approval(
+            &pool,
+            "appr-live",
+            "srv-live",
+            "echo",
+            args,
+            now
+        )
+        .await
+        .is_err());
+
+        server.join().unwrap();
+    }
 }

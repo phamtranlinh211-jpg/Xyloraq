@@ -11,6 +11,7 @@ import {
   invokeTyped,
   type AgentAutomationRecord,
   type AgentInboxSnapshot,
+  type AutomationRunRecord,
   type BackgroundTaskOverviewItem,
   type TaskMemoryRecord,
 } from "../lib/tauriCommands";
@@ -43,6 +44,8 @@ export default function AutomationInboxPanel({
   const [overview, setOverview] = useState<BackgroundTaskOverviewItem[]>([]);
   const [inbox, setInbox] = useState<AgentInboxSnapshot>({ pendingApprovals: [], notifications: [] });
   const [automations, setAutomations] = useState<AgentAutomationRecord[]>([]);
+  const [runsByAutomation, setRunsByAutomation] = useState<Record<string, AutomationRunRecord[]>>({});
+  const [expandedRunsId, setExpandedRunsId] = useState<string | null>(null);
   const [memory, setMemory] = useState<TaskMemoryRecord[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -153,6 +156,21 @@ export default function AutomationInboxPanel({
       onToast("Could not trigger automation: " + errorText(error));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function toggleRunHistory(automationId: string) {
+    if (expandedRunsId === automationId) {
+      setExpandedRunsId(null);
+      return;
+    }
+    if (!runtimeReady) return;
+    setExpandedRunsId(automationId);
+    try {
+      const runs = await invokeTyped(invoke, "list_automation_runs", { automationId });
+      setRunsByAutomation((current) => ({ ...current, [automationId]: runs }));
+    } catch (error) {
+      onToast("Could not load automation run history: " + errorText(error));
     }
   }
 
@@ -350,8 +368,37 @@ export default function AutomationInboxPanel({
                   {["active", "paused"].includes(auto.status) && (
                     <button type="button" className="secondary-button danger-outline" disabled={busy} onClick={() => void setStatus(auto.id, "cancelled")}><Square size={14} /> Cancel</button>
                   )}
+                  <button type="button" className="secondary-button" disabled={busy || !runtimeReady} onClick={() => void toggleRunHistory(auto.id)}>
+                    {expandedRunsId === auto.id ? "Hide log" : "History"}
+                  </button>
                   <button type="button" className="secondary-button danger-outline" disabled={busy} onClick={() => void removeAutomation(auto.id)}><Trash2 size={14} /> Delete</button>
                 </div>
+                {expandedRunsId === auto.id && (
+                  <div className="automation-run-history" style={{ flexBasis: "100%" }}>
+                    {(runsByAutomation[auto.id]?.length ?? 0) === 0 ? (
+                      <small>No execution history recorded yet.</small>
+                    ) : (
+                      <ul className="automation-list">
+                        {runsByAutomation[auto.id].slice(0, 10).map((entry) => (
+                          <li key={entry.id}>
+                            <div>
+                              <strong>{entry.status.replaceAll("_", " ")} · attempt #{entry.attemptCount}</strong>
+                              <small>
+                                Triggered {new Date(entry.triggeredAt).toLocaleString()}
+                                {entry.finishedAt ? ` · Finished ${new Date(entry.finishedAt).toLocaleString()}` : ""}
+                                {entry.nextRetryAt ? ` · Retry at ${new Date(entry.nextRetryAt).toLocaleString()}` : ""}
+                              </small>
+                              <small>{entry.message}</small>
+                            </div>
+                            {entry.taskId && (
+                              <button type="button" className="secondary-button" onClick={() => onOpenTask(entry.taskId!)}>Open task</button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

@@ -43,8 +43,9 @@
 
 ---
 
-## 4. Verification Results (Local)
+## 4. Verification Results
 
+### Local Frontend & Security Checks
 - `npm ci` → **PASS**
 - `npm run build` (`tsc -p tsconfig.json && vite build`) → **PASS** (`2.88s`, zero TypeScript errors)
 - `npm run test:components` → **PASS**
@@ -55,6 +56,21 @@
   - `check:agent-tool-calling` / `test:agent-tool-calling`
   - `check:tool-gateway` / `test:tool-gateway` (22/22 unsafe fixtures rejected)
   - `check:computer-security`, `check:agent-computer-integration`, `check:conversation-management`, `check:qemu-isolation`, `check:security-config`, `check:diagnostics-logging`, `check:provider-credential-flow`, `check:skill-runtime`, `check:skill-reference-runtime`, `check:agent-planner`, `check:agent-evaluations`, `check:updater-wiring`, `check:lockfiles`, `check:windows-installer`, `verify:v1-source`
+
+### GitHub Actions CI (Verified Green on `7e6c97d`)
+- **`Quality checks`** (`53217142446`) → **SUCCESS**
+- **`Windows build`** (`53217142465`) → **SUCCESS** — all steps passed including `cargo fmt --check`, `cargo test --locked --all-targets`, `cargo clippy --locked --all-targets`, frontend type-check & build, NSIS & MSI Windows installer packaging, SPDX SBOM generation, and provenance attestations.
+
+### Additional Hardening Added After `7e6c97d`
+- **P9.1 Automation (`automation.rs`, `AutomationInboxPanel.tsx`, `tauriCommands.ts`):**
+  - Resolves model `prompt_price`/`completion_price` via `providers::fetch_account_models` when `max_cost_microusd > 0` (failing closed if unavailable).
+  - Exposes `attemptCount` and `nextRetryAt` in `AutomationRunRecord` and adds a collapsible per-automation **History** audit log panel in `AutomationInboxPanel.tsx`.
+- **P9.2 Task Memory (`automation.rs`):**
+  - Verifies `sha256_hex(summary_text) == content_hash` before injecting any memory entry into Agent prompts, skipping tampered/corrupted rows (covered by SQLite test).
+- **P9.3 Remote MCP (`remote_mcp.rs`):**
+  - Added `full_remote_mcp_loopback_lifecycle_and_journal` integration test exercising a live loopback HTTP JSON-RPC server (`initialize` → `tools/list` → single-use approval → `tools/call` → journal `succeeded` → replay rejected).
+- **P9.5 Plugins UI (`RemoteExtensionsSection.tsx`):**
+  - Replaced native `window.prompt` with an inline SHA-256 verification input and added per-plugin capability toggle checkboxes wired to `update_plugin_capabilities`.
 
 ---
 

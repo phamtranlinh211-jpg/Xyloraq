@@ -127,6 +127,8 @@ export interface AutomationRunRecord {
   taskId: string | null;
   status: string;
   message: string;
+  attemptCount: number;
+  nextRetryAt: number | null;
   triggeredAt: number;
   finishedAt: number | null;
 }
